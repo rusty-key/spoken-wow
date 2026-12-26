@@ -7,6 +7,7 @@ import ReviewQueue from "@/components/releases/ReviewQueue";
 import { Toaster } from "@/components/ui/toast";
 import { Contained } from "@/components/Width";
 import { isAdmin } from "@/lib/permissions";
+import { releaseQueue } from "@/lib/releases/queue";
 import { liveTeamPacks, waitingReviews } from "@/lib/releases/review";
 import { currentSession } from "@/lib/session";
 import { readingLang } from "@/lib/lang-server";
@@ -22,6 +23,8 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   if (!session || !isAdmin(session.user.role)) notFound();
   const t = (await uiText(await readingLang((await params).lang))).admin;
 
+  // First, as it settles a finished run, which changes both lists.
+  const queue = await releaseQueue();
   const [waiting, live] = await Promise.all([waitingReviews(), liveTeamPacks()]);
 
   return (
@@ -34,7 +37,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
       {/* One Toaster for both lists, so their messages stack in one place. */}
       <Toaster>
         <Contained className="pt-6">
-          <ReviewQueue waiting={waiting} />
+          <ReviewQueue waiting={waiting} queue={queue} />
         </Contained>
         <Contained className="mt-12">
           <LiveTeamPacks packs={live} />

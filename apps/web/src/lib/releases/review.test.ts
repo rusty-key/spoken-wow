@@ -24,6 +24,7 @@ vi.mock("@/lib/email", () => ({
   },
 }));
 
+import { releaseQueue } from "./queue";
 import { approve, delistPack, liveTeamPacks, reject, ReviewError, waitingCount, waitingLines, waitingReviews } from "./review";
 import { cancelQueued, lastReleasedAt, startRun, updateRun } from "./store";
 import { forgetReleaseCheck, syncActive } from "./sync";
@@ -339,6 +340,25 @@ describe("the review page's lists", () => {
     const id = await waiting();
     await approve(id, owner.id);
     expect(await waitingReviews()).toEqual([expect.objectContaining({ id, approving: true })]);
+  });
+
+  it("tells how far the active run is, and how many runs an approved version waits behind", async () => {
+    const id = await waiting();
+    const active = await asTeam("frFR", fr.team, () => startRun("bosses", "frFR", presser.id));
+    await updateRun(active.id, { state: "running", step: "publish, step 9 of 9" });
+    await asTeam("frFR", fr.team, () => startRun("quests", "frFR", presser.id));
+    await approve(id, owner.id);
+    const dir = join(shared, "release-runs", active.id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "heartbeat"), "");
+    writeFileSync(join(dir, "log"), "  100/415 blobs\n  200/415 blobs\n");
+    expect(await releaseQueue()).toEqual({
+      active: expect.objectContaining({
+        id: active.id, kind: "release", section: "bosses", lang: "frFR",
+        progress: { at: 9, of: 9, files: { done: 200, of: 415 } },
+      }),
+      ahead: { [id]: 2 },
+    });
   });
 
   it("counts a waiting version from its team's last release that brought players up to date", async () => {

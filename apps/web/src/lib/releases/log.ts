@@ -21,6 +21,24 @@ export type LogLine = {
 
 const STEP = /^==> step (\d+)\/(\d+): (.+)$/;
 
+/** How far a run is: the step it is on, and the files its upload has counted. */
+export type RunProgress = { at: number; of: number; files: { done: number; of: number } | null };
+
+/**
+ * How far a run is, from its step ("publish, step 9 of 9") and the "100/415 blobs" its output
+ * counts. Null for a run that announces no step, so nothing draws a bar that is a guess.
+ */
+export function progressOf(step: string | null | undefined, log: string | null | undefined): RunProgress | null {
+  const on = /step (\d+) of (\d+)/.exec(step ?? "");
+  if (!on) return null;
+  const counted = [...(log ?? "").matchAll(/^\s*(\d+)\/(\d+) blobs$/gm)].at(-1);
+  return {
+    at: Number(on[1]),
+    of: Number(on[2]),
+    files: counted ? { done: Number(counted[1]), of: Number(counted[2]) } : null,
+  };
+}
+
 /** What a line is coloured by: the earliest match on the line wins, the first listed on a tie. */
 const TOKENS: { pattern: RegExp; tone: Tone }[] = [
   { pattern: /\bSpoken\w+/, tone: "pack" },

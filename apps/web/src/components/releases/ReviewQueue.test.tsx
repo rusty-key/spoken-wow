@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { Toaster } from "@/components/ui/toast";
-import type { WaitingVersion } from "@/lib/releases/sections";
+import type { ReleaseQueue, WaitingVersion } from "@/lib/releases/sections";
 
 import ReviewQueue from "./ReviewQueue";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => "/" }));
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/" }));
 
 const version: WaitingVersion = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -38,12 +39,18 @@ beforeEach(() => {
   fetchMock.mockReset().mockResolvedValue(new Response("{}", { status: 200 }));
   vi.stubGlobal("fetch", fetchMock);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  router.refresh.mockReset();
+});
 
-const show = (waiting: WaitingVersion[]) =>
+const IDLE: ReleaseQueue = { active: null, ahead: {} };
+
+const show = (waiting: WaitingVersion[], queue = IDLE) =>
   render(
     <Toaster>
-      <ReviewQueue waiting={waiting} />
+      <ReviewQueue waiting={waiting} queue={queue} />
     </Toaster>,
   );
 
@@ -122,4 +129,43 @@ test("plays the version a line was built with, and marks one the team recut sinc
   expect(src.pathname).toBe(`/api/releases/${version.id}/take`);
   expect(Object.fromEntries(src.searchParams)).toEqual({ file: "z:1", version: "2" });
   play.mockRestore();
+});
+
+const BUSY: ReleaseQueue = {
+  active: {
+    id: "r1", kind: "release", team: "Viet craft", section: "quests", lang: "frFR", startedAt: "2026-12-26T10:30:00Z",
+    progress: { at: 9, of: 9, files: { done: 65000, of: 75431 } },
+  },
+  ahead: { [version.id]: 2 },
+};
+
+test("shows how far the run ahead is, and that an approved version waits its turn", () => {
+  show([{ ...version, approving: true }], BUSY);
+  expect(screen.getByText("Releasing Viet craft's Quests in French")).toBeTruthy();
+  expect(screen.getByText("65,000 of 75,431 files uploaded")).toBeTruthy();
+  expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("98");
+  expect((screen.getByRole("button", { name: "Waiting its turn · 2 ahead" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("follows the run without rendering the page again until it ends", async () => {
+  vi.useFakeTimers();
+  const answer = (queue: ReleaseQueue) => fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(queue), { status: 200 }));
+  show([{ ...version, approving: true }], BUSY);
+  answer({ ...BUSY, active: { ...BUSY.active!, progress: { at: 9, of: 9, files: { done: 70000, of: 75431 } } } });
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  expect(fetchMock.mock.calls[0][0]).toBe("/api/releases/queue");
+  expect(screen.getByText("70,000 of 75,431 files uploaded")).toBeTruthy();
+  expect(router.refresh).not.toHaveBeenCalled();
+  answer({ active: { ...BUSY.active!, id: "r2", kind: "promote", progress: null }, ahead: { [version.id]: 0 } });
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  expect(screen.getByRole("button", { name: "Being listed…" })).toBeTruthy();
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+});
+
+test("says when the checks go unanswered, so old progress is not taken for a stuck run", async () => {
+  vi.useFakeTimers();
+  fetchMock.mockRejectedValue(new Error("offline"));
+  show([version], BUSY);
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(screen.getByRole("status").textContent).toContain("may be out of date");
 });
