@@ -277,8 +277,8 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true
     event.preventDefault()
     log('Quit requested while a job is running: stopping it first.')
-    void service.jobs
-      .cancelAll()
+    void service
+      .quit()
       .catch((err) => log('Stopping jobs failed:', err))
       .finally(() => app.quit())
   })

@@ -68,7 +68,8 @@ async function stagePack(
   outside: boolean,
   dirs: { inside: string; outside: string },
   link: Link,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onStaged?: () => void
 ): Promise<Change[]> {
   const inside = path.join(dirs.inside, packId)
   const out = path.join(dirs.outside, packId)
@@ -88,6 +89,7 @@ async function stagePack(
       } catch {
         await fs.promises.copyFile(f.from, to)
       }
+      onStaged?.()
     },
     () => undefined
   )
@@ -305,10 +307,15 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
 export async function moveVoiceFiles(game: GameInstall, input: { folders: string[]; outside: boolean; link?: Link }, ctx: JobContext): Promise<boolean> {
   const ops: FsOps = { ...defaultOps, ...ctx.ops }
   const link = input.link ?? hardLink
-  const emit = (phase: JobPhase): void =>
-    ctx.emit({ jobId: ctx.jobId, gameId: game.id, productId: VOICE_FILES, action: 'move', phase, received: 0, total: 0, bytesPerSecond: 0 })
+  let staged = 0
+  let total = 0
+  let lastSent = 0
+  const report = (): void => {
+    lastSent = Date.now()
+    ctx.emit({ jobId: ctx.jobId, gameId: game.id, productId: VOICE_FILES, action: 'move', phase: 'installing', received: staged, total, unit: 'files', bytesPerSecond: 0 })
+  }
 
-  emit('installing')
+  report()
   throwIfAborted(ctx.signal)
   await checkWritable(game)
   await refuseUnresolved(game, ops)
@@ -319,6 +326,7 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
   const packs: { folder: string; files: { path: string; from: string }[] }[] = []
   let bytes = 0
   for (const folder of input.folders) {
+    throwIfAborted(ctx.signal)
     // A developer's link in a pack's place: it is not the manager's to move, and must not stop the others.
     if (await isLinked(path.join(game.addOnsPath, folder))) continue
     const local = [...(await packFiles(game, folder))]
@@ -326,6 +334,7 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
     if (local.length === 0 || (!leftovers.includes(folder) && local.every(([p, l]) => l.file === placeOf(p)))) continue
     packs.push({ folder, files: local.map(([p, l]) => ({ path: p, from: l.file })) })
     bytes += local.reduce((n, [, l]) => n + l.size, 0)
+    total += local.length
   }
 
   const staging = stagingDirs(game, ctx.jobId)
@@ -338,8 +347,13 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
       const links = await link(packs[0]!.files[0]!.from, probe).then(() => true, () => false)
       await fs.promises.rm(probe, { force: true })
       if (!links) await ensureFreeSpace(game.root, bytes + MARGIN, formatBytes(bytes))
+      report()
+      const onStaged = (): void => {
+        staged++
+        if (staged === total || Date.now() - lastSent > 100) report()
+      }
       const changes: Change[] = []
-      for (const { folder, files } of packs) changes.push(...(await stagePack(game, folder, files, input.outside, staging, link, ctx.signal)))
+      for (const { folder, files } of packs) changes.push(...(await stagePack(game, folder, files, input.outside, staging, link, ctx.signal, onStaged)))
       await applyChanges(game, VOICE_FILES, changes, ops, ctx.signal)
       await ops.rm(backupDirFor(game, VOICE_FILES)).catch(() => undefined)
       await pruneBackups(game, VOICE_FILES)

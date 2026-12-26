@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { JobProgress } from '@shared/types'
-import { formatBytes, formatSpeed } from '../format'
+import { formatBytes, formatCount, formatSpeed } from '../format'
 import { S } from '../strings'
 
 export function jobLabel(job: JobProgress): string {
@@ -46,9 +46,11 @@ export function ProgressTrack({ percent, label, text }: { percent: number | null
 /** The progress bar that takes the place of a button while a job runs. */
 export function JobBar({ job, size = 'md', onCancel, meta = true }: Props): ReactNode {
   const downloading = job.phase === 'downloading' && job.total > 0
-  const percent = downloading ? Math.min(100, (job.received / job.total) * 100) : job.phase === 'queued' ? 0 : null
+  const files = job.unit === 'files' && job.total > 0
+  const percent = downloading || files ? Math.min(100, (job.received / job.total) * 100) : job.phase === 'queued' ? 0 : null
   const label = jobLabel(job)
-  const canCancel = !!onCancel && job.phase !== 'installing' && job.phase !== 'verifying'
+  // A move spends nearly all its time before anything is swapped, and puts back what it has done.
+  const canCancel = !!onCancel && (job.action === 'move' || (job.phase !== 'installing' && job.phase !== 'verifying'))
   return (
     <div className={`jobbar jobbar-${size}`} aria-busy="true">
       <ProgressTrack percent={percent} label={label} text={label} />
@@ -61,9 +63,11 @@ export function JobBar({ job, size = 'md', onCancel, meta = true }: Props): Reac
           <span>
             {downloading
               ? `${formatSpeed(job.bytesPerSecond)} · ${formatBytes(job.received)} of ${formatBytes(job.total)}`
-              : job.version
-                ? `Version ${job.version}`
-                : ''}
+              : files
+                ? S.jobs.files(formatCount(job.received), formatCount(job.total))
+                : job.version
+                  ? `Version ${job.version}`
+                  : ''}
           </span>
           {canCancel && (
             <button type="button" className="link" onClick={onCancel}>

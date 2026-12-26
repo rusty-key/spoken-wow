@@ -1138,6 +1138,24 @@ svg.is-spinning {
   font-size: 12.5px;
 }
 
+.audio-outside {
+  gap: 10px;
+}
+
+.audio-outside .switch:has(input:disabled) {
+  cursor: default;
+}
+
+.audio-outside.is-blocked .switch {
+  opacity: 0.55;
+}
+
+.audio-outside-wait {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
 /* ---------- Panels, cards and rows ---------- */
 
 .card {

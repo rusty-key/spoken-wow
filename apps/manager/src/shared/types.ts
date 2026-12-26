@@ -292,8 +292,10 @@ export interface Settings {
 
 export interface AudioOutside {
   on: boolean
-  /** Whether the switch is shown: Spoken there must know the place, and the AddOns folder must be the game's own. */
-  offered: boolean
+  /** The position a waiting or running move leads to; null with no move under way. */
+  wanted: boolean | null
+  /** Why it cannot be turned on, in plain words; null when it can, and while it is on, since it can always go off. */
+  blocked: string | null
   /** With it on, the pack folders whose sound files are still in AddOns: only packs the manager installed move. */
   left: string[]
 }
@@ -400,9 +402,11 @@ export interface JobProgress {
   /** A repair is an install of the version already there. */
   action: 'install' | 'repair' | 'uninstall' | 'publish' | 'move'
   phase: JobPhase
-  /** Bytes of the download or upload so far and its total. */
+  /** Bytes of the download or upload so far and its total, unless `unit` says otherwise. */
   received: number
   total: number
+  /** What `received` and `total` count when that is not bytes. */
+  unit?: 'files'
   bytesPerSecond: number
   /** The version being installed. */
   version?: string
@@ -426,6 +430,8 @@ export interface Snapshot {
   /** The manager's own update, as last sent: a window opened later still shows it. */
   updater?: import('./api').UpdaterState
   sharingStatus?: SharingStatus
+  /** The last progress of each job under way, and how each game's last move of voice files ended. */
+  jobs?: JobProgress[]
 }
 
 export type StoreId = 'curseforge' | 'github'

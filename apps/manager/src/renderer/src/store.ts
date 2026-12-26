@@ -131,6 +131,8 @@ export function reducer(s: State, a: Action): State {
     case 'job': {
       const key = jobKey(a.job.gameId, a.job.productId)
       if (a.job.phase === 'cancelled') {
+        // One stopped to make way for a newer request ends after that one was queued.
+        if (s.jobs[key] && s.jobs[key].jobId !== a.job.jobId) return s
         const { [key]: _gone, ...rest } = s.jobs
         return { ...s, jobs: rest }
       }
@@ -361,6 +363,8 @@ export function connect(
     try {
       const snap = await a.snapshot()
       starting = true
+      // Before anything else is waited for: an event of these jobs from here on is newer.
+      snap.jobs?.forEach((job) => dispatch({ type: 'job', job }))
       const entries = await Promise.all(
         snap.games.map(async (g) => [g.id, await a.statuses(g.id).catch(() => [] as ProductStatus[])] as const)
       )

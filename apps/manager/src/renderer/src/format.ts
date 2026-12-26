@@ -11,6 +11,10 @@ export function formatBytes(n: number): string {
   return `${Math.max(1, Math.round(n / KB))} KB`
 }
 
+export function formatCount(n: number): string {
+  return n.toLocaleString(localeTag())
+}
+
 export function formatSpeed(bytesPerSecond: number): string {
   return `${formatBytes(bytesPerSecond)}/s`
 }

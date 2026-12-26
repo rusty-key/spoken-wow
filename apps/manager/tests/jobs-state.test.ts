@@ -91,6 +91,21 @@ describe('JobManager', () => {
     expect(jm.enqueue({ ...spec, run: async () => undefined })).not.toBe(a)
   })
 
+  it('a request made while a cancelled job is still stopping is a new job', async () => {
+    const jm = new JobManager(() => undefined)
+    let go!: () => void
+    const gate = new Promise<void>((r) => (go = r))
+    const spec = { gameId: 'g', productId: 'p', action: 'install' as const, run: () => gate }
+    const a = jm.enqueue(spec)
+    jm.cancel(a)
+    const b = jm.enqueue(spec)
+    expect(b).not.toBe(a)
+    expect(jm.enqueue(spec)).toBe(b)
+    go()
+    await tick()
+    expect(jm.active()).toEqual([])
+  })
+
   it('cancels a queued job without running it, and aborts a running one', async () => {
     const events: JobProgress[] = []
     const jm = new JobManager((p) => events.push(p))

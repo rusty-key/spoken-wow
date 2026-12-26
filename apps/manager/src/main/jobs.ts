@@ -36,11 +36,15 @@ export class JobManager {
 
   constructor(private broadcast: (p: JobProgress) => void) {}
 
-  /** Queues a job and returns its id. The same product on the same game while one is waiting or running gives that job's id. */
+  /**
+   * Queues a job and returns its id. The same product on the same game while one is waiting or running gives that job's
+   * id, unless that one was cancelled and is still stopping: it will not do what is asked now.
+   */
   enqueue(spec: JobSpec): string {
     for (const j of this.jobs.values()) {
       if (
         j.state !== 'finished' &&
+        !j.controller.signal.aborted &&
         j.spec.gameId === spec.gameId &&
         j.spec.productId === spec.productId &&
         j.spec.action === spec.action
