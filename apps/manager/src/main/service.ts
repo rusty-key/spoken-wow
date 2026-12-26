@@ -743,10 +743,17 @@ export class ManagerService {
     return findsAudioOutside(await this.installedSpoken(game))
   }
 
+  async gameRunning(gameId: string): Promise<boolean> {
+    return this.isRunning(this.requireGame(gameId))
+  }
+
+  private isRunning(game: GameInstall): Promise<boolean> {
+    return (this.opts.isRunning ?? (() => isGameRunning(game.flavor)))()
+  }
+
   /** Channel packs alone move: a zip's pack is put into AddOns by every version of it. */
   async setAudioOutside(gameId: string, on: boolean): Promise<string> {
     const game = this.requireGame(gameId)
-    if (await (this.opts.isRunning ?? (() => isGameRunning(game.flavor)))()) throw new PlainError(t('service.closeGame'))
     return this.jobs.enqueue({
       gameId,
       lane: folderKey(game.addOnsPath),
@@ -755,10 +762,14 @@ export class ManagerService {
       run: async (ctx) => {
         if (on && !(await this.canKeepAudioOutside(game))) throw new PlainError(t('service.outsideNeedsSpoken', { need: AUDIO_OUTSIDE_SPOKEN }))
         const folders = this.voiceFolders().filter((f) => fs.existsSync(path.join(game.addOnsPath, f)) && (loadPackState(game, f) || fs.existsSync(path.join(outsideRoot(game), f))))
-        await moveVoiceFiles(game, { folders, outside: on }, this.jobContext(ctx.jobId, ctx.signal, ctx.emit))
+        const moved = await moveVoiceFiles(game, { folders, outside: on }, this.jobContext(ctx.jobId, ctx.signal, ctx.emit))
         updateState(this.opts.dataPath, (s) => {
           s.audioOutside = [...s.audioOutside.filter((g) => g !== game.id), ...(on ? [game.id] : [])]
         })
+        // The game finds files in Sound only when it starts. Asked last: it may have been started or closed meanwhile.
+        if (moved && (await this.isRunning(game))) {
+          ctx.emit({ jobId: ctx.jobId, gameId, productId: VOICE_FILES, action: 'move', phase: 'done', received: 0, total: 0, bytesPerSecond: 0, message: t('service.voicesMovedRestart') })
+        }
       }
     })
   }

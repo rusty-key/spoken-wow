@@ -20,6 +20,7 @@ const api: ManagerApi = {
   cancel: (jobId) => ipcRenderer.invoke(CHANNELS.cancel, jobId),
   audioOutside: (gameId) => ipcRenderer.invoke(CHANNELS.audioOutside, gameId),
   setAudioOutside: (gameId, on) => ipcRenderer.invoke(CHANNELS.setAudioOutside, gameId, on),
+  gameRunning: (gameId) => ipcRenderer.invoke(CHANNELS.gameRunning, gameId),
   setSettings: (patch) => ipcRenderer.invoke(CHANNELS.setSettings, patch),
   pickFolder: () => ipcRenderer.invoke(CHANNELS.pickFolder),
   openPath: (path) => ipcRenderer.invoke(CHANNELS.openPath, path),

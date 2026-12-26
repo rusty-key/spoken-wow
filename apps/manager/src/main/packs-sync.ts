@@ -300,20 +300,16 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
 
 /**
  * Moves the clips of installed packs out of AddOns, or back in, downloading nothing. All packs move in one swap, so a
- * failure or a cancel leaves every one where it was.
+ * failure or a cancel leaves every one where it was. False when there was nothing to move.
  */
-export async function moveVoiceFiles(game: GameInstall, input: { folders: string[]; outside: boolean; link?: Link }, ctx: JobContext): Promise<void> {
+export async function moveVoiceFiles(game: GameInstall, input: { folders: string[]; outside: boolean; link?: Link }, ctx: JobContext): Promise<boolean> {
   const ops: FsOps = { ...defaultOps, ...ctx.ops }
   const link = input.link ?? hardLink
-  const refuseWhileRunning = async (): Promise<void> => {
-    if (await (ctx.isRunning ?? (() => isGameRunning(game.flavor)))()) throw new PlainError(t('service.closeGame'))
-  }
   const emit = (phase: JobPhase): void =>
     ctx.emit({ jobId: ctx.jobId, gameId: game.id, productId: VOICE_FILES, action: 'move', phase, received: 0, total: 0, bytesPerSecond: 0 })
 
   emit('installing')
   throwIfAborted(ctx.signal)
-  await refuseWhileRunning()
   await checkWritable(game)
   await refuseUnresolved(game, ops)
   if (input.outside) await checkOutside(game, input.folders)
@@ -344,13 +340,12 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
       if (!links) await ensureFreeSpace(game.root, bytes + MARGIN, formatBytes(bytes))
       const changes: Change[] = []
       for (const { folder, files } of packs) changes.push(...(await stagePack(game, folder, files, input.outside, staging, link, ctx.signal)))
-      // Building the folders takes a while, and the game may have been started meanwhile.
-      await refuseWhileRunning()
       await applyChanges(game, VOICE_FILES, changes, ops, ctx.signal)
       await ops.rm(backupDirFor(game, VOICE_FILES)).catch(() => undefined)
       await pruneBackups(game, VOICE_FILES)
     }
     log(`Moved the voice files of ${packs.map((p) => p.folder).join(', ') || 'no pack'} on ${game.label} ${input.outside ? `to ${outsideRoot(game)}` : 'into AddOns'}.`)
+    return packs.length > 0
   } finally {
     await dropStaging(game, ctx.jobId)
   }

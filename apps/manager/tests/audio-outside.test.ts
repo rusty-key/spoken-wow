@@ -210,14 +210,16 @@ describe('moving installed packs', () => {
     expect(outside(game)).toEqual(CLIPS)
   })
 
-  it('refuses while the game runs, also when it started meanwhile', async () => {
-    const { game, data } = await installed(false)
-    let asked = 0
-    for (const isRunning of [async () => true, async () => ++asked > 1]) {
-      await expect(move(game, data, true, { isRunning })).rejects.toThrow('Close the game')
-      expect(inside(game)).toEqual(v1.files)
-      expect(outside(game)).toEqual({})
+  it.each([true, false])('a clip the running game holds open leaves every file where it was (on: %s)', async (on) => {
+    const { game, data } = await installed(!on)
+    const before = [inside(game), outside(game)]
+    const held = on ? path.join(game.addOnsPath, PACK) : path.join(outsideRoot(game), PACK)
+    const rename: FsOps['rename'] = async (from, to) => {
+      if (from === held) throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' })
+      await defaultOps.rename(from, to)
     }
+    await expect(move(game, data, on, { isRunning: async () => true, ops: { rename } })).rejects.toThrow(/Nothing was changed.*close the game/i)
+    expect([inside(game), outside(game)]).toEqual(before)
   })
 
   for (const n of [1, 2, 3]) {
@@ -365,10 +367,26 @@ describe('the switch', () => {
     expect((await svc.audioOutside(game.id)).on).toBe(false)
   })
 
-  it('is refused while the game runs', async () => {
-    const { game, svc } = await setup('3.17.0', { running: () => true })
-    await expect(svc.setAudioOutside(game.id, true)).rejects.toThrow('Close the game')
-    expect((await svc.audioOutside(game.id)).on).toBe(false)
+  it('moves while the game runs, and says to restart it', async () => {
+    let running = true
+    const { game, svc, ended } = await setup('3.17.0', { running: () => running })
+    await ended(svc.install(game.id, product.id))
+    expect(await svc.gameRunning(game.id)).toBe(true)
+    for (const on of [true, false]) {
+      const last = await ended(await svc.setAudioOutside(game.id, on))
+      expect(last).toMatchObject({ phase: 'done', message: 'Voice files moved. Restart the game to hear them.' })
+      expect((await svc.audioOutside(game.id)).on).toBe(on)
+      expect(outside(game)).toEqual(on ? CLIPS : {})
+    }
+    running = false
+    expect((await ended(await svc.setAudioOutside(game.id, true))).message).toBeUndefined()
+  })
+
+  it('says nothing about a restart when no pack moved', async () => {
+    const { game, svc, ended } = await setup('3.17.0', { running: () => true })
+    const last = await ended(await svc.setAudioOutside(game.id, true))
+    expect(last.phase).toBe('done')
+    expect(last.message).toBeUndefined()
   })
 
   it('refuses to install a Spoken that would not find the clips', async () => {
