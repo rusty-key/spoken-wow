@@ -2,7 +2,8 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
-## Unreleased
+## 0.5.0-beta.1 — 2026-12-26
+
 
 - **Send us a voice you made:** the voice feedback banner now links to
   spoken.quest/listen/offer too. *([rusty-key](https://github.com/rusty-key))*
