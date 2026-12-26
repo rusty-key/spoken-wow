@@ -104,6 +104,7 @@ local hooked = setmetatable({}, { __mode = "k" })
 local watched = setmetatable({}, { __mode = "k" })
 local menuHooked = setmetatable({}, { __mode = "k" })
 local ScanSoon
+local ScanOverlaySoon
 local ShowLeatrixPreview
 local HookDungeonMenuButton
 
@@ -133,16 +134,15 @@ local function ClearLeatrixDungeonStory()
 end
 
 local function Watch(frame)
-	if watched[frame] then return end
+	if watched[frame] or not IsDungeonOverlay(frame) then return end
 	watched[frame] = true
-	SafeHook(frame, "OnShow", ScanSoon)
-	if IsDungeonOverlay(frame) then
-		SafeHook(frame, "OnHide", ClearLeatrixDungeonStory)
-	end
+	SafeHook(frame, "OnShow", ScanOverlaySoon)
+	SafeHook(frame, "OnHide", ClearLeatrixDungeonStory)
 end
 
+local function ReadRow(frame) return frame.row end
 local function RowOf(frame)
-	local ok, row = pcall(function() return frame.row end)
+	local ok, row = pcall(ReadRow, frame)
 	return ok and row or nil
 end
 
@@ -178,17 +178,26 @@ local function HookPin(pin)
 	end)
 end
 
-local function Scan(parent, seen)
+local Scan
+local function ScanChildren(seen, ok, ...)
+	if not ok then return end
+	for i = 1, select("#", ...) do
+		Scan(select(i, ...), seen)
+	end
+end
+
+Scan = function(parent, seen)
 	if not parent or (seen and seen[parent]) then return end
+	-- Skip Blizzard's map pin canvas: it holds other addons' zone pins, never Leatrix's dungeon overlay.
+	local canvas = WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
+	if canvas and parent == canvas then return end
 	seen = seen or {}
 	seen[parent] = true
 	Watch(parent)
 	HookPin(parent)
 	HookDungeonMenuButton(parent)
 	if not parent.GetChildren then return end
-	local ok, children = pcall(function() return { parent:GetChildren() } end)
-	if not ok then return end
-	for _, child in ipairs(children) do Scan(child, seen) end
+	ScanChildren(seen, pcall(parent.GetChildren, parent))
 end
 
 local function LeatrixLoaded()
@@ -203,6 +212,18 @@ ScanSoon = function()
 	C_Timer.After(0, function()
 		pending = false
 		if WorldMapFrame then Scan(WorldMapFrame) end
+	end)
+end
+
+local pendingOverlays = setmetatable({}, { __mode = "k" })
+ScanOverlaySoon = function(overlay)
+	if not overlay or pendingOverlays[overlay] or not LeatrixLoaded() then return end
+	pendingOverlays[overlay] = true
+	C_Timer.After(0, function()
+		pendingOverlays[overlay] = nil
+		if not overlay.IsShown or overlay:IsShown() then
+			Scan(overlay)
+		end
 	end)
 end
 

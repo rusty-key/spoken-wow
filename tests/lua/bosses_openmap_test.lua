@@ -46,6 +46,7 @@ end
 local function Fire(event, ...) if registry[event] then registry[event](...) end end
 
 _G.WorldMapFrame = CreateFrame("Frame", "WorldMapFrame")
+WorldMapFrame:Show()
 -- Westfall's UI map: never an instance ID, whatever the number.
 WorldMapFrame.mapID = 1436
 WorldMapFrame.GetMapID = function(self) return self.mapID end
@@ -168,6 +169,27 @@ Close()
 shown = nil
 Bosses:ShowOpenMapBoss("Balnazzar", 6)
 Expect("...and with no dungeon shown, neither", shown, nil)
+
+-- With the world map closed and no OpenMapDungeonView yet, clicks do not schedule FindView.
+do
+    stub.ResetFrames(); stub.ResetTimers()
+    _G.OpenMapDungeonView = nil
+    _G.WorldMapFrame = CreateFrame("Frame", "WorldMapFrame")
+    WorldMapFrame:Hide()
+    assert(loadfile(here .. "/../../addons/Spoken_Bosses/OpenMap.lua"))("Spoken_Bosses", Bosses)
+    stub.FireEvent("PLAYER_ENTERING_WORLD")
+    local scheduled = 0
+    local origAfter = _G.C_Timer.After
+    _G.C_Timer.After = function(d, fn) scheduled = scheduled + 1; return origAfter(d, fn) end
+    stub.FireEvent("GLOBAL_MOUSE_UP", "LeftButton")
+    Expect("while WorldMapFrame is hidden, clicks schedule nothing", scheduled, 0)
+    WorldMapFrame:Show()
+    stub.Advance(0.01)
+    scheduled = 0
+    stub.FireEvent("GLOBAL_MOUSE_UP", "LeftButton")
+    Expect("...and opening WorldMapFrame resumes watching clicks until the view exists", scheduled, 1)
+    _G.C_Timer.After = origAfter
+end
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll OpenMap boss map tests passed")

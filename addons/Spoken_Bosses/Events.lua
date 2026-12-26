@@ -5,6 +5,7 @@ local _, Bosses = ...
 -- fight starts or is won, or, where its fight may start no encounter, when it dies after it was targeted
 -- or came into view.
 local frame = CreateFrame("Frame")
+local initialized
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("ENCOUNTER_START")
@@ -12,6 +13,21 @@ frame:RegisterEvent("ENCOUNTER_END")
 frame:RegisterEvent("BOSS_KILL")
 frame:RegisterEvent("PLAYER_TARGET_CHANGED")
 frame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+
+-- World bosses only need target and nameplate watching outside instances; instanced bosses fire
+-- ENCOUNTER_END and BOSS_KILL.
+local function SyncWorldBossEvents(self)
+	if IsInInstance and Spoken.NotSecret((IsInInstance())) then
+		self:UnregisterEvent("PLAYER_TARGET_CHANGED")
+		self:UnregisterEvent("NAME_PLATE_UNIT_ADDED")
+	else
+		self:RegisterEvent("PLAYER_TARGET_CHANGED")
+		self:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+		-- A reload mid-fight keeps the target without a change to report.
+		Bosses:UnitSeen()
+	end
+end
+
 frame:SetScript("OnEvent", function(self, event, arg1, _, _, _, arg5)
 	if event == "ADDON_LOADED" then
 		-- Every addon's load fires this; the saved variables are read when this one's does.
@@ -34,10 +50,11 @@ frame:SetScript("OnEvent", function(self, event, arg1, _, _, _, arg5)
 	elseif event == "NAME_PLATE_UNIT_ADDED" then
 		Bosses:UnitSeen(arg1)
 	else
-		-- A reload mid-fight keeps the target without a change to report.
-		Bosses:UnitSeen()
-		if Bosses.SetupBosses then Bosses:SetupBosses() end
-		if Bosses.SetupOptions then Bosses:SetupOptions() end
-		self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+		if not initialized then
+			initialized = true
+			if Bosses.SetupBosses then Bosses:SetupBosses() end
+			if Bosses.SetupOptions then Bosses:SetupOptions() end
+		end
+		SyncWorldBossEvents(self)
 	end
 end)

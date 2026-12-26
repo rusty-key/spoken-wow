@@ -67,8 +67,9 @@ local function RowBossName(item)
 	return name, tonumber(index)
 end
 
+local function ReadItem(frame) return frame.item end
 local function RowItem(frame)
-	local ok, item = pcall(function() return frame.item end)
+	local ok, item = pcall(ReadItem, frame)
 	return ok and item or nil
 end
 
@@ -84,7 +85,13 @@ end
 
 -- Hooks the boss rows under `parent`, and its other buttons to look again once a click has filled
 -- the list: OpenMap draws rows from a pool as a tab opens.
-local function Scan(parent)
+local Scan
+local function ScanChildren(ok, ...)
+	if not ok then return end
+	for i = 1, select("#", ...) do Scan(select(i, ...)) end
+end
+
+Scan = function(parent)
 	if not hooked[parent] and parent.HookScript then
 		local item = RowItem(parent)
 		if type(item) == "table" and item.kind == "row" then
@@ -96,9 +103,7 @@ local function Scan(parent)
 		end
 	end
 	if not parent.GetChildren then return end
-	local ok, children = pcall(function() return { parent:GetChildren() } end)
-	if not ok then return end
-	for _, child in ipairs(children) do Scan(child) end
+	ScanChildren(pcall(parent.GetChildren, parent))
 end
 
 local pending
@@ -158,6 +163,26 @@ local function OpenMapLoaded()
 	return IsAddOnLoaded and IsAddOnLoaded("OpenMap") or false
 end
 
+local findPending
+local function FindViewSoon()
+	if view or findPending then return end
+	findPending = true
+	C_Timer.After(0, function()
+		findPending = nil
+		FindView()
+	end)
+end
+
+-- OpenMap builds OpenMapDungeonView from a world-map click, so GLOBAL_MOUSE_UP is only needed
+-- while WorldMapFrame is open.
+local function SyncMouseWatch()
+	if view or not WorldMapFrame or (WorldMapFrame.IsShown and not WorldMapFrame:IsShown()) then
+		events:UnregisterEvent("GLOBAL_MOUSE_UP")
+	else
+		events:RegisterEvent("GLOBAL_MOUSE_UP")
+	end
+end
+
 local setup
 local function Setup()
 	if setup or not OpenMapLoaded() then return end
@@ -168,7 +193,14 @@ local function Setup()
 		OpenMapAPI.RegisterCallback(Bosses, "OpenMap_DungeonMapHidden", "OpenMapDungeonMapHidden")
 	end
 	FindView()
-	if not view then events:RegisterEvent("GLOBAL_MOUSE_UP") end
+	if not view and WorldMapFrame and WorldMapFrame.HookScript then
+		WorldMapFrame:HookScript("OnShow", function()
+			FindViewSoon()
+			SyncMouseWatch()
+		end)
+		WorldMapFrame:HookScript("OnHide", SyncMouseWatch)
+	end
+	SyncMouseWatch()
 end
 
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -176,7 +208,7 @@ events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", function(_, event, addon)
 	if event == "GLOBAL_MOUSE_UP" then
 		-- After OpenMap's own click handler, which builds the view.
-		C_Timer.After(0, FindView)
+		FindViewSoon()
 	elseif event == "PLAYER_ENTERING_WORLD" or addon == "OpenMap" then
 		Setup()
 	end

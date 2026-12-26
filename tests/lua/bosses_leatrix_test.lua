@@ -298,5 +298,13 @@ Expect("...with Unlock Unfound Bosses on, its model drawn", shown and shown.entr
 _G.SpokenBossesSettings = nil
 Bosses.IsBossFound = found
 
+-- Third-party zone pins inside Blizzard's map canvas are neither walked nor hooked with OnShow.
+WorldMapFrame.ScrollContainer.Child = CreateFrame("Frame", nil, WorldMapFrame.ScrollContainer)
+local canvasPin = CreateFrame("Button", nil, WorldMapFrame.ScrollContainer.Child)
+for _, hook in ipairs(WorldMapFrame.hooks.OnShow or {}) do hook(WorldMapFrame) end
+stub.Advance(0.01)
+Expect("canvas pins under ScrollContainer.Child are never hooked with OnShow", canvasPin.hooks.OnShow, nil)
+Expect("a plain Leatrix pin gets no OnShow watcher either", pin.hooks.OnShow, nil)
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll Leatrix boss map tests passed")

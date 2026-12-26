@@ -306,11 +306,46 @@ function StaticPortrait:Configure(viewport, clip, entry)
     return true
 end
 
-Callbacks:Register("CLIP_QUEUED", function(clip) StaticPortrait:Capture(clip) end)
+local WATCH_EVENTS = { "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "GOSSIP_SHOW",
+    "QUEST_DETAIL", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" }
 local watcher = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "GOSSIP_SHOW",
-    "QUEST_DETAIL", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" }) do watcher:RegisterEvent(event) end
+local watching = false
+
+local function HasModelClip()
+    for _, clip in ipairs(SoundQueue.sounds) do
+        if Identity(clip) then return true end
+    end
+    return false
+end
+
+local function SetWatching(on)
+    if watching == on then return end
+    watching = on
+    for _, event in ipairs(WATCH_EVENTS) do
+        if on then
+            watcher:RegisterEvent(event)
+        elseif watcher.UnregisterEvent then
+            watcher:UnregisterEvent(event)
+        end
+    end
+end
+
+Callbacks:Register("CLIP_QUEUED", function(clip)
+    if Identity(clip) then
+        StaticPortrait:Capture(clip)
+        SetWatching(true)
+    end
+end)
+Callbacks:Register("CLIP_STOPPED", function()
+    if watching and not HasModelClip() then SetWatching(false) end
+end)
+Callbacks:Register("QUEUE_EMPTY", function() SetWatching(false) end)
+
 watcher:SetScript("OnEvent", function(_, event, unit)
+    if #SoundQueue.sounds == 0 then
+        SetWatching(false)
+        return
+    end
     unit = NotSecret(unit)
     local refreshGUID = (event == "UNIT_PORTRAIT_UPDATE" or event == "UNIT_MODEL_CHANGED") and unit
         and NotSecret(UnitGUID(unit))

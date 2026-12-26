@@ -94,6 +94,9 @@ end
 -- The model frame, one per portrait.
 --------------------------------------------------------------------------------
 
+local RETRY_INTERVAL = 0.2
+local RETRY_GIVE_UP = 5
+
 local function CreateModelFrame(portrait)
     local model = CreateFrame("DressUpModel", nil, portrait)
     model:SetAllPoints()
@@ -103,16 +106,47 @@ local function CreateModelFrame(portrait)
         self.animation = nil
         self.animDuration = nil
         self.animtimer = nil
+        self.framedModelID = nil
+        self.retryElapsed = nil
+        self.retryTotal = nil
     end)
-    model:HookScript("OnUpdate", function(self, elapsed)
-        -- If the creature was not cached, keep retrying until it is.
-        if self.oldCreatureID and not self:GetModelFileID() then
-            self:SetCreature(self.oldCreatureID)
-            if not self:GetModelFileID() then return end
+    if model.HasScript and model.HookScript then
+        local ok, supported = pcall(model.HasScript, model, "OnModelLoaded")
+        if ok and supported then
+            pcall(model.HookScript, model, "OnModelLoaded", function(self)
+                local modelID = self:GetModelFileID()
+                if modelID and modelID ~= 0 then
+                    Portrait:FrameHead(self)
+                    self.framedModelID = modelID
+                end
+            end)
         end
-        Portrait:FrameHead(self)
+    end
+    model:HookScript("OnUpdate", function(self, elapsed)
+        local modelID = self:GetModelFileID()
+        if modelID == 0 then modelID = nil end
+        -- If the creature was not cached, retry at a bounded pace rather than every frame.
+        if self.oldCreatureID and not modelID then
+            local total = (self.retryTotal or 0) + (elapsed or 0)
+            if total > RETRY_GIVE_UP then return end
+            self.retryTotal = total
+            local since = (self.retryElapsed or 0) + (elapsed or 0)
+            if since < RETRY_INTERVAL then
+                self.retryElapsed = since
+                return
+            end
+            self.retryElapsed = 0
+            self:SetCreature(self.oldCreatureID)
+            modelID = self:GetModelFileID()
+            if modelID == 0 then modelID = nil end
+            if not modelID then return end
+        end
+        if modelID and self.framedModelID ~= modelID then
+            Portrait:FrameHead(self)
+            self.framedModelID = modelID
+        end
         if self.animation and not self.animDuration then
-            self.animDuration = Portrait:GetModelAnimationDuration(self:GetModelFileID(), self.animation)
+            self.animDuration = Portrait:GetModelAnimationDuration(modelID, self.animation)
             if self.animDuration and self.animDuration == 0 then
                 self.animation = 0
                 self:SetAnimation(self.animation)
@@ -187,8 +221,13 @@ Renderers["model"] = {
             else
                 model:SetCreature(creatureID)
             end
-            Portrait:FrameHead(model)
+            -- Scale before FrameHead so modern clients' FrameHead (SetPortraitZoom + SetModelScale(1)) wins.
             model:SetModelScale(2)
+            Portrait:FrameHead(model)
+            local loadedID = model:GetModelFileID()
+            model.framedModelID = loadedID ~= 0 and loadedID or nil
+            model.retryElapsed = nil
+            model.retryTotal = nil
             model.animation = spec.animation or 60
             model.animDuration = nil
             model.animtimer = nil

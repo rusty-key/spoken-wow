@@ -471,6 +471,12 @@ stub.Secrets()
 Expect("a secret answer to whether it can be attacked reads as no answer", Dialog(), "0")
 
 VO, env, Spoken = ClickBoot()
+world.inCombat = true
+VO.Addon:MuteGreetingOnClick("RightButton")
+world.inCombat = false
+Expect("a right-click during combat mutes nothing", Dialog(), "1")
+
+VO, env, Spoken = ClickBoot()
 Spoken:RegisterSource("words", { title = "Words", addon = "Spoken_Bosses", textOnly = true }):Enqueue(H.Clip({ length = 10 }))
 stub.Advance(0.1)
 VO.Addon:MuteGreetingOnClick("RightButton")

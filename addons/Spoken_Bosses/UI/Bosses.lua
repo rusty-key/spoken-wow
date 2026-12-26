@@ -104,7 +104,11 @@ local function Index()
 	return index
 end
 
-Bosses:OnContentAdded(function() index = nil end)
+local bossesByMap = {}
+Bosses:OnContentAdded(function()
+	index = nil
+	bossesByMap = {}
+end)
 
 local function Found(map, key)
 	return Bosses:IsBossFound(map, key)
@@ -420,13 +424,44 @@ local NARRATOR_REPORT = {
 	onClick = function(clip) Bosses:ShowReport(clip.mapID, clip.bossKey, clip.language, clip) end,
 }
 
+local function WorldInfo(map)
+	local worlds = _G.SpokenDungeons and SpokenDungeons.worldBosses
+	return worlds and worlds[map] or nil
+end
+
+local function IsWorldMap(map)
+	return WorldInfo(map) ~= nil and Dungeon(map) == nil
+end
+
+-- Per-map lookup so StoryClip and Where do not build the full Compendium index on a boss kill.
 local function Boss(map, key)
-	return Index().byKey[map .. ":" .. key]
+	local list = _G.SpokenBosses and SpokenBosses.maps and SpokenBosses.maps[map]
+	if not list or #list == 0 then return nil end
+	local cached = bossesByMap[map]
+	if not cached or cached.source ~= list then
+		local dungeon, world = Dungeon(map), WorldInfo(map)
+		local home = (dungeon or world) and (dungeon or world).zone
+		local byKey = false
+		if home then
+			byKey = {}
+			for _, boss in ipairs(list) do byKey[boss.key] = boss end
+		end
+		cached = { source = list, byKey = byKey }
+		bossesByMap[map] = cached
+	end
+	return cached.byKey and cached.byKey[key] or nil
 end
 
 -- The zone a boss is filed under: its own where the map's bosses stand in several, else the map's.
 local function BossZone(map, key)
-	return Index().bossZone[map .. ":" .. key] or Index().zoneOf[map]
+	local dungeon, world = Dungeon(map), WorldInfo(map)
+	local home = (dungeon or world) and (dungeon or world).zone
+	if not home then return nil end
+	if dungeon and not ClientHasMap(map) then return nil end
+	if world and dungeon == nil and world.bossZones then
+		home = world.bossZones[key] or home
+	end
+	return CITY_IN[home] or home
 end
 
 -- How fast a story is read, in words a second, and the least time one stays in the narrator.
@@ -439,7 +474,7 @@ local SKULLS = {
 }
 
 local function BossBullet(map)
-	return (Spoken:IsRaid(map) or Index().world[map]) and "boss-raid" or "boss"
+	return (Spoken:IsRaid(map) or IsWorldMap(map)) and "boss-raid" or "boss"
 end
 
 -- No boss is selected yet, so there is no creature portrait to show.
@@ -454,18 +489,19 @@ function Bosses:StoryClip(map, key)
 	if not boss then return nil end
 	local _, words = story:gsub("%S+", "")
 	local model = Model(map, key)
+	local bullet = BossBullet(map)
 	local clip = {
 		key = "boss:" .. map .. ":" .. key,
 		mapID = map,
 		bossKey = key,
 		length = math.max(LEAST_SECONDS, words / READING_SPEED),
 		present = {
-			header = Index().world[map] and MapName(BossZone(map, key)) or DungeonName(map),
+			header = IsWorldMap(map) and MapName(BossZone(map, key)) or DungeonName(map),
 			label = ShownName(map, boss),
 			transcript = story,
-			bullet = BossBullet(map),
+			bullet = bullet,
 			portrait = model and { kind = "model", creatureID = model.creatureID, displayID = model.displayID }
-				or { kind = "texture", texture = SKULLS[BossBullet(map)] },
+				or { kind = "texture", texture = SKULLS[bullet] },
 			actions = { NARRATOR_REPORT },
 		},
 	}
@@ -533,7 +569,7 @@ end
 function Bosses:Where(map, key)
 	local dungeon = DungeonName(map)
 	local zone = BossZone(map, key)
-	if zone and Index().world[map] then return L.BOSS_IN_FMT:format(MapName(zone)) end
+	if zone and IsWorldMap(map) then return L.BOSS_IN_FMT:format(MapName(zone)) end
 	if not dungeon then return "" end
 	local where = L.BOSS_IN_FMT:format(dungeon)
 	return zone and (where .. " " .. SEPARATOR .. " " .. MapName(zone)) or where
