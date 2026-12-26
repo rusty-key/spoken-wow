@@ -16,6 +16,7 @@ export const CHANNELS = {
   cancel: 'manager:cancel',
   audioOutside: 'manager:audio-outside',
   setAudioOutside: 'manager:audio-outside:set',
+  gameRunning: 'manager:game-running',
   setSettings: 'manager:settings:set',
   pickFolder: 'manager:pick-folder',
   openPath: 'manager:open-path',
@@ -113,8 +114,9 @@ export interface ManagerApi {
   uninstall(gameId: string, productId: string): Promise<string>
   cancel(jobId: string): Promise<void>
   audioOutside(gameId: string): Promise<AudioOutside>
-  /** Moves the game's voice files out of AddOns or back; refused while the game runs. Returns the job id. */
+  /** Moves the game's voice files out of AddOns or back. Returns the job id. */
   setAudioOutside(gameId: string, on: boolean): Promise<string>
+  gameRunning(gameId: string): Promise<boolean>
   setSettings(patch: Partial<Settings>): Promise<Settings>
   /** The system folder picker; null when cancelled. */
   pickFolder(): Promise<string | null>

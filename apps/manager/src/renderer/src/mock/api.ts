@@ -550,9 +550,12 @@ export function createMockApi(): ManagerApi {
       window.setTimeout(() => {
         if (on) audioOutside.add(gameId)
         else audioOutside.delete(gameId)
-        emit({ ...job, phase: 'done' })
+        emit({ ...job, phase: 'done', ...(q.has('running') ? { message: 'Voice files moved. Restart the game to hear them.' } : {}) })
       }, 1500)
       return job.jobId
+    },
+    async gameRunning() {
+      return q.has('running')
     },
     async setSettings(patch) {
       if (patch.downloadsPath && /[<>"|?*]/.test(patch.downloadsPath)) throw new Error('That folder name has characters Windows does not allow. Pick another folder.')

@@ -80,7 +80,7 @@ const EN = {
   'service.versionNotListed': 'Version {version} of {product} is not in the list of releases.',
   'service.noReleaseYet': 'There is no release of {product} to install yet.',
   'service.listNotLoaded': 'The list of releases has not been loaded yet. Check your connection, press refresh and try again.',
-  'service.closeGame': 'Close the game first, then try again.',
+  'service.voicesMovedRestart': 'Voice files moved. Restart the game to hear them.',
   'service.outsideNeedsSpoken': 'Keeping voice files outside AddOns needs Spoken {need} or newer, and an AddOns folder no other game uses.',
   'service.waitForJobs': 'Wait for the running downloads and installs to finish first.',
   'service.turnOnSharing': 'Turn on Sharing first.',
@@ -208,7 +208,7 @@ const ZH_CN: Record<MessageKey, string> = {
   'service.versionNotListed': '{product} 的 {version} 版不在发布列表中。',
   'service.noReleaseYet': '{product} 还没有可安装的发布版。',
   'service.listNotLoaded': '发布列表尚未加载。请检查网络连接，按刷新后重试。',
-  'service.closeGame': '请先关闭游戏，然后重试。',
+  'service.voicesMovedRestart': '语音文件已移动。请重启游戏以收听语音。',
   'service.outsideNeedsSpoken': '将语音文件放在 AddOns 之外需要 Spoken {need} 或更高版本，并且 AddOns 文件夹不能与其他游戏共用。',
   'service.waitForJobs': '请先等待正在进行的下载和安装结束。',
   'service.turnOnSharing': '请先开启共享。',
@@ -327,7 +327,7 @@ const DE: Record<MessageKey, string> = {
   'install.hintInUse': ' Eine Datei wird möglicherweise verwendet: Schließe das Spiel und alle anderen Programme, die das AddOn geöffnet haben, und versuche es erneut.',
 
   'service.upToDate': 'Spoken ist aktuell.',
-  'service.closeGame': 'Schließe zuerst das Spiel und versuche es dann erneut.',
+  'service.voicesMovedRestart': 'Sprachdateien verschoben. Starte das Spiel neu, um sie zu hören.',
   'service.outsideNeedsSpoken': 'Sprachdateien außerhalb von AddOns brauchen Spoken {need} oder neuer und einen AddOns-Ordner, den kein anderes Spiel nutzt.',
   'service.waitForJobs': 'Warte zuerst, bis laufende Downloads und Installationen beendet sind.',
   'service.turnOnSharing': 'Aktiviere zuerst das Teilen.',
@@ -451,7 +451,7 @@ const ES: Record<MessageKey, string> = {
   'install.hintInUse': ' Puede que un archivo esté en uso: cierra el juego y cualquier otra cosa que tenga abierto el addon, y vuelve a intentarlo.',
 
   'service.upToDate': 'Spoken está actualizado.',
-  'service.closeGame': 'Cierra primero el juego e inténtalo de nuevo.',
+  'service.voicesMovedRestart': 'Archivos de voz movidos. Reinicia el juego para oírlos.',
   'service.outsideNeedsSpoken': 'Guardar los archivos de voz fuera de AddOns requiere Spoken {need} o posterior y una carpeta AddOns que no use otro juego.',
   'service.waitForJobs': 'Espera a que terminen las descargas e instalaciones en curso.',
   'service.turnOnSharing': 'Activa primero Compartir.',
@@ -575,7 +575,7 @@ const FR: Record<MessageKey, string> = {
   'install.hintInUse': ' Un fichier est peut-être utilisé : ferme le jeu et tout autre programme qui a ouvert l’addon, puis réessaie.',
 
   'service.upToDate': 'Spoken est à jour.',
-  'service.closeGame': 'Ferme d’abord le jeu, puis réessaie.',
+  'service.voicesMovedRestart': 'Fichiers de voix déplacés. Redémarre le jeu pour les entendre.',
   'service.outsideNeedsSpoken': 'Garder les fichiers de voix hors d’AddOns demande Spoken {need} ou plus récent, et un dossier AddOns qu’aucun autre jeu n’utilise.',
   'service.waitForJobs': 'Attends la fin des téléchargements et installations en cours.',
   'service.turnOnSharing': 'Active d’abord le partage.',
@@ -699,7 +699,7 @@ const KO: Record<MessageKey, string> = {
   'install.hintInUse': ' 파일이 사용 중일 수 있습니다. 게임과 애드온을 열어 둔 다른 프로그램을 닫은 후 다시 시도하세요.',
 
   'service.upToDate': 'Spoken이 최신 상태입니다.',
-  'service.closeGame': '먼저 게임을 종료한 후 다시 시도하세요.',
+  'service.voicesMovedRestart': '음성 파일을 옮겼습니다. 음성을 들으려면 게임을 다시 시작하세요.',
   'service.outsideNeedsSpoken': '음성 파일을 AddOns 밖에 보관하려면 Spoken {need} 이상과 다른 게임이 사용하지 않는 AddOns 폴더가 필요합니다.',
   'service.waitForJobs': '진행 중인 다운로드와 설치가 끝날 때까지 기다리세요.',
   'service.turnOnSharing': '먼저 공유를 켜세요.',
@@ -823,7 +823,7 @@ const PT: Record<MessageKey, string> = {
   'install.hintInUse': ' Um arquivo pode estar em uso: feche o jogo e qualquer outra coisa que esteja com o addon aberto e tente novamente.',
 
   'service.upToDate': 'O Spoken está atualizado.',
-  'service.closeGame': 'Feche o jogo primeiro e tente novamente.',
+  'service.voicesMovedRestart': 'Arquivos de voz movidos. Reinicie o jogo para ouvi-los.',
   'service.outsideNeedsSpoken': 'Manter os arquivos de voz fora de AddOns requer o Spoken {need} ou mais recente e uma pasta AddOns que nenhum outro jogo use.',
   'service.waitForJobs': 'Aguarde o fim dos downloads e instalações em andamento.',
   'service.turnOnSharing': 'Ative o compartilhamento primeiro.',
@@ -947,7 +947,7 @@ const RU: Record<MessageKey, string> = {
   'install.hintInUse': ' Возможно, файл используется: закройте игру и всё остальное, что открыло дополнение, затем повторите попытку.',
 
   'service.upToDate': 'Spoken обновлён.',
-  'service.closeGame': 'Сначала закройте игру, затем повторите попытку.',
+  'service.voicesMovedRestart': 'Файлы озвучки перенесены. Перезапустите игру, чтобы их услышать.',
   'service.outsideNeedsSpoken': 'Чтобы хранить файлы озвучки вне AddOns, нужен Spoken {need} или новее и папка AddOns, которую не использует другая игра.',
   'service.waitForJobs': 'Сначала дождитесь завершения загрузок и установок.',
   'service.turnOnSharing': 'Сначала включите общий доступ.',
@@ -1071,7 +1071,7 @@ const ZH_TW: Record<MessageKey, string> = {
   'install.hintInUse': ' 可能有檔案正在使用中：請關閉遊戲及任何開啟該插件的其他程式，然後重試。',
 
   'service.upToDate': 'Spoken 已是最新。',
-  'service.closeGame': '請先關閉遊戲，然後重試。',
+  'service.voicesMovedRestart': '語音檔案已移動。請重新啟動遊戲以聆聽語音。',
   'service.outsideNeedsSpoken': '將語音檔案放在 AddOns 之外需要 Spoken {need} 或更新版本，且 AddOns 資料夾不能與其他遊戲共用。',
   'service.waitForJobs': '請先等待目前的下載與安裝完成。',
   'service.turnOnSharing': '請先開啟分享。',

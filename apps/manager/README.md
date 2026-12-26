@@ -107,9 +107,10 @@ packs' sound files to `Sound/Spoken/<pack>/` in that game's folder, which the ga
 through. The rest of each pack stays in `AddOns`. It is off until you turn it on, for each game.
 
 - Nothing is downloaded again: the installed packs move, and later installs and updates go there.
-  Turning it off moves them back. The game must be closed for both.
-- The game finds new files in `Sound` only when it starts, so restart it after a pack update.
-  `/reload` is not enough.
+  Turning it off moves them back. With the game open the Manager asks first, because voices may stop
+  until the game restarts. If Windows holds a file open, everything stays where it was.
+- The game finds new files in `Sound` only when it starts, so restart it after a move or a pack
+  update. `/reload` is not enough.
 - The switch shows once the installed Spoken is 3.17.0 or newer, the first that plays from there. It
   does not show when `AddOns` or `Interface` is a link, or when two games share one `AddOns` folder.
 - Only packs the Manager installed from the Voice Packs page's channel move. Community packs, packs

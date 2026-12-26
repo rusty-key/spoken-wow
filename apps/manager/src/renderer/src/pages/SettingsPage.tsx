@@ -148,6 +148,8 @@ function AudioOutsideSwitch({ gameId }: { gameId: string }): ReactNode {
   const { state } = useStore()
   const [now, setNow] = useState<AudioOutside | null>(null)
   const [error, setError] = useState('')
+  /** The position asked for while the game runs, waiting for the player's answer. */
+  const [asking, setAsking] = useState<boolean | null>(null)
   const job = state.jobs[jobKey(gameId, VOICE_FILES)]
   const busy = jobBusy(job)
   // The statuses are asked for again when a job ends, and any of them can change this: the move, or a newer Spoken.
@@ -163,22 +165,52 @@ function AudioOutsideSwitch({ gameId }: { gameId: string }): ReactNode {
     }
   }, [gameId, statuses, job?.phase])
   if (!now?.offered) return null
-  const change = (on: boolean): void => {
-    setError('')
+  const move = (on: boolean): void => {
+    setAsking(null)
     void api()
       .setAudioOutside(gameId, on)
       .catch((e) => setError(errorText(e)))
   }
+  const change = async (on: boolean): Promise<void> => {
+    setError('')
+    const running = await api()
+      .gameRunning(gameId)
+      .catch(() => false)
+    if (running) setAsking(on)
+    else move(on)
+  }
   const failed = error || (job?.phase === 'error' ? (job.message ?? S.jobs.error) : '')
   return (
     <div className="switches">
-      <Switch checked={now.on} disabled={busy} onChange={change} label={S.settings.audioOutside} text={busy ? `${jobLabel(job)}…` : S.settings.audioOutsideText} />
+      <Switch checked={now.on} disabled={busy || asking !== null} onChange={(on) => void change(on)} label={S.settings.audioOutside} text={busy ? `${jobLabel(job)}…` : S.settings.audioOutsideText} />
+      {asking !== null && !busy && <MoveWhileRunning onMove={() => move(asking)} onCancel={() => setAsking(null)} />}
+      {job?.phase === 'done' && job.message && asking === null && (
+        <p className="muted" role="status">
+          {job.message}
+        </p>
+      )}
       {now.left.length > 0 && !busy && <p className="muted">{S.settings.audioOutsideLeft(now.left.join(', '))}</p>}
       {failed && !busy && (
         <p className="text-error" role="alert">
           {failed}
         </p>
       )}
+    </div>
+  )
+}
+
+export function MoveWhileRunning({ onMove, onCancel }: { onMove: () => void; onCancel: () => void }): ReactNode {
+  return (
+    <div className="confirm" role="alertdialog" aria-label={S.settings.audioOutside}>
+      <p>{S.settings.audioOutsideRunning}</p>
+      <div className="confirm-actions">
+        <button type="button" className="btn" onClick={onMove}>
+          {S.settings.moveAnyway}
+        </button>
+        <button type="button" className="btn" onClick={onCancel}>
+          {S.common.cancel}
+        </button>
+      </div>
     </div>
   )
 }
