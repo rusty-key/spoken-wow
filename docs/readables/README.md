@@ -115,6 +115,7 @@ plays (`pipelines/readables/tools/lib/absorb.mjs`).
 | review | `book_line` | corrected text | anyone, at `/readables` |
 | generate | `book_line` | mp3s and `take` rows | anyone with an ElevenLabs key |
 | export | `book_line` | `addons/Spoken_Readables/Data/Books.lua` | a maintainer, before a release |
+| `make compendium-languages` | `quest_line`, `entity_name` and `book_line` | `addons/Spoken_Quests/Text/<lang>.lua` and `addons/Spoken_Readables/Text/<lang>.lua` | a maintainer, before a release |
 
 ### A team's own wording
 
@@ -347,8 +348,9 @@ and to listen to wherever you are. Which readables exist and where they are come
 `Data/Places.lua` (`pipelines/readables/tools/places.mjs`); what this character has found, from
 `SpokenReadablesCharacter` (`Core.lua`); the words, from `Data/Books.lua`. In a Text Language other
 than English (Spoken's setting; the client's on Auto), a page is in that language where a voice pack
-in it has the page's words, else a text pack (`docs/contributors/TEXT-PACKS.md`), or where the client
-showed the page this session (`SpokenReadables:TextLanguagePageText`), and in English otherwise. That is
+in it has the page's words, else a text pack (`docs/contributors/TEXT-PACKS.md`), else where the
+client showed the page this session, else in Spoken's own `Text/<lang>.lua`
+(`SpokenReadables:TextLanguagePageText`), and in English otherwise. That is
 decided page by page, so one readable can be in two languages. Its title follows the same way
 (`SpokenReadables:TitleIn`). A caption is in the same words whatever the voice, English on an
 English client, and in the recording's language only where the client's has none

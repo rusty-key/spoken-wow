@@ -18,7 +18,13 @@ no release. Link it into the game from a checkout, or build a zip with
   play for the quest I just opened. Read the Spoken debug log and tell me why." The Developer page
   says so under its buttons. An agent that cannot read this computer's files (a chat in the
   browser) takes Copy the Debug Log instead, pasted into its window with the question.
-- `/spoken log [count] | copy | write | on | off | clear | diag`.
+- `/spoken log [count] | copy | write | on | off | clear | diag | load`.
+- `/spoken log load <label>` records every `/reload` from then on: the seconds from leaving the
+  interface to the first frame after the loading screen, and the memory Spoken, Spoken Quests and
+  Spoken Readables hold, as loaded and after Lua's clean-up. `/spoken log load` sums the runs up by label,
+  client and Text Language, with the median. `load off` stops it, `load clear` forgets the runs. Where
+  the client restarts its precise clock on a reload, the times are whole seconds. A login from the
+  character screen is not timed.
 - **Spoken > Developer > Testing > Copy Text** is off by default. This is the only place to
   turn it on or off. With Spoken Quests or Spoken Readables installed, it adds a scroll button
   to the game's quest, gossip and readable windows. Click it to select the client's current
@@ -48,6 +54,7 @@ How it works, what a line says and the API for feature addons:
 | `Log.lua` | the log: lines, sessions, Spoken's queue through its callbacks, logs handed in, the merge |
 | `Copy.lua` | the diagnostics written into the log, and the copy |
 | `Write.lua` | Write for an AI Agent: the snapshot, then the reload that writes the file |
+| `Load.lua` | what each reload takes and the memory held after it, by label |
 | `Screen.lua` | the reading window and the mailbox in the log and the snapshots, and which Spoken modules are installed |
 | `Text.lua` | the opt-in copy button, current client text and source diagnostics |
 | `Camera.lua` | the boss camera editor: the saved changes, the drag, wheel and guide, and what Spoken's TextView is handed |
@@ -59,4 +66,5 @@ How it works, what a line says and the API for feature addons:
 
 Package with `scripts/developer/package.sh`. Tests: `tests/lua/developer_log_test.lua` (this
 module) and `tests/lua/developer_hooks_test.lua` (Spoken's side); the camera editor in
-`tests/lua/developer_camera_test.lua`, and text copying in `tests/lua/developer_text_test.lua`.
+`tests/lua/developer_camera_test.lua`, text copying in `tests/lua/developer_text_test.lua`, and the
+load recorder in `tests/lua/developer_load_test.lua`.

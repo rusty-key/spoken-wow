@@ -1377,29 +1377,32 @@ end
 
 --- A line's words in the Text Language the player chose where the recording playing is in another:
 --- a voice pack's in it, which are what its voice says, else a text pack's (Spoken's Texts.lua), else
---- the words a voice pack carries of a line it has no take of. Its tokens filled in for the player,
---- and the language. Nil on Auto, and where none has the line.
---- Given a `language`, its words whether the player chose it or not.
+--- the words a voice pack carries of a line it has no take of, else Spoken's own, though not over
+--- the window's in the client's language, whose NPC may word it differently. Its tokens filled in for
+--- the player, and the language. Nil where none has the line, and on Auto where the words shown are already the
+--- client's: its window's say what this NPC said. A quest the Compendium has only in English
+--- (`textLocale`) is read from the packs on Auto too.
 ---@param soundData SoundData
----@param language string|nil
 ---@return string|nil text
 ---@return string|nil language
-function DataModules:TextPackText(soundData, language)
-    if not language then
-        local chosen
-        language, chosen = Language:GetTextLanguage()
-        if not chosen then return nil end
-    end
+function DataModules:TextPackText(soundData)
+    local language, chosen = Language:GetTextLanguage()
+    local inLanguage = not soundData.textLocale or soundData.textLocale == language
+    if not chosen and inLanguage then return nil end
     local voiced = PackWords(self, soundData, language, "TextByFileName")
     if voiced then return Utils:FillPlayerTokens(voiced), language end
+    local own
     if Spoken and Spoken.TextIn then
         for _, id in ipairs(self:LineIds(soundData.lineFile or soundData.fileName)) do
-            local text = Spoken:TextIn(language, "quests", "lines", id)
-            if text then return Utils:FillPlayerTokens(text), language end
+            local text, shipped = Spoken:TextIn(language, "quests", "lines", id)
+            if text and not shipped then return Utils:FillPlayerTokens(text), language end
+            own = own or text
         end
     end
     local written = PackWords(self, soundData, language, "LineTextByFileName")
     if written then return Utils:FillPlayerTokens(written), language end
+    local shown = inLanguage and language == Language:GetClientLanguage()
+    if own and not shown then return Utils:FillPlayerTokens(own), language end
     return nil
 end
 

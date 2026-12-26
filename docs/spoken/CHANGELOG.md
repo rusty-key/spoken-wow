@@ -4,6 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Azeroth's Compendium and captions show quests and books in your Text Language, with any voice pack.** Anything not translated yet stays in English. *([rusty-key](https://github.com/rusty-key))*
 - **Lower CPU use during combat, boss kills and world map use,** across Spoken and its Quests
   and Bosses modules. *([Ironship](https://github.com/Ironship))*
 - **The Compendium lists quests your voice pack has in your Text Language,** even ones Spoken itself does not have yet. *([rusty-key](https://github.com/rusty-key))*

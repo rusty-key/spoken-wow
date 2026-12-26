@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { normaliseText, shownPage, spokenText, spokenLines, isGeneratable, spokenWithTitle } from "./text.mjs";
+import { normaliseText, shownPage, writtenPage, spokenText, spokenLines, isGeneratable, spokenWithTitle } from "./text.mjs";
 
 test("CRLF becomes a newline", () => {
   assert.equal(normaliseText("Ola Morgan,\r\n\r\nOs negocios"), "Ola Morgan,\n\nOs negocios");
@@ -145,4 +145,8 @@ test("spokenText is unchanged by the line-kept form beside it", () => {
 
 test("a first page sent with its lines kept still opens with its title", () => {
   assert.equal(spokenWithTitle("Letter to Ello", "The letters\n\nflicker.", spokenLines), "Letter to Ello.\nThe letters\n\nflicker.");
+});
+
+test("a text pack's page keeps its paragraphs and its player tokens", () => {
+  assert.equal(writtenPage("Hola, $$N.$B$BTom &amp; $gamigo:amiga;."), "Hola, $N.\n\nTom & $gamigo:amiga;.");
 });

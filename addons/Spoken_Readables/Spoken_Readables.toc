@@ -29,6 +29,17 @@
 Checksum.lua
 Data/Books.lua
 Data/Places.lua
+# Every language on every client: the Text Language may not be the client's. Each file returns at once
+# unless its language is the Text Language.
+Text/deDE.lua
+Text/esES.lua
+Text/esMX.lua
+Text/frFR.lua
+Text/koKR.lua
+Text/ptBR.lua
+Text/ruRU.lua
+Text/zhCN.lua
+Text/zhTW.lua
 Locale/enUS.lua
 Locale/deDE.lua
 Locale/esES.lua

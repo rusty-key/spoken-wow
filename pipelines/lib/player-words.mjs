@@ -241,7 +241,7 @@ const TOKEN_CASE = new Set(["enUS"]);
 // A letter that glues to a token. Chinese and Japanese write no spaces at all, and Korean
 // attaches its particles ("$N님"), so a character of theirs after a token is the next word,
 // not the same one.
-const GLUED = String.raw`(?![\p{sc=Han}\p{sc=Hangul}\p{sc=Hiragana}\p{sc=Katakana}])\p{L}`;
+export const GLUED = String.raw`(?![\p{sc=Han}\p{sc=Hangul}\p{sc=Hiragana}\p{sc=Katakana}])\p{L}`;
 // Not followed by a glued letter: see "glued" above.
 // Not inside a declension escape: one without its case's word must keep its `$` for the gate.
 const UNDECLINED = String.raw`(?<!${DECLENSION.source})`;

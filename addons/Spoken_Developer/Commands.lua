@@ -9,7 +9,7 @@ local _, Developer = ...
 local L = Developer.L
 local Log, Copy, Box, Menu, Write = Developer.Log, Developer.Copy, Developer.Box, Developer.Menu, Developer.Write
 
-local USAGE = "/spoken log [count] | log copy | log write | log on | log off | log clear | log diag"
+local USAGE = "/spoken log [count] | log copy | log write | log on | log off | log clear | log diag | log load"
 local FILE = "WTF\\Account\\<account>\\SavedVariables\\Spoken_Developer.lua"
 
 --- The log, merged with any handed in, in the box. Returns how many lines it shows.
@@ -34,6 +34,8 @@ function Developer:Command(rest)
 	elseif rest == "write" then
 		-- An addon's command cannot reload: the snapshot, then /reload typed in for the next Enter.
 		Write:Now()
+	elseif rest == "load" or rest:find("^load ") then
+		self.LoadTime:Command(strtrim(rest:sub(5)))
 	elseif rest == "diag" then
 		if Log:IsOn() then
 			Copy:Snapshot("asked")

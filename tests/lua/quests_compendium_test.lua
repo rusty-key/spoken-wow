@@ -1091,6 +1091,59 @@ do
     Click("Kobold Candles")
     Expect("...and the English where that pack has none", PartOf(L.QUEST_PART_ACCEPT).text ~= nil
         and PartOf(L.QUEST_PART_ACCEPT).text:find("Hola", 1, true) == nil, true)
+    -- No Spanish voice: a text pack's words and titles, read on Auto as on a chosen Text Language.
+    testPack.METADATA.Language = "enUS"
+    local texts = _G.SpokenEnv.Texts
+    local wasLoaded, wasChosen, shownPage = texts.loaded, texts.chosen, stub.world.questID
+    texts.loaded, texts.chosen = "esMX", false
+    Spoken:RegisterText("esMX", "quests", { lines = { ["q:60:accept"] = "Hola del texto, $N.",
+        ["q:7:accept"] = "Texto con voz inglesa." }, titles = { [CANDLES] = "Velas" } })
+    Expect("on Auto a text pack titles a quest at once, with no wait for the client", Tab:Title(CANDLES), "Velas")
+    Tab:Refresh()
+    Click("Velas")
+    Expect("...and its words show for a quest this client never showed",
+        PartOf(L.QUEST_PART_ACCEPT).text, "Hola del texto, " .. UnitName("player") .. ".")
+    Click("Kobold Camp Cleanup")
+    local spanishPlay = PartButton(L.QUEST_PART_ACCEPT, "play")
+    spanishPlay.scripts.OnClick(spanishPlay)
+    Expect("...and Play captions the words the page shows, over an English voice",
+        Spoken:GetCurrent() and Spoken:GetCurrent().present.transcript, "Texto con voz inglesa.")
+    Spoken:StopAll()
+    stub.world.questID = CANDLES
+    Tab:Keep("accept", "Palabras de la ventana.", nil)
+    Click("Velas")
+    Expect("...but the words its own window showed win on Auto", PartOf(L.QUEST_PART_ACCEPT).text,
+        "Palabras de la ventana.")
+    texts:Reset()
+    texts.chosen = true
+    Spoken:RegisterText("esMX", "quests", { lines = { ["q:60:accept"] = "Texto de Spoken." },
+        titles = { [CANDLES] = "Velas de Spoken" } }, true)
+    Tab:Keep("accept", "Palabras de la ventana.", "Velas de la ventana")
+    Expect("a title the client showed comes before the one Spoken ships", Tab:Title(CANDLES), "Velas de la ventana")
+    Expect("the client's own language, chosen, keeps the window's words over Spoken's",
+        VO.DataModules:TextPackText({ fileName = "60-accept", text = "Palabras de la ventana." }), nil)
+    Expect("...but not over a line it has only in English",
+        VO.DataModules:TextPackText({ fileName = "60-accept", textLocale = "enUS" }), "Texto de Spoken.")
+    Spoken:RegisterText("esMX", "quests", { lines = { ["q:60:accept"] = "De un paquete." } })
+    Expect("...and an installed pack's words still come first",
+        VO.DataModules:TextPackText({ fileName = "60-accept", text = "Palabras de la ventana." }), "De un paquete.")
+    local UNWRITTEN = 92434
+    Expect("a quest with no English and no translation has nothing to read", Tab:HasWords(UNWRITTEN), false)
+    Spoken:RegisterText("esMX", "quests", { lines = { ["q:92434:accept"] = "Sangre en las calles." } }, true)
+    Expect("...and is no longer missing once Spoken ships its words", Tab:HasWords(UNWRITTEN), true)
+    local fontFor, titleFont, titleFile = Spoken.FontForLanguage, _G.QuestTitleFont, nil
+    _G.QuestTitleFont = { GetFont = function() return "Fonts/MORPHEUS.TTF", 18 end }
+    Spoken.FontForLanguage = function(_, _, code) return "Fonts/" .. code .. ".ttf" end
+    local heading = page.body.parts[1].heading
+    heading.SetFont = function(_, file) titleFile = file end
+    page.body:SetParts(page.body.lastParts)
+    Expect("a quest's page is written in a font that draws the Text Language", titleFile, "Fonts/esMX.ttf")
+    Spoken.FontForLanguage, _G.QuestTitleFont, heading.SetFont = fontFor, titleFont, nil
+    VO.Addon.db.global.CompendiumText.esMX[CANDLES] = nil
+    stub.world.questID = shownPage
+    texts:Reset()
+    texts.loaded, texts.chosen = wasLoaded, wasChosen
+    testPack.METADATA.Language = "esMX"
     -- Classic Era's client, as here, has no C_QuestLog.GetTitleForQuestID to ask for a quest it
     -- has not shown: the Spanish pack's title, not the English.
     local UNSEEN = 424242
