@@ -11,7 +11,7 @@ import path from "node:path";
 
 import { absorb } from "../../pipelines/readables/tools/lib/absorb.mjs";
 
-const require = createRequire(path.join(process.env.NODE_PATH || "/srv/spoken/current/node_modules", "x.js"));
+const require = createRequire(path.join(process.env.NODE_PATH || "/srv/spoken/current/apps/web/node_modules", "x.js"));
 const { Client } = require("pg");
 
 const apply = process.argv.includes("--apply");
