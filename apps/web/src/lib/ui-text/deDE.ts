@@ -680,13 +680,15 @@ const deDE: Dictionary = {
         item: "Gegenstand",
       },
       audio: {
-        missing: "Fehlt",
+        untranslated: "Unübersetzt",
+        missing: "Kein Audio",
         stale: "Veraltet",
         current: "Aktuell",
       },
       /** Dieselben Zustände, wie Zeile und Pille sie sagen: klein. */
       audioLower: {
-        missing: "fehlt",
+        untranslated: "unübersetzt",
+        missing: "kein Audio",
         stale: "veraltet",
         current: "aktuell",
       },

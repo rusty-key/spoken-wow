@@ -10,6 +10,7 @@
  * readables have `id`, `file` and a `state` - so the reading is done once, here, rather than in
  * a row that would silently render an empty panel if it reached for the wrong pair.
  */
+import { hasTake } from "@/lib/audio-state";
 import { withLang, type Place } from "@/lib/lang";
 import { noApiKeyMessage } from "@/lib/no-api-key";
 import type { ResultLine as BookLine } from "@/lib/readables/search";
@@ -205,7 +206,7 @@ function zoneDetail(line: ZoneLine, version: number | undefined, place: Place): 
     aside: line.zoneName,
     stale: isStale("places", line),
     text: line.text,
-    audioSrc: line.state === "missing" ? null : audio("places", `${line.file}.mp3`, version, place),
+    audioSrc: !hasTake(line.state) ? null : audio("places", `${line.file}.mp3`, version, place),
     lineId: line.id,
   };
 }
@@ -219,7 +220,7 @@ function bookDetail(line: BookLine, version: number | undefined, place: Place): 
     aside: `page ${line.pageNumber} of ${line.pageCount}`,
     stale: isStale("readables", line),
     text: line.text,
-    audioSrc: line.state === "missing" ? null : audio("readables", `${line.file}.mp3`, version, place),
+    audioSrc: !hasTake(line.state) ? null : audio("readables", `${line.file}.mp3`, version, place),
     lineId: line.id,
   };
 }
@@ -235,7 +236,7 @@ function bossDetail(line: BossLine, version: number | undefined, place: Place): 
     text: line.text,
     // A take of a story since withdrawn would play words the panel no longer shows.
     audioSrc:
-      line.text === null || line.state === "missing" ? null : audio("bosses", `${line.file}.mp3`, version, place),
+      line.text === null || !hasTake(line.state) ? null : audio("bosses", `${line.file}.mp3`, version, place),
     lineId: line.id,
   };
 }

@@ -52,6 +52,19 @@ describe("stateOf", () => {
     expect(stateOf(page(), undefined)).toBe("missing");
   });
 
+  it("is untranslated, not missing, when the language has no text to voice", () => {
+    const untranslated = page({
+      generatable: false,
+      skipReason: "untranslated",
+      missing: { text: true, title: false },
+    });
+    expect(stateOf(untranslated, undefined)).toBe("untranslated");
+  });
+
+  it("is in no state for a page nothing can voice", () => {
+    expect(stateOf(page({ generatable: false, skipReason: "empty" }), undefined)).toBeNull();
+  });
+
   it("is current when the take's hash matches the spoken text", () => {
     expect(stateOf(page(), take())).toBe("current");
   });
@@ -140,7 +153,7 @@ describe("search", () => {
   it("counts every matching line's state, not just the page shown", () => {
     const takes = new Map([["b:10", take()]]);
     const result = search(pages, context({ takes }));
-    expect(result.counts).toEqual({ all: 3, missing: 2, stale: 0, current: 1 });
+    expect(result.counts).toEqual({ all: 3, untranslated: 0, missing: 2, stale: 0, current: 1 });
     expect(result.total).toBe(3);
   });
 

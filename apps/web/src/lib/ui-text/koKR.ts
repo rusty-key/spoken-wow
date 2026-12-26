@@ -677,13 +677,15 @@ const koKR: Dictionary = {
         item: "아이템",
       },
       audio: {
-        missing: "누락",
+        untranslated: "번역 안 됨",
+        missing: "오디오 없음",
         stale: "구버전",
         current: "최신",
       },
       /** 행과 알약이 쓰는 같은 상태를 소문자로 쓴 것입니다. */
       audioLower: {
-        missing: "누락",
+        untranslated: "번역 안 됨",
+        missing: "오디오 없음",
         stale: "구버전",
         current: "최신",
       },

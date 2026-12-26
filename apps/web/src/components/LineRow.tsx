@@ -478,7 +478,9 @@ export default function LineRow({
             <StateWord tone="current">v{state.version}</StateWord>
           ) : missing ? (
             <StateWord tone={missing.kind === "gap" ? "missing" : "skip"} title={missing.kind === "skip" ? t.notVoiced : undefined}>
-              {missing.skipReason ?? (missing.kind === "gap" ? t.noAudio : t.notVoiced)}
+              {missing.skipReason === "untranslated"
+                ? text.catalogue.facets.audioLower.untranslated
+                : missing.skipReason ?? (missing.kind === "gap" ? t.noAudio : t.notVoiced)}
             </StateWord>
           ) : stale ? (
             <StateWord tone="stale" title={t.outdatedWhy}>

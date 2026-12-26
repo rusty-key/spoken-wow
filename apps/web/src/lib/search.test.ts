@@ -233,6 +233,16 @@ describe("gaps", () => {
     expect(isGap(progress, store)).toBe(true);
   });
 
+  it("state untranslated returns the lines with no text in the language, which missing leaves out", () => {
+    const [first, ...rest] = corpus.lines;
+    const translated = { ...corpus, lines: [{ ...first, skipReason: "untranslated" as const }, ...rest] };
+    const found = search(translated, new Set(), { state: "untranslated" });
+    expect(found.lines.map((line) => line.lineId)).toEqual([first.lineId]);
+    expect(found.counts.untranslated).toBe(1);
+    const missing = matchingLines(translated, new Set(), { state: "missing" });
+    expect(missing.some((line) => line.lineId === first.lineId)).toBe(false);
+  });
+
   it("state missing returns only voiceable lines with no audio", () => {
     const lines = all({ state: "missing" });
     expect(lines.length).toBeGreaterThan(0);

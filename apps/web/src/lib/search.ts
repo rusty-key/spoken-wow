@@ -576,7 +576,7 @@ const statesKey = Symbol.for("spoken.quests-audio-states");
 
 /**
  * Each line's audio state, for the state filter and the counts beside it alike, or null for one
- * in none: it cannot be voiced, or has audio nobody asked the staleness of.
+ * in none: it has text that cannot be voiced, or audio nobody asked the staleness of.
  *
  * Absent `stale` means nobody asked for it, so nothing is stale rather than everything: the
  * honest answer to "which audio is out of date?" without the data is none, not all. Current
@@ -598,7 +598,8 @@ function audioStates(
       const file = audioRelPath(line);
       if (stale?.has(file)) state = "stale";
       else if (store.has(file)) state = stale ? "current" : null;
-      else state = isGap(line, store, overrides) ? "missing" : null;
+      else if (isGap(line, store, overrides)) state = "missing";
+      else state = line.skipReason === "untranslated" ? "untranslated" : null;
       states.set(line, state);
     }
     return state;
@@ -621,7 +622,7 @@ export function search(
   const { state } = filters;
   const stateOf = audioStates(store, context.overrides, context.stale);
   const all = state ? unstated.filter((line) => stateOf(line) === state) : unstated;
-  const counts: StateCounts = { all: unstated.length, missing: 0, stale: 0, current: 0 };
+  const counts: StateCounts = { all: unstated.length, untranslated: 0, missing: 0, stale: 0, current: 0 };
   for (const line of unstated) {
     const each = stateOf(line);
     if (each) counts[each]++;

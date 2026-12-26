@@ -650,12 +650,14 @@ const zhCN: Dictionary = {
         item: "物品",
       },
       audio: {
-        missing: "缺失",
+        untranslated: "未翻译",
+        missing: "无音频",
         stale: "已过期",
         current: "最新",
       },
       audioLower: {
-        missing: "缺失",
+        untranslated: "未翻译",
+        missing: "无音频",
         stale: "已过期",
         current: "最新",
       },

@@ -5,19 +5,18 @@
 // code does not. Everything both sides need lives here. lib/line-fields.ts is the quests
 // side's version of the same rule.
 
+import { AUDIO_STATES, type AudioState } from "@/lib/audio-state";
 import { RECORDED, type Recorded } from "@/lib/recordings/live";
 
 export const FIELDS = ["any", "name", "zone", "text"] as const;
 export const KINDS = ["zone", "subzone"] as const;
-export const STATES = ["missing", "stale", "current"] as const;
 // One value rather than a boolean, so "resolved" or "any" can be added without changing
 // the shape of the URL that is already out there in shared links.
 export const REPORTS = ["open"] as const;
 
 export type Field = (typeof FIELDS)[number];
 export type Kind = (typeof KINDS)[number];
-/** missing = no audio; stale = audio predates a text change; current = neither. */
-export type State = (typeof STATES)[number];
+export type State = AudioState;
 export type Reports = (typeof REPORTS)[number];
 
 export type LineFilters = {
@@ -100,7 +99,7 @@ export function filtersFromParams(params: URLSearchParams): LineFilters {
     field: oneOf(params.get("field"), FIELDS),
     kind: oneOf(params.get("kind"), KINDS),
     mapID: Number.isFinite(mapID) && mapID > 0 ? mapID : undefined,
-    state: oneOf(params.get("state"), STATES),
+    state: oneOf(params.get("state"), AUDIO_STATES),
     dirty: params.get("dirty") === "1" || undefined,
     short: params.get("short") === "1" || undefined,
     reports: oneOf(params.get("fb"), REPORTS),

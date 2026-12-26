@@ -2,9 +2,9 @@
 //
 // The states mean what they mean for places: stale is a take whose hash is not the entry's.
 // A boss with no story in the language has no hash, so with a take it is stale and without one
-// it is missing; either way there is nothing to voice until somebody writes it.
+// it is untranslated; either way there is nothing to voice until somebody writes it.
 
-import { byState, type StateCounts } from "@/lib/audio-state";
+import { byState, unvoicedState, type StateCounts } from "@/lib/audio-state";
 import { isDirty } from "@/lib/generation/dirty";
 import { recordedMatches, type LiveRecording } from "@/lib/recordings/live";
 import { madeByFacets, madeByMatches, type MadeBy, type MadeByFacets } from "@/lib/takes/made-by";
@@ -33,7 +33,7 @@ export type ResultLine = {
   chars: number;
   short: boolean;
   file: string;
-  state: State;
+  state: State | null;
   take: Take | null;
   reportsOpen: number;
   /** A take cut before a pronunciation it speaks changed; see lib/generation/dirty.ts. */
@@ -61,8 +61,8 @@ export type SearchResult = {
   recordable?: true;
 };
 
-export function stateOf(entry: Pick<BossEntry, "hash">, take: Take | undefined): State {
-  if (!take) return "missing";
+export function stateOf(entry: Pick<BossEntry, "hash">, take: Take | undefined): State | null {
+  if (!take) return unvoicedState(entry.hash === null ? "untranslated" : null);
   return entry.hash !== null && take.textHash === entry.hash ? "current" : "stale";
 }
 

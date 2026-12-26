@@ -61,6 +61,13 @@ describe("stateOf", () => {
     expect(stateOf(entry(), undefined)).toBe("missing");
   });
 
+  it("is untranslated, not missing, when the language has no text to voice", () => {
+    const untranslated = entry({ spoken: "", missing: { text: true, name: false, zone: false } });
+    expect(stateOf(untranslated, undefined)).toBe("untranslated");
+    const unnamed = entry({ missing: { text: false, name: true, zone: false } });
+    expect(stateOf(unnamed, undefined)).toBe("missing");
+  });
+
   it("is current when the take was cut from this exact spoken text", () => {
     expect(stateOf(entry(), take())).toBe("current");
   });
@@ -183,7 +190,7 @@ describe("search", () => {
     const result = search(entries, context({ takes }), { state: "missing" });
 
     expect(result.total).toBe(3);
-    expect(result.counts).toEqual({ all: 5, missing: 3, stale: 1, current: 1 });
+    expect(result.counts).toEqual({ all: 5, untranslated: 0, missing: 3, stale: 1, current: 1 });
   });
 
   /**

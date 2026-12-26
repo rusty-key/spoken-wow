@@ -677,13 +677,15 @@ const esES: Dictionary = {
         item: "Objeto de inventario",
       },
       audio: {
-        missing: "Ausente",
+        untranslated: "Sin traducir",
+        missing: "Sin audio",
         stale: "Desactualizado",
         current: "Al día",
       },
       /** Los mismos estados que una fila y una píldora, en minúscula. */
       audioLower: {
-        missing: "ausente",
+        untranslated: "sin traducir",
+        missing: "sin audio",
         stale: "desactualizado",
         current: "al día",
       },

@@ -7,9 +7,10 @@ import { Untranslated, UntranslatedMark } from "@/components/Untranslated";
 import FilterLink from "@/components/FilterLink";
 import { ChevronDownIcon, PlayIcon } from "lucide-react";
 
-import { RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
+import { AudioStateWord, RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
 import { useUiText } from "@/components/UiTextProvider";
 import { plural } from "@/lib/plural";
+import { hasTake } from "@/lib/audio-state";
 import { fill } from "@/lib/site-text/format";
 import { useState } from "react";
 
@@ -122,16 +123,16 @@ export function PageRow({
   onOverride,
   onOverrideAnswered,
 }: Props) {
-  const playable = line.state !== "missing";
+  const playable = hasTake(line.state);
   const t = useUiText();
   const [expanded, setExpanded] = useState(false);
   // Missing or outdated audio makes generating the row's task: a gold button, not a menu item.
   const subject = fill(t.catalogue.row.actions.pageSubject, { page: line.pageNumber, title: line.title });
   const needsTake = canRegenerate && line.generatable && (line.state === "missing" || line.state === "stale");
   const generate: RowAction = {
-    label: line.state === "missing" ? t.catalogue.row.generate : t.catalogue.row.regenerate,
+    label: !hasTake(line.state) ? t.catalogue.row.generate : t.catalogue.row.regenerate,
     aria: fill(
-      line.state === "missing" ? t.catalogue.row.actions.generateForPage : t.catalogue.row.actions.regenerateForPage,
+      !hasTake(line.state) ? t.catalogue.row.actions.generateForPage : t.catalogue.row.actions.regenerateForPage,
       { page: line.pageNumber, title: line.title },
     ),
     disabled: !line.generatable
@@ -238,14 +239,12 @@ export function PageRow({
             <StateWord tone="error">{state.message}</StateWord>
           ) : state?.phase === "done" ? (
             <StateWord tone="current">v{state.version}</StateWord>
-          ) : !line.generatable ? (
+          ) : !line.generatable && line.state !== "untranslated" ? (
             // Why this page is silent, rather than leaving it looking merely un-narrated. It
             // is in the corpus because the game has it.
             <span className="text-muted-foreground italic">{line.skipReason}</span>
           ) : line.state !== "current" ? (
-            <StateWord tone={line.state}>
-              {line.state === "missing" ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
-            </StateWord>
+            <AudioStateWord state={line.state} />
           ) : (
             // Which take is live, and the way to any other. The label IS the control: the
             // number is the question, and "which other numbers are there" is what a click

@@ -678,13 +678,15 @@ const ptBR: Dictionary = {
         item: "Item",
       },
       audio: {
-        missing: "Ausente",
+        untranslated: "Não traduzido",
+        missing: "Sem áudio",
         stale: "Desatualizado",
         current: "Atualizado",
       },
       /** Os mesmos estados como uma linha e uma pílula os dizem: minúsculo. */
       audioLower: {
-        missing: "ausente",
+        untranslated: "não traduzido",
+        missing: "sem áudio",
         stale: "desatualizado",
         current: "atualizado",
       },

@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { useUiText } from "@/components/UiTextProvider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { AudioState } from "@/lib/audio-state";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
 
@@ -123,12 +124,13 @@ export function BatchGenerate({
   onClick,
 }: {
   total: number;
-  state: "missing" | "stale" | "current" | undefined;
+  state: AudioState | undefined;
   /** Which word the count is of: lines, or pages. */
   noun: "line" | "page";
   onClick: () => void;
 }) {
   const t = useUiText().catalogue.row.batch;
+  if (state === "untranslated") return null;
   const count = total.toLocaleString();
   const what =
     noun === "page" ? (total === 1 ? t.pageOne : t.pageMany) : total === 1 ? t.one : t.many;
@@ -156,4 +158,12 @@ export function StateWord({ tone, title, children }: { tone: StateTone; title?: 
       {children}
     </span>
   );
+}
+
+/** StateWord for a row whose audio is not current; null is a line that cannot be voiced. */
+export function AudioStateWord({ state }: { state: Exclude<AudioState, "current"> | null }) {
+  const { row, facets } = useUiText().catalogue;
+  if (state === null) return <StateWord tone="skip">{row.notVoiced}</StateWord>;
+  if (state === "untranslated") return <StateWord tone="skip">{facets.audioLower.untranslated}</StateWord>;
+  return <StateWord tone={state}>{state === "missing" ? row.noAudio : row.outdated}</StateWord>;
 }

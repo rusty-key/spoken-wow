@@ -7,8 +7,9 @@ import { Untranslated, UntranslatedMark } from "@/components/Untranslated";
 import FilterLink from "@/components/FilterLink";
 import { ChevronDownIcon, PlayIcon } from "lucide-react";
 
-import { RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
+import { AudioStateWord, RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
 import { useUiText } from "@/components/UiTextProvider";
+import { hasTake } from "@/lib/audio-state";
 import { fill } from "@/lib/site-text/format";
 import { useState } from "react";
 
@@ -131,9 +132,9 @@ export function LineRow<L extends ExplorerLine>({
   // Missing or outdated audio makes generating the row's task: a gold button, not a menu item.
   const needsTake = canRegenerate && !unwritten && (line.state === "missing" || line.state === "stale");
   const generate: RowAction = {
-    label: line.state === "missing" ? t.catalogue.row.generate : t.catalogue.row.regenerate,
+    label: !hasTake(line.state) ? t.catalogue.row.generate : t.catalogue.row.regenerate,
     aria: fill(
-      line.state === "missing" ? t.catalogue.row.actions.generateForPlace : t.catalogue.row.actions.regenerateForPlace,
+      !hasTake(line.state) ? t.catalogue.row.actions.generateForPlace : t.catalogue.row.actions.regenerateForPlace,
       { subject: line.name },
     ),
     disabled: state?.phase === "busy" ? t.catalogue.row.generatingAlready : undefined,
@@ -254,9 +255,7 @@ export function LineRow<L extends ExplorerLine>({
           ) : state?.phase === "done" ? (
             <StateWord tone="current">v{state.version}</StateWord>
           ) : line.state !== "current" ? (
-            <StateWord tone={line.state}>
-              {line.state === "missing" ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
-            </StateWord>
+            <AudioStateWord state={line.state} />
           ) : unwritten ? null : (
             // Which take is live, and the way to any other. The label IS the control, so
             // there is no second icon for a history nobody knew was there.
@@ -305,7 +304,7 @@ export function LineRow<L extends ExplorerLine>({
             ...(needsTake ? [generate] : []),
           ]}
           more={[
-            ...(canRegenerate && !unwritten && !needsTake ? [generate] : []),
+            ...(canRegenerate && !unwritten && !needsTake && line.state !== "untranslated" ? [generate] : []),
             ...(canOverride && overridable
               ? [
                   {

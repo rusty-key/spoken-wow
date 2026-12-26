@@ -157,3 +157,22 @@ test("Done closes the filter panel and puts focus back on Filters", async () => 
   expect(filters.getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(filters);
 });
+
+test("the untranslated button shows only where something is untranslated", () => {
+  const bar = (untranslated: number) => (
+    <QuestsSearchBar
+      query=""
+      filters={{}}
+      facets={{ races: [], genders: [], flavors: [], voices: [], flavorScopes: [], zones: [], game: "classic" }}
+      counts={{ all: 5, untranslated, missing: 1, stale: 0, current: 0 }}
+      onQuery={() => {}}
+      onFilters={() => {}}
+      onClearAll={() => {}}
+      canTriage
+    />
+  );
+  const { rerender } = render(bar(0));
+  expect(screen.queryByRole("button", { name: /^Untranslated/ })).toBeNull();
+  rerender(bar(4));
+  expect(screen.queryByRole("button", { name: /^Untranslated/ })).not.toBeNull();
+});
