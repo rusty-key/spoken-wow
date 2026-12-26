@@ -1233,7 +1233,11 @@ function SpokenReadables:SetupReadables()
 		build = Build,
 		open = function() SpokenReadables:ShowReadables() end,
 		-- Come back to from another tab: where the player stands now, unless they chose here.
-		onShow = function() if selection == landed then selection = nil end end,
+		onShow = function()
+			if selection == landed then selection = nil end
+			-- The quest history may not have been loaded yet at the last loading screen.
+			SpokenReadables:FindQuestReadables()
+		end,
 		enabled = function() return SpokenReadables:IsPartOn() end,
 		-- Unlock Unfound Readables, on Spoken's page.
 		unlock = {

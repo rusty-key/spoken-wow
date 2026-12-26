@@ -159,12 +159,21 @@ end
 --- Remember that this character has opened or carried `book`, or completed a quest it is had in,
 --- whether or not it was read aloud.
 function SpokenReadables:MarkBookFound(book)
-	if not book or not SpokenReadablesCharacter then
-		return
-	end
+	self:MarkBooksFound({ book })
+end
+
+--- MarkBookFound for several at once, so an open Readables tab is drawn again once, not for each.
+function SpokenReadables:MarkBooksFound(books)
+	if not SpokenReadablesCharacter then return end
 	SpokenReadablesCharacter.found = SpokenReadablesCharacter.found or {}
-	if SpokenReadablesCharacter.found[book] then return end
-	SpokenReadablesCharacter.found[book] = true
+	local new = false
+	for _, book in ipairs(books) do
+		if not SpokenReadablesCharacter.found[book] then
+			SpokenReadablesCharacter.found[book] = true
+			new = true
+		end
+	end
+	if not new then return end
 	-- The Readables tab open meanwhile ticks it and counts it now, not when it is next opened.
 	if self.readables and self.readables:IsVisible() and self.RefreshReadables then self:RefreshReadables() end
 end

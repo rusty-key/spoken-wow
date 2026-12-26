@@ -4,7 +4,6 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **The Compendium unlocks letters, notes and books from quests you have already completed,** even if you no longer have them. *([anon1231823](https://github.com/anon1231823))*
 - **Azeroth's Compendium and captions show quests and books in your Text Language, with any voice pack.** Anything not translated yet stays in English. *([rusty-key](https://github.com/rusty-key))*
 - **Lower CPU use during combat, boss kills and world map use,** across Spoken and its Quests
   and Bosses modules. *([Ironship](https://github.com/Ironship))*

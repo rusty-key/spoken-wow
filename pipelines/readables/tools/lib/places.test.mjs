@@ -139,6 +139,11 @@ test("a place had in too many zones is wide, and an event's names it", () => {
   assert.equal(placeLua(place), '{ kind = "carried", type = "letter", event = "winterveil", wide = true }');
 });
 
+test("a place names the quests that prove it was had", () => {
+  assert.equal(placeLua({ kind: "carried", type: "letter", zones: [1429], quests: [4, 30] }),
+    '{ kind = "carried", type = "letter", zones = { 1429 }, quests = { 4, 30 } }');
+});
+
 test("a readable read from nowhere known is typed and has no kind", () => {
   assert.equal(placeLua(unplacedPlace({ title: "Mountaineer Gretchen's Report", texts: ["Words."] })), '{ type = "scroll" }');
 });

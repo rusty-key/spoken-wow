@@ -432,6 +432,10 @@ try {
   for (const r of await q("SELECT QuestID, ObjectID FROM quest_objectives WHERE Type = 1 AND (Flags & 4) = 0 AND ObjectID IN (?)", [list(items)])) {
     pairs.push([Number(r.QuestID), Number(r.ObjectID)]);
   }
+  // Mailed after the quest. A row under a full chance or in a group is one the mail may leave out.
+  for (const r of await q("SELECT a.ID, m.Item FROM quest_template_addon a JOIN mail_loot_template m ON m.Entry = a.RewardMailTemplateID WHERE m.ItemType = 0 AND m.Chance >= 100 AND m.GroupId = 0 AND m.Item IN (?)", [list(items)])) {
+    pairs.push([Number(r.ID), Number(r.Item)]);
+  }
   provedBy = provingQuests(pairs, itemBook, FOREVER_QUESTS);
 
   // And what the DB cannot see. A hand source that matches one the DB found gives it its zones.
@@ -487,7 +491,8 @@ for (const [id, book] of [...books].sort((a, b) => compareIds(a[0], b[0]))) {
 
 await writePlaces(books, placements);
 console.log(`${counts.world} in the world, ${counts.carried} carried (${counts.wide} across Azeroth, ${counts.event} at events), ` +
-  `${counts.unplaced} read by players from nowhere known, ${counts.nowhere} with no place, ${counts.gone} that cannot be had`);
+  `${counts.unplaced} read by players from nowhere known, ${counts.nowhere} with no place, ${counts.gone} that cannot be had, ` +
+  `${counts.quests} found by a completed quest`);
 console.log(`${counts.inDungeon} in dungeons: ` + [...counts.dungeons].sort((a, b) => a[0] - b[0])
   .map(([d, n]) => `${n} in ${DUNGEONS[d].name}`).join(", "));
 console.log(Object.entries(counts.types).map(([t, n]) => `${n} ${t}`).join(", "));
