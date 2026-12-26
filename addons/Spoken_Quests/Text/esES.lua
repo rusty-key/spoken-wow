@@ -1289,7 +1289,7 @@ Spoken:RegisterText("esES", "quests", {
 		[1560] = "La misión de Tooga",
 		[1578] = "Abastecer al frente",
 		[1579] = "Mecanismos eléctricos",
-		[1580] = " Los electromuelles",
+		[1580] = "Los electromuelles",
 		[1581] = "Elixires para Filohoja",
 		[1582] = "El jubón de brillo lunar",
 		[1598] = "El libro robado",

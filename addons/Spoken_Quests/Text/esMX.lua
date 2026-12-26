@@ -3328,8 +3328,6 @@ Spoken:RegisterText("esMX", "quests", {
 		[8408] = "Lucha por Garganta Grito de Guerra",
 		[8409] = "Los barriles dañados",
 		[8410] = "Maestría elemental",
-		[8411] = "[DEPRECATED]Dominar los elementos",
-		[8412] = "[DEPRECATED]Tótem de espíritu",
 		[8413] = "Vudú",
 		[8414] = "Expulsión de los demonios",
 		[8415] = "Campamento del Orvallo",

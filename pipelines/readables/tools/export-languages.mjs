@@ -97,7 +97,7 @@ try {
       await writeFile(join(ADDONS, module, "Text", `${lang}.lua`), text);
     };
     await write("Spoken_Quests", registerLua(lang, "quests", { titles: quests.titles, lines: quests.lines }, header("Quest text and titles", lang)));
-    await write("Spoken_Readables", registerLua(lang, "readables", readables, header("Book pages and titles", lang)));
+    await write("Spoken_Readables", registerLua(lang, "readables", { pages: readables.pages, titles: readables.titles }, header("Book pages and titles", lang)));
 
     const c = coverage(english, quests.lines);
     const untitled = [...listed].filter((id) => !quests.titles.has(id)).length;
@@ -106,6 +106,7 @@ try {
     console.log(`  quests with English words: ${c.quests}: ${c.whole} wholly in ${lang}, ${c.partly} partly, ${c.none} English only (${c.missing} of ${c.texts} texts missing)`);
     console.log(`  quest titles missing: ${untitled} of ${listed.size}`);
     console.log(`  pages missing: ${pageBook.size - readables.pages.size} of ${pageBook.size}; book titles missing: ${books.size - readables.titles.size} of ${books.size}`);
+    for (const row of [...quests.faults, ...readables.faults]) console.log(`  to repair in the database: ${row}`);
   }
 } finally {
   await pool.end();

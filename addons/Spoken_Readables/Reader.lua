@@ -378,7 +378,8 @@ function SpokenReadables:RememberPageText(pageId, language, text, title)
 	self.pageText = self.pageText or {}
 	self.pageText[language] = self.pageText[language] or {}
 	self.pageText[language][pageId] = text:gsub("\r\n?", "\n"):gsub("%$[Bb]", "\n")
-		:gsub("<[^>]+>", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+		:gsub("<[^>]+>", " "):gsub("[ \t]+", " "):gsub(" ?\n ?", "\n"):gsub("\n\n+", "\n\n")
+		:gsub("^%s+", ""):gsub("%s+$", "")
 	local book = self:PlaceOf(pageId)
 	if book and type(title) == "string" and title ~= "" then
 		self.bookTitle = self.bookTitle or {}
@@ -491,12 +492,15 @@ function SpokenReadables:CaptionText(pageId, clipLanguage, clipText)
 end
 
 --- A readable's title in `language`: the one the client showed this session, else a text pack's,
---- else the one a pack in it gives `pageId` in its index. Nil where Spoken has none: the corpus's
---- title is English.
+--- else the one a pack in it gives `pageId` in its index, else Spoken's own. Nil where Spoken has
+--- none: the corpus's title is English.
 function SpokenReadables:TitleIn(book, pageId, language)
 	local kept = self.bookTitle and self.bookTitle[language] and self.bookTitle[language][book]
-	local packed = Spoken and Spoken.TextIn and Spoken:TextIn(language, "readables", "titles", book)
-	return kept or packed or self:PackTitleOf(pageId, language)
+	if kept then return kept end
+	local text, shipped
+	if Spoken and Spoken.TextIn then text, shipped = Spoken:TextIn(language, "readables", "titles", book) end
+	if text and not shipped then return text end
+	return self:PackTitleOf(pageId, language) or text
 end
 
 local titles = setmetatable({}, { __mode = "k" })

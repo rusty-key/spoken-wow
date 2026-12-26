@@ -9,11 +9,24 @@ const MOMENTS = ["accept", "progress", "complete"];
 /** The tokens the addon fills. One glued to a letter is broken, save German's and French's s ("$Ns", "$cs"). */
 const FILLED = new RegExp(String.raw`\$g[^:;]*:[^;]*;|\$[bB]|\$[nNcCrR](?!${GLUED})|\$[nNcC]s(?!\p{L})`, "gu");
 
+/** UTF-8 once read as Latin-1 ("menÃ©"), or a character already lost. Portuguese writes "NÃO". */
+const GARBLED = /[ÃÂ][\u0080-\u00BF]|\uFFFD/;
+
+/** What is wrong with a database row's words, or null: the English reads better than any of these. */
+export function fault(text) {
+  if (String(text ?? "").trim() === "NULL") return "NULL";
+  return GARBLED.test(text ?? "") ? "garbled" : null;
+}
+
+/** As fault, for a quest's title. One that opens with a bracket is a developer's note: "[DEPRECATED]…". */
+const titleFault = (name) => fault(name) ?? (name.startsWith("[") ? "tagged" : null);
+
 /**
- * A line as the addon reads it, or null where it has no words or a token the addon cannot fill
- * ("$2oa bombas"): shown raw it would read as a fault, and the English line has the amount.
+ * A line as the addon reads it, or null where it has no words, damaged ones or a token the addon
+ * cannot fill ("$2oa bombas"): shown raw it would read as a fault, and the English line has the amount.
  */
 export function writtenLine(text) {
+  if (fault(text)) return null;
   const written = writtenPlayerTokens(String(text ?? "").replace(/\r\n?/g, "\n").replace(/\|n/g, "\n")).trim();
   return written === "" || written.replace(FILLED, "").includes("$") ? null : written;
 }
@@ -32,20 +45,31 @@ export function listedQuests(lua) {
  * @param ignored line ids left out of every pack
  * @param titles `{ questId, name, english }`. One that repeats the English is left out, so a
  *   client that knows the quest in its own language still titles it.
+ * @returns the words, and `faults`, the rows left out until the database is repaired
  */
 export function questWords({ listed, lines, english, ignored, titles }) {
   const kept = [];
+  const faults = [];
   for (const { lineId, questId, text } of lines) {
     if (!listed.has(questId) || ignored.has(lineId) || english.get(lineId) === text) continue;
+    if (fault(text)) faults.push(`${lineId}: ${fault(text)}`);
     const words = writtenLine(text);
     if (words) kept.push({ lineId, questId, moment: MOMENTS.indexOf(lineId.split(":")[2]), words });
   }
+  // The Compendium asks for a quest's plain line, which one kept only by its wordings does not have.
+  const momentOf = (lineId) => lineId.split(":").slice(0, 3).join(":");
+  const plain = new Set(kept.filter((line) => !/:w\d/.test(line.lineId)).map((line) => momentOf(line.lineId)));
+  const first = kept.filter((line) => /:w1(?:$|:)/.test(line.lineId) && !plain.has(momentOf(line.lineId)));
+  kept.push(...first.map((line) => ({ ...line, lineId: line.lineId.replace(":w1", "") })));
   kept.sort((a, b) => a.questId - b.questId || a.moment - b.moment || (a.lineId < b.lineId ? -1 : 1));
-  const named = titles.filter((t) => listed.has(t.questId) && t.name && t.name !== t.english);
+  const named = titles
+    .map((t) => ({ ...t, name: t.name?.trim() }))
+    .filter((t) => listed.has(t.questId) && t.name && t.name !== t.english?.trim());
   named.sort((a, b) => a.questId - b.questId);
   return {
     lines: new Map(kept.map((line) => [line.lineId, line.words])),
-    titles: new Map(named.map((t) => [t.questId, t.name])),
+    titles: new Map(named.filter((t) => !titleFault(t.name)).map((t) => [t.questId, t.name])),
+    faults: [...faults, ...named.filter((t) => titleFault(t.name)).map((t) => `title of quest ${t.questId}: ${titleFault(t.name)}`)],
   };
 }
 
@@ -60,16 +84,19 @@ const byId = ([a], [b]) => compareIds(a, b);
 export function readableWords({ pageBook, rows }) {
   const pages = new Map();
   const titles = new Map();
+  const faults = [];
   for (const row of [...rows].sort((a, b) => a.pageNumber - b.pageNumber)) {
     const pageId = luaTableId(row.pageId);
     if (!pageBook.has(pageId)) continue;
+    if (fault(row.text)) faults.push(`b:${pageId}: ${fault(row.text)}`);
     const words = row.text === row.english ? null : writtenLine(row.text);
     if (words) pages.set(pageId, words);
-    const title = [row.ownerName, row.title].find((name) => name && name !== row.englishTitle);
+    const title = [row.ownerName, row.title].map((name) => name?.trim())
+      .find((name) => name && name !== row.englishTitle?.trim() && !fault(name));
     const book = pageBook.get(pageId);
     if (title && !titles.has(book)) titles.set(book, title);
   }
-  return { pages: new Map([...pages].sort(byId)), titles: new Map([...titles].sort(byId)) };
+  return { pages: new Map([...pages].sort(byId)), titles: new Map([...titles].sort(byId)), faults };
 }
 
 /**

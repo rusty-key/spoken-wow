@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { coverage, listedQuests, questWords, readableWords, registerLua, writtenLine } from "./shipped-text.mjs";
+import { coverage, fault, listedQuests, questWords, readableWords, registerLua, writtenLine } from "./shipped-text.mjs";
 
 test("a line's tokens are written in the forms the addon fills", () => {
   assert.equal(writtenLine("Hola, $$N. $Gamigo:amiga;\r\n\r\nVete.|n"), "Hola, $N. $gamigo:amiga;\n\nVete.");
@@ -40,6 +40,40 @@ test("the quests the Compendium lists, without ignored and untranslated lines", 
   });
   assert.deepEqual([...lines], [["q:7:accept:f", "Para ella."], ["q:7:accept:m", "Para él."], ["q:7:complete", "Bien hecho."]]);
   assert.deepEqual([...titles], [[7, "Limpieza"]]);
+});
+
+test("text the database holds damaged is no words, and is named", () => {
+  assert.equal(fault("NULL"), "NULL");
+  assert.equal(fault("J'ai menÃ© de grandes recherches"), "garbled");
+  assert.equal(fault("\uFFFD人的想象力"), "garbled");
+  assert.equal(fault("NÃO deixe ninguém. J'ai mené à bien. Null."), null);
+  assert.equal(writtenLine(" NULL\n"), null);
+  assert.equal(writtenLine("menÃ©"), null);
+  const { lines, titles, faults } = questWords({
+    listed: new Set([1, 2, 3]),
+    lines: [{ lineId: "q:1:accept", questId: 1, text: "NULL" }],
+    english: new Map(),
+    ignored: new Set(),
+    titles: [{ questId: 1, name: "\r\n戰鬥的號角 " }, { questId: 2, name: "[DEPRECATED]Dominar" }, { questId: 3, name: " Same", english: "Same" }],
+  });
+  assert.equal(lines.size, 0);
+  assert.deepEqual([...titles], [[1, "戰鬥的號角"]]);
+  assert.deepEqual(faults, ["q:1:accept: NULL", "title of quest 2: tagged"]);
+  const readables = readableWords({ pageBook: new Map([[447, 9]]), rows: [{ pageId: "447", pageNumber: 1, title: " Livre\n", text: "menÃ©" }] });
+  assert.equal(readables.pages.size, 0);
+  assert.deepEqual([...readables.titles], [[9, "Livre"]]);
+  assert.deepEqual(readables.faults, ["b:447: garbled"]);
+});
+
+test("a line there is only in its first wording answers for the plain one too", () => {
+  const line = (lineId) => ({ lineId, questId: 7, text: lineId });
+  const { lines } = questWords({
+    listed: new Set([7]), english: new Map(), ignored: new Set(), titles: [],
+    lines: ["q:7:accept:w1:f", "q:7:accept:w1:m", "q:7:progress", "q:7:progress:w1", "q:7:complete:w1"].map(line),
+  });
+  assert.deepEqual([...lines.keys()], ["q:7:accept:f", "q:7:accept:m", "q:7:accept:w1:f", "q:7:accept:w1:m",
+    "q:7:progress", "q:7:progress:w1", "q:7:complete", "q:7:complete:w1"]);
+  assert.equal(lines.get("q:7:accept:f"), "q:7:accept:w1:f");
 });
 
 const PAGES = new Map([[15, 1], [16, 1], ["nabc", "nbook"]]);
