@@ -17,9 +17,8 @@ sys.path.insert(0, QUESTS)
 
 from tts_cli.corpus import load_corpus  # noqa: E402
 from tts_cli.ignores import ignored_line_ids  # noqa: E402
-from tts_cli.quest_text import objective_amounts, quest_text, removed_quests, render  # noqa: E402
-
-DEFAULT_OUT = os.path.join(QUESTS, "..", "..", "addons", "Spoken_Quests", "Data", "QuestText.lua")
+from tts_cli.quest_text import (DEFAULT_QUEST_TEXT_PATH, objective_amounts, quest_text,  # noqa: E402
+                                removed_quests, render)
 
 
 if __name__ == "__main__":
@@ -28,7 +27,7 @@ if __name__ == "__main__":
     parser.add_argument("--corpus", default=os.path.join(QUESTS, "corpus", "corpus.json.gz"))
     parser.add_argument("--ignored", default=os.path.join(QUESTS, "corpus", "ignored.json"))
     parser.add_argument("--overrides", default=os.path.join(QUESTS, "corpus", "compendium_overrides.json"))
-    parser.add_argument("--out", default=DEFAULT_OUT)
+    parser.add_argument("--out", default=DEFAULT_QUEST_TEXT_PATH)
     parser.add_argument("--without-efficient-games", action="store_true",
                         help="leave objective amounts ($2oa) unfilled: the corpus alone")
     args = parser.parse_args()

@@ -49,6 +49,7 @@ on:
       - "pipelines/quests/assets/icon/**"
       - "pipelines/quests/requirements-release.txt"
       - "addons/Spoken_Quests/Data/Compendium.lua"
+      - "addons/Spoken_Quests/Data/QuestText.lua"
       - "docs/quests/CHANGELOG.md"
       - "deploy/web/**"
       - ".github/workflows/deploy-web.yaml"

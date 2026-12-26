@@ -147,6 +147,21 @@ local function Kept()
     return db.CompendiumText[Locale()]
 end
 
+-- Whether the client's own words are in the Text Language, which is fixed for the session: read in
+-- another, a quest with none in it shows the English, not the client's.
+local readsClient
+local function ReadsClient()
+    if readsClient == nil then
+        local language, chosen = VO.Language:GetTextLanguage()
+        readsClient = not chosen or language == VO.Language:GetClientLanguage()
+    end
+    return readsClient
+end
+
+local function KeptShown()
+    return ReadsClient() and Kept() or nil
+end
+
 -- The client's title once it has one, else the English; asked for once where it is not loaded,
 -- and the list drawn again when it arrives (QUEST_DATA_LOAD_RESULT).
 local titles, asked = {}, {}
@@ -161,9 +176,9 @@ local function Title(id, ask)
         titles[id] = packed
         return packed
     end
-    local kept = Kept()
+    local kept = KeptShown()
     local title = kept and kept[id] and kept[id].title
-    if not title and Locale() ~= "enUS" and C_QuestLog and C_QuestLog.GetTitleForQuestID then
+    if not title and Locale() ~= "enUS" and ReadsClient() and C_QuestLog and C_QuestLog.GetTitleForQuestID then
         title = C_QuestLog.GetTitleForQuestID(id)
         if (type(title) ~= "string" or title == "") and ask and not asked[id] and C_QuestLog.RequestLoadQuestByID then
             asked[id] = true
@@ -989,7 +1004,7 @@ end
 -- has a word for each.
 local function Stored(id, moment)
     local english = English(id)
-    local kept = Kept()
+    local kept = KeptShown()
     kept = kept and kept[id]
     local own = kept and kept[moment]
     local text = english[moment]
@@ -1084,7 +1099,8 @@ local function PartSound(id, moment)
     local guid = speaker and VO.Enums.GUID:CanHaveID(kind) and VO.Utils:MakeGUID(kind, speaker) or nil
     local stored, seen = Stored(id, moment)
     return { event = EVENTS[moment], questID = id, unitGUID = guid, text = stored and QuestsTab:Fill(stored),
-        textLocale = seen and VO.Language:GetClientLanguage() or VO.Language.BASE }, kind, speaker
+        textLocale = seen and VO.Language:GetClientLanguage() or VO.DataModules:IsPackWorded(id) and VO.Language:GetTextLanguage()
+            or VO.Language.BASE }, kind, speaker
 end
 
 local function SoundData(id, moment, origin)
@@ -1636,9 +1652,10 @@ local function OnHidden()
     QuestsTab:Refresh(true)
 end
 
---- Forget what Index() and Following() worked out, for a test that changes the client under them.
+--- Forget what Index() and the chains worked out: a voice pack brought quests, or a test changed the
+--- client under them.
 function QuestsTab:Reindex()
-    index, following = nil, nil
+    index, following, firstOf, stepsOf = nil, nil, {}, {}
 end
 
 function QuestsTab:Refresh(scrollToSelection)

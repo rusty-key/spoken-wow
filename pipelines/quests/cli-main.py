@@ -24,13 +24,15 @@ import os
 
 from tts_cli.build import (DEFAULT_ADDONS_DIR, DEFAULT_DIST_DIR,
                            DEFAULT_MODULE_NAME, build_module, install_module)
+from tts_cli.compendium import read_existing
 from tts_cli.corpus import DEFAULT_CORPUS_PATH, load_corpus
-from tts_cli.factions import (DEFAULT_FACTIONS_PATH, PACKS, load_sides, pack_stems,
-                              pack_title)
+from tts_cli.factions import (DEFAULT_COMPENDIUM_PATH, DEFAULT_FACTIONS_PATH, PACKS, load_sides,
+                              pack_stems, pack_title)
 from tts_cli.games import DEFAULT_GAME, SCHEMAS
 from tts_cli.gossip_text import DEFAULT_ALIASES_PATH, load_aliases
 from tts_cli.ignores import BASE_LANG, DEFAULT_OVERRIDES_PATH, ignored_path, load_pack_ignored
 from tts_cli.locale_text import load_locale_text
+from tts_cli.quest_text import DEFAULT_QUEST_TEXT_PATH, worded_quests
 from tts_cli.store import DEFAULT_STORE_DIR
 
 # init-db and extract are imported inside their branches: they pull in
@@ -154,6 +156,10 @@ bld.add_argument("--toc-extra", action="append", default=[], metavar="KEY=VALUE"
                       "and a language Spoken does not build in its names.")
 bld.add_argument("--author", default=None,
                  help="The TOC's Author line: a voice actor team's pack credits its actors.")
+bld.add_argument("--compendium", default=DEFAULT_COMPENDIUM_PATH,
+                 help="the addon's Data/Compendium.lua: the pack carries the quests it lacks as content")
+bld.add_argument("--quest-text", default=DEFAULT_QUEST_TEXT_PATH,
+                 help="the addon's Data/QuestText.lua: the pack carries the words it lacks as content")
 bld.add_argument("--locale-text", default=None,
                  help="A file export-locale-text wrote for --language; adds that language's "
                       "gossip and name tables, loaded only on a client in it. Gossip pack only.")
@@ -322,7 +328,10 @@ elif args.mode == "build":
                           language=args.language, locale_text=locale_text,
                           icon_language=args.icon_language,
                           toc_extra=[toc_extra(pair) for pair in args.toc_extra],
-                          locale_names=locale_names, author=args.author, barks=barks)
+                          locale_names=locale_names, author=args.author, barks=barks,
+                          # The addon's Compendium is Classic's: a Retail pack's quests are no gap in it.
+                          listed=set(read_existing(args.compendium)[0]) if classic else None,
+                          worded=worded_quests(args.quest_text) if classic else None)
     print(f"\nbuilt {report['moduleDir']}")
     print(f"  audio files {report['audioFiles']} ({report['audioFormat']}, pack: {args.pack})")
     for name, rows in sorted(report["tableRows"].items()):

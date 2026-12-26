@@ -781,14 +781,15 @@ local function IsQuestTurnInSoundData(soundData)
         or soundData.event == Enums.SoundEvent.QuestComplete)
 end
 
---- Lay the content packs' quests over the module's own data, which on Retail is dropped first.
+--- Lay the content packs' and voice packs' quests over the module's own data, which on Retail is dropped first.
 function Addon:TakeContent()
     if not (Spoken and Spoken.ApplyContent) then return end
     local compendium = _G.SpokenQuestsCompendium or {}
     Spoken:DropBuiltinContent(compendium.quests, compendium.sorts, _G.SpokenQuestsText, _G.SpokenQuestFaces,
         GossipText, GossipAliases, GiverNames, FollowupLines, ChatterLines)
     Spoken:ApplyContent("quests", { quests = compendium.quests, sorts = compendium.sorts,
-        text = _G.SpokenQuestsText, faces = _G.SpokenQuestFaces })
+        text = _G.SpokenQuestsText, faces = _G.SpokenQuestFaces },
+        function() if QuestsTab then QuestsTab:Reindex() end end)
 end
 
 function Addon:OnInitialize()
