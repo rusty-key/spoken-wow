@@ -85,7 +85,7 @@ export type SearchResult = {
 };
 
 export function stateOf(page: BookPage, take: Take | undefined): State {
-  if (!take) return "missing";
+  if (!take) return page.missing?.text ? "untranslated" : "missing";
   return take.textHash === pageHashFor(page, take) ? "current" : "stale";
 }
 

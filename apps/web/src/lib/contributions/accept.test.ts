@@ -18,7 +18,8 @@ import { asSystem, dropTeam, newTeamIn, systemRows } from "@/lib/teams/testing";
 import { BASE_LANG } from "@/lib/lang";
 import { upsertResolution } from "@/lib/npc/store";
 import { corpus, lineIndex } from "@/lib/quests/catalogue";
-import { isGap, matchingLines, NO_CONTEXT } from "@/lib/search";
+import { matchingLines, NO_CONTEXT } from "@/lib/search";
+import { isVoiceable } from "@/lib/text-gate";
 
 import { acceptCorrection } from "./correction";
 import { lineIsInExplorer, momentHasSpeaker, resolveContribution, resolveContributions } from "./accept";
@@ -281,7 +282,7 @@ describe("resolveContribution: quests accept", () => {
     // The missing-audio filter, against an empty store: nothing has been generated for it.
     const lines = await corpus();
     const line = lines.lines.find((l) => l.lineId === lineId)!;
-    expect(isGap(line, new Set())).toBe(true);
+    expect(isVoiceable(line, line.text)).toBe(true);
     const missing = matchingLines(lines, new Set(), { state: "missing", line: lineId }, NO_CONTEXT);
     expect(missing.map((l) => l.lineId)).toEqual([lineId]);
 

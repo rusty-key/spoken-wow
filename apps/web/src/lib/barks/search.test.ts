@@ -28,6 +28,10 @@ describe("stateOf", () => {
   it("is stale for a type with no voice, which has no hash", () => {
     expect(stateOf([], take("a"))).toBe("stale");
   });
+
+  it("is missing for a type with no voice and no take, so that it shows under No audio", () => {
+    expect(stateOf([], undefined)).toBe("missing");
+  });
 });
 
 describe("search", () => {

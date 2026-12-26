@@ -4,11 +4,11 @@
 // pipeline and the database, so a client component may import types from it but never a
 // runtime value. Everything both sides need lives here.
 
+import { AUDIO_STATES, type AudioState } from "@/lib/audio-state";
 import { RECORDED, type Recorded } from "@/lib/recordings/live";
 
 export const FIELDS = ["any", "title", "text"] as const;
 export const OWNER_KINDS = ["object", "item"] as const;
-export const STATES = ["missing", "stale", "current"] as const;
 // One value rather than a boolean, so "resolved" or "any" can be added later without
 // changing the shape of a URL somebody has already shared.
 export const REPORTS = ["open"] as const;
@@ -21,8 +21,7 @@ export type OwnerKind = (typeof OWNER_KINDS)[number];
 export function ownerEntityKind(kind: OwnerKind): "gameobject" | "item" {
   return kind === "object" ? "gameobject" : "item";
 }
-/** missing = no audio; stale = audio predates a text change; current = neither. */
-export type State = (typeof STATES)[number];
+export type State = AudioState;
 export type Reports = (typeof REPORTS)[number];
 
 export type PageFilters = {
@@ -116,7 +115,7 @@ export function filtersFromParams(params: URLSearchParams): PageFilters {
     field: oneOf(params.get("field"), FIELDS),
     ownerKind: oneOf(params.get("kind"), OWNER_KINDS),
     bookId: book && /^(\d+|n[0-9a-f-]{36})$/.test(book) ? book : undefined,
-    state: oneOf(params.get("state"), STATES),
+    state: oneOf(params.get("state"), AUDIO_STATES),
     dirty: params.get("dirty") === "1" || undefined,
     voiceable: params.get("voiceable") === "1" ? true : params.get("voiceable") === "0" ? false : undefined,
     reports: oneOf(params.get("fb"), REPORTS),

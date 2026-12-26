@@ -677,13 +677,15 @@ const ruRU: Dictionary = {
         item: "Предмет",
       },
       audio: {
-        missing: "Нет",
+        untranslated: "Без перевода",
+        missing: "Нет звука",
         stale: "Устарел",
         current: "Актуален",
       },
       /** Те же состояния, что у строки и плашки: со строчной буквы. */
       audioLower: {
-        missing: "нет",
+        untranslated: "без перевода",
+        missing: "нет звука",
         stale: "устарел",
         current: "актуален",
       },

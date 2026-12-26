@@ -321,6 +321,8 @@ finished, not when queueing. If the job fails, they stay open and the error goes
 
 "Not done" means: no audio (`state=missing`), stale audio (`state=stale`) or a take of another model
 (`model=<m>` for every model in `madeBy.models` outside `doneModels`). Quests include gossip.
+`state=missing` also lists lines that cannot be voiced yet (no voice, an unspeakable character);
+`plan()` and `ids()` leave them out.
 
 **Progress text** (`q:<id>:progress`) is voiceable (migration 0108); `source=progress` narrows to it.
 `plan()` lists missing quest lines in two filters:
@@ -345,7 +347,7 @@ without a story in the language (`written: false`) has nothing to speak; `plan()
 corrections.
 
 ```js
-await __spoken.plan()   // per section and filter: total (+ chars for places/readables)
+await __spoken.plan()   // per section and filter: total and chars of what can be voiced
 ```
 
 Ask as described above when the cap is broken; otherwise queue without asking:

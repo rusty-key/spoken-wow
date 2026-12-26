@@ -1,7 +1,9 @@
 /** Browser-safe: a saved or removed override laid over an explorer's fetched rows. */
+import { hasTake, type AudioState } from "@/lib/audio-state";
+
 import type { OverrideView } from "./types";
 
-type Row = { id: string; state: "missing" | "stale" | "current"; override: OverrideView | null };
+type Row = { id: string; state: AudioState; override: OverrideView | null };
 
 /**
  * `rows` with the line's override set to `text`, or cleared for null. A row with a take reads
@@ -14,7 +16,7 @@ export function withTextOverride<R extends Row>(rows: R[], lineId: string, text:
       ? {
           ...row,
           override: text === null ? null : { text, drifted: false, updatedAt: new Date().toISOString(), updatedBy: null },
-          state: row.state === "missing" || (text !== null && row.override?.text === text) ? row.state : "stale",
+          state: !hasTake(row.state) || (text !== null && row.override?.text === text) ? row.state : "stale",
         }
       : row,
   );

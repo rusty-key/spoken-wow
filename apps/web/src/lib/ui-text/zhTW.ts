@@ -671,13 +671,15 @@ const zhTW: Dictionary = {
         item: "物品",
       },
       audio: {
-        missing: "缺少",
+        untranslated: "未翻譯",
+        missing: "沒有音訊",
         stale: "已過期",
         current: "最新",
       },
       /** The same states as a row and a pill word them: lower case. */
       audioLower: {
-        missing: "缺少",
+        untranslated: "未翻譯",
+        missing: "沒有音訊",
         stale: "已過期",
         current: "最新",
       },

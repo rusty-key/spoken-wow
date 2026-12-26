@@ -1,24 +1,32 @@
 /**
- * Where a line's audio stands, as all three explorers filter on it: quests, places and readables.
+ * Where a line's audio stands, as every explorer filters on it. Client-safe: the filter bars
+ * import it.
  *
- * One vocabulary and one set of labels, so the audio filter reads the same on every page.
- * Client-safe, like lib/line-fields.ts: the filter bars import it.
+ * untranslated = no audio, and no text in this language to make it from; missing = text and no
+ * audio; stale = the audio was made from text that has since changed; current = audio, and its
+ * text has not moved. A line that cannot be voiced yet (no voice, a token only the game fills in)
+ * stays in missing, so that whoever works through it finds the cause to fix.
  *
- * missing = voiceable and no audio; stale = the audio was made from text that has since
- * changed; current = audio, and its text has not moved. A pronunciation change is not a
- * fourth state -- current audio can carry one -- which is why "pronunciation moved" is a
- * checkbox of its own on every page.
+ * "Pronunciation moved" is a checkbox, not a state, because current audio can carry it too.
  */
-export const AUDIO_STATES = ["missing", "stale", "current"] as const;
+export const AUDIO_STATES = ["untranslated", "missing", "stale", "current"] as const;
 
 export type AudioState = (typeof AUDIO_STATES)[number];
 
 /**
- * What the audio buttons show: every filter applied except the audio state, so pressing Missing
- * does not zero the Outdated count beside it. `all` is not the sum of the three, because a line
- * that cannot be voiced and has no audio is in none of them.
+ * What the audio buttons show: every filter applied except the audio state, so pressing No audio
+ * does not zero the Outdated count beside it.
  */
 export type StateCounts = Record<AudioState, number> & { all: number };
+
+export function hasTake(state: AudioState): boolean {
+  return state === "stale" || state === "current";
+}
+
+/** The state once the line's text is rewritten: a take is outdated, and a first text can be voiced. */
+export function rewrittenState(state: AudioState): AudioState {
+  return hasTake(state) ? "stale" : "missing";
+}
 
 /**
  * Lines matched under every filter but the state, split into the buttons' counts and the lines
@@ -28,7 +36,7 @@ export function byState<T extends { state: AudioState }>(
   unstated: T[],
   state: AudioState | undefined,
 ): { counts: StateCounts; matched: T[] } {
-  const counts: StateCounts = { all: unstated.length, missing: 0, stale: 0, current: 0 };
+  const counts: StateCounts = { all: unstated.length, untranslated: 0, missing: 0, stale: 0, current: 0 };
   for (const line of unstated) counts[line.state]++;
   return { counts, matched: state ? unstated.filter((line) => line.state === state) : unstated };
 }

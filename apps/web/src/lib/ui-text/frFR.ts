@@ -677,13 +677,15 @@ const frFR: Dictionary = {
         item: "Objet",
       },
       audio: {
-        missing: "Manquant",
+        untranslated: "Non traduit",
+        missing: "Aucun audio",
         stale: "Obsolète",
         current: "À jour",
       },
       /** Les mêmes états, dits comme une ligne et une pastille les disent : en minuscules. */
       audioLower: {
-        missing: "manquant",
+        untranslated: "non traduit",
+        missing: "aucun audio",
         stale: "obsolète",
         current: "à jour",
       },

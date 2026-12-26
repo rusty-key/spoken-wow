@@ -57,7 +57,7 @@ const line: ResultLine = {
   ignored: null,
   madeBy: null,
 };
-const result: SearchResult = { lines: [line], total: 12, counts: { all: 12, missing: 0, stale: 0, current: 12 }, offset: 0, limit: 50 };
+const result: SearchResult = { lines: [line], total: 12, counts: { all: 12, untranslated: 0, missing: 0, stale: 0, current: 12 }, offset: 0, limit: 50 };
 const fetchMock = vi.fn();
 
 beforeEach(() => {

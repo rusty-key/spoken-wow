@@ -2,7 +2,7 @@
 //
 // The states mean what they mean for places: stale is a take whose hash is not the entry's.
 // A boss with no story in the language has no hash, so with a take it is stale and without one
-// it is missing; either way there is nothing to voice until somebody writes it.
+// it is untranslated; either way there is nothing to voice until somebody writes it.
 
 import { byState, type StateCounts } from "@/lib/audio-state";
 import { isDirty } from "@/lib/generation/dirty";
@@ -62,7 +62,7 @@ export type SearchResult = {
 };
 
 export function stateOf(entry: Pick<BossEntry, "hash">, take: Take | undefined): State {
-  if (!take) return "missing";
+  if (!take) return entry.hash === null ? "untranslated" : "missing";
   return entry.hash !== null && take.textHash === entry.hash ? "current" : "stale";
 }
 

@@ -137,3 +137,8 @@ test("Generate waits while the line is already generating", () => {
   row({ ...goldshire, state: "missing" }, { canRegenerate: true, canEdit: true }, { phase: "busy" });
   expect(screen.getByRole("button", { name: "Generate Goldshire" })).toHaveProperty("disabled", true);
 });
+
+test("an untranslated line reads as no audio", () => {
+  row({ ...goldshire, state: "untranslated", translated: false }, { canRegenerate: true, canEdit: true });
+  expect(screen.queryByText("no audio")).not.toBeNull();
+});

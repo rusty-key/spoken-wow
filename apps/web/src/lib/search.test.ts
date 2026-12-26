@@ -4,7 +4,8 @@ import { audioRelPath } from "./audio";
 import { npcKey } from "./corpus";
 import { spokenHash } from "./generation/spoken-hash";
 import { corpus as catalogue } from "./quests/catalogue";
-import { batchPlan, isGap, matchingLines, search } from "./search";
+import { batchPlan, matchingLines, search } from "./search";
+import { isVoiceable } from "./text-gate";
 import { madeByOf } from "./takes/made-by";
 import { isModelVoice } from "./voices/voices";
 
@@ -221,24 +222,34 @@ describe("follow-up lines", () => {
 });
 
 describe("gaps", () => {
-  it("ignores lines the generator never voices", () => {
-    // A leftover template token would be read aloud, so its absence is not a gap.
+  it("state missing includes a line that cannot be voiced, so its cause can be found", () => {
     const broken = corpus.lines.find((l) => l.skipReason === "invalid-chars" && l.text.includes("$"))!;
-    expect(isGap(broken, store)).toBe(false);
+    expect(isVoiceable(broken, broken.text)).toBe(false);
+    const missing = matchingLines(corpus, store, { state: "missing", line: broken.lineId });
+    expect(missing.map((l) => l.lineId)).toEqual([broken.lineId]);
+    expect(batchPlan(missing).jobs).toEqual([]);
   });
 
   it("counts progress text with no audio as a gap", () => {
     const progress = corpus.lines.find((l) => l.source === "progress" && l.generatable)!;
     expect(progress.skipReason).toBeNull();
-    expect(isGap(progress, store)).toBe(true);
+    expect(matchingLines(corpus, store, { state: "missing", line: progress.lineId })).toHaveLength(1);
   });
 
-  it("state missing returns only voiceable lines with no audio", () => {
+  it("state untranslated returns the lines with no text in the language, which missing leaves out", () => {
+    const [first, ...rest] = corpus.lines;
+    const translated = { ...corpus, lines: [{ ...first, skipReason: "untranslated" as const }, ...rest] };
+    const found = search(translated, new Set(), { state: "untranslated" });
+    expect(found.lines.map((line) => line.lineId)).toEqual([first.lineId]);
+    expect(found.counts.untranslated).toBe(1);
+    const missing = matchingLines(translated, new Set(), { state: "missing" });
+    expect(missing.some((line) => line.lineId === first.lineId)).toBe(false);
+  });
+
+  it("state missing returns only lines with no audio", () => {
     const lines = all({ state: "missing" });
     expect(lines.length).toBeGreaterThan(0);
-    // `voiceable`, not the corpus's `generatable`: the latter was baked in before a stage
-    // direction could be narrated, so it now says no to lines this app will happily voice.
-    expect(lines.every((l) => l.voiceable && !l.hasAudio)).toBe(true);
+    expect(lines.every((l) => !l.hasAudio)).toBe(true);
   });
 });
 
@@ -474,11 +485,7 @@ describe("overrides", () => {
     const file = `${broken.source === "gossip" ? "gossip" : "quests"}/${broken.fileName}.mp3`;
     const context = rewrite(file, "Thrall grunts.");
 
-    // Nothing was ever generated for it, so "would be voiced and is absent" is now true.
-    expect(store.has(file)).toBe(false);
-    expect(isGap(broken, store)).toBe(false);
-    expect(isGap(broken, store, context.overrides)).toBe(true);
-
+    expect(batchPlan([broken]).jobs).toEqual([]);
     const jobs = batchPlan([broken], context.overrides).jobs;
     expect(jobs).toHaveLength(1);
     expect(jobs[0].characters).toBe("Thrall grunts.".length);

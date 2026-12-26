@@ -70,6 +70,10 @@ export function CatalogueSearch({
   const [open, setOpen] = useState(false);
   const text = useUiText();
   const t = text.catalogue.search;
+  // A fully written language would show a button that only ever reads 0.
+  const states = AUDIO_STATES.filter(
+    (state) => state !== "untranslated" || audio.state === state || Boolean(audio.counts?.untranslated),
+  );
   // Done hides itself with the panel, so focus would fall to the page without this.
   const toggle = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -110,7 +114,7 @@ export function CatalogueSearch({
           {t.all}
           <Count value={audio.counts?.all} />
         </button>
-        {AUDIO_STATES.map((state) => (
+        {states.map((state) => (
           <button
             key={state}
             type="button"

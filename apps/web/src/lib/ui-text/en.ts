@@ -716,7 +716,8 @@ export const EN = {
         item: "Item",
       },
       audio: {
-        missing: "Missing",
+        untranslated: "Untranslated",
+        missing: "No audio",
         stale: "Outdated",
         current: "Up to date",
       },
@@ -732,7 +733,8 @@ export const EN = {
       } as Record<string, string>,
       /** The same states as a row and a pill word them: lower case. */
       audioLower: {
-        missing: "missing",
+        untranslated: "untranslated",
+        missing: "no audio",
         stale: "outdated",
         current: "up to date",
       },

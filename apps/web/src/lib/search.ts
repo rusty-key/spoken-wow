@@ -389,22 +389,6 @@ function matches(line: CorpusLine, q: string, filter: Filter): boolean {
 }
 
 /**
- * A gap: a line the generator would voice, with no live take.
- *
- * Same definition as missing_lines (tts_cli/store.py) - lines the generator never voices
- * (unresolved template tokens) are expected absences, not gaps.
- */
-export function isGap(
-  line: CorpusLine,
-  store: Set<string>,
-  overrides: Map<string, LineOverride> = NO_CONTEXT.overrides,
-): boolean {
-  const audioPath = audioRelPath(line);
-  // The store first: whether text can be voiced is the dear half, and most lines have audio.
-  return !store.has(audioPath) && isVoiceable(line, overrideOf(overrides, audioPath)?.text ?? line.text);
-}
-
-/**
  * Display order.
  *
  * Deterministic first of all, because paging a list whose order can shift would drop and
@@ -490,7 +474,7 @@ export function matchingLines(
   }
   if (query) lines = lines.filter((line) => matches(line, query, filter));
   if (state) {
-    const stateOf = audioStates(store, overrides, stale);
+    const stateOf = audioStates(store, stale);
     lines = lines.filter((line) => stateOf(line) === state);
   }
   if (race) lines = lines.filter((line) => line.race === race);
@@ -576,7 +560,7 @@ const statesKey = Symbol.for("spoken.quests-audio-states");
 
 /**
  * Each line's audio state, for the state filter and the counts beside it alike, or null for one
- * in none: it cannot be voiced, or has audio nobody asked the staleness of.
+ * in none: it has audio nobody asked the staleness of.
  *
  * Absent `stale` means nobody asked for it, so nothing is stale rather than everything: the
  * honest answer to "which audio is out of date?" without the data is none, not all. Current
@@ -586,19 +570,17 @@ const statesKey = Symbol.for("spoken.quests-audio-states");
  */
 function audioStates(
   store: Set<string>,
-  overrides: Map<string, LineOverride>,
   stale: Set<string> | undefined,
 ): (line: CorpusLine) => AudioState | null {
-  // Kept on the overrides: a visitor's are another map than a team member's, so neither evicts
-  // the other's.
-  const states = memoOnWith(statesKey, overrides, [store, stale], () => new WeakMap<CorpusLine, AudioState | null>());
+  // Kept on `stale` where there is one: each team has its own, so no team evicts another's.
+  const states = memoOnWith(statesKey, stale ?? store, [store], () => new WeakMap<CorpusLine, AudioState | null>());
   return (line) => {
     let state = states.get(line);
     if (state === undefined) {
       const file = audioRelPath(line);
       if (stale?.has(file)) state = "stale";
       else if (store.has(file)) state = stale ? "current" : null;
-      else state = isGap(line, store, overrides) ? "missing" : null;
+      else state = line.skipReason === "untranslated" ? "untranslated" : "missing";
       states.set(line, state);
     }
     return state;
@@ -619,9 +601,9 @@ export function search(
   // keeps the order, so the corpus is neither filtered nor sorted twice.
   const unstated = matchingLines(corpus, store, { ...filters, state: undefined }, context);
   const { state } = filters;
-  const stateOf = audioStates(store, context.overrides, context.stale);
+  const stateOf = audioStates(store, context.stale);
   const all = state ? unstated.filter((line) => stateOf(line) === state) : unstated;
-  const counts: StateCounts = { all: unstated.length, missing: 0, stale: 0, current: 0 };
+  const counts: StateCounts = { all: unstated.length, untranslated: 0, missing: 0, stale: 0, current: 0 };
   for (const line of unstated) {
     const each = stateOf(line);
     if (each) counts[each]++;

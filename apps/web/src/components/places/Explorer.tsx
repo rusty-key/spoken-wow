@@ -43,6 +43,7 @@ import {
   type ExplorerSection,
 } from "@/components/explorer/section";
 import type { SourceLine } from "@/lib/reports/detail";
+import { rewrittenState } from "@/lib/audio-state";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { useClearDirty } from "@/lib/generation/use-clear-dirty";
 import { fetchRows, patchRows } from "@/lib/row-refresh";
@@ -302,7 +303,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
           ...out,
           text,
           chars: text.length,
-          state: out.state === "missing" ? "missing" : "stale",
+          state: rewrittenState(out.state),
           // A save is a translation, whatever the row said before it was fetched.
           ...(out.translated === false ? { translated: true } : {}),
         };
