@@ -39,12 +39,6 @@ local function Name(entry)
 	return entry[GetLocale and GetLocale() or "enUS"] or entry[1]
 end
 
--- The Text Language where the player chose one, else nil: on Auto every page reads as it always did.
-local function ChosenLanguage()
-	local code, chosen = Spoken:TextLanguage()
-	return chosen and code or nil
-end
-
 -- What a data entry (Data/Bosses.lua's boss, Data/Stories.lua's story) has in `language`: English
 -- is its first, or the whole of a story that is only English; any other is under its code.
 local function In(entry, language)
@@ -53,14 +47,10 @@ local function In(entry, language)
 end
 
 -- The boss `boss` of `map` as a page and a list name it: in the Text Language, a text pack's name
--- else the one Data/Bosses.lua has in it, and the client's otherwise.
+-- else the one Data/Bosses.lua has in it, else its English, never the client's when it differs.
 local function ShownName(map, boss)
-	local language = ChosenLanguage()
-	if language then
-		local known = Spoken:TextIn(language, "bosses", "names", map, boss.key) or In(boss, language)
-		if known then return known end
-	end
-	return Name(boss)
+	local language = Spoken:TextLanguage()
+	return Spoken:TextIn(language, "bosses", "names", map, boss.key) or In(boss, language) or boss[1]
 end
 
 local index
@@ -113,6 +103,8 @@ local function Index()
 	end
 	return index
 end
+
+Bosses:OnContentAdded(function() index = nil end)
 
 local function Found(map, key)
 	return Bosses:IsBossFound(map, key)
@@ -191,27 +183,9 @@ local function Tally(zones)
 	return found, total
 end
 
--- A boss's story (key = its key) and the language it is in: a string, or the client's language
--- beside the English that is its first.
-local function CoreStory(map, key)
-	local stories = _G.SpokenBossStories
-	local text = stories and stories[map] and stories[map][key]
-	local language = "enUS"
-	if type(text) == "table" then
-		local locale = GetLocale and GetLocale()
-		if locale and text[locale] then language = locale end
-		text = Name(text)
-	end
-	if type(text) ~= "string" or text == "" then return nil end
-	return text, language
-end
-
--- The story in the Text Language the player chose: a voice pack's words in it, which are what its
--- voice says, else a text pack's, else Data/Stories.lua's own. Nil where none has it. The second
--- value is true for a text pack's, which no recording says, the third for a voice pack's.
-local function ChosenStory(map, key, language)
-	local voiced = Bosses.PackStoryText and Bosses:PackStoryText(map, key, language)
-	if voiced then return voiced, nil, true end
+-- The story in `language` that no voice pack brings: a text pack's, else Data/Stories.lua's own. The
+-- second value is true for a text pack's, which no recording says.
+local function WrittenStory(map, key, language)
 	local packed = Spoken:TextIn(language, "bosses", "stories", map, key)
 	if packed then return packed, true end
 	local stories = _G.SpokenBossStories
@@ -220,20 +194,26 @@ local function ChosenStory(map, key, language)
 	return nil
 end
 
--- A pack's words win only on a boss core already has, but for the Text Language the player chose,
--- whose words may be the only ones. The third value is true where they are a text pack's, the
--- fourth where they are a voice pack's.
+-- The story in `language`, a voice pack's first, as its words are what its voice says. The third
+-- value is true for a voice pack's.
+local function StoryIn(map, key, language)
+	local voiced = Bosses:PackStoryText(map, key, language)
+	if voiced then return voiced, nil, true end
+	return WrittenStory(map, key, language)
+end
+
+-- The languages a story is told in, most wanted first: never the client's or another pack's.
+local function StoryLanguages()
+	return { Spoken:TextLanguage(), "enUS" }
+end
+
+-- A boss's story, with its language, then whether it is a text pack's and whether a voice pack's.
 local function Story(map, key)
-	local chosen = ChosenLanguage()
-	local words, unsaid, voiced
-	if chosen then words, unsaid, voiced = ChosenStory(map, key, chosen) end
-	if words then return words, chosen, unsaid, voiced end
-	local text, language = CoreStory(map, key)
-	if not text then return nil end
-	local locale = GetLocale and GetLocale()
-	local packed = locale and Bosses:PackStoryText(map, key, locale)
-	if packed then return packed, locale, nil, true end
-	return text, language
+	for _, language in ipairs(StoryLanguages()) do
+		local words, unsaid, voiced = StoryIn(map, key, language)
+		if words then return words, language, unsaid, voiced end
+	end
+	return nil
 end
 
 -- What Data/Creatures.lua knows of a boss (its creature and appearance), or nil.
@@ -248,10 +228,18 @@ local function Model(map, key)
 	return entry and entry.display and { creatureID = entry.creature, displayID = entry.display }
 end
 
+-- Does not rank the packs as Story does: a search asks it of every row on each keystroke.
+local function HasStory(map, key)
+	for _, language in ipairs(StoryLanguages()) do
+		if WrittenStory(map, key, language) or Bosses:HasPackStoryText(map, key, language) then return true end
+	end
+	return false
+end
+
 -- Whether a boss has a story and a known appearance.
 local function Complete(map, key)
 	local entry = Creature(map, key)
-	return CoreStory(map, key) ~= nil and entry ~= nil and entry.display ~= nil
+	return entry ~= nil and entry.display ~= nil and HasStory(map, key)
 end
 
 -- Every zone that has a dungeon or a raid.

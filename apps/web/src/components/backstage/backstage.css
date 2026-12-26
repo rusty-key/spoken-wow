@@ -747,7 +747,8 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .cat-dot-reported {
   background: var(--bs-blue);
 }
-.cat-dot-neutral {
+.cat-dot-neutral,
+.cat-dot-untranslated {
   background: var(--muted-foreground);
 }
 .cat-sep {

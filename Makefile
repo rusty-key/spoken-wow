@@ -182,6 +182,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/quests_compendium_test.lua
 	@$(LUA) tests/lua/quests_shift_queue_test.lua
 	@$(LUA) tests/lua/quests_compendium_races_test.lua
+	@$(LUA) tests/lua/quests_pack_content_test.lua
 	@$(LUA) tests/lua/readables_language_test.lua
 	@$(LUA) tests/lua/readables_pack_content_test.lua
 	@$(LUA) tests/lua/gather_test.lua
@@ -194,6 +195,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/bosses_leatrix_test.lua
 	@$(LUA) tests/lua/bosses_openmap_test.lua
 	@$(LUA) tests/lua/bosses_audio_test.lua
+	@$(LUA) tests/lua/bosses_pack_content_test.lua
 	@$(LUA) tests/lua/places_story_place_test.lua
 	@$(LUA) tests/lua/places_area_zones_test.lua
 	@$(LUA) tests/lua/places_forever_places_test.lua

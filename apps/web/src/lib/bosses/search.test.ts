@@ -65,8 +65,8 @@ describe("stateOf", () => {
     expect(stateOf(entry(), take({ textHash: "older" }))).toBe("stale");
   });
 
-  it("is missing for a boss with no story in the language", () => {
-    expect(stateOf(unwritten(), undefined)).toBe("missing");
+  it("is untranslated for a boss with no story in the language", () => {
+    expect(stateOf(unwritten(), undefined)).toBe("untranslated");
   });
 
   it("is stale for a take whose story is gone from the language", () => {
@@ -104,7 +104,7 @@ describe("search", () => {
   it("counts states and pages", () => {
     const entries = [entry({ id: "boss:36:a" }), unwritten({ id: "boss:36:b" })];
     const result = search(entries, context({ takes: new Map([["boss:36:a", take()]]) }), {}, 1, 1);
-    expect(result.counts).toEqual({ all: 2, missing: 1, stale: 0, current: 1 });
+    expect(result.counts).toEqual({ all: 2, untranslated: 1, missing: 0, stale: 0, current: 1 });
     expect(result.total).toBe(2);
     expect(result.lines.map((l) => l.id)).toEqual(["boss:36:b"]);
   });

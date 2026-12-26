@@ -64,6 +64,8 @@ same voice are one recording.
 """
 from __future__ import annotations
 
+import re
+
 
 FOLLOWUP = "followup"
 BARKS = "barks"
@@ -225,6 +227,17 @@ def split_player_gender_prefix(file_name: str) -> tuple[str, str]:
     if file_name.startswith(("m-", "f-")):
         return file_name[:2], file_name[2:]
     return "", file_name
+
+
+_QUEST_FILE = re.compile(r"(\d+)-(accept|progress|complete)(.*)")
+
+
+def parse_quest_file_name(file_name: str) -> tuple | None:
+    """A quest line's file as (player-gender prefix, quest id, moment, what tells a wording or a
+    voice apart), e.g. 'm-97287-accept-w1' -> ('m-', 97287, 'accept', '-w1'); None for another line's."""
+    prefix, base = split_player_gender_prefix(file_name)
+    match = _QUEST_FILE.fullmatch(base)
+    return (prefix, int(match[1]), match[2], match[3]) if match else None
 
 
 def split_voice(line_id: str) -> tuple:

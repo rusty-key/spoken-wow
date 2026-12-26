@@ -192,6 +192,10 @@ make bosses-upload          # upload what dist/ holds, building nothing (bosses-
 
 - The lookup key is `boss:{map}:{key}` and the file `{map}\{slug}`, from the same `assignFiles` the
   site uses, so the pack and the site cannot disagree on a file.
+- The lookup also carries every live boss, with its names, creature and story, as the pack's content
+  (`SpokenPackContent`), written by the export's own functions (`packContent` in `shape.mjs`).
+  Spoken adds those its `Data/Bosses.lua` lacks, so a pack brings a boss ahead of Spoken's next
+  release. A boss with no English name is left out and named in the build's output.
 - The pack's page is `publishers/bosses/spoken-bosses-audio.md` and its changelog
   `docs/bosses/CHANGELOG.md`. `MIN_SPOKEN.bosses` is 3.7.0. The page gets `manager: true` in the
   pack's first release: `make manager-publish` checks every manager pack is built and its Spoken

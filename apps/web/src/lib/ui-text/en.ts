@@ -716,7 +716,8 @@ export const EN = {
         item: "Item",
       },
       audio: {
-        missing: "Missing",
+        untranslated: "Untranslated",
+        missing: "No audio",
         stale: "Outdated",
         current: "Up to date",
       },
@@ -732,7 +733,8 @@ export const EN = {
       } as Record<string, string>,
       /** The same states as a row and a pill word them: lower case. */
       audioLower: {
-        missing: "missing",
+        untranslated: "untranslated",
+        missing: "no audio",
         stale: "outdated",
         current: "up to date",
       },
@@ -2805,6 +2807,15 @@ export const EN = {
     approve: "Approve",
     approving: "Approving…",
     beingListed: "Being listed…",
+    /** What the release queue is doing, above the versions waiting for review. */
+    step: "Step {at} of {of}",
+    filesUploaded: "{done} of {of} files uploaded",
+    runningRelease: "Releasing {name}",
+    runningPromote: "Listing {name}",
+    runningDelist: "Delisting {name}",
+    oneAtATime: "One runs at a time, so an approved version waits its turn.",
+    waitingTurn: "Waiting its turn · {n} ahead",
+    checksMissed: "The site has not answered the last checks, so this may be out of date.",
     pressedByBefore: "Pressed by ",
     pressedByAfter: " on ",
     someoneUnnamed: "someone unnamed",

@@ -45,7 +45,7 @@ async function waitingRun(client: PoolClient, runId: string): Promise<ReleaseRun
   const run = rows[0];
   if (!run) throw none;
   if (run.state === "superseded") throw new ReviewError("A newer version of this pack replaced it; review that one.", 409);
-  if (run.state === "approved") throw new ReviewError("It is approved already, and being listed.", 409);
+  if (run.state === "approved") throw new ReviewError("It is approved already.", 409);
   if (run.state !== "awaiting_review") throw new ReviewError("It is not waiting for review.", 409);
   return run;
 }

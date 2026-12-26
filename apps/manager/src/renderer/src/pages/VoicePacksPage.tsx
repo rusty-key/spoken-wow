@@ -16,7 +16,7 @@ import { formatBytes, formatDate, formatNames } from '../format'
 import { questsPlan, singlePlan } from '../pack-plan'
 import { jobKey, useGame, useLanguageName, useStore } from '../store'
 import { S } from '../strings'
-import { ALL_AUTHORS, authorsOf, chosenAuthor, groupByAuthor, installAllHasWork, installAllPlan, type Author, type InstallAllPlan } from '../voices'
+import { ALL_AUTHORS, authorsOf, chosenAuthor, groupByAuthor, installAllHasWork, installAllPlan, packName, type Author, type InstallAllPlan } from '../voices'
 
 export function VoicePacksPage(): ReactNode {
   const { state, actions } = useStore()
@@ -236,11 +236,6 @@ function AuthorRows({ heading, rows, gameId, writable }: { heading: string | nul
       })}
     </>
   )
-}
-
-function packName(p: Product): string {
-  if (p.section === 'quests' && p.pack && p.pack !== 'all') return S.voices.packNames[p.pack]
-  return S.voices.sections[p.section ?? 'quests'].title
 }
 
 function QuestsRow({ bundle, sides, gameId, writable }: { bundle: Product | null; sides: Product[]; gameId: string; writable: boolean }): ReactNode {

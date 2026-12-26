@@ -86,6 +86,8 @@ function Bosses:StoryClip(map, key)
     return { present = { transcript = map .. ":" .. key .. " lore" } }
 end
 function Bosses:IsBossFound() return met end
+local forget
+function Bosses:OnContentAdded(fn) forget = fn end
 local function Model(map, key)
     local entry = SpokenBossCreatures[map] and SpokenBossCreatures[map][key]
     return entry and entry.display and { creatureID = entry.creature, displayID = entry.display }
@@ -168,6 +170,12 @@ shown = nil
 pin.row = { "boss", 0.5, 0.5, 999999, "Unknown" }
 pin:Click()
 Expect("an unmapped pin is ignored", shown, nil)
+-- A voice pack loaded after the pins were first clicked brings a boss, named otherwise on the pin.
+table.insert(SpokenBosses.maps[36], { id = 90001, ids = { 90001 }, key = "late boss", "Late Boss" })
+SpokenBossCreatures[36]["late boss"] = { creature = 999999, display = 1 }
+forget()
+pin:Click()
+Expect("...until a voice pack brings its boss", shown and shown.entry.text, "36:late boss lore")
 WorldMapFrame.mapID = 36
 
 -- Leatrix creates its overlay before the dungeon pins and fills the pins when the overlay shows.

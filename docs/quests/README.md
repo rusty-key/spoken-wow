@@ -333,6 +333,23 @@ every client and in a chosen Text Language too. A client knows only the titles o
 in its own language, and Classic's has no `C_QuestLog.GetTitleForQuestID` to ask for the rest, so
 without it a quest whose window was never opened kept its English title.
 
+Given the addon's `Data/Compendium.lua` and `Data/QuestText.lua` (`--compendium`, `--quest-text`,
+both defaulting to the committed files; a Retail build reads neither), `build` writes
+`content.lua`: the pack's share of what the addon lacks, as a `SpokenPackContent` entry in the
+pack's language (`docs/contributors/CONTENT-PACKS.md`, `tts_cli/pack_content.py`). Its `quests` are
+the quests of the pack's share (its audio, and its lines with no take) that the Compendium does not
+list, each written by
+`export_compendium`'s own `quest_line` (`tts_cli/compendium.py`) with the pack's title, else the
+corpus's; one with neither is left out. Its `text` is `SpokenQuestsText`'s shape, written by
+`quest_text`'s own `text_entries`, for each of those quests and each listed quest `QuestText.lua` has
+no words for: each moment's take text, else its line text, the moment's own file before a player
+gender's, a wording's or a voice's. The build reads no database, so such a quest has no zone, races
+or chain: export_compendium's sources (the English corpus, the world DB, Forever's client data) do
+not have it, and the Compendium lists it under Place Unknown, for anyone. The file loads only where
+the pack's language is the Text Language, as the text tables do, and is not written where the pack
+lacks nothing the addon has. A quest only another language has lines for is in no faction pack's
+share (`pack_stems` reads the English corpus), so only an All pack carries it today.
+
 `install` moves any existing install aside to `<module>.replaced` rather than deleting it.
 
 **Icons.** Every addon here carries an `icon.tga` and a `## IconTexture:` line naming
@@ -2057,6 +2074,13 @@ Two generated files feed it, both committed so the addon never needs a database:
   text; where givers' texts differ, the one most of the moment's lines have, ties to the first in
   the corpus; ignored lines, and the quests the hand corrections `remove`, are left out. About 3.3 MB, parsed at every login on those clients.
 
+A voice pack in the Text Language adds to both what they lack (`content.lua`, above): `UI/QuestsTab.lua`
+hands them to `Spoken:ApplyContent("quests", ...)` as it loads (`Addon:TakeContent`), and builds its
+index again whenever Spoken says a pack loaded since added to them (`onAdded`). A pack's quest is then listed, titled and worded like the addon's own, and counts as
+written. A pack in another language adds nothing, so the tab never shows words in a language the
+player does not read. `DataModules:IsTextKnown` does not compare a window with a pack's words
+(`Spoken:ContentOrigin`), which are not the English the window would show.
+
 The tab lists only the quests this character's race and class may take. A quest is found once
 the client says it is completed (`C_QuestLog.GetAllCompletedQuestIDs`, else
 `GetQuestsCompleted`, else `IsQuestFlaggedCompleted` one at a time) or while it is in the quest
@@ -2185,7 +2209,9 @@ up, so that one closes DialogueUI's window before the Compendium opens.
 
 On a client in another language, `QUEST_DETAIL`, `QUEST_PROGRESS` and `QUEST_COMPLETE` keep the
 window's title and words in `SpokenQuestsSettings.global.CompendiumText[locale][questID]`, shown
-over the English. The player's name, class and race go back to `$N`, `$C` and `$R` where the
+over the English where the Text Language is the client's (Auto, or chosen the same). Read in
+another language, the tab shows neither these nor the client's titles: a quest with no words in
+the Text Language shows the English. The player's name, class and race go back to `$N`, `$C` and `$R` where the
 English has them, so another character sees its own. A text kept by a character of the other sex
 is not shown where the English has a `$G`. An English client keeps nothing.
 

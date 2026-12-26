@@ -9,7 +9,8 @@
 // pipelines/places/tools/voice/generate.mjs's --missing and --stale select, because they
 // are computed the same way: stale is take.textHash !== entry.hash, where entry.hash is
 // sha1 of the SPOKEN text. If these two ever disagree, the explorer is lying about what
-// needs regenerating.
+// needs regenerating. `untranslated` is the site's own: the CLI reads English alone, where every
+// line has text.
 
 import { byState, type StateCounts } from "@/lib/audio-state";
 import { isDirty } from "@/lib/generation/dirty";
@@ -89,7 +90,7 @@ export type SearchResult = {
 };
 
 export function stateOf(entry: CatalogueEntry, take: Take | undefined): State {
-  if (!take) return "missing";
+  if (!take) return entry.missing?.text ? "untranslated" : "missing";
   return take.textHash === entry.hash ? "current" : "stale";
 }
 

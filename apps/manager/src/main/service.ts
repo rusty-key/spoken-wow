@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { CHANNELS, type AddGameResult, type ClearDownloadsResult, type InstallOptions } from '../shared/api'
-import { AUDIO_OUTSIDE_SPOKEN, VOICE_FILES, isSupportedFlavor, type AudioOutside, type Catalog, type CatalogUpdate, type CommunityCatalog, type GameInstall, type JobProgress, type LineChanges, type Product, type ProductStatus, type ReleaseInfo, type SendResult, type Settings, type SharingChoice, type SharingStatus, type Snapshot } from '../shared/types'
+import { AUDIO_OUTSIDE_SPOKEN, VOICE_FILES, isSupportedFlavor, jobEnded, type AudioOutside, type Catalog, type CatalogUpdate, type CommunityCatalog, type GameInstall, type JobProgress, type LineChanges, type Product, type ProductStatus, type ReleaseInfo, type SendResult, type Settings, type SharingChoice, type SharingStatus, type Snapshot } from '../shared/types'
 import { supportsGame } from '../shared/clients'
 import { installedVoiceProduct, languagesFor, productById, productsFor } from '../shared/products'
 import { compareVersions } from '../shared/version'
@@ -105,6 +105,12 @@ export class ManagerService {
   private shareRetryAt = 0
   private shareTimer: ReturnType<typeof setInterval> | null = null
   private updateTimer: ReturnType<typeof setInterval> | null = null
+  /** By job id, for a window opened while they run. */
+  private jobsNow = new Map<string, JobProgress>()
+  /** By game id: a move resumed at the start can end before the window is there to hear of it. */
+  private movesEnded = new Map<string, JobProgress>()
+  private moves = new Map<string, { on: boolean; jobId: string }>()
+  private quitting = false
   /** share.json, read once and kept: every poll would otherwise parse up to LEDGER_CAP hashes. */
   private ledger: ShareLedger
 
@@ -114,7 +120,7 @@ export class ManagerService {
     this.catalog = loadCatalog(opts.dataPath)
     this.community = loadCommunity(opts.dataPath)
     this.channel = loadCachedIndex(opts.dataPath, opts.packsPublicKey)
-    this.jobs = new JobManager((p: JobProgress) => opts.send(CHANNELS.jobProgress, p))
+    this.jobs = new JobManager((p) => this.jobProgress(p))
     this.contributor = new ContributorService({
       dataPath: opts.dataPath,
       box: opts.secretBox ?? NO_SECRET_BOX,
@@ -149,6 +155,7 @@ export class ManagerService {
         }
         await cleanLeftovers(this.games, this.downloadsPath())
         await cleanContributorTmp(this.opts.dataPath)
+        await this.resumeMoves()
       })
       .then(
         () => undefined,
@@ -168,8 +175,20 @@ export class ManagerService {
       appVersion: this.opts.appVersion,
       dataPath: this.opts.dataPath,
       platform: process.platform === 'darwin' ? 'darwin' : process.platform === 'win32' ? 'win32' : 'linux',
-      sharingStatus: this.sharingStatus
+      sharingStatus: this.sharingStatus,
+      jobs: [...this.jobsNow.values(), ...this.movesEnded.values()]
     }
+  }
+
+  private jobProgress(p: JobProgress): void {
+    const ended = jobEnded(p)
+    if (ended) this.jobsNow.delete(p.jobId)
+    else this.jobsNow.set(p.jobId, p)
+    if (p.productId === VOICE_FILES) {
+      if (ended && p.phase !== 'cancelled') this.movesEnded.set(p.gameId, p)
+      else this.movesEnded.delete(p.gameId)
+    }
+    this.opts.send(CHANNELS.jobProgress, p)
   }
 
   // ---------------------------------------------------------------- games
@@ -724,7 +743,8 @@ export class ManagerService {
     const on = this.keepsAudioOutside(game)
     return {
       on,
-      offered: on || (await this.canKeepAudioOutside(game)),
+      wanted: this.moves.get(gameId)?.on ?? null,
+      blocked: on ? null : await this.outsideBlocked(game),
       left: on ? await foldersWithAudioInAddOns(game, this.voiceFolders()) : []
     }
   }
@@ -734,33 +754,104 @@ export class ManagerService {
     return [...new Set(voices.flatMap(allowedFolders))]
   }
 
-  /** Another game reading the same AddOns folder would look for the clips in its own Sound folder, and play none. */
-  private async canKeepAudioOutside(game: GameInstall): Promise<boolean> {
-    if (!isSupportedFlavor(game.flavor) || !game.writable) return false
-    if ((await isLinked(game.addOnsPath)) || (await isLinked(path.dirname(game.addOnsPath)))) return false
+  /** In plain words; null when nothing stops it. */
+  private async outsideBlocked(game: GameInstall): Promise<string | null> {
+    if (!isSupportedFlavor(game.flavor)) return notSupportedMessage(game.flavorFolder)
+    for (const dir of [game.addOnsPath, path.dirname(game.addOnsPath)]) {
+      if (await isLinked(dir)) return t('service.outsideLinked', { folder: path.basename(dir) })
+    }
+    // Another game reading the same AddOns folder would look for the clips in its own Sound folder, and play none.
     const folder = folderKey(game.addOnsPath)
-    if (this.games.some((g) => g.id !== game.id && folderKey(g.addOnsPath) === folder)) return false
-    return findsAudioOutside(await this.installedSpoken(game))
+    const other = this.games.find((g) => g.id !== game.id && folderKey(g.addOnsPath) === folder)
+    if (other) return t('service.outsideShared', { game: other.label })
+    if (!game.writable) return t('install.notWritable', { path: game.addOnsPath })
+    const spoken = await this.installedSpoken(game)
+    if (!spoken) return t('service.outsideNoSpoken', { need: AUDIO_OUTSIDE_SPOKEN })
+    return findsAudioOutside(spoken) ? null : t('service.outsideOldSpoken', { need: AUDIO_OUTSIDE_SPOKEN, have: spoken })
+  }
+
+  async gameRunning(gameId: string): Promise<boolean> {
+    return this.isRunning(this.requireGame(gameId))
+  }
+
+  private isRunning(game: GameInstall): Promise<boolean> {
+    return (this.opts.isRunning ?? (() => isGameRunning(game.flavor)))()
+  }
+
+  /** The same request while its move waits or runs gives that move's job; the opposite one takes its place. */
+  async setAudioOutside(gameId: string, on: boolean): Promise<string> {
+    const game = this.requireGame(gameId)
+    const current = this.moves.get(gameId)
+    if (current?.on === on) return current.jobId
+    if (current) this.cancel(current.jobId)
+    return this.startMove(game, on, false)
   }
 
   /** Channel packs alone move: a zip's pack is put into AddOns by every version of it. */
-  async setAudioOutside(gameId: string, on: boolean): Promise<string> {
-    const game = this.requireGame(gameId)
-    if (await (this.opts.isRunning ?? (() => isGameRunning(game.flavor)))()) throw new PlainError(t('service.closeGame'))
-    return this.jobs.enqueue({
-      gameId,
+  private startMove(game: GameInstall, on: boolean, resumed: boolean): string {
+    updateState(this.opts.dataPath, (s) => {
+      s.audioOutsideWanted[game.id] = on
+    })
+    const jobId = this.jobs.enqueue({
+      gameId: game.id,
       lane: folderKey(game.addOnsPath),
       productId: VOICE_FILES,
       action: 'move',
+      onEnded: (phase) => {
+        // Kept for the next start: it was the quit that stopped this move, not the player.
+        if (this.quitting && phase !== 'done') return
+        this.forgetMove(game.id, move)
+      },
       run: async (ctx) => {
-        if (on && !(await this.canKeepAudioOutside(game))) throw new PlainError(t('service.outsideNeedsSpoken', { need: AUDIO_OUTSIDE_SPOKEN }))
+        const blocked = on ? await this.outsideBlocked(game) : null
+        if (blocked) throw new PlainError(blocked)
         const folders = this.voiceFolders().filter((f) => fs.existsSync(path.join(game.addOnsPath, f)) && (loadPackState(game, f) || fs.existsSync(path.join(outsideRoot(game), f))))
-        await moveVoiceFiles(game, { folders, outside: on }, this.jobContext(ctx.jobId, ctx.signal, ctx.emit))
+        const moved = await moveVoiceFiles(game, { folders, outside: on }, this.jobContext(ctx.jobId, ctx.signal, ctx.emit))
         updateState(this.opts.dataPath, (s) => {
           s.audioOutside = [...s.audioOutside.filter((g) => g !== game.id), ...(on ? [game.id] : [])]
+          if (this.moves.get(game.id) === move) delete s.audioOutsideWanted[game.id]
         })
+        // A resumed move that finds nothing to do was cut short after its files had moved.
+        const changed = moved || (resumed && folders.length > 0)
+        // The game finds files in Sound only when it starts. Asked last: it may have been started or closed meanwhile.
+        if (changed && (await this.isRunning(game))) {
+          ctx.emit({ jobId: ctx.jobId, gameId: game.id, productId: VOICE_FILES, action: 'move', phase: 'done', received: 0, total: 0, bytesPerSecond: 0, message: t('service.voicesMovedRestart') })
+        }
       }
     })
+    const move = { on, jobId }
+    this.moves.set(game.id, move)
+    return jobId
+  }
+
+  /** Does nothing once a newer request has taken the move's place. */
+  private forgetMove(gameId: string, move: { on: boolean }): void {
+    if (this.moves.get(gameId) !== move) return
+    this.moves.delete(gameId)
+    try {
+      updateState(this.opts.dataPath, (s) => {
+        delete s.audioOutsideWanted[gameId]
+      })
+    } catch (err) {
+      // Thrown, it would keep the player's cancel from stopping the job.
+      log('Could not forget the move of voice files:', err)
+    }
+  }
+
+  /** A move that is no longer possible is dropped, so it cannot fail at every start. */
+  private async resumeMoves(): Promise<void> {
+    for (const [gameId, on] of Object.entries(loadState(this.opts.dataPath).audioOutsideWanted)) {
+      const game = this.games.find((g) => g.id === gameId)
+      const blocked = !game ? 'the game is not listed any more' : on ? await this.outsideBlocked(game) : null
+      if (game && !blocked) {
+        this.startMove(game, on, true)
+        continue
+      }
+      log(`Not moving the voice files of ${game?.label ?? gameId} after all: ${blocked}`)
+      updateState(this.opts.dataPath, (s) => {
+        delete s.audioOutsideWanted[gameId]
+      })
+    }
   }
 
   donationOf(productId: string): string | null {
@@ -778,7 +869,15 @@ export class ManagerService {
   }
 
   cancel(jobId: string): void {
+    // Before the job has stopped: a crash while its files go back must not start the move again.
+    for (const [gameId, move] of this.moves) if (move.jobId === jobId) this.forgetMove(gameId, move)
     this.jobs.cancel(jobId)
+  }
+
+  /** Unlike a cancel, leaves a move of voice files to start again at the next start. */
+  quit(): Promise<void> {
+    this.quitting = true
+    return this.jobs.cancelAll()
   }
 
   // ---------------------------------------------------------------- sharing
