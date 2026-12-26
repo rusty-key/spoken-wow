@@ -25,6 +25,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   /reload does not freeze. *([rusty-key](https://github.com/rusty-key))*
 - **Without Spoken Manager, you can move voice files out of AddOns yourself** so /reload does not freeze:
   the steps and a script are at spoken.quest/reload. *([josedper](https://github.com/josedper))*
+- **On WoW Forever, each character keeps its own settings,** whichever other addons are on and whoever
+  shares its first name. *([rusty-key](https://github.com/rusty-key))*
 - **Choose how often Places reads each place,** from only when discovered to once a day, with Read Each
   Place under Places, When to Read.
   *([rusty-key](https://github.com/rusty-key))*
