@@ -12,6 +12,9 @@ SlowReload = {
     NAMED = 3,
 }
 
+-- The site sends it on to docs/spoken/RECORDINGS-FOLDER.md.
+local GUIDE_URL = Spoken.SITE_URL .. "/reload"
+
 -- time(), not GetTime or GetTimePreciseSec: it is the computer's clock, so a reload cannot restart
 -- it, and it is not held at the last drawn frame's value.
 local loadedAt = time()
@@ -47,20 +50,22 @@ function SlowReload:Packs()
     return packs, total
 end
 
-function SlowReload:Message(packs)
+--- `guide` is the address of the steps for a player without Spoken Manager.
+function SlowReload:Message(packs, guide)
     local lines = {}
     for i = 1, math.min(self.NAMED, #packs) do
         local files = packs[i].files
         lines[i] = format(L.SLOW_RELOAD_PACK_FMT, Addon:Title(packs[i].folder),
             BreakUpLargeNumbers and BreakUpLargeNumbers(files) or files)
     end
-    return format(L.SLOW_RELOAD_FMT, table.concat(lines, "\n"))
+    return format(L.SLOW_RELOAD_FMT, table.concat(lines, "\n"), guide)
 end
 
 local function Hide()
     Saved().hide = true
 end
 Chat:OnLink("slow-reload-hide", Hide)
+Chat:OnLink("slow-reload-guide", function() Spoken:ShowContribution(GUIDE_URL, nil, true) end)
 
 function SlowReload:Warn()
     if InCombatLockdown and InCombatLockdown() then
@@ -72,13 +77,14 @@ function SlowReload:Warn()
     local packs, total = self:Packs()
     if total < self.FEWEST_FILES then return end
     Saved().told = true
-    local message = self:Message(packs)
+    local address = GUIDE_URL:gsub("^https?://", "")
     -- A window an addon opens by itself can hang the client under the controller UI.
     if SpokenLayout.IsGamepadUI() then
+        local message = self:Message(packs, Chat:Link("slow-reload-guide", address))
         DEFAULT_CHAT_FRAME:AddMessage(Chat:Line(message:gsub("\n+", "\n") .. " " .. Chat:Link("slow-reload-hide", L.SLOW_RELOAD_HIDE)))
         return
     end
-    SpokenLayout.Confirm(message, L.SLOW_RELOAD_HIDE, OKAY, Hide, true)
+    SpokenLayout.Confirm(self:Message(packs, address), L.SLOW_RELOAD_HIDE, OKAY, Hide, true)
 end
 
 function SlowReload:Entered(isLogin, isReload)

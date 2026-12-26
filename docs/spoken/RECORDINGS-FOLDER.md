@@ -1,61 +1,77 @@
-# Keeping the recordings out of AddOns
+# Move voice files out of AddOns by hand
 
-The game goes over every file under `Interface\AddOns` before a `/reload`, whether its addon is on or
-off. The voice packs are tens of thousands of small files, so the game can freeze for many seconds
-before the loading screen shows ([#1748](https://github.com/rusty-key/spoken-wow/issues/1748)). It goes
-over no other folder, and it can play sounds from one.
+The game looks through every file under `Interface\AddOns` on each `/reload`, even in addons that are
+switched off. Voice packs hold tens of thousands of files, so a few of them can freeze the game for many
+seconds. The game does not look through its `Sound` folder, and Spoken 3.17.0 and later also plays voice
+files from `Sound\Spoken`.
 
-Measured on Windows with an NVMe disk:
+**With Spoken Manager you need none of this.** Turn on **Keep Voice Files Outside AddOns** under Settings,
+Game Folders. It moves the files and keeps them there through updates.
+
+Measured on Windows with an NVMe disk ([#1748](https://github.com/rusty-key/spoken-wow/issues/1748)):
 
 | Files in `Interface\AddOns` | `/reload` |
 |---|---|
 | 168,555: English and Spanish packs | about 31 s |
 | 66,360: Spanish packs, without Alliance quests | 19 s |
-| 7,384: the same Spanish packs, recordings moved out | 10 s |
+| 7,384: the same Spanish packs, voice files moved out | 10 s |
 
-This is optional. Without it Spoken plays from the packs, as always.
+## Move them
 
-## Set it up
+You need Spoken 3.17.0 or later; older versions go silent.
 
 1. Close the game.
-2. Move the recordings. From a copy of this repository:
-
-   ```powershell
-   # Windows, in PowerShell (as administrator if the game is in Program Files)
-   powershell -ExecutionPolicy Bypass -File scripts\spoken\move-recordings.ps1 -Game "C:\Program Files (x86)\World of Warcraft\_forever_"
-   ```
-
-   ```sh
-   # macOS and Linux
-   scripts/spoken/move-recordings.sh "/path/to/World of Warcraft/_forever_"
-   ```
-
-3. Start the game and type `/sp folder Interface\SpokenAudio`. It is set once, for every character.
-4. Play a line, then `/reload`.
-
-By hand, step 2 is moving each pack's `Sounds` or `generated\sounds` folder, keeping its place under the
-pack's name. Everything else in the pack stays where it is:
+2. Open your game's folder, such as `World of Warcraft\_forever_`. Make a folder named `Sound` in it if
+   there is none, and a folder named `Spoken` in that.
+3. For each voice pack in `Interface\AddOns` (its name starts with `Spoken` and has `Audio` in it), make a
+   folder with exactly the same name in `Sound\Spoken`.
+4. Move the pack's sound folder there. Quests and Gossip packs have `generated\sounds`; Places, Readables
+   and Bosses packs have `Sounds`. Leave everything else in the pack where it is.
+5. Start the game and play a line. `/reload` is not enough: the game finds moved files only as it starts.
 
 ```
-Interface\AddOns\SpokenPlacesAudio\Sounds                     -> Interface\SpokenAudio\SpokenPlacesAudio\Sounds
-Interface\AddOns\SpokenQuestsAudioShared\generated\sounds     -> Interface\SpokenAudio\SpokenQuestsAudioShared\generated\sounds
+Interface\AddOns\SpokenPlacesAudio\Sounds                  goes to  Sound\Spoken\SpokenPlacesAudio\Sounds
+Interface\AddOns\SpokenQuestsAudioShared\generated\sounds  goes to  Sound\Spoken\SpokenQuestsAudioShared\generated\sounds
 ```
 
-## Keep it up
+## Or let a script move them
 
-- **After a voice pack updates, run step 2 again.** CurseForge and the Spoken Manager install into
-  `Interface\AddOns`, so an updated pack's recordings are back there. They play, and the newer ones win
-  over those you moved before; only the freeze is back until you move them.
-- **After removing a voice pack,** delete its folder in `Interface\SpokenAudio` too. The script names any
-  it finds without its pack.
-- Updating Spoken itself needs nothing.
+The script does steps 2 to 4 for every pack. It moves only the voice packs' files, and stops without
+changing anything if the game is open or a folder is a link. Close the game, then run both lines, with your
+own game folder in the second.
+
+Windows, in PowerShell ([read the script](https://github.com/rusty-key/spoken-wow/blob/master/scripts/spoken/move-recordings.ps1)):
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/rusty-key/spoken-wow/master/scripts/spoken/move-recordings.ps1 -UseBasicParsing -OutFile "$HOME\move-recordings.ps1"
+powershell -ExecutionPolicy Bypass -File "$HOME\move-recordings.ps1" -Game "C:\Program Files (x86)\World of Warcraft\_forever_"
+```
+
+macOS and Linux, in a terminal ([read the script](https://github.com/rusty-key/spoken-wow/blob/master/scripts/spoken/move-recordings.sh)):
+
+```sh
+curl -fL -o ~/move-recordings.sh https://raw.githubusercontent.com/rusty-key/spoken-wow/master/scripts/spoken/move-recordings.sh
+bash ~/move-recordings.sh "/Applications/World of Warcraft/_forever_"
+```
+
+## After a voice pack updates
+
+CurseForge puts an updated pack's files back in `Interface\AddOns`. The new files play, but the freeze is
+back until you move them again. By hand, delete the pack's old folder in `Sound\Spoken` first, so old files
+do not stay behind. The script can simply be run again.
+
+## After you remove a voice pack
+
+Delete its folder in `Sound\Spoken` too. Spoken does not play it any more, but it still takes disk space.
+The script names any it finds.
 
 ## Undo it
 
-Run step 2 with `-Back` (`--back` on macOS and Linux), then type `/sp folder off`.
+Close the game and move the folders back, or run the second line again with `-Back` at the end (`--back` on
+macOS and Linux). Reinstalling a pack also puts its files back in `Interface\AddOns`; delete its folder in
+`Sound\Spoken` afterwards.
 
-## If a line is silent
+## If you use Spoken Manager later
 
-- `/sp folder` alone says where recordings are looked for.
-- The game finds new files only as it starts: close it and open it again after moving them.
-- The folder has to be inside the game's own. Another drive is refused.
+Turn on **Keep Voice Files Outside AddOns** and the Manager takes over the files you moved. With it off, the
+next update or repair of a pack puts them back in `Interface\AddOns`. It downloads nothing twice either way.

@@ -119,6 +119,8 @@ through. The rest of each pack stays in `AddOns`. It is off until you turn it on
 - Use the Manager to update and remove these packs. Another addon manager does not know about
   `Sound/Spoken`: a pack it updates plays from `AddOns` again, and one it removes leaves its clips in
   `Sound/Spoken`.
+- Clips a player moved there by hand (`docs/spoken/RECORDINGS-FOLDER.md`) are taken over when the
+  switch is turned on. With it off, a pack's next update or repair moves them back into `AddOns`.
 - Do not link a second game to this `AddOns` folder while the switch is on: that game finds no clips
   in its own `Sound` folder and stays silent. Turn the switch off first.
 

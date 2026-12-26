@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { discordRedirects } from "./src/lib/discord";
+import { guideRedirects } from "./src/lib/guides";
 import { localeRedirects, localeRewrites } from "./src/lib/locale-routes";
 import { pageSections } from "./src/lib/page-sections";
 import { sectionRedirects } from "./src/lib/section-routes";
@@ -93,7 +94,7 @@ const config: NextConfig = {
   // The old section addresses first, so /enUS/zones/... lands on /places/... in two hops
   // rather than missing both. See src/lib/section-routes.ts.
   async redirects() {
-    return [...discordRedirects, ...sectionRedirects, ...backRedirects(pageSections()), ...localeRedirects];
+    return [...discordRedirects, ...guideRedirects, ...sectionRedirects, ...backRedirects(pageSections()), ...localeRedirects];
   },
   async rewrites() {
     const sections = pageSections();
