@@ -361,6 +361,15 @@ describe("the review page's lists", () => {
     });
   });
 
+  it("starts no queued run when the queue is read", async () => {
+    const active = await asTeam("frFR", fr.team, () => startRun("bosses", "frFR", presser.id));
+    await asTeam("frFR", fr.team, () => startRun("quests", "frFR", presser.id));
+    await updateRun(active.id, { state: "failed", error: "x" });
+    expect((await releaseQueue()).active).toBeNull();
+    expect(droplet.startDropletRun).not.toHaveBeenCalled();
+    expect(encode.encodeMissingForPack).not.toHaveBeenCalled();
+  });
+
   it("counts a waiting version from its team's last release that brought players up to date", async () => {
     await asSystem.query(
       `insert into "release_run" ("teamId", "section", "lang", "state", "createdAt", "finishedAt")

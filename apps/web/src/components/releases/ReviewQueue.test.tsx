@@ -169,3 +169,21 @@ test("says when the checks go unanswered, so old progress is not taken for a stu
   await act(() => vi.advanceTimersByTimeAsync(30_000));
   expect(screen.getByRole("status").textContent).toContain("may be out of date");
 });
+
+test("renders the page again until it has the change, as a refresh can fail", async () => {
+  vi.useFakeTimers();
+  fetchMock.mockImplementation(async () => new Response(JSON.stringify(IDLE), { status: 200 }));
+  show([{ ...version, approving: true }], BUSY);
+  // One at a time, so the first answer is on the page before the second check.
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  expect(router.refresh).toHaveBeenCalledTimes(2);
+});
+
+test("renders the page again when another site owner approves a version", async () => {
+  vi.useFakeTimers();
+  show([version], { ...BUSY, ahead: {} });
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(BUSY), { status: 200 }));
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+});

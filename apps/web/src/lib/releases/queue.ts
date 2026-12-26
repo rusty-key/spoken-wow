@@ -6,13 +6,15 @@ import { readDropletRun } from "./droplet";
 import { progressOf } from "./log";
 import { isActive, UNSETTLED_STATES, type ReleaseQueue } from "./sections";
 import type { ReleaseRun } from "./store";
-import { syncActive } from "./sync";
 
 type Row = Pick<ReleaseRun, "id" | "kind" | "state" | "section" | "lang" | "step" | "promotes"> & { team: string; startedAt: Date };
 
-/** What runs now, whichever team's, and how many runs each approved version waits behind. Site owners only. */
+/**
+ * What runs now, whichever team's, and how many runs each approved version waits behind. Site
+ * owners only. Reads and never syncs: syncActive may start the next run, and encoding its takes
+ * would hold the page. The tick (tick.ts) moves the queue on.
+ */
 export async function releaseQueue(): Promise<ReleaseQueue> {
-  await syncActive();
   // In the order claimNext starts them.
   const rows = await queryIn<Row>(
     ALL_TEAMS,

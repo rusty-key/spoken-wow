@@ -23,7 +23,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   if (!session || !isAdmin(session.user.role)) notFound();
   const t = (await uiText(await readingLang((await params).lang))).admin;
 
-  // First, as it settles a finished run, which changes both lists.
+  // Before the lists: a run ending in between then reads as a change at the next check.
   const queue = await releaseQueue();
   const [waiting, live] = await Promise.all([waitingReviews(), liveTeamPacks()]);
 
