@@ -7,6 +7,17 @@
     <Include file="Data\Compendium.lua"/>
     <Include file="Data\QuestText.lua"/>
     <Include file="Data\QuestFaces.lua"/>
+    <!-- Every language on every client: the Text Language may not be the client's. Each file returns
+         at once unless its language is the Text Language. -->
+    <Include file="Text\deDE.lua"/>
+    <Include file="Text\esES.lua"/>
+    <Include file="Text\esMX.lua"/>
+    <Include file="Text\frFR.lua"/>
+    <Include file="Text\koKR.lua"/>
+    <Include file="Text\ptBR.lua"/>
+    <Include file="Text\ruRU.lua"/>
+    <Include file="Text\zhCN.lua"/>
+    <Include file="Text\zhTW.lua"/>
     <Include file="UI\QuestsTab.lua"/>
     <Include file="UI\OpenInCompendium.lua"/>
 </Ui>

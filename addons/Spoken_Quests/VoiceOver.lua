@@ -2151,7 +2151,8 @@ function Addon:MuteGreetingOnClick(button)
     end
     local unit = "mouseover"
     local guid = NotSecret(UnitGUID(unit))
-    if not guid or NotSecret(UnitCanAttack("player", unit)) or NotSecret(UnitIsDead(unit)) then
+    if not guid or (UnitIsPlayer and NotSecret(UnitIsPlayer(unit)))
+        or NotSecret(UnitCanAttack("player", unit)) or NotSecret(UnitIsDead(unit)) then
         return
     end
     if self:IsNPCMuted(guid) then

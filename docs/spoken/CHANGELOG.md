@@ -4,7 +4,10 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **The Compendium lists books your voice pack has in your Text Language,** even ones Spoken itself does not have yet. Captions show your Text Language, else English. *([rusty-key](https://github.com/rusty-key))*
+- **Azeroth's Compendium and captions show quests and books in your Text Language, with any voice pack.** Anything not translated yet stays in English. *([rusty-key](https://github.com/rusty-key))*
+- **Lower CPU use during combat, boss kills and world map use,** across Spoken and its Quests
+  and Bosses modules. *([Ironship](https://github.com/Ironship))*
+- **The Compendium lists books your voice pack has in your Text Language,** even ones Spoken itself does not have yet. *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium lists quests your voice pack has in your Text Language,** even ones Spoken itself does not have yet. *([rusty-key](https://github.com/rusty-key))*
 - **Places captions show your Text Language, else English,** never the voice's language. *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium lists bosses your voice pack has,** even ones Spoken itself does not have yet. Stories show your Text Language, else English. *([rusty-key](https://github.com/rusty-key))*
@@ -22,6 +25,10 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 - **NPCs can greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Spoken asks you once; change it under Gossip. *([rusty-key](https://github.com/rusty-key))*
 - **Voice packs play from outside the AddOns folder,** where Spoken Manager can now keep them so
   /reload does not freeze. *([rusty-key](https://github.com/rusty-key))*
+- **Without Spoken Manager, you can move voice files out of AddOns yourself** so /reload does not freeze:
+  the steps and a script are at spoken.quest/reload. *([josedper](https://github.com/josedper))*
+- **On WoW Forever, each character keeps its own settings,** whichever other addons are on and whoever
+  shares its first name. *([rusty-key](https://github.com/rusty-key))*
 - **Choose how often Places reads each place,** from only when discovered to once a day, with Read Each
   Place under Places, When to Read.
   *([rusty-key](https://github.com/rusty-key))*

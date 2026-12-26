@@ -281,10 +281,16 @@ end
 -- is asked for then. Only a split creature: nothing else is heard differently by its model.
 -- DataModules loads after this file, so it is reached at event time.
 local function PrimeUnit(unit)
-    local guid = UnitGUID and UnitGUID(unit)
-    local id = guid and Utils:GetCreatureIDFromGUID(guid)
+    if IsHeld(heldGUID) then
+        return
+    end
+    local guid = UnitGUID and NotSecret(UnitGUID(unit))
+    if not guid or (UnitIsPlayer and NotSecret(UnitIsPlayer(unit))) then
+        return
+    end
+    local id = Utils:GetCreatureIDFromGUID(guid)
     -- A creature whose barks go by its model needs it too, as soon as the window opens.
-    if IsHeld(heldGUID) or not (id and DataModules
+    if not (id and DataModules
         and (DataModules:IsSplit(id) or (Barks and Barks:NeedsModel(id, unit)))) then
         return
     end

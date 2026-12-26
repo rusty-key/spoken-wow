@@ -35,11 +35,15 @@ end
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
-frame:SetScript("OnEvent", function(_, event, name)
+frame:RegisterEvent("PLAYER_LOGOUT")
+frame:SetScript("OnEvent", function(_, event, name, isReload)
 	if event == "ADDON_LOADED" and name == ADDON_NAME then
 		Developer:InitDB()
 	elseif event == "PLAYER_ENTERING_WORLD" and not started then
+		Developer.LoadTime:Entered(isReload)
 		Start()
+	elseif event == "PLAYER_LOGOUT" then
+		Developer.LoadTime:Leave()
 	end
 end)
 Developer.eventFrame = frame

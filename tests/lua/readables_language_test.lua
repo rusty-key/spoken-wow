@@ -414,6 +414,25 @@ Expect("T. a page the pack has no words for is captioned in English", B:ClipFor(
     "English second page.")
 Expect("T. the Compendium reads the Polish words", B:TextLanguagePageText(PAGE), "Pierwsza strona po polsku.")
 Expect("...and the title", B:TitleIn(1, PAGE, "plPL"), "Rejestr")
+Spoken:RegisterText("plPL", "readables", { pages = { [PAGE] = "Witaj, $N." } })
+Expect("T. a text pack's tokens are filled in for the player on a caption", B:ClipFor(PAGE).present.transcript,
+    "Witaj, " .. UnitName("player") .. ".")
+Spoken:RegisterText("plPL", "readables", { pages = { [ONLY_ENGLISH] = "Strona Spoken." } }, true)
+Expect("T. a page no pack has is read in the words Spoken ships", B:PageTextIn(ONLY_ENGLISH, "plPL"), "Strona Spoken.")
+B:RememberPageText(ONLY_ENGLISH, "plPL", "Strona z gry.")
+Expect("...but as the client showed it, once it has", B:PageTextIn(ONLY_ENGLISH, "plPL"), "Strona z gry.")
+B:RememberPageText(ONLY_ENGLISH, "plPL", "Akapit pierwszy. \r\n\r\n\nAkapit drugi.$B")
+Expect("...with its paragraphs", B:PageTextIn(ONLY_ENGLISH, "plPL"), "Akapit pierwszy.\n\nAkapit drugi.")
+Spoken:RegisterText("plPL", "readables", { titles = { [2] = "Tytuł Spoken" } }, true)
+local packTitleOf = B.PackTitleOf
+B.PackTitleOf = function() return "Tytuł z nagrania" end
+Expect("a voice pack's title comes before the one Spoken ships", B:TitleIn(2, PAGE, "plPL"), "Tytuł z nagrania")
+Expect("...and after a text pack's", B:TitleIn(1, PAGE, "plPL"), "Rejestr")
+B.PackTitleOf = function() return nil end
+Expect("...which stands in where no pack has one", B:TitleIn(2, PAGE, "plPL"), "Tytuł Spoken")
+B.PackTitleOf = packTitleOf
+B:RememberPageText(PAGE, "plPL", "Strona z gry.")
+Expect("...which a text pack's words still come before", B:PageTextIn(PAGE, "plPL"), "Witaj, " .. UnitName("player") .. ".")
 Expect("T. words alone are no recording: nothing to play without a voice pack", (function()
     local alone = Install({})
     Polish(alone)

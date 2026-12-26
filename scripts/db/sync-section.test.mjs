@@ -100,3 +100,21 @@ test("the synced barks are production's alone, though this machine types their N
     update "npc_bark_set" set "farewell" = '{6}' where "setId" = 1;`);
   assert.match(psql(down, barks), / 6 troll Bye\./);
 });
+
+test("a section's clips sync past another section's local rows holding their ids, and those rows stay", { skip }, () => {
+  const [up, down] = [urlOf(names.up), urlOf(names.down)];
+  const clip = (source, sha) => `
+    insert into "take_encoding" ("id", "source", "sha256", "profile", "encodedSha256", "bytes") values (900, '${source}', '${sha}', 'p', 'e', 1);
+    insert into "take_pieces" ("id", "source", "sha256", "profile", "method") values (900, '${source}', '${sha}', 'p', 'whole');
+    select setval('take_encoding_id_seq', 900), setval('take_pieces_id_seq', 900);`;
+  psql(up, clip("readables", "a".repeat(64)));
+  psql(down, clip("quests", "b".repeat(64)));
+  execFileSync("bash", [SCRIPT, "readables", "book_line", "book_page"], {
+    input: "y\n",
+    env: { ...process.env, SOURCE_DB: up, LOCAL_DB: down },
+    stdio: ["pipe", "ignore", "pipe"],
+  });
+  for (const table of ["take_encoding", "take_pieces"]) {
+    assert.equal(psql(down, `select string_agg("source", ' ' order by "source") from "${table}"`), "quests readables", table);
+  }
+});

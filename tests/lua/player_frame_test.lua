@@ -1329,5 +1329,15 @@ ExpectOf("...and for a line kept as pieces, Pause between Skip Backward and Stop
 env.SoundQueue:RemoveAllSoundsFromQueue()
 env.Addon:SetPlayerStyle("classic")
 
+env.SoundQueue:RemoveAllSoundsFromQueue()
+Expect("StaticPortrait watcher is unregistered when queue is empty",
+    env.StaticPortrait.watcher.events.UNIT_PORTRAIT_UPDATE, nil)
+quests:Enqueue(H.Clip({ present = { header = "Thrall", portrait = { kind = "model", creatureID = 4949 } } }))
+Expect("...registers when a model clip is queued",
+    env.StaticPortrait.watcher.events.UNIT_PORTRAIT_UPDATE, true)
+env.SoundQueue:RemoveAllSoundsFromQueue()
+Expect("...and unregisters again when the queue empties",
+    env.StaticPortrait.watcher.events.UNIT_PORTRAIT_UPDATE, nil)
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll player frame tests passed")

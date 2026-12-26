@@ -10,6 +10,10 @@ change what the game shows or what Spoken matches a line by: that is always the 
 Where a voice pack in the same language has a line, its words win, because they are what the voice
 says. Where neither has a line, Spoken shows what it would without a text pack.
 
+Spoken ships the quest and book text of every client language itself
+(`addons/Spoken_Quests/Text/`, `addons/Spoken_Readables/Text/`). A text pack in one of those
+languages wins over it line by line.
+
 ## The .toc
 
 ```

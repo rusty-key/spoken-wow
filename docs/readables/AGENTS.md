@@ -17,6 +17,8 @@ or links.
 `addons/Spoken_Readables/Data/Books.lua` is generated from them and committed, so the addon builds
 on a clone with no Postgres. Nothing on the site may read that file, because it shows the last
 export rather than the table. Building the sound pack does need the database (`readables-lookup` reads `DATABASE_URL`).
+The other client languages' words are `Text/<lang>.lua`, there and in `Spoken_Quests`, from
+`make compendium-languages`.
 
 ## A page exists in any language
 
