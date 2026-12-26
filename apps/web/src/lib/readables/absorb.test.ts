@@ -287,6 +287,27 @@ describe("absorb, for a team's overrides", () => {
     ]);
   });
 
+  it("keeps each team's take current where both pages had one", async () => {
+    const teamTake = (team: string, lineId: string, file: string) =>
+      asSystem.query(
+        `insert into "take" ("source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes", "teamId")
+         values ('readables', $1, $2, $3, 1, true, 'generated', 1, $4)`,
+        [lang, file, lineId, team],
+      );
+    await teamTake(a, REAL, String(n));
+    await teamTake(b, MINTED, MINTED_FILE);
+    await fold();
+    const { rows } = await asSystem.query(
+      `select "teamId", "file", "isCurrent" from "take" where "lineId" = $1 and "lang" = $2 order by "id"`,
+      [REAL, lang],
+    );
+    expect(rows).toEqual([
+      { teamId: a, file: String(n), isCurrent: true },
+      { teamId: b, file: MINTED_FILE, isCurrent: true },
+    ]);
+    await asSystem.query(`delete from "take" where "lang" = $1`, [lang]);
+  });
+
   it("is seen by a worker that read the overrides before the fold", async () => {
     await override(b, MINTED, "The minted page, rewritten.");
     const read = () => asActor(u.id, () => readTextOverrides("readables", lang));
