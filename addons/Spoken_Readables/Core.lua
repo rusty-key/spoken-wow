@@ -162,7 +162,7 @@ function SpokenReadables:MarkBookFound(book)
 	self:MarkBooksFound({ book })
 end
 
---- MarkBookFound for several at once, so an open Readables tab is drawn again once, not for each.
+--- For several books at once: an open Readables tab is drawn again once, not for each.
 function SpokenReadables:MarkBooksFound(books)
 	if not SpokenReadablesCharacter then return end
 	SpokenReadablesCharacter.found = SpokenReadablesCharacter.found or {}
@@ -178,9 +178,7 @@ function SpokenReadables:MarkBooksFound(books)
 	if self.readables and self.readables:IsVisible() and self.RefreshReadables then self:RefreshReadables() end
 end
 
---- Whether this character has found `book`: opened it in the world, carried its item or completed
---- a quest it is had in.
---- Hearing it from the Compendium does not count.
+--- Whether this character has found `book`. Hearing it from the Compendium does not count.
 function SpokenReadables:IsBookFound(book)
 	if not book or not SpokenReadablesCharacter then
 		return false

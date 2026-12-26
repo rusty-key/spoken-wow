@@ -1715,7 +1715,7 @@ do
     _G.Spoken:SetCompendiumFontSize(12)
 end
 
--- Quest history the client had not loaded at the last loading screen, asked for again on opening.
+-- Quests completed since the tab was last open.
 do
     local questLog, refresh, drawn = _G.C_QuestLog, B.RefreshReadables, 0
     _G.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return id == 990100 end }

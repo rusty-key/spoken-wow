@@ -46,8 +46,8 @@ function SpokenReadables:FindCarriedReadables()
 	end
 end
 
---- A readable had in a quest completed before Spoken was there to see it may be long gone from the
---- bags, and the quest cannot be done again.
+--- A readable from a quest completed before Spoken was installed may be long gone from the bags, and
+--- the quest cannot be done again.
 function SpokenReadables:FindQuestReadables()
 	local completed = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
 	local places = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books
@@ -238,8 +238,6 @@ frame:SetScript("OnEvent", function(_, name, payload, second)
 		if SpokenReadables.SetupReadables then
 			SpokenReadables:SetupReadables()
 		end
-		-- Nothing is saved about having run, so quests a later Places.lua adds are picked up.
-		SpokenReadables:FindQuestReadables()
 	end
 end)
 

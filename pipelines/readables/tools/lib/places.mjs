@@ -85,9 +85,8 @@ export function dungeonsOf(spots, entrance) {
   return out.sort((a, b) => a - b);
 }
 
-// The quests that prove a character had a readable, by book: `pairs` are the [quest, item] of the
-// quests that hand an item over, ask for it, always reward it or always mail it. The addon finds the readable for
-// whoever completed one, so a reward picked from several must not be among them.
+// The quests that prove a character had a readable, by book. `pairs` are [quest, item]. The addon
+// finds the readable for whoever completed one, so an item the quest may not give must not be in them.
 export function provingQuests(pairs, itemBook, quests) {
   const out = new Map();
   for (const [quest, item] of pairs) {

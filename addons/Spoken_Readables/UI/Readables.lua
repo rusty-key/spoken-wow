@@ -1235,7 +1235,8 @@ function SpokenReadables:SetupReadables()
 		-- Come back to from another tab: where the player stands now, unless they chose here.
 		onShow = function()
 			if selection == landed then selection = nil end
-			-- The quest history may not have been loaded yet at the last loading screen.
+			-- On every opening, not once at login: the client may load the quest history late, and a
+			-- later Places.lua may name more quests.
 			SpokenReadables:FindQuestReadables()
 		end,
 		enabled = function() return SpokenReadables:IsPartOn() end,

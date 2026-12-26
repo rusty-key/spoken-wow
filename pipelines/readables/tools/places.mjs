@@ -422,7 +422,6 @@ try {
     add(book, zones);
   }
 
-  // The quests that hand a readable over, always reward it or ask for it.
   const given = ["StartItem", "RewardItem1", "RewardItem2", "RewardItem3", "RewardItem4"];
   const pairs = [];
   for (const r of await q(`SELECT ID, ${given.join(", ")} FROM quest_template WHERE ${given.map((c) => `${c} IN (?)`).join(" OR ")}`, given.map(() => list(items)))) {
@@ -432,7 +431,7 @@ try {
   for (const r of await q("SELECT QuestID, ObjectID FROM quest_objectives WHERE Type = 1 AND (Flags & 4) = 0 AND ObjectID IN (?)", [list(items)])) {
     pairs.push([Number(r.QuestID), Number(r.ObjectID)]);
   }
-  // Mailed after the quest. A row under a full chance or in a group is one the mail may leave out.
+  // A mail's row under a full chance or in a group is one the mail may leave out.
   for (const r of await q("SELECT a.ID, m.Item FROM quest_template_addon a JOIN mail_loot_template m ON m.Entry = a.RewardMailTemplateID WHERE m.ItemType = 0 AND m.Chance >= 100 AND m.GroupId = 0 AND m.Item IN (?)", [list(items)])) {
     pairs.push([Number(r.ID), Number(r.Item)]);
   }
