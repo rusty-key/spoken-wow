@@ -14,6 +14,7 @@
  * An NPC that answers to none of them resolves to no race, which is a normal outcome rather
  * than a failure: the corpus already carries `narrator-male` for things that are not a race.
  */
+import type { Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import { defaultFlavorFor } from "@/lib/quests/catalogue";
 
@@ -106,12 +107,17 @@ export function observedFrom(meta: Record<string, string>): Observed {
 }
 
 /**
- * `lang` is the language of the client that observed the NPC, and so of its name. An NPC seen
+ * `lang` is the language of the client that observed the NPC, and so of its name, never of the
+ * game, which is the client's own. An NPC seen
  * drawn as a body its voice is not keeps its answer: a client's guess would be retyped as the sex
  * just seen, and its voice would flip with every report. The body is suggested once the
  * contribution is accepted (suggestions.ts).
  */
-export async function resolveNpc(observed: Observed, lang: Lang | null): Promise<NpcResolution | null> {
+export async function resolveNpc(
+  game: Game,
+  observed: Observed,
+  lang: Lang | null,
+): Promise<NpcResolution | null> {
   const { npcKind, npcId } = observed;
   // `npcId === null`, not a truthiness check: id 0 is a real id and must not be mistaken for
   // "no npc at all". A kind-less envelope (see observedFrom) also fails here since npcKind is
@@ -122,8 +128,8 @@ export async function resolveNpc(observed: Observed, lang: Lang | null): Promise
   // update, resolves properly.
   if (!npcKind || npcId === null) return null;
 
-  const existing = await getResolution(npcKind, npcId);
-  if (await answersAnotherBody(observed, existing)) return existing;
+  const existing = await getResolution(game, npcKind, npcId);
+  if (await answersAnotherBody(game, observed, existing)) return existing;
   // The store's upsert already ranks provenance and would refuse a lower-ranked write on its
   // own, so this is not what keeps a moderator's answer safe -- it is here so a moderator-owned
   // NPC skips the write entirely, rather than arriving back where it started.
@@ -138,7 +144,7 @@ export async function resolveNpc(observed: Observed, lang: Lang | null): Promise
     ? existing
     : null;
   if (corpus) {
-    return upsertResolution({
+    return upsertResolution(game, {
       npcKind,
       npcId,
       npcName: null,
@@ -160,7 +166,7 @@ export async function resolveNpc(observed: Observed, lang: Lang | null): Promise
   // A gameobject or an item is read as one whatever it looks like, as the corpus types its own
   // (tts_cli/corpus.py GENERIC_TYPES). Not confirmed: the kind is the envelope's word.
   if (npcKind === "gameobject" || npcKind === "item") {
-    return upsertResolution({
+    return upsertResolution(game, {
       npcKind,
       npcId,
       npcName: lang ? observed.npcName : null,
@@ -193,7 +199,7 @@ export async function resolveNpc(observed: Observed, lang: Lang | null): Promise
     : null;
   const body = raceForModel(observed.modelFileId);
   if (fromDisplays?.exact && body) {
-    return upsertResolution({
+    return upsertResolution(game, {
       npcKind,
       npcId,
       npcName: lang ? observed.npcName : null,
@@ -232,7 +238,7 @@ export async function resolveNpc(observed: Observed, lang: Lang | null): Promise
   const flavor = offered.length && !offered.includes(fallback ?? "") ? offered[0] : fallback;
   // No race from the body, but an animal or a thing by its type: read as a generic creature.
   const generic = !fromModel && isGenericCreatureType(observed.creatureType);
-  return upsertResolution({
+  return upsertResolution(game, {
     npcKind,
     npcId,
     npcName: lang ? observed.npcName : null,

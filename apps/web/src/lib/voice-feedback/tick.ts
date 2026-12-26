@@ -10,15 +10,17 @@ import { langName, type Lang } from "@/lib/lang";
 import { runsOnDroplet } from "@/lib/releases/droplet";
 import { onShutdown } from "@/lib/shutdown";
 
-import { listenUrl, sendDue, unsubscribeUrl, type ChangedVoice } from "./follow";
+import { listenUrl, offerUrl, sendDue, unsubscribeUrl, type ChangedVoice } from "./follow";
 import { slotLabel } from "./label";
 
 const TICK_MS = 15 * 60 * 1000;
 
 export function deliver(to: string, voices: ChangedVoice[]): Promise<boolean> {
+  const langs = [...new Set(voices.map((voice) => voice.lang as Lang))];
   return sendVoicesChangedEmail(
     to,
     voices.map((voice) => ({ name: slotLabel(voice.slot), langName: langName(voice.lang as Lang), listen: listenUrl(voice.lang as Lang) })),
+    langs.map((lang) => ({ langName: langName(lang), url: offerUrl(lang) })),
     unsubscribeUrl(to),
   );
 }

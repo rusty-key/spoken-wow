@@ -8,6 +8,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { afterEach } from 'vitest'
 import yazl from 'yazl'
+import { CHANNELS } from '../src/shared/api'
 import type { GameInstall, JobProgress, ReleaseInfo } from '../src/shared/types'
 import { describeFlavorFolder } from '../src/main/games'
 
@@ -245,4 +246,21 @@ export function release(productId: string, version: string, zip: Buffer, url: st
 export function collect(): { events: JobProgress[]; emit: (p: JobProgress) => void } {
   const events: JobProgress[] = []
   return { events, emit: (p) => events.push(p) }
+}
+
+/** The last event of a job, once it is done, failed or cancelled. */
+export function waitFor(sent: { channel: string; payload: unknown }[], jobId: string): Promise<JobProgress> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now()
+    const t = setInterval(() => {
+      const last = sent.filter((s) => s.channel === CHANNELS.jobProgress && (s.payload as JobProgress).jobId === jobId).map((s) => s.payload as JobProgress).at(-1)
+      if (last && ['done', 'error', 'cancelled'].includes(last.phase)) {
+        clearInterval(t)
+        resolve(last)
+      } else if (Date.now() - started > 10000) {
+        clearInterval(t)
+        reject(new Error('timeout'))
+      }
+    }, 10)
+  })
 }

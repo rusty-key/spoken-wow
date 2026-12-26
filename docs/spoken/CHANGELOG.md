@@ -4,12 +4,41 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Voice packs' recordings can be kept out of the AddOns folder, for a much faster /reload:** move them
-  to a folder such as `Interface\SpokenAudio` and name it with /sp folder. The steps are in
-  [docs/spoken/RECORDINGS-FOLDER.md](https://github.com/rusty-key/spoken-wow/blob/master/docs/spoken/RECORDINGS-FOLDER.md).
-  *([josedper](https://github.com/josedper))*
+- **The Compendium lists quests your voice pack has in your Text Language,** even ones Spoken itself does not have yet. *([rusty-key](https://github.com/rusty-key))*
+- **Places captions show your Text Language, else English,** never the voice's language. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium lists bosses your voice pack has,** even ones Spoken itself does not have yet. Stories show your Text Language, else English. *([rusty-key](https://github.com/rusty-key))*
+- **Places tells about 100 more places in most languages.** A place not translated into your language yet
+  stays silent. *([rusty-key](https://github.com/rusty-key))*
+- **Azeroth's Compendium lists 11 more dungeons and raids with their story,** such as Blackrock Depths and
+  Naxxramas. *([rusty-key](https://github.com/rusty-key))*
+- **41 more bosses have a story in the Compendium,** most of them in the new dungeons and in English for now.
+  *([rusty-key](https://github.com/rusty-key))*
+- **NPCs can say your real race and class** instead of "traveler" or "adventurer", once your sound packs
+  include them.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Send us a voice you made:** the voice feedback message in chat now links to
+  spoken.quest/listen/offer too, and asks about new voices rather than upcoming ones. *([rusty-key](https://github.com/rusty-key))*
+- **NPCs can greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Spoken asks you once; change it under Gossip. *([rusty-key](https://github.com/rusty-key))*
+- **Voice packs play from outside the AddOns folder,** where Spoken Manager can now keep them so
+  /reload does not freeze. *([rusty-key](https://github.com/rusty-key))*
+- **Choose how often Places reads each place,** from only when discovered to once a day, with Read Each
+  Place under Places, When to Read.
+  *([rusty-key](https://github.com/rusty-key))*
 - **Chat tells you when a boss's story is silent because its voice pack is not installed,** with a link
   to the page that has the download. *([rusty-key](https://github.com/rusty-key))*
+- **Quest givers that can be a man or a woman, like the Theramore Lieutenant, speak in the voice of the
+  one you see.** Needs newly built voice packs. *([rusty-key](https://github.com/rusty-key))*
+- **More quests show Play in the quest log and the objective tracker,** such as "Terror of the Desert
+  Skies". *([rusty-key](https://github.com/rusty-key))*
+- **Spoken tells you when voice files may be slowing down /reload,** names the biggest voice packs and
+  says what to do about them. *([rusty-key](https://github.com/rusty-key))*
+- **A book's words wait for the voice to finish reading the title** before they light up or type out.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Other addons can read how the player set Spoken's windows, and give a window its default place,**
+  with `Spoken:GetPlayerOptions` and `Spoken:SetPlayerDefaultPlace`.
+  *([Nearyn](https://github.com/Nearyn))*
+- **Quests, Places, Readables and Bosses now load on Retail.** They stay empty until you install a
+  content pack made for Retail. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.16.0 — 2026-12-23
 

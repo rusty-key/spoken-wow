@@ -3,12 +3,14 @@ import "server-only";
 import { fileIndex } from "@/lib/audio";
 import { momentOf } from "@/lib/contributions/naming";
 import { ALL_TEAMS, query, withTeam, type TeamId } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import { restoreName, retireName, type NameKind } from "@/lib/names/store";
 import { clearOverride, writeOverride } from "@/lib/quests/overrides";
 import type { Source } from "@/lib/sections";
 import { asTeam } from "@/lib/teams/acting";
-import { ownerOf, readAs } from "@/lib/teams/store";
+import { tableOf } from "@/lib/tables";
+import { gameOf, gameOfTeam, ownerOf, readAs } from "@/lib/teams/store";
 import { clearTextOverride } from "@/lib/text-overrides/store";
 
 import { describeError } from "./errors";
@@ -203,8 +205,9 @@ async function currentOverride(lang: Lang, edit: Edit): Promise<string | null> {
 /** A quest override is logged by file, which names no variant, so any current row of the line counts. */
 async function hasOriginal(lang: Lang, source: Source, lineId: string): Promise<boolean> {
   if (source !== "quests") return (await sections[source].version(lang, lineId, 0)) !== null;
+  const game = await gameOf(lang);
   const rows = await query(
-    `select 1 from "quest_line" where "lineId" = $1 and "lang" = $2 and "isCurrent" limit 1`,
+    `select 1 from ${tableOf(game, "quest_line")} where "lineId" = $1 and "lang" = $2 and "isCurrent" limit 1`,
     [lineId, lang],
   );
   return rows.length > 0;
@@ -236,6 +239,18 @@ async function undoOverride(lang: Lang, edit: Edit, by: string): Promise<Outcome
   });
 }
 
+/**
+ * An edit of an original or a name, undone in the game it was made in. The person may have moved
+ * to a team of the other game since, whose text they hold no right to by this batch's language.
+ */
+async function undoOriginal(batch: Batch, edit: Edit, { by, admin }: Restorer): Promise<Outcome> {
+  const undo = () =>
+    edit.kind === "name.edited" ? undoName(batch.lang, edit, by) : undoText(batch.section, batch.lang, edit, by);
+  const game = edit.teamId ? await gameOfTeam(edit.teamId) : DEFAULT_GAME;
+  if (game === (await gameOf(batch.lang))) return undo();
+  return admin ? asTeam(batch.lang, edit.teamId, undo) : { status: "skipped", reason: "not_allowed" };
+}
+
 type Restorer = { by: string; layers: Record<Layer, boolean>; admin: boolean };
 
 /** Each edit stands alone, as it did when written: one line that fails must not stop the rest. */
@@ -255,9 +270,7 @@ export async function restoreBatch(batch: Batch, { by, layers, admin }: Restorer
       }
       const outcome = isOverride(edit)
         ? await undoOverride(batch.lang, edit, by)
-        : edit.kind === "name.edited"
-          ? await undoName(batch.lang, edit, by)
-          : await undoText(batch.section, batch.lang, edit, by);
+        : await undoOriginal(batch, edit, { by, layers, admin });
       results.push({ ...head, ...outcome });
     } catch (error) {
       const { code, message } = describeError(error);

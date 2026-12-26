@@ -22,6 +22,8 @@
 import type { PoolClient, QueryResultRow } from "pg";
 
 import { recordActivity } from "@/lib/activity/store";
+import { teamGameSql } from "@/lib/tables";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { ALL_TEAMS, queryIn, withTeam, type TeamId } from "@/lib/db";
 import { viewersIn } from "@/lib/grants/store";
@@ -29,7 +31,7 @@ import { isAdmin } from "@/lib/permissions";
 import { overrideOf } from "@/lib/quests/override";
 import { readOverrides } from "@/lib/quests/overrides";
 import { asTeam } from "@/lib/teams/acting";
-import { asTeamOf, NoTeamError, ownerOf, plainTeamOf, queryAs, teamsOf } from "@/lib/teams/store";
+import { asTeamOf, gameOf, NoTeamError, ownerOf, plainTeamOf, queryAs, teamsOf, type TeamRef } from "@/lib/teams/store";
 
 import { packTeam, type ReportContext } from "./context";
 import { CATEGORIES, CATEGORY_QUEUE, QUEUES, queuesOf, type Category, type Queue, type Report, type Status } from "./reports";
@@ -45,10 +47,16 @@ const COLUMNS = `"id", "source", "lineId", "target", "category", "body", "status
                  to_json("resolvedAt") #>> '{}' as "resolvedAt", "resolvedBy", "context", "queue"`;
 
 /**
- * The rows the acting team sees: the language's text queue, and its own audio reports. With no
- * team (a text maintainer in none of the language's), the text queue alone.
+ * The rows the acting team sees: the language's text queue in its game, and its own audio reports.
+ * With no team (a text maintainer in none of the language's), the text queue alone. Takes two
+ * parameters from `team` on: scopeParams.
  */
-const REPORT_SCOPE = (team: number) => `("queue" = 'text' or "teamId" = $${team}::uuid)`;
+const REPORT_SCOPE = (team: number) =>
+  `("queue" = 'text' and ${teamGameSql(`"teamId"`)} = $${team + 1} or "teamId" = $${team}::uuid)`;
+
+async function scopeParams(lang: Lang): Promise<[TeamId | null, Game]> {
+  return [await scopeTeam(lang), await gameOf(lang)];
+}
 
 /** The acting team REPORT_SCOPE cuts by; null where the caller works in no team of `lang`. */
 async function scopeTeam(lang: Lang): Promise<TeamId | null> {
@@ -65,9 +73,8 @@ async function readScoped<T extends QueryResultRow>(
   where: readonly string[],
   params: readonly unknown[],
 ): Promise<T[]> {
-  const team = await scopeTeam(lang);
   const scoped = [...where, REPORT_SCOPE(params.length + 1)].join(" and ");
-  return queryIn<T>(ALL_TEAMS, sql(scoped), [...params, team]);
+  return queryIn<T>(ALL_TEAMS, sql(scoped), [...params, ...(await scopeParams(lang))]);
 }
 
 /**
@@ -81,6 +88,8 @@ export async function queueFor(category: Category, lang: Lang, file: string | nu
 
 export async function createReport(input: {
   source: Source;
+  /** The game its line is of, from reportGame. */
+  game: Game;
   lang?: Lang;
   lineId: string | null;
   target: string | null;
@@ -98,7 +107,7 @@ export async function createReport(input: {
   // on something they cannot reach. Each copy's queue is judged by its own team's overrides; a
   // text report is the language's, so it is filed once, whatever the teams.
   const lang = input.lang ?? BASE_LANG;
-  const teams = await reportTeams(lang, input.context);
+  const teams = await reportTeams(lang, input.game, input.context);
   if (teams.length === 0) throw new NoTeamError(lang);
   let filedText = false;
   for (const team of teams) {
@@ -112,26 +121,38 @@ export async function createReport(input: {
 }
 
 /**
- * The teams a report is filed with: the team whose pack played, else the reporter's, else the
- * team with plain packs, whose packs a report naming no team (an older addon, the plain pack)
- * played. Else every team of the language, since none of them is the one.
+ * The teams a report is filed with, all of its game: the team whose pack played, else the
+ * reporter's, else the team with plain packs, whose packs a report naming no team (an older
+ * addon, the plain pack) played. Else every team of the game, since none of them is the one.
  */
-async function reportTeams(lang: Lang, context: ReportContext | null | undefined): Promise<TeamId[]> {
-  const pack = await packTeamOf(lang, context);
-  if (pack) return [pack];
-  const team = (await ownerOf(lang)) ?? (await plainTeamOf(lang));
-  if (team) return [team];
-  return (await teamsOf(lang)).map((each) => each.id);
+async function reportTeams(lang: Lang, game: Game, context: ReportContext | null | undefined): Promise<TeamId[]> {
+  const teams = (await teamsOf(lang)).filter((each) => each.game === game).map((each) => each.id);
+  for (const id of [(await packTeamOf(lang, context))?.id, await ownerOf(lang), await plainTeamOf(lang)]) {
+    if (id && teams.includes(id)) return [id];
+  }
+  return teams;
 }
 
 /**
  * The team the context names as the one whose pack played, where that team voices `lang`. A
  * slug naming any other team, which only a forged context can, is no team.
  */
-async function packTeamOf(lang: Lang, context: ReportContext | null | undefined): Promise<TeamId | null> {
+async function packTeamOf(lang: Lang, context: ReportContext | null | undefined): Promise<TeamRef | null> {
   const slug = packTeam(context);
   if (!slug) return null;
-  return (await teamsOf(lang)).find((team) => team.slug === slug)?.id ?? null;
+  return (await teamsOf(lang)).find((team) => team.slug === slug) ?? null;
+}
+
+/**
+ * The game a report is of: the one its pack's team works on, else the one its address names, else
+ * the reader's.
+ */
+export async function reportGame(
+  lang: Lang,
+  asked: Game | null,
+  context: ReportContext | null | undefined,
+): Promise<Game> {
+  return (await packTeamOf(lang, context))?.game ?? asked ?? (await gameOf(lang));
 }
 
 async function insertReport(input: Parameters<typeof createReport>[0], lang: Lang, queue: Queue): Promise<void> {
@@ -386,27 +407,27 @@ export async function skipReports(
   queues: readonly Queue[],
 ): Promise<number> {
   if (!ids.length) return 0;
-  const team = await scopeTeam(lang);
+  const scope = await scopeParams(lang);
   const { rowCount } = await withTeam(ALL_TEAMS, (client) => client.query(
     `insert into "report_skip" ("userId", "reportId")
      select $1, "id" from "report"
       where "id" = any($2::bigint[]) and "lang" = $3 and "status" = 'open' and "queue" = any($4::text[])
         and ${REPORT_SCOPE(5)}
      on conflict do nothing`,
-    [userId, ids, lang, queues, team],
+    [userId, ids, lang, queues, ...scope],
   ));
   return rowCount ?? 0;
 }
 
 /** Puts every report this person skipped in one section and language back in their queue. */
 export async function resetSkips(userId: string, source: Source, lang: Lang): Promise<number> {
-  const team = await scopeTeam(lang);
+  const scope = await scopeParams(lang);
   const { rowCount } = await withTeam(ALL_TEAMS, (client) => client.query(
     `delete from "report_skip" s
       using "report" r
       where r."id" = s."reportId" and s."userId" = $1 and r."source" = $2 and r."lang" = $3
         and ${REPORT_SCOPE(4)}`,
-    [userId, source, lang, team],
+    [userId, source, lang, ...scope],
   ));
   return rowCount ?? 0;
 }

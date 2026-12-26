@@ -9,13 +9,15 @@
 import "server-only";
 
 import { db } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, clientLang } from "@/lib/lang";
+import { tableOf } from "@/lib/tables";
 
 import { readable } from "./compare";
 import { momentNamed, momentTexts } from "./known";
 import type { Contribution } from "./store";
 
-export async function englishFor(rows: readonly Contribution[]): Promise<Map<number, string>> {
+export async function englishFor(game: Game, rows: readonly Contribution[]): Promise<Map<number, string>> {
   const found = new Map<number, string>();
   const translated = rows.filter((row) => row.source === "quests" && (clientLang(row.locale) ?? BASE_LANG) !== BASE_LANG);
 
@@ -24,7 +26,7 @@ export async function englishFor(rows: readonly Contribution[]): Promise<Map<num
     return moment ? [{ row, moment }] : [];
   });
   if (moments.length > 0) {
-    const texts = await momentTexts([...new Set(moments.map(({ moment }) => moment))].map((moment) => ({ locale: BASE_LANG, moment })));
+    const texts = await momentTexts(game, [...new Set(moments.map(({ moment }) => moment))].map((moment) => ({ locale: BASE_LANG, moment })));
     for (const { row, moment } of moments) {
       // The plain wording first (momentTexts orders `:w` wordings after it).
       const line = texts.get(`${BASE_LANG}|${moment}`)?.[0];
@@ -44,9 +46,9 @@ export async function englishFor(rows: readonly Contribution[]): Promise<Map<num
                    then coalesce(nullif(e."text", ''), e."text1")
                    else coalesce(nullif(e."text1", ''), e."text") end as "text"
          from unnest($1::int[], $2::text[], $3::text[]) as m ("id", "lang", "text")
-         join "broadcast_text" b
+         join ${tableOf(game, "broadcast_text")} b
            on gossip_lang_readings(b."lang", b."text", b."text1") @> array[gossip_lang_key(m."lang", m."text")]
-         join "broadcast_text" e on e."lang" = $4 and e."broadcastTextId" = b."broadcastTextId"
+         join ${tableOf(game, "broadcast_text")} e on e."lang" = $4 and e."broadcastTextId" = b."broadcastTextId"
         order by m."id", b."broadcastTextId"`,
       [greetings.map((row) => row.id), greetings.map((row) => clientLang(row.locale) ?? row.locale), greetings.map((row) => row.text), BASE_LANG],
     );

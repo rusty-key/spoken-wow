@@ -16,9 +16,9 @@ import { VOICE_DESIGNS_DIR } from "@/lib/paths";
 const diskPath = (sha256: string) => path.join(VOICE_DESIGNS_DIR, `${sha256}.mp3`);
 
 /** The hash, which names the audio in every mode: `keep` returns none while the volume is the record. */
-export async function keepDesignAudio(data: Buffer, lang: Lang): Promise<string> {
+export async function keepDesignAudio(data: Buffer, lang: Lang, contentType = "audio/mpeg"): Promise<string> {
   const sha256 = sha256Of(data);
-  await keep("designs", data, "audio/mpeg", diskPath(sha256), lang);
+  await keep("designs", data, contentType, diskPath(sha256), lang);
   return sha256;
 }
 

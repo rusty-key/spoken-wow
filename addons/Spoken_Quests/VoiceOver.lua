@@ -107,6 +107,18 @@ local QUEST_EVENTS = {
         text = function() return GetRewardText and NotSecret(GetRewardText()) or "" end },
 }
 
+--- The model picks a split creature's voice, as UnitSex can call a woman a man.
+local function AwaitsBody(guid, unit)
+    return DataModules:IsSplitGUID(guid) and NPCModel:Await(guid, unit)
+end
+
+local function HoldForBody()
+    local guid = Utils:GetNPCGUID()
+    if DataModules:IsSplitGUID(guid) then
+        NPCModel:Hold(guid, "npc")
+    end
+end
+
 --- The quest the open dialog shows, 0 when none.
 local function CurrentQuestID()
     return NotSecret(GetQuestID()) or 0
@@ -212,7 +224,7 @@ local function CaptureQuestSnapshot(event)
     if questID == 0 and questTitle == "" then
         return
     end
-    local text, targetName = quest.text(), Utils:GetNPCName()
+    local text, targetName, guid = quest.text(), Utils:GetNPCName(), Utils:GetNPCGUID()
     -- Resolved now, the way the handler would: QUEST_ACCEPTED and QUEST_TURNED_IN find a page by
     -- its quest ID, and the brief 0 a Classic client reports would match neither.
     if questID == 0 then
@@ -224,7 +236,8 @@ local function CaptureQuestSnapshot(event)
         questID = questID,
         title = questTitle,
         text = text,
-        guid = Utils:GetNPCGUID(),
+        guid = guid,
+        npcSex = Utils:GetSexForGUID(guid),
         targetName = targetName,
         isObjectOrItem = Utils:IsNPCObjectOrItem(),
     }
@@ -267,6 +280,18 @@ local function MarkQuestSnapshotRead(event, questID)
                     questSnapshots[j].dispatched = true
                 end
             end
+            return
+        end
+    end
+end
+
+--- The page would be playing by now, and waits only for its giver's model: a window closed on it
+--- ends its line as it would have ended the playing one.
+local function MarkQuestSnapshotAwaited(event, questID)
+    for i = #questSnapshots, 1, -1 do
+        local snapshot = questSnapshots[i]
+        if snapshot.event == event and snapshot.questID == questID then
+            snapshot.awaited = true
             return
         end
     end
@@ -446,7 +471,12 @@ function Addon:ShowMissingDataModulePopup()
             table.insert(loadDetails, format("%s: %s", module.AddonName, reason))
         end
     end
-    local details = next(loadDetails) and ("|n|nDetected but not loaded:|n" .. table.concat(loadDetails, "|n")) or ""
+    local failed = #loadDetails > 0
+    -- The packs this names are Classic's, so Retail hears of it only for a pack that failed to load.
+    if not failed and Spoken and Spoken.HasBuiltinContent and not Spoken:HasBuiltinContent() then
+        return
+    end
+    local details = failed and ("|n|nDetected but not loaded:|n" .. table.concat(loadDetails, "|n")) or ""
     local text = [[No usable voice packs were loaded.|n|nKeep a voice pack installed beside this addon - "Spoken Audio: Quests", or the older "AI_VoiceOverData_Vanilla". Run "/spq diagnostics" for details.]] .. details
     self:ShowError(text)
 end
@@ -663,6 +693,8 @@ local defaults = {
             -- On, the NPC's own greeting is heard and what Spoken reads waits for it
             -- (GreetingFirst.lua); off, Silence NPC Voices cuts it where a pack has one.
             GreetingFirst = false,
+            -- Off until the player says so: it mutes the game's own NPC greetings.
+            Barks = false,
             -- Off, no quest dialog, greeting or gossip reads itself: nothing plays until
             -- the Play button on the window is pressed (UI/DialogPlayButton.lua) or
             -- /spq read is typed. GossipFrequency then has nothing to decide.
@@ -749,7 +781,19 @@ local function IsQuestTurnInSoundData(soundData)
         or soundData.event == Enums.SoundEvent.QuestComplete)
 end
 
+--- Lay the content packs' and voice packs' quests over the module's own data, which on Retail is dropped first.
+function Addon:TakeContent()
+    if not (Spoken and Spoken.ApplyContent) then return end
+    local compendium = _G.SpokenQuestsCompendium or {}
+    Spoken:DropBuiltinContent(compendium.quests, compendium.sorts, _G.SpokenQuestsText, _G.SpokenQuestFaces,
+        GossipText, GossipAliases, GiverNames, FollowupLines, ChatterLines)
+    Spoken:ApplyContent("quests", { quests = compendium.quests, sorts = compendium.sorts,
+        text = _G.SpokenQuestsText, faces = _G.SpokenQuestFaces },
+        function() if QuestsTab then QuestsTab:Reindex() end end)
+end
+
 function Addon:OnInitialize()
+    self:TakeContent()
     -- A character Spoken put on the profile chosen for new characters starts on it here too, so the
     -- two stay one profile. AceDB uses it only where these settings have not seen the character.
     local profile = Spoken and Spoken.NewCharacterStartProfile and Spoken:NewCharacterStartProfile()
@@ -789,7 +833,10 @@ function Addon:OnInitialize()
 
     Player:Setup()
     GreetingFirst:Setup()
-    WorldFrame:HookScript("OnMouseDown", function(_, button) self:MuteGreetingOnClick(button) end)
+    if Barks then Barks:Setup() end
+    if WorldFrame then
+        WorldFrame:HookScript("OnMouseDown", function(_, button) self:MuteGreetingOnClick(button) end)
+    end
     -- The copy-link popup behind the Report button. Guarded because a failure to build a
     -- dialog must not stop playback initializing.
     local reportButtonReady, reportButtonError = pcall(ReportButton.Initialize, ReportButton)
@@ -953,9 +1000,16 @@ function Addon:OnInitialize()
             return
         end
         MarkHandled(state, key)
-        Debug:Record("auto-watcher-snapshot", format("Reading %s quest %s from its event snapshot: %s",
-            snapshot.event, tostring(snapshot.questID), source))
-        self:InvokeQuestHandler(snapshot.event, "event snapshot", false, snapshot)
+        local function Read()
+            if AwaitsBody(snapshot.guid) then
+                self:ScheduleTimer(Read, AUTO_POLL_INTERVAL)
+                return
+            end
+            Debug:Record("auto-watcher-snapshot", format("Reading %s quest %s from its event snapshot: %s",
+                snapshot.event, tostring(snapshot.questID), source))
+            self:InvokeQuestHandler(snapshot.event, "event snapshot", false, snapshot)
+        end
+        Read()
     end
 
     -- Index of the newest unread page of each event, refilled on every close-time replay.
@@ -968,10 +1022,18 @@ function Addon:OnInitialize()
         if #questSnapshots == 0 then
             return
         end
+        local audio = self.db.profile.Audio
+        local function EndedByClose(snapshot)
+            return snapshot.awaited and audio.StopAudioOnDisengage
+        end
         if questID then
             for _, snapshot in ipairs(questSnapshots) do
                 if not snapshot.dispatched and events[snapshot.event] and snapshot.questID == questID then
-                    ReplaySnapshot(snapshot, source, inOpenWindow)
+                    if not inOpenWindow and audio.StopOnAccept and EndedByClose(snapshot) then
+                        snapshot.dispatched = true
+                    else
+                        ReplaySnapshot(snapshot, source, inOpenWindow)
+                    end
                 end
             end
             return
@@ -985,7 +1047,7 @@ function Addon:OnInitialize()
         for i, snapshot in ipairs(questSnapshots) do
             if not snapshot.dispatched and not snapshot.passed then
                 -- Passed over, not spent: its own QUEST_ACCEPTED or QUEST_TURNED_IN still reads it.
-                if newest[snapshot.event] ~= i or IsStaleOffer(i) then
+                if newest[snapshot.event] ~= i or IsStaleOffer(i) or EndedByClose(snapshot) then
                     snapshot.passed = true
                 else
                     ReplaySnapshot(snapshot, source)
@@ -1080,6 +1142,10 @@ function Addon:OnInitialize()
         end
 
         if key ~= state.completedKey and state.candidateAge >= 0.4 and state.retryDelay <= 0 then
+            if AwaitsBody(Utils:GetNPCGUID(), "npc") then
+                MarkQuestSnapshotAwaited(event, questID)
+                return
+            end
             state.retryDelay = 0.5
             Debug:Record("auto-watcher-dispatch", format("Automatically reading %s quest %s", event,
                 tostring(questID)))
@@ -1206,6 +1272,7 @@ function Addon:OnInitialize()
             -- of these globals must not stop the event from being recorded.
             pcall(CaptureQuestSnapshot, event)
             pcall(self.MuteGreetingAhead, self, event)
+            pcall(HoldForBody)
         end
     end)
 
@@ -1571,6 +1638,11 @@ local function QueueRead(soundData, manual)
         if Spoken and Spoken.EndMuteGameDialogueAhead then Spoken:EndMuteGameDialogueAhead() end
         return
     end
+    -- Read now: the giver may be out of sight by the time a line that waits is looked up.
+    -- A shared quest is read as its giver's, not as the player's whose window it was.
+    local page = questSnapshotInUse
+    soundData.npcSex = page and page.guid == soundData.unitGUID and page.npcSex
+        or Utils:GetSexForGUID(soundData.unitGUID)
     -- A read from the snapshot of a window that has already closed has nothing left to wait for.
     -- A quest-log page has no NPC window behind it and is never accepted, so it is not held.
     if not manual and Addon.db.profile.Audio.ReadAfterAccept and not questSnapshotInUse
@@ -2163,7 +2235,8 @@ function Addon:ExpectedLine(event, textIsCurrent)
             return nil
         end
         local text = quest.text() or ""
-        if not DataModules:PrepareSound({ event = quest.sound, questID = questID, text = text }) then
+        local line = { event = quest.sound, questID = questID, text = text, unitGUID = Utils:GetNPCGUID() }
+        if not DataModules:PrepareSound(line) then
             return nil
         end
         return text

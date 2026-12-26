@@ -66,7 +66,8 @@ const context: Workbench = {
   updateDesign: () => {},
   removeDesign: () => {},
   pointSlot: () => {},
-  fillSlot: () => {},
+  dropOffer: vi.fn(),
+      fillSlot: () => {},
   remixSettings: { promptStrength: 0.5, guidanceScale: null, loudness: null, seed: 9 },
   setRemixSettings: () => {},
 };

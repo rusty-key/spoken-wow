@@ -4,6 +4,8 @@ import { query } from "@/lib/db";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { baseCatalogue, catalogue, type CatalogueEntry } from "@/lib/places/catalogue";
 import { restoreLore, retireLore, saveLore } from "@/lib/places/lore";
+import { tableOf } from "@/lib/tables";
+import { gameOf } from "@/lib/teams/store";
 
 import { catalogueReads, nameVersionOf, nameVersions } from "./catalogue-page";
 import { Refused } from "./errors";
@@ -15,8 +17,9 @@ function targetOf(entry: CatalogueEntry): NameTarget {
 }
 
 async function textVersions(lang: Lang, ids: string[]) {
+  const game = await gameOf(lang);
   const rows = await query<{ lineId: string; version: number; full: string; short: string }>(
-    `select "lineId", "version", "full", "short" from "lore_line"
+    `select "lineId", "version", "full", "short" from ${tableOf(game, "lore_line")}
       where "lang" = $1 and "isCurrent" and "lineId" = any($2)`,
     [lang, ids],
   );

@@ -7,6 +7,7 @@
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 
 vi.mock("@/lib/session", () => ({ currentSession: async () => null }));
@@ -46,7 +47,7 @@ async function take(team: string, line: { id: string; file: string }, sha: strin
 
 beforeEach(async () => {
   restore = useArchiveForTests(memoryBlobs(), "r2");
-  fx = await createFixtures();
+  fx = await createFixtures(DEFAULT_GAME);
   lang = await uniqueLang();
   otherLang = await uniqueLang();
   await asSystem.query(`update "language" set "enabled" = true where "code" = $1`, [lang]);

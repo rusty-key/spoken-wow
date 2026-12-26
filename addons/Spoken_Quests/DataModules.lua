@@ -74,6 +74,7 @@ local LOAD_ALL_MODULES = true
 ---@field LineTextByFileName? table<string, string> Maps the filenames of lines with no take to their words
 ---@field TitleByQuestID? table<number, string> Maps Quest ID to its title in the pack's language
 ---@field SoundPiecesByFileName? table<string, string> Maps sound filenames kept as sentence pieces to each piece's seconds, packed as clip.pieces takes them
+---@field SoundVariantsByFileName? table<string, string> Maps sound filenames to their recordings that say a real race or class, packed as Variants:Apply reads them
 ---@field QuestFileLookupByNPCID? table<string, table<number, string>> Maps a quest line's filename and its giver's Creature ID to the line in that giver's own voice, where it differs
 ---@field QuestFileLookupByObjectID? table<string, table<number, string>> Maps a quest line's filename and its giver's GameObject ID to the line in that giver's own voice, where it differs
 ---@field GossipFileLookupByNPCID? table<number, table<string, string>> Maps a creature's gossip stems to their replacements in this pack
@@ -724,6 +725,11 @@ local QUEST_MOMENTS = {
     [Enums.SoundEvent.QuestComplete] = "complete",
 }
 
+--- Whether a voice pack brought the quest's words, which are then in the Text Language, not English.
+function DataModules:IsPackWorded(questID)
+    return Spoken ~= nil and Spoken.ContentOrigin ~= nil and Spoken:ContentOrigin("quests", "text", questID) ~= nil
+end
+
 --- Whether the text on screen is word for word one this speaker's lines are made from, with its
 --- tokens filled in for this player. False where the speaker has lines in the client's language
 --- and none says this: Blizzard changed the words, or the corpus line was taken from a client
@@ -741,7 +747,8 @@ function DataModules:IsTextKnown(soundData)
     if Enums.SoundEvent:IsQuestEvent(soundData.event) then
         local moment = QUEST_MOMENTS[soundData.event]
         CollectTexts("QuestWordingLookup", format("%d-%s", soundData.questID or 0, moment), true, texts)
-        if next(texts) == nil and Language:GetClientLanguage() == "enUS" then
+        -- Words in another language would read as Blizzard having changed the English on screen.
+        if next(texts) == nil and Language:GetClientLanguage() == "enUS" and not self:IsPackWorded(soundData.questID) then
             local quest = SpokenQuestsText and SpokenQuestsText[soundData.questID]
             if quest and type(quest[moment]) == "string" then
                 texts[quest[moment]] = true
@@ -870,6 +877,31 @@ function DataModules:GetQuestLogQuestGiverTypeAndID(questID)
             end
         end
     end
+end
+
+--- The accept line for a quest log or tracker button. It names the giver the packs list, since a
+--- quest may be recorded only in that giver's voice.
+---@param questID number
+---@return SoundData
+function DataModules:QuestLogLine(questID)
+    local type, id = self:GetQuestLogQuestGiverTypeAndID(questID)
+    return {
+        event = Enums.SoundEvent.QuestAccept,
+        questID = questID,
+        name = id and self:GetObjectName(type, id) or "Unknown Name",
+        unitGUID = id and Enums.GUID:CanHaveID(type) and Utils:MakeGUID(type, id) or nil,
+        -- A poster or an item has no face to draw: the line shows a notice, as the dialog's does.
+        unitIsObjectOrItem = id ~= nil and not Enums.GUID:IsCreature(type),
+    }
+end
+
+---@param questID number
+---@return boolean
+function DataModules:HasQuestLogLine(questID)
+    -- Runs for every quest on each redraw: the giver is looked up only where it can change the file.
+    local soundData = self:HasQuestVariants(questID, "accept") and self:QuestLogLine(questID)
+        or { event = Enums.SoundEvent.QuestAccept, questID = questID }
+    return (self:PrepareSound(soundData))
 end
 
 ---@param type GUID `Enums.GUID` type of the desired object
@@ -1080,7 +1112,19 @@ end
 ---@param id number
 ---@return boolean
 function DataModules:IsSplit(id)
+    local bodies = FirstIn("NPCBodiesByNPCID", id)
+    if bodies and next(bodies, next(bodies)) ~= nil then
+        return true
+    end
     return (FirstIn("GossipFileLookupByNPCBody", id) or FirstIn("GossipFileLookupByNPCSex", id)) ~= nil
+end
+
+--- Whether a GUID is a split creature's: its model picks the voice it speaks in.
+---@param guid string?
+---@return boolean
+function DataModules:IsSplitGUID(guid)
+    local id = guid and Utils:GetCreatureIDFromGUID(guid)
+    return id ~= nil and self:IsSplit(id)
 end
 
 local SEX_NAMES = { [2] = "male", [3] = "female" }
@@ -1199,6 +1243,7 @@ local function UsePackSound(soundData, module, fileName, genderedName)
     soundData.pieces = module.SoundPiecesByFileName and module.SoundPiecesByFileName[fileName] or nil
     soundData.module = module
     soundData.language = language
+    Variants:Apply(soundData, module.SoundVariantsByFileName and module.SoundVariantsByFileName[fileName])
     EasterEggs:Apply(soundData)
     return true
 end

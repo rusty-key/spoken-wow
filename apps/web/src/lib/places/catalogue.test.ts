@@ -17,6 +17,7 @@ import { closeDb, db } from "@/lib/db";
 
 import { catalogueStamp } from "./catalogue";
 import { currentLore, loreHistory } from "./lore";
+import { DEFAULT_GAME } from "@/lib/game";
 
 /** A line id no other run shares, so tests can write rows without colliding. */
 let lineId: string;
@@ -51,12 +52,12 @@ afterAll(closeDb);
 describe("the catalogue stamp", () => {
   it("moves when a line is edited, which inserts a version", async () => {
     await insert(1, true, "the first text");
-    const before = await catalogueStamp();
+    const before = await catalogueStamp(DEFAULT_GAME);
 
     await db().query(`update "lore_line" set "isCurrent" = false where "lineId" = $1`, [lineId]);
     await insert(2, true, "the second text");
 
-    expect(await catalogueStamp()).not.toBe(before);
+    expect(await catalogueStamp(DEFAULT_GAME)).not.toBe(before);
   });
 
   /**
@@ -67,7 +68,7 @@ describe("the catalogue stamp", () => {
   it("moves when a version is restored, which inserts nothing", async () => {
     const first = await insert(1, false, "the first text");
     await insert(2, true, "the second text");
-    const before = await catalogueStamp();
+    const before = await catalogueStamp(DEFAULT_GAME);
 
     // Two statements, as restoreLore does it: the partial unique index is checked as each
     // row updates, so one statement flipping both would momentarily have two current rows
@@ -76,23 +77,23 @@ describe("the catalogue stamp", () => {
     await db().query(`update "lore_line" set "isCurrent" = false where "lineId" = $1`, [lineId]);
     await db().query(`update "lore_line" set "isCurrent" = true where "id" = $1`, [first]);
 
-    expect(await catalogueStamp()).not.toBe(before);
+    expect(await catalogueStamp(DEFAULT_GAME)).not.toBe(before);
   });
 
   /** Nothing in the app deletes, but `make places-lore-import` and a hand-run scrape can. */
   it("moves when a version is deleted", async () => {
     await insert(1, false, "the first text");
     await insert(2, true, "the second text");
-    const before = await catalogueStamp();
+    const before = await catalogueStamp(DEFAULT_GAME);
 
     await db().query(`delete from "lore_line" where "lineId" = $1 and "version" = 1`, [lineId]);
 
-    expect(await catalogueStamp()).not.toBe(before);
+    expect(await catalogueStamp(DEFAULT_GAME)).not.toBe(before);
   });
 
   it("does not move when nothing changed", async () => {
     await insert(1, true, "the first text");
-    expect(await catalogueStamp()).toBe(await catalogueStamp());
+    expect(await catalogueStamp(DEFAULT_GAME)).toBe(await catalogueStamp(DEFAULT_GAME));
   });
 });
 
@@ -103,8 +104,8 @@ describe("the language a line is read in", () => {
     await insert(1, true, "the English text");
     await insert(1, true, "o texto em portugues", "ptBR");
 
-    expect((await currentLore()).get(lineId)?.full).toBe("the English text");
-    expect((await currentLore("ptBR")).get(lineId)?.full).toBe("o texto em portugues");
+    expect((await currentLore(DEFAULT_GAME)).get(lineId)?.full).toBe("the English text");
+    expect((await currentLore(DEFAULT_GAME, "ptBR")).get(lineId)?.full).toBe("o texto em portugues");
     expect((await loreHistory(lineId)).map((v) => v.full)).toEqual(["the English text"]);
   });
 });

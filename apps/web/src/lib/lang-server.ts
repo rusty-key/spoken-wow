@@ -14,6 +14,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
+import { signInHref } from "@/lib/auth-return";
 import { BASE_LANG, isLang, localeHref, stripLang, type Lang, type Place } from "@/lib/lang";
 import { loadLanguages } from "@/lib/languages/catalogue";
 import { isEnabled } from "@/lib/languages/store";
@@ -112,6 +113,11 @@ export const pageTeam = cache(async (lang: Lang): Promise<string | null> => {
 /** Redirects to the page the request asked for, query kept, at `place`. */
 async function samePageAt(place: Lang | Place): Promise<never> {
   redirect(localeHref(place, stripLang((await headers()).get(REST_HEADER) ?? "/").path));
+}
+
+/** Sends somebody signed out to sign in, and from there back to the page they asked for. */
+export async function redirectToSignIn(place: Place): Promise<never> {
+  redirect(localeHref(place, signInHref((await headers()).get(REST_HEADER))));
 }
 
 /** The page's language with its team, for links built on the server. */

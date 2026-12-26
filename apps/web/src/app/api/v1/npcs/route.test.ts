@@ -64,13 +64,13 @@ beforeEach(async () => {
   ];
   await clear();
   for (const npcId of ids) {
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "creature", npcId, npcName: null, race: "dwarf", gender: "male", flavor: "standard",
       provenance: "corpus", confirmed: true, doubtful: false, modelFileId: null, sex: null,
       creatureType: null, build: null, note: null, resolvedBy: null,
     });
   }
-  await setDirection("creature", first, "[gruff]");
+  await setDirection("classic", "creature", first, "[gruff]");
   return async () => {
     await clear();
     await asSystem.query(`delete from "activity" where "actorId" = $1`, [user]);

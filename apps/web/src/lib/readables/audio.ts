@@ -4,9 +4,10 @@ import "server-only";
 
 import path from "node:path";
 
+import type { Game } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
 
-import { baseCatalogue } from "./catalogue";
+import { gameCatalogue } from "./catalogue";
 import type { Lang } from "@/lib/lang";
 
 /**
@@ -38,10 +39,10 @@ export function audioRelPath(file: string): string {
 // than string inspection: a path either names a file some page owns or it does not exist,
 // and no amount of "../" produces a member of this set. lib/places/audio.ts makes the same
 // argument for the places store.
-export async function addressableFiles(lang: Lang = BASE_LANG): Promise<Set<string>> {
-  return new Set((await baseCatalogue(lang)).map((page) => audioRelPath(page.file)));
+export async function addressableFiles(game: Game): Promise<Set<string>> {
+  return new Set((await gameCatalogue(game, BASE_LANG)).map((page) => audioRelPath(page.file)));
 }
 
-export async function isAddressable(relPath: string, lang: Lang = BASE_LANG): Promise<boolean> {
-  return (await addressableFiles(lang)).has(relPath);
+export async function isAddressable(game: Game, relPath: string): Promise<boolean> {
+  return (await addressableFiles(game)).has(relPath);
 }

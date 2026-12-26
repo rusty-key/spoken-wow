@@ -49,7 +49,8 @@ import {
   type ContributionStatus,
   type ResolveManyResult,
 } from "@/lib/contributions/contributions";
-import type { ClientSummary } from "@/lib/contributions/client";
+import { clientsLabel, type ClientSummary } from "@/lib/contributions/client";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { Roster, type RosterData } from "@/lib/voices/roster";
 import {
   bucketOf,
@@ -82,8 +83,7 @@ export type ContributionRow = Pick<
   Contribution,
   "id" | "source" | "key" | "locale" | "count" | "text" | "status" | "createdAt" | "body"
 > & {
-  /** The game client the text came from, classified from the envelope's `build`. */
-  client: ClientSummary;
+  clients: ClientSummary[];
   /** The voice packs' language when it is not the client's (triage.ts packHeard), else null. */
   pack: string | null;
   /** Null when the envelope never named an NPC at all -- places and readables, or a quest keyed on quest+event. */
@@ -182,6 +182,7 @@ export default function ContributionTable({
   bucketCounts,
   waitingSummary,
   client,
+  game,
   build,
   builds,
   source,
@@ -211,6 +212,7 @@ export default function ContributionTable({
   /** Why the waiting rows wait, counted; empty off the waiting tab. */
   waitingSummary: WaitingSummary;
   client: ClientFilter;
+  game: Game;
   build: string | undefined;
   /** The builds the rows in view came from. */
   builds: ChipOption[];
@@ -593,7 +595,9 @@ export default function ContributionTable({
           />
           <FilterChip label={t.contributions.build} value={build} options={builds} onChange={(next) => go({ build: next })} />
           {/* The build goes with it: a build belongs to one client, so it would match nothing. */}
-          <ClientSelect value={client} onChange={(next) => go({ client: next, build: undefined })} />
+          {game === DEFAULT_GAME ? (
+            <ClientSelect value={client} onChange={(next) => go({ client: next, build: undefined })} />
+          ) : null}
         </div>
       ) : null}
 
@@ -1117,8 +1121,7 @@ const ReviewRow = memo(function ReviewRow({
 
       <div className="bs-meta">
         <span>
-          {row.client.label} · {row.locale}
-          {row.client.buildNumber ? ` · ${row.client.buildNumber}` : null}
+          {clientsLabel(row.clients, row.locale)}
         </span>
         {row.pack ? <span title={t.contributions.heardInHint}>{fill(t.contributions.heardIn, { pack: row.pack })}</span> : null}
         <span className="inline-flex items-center gap-1">

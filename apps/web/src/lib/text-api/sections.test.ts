@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { saveStory } from "@/lib/bosses/story";
 import { closeDb, query } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { saveName } from "@/lib/names/store";
 import { saveLore } from "@/lib/places/lore";
 import { audioRelPath } from "@/lib/audio";
@@ -29,7 +30,7 @@ import { keyOf, type Page, type TextItem } from "./types";
 let f: Fixtures;
 
 beforeAll(async () => {
-  f = await createFixtures();
+  f = await createFixtures(DEFAULT_GAME);
 });
 
 keepLanguage(LANG);
@@ -116,7 +117,7 @@ describe("places", () => {
   });
 
   it("changing only short with no text yet is an error", async () => {
-    const bare = await createFixtures();
+    const bare = await createFixtures(DEFAULT_GAME);
     await expect(
       sections.places.saveText({
         lang: LANG, id: bare.zone, variant: 0, short: "짧게.", note: null, by: bare.user, expectedVersion: null, audit: { tokenId: "t" },
@@ -243,14 +244,14 @@ describe("quests", () => {
     ["a quest", () => ({ quest: String(f.quest.questId) })],
     ["a source", { source: "gossip" }],
   ])("never scans quest_line for its text for %s", async (_name, filter) => {
-    const sql = listSql(typeof filter === "function" ? filter() : filter, null, 500, LANG);
+    const sql = listSql(DEFAULT_GAME, typeof filter === "function" ? filter() : filter, null, 500, LANG);
     expect((await query(`explain ${sql.text}`, sql.params)).map((row) => row["QUERY PLAN"]).join("\n")).not.toMatch(
       /Seq Scan on quest_line t\b/,
     );
   });
 
   it("applies a quest filter when reading the language's rows, not after", async () => {
-    const sql = listSql({ quest: String(f.quest.questId) }, null, 500, LANG);
+    const sql = listSql(DEFAULT_GAME, { quest: String(f.quest.questId) }, null, 500, LANG);
     const own = sql.text.slice(sql.text.indexOf(`"own" as`), sql.text.indexOf(`"lines" as`));
     expect(own).toContain(`"questId" =`);
   });

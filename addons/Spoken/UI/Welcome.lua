@@ -93,9 +93,24 @@ local function FooterCheck(page, frame, y, label, tip, write)
     return check
 end
 
--- The window's shell, in `owner`: the frame named `name`, closing on Escape and running `onHide` as it
--- closes, and the settings-page layout scrolling inside it. A window is put on screen with Resize.
-local function Shell(owner, name, onHide)
+-- On/off settings of other addons the player is asked about once.
+OptionOffer = { byId = {}, order = {} }
+
+-- Past the welcome window's own wait and the narrator offer's, so those open first.
+local OPTION_DELAY, OPTION_RETRY = 4, 5
+
+local function Asked(id)
+    local asked = Addon.db.global.SuggestedOptions
+    return asked ~= nil and asked[id] == true
+end
+
+local function MarkAsked(id)
+    Addon.db.global.SuggestedOptions = Addon.db.global.SuggestedOptions or {}
+    Addon.db.global.SuggestedOptions[id] = true
+end
+
+-- `name` is the frame's global name, which is what lets Escape close it.
+local function Dialog(owner, name, width, onHide)
     local frame = Window(name)
     owner.frame = frame
     Ellesmere:When(function(skin)
@@ -103,7 +118,7 @@ local function Shell(owner, name, onHide)
         local close = frame.ClosePanelButton or frame.CloseButton
         if type(close) == "table" then skin.CloseButton(close) end
     end)
-    frame:SetWidth(WIDTH)
+    frame:SetWidth(width)
     frame:SetPoint("CENTER", 0, 40)
     frame:SetFrameStrata("DIALOG")
     frame:SetClampedToScreen(true)
@@ -122,6 +137,12 @@ local function Shell(owner, name, onHide)
     for _, each in ipairs(UISpecialFrames) do listed = listed or each == name end
     if not listed then table.insert(UISpecialFrames, name) end
     frame:Hide()
+    return frame
+end
+
+-- A dialog with the settings-page layout scrolling inside it, put on screen with Resize.
+local function Shell(owner, name, onHide)
+    local frame = Dialog(owner, name, WIDTH, onHide)
 
     -- The footer's widgets sit on `page`, a few levels above the window: a section's box is drawn a
     -- level under what it is laid out on, so drawn straight on the window it would land behind the
@@ -184,7 +205,12 @@ end
 
 function Welcome:Build()
     -- Seen is seen, however the window closes.
-    local frame, page, layout = Shell(self, "SpokenWelcomeFrame", function() Addon.db.global.Welcomed = true end)
+    local frame, page, layout = Shell(self, "SpokenWelcomeFrame", function()
+        Addon.db.global.Welcomed = true
+        for id in pairs(self.options or {}) do
+            if OptionOffer.byId[id].isAvailable() then MarkAsked(id) end
+        end
+    end)
     -- Headed as the settings' pages are, with a name, and then what the window is for: unlike
     -- a settings page, it opens unasked, and has to say what it is.
     layout:Intro([[Interface\AddOns\Spoken\icon.tga]], L.WELCOME_TITLE, L.WELCOME_INTRO)
@@ -208,6 +234,15 @@ function Welcome:Build()
             hint = function(on) return on and L.OPT_PART_CLICK_OFF or L.OPT_PART_CLICK_ON end })
     end
     self.modules = layout:List(modules)
+
+    -- Above the styles: the window scrolls, and a box out of view still counts as asked.
+    self.options = {}
+    for _, id in ipairs(OptionOffer.order) do
+        local offer = OptionOffer.byId[id]
+        local box = layout:Checkbox(offer.title, offer.text, offer.isOn, function(on) offer.set(on) end)
+        layout:ShowWhen(box, offer.isAvailable)
+        self.options[id] = box
+    end
 
     -- How lines appear: the same list as Spoken's settings page, a sketch on each row. Choosing
     -- subtitles shows one, so it can be seen and dragged into place now.
@@ -337,3 +372,91 @@ function NarratorOffer.Intro(ids)
     if #names > 1 then return format(L.NARRATOR_OFFER_ADDONS_FMT, list) end
     return format(#ids > 1 and L.NARRATOR_OFFER_STYLES_FMT or L.NARRATOR_OFFER_STYLE_FMT, list)
 end
+
+--------------------------------------------------------------------------------
+-- Options, offered once (Spoken:SuggestOption)
+--------------------------------------------------------------------------------
+
+function OptionOffer:Suggest(id, offer)
+    if not self.byId[id] then table.insert(self.order, id) end
+    self.byId[id] = offer
+    self:Gather(OPTION_DELAY)
+end
+
+function OptionOffer:Gather(delay)
+    if self.gathering or #self.order == 0 then return end
+    self.gathering = true
+    C_Timer.After(delay, function() self:AskPending() end)
+end
+
+function OptionOffer:AskPending()
+    self.gathering = nil
+    if not Addon.db then return end
+    if InCombatLockdown and InCombatLockdown() then
+        self.gathering = true
+        return SpokenLayout.AfterCombat(function() self:AskPending() end)
+    end
+    if Welcome:Covers() or (NarratorOffer.frame and NarratorOffer.frame:IsShown())
+        or (self.frame and self.frame:IsShown()) then
+        return self:Gather(OPTION_RETRY)
+    end
+    for _, id in ipairs(self.order) do
+        local offer = self.byId[id]
+        if not Asked(id) and offer.isAvailable() then
+            if not offer.isOn() then return self:Show(id) end
+            -- Turned on unasked, from the settings: the player knows of it.
+            MarkAsked(id)
+        end
+    end
+end
+
+-- One question and its two answers, sized to them: the welcome window's page would be mostly empty.
+local ASK_WIDTH, ASK_PAD, ASK_TOP, ASK_GAP, ASK_ABOVE_BUTTONS, ASK_BOTTOM = 420, 28, 26, 12, 22, 22
+
+local function AskText(frame, font, text, fallback)
+    local line = frame:CreateFontString(nil, "OVERLAY", font)
+    line:SetWidth(ASK_WIDTH - ASK_PAD * 2)
+    line:SetJustifyH("CENTER")
+    line:SetText(text)
+    return line, math.max(line.GetStringHeight and line:GetStringHeight() or 0, fallback)
+end
+
+function OptionOffer:Show(id)
+    local offer = self.byId[id]
+    MarkAsked(id)
+    -- Built afresh for each offer; Escape finds the newest by the name they share.
+    local frame = Dialog(self, "SpokenOptionOffer", ASK_WIDTH, function() self:Gather(OPTION_RETRY) end)
+
+    local title, titleHeight = AskText(frame, "GameFontNormalLarge", offer.title, 18)
+    title:SetPoint("TOP", frame, "TOP", 0, -(BAR + ASK_TOP))
+    local text, textHeight = AskText(frame, "GameFontHighlight", offer.text, 42)
+    text:SetPoint("TOP", title, "BOTTOM", 0, -ASK_GAP)
+    if text.SetSpacing then text:SetSpacing(3) end
+
+    local accept = Button(frame, offer.accept, function()
+        offer.set(true)
+        Options:UpdateRows()
+        frame:Hide()
+    end)
+    local decline = Button(frame, offer.decline, function() frame:Hide() end)
+    -- Both as wide as the longer label needs, so neither answer looks like the afterthought.
+    local width = BUTTON_WIDTH
+    for _, button in ipairs({ accept, decline }) do
+        Layout.FitButton(button)
+        width = math.max(width, button:GetWidth())
+    end
+    accept:SetWidth(width)
+    decline:SetWidth(width)
+    accept:SetPoint("BOTTOMLEFT", frame, "BOTTOM", 4, ASK_BOTTOM)
+    decline:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -4, ASK_BOTTOM)
+    self.accept, self.decline = accept, decline
+
+    frame:SetHeight(BAR + ASK_TOP + titleHeight + ASK_GAP + textHeight + ASK_ABOVE_BUTTONS + BUTTON_HEIGHT + ASK_BOTTOM)
+    frame:Show()
+end
+
+-- What an offer is about can arrive with the packs, after the addon that offers it.
+Callbacks:Register("VOICE_PACKS_LOADED", function()
+    if Welcome.frame and Welcome.frame:IsShown() then Welcome:Sync() end
+    OptionOffer:Gather(OPTION_DELAY)
+end)

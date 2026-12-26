@@ -38,7 +38,7 @@ test("a gendered file takes its own row and its own side", () => {
   assert.equal(textOf("quests/f-5-accept"), "Abenteurerin.");
 });
 
-test("of two lines naming one file the first wins, as CURRENT_TEXT_SQL orders them", () => {
+test("of two lines naming one file the first wins, as currentTextSql orders them", () => {
   const textOf = currentTextFor([row("quests/5-accept", "One."), row("quests/5-accept", "Two.")], "enUS");
   assert.equal(textOf("quests/5-accept"), "One.");
 });

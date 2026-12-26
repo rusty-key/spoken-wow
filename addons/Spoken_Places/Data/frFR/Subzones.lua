@@ -179,7 +179,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Valley_of_Trials",
 		},
 	},
-	-- Mulgore: 17 subzones
+	-- Mulgore: 21 subzones
 	[1412] = {
 		["baeldun digsite"] = {
 			name = "Site de fouilles de Bael'Dun",
@@ -199,11 +199,29 @@ local subzones = {
 			full = "Le ravin de Roncelame entaille la lisière nord-est de la mesa de Nuage rouge ; c'est le repaire des hurans Dos-hirsute. Au fond du ravin, dans une grande hutte, demeure leur chef, Brochaigu Mantépine, dont l'autorité a attiré sur lui les attaques des taurens, destinées à briser à la source les raids des hurans.",
 			source = "https://warcraft.wiki.gg/wiki/Brambleblade_Ravine",
 		},
+		["camp gevrek"] = {
+			name = "Camp Gev’rek",
+			short = "Le Cercle terrestre a établi son campement au camp Gev'rek, au sommet du plateau de Guette-ciel, dans le nord-ouest de Mulgore, où siège son chef, Muln Rageterre.",
+			full = "Le Cercle terrestre a établi son campement au camp Gev'rek, au sommet du plateau de Guette-ciel, dans le nord-ouest de Mulgore, où siège son chef, Muln Rageterre. Le Cercle s'est récemment allié aux Sculpte-vents, les dirigeants chamans des elfes éolides de l'île de Zéphras, et les a accueillis au sein de la Horde. Les Éolides, qui se nomment eux-mêmes les Shen'dorei, œuvrent ici aux côtés des chamans et des druides taurens, ainsi que d'un prêtre d'An'she.\n\nLa grande long-voyante Nuara Sabot-Tremblant affirme que le flux et le reflux de la magie ont récemment été troublés, au point de déconcerter jusqu'aux mages de Dalaran. Que le mal soit d'origine arcanique ou que les éléments eux-mêmes s'agitent, nul ici ne saurait encore le dire.",
+			source = "",
+		},
 		["camp narache"] = {
 			name = "Camp Narache",
 			short = "Le camp Narache se trouve à la lisière nord de la mesa de Nuage rouge, un petit cercle de tentes appartenant à la tribu Hawkwind, au sud de Mulgore.",
 			full = "Le camp Narache se trouve à la lisière nord de la mesa de Nuage rouge, un petit cercle de tentes appartenant à la tribu Hawkwind, au sud de Mulgore. Des braves blessés se reposent dans la tente principale, et autour du centre du village, les maîtres de la tribu forment un cercle paisible, rendant hommage à Grand-mère Hawkwind.",
 			source = "https://warcraft.wiki.gg/wiki/Camp_Narache",
+		},
+		["galak camp"] = {
+			name = "Campement des Galak",
+			short = "Des centaures de la tribu Galak ont dressé un campement en Mulgore. Ils revendiquent ces plaines comme leurs et jurent que les villages taurens brûleront.",
+			full = "Des centaures de la tribu Galak ont dressé un campement en Mulgore. Ils revendiquent ces plaines comme leurs et jurent que les villages taurens brûleront.\n\nLes Galak ont leur foyer dans les Mille pointes, et ce campement n'abrite qu'une modeste force d'éclaireurs aventurée sur les plaines près de la frontière des Tarides. Leurs coureurs sillonnent l'est de Mulgore, souvent par paires. Herak le Pilleur, qui abat ses proies à l'aide d'un filet, et le héraut des tempêtes Ukta tiennent le campement.",
+			source = "",
+		},
+		["gloomrise"] = {
+			name = "Cime du Chagrin",
+			short = "Des araignées rôdent sur la cime du Chagrin, parmi lesquelles des araignées de cristal. Des taurens morts-vivants errent également en ces lieux.",
+			full = "Des araignées rôdent sur la cime du Chagrin, parmi lesquelles des araignées de cristal. Des taurens morts-vivants errent également en ces lieux.",
+			source = "",
 		},
 		["golden plains"] = {
 			name = "Les plaines dorées",
@@ -247,6 +265,12 @@ local subzones = {
 			full = "Les plaines vallonnées s'ouvrent au sud du village Bloodhoof et s'étendent jusqu'à la frontière des Tarides. Loups et cougars se déplacent dans les herbes aux côtés des kodos et des hauts-trotteurs.\n\nContrairement au reste de Mulgore, les plaines ne sont pas fermées : des éclaireurs centaures ont trouvé un passage par ici et parcourent des terres où aucun autre centaure ne s'aventure. Dans les confins de l'est, un nid de harpies Furies-des-vents s'est installé.",
 			source = "https://warcraft.wiki.gg/wiki/Rolling_Plains",
 		},
+		["skywatcher plateau"] = {
+			name = "Plateau de Guette-ciel",
+			short = "Un sentier gravit un haut plateau au nord-ouest des Pitons-du-Tonnerre et s'achève devant un rocher peint.",
+			full = "Un sentier gravit un haut plateau au nord-ouest des Pitons-du-Tonnerre et s'achève devant un rocher peint. Le Cercle terrestre y maintient son campement, le camp Gev'rek, à son sommet, et ses chamans veillent sur les lieux tandis qu'un dresseur prend soin d'une file de trotteurs des trombes.\n\nUne liaison relie le plateau aux quais aériens de Valanaar, sur l'île de Zéphras, par laquelle descendent les nouveaux arrivants en Azeroth. Un entrepreneur gobelin, Brix Xizzix, les attend pour les accueillir et leur propose de les aider à faire fortune, pour peu qu'ils aient de l'or en poche.",
+			source = "",
+		},
 		["stonebull lake"] = {
 			name = "Lac Taureau-de-pierre",
 			short = "Le lac Taureau-de-pierre entoure le village Bloodhoof sur trois côtés, long fer à cheval d'eau fraîche. Ses eaux regorgent de poissons, et l'on y lance des lignes durant de longues heures paisibles.",
@@ -284,7 +308,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Winterhoof_Water_Well",
 		},
 	},
-	-- Les Tarides: 31 subzones
+	-- Les Tarides: 35 subzones
 	[1413] = {
 		["agamagor"] = {
 			name = "Agama'gor",
@@ -388,6 +412,12 @@ local subzones = {
 			full = "La ferme de Grol'dom est l'une des porcheries qui s'implantèrent dans les années qui suivirent la fondation d'Orgrimmar, et ses enclos subissent les raids incessants des pillards Tranchecrin.",
 			source = "https://warcraft.wiki.gg/wiki/Grol'dom_Farm",
 		},
+		["honors stand"] = {
+			name = "Poste de l'Honneur",
+			short = "Des terriers fortifiés et des tours de guet, dont certains portent les marques de rudes combats, gardent la route de l'ouest entre La Croisée et la Retraite de Roche-Soleil.",
+			full = "Des terriers fortifiés et des tours de guet, dont certains portent les marques de rudes combats, gardent la route de l'ouest entre La Croisée et la Retraite de Roche-Soleil. Bien des batailles mémorables opposant la Horde à ses ennemis s'y sont jouées, et les orcs en garnison au poste de l'Honneur connaissent bien sa fière, bien que brève, histoire. Des gardes des Tarides veillent sur la route, récemment prise pour cible par les centaures Kolkar.",
+			source = "",
+		},
 		["lushwater oasis"] = {
 			name = "Oasis luxuriante",
 			short = "L'eau s'accumule là où la Grande Fissure s'abaisse, et les bêtes sauvages descendent à travers les arbres pour s'y abreuver. Les centaures Kolkar les attendent parmi les racines, chassant les animaux attirés par les bassins.",
@@ -412,6 +442,12 @@ local subzones = {
 			full = "Le Rempart de Mor'shan se dresse là où la route de l'or quitte les Tarides vers le nord ; il fut élevé comme un mur contre la poussée de l'Alliance venue d'Orneval. C'est un ouvrage grossier, bâti pour la guerre : des terrassements et des tours de guet destinés à tenir une ligne contre les forces qui descendent du nord.",
 			source = "https://warcraft.wiki.gg/wiki/Mor'shan_Rampart",
 		},
+		["northwatch hold"] = {
+			name = "Fort du Nord",
+			short = "Des rescapés de l'expédition humaine bâtirent le Fort du Nord au lendemain de la bataille du mont Hyjal. Élevé sur des terres alors réputées neutres, il n'inspira jamais confiance aux orcs.",
+			full = "Des rescapés de l'expédition humaine bâtirent le Fort du Nord au lendemain de la bataille du mont Hyjal. Élevé sur des terres alors réputées neutres, il n'inspira jamais confiance aux orcs. Lorsque le grand amiral Daelin Portvaillant gagna Kalimdor pour éradiquer la Horde, il en fit sa place forte, et les orcs y affrontèrent et défirent ses troupes de Kul Tiras.\n\nAprès la mort de Daelin, la garde de Theramore reprit la forteresse. Jaina Portvaillant ne s'en réjouissait guère, mais on la pressa d'y maintenir une garnison. Ses remparts verrouillent l'accès côtier au marécage d'Âprefange depuis le nord. Les soldats de marine de Theramore en assurent la défense, le capitaine Fairmount commande depuis le sommet de la tour centrale des mages, et les canonniers Smythe et Whessan tiennent les deux tours de guet.",
+			source = "",
+		},
 		["raptor grounds"] = {
 			name = "Terres des Raptors",
 			short = "Les raptors solécaille qui peuplent cette petite vallée ne ressemblent à aucun autre dans les Tarides. Ils font preuve d'une ruse contre nature, construisant des huttes grossières et façonnant des outils avec des griffes qui ne devraient rien connaître de l'artisanat.",
@@ -424,6 +460,12 @@ local subzones = {
 			full = "Ratchet se trouve sur la côte est des Tarides, une ville portuaire gobeline qui commerce activement avec Baie-du-Butin et le baron Revilgaz, de l'autre côté de la mer. Gazlowe la fonda avec l'argent que Thrall lui avait versé pour avoir élevé Orgrimmar, et elle se remplit de contrebandiers et de tous ceux que les endroits respectables avaient refoulés.\n\nCette indifférence faillit lui coûter cher. Le culte de la Lame ardente œuvra en secret pour dresser Orgrimmar et Theramore l'une contre l'autre, provoquant près du port de Ratchet des incidents maritimes que ni l'un ni l'autre camp ne comprit autrement que comme des provocations. Les marins orcs et humains qui avaient partagé ses quais en paix se mirent à se battre dans ses rues, et lorsque le cogneur Muzzlecrank arrêta les capitaines Klatt et Joq, le Fort du Nord y vit la preuve que les orcs se massaient pour la guerre. Ratchet devint le point de ralliement d'une armée de la Horde qui s'apprêtait à marcher contre eux. Ce n'est que lorsque la main de la Lame ardente dans l'affaire fut révélée que Thrall annula le combat avant qu'il ne commence.",
 			source = "https://warcraft.wiki.gg/wiki/Ratchet",
 		},
+		["razorfen kraul"] = {
+			name = "Kraal de Tranchebauge",
+			short = "Il y a dix mille ans, durant la guerre des Anciens, le demi-dieu Agamaggan, un sanglier colossal, surgit pour combattre la Légion ardente.",
+			full = "Il y a dix mille ans, durant la guerre des Anciens, le demi-dieu Agamaggan, un sanglier colossal, surgit pour combattre la Légion ardente. Il tomba au combat, mais son sacrifice contribua à sauver le monde de la ruine. Là où son sang abreuva la terre jaillirent avec le temps d'immenses ronces épineuses. Les hurans, tenus pour ses descendants mortels, s'établirent parmi ces épines qu'ils vénèrent comme sacrées, et le cœur de leurs colonies porte le nom de Tranchebauge.\n\nCet immense enchevêtrement de ronces, à l'extrême sud des Tarides, fut conquis par une vieille mégère, Charlga Trancheflanc. Sous son joug, ses chamans hurans lancent des raids aussi bien contre les tribus rivales que contre les villages de la Horde.",
+			source = "",
+		},
 		["shrine of the fallen warrior"] = {
 			name = "Autel du Guerrier mort",
 			short = "Un sentier usé gravit une colline à l'ouest de la Croisée et s'achève devant l'autel d'un guerrier tombé. Aucun nom n'y est gravé, aucune bannière ne le signale.",
@@ -435,6 +477,12 @@ local subzones = {
 			short = "Le marais des Boues n'a pas toujours été une plaie sur la terre. Il abritait jadis un bassin d'eau d'un bleu cristallin, avant que la KapitalRisk ne vienne y dresser un derrick.",
 			full = "Le marais des Boues n'a pas toujours été une plaie sur la terre. Il abritait jadis un bassin d'eau d'un bleu cristallin, avant que la KapitalRisk ne vienne y dresser un derrick. Il n'en reste aujourd'hui qu'un bourbier de déchets industriels, exploité sous l'œil d'un superviseur gobelin qui répond de l'opération devant la Compagnie.\n\nLe derrick a attiré les rivaux autant qu'il a souillé l'eau. Le Syndicat des artisans de Ratchet, pressé par le directeur Riddlevox d'égaler les nouveaux déchiqueteurs de la KapitalRisk, renonça à les surpasser et choisit plutôt d'en voler purement et simplement la conception. Le gobelin Sputtervalve envoya Wizzlecrank s'emparer de l'une des machines dans le marais et la ramener à Ratchet. Wizzlecrank parvint seulement à grimper dans le déchiqueteur avant de découvrir qu'il n'avait pas de clé pour le faire avancer, et resta coincé en territoire ennemi jusqu'à ce que des secours arrivent et que la machine puisse être ramenée au nez et à la barbe des ouvriers de la Compagnie.",
 			source = "https://warcraft.wiki.gg/wiki/Sludge_Fen",
+		},
+		["southern barrens"] = {
+			name = "Tarides du Sud",
+			short = "Les Tarides du Sud déroulent leurs plaines dégagées entre Mulgore à l'ouest, le marécage d'Âprefange à l'est et les Mille pointes au sud.",
+			full = "Les Tarides du Sud déroulent leurs plaines dégagées entre Mulgore à l'ouest, le marécage d'Âprefange à l'est et les Mille pointes au sud. Kodos, zhébras, girafes et faucons-tonnerre parcourent les herbes hautes, tandis que les araignées de Sombrebrume y chassent à l'affût. À l'extrême sud, les hurans ont revendiqué la terre en y érigeant leurs repaires d'épines.",
+			source = "",
 		},
 		["southern gold road"] = {
 			name = "Route de l'or méridionale",
@@ -473,8 +521,14 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Wailing_Caverns",
 		},
 	},
-	-- Montagnes d'Alterac: 5 subzones
+	-- Montagnes d'Alterac: 7 subzones
 	[1416] = {
+		["city of dalaran"] = {
+			name = "Cité de Dalaran",
+			short = "Le Kirin Tor a ouvert le grand dôme de magie qu'il avait dressé au-dessus du cœur de Dalaran, révélant une cité encore en pleine reconstruction.",
+			full = "Le Kirin Tor a ouvert le grand dôme de magie qu'il avait dressé au-dessus du cœur de Dalaran, révélant une cité encore en pleine reconstruction. Les mages ayant survécu à sa destruction sont revenus la rebâtir, et la tâche est loin d'être achevée.\n\nLes Éolides de l'Ordre suprême y ont trouvé des alliés. L'archimage Ansirem Tisserune s'est employé à sécuriser la traversée en perceciel entre Dalaran et l'île de Zéphras, et des mages de la cité attendent les Éolides pour les accueillir à leur arrivée, tout en prévenant les nouveaux venus que les terres au-delà des remparts sont bien plus périlleuses qu'il n'y paraît.",
+			source = "",
+		},
 		["dalaran"] = {
 			name = "Dalaran",
 			short = "Dalaran s'éleva comme une cité de mages, fondée après les guerres des Trolls par les sorciers de l'empire d'Arathor, et devint une nation à part entière.",
@@ -492,6 +546,12 @@ local subzones = {
 			short = "Le camp d'internement de Lordamere se trouve sur une colline dominant le cratère de Dalaran ; c'est le seul camp d'internement jamais élevé dans les montagnes d'Alterac, gardé par les forces de Dalaran.",
 			full = "Le camp d'internement de Lordamere se trouve sur une colline dominant le cratère de Dalaran ; c'est le seul camp d'internement jamais élevé dans les montagnes d'Alterac, gardé par les forces de Dalaran.\n\nC'est ici qu'en route vers Dalaran, le prince Arthas Menethil et dame Jaina Proudmoore se glissèrent un jour, à la faveur de la nuit, entre les patrouilles et les tours de guet pour observer les orcs qui y étaient détenus. Ce qu'ils virent les divisa. Jaina regarda les femelles orques et leurs petits, et sentit sa certitude vaciller pour laisser place au doute et au remords. Arthas n'éprouva rien de tel, et soutint que les camps étaient nécessaires malgré tout. Nul ne les vit. Ils repartirent comme ils étaient venus, emportant avec eux leur désaccord.\n\nLa gardienne Belamoore commande aujourd'hui la garnison, étudiant les artefacts de pierre de sang que lui ont apportés Kegan Darkmar et ses compagnons.",
 			source = "https://warcraft.wiki.gg/wiki/Lordamere_Internment_Camp",
+		},
+		["old dalaran ruins"] = {
+			name = "Anciennes ruines de Dalaran",
+			short = "Maisons éventrées, granges, tours et murailles effondrées parsèment les abords de Dalaran. Des mages du Kirin Tor et leurs élémentaires de terre patrouillent parmi ces terres en ruine.",
+			full = "Maisons éventrées, granges, tours et murailles effondrées parsèment les abords de Dalaran. Des mages du Kirin Tor et leurs élémentaires de terre patrouillent parmi ces terres en ruine.",
+			source = "",
 		},
 		["ruins of alterac"] = {
 			name = "Ruines d'Alterac",
@@ -728,13 +788,25 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Valley_of_Fangs",
 		},
 	},
-	-- Terres foudroyées: 7 subzones
+	-- Terres foudroyées: 9 subzones
 	[1419] = {
+		["altar of storms"] = {
+			name = "Autel des Tempêtes",
+			short = "Au cours de la Deuxième Guerre, les autels des Tempêtes furent taillés dans la pierre runique de Caer Darrow et surmontés de statues de bronze.",
+			full = "Au cours de la Deuxième Guerre, les autels des Tempêtes furent taillés dans la pierre runique de Caer Darrow et surmontés de statues de bronze. Des énergies sombres et arcaniques parcoururent ces effigies, pervertissant la magie elfique de la pierre, et c'est sur ces autels que les ogres-mages reçurent leurs sortilèges. Le reste de la Horde lui-même se tenait à l'écart de cette pierre glacée. Sachant leur pierre runique sacrée profanée, les elfes jurèrent de détruire chaque autel des Royaumes de l'Est.\n\nSeuls quelques-uns subsistent encore. Celui-ci se dresse à la lisière ouest des Terres foudroyées, tenu par la secte des Liges d'ombre, ses massacreurs, ses démonistes et ses tisse-effroi.",
+			source = "",
+		},
 		["dark portal"] = {
 			name = "La Porte des ténèbres",
 			short = "La création de la Porte fut une trahison dès le premier coup. Gul'dan et le mage humain Medivh, ce dernier possédé par le titan noir Sargeras, ouvrirent ensemble la faille.",
 			full = "La création de la Porte fut une trahison dès le premier coup. Gul'dan et le mage humain Medivh, ce dernier possédé par le titan noir Sargeras, ouvrirent ensemble la faille. Sur Draenor, les tailleurs de pierre orcs qui en bâtirent le cadre de pierre furent assassinés par des démonistes pour amorcer le sceau final, et presque tous les prisonniers draeneï encore détenus par la Horde furent amenés à sa base et vidés de leur vie en un seul instant, afin de donner à Gul'dan le pouvoir de relier les deux mondes. Par cette porte, la Horde se déversa sur Stormwind et déclencha la première guerre, et dans la guerre qui suivit, elle déversa sans fin orcs et ogres sur Azeroth, tandis que les marais alentour se changeaient en ce désert rouge sang que l'on appela plus tard les Terres foudroyées.\n\nÀ la fin de la guerre, l'archimage Khadgar et ses compagnons mages détruisirent la structure du côté d'Azeroth pour couper la retraite de la Horde, une explosion si violente qu'elle détruisit aussi le cadre sur Draenor. Khadgar éleva ensuite le Rempart-du-Néant pour monter la garde sur la ruine, mais la déchirure entre les mondes ne fut jamais vraiment refermée, et des démons la franchiraient de nouveau dans les années suivantes.",
 			source = "https://warcraft.wiki.gg/wiki/Dark_Portal",
+		},
+		["dreadmaul hold"] = {
+			name = "Bastion Cognepeur",
+			short = "Les ogres Cognepeur ont établi leur principal campement au bastion Cognepeur, une vieille forteresse nichée parmi les rochers des Terres foudroyées.",
+			full = "Les ogres Cognepeur ont établi leur principal campement au bastion Cognepeur, une vieille forteresse nichée parmi les rochers des Terres foudroyées. Grol le Destructeur y règne sur eux, tandis que des hyènes ricanantes affamées et des scorpoks rôdent entre les rocs alentour.\n\nNon loin de là, deux mages de sang étudient la faune de la région. Ils estiment que l'énergie libérée lors de l'ouverture de la Porte des ténèbres a imprégné ces créatures pour les façonner sous leur forme redoutable actuelle.",
+			source = "",
 		},
 		["dreadmaul post"] = {
 			name = "Poste Cognepeur",
@@ -773,7 +845,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Tainted_Scar",
 		},
 	},
-	-- Clairières de Tirisfal: 27 subzones
+	-- Clairières de Tirisfal: 32 subzones
 	[1420] = {
 		["agamand family crypt"] = {
 			name = "Crypte de la famille Agamand",
@@ -792,6 +864,12 @@ local subzones = {
 			short = "La ferme des Balnir se trouve au nord-est de la capitale en ruine ; ses clôtures sont brisées et ses écuries vides, hormis les créatures du Fléau qui y errent.",
 			full = "La ferme des Balnir se trouve au nord-est de la capitale en ruine ; ses clôtures sont brisées et ses écuries vides, hormis les créatures du Fléau qui y errent.\n\nLa famille Balnir exploitait jadis cette terre, élevant les grands chevaux blancs que montait la maison royale de Lordaeron. Le jour où la capitale tomba, le Fléau vint à la ferme et tua toute la famille, ne laissant derrière lui que leur terre hantée.\n\nLes gueules-de-loup que l'on cultivait jadis dans le jardin de la ferme y poussent toujours à l'état sauvage, et la rumeur est parvenue aux vivants que la corruption des Maleterres pourrait s'y être insinuée. Les créatures du Fléau qui se faufilent au-delà de la Barricade se rassemblent en nombre autour de la ferme en ruine.",
 			source = "https://warcraft.wiki.gg/wiki/Balnir_Farmstead",
+		},
+		["bandarion keep"] = {
+			name = "Forteresse de Bandarion",
+			short = "La forteresse de Bandarion fut d'abord un avant-poste de l'armée de Lordaeron perché au sommet d'une colline, sur un promontoire nommé la Roche Face-du-Nord, dans l'ouest des clairières de Tirisfal.",
+			full = "La forteresse de Bandarion fut d'abord un avant-poste de l'armée de Lordaeron perché au sommet d'une colline, sur un promontoire nommé la Roche Face-du-Nord, dans l'ouest des clairières de Tirisfal. Aux premiers jours des Réprouvés, l'Aube d'argent y tint garnison sous les ordres du seigneur Maxwell Tyrosus, et des ogres Cassecrête en firent le siège dans l'espoir de piller la place forte et de dévorer ses défenseurs. L'Aube d'argent s'est depuis repliée vers les Maleterres de l'Est. Ce sont désormais les paladins du guet de Tyr, menés par Danitha Morr, qui gardent la forteresse, ainsi nommée en mémoire de Garek Bandarion, le premier paladin réprouvé.",
+			source = "",
 		},
 		["brightwater lake"] = {
 			name = "Lac Etincelant",
@@ -859,6 +937,18 @@ local subzones = {
 			full = "Sur une île du lac Étincelant se dresse la Retraite de Gunther, revendiquée par la liche réprouvée Gunther Arcanus et ses serviteurs zombies. Au large de sa rive sud-ouest, sur un îlot nu et sans nom, se trouve un étrange repère connu seulement sous le nom de Table de dîner de Lillith.",
 			source = "https://warcraft.wiki.gg/wiki/Gunther's_Retreat",
 		},
+		["kings alley"] = {
+			name = "Allée du Roi",
+			short = "Le Baron tient l'Allée du Roi, au cœur des ruines de Lordaeron. Il réclame sans cesse de la viande fraîche pour son billot.",
+			full = "Le Baron tient l'Allée du Roi, au cœur des ruines de Lordaeron. Il réclame sans cesse de la viande fraîche pour son billot.",
+			source = "",
+		},
+		["lordaeron graveyard"] = {
+			name = "Cimetière de Lordaeron",
+			short = "Rath'mael hante le cimetière de Lordaeron et prend en pitié les âmes égarées et infortunées qui s'y aventurent. Des berserkers déchus gardent ces terres à ses côtés.",
+			full = "Rath'mael hante le cimetière de Lordaeron et prend en pitié les âmes égarées et infortunées qui s'y aventurent. Des berserkers déchus gardent ces terres à ses côtés.",
+			source = "",
+		},
 		["night webs hollow"] = {
 			name = "Grottes des Tisse-nuit",
 			short = "Les grottes des Tisse-nuit forment une petite vallée traversée par une vieille mine d'or, l'une et l'autre revendiquées par les araignées. Les jeunes errent dans le creux à ciel ouvert, tandis que les araignées Tisse-nuit adultes tiennent les tunnels plus sombres de la mine.",
@@ -901,6 +991,12 @@ local subzones = {
 			full = "Le Tombeau des ombres se dresse au sommet de la pente, parmi les tombes du Glas, haut dans les montagnes de Tirisfal. Un sentier usé serpente depuis son entrée jusqu'au Glas, en contrebas.",
 			source = "https://warcraft.wiki.gg/wiki/Shadow_Grave",
 		},
+		["shadowvale"] = {
+			name = "Ombreval",
+			short = "Des maisons en ruine se dressent encore dans le village d'Ombreval, dont les Ternis ont pris possession.",
+			full = "Des maisons en ruine se dressent encore dans le village d'Ombreval, dont les Ternis ont pris possession. Ce sont des paladins réprouvés qui n'ont jamais su se résoudre à la non-mort : ils ont conservé la haine qu'ils nourrissaient de leur vivant et la retournent contre leurs propres semblables. Le commandant Rudolph Gelhardt les dirige.\n\nDes morts-vivants sans esprit errent également parmi les décombres.",
+			source = "",
+		},
 		["solliden farmstead"] = {
 			name = "Ferme des Solliden",
 			short = "Les champs de citrouilles des Solliden sont l'une des rares parcelles de Tirisfal où l'ancienne vie n'a pas été engloutie par la peste ou la non-mort.",
@@ -924,6 +1020,12 @@ local subzones = {
 			short = "La vallée de Tissevenin était jadis verte, peuplée de cerfs et de lapins, avant de devenir ce qu'elle est aujourd'hui : une vallée envahie d'araignées venimeuses, menées par la rare et mortelle Sri'skulk, dont les toiles ont remplacé l'herbe et donné son nom à la vallée.",
 			full = "La vallée de Tissevenin était jadis verte, peuplée de cerfs et de lapins, avant de devenir ce qu'elle est aujourd'hui : une vallée envahie d'araignées venimeuses, menées par la rare et mortelle Sri'skulk, dont les toiles ont remplacé l'herbe et donné son nom à la vallée. Des chiens noirs rôdent au nord, près du campement écarlate tenu par le lieutenant Sanders.",
 			source = "https://warcraft.wiki.gg/wiki/Venomweb_Vale",
+		},
+		["whispering forest"] = {
+			name = "Forêt des Murmures",
+			short = "La Roche Face-du-Nord, une falaise abrupte, isole la forêt des Murmures du reste des clairières de Tirisfal, haut dans les montagnes de l'ouest.",
+			full = "La Roche Face-du-Nord, une falaise abrupte, isole la forêt des Murmures du reste des clairières de Tirisfal, haut dans les montagnes de l'ouest. Les paladins réprouvés du guet de Tyr veillent sur les bois depuis la forteresse de Bandarion, perchée sur le rocher. Des murlocs aileron noir, chassés de la place forte, ont envahi les escarpements et le lac voisin, tandis que des loups enragés chassent sous les frondaisons.\n\nUn battosaure mort-vivant nommé Écume-Chancre nage dans les eaux du lac, et au sud-ouest s'étend le village en ruine d'Ombreval. Près du cœur de la forêt, au centre d'un cercle de champignons géants, le fantôme d'un chevalier erre, lié à ces lieux par un serment.",
+			source = "",
 		},
 		["whispering gardens"] = {
 			name = "Jardins des murmures",
@@ -1178,7 +1280,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Writhing_Haunt",
 		},
 	},
-	-- Maleterres de l'est: 28 subzones
+	-- Maleterres de l'est: 30 subzones
 	[1423] = {
 		["blackwood lake"] = {
 			name = "Lac de Noirbois",
@@ -1258,6 +1360,12 @@ local subzones = {
 			full = "Au cœur de Zul'Mashar s'élève Mazra'Alor, une ziggourat de pierres empilées qui domine les terres en ruine alentour. La tribu Mossflayer la tient toujours, et ses chasseurs des ombres montent la garde du haut de ses sommets sur le campement troll en contrebas.",
 			source = "https://warcraft.wiki.gg/wiki/Mazra'Alor",
 		},
+		["naxxramas"] = {
+			name = "Naxxramas",
+			short = "Naxxramas flotte au-dessus de Pestebois, dans les Maleterres de l'Est, immense nécropole qui sert de siège à la liche Kel'Thuzad, l'un des plus puissants lieutenants du roi-liche.",
+			full = "Naxxramas flotte au-dessus de Pestebois, dans les Maleterres de l'Est, immense nécropole qui sert de siège à la liche Kel'Thuzad, l'un des plus puissants lieutenants du roi-liche. Le seul moyen d'y pénétrer passe par une flèche de téléportation dressée au cœur de Pestebois.\n\nLes horreurs d'autrefois et de nouvelles terreurs prêtes à se déchaîner s'amassent en ses murs tandis que les serviteurs du roi-liche préparent leur offensive. Bientôt, le Fléau se remettra en marche.",
+			source = "",
+		},
 		["northdale"] = {
 			name = "Valnord",
 			short = "Valnord est une ville en ruine au nord de la chapelle de l'Espoir de Lumière, aux confins de Quel'Thalas. C'est ici que Taelan Fordring renia l'ordre de la Main d'argent pour la Croisade écarlate.",
@@ -1306,6 +1414,12 @@ local subzones = {
 			full = "La Basilique écarlate se dresse à la Main de Tyr ; c'est le haut lieu de la foi de la Croisade écarlate, lié à l'abbaye voisine et au lointain Monastère écarlate des clairières de Tirisfal. Le grand maître Valdelmar la tient, d'une dévotion absolue à la cause de la Croisade.",
 			source = "https://warcraft.wiki.gg/wiki/Scarlet_Basilica",
 		},
+		["scarlet enclave"] = {
+			name = "L'Enclave écarlate",
+			short = "Dans le recoin sud-est des Maleterres de l'Est, une parcelle de terre demeura épargnée tandis que le reste de la région pourrissait.",
+			full = "Dans le recoin sud-est des Maleterres de l'Est, une parcelle de terre demeura épargnée tandis que le reste de la région pourrissait. C'est l'Enclave écarlate, dont la capitale est la Main de Tyr, une cité fortifiée hérissée d'églises comptant parmi les plus anciens et les plus vénérés lieux saints de l'Église de la Lumière. Après que le Fléau eut ravagé Lordaeron, elle devint l'un des derniers bastions des vivants, assailli presque chaque jour par les morts-vivants.\n\nLa Nouvelle-Avalon s'étend au cœur de l'Enclave. Une troupe fidèle à Dathrohan quitta Stratholme pour arracher l'Enclave par la force à leurs frères plus modérés.",
+			source = "",
+		},
 		["stratholme"] = {
 			name = "Stratholme",
 			short = "La ruine de Stratholme commença par du grain. Des cargaisons venues d'Andorhal, secrètement contaminées par le culte des Damnés, furent transformées en pain et mangées par une population qui ne sut jamais qu'elle se mourait.",
@@ -1349,7 +1463,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Zul'Mashar",
 		},
 	},
-	-- Contreforts d'Hillsbrad: 24 subzones
+	-- Contreforts d'Hillsbrad: 25 subzones
 	[1424] = {
 		["azurelode mine"] = {
 			name = "Mine d'Azurelode",
@@ -1470,6 +1584,12 @@ local subzones = {
 			short = "La tour de la Pointe du Midi se dresse à l'extrême ouest des contreforts d'Hillsbrad, juste au sud de la route qui mène à la forêt des Pins argentés.",
 			full = "La tour de la Pointe du Midi se dresse à l'extrême ouest des contreforts d'Hillsbrad, juste au sud de la route qui mène à la forêt des Pins argentés. La maçonnerie est vieille et fissurée, un poste d'observation laissé à l'abandon, bien que la tour elle-même n'ait jamais été abattue lors des combats qui ont traversé la région.",
 			source = "https://warcraft.wiki.gg/wiki/Southpoint_Tower",
+		},
+		["southshore"] = {
+			name = "Austrivage",
+			short = "Austrivage n'était qu'un modeste village de pêcheurs lorsque les navires arrivèrent par milliers, portant les rescapés d'Hurlevent après la chute de leur royaume aux mains de la Horde lors de la Première Guerre.",
+			full = "Austrivage n'était qu'un modeste village de pêcheurs lorsque les navires arrivèrent par milliers, portant les rescapés d'Hurlevent après la chute de leur royaume aux mains de la Horde lors de la Première Guerre. Ils s'installèrent près du bourg et prêtèrent serment d'allégeance à la nouvelle Alliance. Durant la Deuxième Guerre, la ville devint un port militaire très actif, convoité par la Horde pour les eaux riches en pétrole qui la bordaient. La Horde finit par s'en emparer, et Orgrim Marteau-du-Destin mouilla sa flotte dans le port. L'Alliance rebâtit Austrivage après la guerre.\n\nÀ l'aube de la Troisième Guerre, les orcs de Thrall s'infiltrèrent dans la ville à la faveur de la nuit et dérobèrent ses vaisseaux pour faire voile vers Kalimdor.\n\nAujourd'hui, Austrivage est un port paisible, l'un des rares lieux de Lordaeron où les humains demeurent fidèles à l'Alliance. Des survivants de la Troisième Guerre y ont refait leur vie, dont certains servirent jadis comme chevaliers de la Main d'argent ou mages du Kirin Tor. Ses gardes arpentent les rues, non loin au sud des Réprouvés de Moulin-de-Tarren.",
+			source = "",
 		},
 		["strahnbrad"] = {
 			name = "Strahnbrad",
@@ -1766,7 +1886,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Tundrid_Hills",
 		},
 	},
-	-- Gorge des Vents brûlants: 11 subzones
+	-- Gorge des Vents brûlants: 15 subzones
 	[1427] = {
 		["blackchar cave"] = {
 			name = "Caverne de Noircharbon",
@@ -1774,11 +1894,29 @@ local subzones = {
 			full = "La caverne de Noircharbon est scellée près du mont Blackrock, sa pierre sombre silencieuse et coupée du monde extérieur.",
 			source = "https://warcraft.wiki.gg/wiki/Blackchar_Cave",
 		},
+		["blackrock depths"] = {
+			name = "Profondeurs de Rochenoire",
+			short = "Il y a des siècles, au terme de la guerre des Trois Marteaux, le thane-sorcier Thaurissan invoqua Ragnaros.",
+			full = "Il y a des siècles, au terme de la guerre des Trois Marteaux, le thane-sorcier Thaurissan invoqua Ragnaros. La déflagration anéantit sa propre capitale, et le Seigneur du Feu contraignit les nains Sombrefer survivants à en tailler une nouvelle sous le volcan qui surgit à sa place : Ville des Ombreforges, une cité qui rivalise avec Forgefer par son étendue. Une grande part en fut conçue par Franclorn Le Forgebusier, l'architecte en chef du clan ; c'est le seul lieu au monde où le sombrefer peut être fondu.\n\nAu-delà des quartiers pénitentiaires s'étendent l'Anneau de la Loi et le Sinistre écluseur, une taverne peuplée d'ivrognes. L'empereur Dagran Thaurissan gouverne le clan depuis le Siège impérial. Des nains Sombrefer enlevèrent la princesse Moira Barbe-de-bronze de Forgefer sur la route de Comté-du-Lac, et elle règne aujourd'hui à ses côtés, sans que nul ne s'accorde sur le fait qu'il l'ait ensorcelée ou qu'elle l'ait choisi. Ragnaros commande toujours au clan, ce que l'empereur supporte mal : il rêve de soumettre les autres clans nains afin de s'appuyer sur leur force pour se libérer du Seigneur du Feu.",
+			source = "",
+		},
 		["blackrock mountain"] = {
 			name = "Mont Blackrock",
 			short = "Le mont Blackrock n'est pas né d'un feu ordinaire.",
 			full = "Le mont Blackrock n'est pas né d'un feu ordinaire. Lorsque les armées Bronzebeard et Marteau-hardi marchèrent pour anéantir le clan Sombrefer pendant la guerre des Trois clans, le thane-sorcier Thaurissan plongea la main dans le cœur en fusion du monde et en arracha la puissance pour en faire une arme. Ce qui lui répondit fut Ragnaros. La renaissance du seigneur du Feu déchira les montagnes, noya les terres alentour sous le feu et poussa les deux rois à faire faire demi-tour à leurs armées plutôt que de l'affronter. Là où s'était dressé le royaume Sombrefer fumait désormais un volcan, avec les Steppes ardentes au sud et la gorge des Vents brûlants au nord. Ragnaros se retira au cœur de la montagne et asservit les nains Sombrefer survivants pour qu'ils creusent la cité d'Ombreforge sous leur propre foyer en ruine.",
 			source = "https://warcraft.wiki.gg/wiki/Blackrock_Mountain",
+		},
+		["blackrock spire"] = {
+			name = "Pic Rochenoire",
+			short = "Franclorn Le Forgebusier conçut le pic Rochenoire comme le symbole de la puissance sombrefer, et les nains le tinrent pendant des siècles.",
+			full = "Franclorn Le Forgebusier conçut le pic Rochenoire comme le symbole de la puissance sombrefer, et les nains le tinrent pendant des siècles. Lors de la Première Guerre, le Conseil des ombres y aménagea un refuge secret. La Horde d'Orgrim Marteau-du-Destin prit la montagne d'assaut et brisa le Conseil, et les Sombrefers, sur ordre secret de Ragnaros, laissèrent les orcs faire du pic leur bastion. Après la Deuxième Guerre, les orcs Rochenoire conclurent un pacte avec les nains : les Sombrefers descendraient plus profondément sous terre, tandis que les orcs tiendraient les hauteurs. Ce pacte n'avait jamais été destiné à durer.\n\nDésormais, Nefarian règne sur le sommet du pic avec ses dragons noirs et livre guerre aux nains en contrebas. Il a fait de la Horde noire son armée personnelle, placée sous le commandement du chef de guerre Rend Main-noire, qui rassemble orcs, ogres et trolls sous sa bannière. Le seigneur Wyrmthalak gouverne les salles inférieures où cantonnent les troupes, tandis que des araignées infestent un recoin en ruine. Tout en haut, Nefarian poursuit sans relâche ses expériences.",
+			source = "",
+		},
+		["blackwing lair"] = {
+			name = "Repaire de l'Aile noire",
+			short = "Nefarian, un dragon noir, a établi son antre au sommet du pic Rochenoire.",
+			full = "Nefarian, un dragon noir, a établi son antre au sommet du pic Rochenoire. Il scella une alliance avec Rend Main-noire et manipula les orcs de la Horde noire afin que le vol draconique noir puisse faire de la montagne sa base, avant de dissimuler un laboratoire dans les flèches supérieures. Il y mène des expériences sur le sang de tous les vols draconiques, le plus souvent prélevé sur des dragons vivants, dans l'espoir de créer un vol chromatique.\n\nTranchetripe l'Indompté veille sur les œufs de dragon noir dans la première salle, entouré d'orcs sous ses ordres, et Chromaggus, l'une des créations de Nefarian, monte encore la garde dans le repaire. Apprenant que les nains des profondeurs obéissaient à Ragnaros, Nefarian a juré d'écraser le Seigneur du Feu et de revendiquer pour lui seul l'ensemble du mont Rochenoire. Le vol draconique rouge, ennemi ancestral du vol noir, s'alarme désormais de ses desseins.",
+			source = "",
 		},
 		["cauldron"] = {
 			name = "Le Chaudron",
@@ -1803,6 +1941,12 @@ local subzones = {
 			short = "Des nains d'Ironforge creusaient jadis ici, jusqu'à ce que les nains Sombrefer viennent s'emparer du site. Il reste aux mains des Sombrefer.",
 			full = "Des nains d'Ironforge creusaient jadis ici, jusqu'à ce que les nains Sombrefer viennent s'emparer du site. Il reste aux mains des Sombrefer.",
 			source = "https://warcraft.wiki.gg/wiki/Grimesilt_Dig_Site",
+		},
+		["molten core"] = {
+			name = "Cœur du Magma",
+			short = "Tout au fond des Profondeurs de Rochenoire bat le cœur du mont Rochenoire, né aux derniers jours de la guerre des Trois Marteaux.",
+			full = "Tout au fond des Profondeurs de Rochenoire bat le cœur du mont Rochenoire, né aux derniers jours de la guerre des Trois Marteaux. Le thane-sorcier Thaurissan, chef des nains Sombrefer, tenta d'arracher le feu aux entrailles du monde pour en faire une arme contre les clans Barbe-de-bronze et Marteau-hardi. Son épouse Modgud venait d'être tuée, et sa fureur ouvrit une brèche vers le plan élémentaire du feu. Ragnaros en surgit. Sa renaissance fracassa les montagnes des Carmines et fit surgir le volcan aujourd'hui nommé mont Rochenoire.\n\nLes Sombrefers qui survécurent à la déflagration furent réduits en esclavage. Ragnaros ne peut guère s'éloigner du Cœur : le lac en fusion où il repose est une faille ouverte sur le plan du feu, d'où affluent sans cesse ses serviteurs élémentaires, tandis que chiens du magma et élémentaires de lave arpentent les cavernes. Le premier de ses serviteurs est le chambellan Executus, un attise-flammes seul capable d'arracher le Seigneur du Feu à son sommeil.",
+			source = "",
 		},
 		["sea of cinders"] = {
 			name = "La Mer de braises",
@@ -1835,8 +1979,14 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Thorium_Point",
 		},
 	},
-	-- Steppes ardentes: 11 subzones
+	-- Steppes ardentes: 12 subzones
 	[1428] = {
+		["altar of storms"] = {
+			name = "Autel des Tempêtes",
+			short = "Au cours de la Deuxième Guerre, les autels des Tempêtes furent taillés dans la pierre runique de Caer Darrow et surmontés de statues de bronze.",
+			full = "Au cours de la Deuxième Guerre, les autels des Tempêtes furent taillés dans la pierre runique de Caer Darrow et surmontés de statues de bronze. Des énergies sombres et arcaniques parcoururent ces effigies, pervertissant la magie elfique de la pierre, et c'est sur ces autels que les ogres-mages reçurent leurs sortilèges. Le reste de la Horde lui-même se tenait à l'écart de cette pierre glacée. Sachant leur pierre runique sacrée profanée, les elfes jurèrent de détruire chaque autel des Royaumes de l'Est.\n\nSeuls quelques-uns subsistent encore. Celui-ci repose dans l'ombre du mont Rochenoire, où le clan Rochenoire célèbre toujours ses rituels, sous la garde de ses démonistes.",
+			source = "",
+		},
 		["blackrock mountain"] = {
 			name = "Mont Blackrock",
 			short = "Le mont Blackrock n'est pas né d'un feu ordinaire.",
@@ -2039,7 +2189,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Westbrook_Garrison",
 		},
 	},
-	-- Défilé de Deuillevent: 9 subzones
+	-- Défilé de Deuillevent: 10 subzones
 	[1430] = {
 		["aridens camp"] = {
 			name = "Camp d'Ariden",
@@ -2070,6 +2220,12 @@ local subzones = {
 			short = "Karazhan se dresse, abandonnée, dans le sud du défilé de Deuillevent, bâtie sur un nexus de lignes telluriques. La tour est surtout connue pour son dernier occupant, Medivh, le dernier Gardien de Tirisfal.",
 			full = "Karazhan se dresse, abandonnée, dans le sud du défilé de Deuillevent, bâtie sur un nexus de lignes telluriques. La tour est surtout connue pour son dernier occupant, Medivh, le dernier Gardien de Tirisfal. Après que Medivh eut été tué par Khadgar, Anduin Lothar et Garona, la tour se ferma au monde. Mais depuis peu, Karazhan s'agite de nouveau : une présence maléfique s'en est emparée, ses salles grouillent d'esprits et de démons, et l'ombre de Medivh s'y attarde encore, son pouvoir si grand que sa magie résonne toujours dans la tour.\n\nIl est impossible de poser les yeux sur Karazhan sans songer à la sombre saga de son maître. Comme il sied à son titre, le dernier Gardien de Tirisfal avait amassé une vaste collection d'écrits et d'artefacts, surpassant même celle du Kirin Tor. La tour est immense et dangereuse, ses salles hantées de fantômes.",
 			source = "https://warcraft.wiki.gg/wiki/Karazhan",
+		},
+		["karazhan crypts"] = {
+			name = "Cryptes de Karazhan",
+			short = "Une crypte s'étend sous la tour de Karazhan, dans le défilé de Deuillevent.",
+			full = "Une crypte s'étend sous la tour de Karazhan, dans le défilé de Deuillevent. On y accède par le cimetière du lopin de Morgan, derrière la tour, d'où de longs couloirs appelés l'allée des Pauvres serpentent à travers les souterrains.\n\nLes salles y sont sinistres : l'une est une fosse où s'entassent des squelettes, une autre une chambre où des humains pendent tête en bas dans l'eau, suspendus par des cordes nouées à des chaînes. Le tombeau des Impénitents renferme un vaste bassin et quelques sépultures, surplombés par un théâtre. Au fond de la fosse repose un petit livre rouge, les Dialogues des morts, dont émane une aura menaçante et dont nul ne connaît l'histoire.",
+			source = "",
 		},
 		["masters cellar"] = {
 			name = "La cave du maître",
@@ -2393,7 +2549,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Tower_of_Ilgalar",
 		},
 	},
-	-- Vallée de Strangleronce: 38 subzones
+	-- Vallée de Strangleronce: 39 subzones
 	[1434] = {
 		["baliamah ruins"] = {
 			name = "Ruines de Balia'mah",
@@ -2406,6 +2562,12 @@ local subzones = {
 			short = "Des colonnes brisées s'élèvent près du Récif infâme, au nord du Campement Grom'gol, tout ce qui reste d'un établissement élevé il y a longtemps par des trolls. Il ne reste guère debout de ce qu'il fut.",
 			full = "Des colonnes brisées s'élèvent près du Récif infâme, au nord du Campement Grom'gol, tout ce qui reste d'un établissement élevé il y a longtemps par des trolls. Il ne reste guère debout de ce qu'il fut. Des trolls Scalp-rouge tiennent désormais la ruine, vivant parmi les pierres que leurs ancêtres ont laissées.",
 			source = "https://warcraft.wiki.gg/wiki/Bal'lal_Ruins",
+		},
+		["battle ring"] = {
+			name = "Cercle de combat",
+			short = "Le cercle de combat s'étend au centre de l'arène des Gurubashi, antique vestige de l'empire gurubashi qui régna jadis sur de vastes étendues du sud des Royaumes de l'Est.",
+			full = "Le cercle de combat s'étend au centre de l'arène des Gurubashi, antique vestige de l'empire gurubashi qui régna jadis sur de vastes étendues du sud des Royaumes de l'Est. En des temps reculés, les affrontements y étaient à mort, et le sable se gorgeait du sang des trolls. L'empire s'est effondré depuis longtemps, mais l'arène a survécu, et Short John Mithril y supervise désormais des combats moins sanglants.\n\nDe vieilles légendes racontent que quiconque découvre ici une amulette rouge sang à minuit verra un démon dévorer son âme avant l'aube.",
+			source = "",
 		},
 		["bloodsail compound"] = {
 			name = "Base de la Voile sanglante",
@@ -2816,7 +2978,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Westfall_Lighthouse",
 		},
 	},
-	-- Les Paluns: 23 subzones
+	-- Les Paluns: 29 subzones
 	[1437] = {
 		["angerfang encampment"] = {
 			name = "Campement de Hargnecroc",
@@ -2860,6 +3022,18 @@ local subzones = {
 			full = "Les Portes des Dragonmaw sont gardées par le vol draconique rouge sous les ordres du drake Axtroz, qui barre le chemin à ceux qui cherchent à atteindre Grim Batol.",
 			source = "https://warcraft.wiki.gg/wiki/Dragonmaw_Gates",
 		},
+		["dragonmaw retreat"] = {
+			name = "Retraite des Gueules-de-dragon",
+			short = "Les orcs Gueule-de-dragon tiennent ici un campement en bordure de route. Lieurs d'âmes, infiltrateurs et reconquérants veillent dans leurs rangs, jurant que Grim Batol leur appartiendra de nouveau.",
+			full = "Les orcs Gueule-de-dragon tiennent ici un campement en bordure de route. Lieurs d'âmes, infiltrateurs et reconquérants veillent dans leurs rangs, jurant que Grim Batol leur appartiendra de nouveau.",
+			source = "",
+		},
+		["drunken dwarf"] = {
+			name = "Le Nain ivre",
+			short = "Le nain Agriel Brassefeu et ses compagnons ont transformé un ancien poste d'observation que leur royaume s'était lassé d'entretenir en une taverne, qu'ils tiennent depuis plus d'un an.",
+			full = "Le nain Agriel Brassefeu et ses compagnons ont transformé un ancien poste d'observation que leur royaume s'était lassé d'entretenir en une taverne, qu'ils tiennent depuis plus d'un an. La nouvelle s'est répandue, et marchands comme négociants se pressent pour voir leurs breuvages garnir ses étagères et leur viande séchée remplir ses assiettes. Les nains se mêlent de leurs affaires et accueillent volontiers quiconque franchit le seuil.",
+			source = "",
+		},
 		["dun algaz"] = {
 			name = "Dun Algaz",
 			short = "Le tunnel de Dun Algaz est plus ancien que la querelle qui divisa les nains. Lorsque la guerre des Trois clans chassa les Marteau-hardi d'Ironforge, c'est par ce col qu'ils battirent en retraite.",
@@ -2871,6 +3045,12 @@ local subzones = {
 			short = "Dun Modr se dresse au sud du Viaduc de Thandol, une ancienne cité naine depuis longtemps tombée en ruine, dont la forge et l'auberge-brasserie se dressent encore au milieu des décombres que les nains Sombrefer revendiquent désormais comme leurs.",
 			full = "Dun Modr se dresse au sud du Viaduc de Thandol, une ancienne cité naine depuis longtemps tombée en ruine, dont la forge et l'auberge-brasserie se dressent encore au milieu des décombres que les nains Sombrefer revendiquent désormais comme leurs.\n\nPendant la deuxième guerre, la Horde orque s'empara des ruines et y bâtit un avant-poste, dont elle se servit pour repousser les troupes de l'Alliance et piller les terres agricoles alentour, une base d'assaut vitale pour ses armées. Des guerriers de Stromgarde partirent de la citadelle insulaire de Tol Barad pour briser cet avant-poste, l'assiégeant et repoussant les orcs vers le sud jusqu'à leur place forte secondaire de Dun Algaz. La Horde contre-attaqua, reprit Dun Modr et tourna ses forces contre Tol Barad elle-même. Ce n'est que lorsque la Horde se brisa devant la Capitale qu'Anduin Lothar la repoussa par le Viaduc de Thandol jusqu'en Khaz Modan, et Dun Modr passa à l'Alliance.\n\nCette paix ne dura pas. Les soldats d'Ironforge épuisés par des guerres menées loin de chez eux, les nains Sombrefer déferlèrent sur le Viaduc de Thandol, et Dun Modr tomba peu après sous le démoniste Balgaras le Crasseux, qui tient désormais la cité que son peuple a revendiquée comme sienne.",
 			source = "https://warcraft.wiki.gg/wiki/Dun_Modr",
+		},
+		["excavation site wetlands"] = {
+			name = "Excavations : les Paluns",
+			short = "Un site de fouilles nain s'étend en ces lieux, mais les orcs Gueule-de-dragon se sont emparés des chantiers.",
+			full = "Un site de fouilles nain s'étend en ces lieux, mais les orcs Gueule-de-dragon se sont emparés des chantiers. Leurs thaumaturges invoquent des élémentaires de feu et leurs saboteurs transportent des bombes, tandis que des traqueurs des cavernes et des araignées sangsues, d'immenses arachnides, rampent à travers les excavations.",
+			source = "",
 		},
 		["green belt"] = {
 			name = "La Ceinture verte",
@@ -2895,6 +3075,12 @@ local subzones = {
 			short = "Les épaves de la Maîtresse des vagues et de l'Intrépide reposent au fond de la baie de Baradin, au large de la côte nord du Marais des Branchies-bleues.",
 			full = "Les épaves de la Maîtresse des vagues et de l'Intrépide reposent au fond de la baie de Baradin, au large de la côte nord du Marais des Branchies-bleues.\n\nIls faisaient partie de la Troisième flotte de Kul Tiras, commandée par Derek Portvaillant, fils aîné du grand amiral Daelin Portvaillant, pendant la deuxième guerre. Lors de la bataille de Crestfall, des dragons rouges asservis par le clan Gueule-de-dragon tombèrent du ciel et mirent le feu à la flotte. Derek grimpa dans le nid-de-pie pour avertir son père du danger. Un dragon l'y tua avant que l'avertissement puisse servir, et son navire sombra peu après avec le reste de la flotte. Un seul homme survécut, le premier officier Fitzsimmons, de la Maîtresse des vagues.\n\nLes morts ne restèrent pas tranquilles. Au fond de la cale de l'Intrépide, son commandant, le capitaine Halyndor, avait caché par cupidité un orbe noirci : l'Œil maudit de Paleth. Sa malédiction atteignit l'équipage englouti des années plus tard, le liant à la non-mort. Seul le premier officier Snellig garda sa raison, et son fantôme erre encore sur le rivage voisin.",
 			source = "https://warcraft.wiki.gg/wiki/Lost_Fleet",
+		},
+		["lost marsh"] = {
+			name = "Marais Perdu",
+			short = "Un immense crocilisque nommé Échine-de-sel patrouille dans le marais Perdu, au-delà des chantiers des excavations des Paluns.",
+			full = "Un immense crocilisque nommé Échine-de-sel patrouille dans le marais Perdu, au-delà des chantiers des excavations des Paluns.",
+			source = "",
 		},
 		["menethil bay"] = {
 			name = "Baie de Menethil",
@@ -2931,6 +3117,18 @@ local subzones = {
 			short = "Le Vallon des embruns se trouve là où les Paluns rejoignent la baie de Baradin, entre le Marais des Branchies-bleues et la Tombe d'Ironbeard.",
 			full = "Le Vallon des embruns se trouve là où les Paluns rejoignent la baie de Baradin, entre le Marais des Branchies-bleues et la Tombe d'Ironbeard. Son nom lui vient du vent : lorsqu'il souffle fort depuis la baie, l'océan projette ici ses embruns loin à l'intérieur des terres, plus loin que partout ailleurs sur ce rivage, jusqu'à laisser le sol lui-même glissant de sel. Les raptors nichent en nombre dans tout le vallon, comme dans le marais et sur la crête voisins.",
 			source = "https://warcraft.wiki.gg/wiki/Saltspray_Glen",
+		},
+		["site of the guardian"] = {
+			name = "Site du Gardien",
+			short = "Un golem élémentaire nommé le Gardien des reliques veille sur le site du Gardien, au cœur des excavations des Paluns.",
+			full = "Un golem élémentaire nommé le Gardien des reliques veille sur le site du Gardien, au cœur des excavations des Paluns.",
+			source = "",
+		},
+		["stalkers thicket"] = {
+			name = "Fourré du Traqueur",
+			short = "Des raptors tiennent le fourré du Traqueur, au sein des excavations des Paluns.",
+			full = "Des raptors tiennent le fourré du Traqueur, au sein des excavations des Paluns. Chasseurs, rôdeurs et traqueurs capables de se fondre dans l'ombre y circulent avec leurs petits et une matriarche, tandis qu'un raptor nommé Dent-d'Ombre arpente le sentier, flanqué de deux chasseurs.",
+			source = "",
 		},
 		["sundown marsh"] = {
 			name = "Marais du couchant",
@@ -3056,7 +3254,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Wellspring_River",
 		},
 	},
-	-- Sombrivage: 15 subzones
+	-- Sombrivage: 16 subzones
 	[1439] = {
 		["ametharan"] = {
 			name = "Ameth'Aran",
@@ -3136,6 +3334,12 @@ local subzones = {
 			full = "À l'époque de la Grande fracture, lorsque la reine Azshara élevait les Bien-nés au-dessus de tous les autres, elle chargea un elfe nommé Athrikus Narassin de gouverner les villes jumelles d'Ameth'Aran et de Bashal'Aran. Athrikus la servit assez bien au début, mais la tâche l'ennuyait, et il prit l'habitude de passer ses journées loin des villes, dans une tour à lui, appelée Althalaxx.\n\nDix mille ans plus tard, ce que l'on murmurait depuis longtemps de cette tour se révéla vrai. Un culte qui se faisait appeler le culte de la Rive noire s'y était rassemblé, comptant parmi ses membres des démonistes et un satyre, et à sa tête se tenait Athrikus Narassin en personne. Ses desseins restèrent obscurs jusqu'à ce que l'on découvre que le culte obéissait au Conseil des ombres, et qu'Althalaxx était devenue un fil de plus dans la toile de cette vieille conspiration.",
 			source = "https://warcraft.wiki.gg/wiki/Tower_of_Althalaxx",
 		},
+		["twilight shore"] = {
+			name = "Rivage du Crépuscule",
+			short = "Des plages grises bordent la côte sud de Sombrivage, depuis l'extrémité du Lent reflux, plein ouest d'Ameth'Aran, jusqu'à Orneval.",
+			full = "Des plages grises bordent la côte sud de Sombrivage, depuis l'extrémité du Lent reflux, plein ouest d'Ameth'Aran, jusqu'à Orneval. C'est la portion la plus escarpée du littoral, où falaises saillantes et îlots rompent la ligne de sable vers le sud. Les murlocs Grisebrume s'y pressent en nombre, des battosaures chassent près du rivage, et les nagas de Brassenoire se rassemblent eux aussi sur cette côte. Crabes des récifs et des marées fouillent le sable, tandis qu'un murloc nommé Flagglemurk le Cruel rôde parmi les Grisebrume.",
+			source = "",
+		},
 		["twilight vale"] = {
 			name = "Vallée du crépuscule",
 			short = "Les forêts au sud d'Ameth'Aran, qui s'étendent jusqu'à la frontière d'Orneval, sont appelées la Vallée du Crépuscule.",
@@ -3149,7 +3353,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Wildbend_River",
 		},
 	},
-	-- Orneval: 40 subzones
+	-- Orneval: 41 subzones
 	[1440] = {
 		["astranaar"] = {
 			name = "Astranaar",
@@ -3264,6 +3468,12 @@ local subzones = {
 			short = "Une tour et une unique salle d'elfes de la nuit se dressent ici en silence, abritant une poignée de défenseurs et, chose des plus étranges pour Orneval, deux humains parmi les elfes : Feero Ironhand et Delgren le Purificateur, les seuls de leur espèce à ce poste.",
 			full = "Une tour et une unique salle d'elfes de la nuit se dressent ici en silence, abritant une poignée de défenseurs et, chose des plus étranges pour Orneval, deux humains parmi les elfes : Feero Ironhand et Delgren le Purificateur, les seuls de leur espèce à ce poste.\n\nIls sont peu nombreux, car la corruption qui se répand parmi les furbolgs voisins détourne des bras qui pourraient autrement monter la garde ici, laissant les défenseurs du poste en sous-effectif.",
 			source = "https://warcraft.wiki.gg/wiki/Maestra's_Post",
+		},
+		["moonwell"] = {
+			name = "Puits de lune",
+			short = "Les elfes de la nuit remplissent leurs puits de lune de l'eau sacrée du Puits d'éternité, puisée dans une source déjà purifiée, et la lumière lunaire d'Élune en préserve la pureté.",
+			full = "Les elfes de la nuit remplissent leurs puits de lune de l'eau sacrée du Puits d'éternité, puisée dans une source déjà purifiée, et la lumière lunaire d'Élune en préserve la pureté. Ces bassins de pierre rayonnent d'une lueur argentée qui guérit la terre alentour comme quiconque s'y abreuve. Les prêtresses y lavent les défunts elfes de la nuit avant leur inhumation, et les Sentinelles les vénèrent tels des sanctuaires dédiés à Élune.\n\nCe puits de lune repose à l'est du lac Iris, veillé par une dryade nommée Shael'dryn.",
+			source = "",
 		},
 		["mystral lake"] = {
 			name = "Lac Mystral",
@@ -3620,7 +3830,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Windshear_Mine",
 		},
 	},
-	-- Désolace: 20 subzones
+	-- Désolace: 21 subzones
 	[1443] = {
 		["bolgans hole"] = {
 			name = "Trou de Bolgan",
@@ -3675,6 +3885,12 @@ local subzones = {
 			short = "Parmi les ruines des elfes de la nuit qui gisent brisées à travers Désolace, un lieu porte un nom qu'aucun voyageur ne prononce à la légère.",
 			full = "Parmi les ruines des elfes de la nuit qui gisent brisées à travers Désolace, un lieu porte un nom qu'aucun voyageur ne prononce à la légère. Le Convent de Mannoroc tire son nom de Mannoroth, le redoutable seigneur des Abîmes, et le sol s'en souvient. La terre était morte bien avant la venue des démons, mais la magie gangrenée l'a dévastée plus encore, au point que l'air même est chargé de corruption et qu'un voile mortel s'abat sur quiconque y pénètre.\n\nLes cultistes de la Lame ardente ouvrirent la voie, déchirant plusieurs portails dans le monde pour invoquer à travers eux les serviteurs de la Légion ardente : infernaux, succubes, chiens corrompus et gangregardes qui rôdent aujourd'hui dans les ruines. Lord Azrethoc commande ces démons, tandis que le démoniste orc Jugkar Grim'rod se tient parmi eux, porte-parole de la Lame ardente au sein du convent. Ensemble, ils ont constitué le plus grand rassemblement de démons de tout le centre de Kalimdor, preuve que le dessein des cultistes a réussi bien au-delà d'un simple avertissement.",
 			source = "https://warcraft.wiki.gg/wiki/Mannoroc_Coven",
+		},
+		["maraudon"] = {
+			name = "Maraudon",
+			short = "Sous les prairies de Mashan'she s'étendait jadis une vaste caverne où le géant des montagnes Glissement de terrain cultivait des jardins de cristal.",
+			full = "Sous les prairies de Mashan'she s'étendait jadis une vaste caverne où le géant des montagnes Glissement de terrain cultivait des jardins de cristal. La princesse élémentaire de la terre, Theradras, y trouva refuge pour échapper à sa prison du plan élémentaire et s'y endormit. Onze cents ans avant la Porte des ténèbres, un chaman tauren la réveilla en prenant sa voix pour celle de la Terre-Mère. Elle s'éleva et vida les prairies de leur essence vitale jusqu'à les réduire aux terres arides de Désolace.\n\nZaetar, fils de Cénarius, quitta le Rêve d'émeraude pour constater le désastre et s'éprit d'elle. De leur union naquirent les premiers khans centaures, qui assassinèrent leur père. Redoutant la colère de Cénarius, Theradras cacha la dépouille de Zaetar dans les cavernes de cristal de Terramok et y emprisonna son esprit, dont l'énergie changea son foyer en lieu de corruption. Les centaures nomment cette caverne Maraudon et la tiennent pour sacrée : le clan Maraudine la garde, et seuls ses prêtres les plus dévots sont autorisés à y entrer, tandis que les spectres des premiers khans y marchent aux côtés des serviteurs élémentaires de Theradras.",
+			source = "",
 		},
 		["nijels point"] = {
 			name = "Combe de Nijel",
@@ -3743,7 +3959,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Valley_of_Spears",
 		},
 	},
-	-- Féralas: 28 subzones
+	-- Féralas: 29 subzones
 	[1444] = {
 		["camp mojache"] = {
 			name = "Camp Mojache",
@@ -3828,6 +4044,12 @@ local subzones = {
 			short = "Les Étendues sauvages occupent la partie orientale de Féralas, où des tréants se meuvent parmi les arbres et où errent des dryades corrompues, dont les dons sont devenus étranges.",
 			full = "Les Étendues sauvages occupent la partie orientale de Féralas, où des tréants se meuvent parmi les arbres et où errent des dryades corrompues, dont les dons sont devenus étranges.",
 			source = "https://warcraft.wiki.gg/wiki/Lower_Wilds",
+		},
+		["maul"] = {
+			name = "La Masse",
+			short = "Une vaste fosse appelée la Masse s'ouvre au cœur des ruines de Hache-tripes et sert d'arène à la cité déchue.",
+			full = "Une vaste fosse appelée la Masse s'ouvre au cœur des ruines de Hache-tripes et sert d'arène à la cité déchue. La seule issue est un tunnel partant d'une porte sur le côté ouest et longeant des meutes de hyènes gordok assoupies. Un cogneur gordok et un ogre-mage se tiennent dans la fosse, tandis que le gobelin Griniblix le Spectateur observe les affrontements.",
+			source = "",
 		},
 		["oneiros"] = {
 			name = "Oneiros",
@@ -4202,7 +4424,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Zul'Farrak",
 		},
 	},
-	-- Azshara: 26 subzones
+	-- Azshara: 28 subzones
 	[1447] = {
 		["bay of storms"] = {
 			name = "Baie des tempêtes",
@@ -4221,6 +4443,12 @@ local subzones = {
 			short = "Les Confins amers s'étendent au nord-est d'Azshara, peuplés d'hippogriffes, de limons et de chimères. Le long de la lisière nord, des géants des montagnes ont chassé la faune plus modeste et se sont approprié le terrain.",
 			full = "Les Confins amers s'étendent au nord-est d'Azshara, peuplés d'hippogriffes, de limons et de chimères. Le long de la lisière nord, des géants des montagnes ont chassé la faune plus modeste et se sont approprié le terrain.",
 			source = "https://warcraft.wiki.gg/wiki/Bitter_Reaches",
+		},
+		["blackmaw hold"] = {
+			name = "Repaire des Noiregueules",
+			short = "Haut dans les montagnes d'Azshara, d'étroits couloirs s'enfoncent dans le repaire des Noiregueules, une grotte aux teintes de rouille et d'or.",
+			full = "Haut dans les montagnes d'Azshara, d'étroits couloirs s'enfoncent dans le repaire des Noiregueules, une grotte aux teintes de rouille et d'or. Une faction des furbolgs Noiregueules a succombé à une corruption insidieuse, bien que d'autres membres de leur clan aient conservé leur esprit. Des ritualistes psalmodient au cœur d'une cérémonie pervertie, tandis que des sangliers patrouillent dans les galeries.\n\nDe l'autre côté d'un lac s'ouvre une caverne où rôde un ours en décomposition, et des larves affamées jaillissent des plaies infestées qui couvrent son dos.",
+			source = "",
 		},
 		["forlorn ridge"] = {
 			name = "La crête lugubre",
@@ -4257,6 +4485,12 @@ local subzones = {
 			short = "Les satyres Legashi tiennent leur campement dans le nord d'Azshara, à l'est d'Ursolan.",
 			full = "Les satyres Legashi tiennent leur campement dans le nord d'Azshara, à l'est d'Ursolan.\n\nC'est ici que l'archimage Xylem trouva jadis un grimoire, découverte qui attira l'attention sur ce camp par ailleurs insignifiant de créatures touchées par la gangrène.",
 			source = "https://warcraft.wiki.gg/wiki/Legash_Encampment",
+		},
+		["legashi stronghold"] = {
+			name = "Bastion Legashi",
+			short = "Les satyres Legashi se pressent au bastion Legashi, en Azshara, appartenant à la même secte que celle établie au campement Legash.",
+			full = "Les satyres Legashi se pressent au bastion Legashi, en Azshara, appartenant à la même secte que celle établie au campement Legash.",
+			source = "",
 		},
 		["ravencrest monument"] = {
 			name = "Colosse de Ravencrest",
@@ -4472,7 +4706,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Timbermaw_Hold",
 		},
 	},
-	-- Cratère d'Un'Goro: 9 subzones
+	-- Cratère d'Un'Goro: 10 subzones
 	[1449] = {
 		["fire plume ridge"] = {
 			name = "Crête de la Fournaise",
@@ -4515,6 +4749,12 @@ local subzones = {
 			short = "Le marais s'étend sur la partie sud-est du cratère d'Un'Goro, une vaste étendue basse d'eaux stagnantes et de végétation fétide qui accueille la plupart de ceux qui descendent pour la première fois dans le cratère depuis Tanaris, car tout autre accès est périlleux.",
 			full = "Le marais s'étend sur la partie sud-est du cratère d'Un'Goro, une vaste étendue basse d'eaux stagnantes et de végétation fétide qui accueille la plupart de ceux qui descendent pour la première fois dans le cratère depuis Tanaris, car tout autre accès est périlleux. Des raptors s'y déplacent en grand nombre parmi les roseaux, certains portant du poison dans leur morsure.\n\nOn trouve ici des cristaux de puissance bleus, et leur présence a imprégné le marais lui-même, s'infiltrant dans les raptors qui chassent sur le sol détrempé et les marquant de son empreinte.\n\nSur un monticule émergeant de l'eau, Torwa Pathfinder monte la garde, venu jusque-là en canoë depuis une autre partie du cratère.",
 			source = "https://warcraft.wiki.gg/wiki/Marshlands",
+		},
+		["shapers terrace"] = {
+			name = "La terrasse du Façonneur",
+			short = "Dans les collines du cratère d'Un'Goro s'élève la terrasse du Façonneur, une installation des titans abandonnée qui semble n'avoir pas été troublée depuis des âges.",
+			full = "Dans les collines du cratère d'Un'Goro s'élève la terrasse du Façonneur, une installation des titans abandonnée qui semble n'avoir pas été troublée depuis des âges. Son nom évoque Khaz'goroth, le titan surnommé le Façonneur. Les grands prédateurs du cratère en ont fait leur domaine depuis plus longtemps que nul ne s'en souvient : la faune sauvage et des lianes enchevêtrées enserrent les structures antiques, tandis que des cristaux d'énergie palpitants bordent ses salles auprès de consoles en attente de carburant. Des diablosaures cramoisis rôdent en son sein.",
+			source = "",
 		},
 		["slithering scar"] = {
 			name = "La Balafre sinueuse",
@@ -4562,7 +4802,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Timbermaw_Hold",
 		},
 	},
-	-- Silithus: 19 subzones
+	-- Silithus: 22 subzones
 	[1451] = {
 		["bones of grakkarond"] = {
 			name = "Restes de Grakkarond",
@@ -4587,6 +4827,12 @@ local subzones = {
 			short = "Dans l'extrême nord-ouest de Silithus s'étend le Val de cristal, une vallée livrée aux élémentaires de terre et d'air.",
 			full = "Dans l'extrême nord-ouest de Silithus s'étend le Val de cristal, une vallée livrée aux élémentaires de terre et d'air. Le thorium abonde sous sa pierre, mais le sol appartient d'abord aux esprits qui s'y agitent, anciens et inquiets. Le généralissime Demetrian tient un camp dans le val.\n\nC'est ici que Thunderaan, le Cherchevent, peut être appelé et lié de nouveau à la lame qui porte sa fureur, une œuvre de tempête et de volonté que peu osent tenter et que moins encore mènent à bien.",
 			source = "https://warcraft.wiki.gg/wiki/Crystal_Vale",
+		},
+		["gates of ahnqiraj"] = {
+			name = "Portes d'Ahn'Qiraj",
+			short = "L'antique et menaçante cité d'Ahn'Qiraj repose en Silithus, foyer d'une menace insectoïde qui pèse autant sur la Horde que sur l'Alliance.",
+			full = "L'antique et menaçante cité d'Ahn'Qiraj repose en Silithus, foyer d'une menace insectoïde qui pèse autant sur la Horde que sur l'Alliance. Ses portes furent refermées durant la guerre des Sables changeants et scellées derrière le mur du Scarabée enchanté. Ces terres s'étendent juste au-delà du mur, dans le sud-ouest de Silithus.",
+			source = "",
 		},
 		["hiveashi"] = {
 			name = "Ruche'Ashi",
@@ -4618,6 +4864,12 @@ local subzones = {
 			full = "Dans le Val de cristal, au nord-ouest de Silithus, se dresse un camp du Marteau du crépuscule, dont s'est emparé le généralissime Demetrian.\n\nDemetrian y demeure, tenant ce terrain pour le culte.",
 			source = "https://warcraft.wiki.gg/wiki/Ravaged_Twilight_Camp",
 		},
+		["ruins of ahnqiraj"] = {
+			name = "Ruines d'Ahn'Qiraj",
+			short = "À la fin de la guerre des Sables changeants, les elfes de la nuit et les vols draconiques se frayèrent un chemin jusqu'aux portes d'Ahn'Qiraj, où ils affrontèrent plus d'ouvriers de guerre silithides qu'ils n'en avaient jamais vus durant tout le conflit.",
+			full = "À la fin de la guerre des Sables changeants, les elfes de la nuit et les vols draconiques se frayèrent un chemin jusqu'aux portes d'Ahn'Qiraj, où ils affrontèrent plus d'ouvriers de guerre silithides qu'ils n'en avaient jamais vus durant tout le conflit. Les qiraji et leurs silithides survécurent. Un mur de pierre et de racines surgit des sables autour de la cité pour les enfermer, laissant la ville en ruine.\n\nMille ans plus tard, les ruches ont engendré une nouvelle armée, et les ruines grouillent de nouveau de silithides et de qiraji. Lorsque la Horde y pénétra sous le commandement de Varok Saurcroc, les salles effondrées regorgeaient de couvées qiraji, et l'ennemi devenait innombrable à mesure qu'ils s'enfonçaient plus loin. Le général Rajaxx commande ici les qiraji. Sur la terrasse des Guetteurs se dresse Ossirian l'Intouché, un anubisath rusé qui lança jadis sa lame d'obsidienne pour abattre en plein ciel le dragon de bronze Grakkarond.",
+			source = "",
+		},
 		["scarab dais"] = {
 			name = "L'Estrade du scarabée",
 			short = "Le gong du Scarabée se dresse sur l'estrade du Scarabée, au nord-ouest du Mur du scarabée, aux portes d'Ahn'Qiraj, dans le sud de Silithus.",
@@ -4647,6 +4899,12 @@ local subzones = {
 			short = "Le pilier grouillant s'élève au sud du Fort cénarien, un pic criblé de tunnels silithides, dont les pentes ne sont jamais immobiles.",
 			full = "Le pilier grouillant s'élève au sud du Fort cénarien, un pic criblé de tunnels silithides, dont les pentes ne sont jamais immobiles. Une nuée de petits silithides tourne autour de la pierre à toute heure, un nuage vivant qui a donné son nom au pilier, et sous le sable, à son pied, se trouve l'une des chambres de la ruche, le plus grand des nombreux nids qui criblent le sol de Silithus.",
 			source = "https://warcraft.wiki.gg/wiki/Swarming_Pillar",
+		},
+		["temple of ahnqiraj"] = {
+			name = "Temple d'Ahn'Qiraj",
+			short = "Ahn'Qiraj était une station de recherche des titans avant toute autre chose, conçue aussi pour retenir prisonnier le Dieu très ancien C'Thun.",
+			full = "Ahn'Qiraj était une station de recherche des titans avant toute autre chose, conçue aussi pour retenir prisonnier le Dieu très ancien C'Thun. Les aqir, devenus les qiraji, s'en emparèrent et choisirent de servir la divinité captive en ses murs. Le temple dressé en son cœur est plus ancien que toute chronique : c'est un monument dédié à des dieux indicibles et le lieu où les qiraji élèvent leur armée.\n\nLes Empereurs jumeaux, Vek'lor et Vek'nilash, gouvernent les qiraji depuis le temple. Pendant mille ans, seule la barrière érigée par le dragon de bronze Anachronos et les elfes de la nuit les tint enfermés, leur laissant tout loisir de multiplier leurs rangs. Le sceau est aujourd'hui brisé, et des légions de qiraji s'apprêtent à déferler de nouveau sur Kalimdor.",
+			source = "",
 		},
 		["twilight base camp"] = {
 			name = "Campement du crépuscule",
@@ -4790,7 +5048,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Winterfall_Village",
 		},
 	},
-	-- Cité de Stormwind: 3 subzones
+	-- Cité de Stormwind: 5 subzones
 	[1453] = {
 		["champions hall"] = {
 			name = "Hall des Champions",
@@ -4803,6 +5061,18 @@ local subzones = {
 			short = "Ce n'est pas par goût du confort que le roi Magni Bronzebeard fit construire le Tram des profondeurs.",
 			full = "Ce n'est pas par goût du confort que le roi Magni Bronzebeard fit construire le Tram des profondeurs. Dans les années qui suivirent la deuxième guerre, tandis que Stormwind peinait à se relever de ses ruines, Magni s'impatienta de la lenteur avec laquelle l'aide d'Ironforge parvenait à ses alliés humains, et s'inquiéta du temps qu'il faudrait aux soldats nains pour les rejoindre si la guerre revenait. Il s'adressa au Grand Bricoleur Gelbin Mekkatorque, l'ingénieur le plus estimé d'Azeroth, et lui confia le problème. La réponse de Mekkatorque fut une voie ferrée creusée sous la terre même, reliant directement les deux capitales.\n\nLes bâtisseurs rencontrèrent un lac souterrain sur le tracé du tunnel, et ne le contournèrent pas. Le tram le traverse encore aujourd'hui, ses voies couvertes passant sous l'eau plutôt qu'à côté.\n\nDes gnomes entretiennent le tram chaque jour, veillant à ce que ses deux rames de trois wagons filent vite et sans heurt entre Ironforge et Stormwind, gratuitement pour tous ceux qui empruntent les quais souterrains.",
 			source = "https://warcraft.wiki.gg/wiki/Deeprun_Tram",
+		},
+		["stockade"] = {
+			name = "La Prison",
+			short = "Sous le quartier des canaux d'Hurlevent s'étend une prison destinée aussi bien aux petits escrocs qu'aux criminels les plus dangereux du royaume.",
+			full = "Sous le quartier des canaux d'Hurlevent s'étend une prison destinée aussi bien aux petits escrocs qu'aux criminels les plus dangereux du royaume. Le gardien Thelwater en assure la direction, mais la discipline y est restée relâchée. Lorsque l'armée d'Hurlevent partit pour le front, un garçon de quatorze ans nommé Mac s'engagea comme garde ; il réprimandait les détenus qui déchiraient leurs couvertures de laine pour en faire des foulards, l'emblème de la confrérie Défias.\n\nDes nobles d'Hurlevent firent suspendre les condamnations à mort de Targorr le Terrifiant, un orc Rochenoire, et de Dextren Ward, un pilleur de tombes. Comté-du-Lac et Sombre-Comté dépêchèrent des agents dans les cellules pour régler l'affaire, et Forgefer en fit autant au sujet d'un prisonnier sombrefer nommé Kam Furie-du-fond. Aujourd'hui, les détenus se sont révoltés. Les gardes ont été chassés, Thelwater a fui la zone de détention, et les Défias tiennent les couloirs sous les ordres de Bazil Thredd, jadis lieutenant d'Edwin VanCleef.",
+			source = "",
+		},
+		["stormwind harbor"] = {
+			name = "Port de Hurlevent",
+			short = "Lorsque la Horde mit Hurlevent à sac, sire Anduin Lothar couvrit la retraite des survivants jusqu'aux quais.",
+			full = "Lorsque la Horde mit Hurlevent à sac, sire Anduin Lothar couvrit la retraite des survivants jusqu'aux quais. Ils prirent la mer pour Lordaeron, et la plupart des navires laissés derrière eux furent détruits afin que les orcs ne puissent les poursuivre. Le port s'étend au nord-ouest de la cité, ouvert sur la Grande Mer.",
+			source = "",
 		},
 		["valley of heroes"] = {
 			name = "Vallée des héros",
@@ -4826,7 +5096,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Ragefire_Chasm",
 		},
 	},
-	-- Ironforge: 2 subzones
+	-- Ironforge: 3 subzones
 	[1455] = {
 		["deeprun tram"] = {
 			name = "Tram des profondeurs",
@@ -4839,6 +5109,12 @@ local subzones = {
 			short = "Les Portes d'Ironforge s'élèvent là où la grande rampe de Dun Morogh monte à la rencontre de la montagne, visibles à des lieues à travers les neiges bien avant qu'un voyageur ne les atteigne.",
 			full = "Les Portes d'Ironforge s'élèvent là où la grande rampe de Dun Morogh monte à la rencontre de la montagne, visibles à des lieues à travers les neiges bien avant qu'un voyageur ne les atteigne. Elles marquent le seuil entre les terres naines à ciel ouvert et Ironforge proprement dite.\n\nUne fois passé, on se trouve sous le regard d'une immense statue élevée au haut-roi Modimus Anvilmar, placée juste après l'entrée pour monter la garde, afin que nul n'entre dans la cité sans passer d'abord sous ses yeux.",
 			source = "https://warcraft.wiki.gg/wiki/Gates_of_Ironforge",
+		},
+		["hall of thanes"] = {
+			name = "La salle des Thanes",
+			short = "L'esprit d'un vieux thane ne trouve pas le repos dans cette salle, consumé par une rancune ancienne.",
+			full = "L'esprit d'un vieux thane ne trouve pas le repos dans cette salle, consumé par une rancune ancienne. Son serviteur fantomatique demeure sur les lieux, s'exprimant en paroles brisées et ne demandant qu'une chose : qu'on laisse enfin son thane trouver le sommeil.\n\nLa salle renferme une tablette datant des lendemains de la guerre des Trois Marteaux, qui consigne les termes de la paix entre les clans Barbe-de-bronze et Marteau-hardi. Madoran, le premier roi barbe-de-bronze de Forgefer après la guerre civile, la fit graver une fois son clan maître de la montagne. Les Marteau-hardi et les Barbe-de-bronze y apposèrent leur sceau ; les Sombrefers, eux, s'y refusèrent.",
+			source = "",
 		},
 	},
 	-- Thunder Bluff: 4 subzones
@@ -4908,6 +5184,354 @@ local subzones = {
 			short = "Au-dessus de la cité ensevelie, le palais de Lordaeron se dresse toujours, ses salles ouvertes au ciel, ses jardins retournés à l'abandon. C'est ici que mourut le grand royaume de l'Alliance, et ses fantômes ne l'ont jamais tout à fait quitté.",
 			full = "Au-dessus de la cité ensevelie, le palais de Lordaeron se dresse toujours, ses salles ouvertes au ciel, ses jardins retournés à l'abandon. C'est ici que mourut le grand royaume de l'Alliance, et ses fantômes ne l'ont jamais tout à fait quitté.\n\nCe fut Arthas Menethil qui y mit fin. Le prince rentra chez lui à la tête d'une armée levée contre son propre peuple, accueilli à ces portes par les cloches et les acclamations avant que quiconque ne comprenne ce qu'il était devenu. Il trouva son père, le roi Terenas, qui l'attendait dans la salle du trône, et l'y tua. Debout au-dessus du corps, il prononça des paroles qui résonnent encore dans cette salle pour quiconque s'y attarde : le royaume tomberait, et de ses cendres s'élèverait un ordre nouveau qui ébranlerait le monde. Ce n'était pas une vaine fanfaronnade. En quelques jours, la cité et ses habitants furent massacrés, et Lordaeron appartint au Fléau.\n\nOn dit qu'en arpentant encore la cour, on peut entendre ce dont la pierre se souvient : des voix étouffées, le tintement des cloches de bienvenue, un murmure venu de la salle du trône qui ne s'éteint jamais tout à fait. Ceux qui voient au-delà du voile affirment que les citoyens de Lordaeron y marchent toujours, ignorant que leur royaume n'est plus.",
 			source = "https://warcraft.wiki.gg/wiki/Ruins_of_Lordaeron",
+		},
+	},
+	-- Mont Hyjal: 7 subzones
+	[2482] = {
+		["cradle of tranquility"] = {
+			name = "Berceau de la tranquillité",
+			short = "Jereman, un corbeau de l'effroi et esprit de la nature, demeure au berceau de la tranquillité.",
+			full = "Jereman, un corbeau de l'effroi et esprit de la nature, demeure au berceau de la tranquillité.",
+			source = "",
+		},
+		["daegun"] = {
+			name = "Dae’gun",
+			short = "Dae'gun s'étend sur le mont Hyjal. Les démons qui foulèrent ces terres lors de la grande bataille furent vaincus, mais certains subsistent encore, et des sentinelles gangregardes hantent ces ruines.",
+			full = "Dae'gun s'étend sur le mont Hyjal. Les démons qui foulèrent ces terres lors de la grande bataille furent vaincus, mais certains subsistent encore, et des sentinelles gangregardes hantent ces ruines. Un gardien des lieux rappelle qu'il importe qu'aucun d'eux ne s'échappe, tandis que des molosses profanateurs rôdent dans le secteur.\n\nMaerion Thaelemaches s'y attarde encore, jadis abandonné en sang, sacrifié pour permettre à une armée de fuir et condamné à mourir afin de lui gagner quelques instants. Maudit pour endurer au lieu de périr, il regarda les démons aux flammes éternelles achever ce que l'acier n'avait pu faire. La Horde et l'Alliance reviennent aujourd'hui sur cette montagne profanée, dit-il, et la guerre s'éveille de nouveau.",
+			source = "",
+		},
+		["elderwild"] = {
+			name = "Sylvancienne",
+			short = "Sylvancienne repose parmi les cratères du mont Hyjal. L'esprit d'un vétéran de la Troisième Guerre s'y réveille dans un bâillement.",
+			full = "Sylvancienne repose parmi les cratères du mont Hyjal. L'esprit d'un vétéran de la Troisième Guerre s'y réveille dans un bâillement. Demandant si Archimonde a bien été repoussé, il avoue avoir presque oublié ce qu'il était autrefois, et constate que quiconque foule aujourd'hui ces cratères est parmi les premiers à le faire depuis des années.",
+			source = "",
+		},
+		["malornes retreat"] = {
+			name = "Retraite de Malorne",
+			short = "Une profonde vallée couverte d'arbres denses s'étend ici, bordée d'une vaste caverne à sa lisière. Des furbolgs hostiles en ont fait leur repaire.",
+			full = "Une profonde vallée couverte d'arbres denses s'étend ici, bordée d'une vaste caverne à sa lisière. Des furbolgs hostiles en ont fait leur repaire.",
+			source = "",
+		},
+		["mournings rest"] = {
+			name = "Repos du deuil",
+			short = "Marrosis, un vautour et esprit de la nature, vit au repos du deuil.",
+			full = "Marrosis, un vautour et esprit de la nature, vit au repos du deuil.",
+			source = "",
+		},
+		["summit of eternity"] = {
+			name = "Sommet d’Éternité",
+			short = "Nordrassil, l'Arbre-Monde, s'élève au sommet du mont Hyjal. Lors de la Troisième Guerre, Archimonde mena son armée vers ses racines, ravageant les forêts sur son passage.",
+			full = "Nordrassil, l'Arbre-Monde, s'élève au sommet du mont Hyjal. Lors de la Troisième Guerre, Archimonde mena son armée vers ses racines, ravageant les forêts sur son passage. Après le conflit, Malfurion Hurlorage scella la montagne et l'arbre derrière un rideau de feuillage impénétrable, où Nordrassil recouvre lentement ses forces.",
+			source = "",
+		},
+		["tainted foothills"] = {
+			name = "Contreforts Souillés",
+			short = "Un atelier se dresse dans les contreforts Souillés, au-dessus de collines jonchées de broussailles et de plantes gangrenées.",
+			full = "Un atelier se dresse dans les contreforts Souillés, au-dessus de collines jonchées de broussailles et de plantes gangrenées. Kaylaena Murmure-source y travaille : ces herbes brûlent bien, ce qui les rend pratiques pour alimenter un petit fourneau, mais aussi dangereuses, car elles s'enroulent et bloquent les engrenages.",
+			source = "",
+		},
+	},
+	-- Île de Zéphras: 27 subzones
+	[2521] = {
+		["bandit hideout"] = {
+			name = "Repaire des bandits",
+			short = "Des bandits se terrent en ces lieux et dérobent des pierres de vent dans les réserves des villages pour survivre.",
+			full = "Des bandits se terrent en ces lieux et dérobent des pierres de vent dans les réserves des villages pour survivre. Certains sont des réfugiés issus d'établissements qui se sont effondrés, poussés vers le brigandage faute d'avoir trouvé un autre refuge.",
+			source = "",
+		},
+		["east pylon watchtower"] = {
+			name = "Tour de guet du pylône est",
+			short = "Les sectateurs des Al'Aketh font le siège de la tour de guet du pylône est, que les garde-paix tiennent face à leurs assauts.",
+			full = "Les sectateurs des Al'Aketh font le siège de la tour de guet du pylône est, que les garde-paix tiennent face à leurs assauts. Les pylônes dont elle tire son nom sont d'antiques ancres, dons des esprits du vent, qui maintiennent l'île suspendue dans les cieux.",
+			source = "",
+		},
+		["fairweather stables"] = {
+			name = "Écuries Beautemps",
+			short = "Genn Beautemps élève des trotteurs des trombes aux écuries Beautemps et y forme leurs cavaliers.",
+			full = "Genn Beautemps élève des trotteurs des trombes aux écuries Beautemps et y forme leurs cavaliers. Ces grands oiseaux au caractère ombrageux désarçonnent sans peine un novice maladroit ; aussi ne dispense-t-il son enseignement qu'à ceux qui font preuve d'un peu d'expérience et disposent de l'or nécessaire. Dans les enclos, les trotteurs des trombes, terre d'ombre, orageux ou empyréens, lissent leur plumage, gazouillent et observent les visiteurs, l'un d'eux sautillant presque d'impatience.",
+			source = "",
+		},
+		["falaath village"] = {
+			name = "Falaath",
+			short = "La secte des Al'Aketh occupe le village de Falaath.",
+			full = "La secte des Al'Aketh occupe le village de Falaath. Un tailleur nommé Zendraas y vivait autrefois ; lorsque les sectateurs s'emparèrent de sa demeure, il revêtit leurs robes et professa leur foi, allant jusqu'à confectionner une grande part de leurs tenues. Certains au sein de la secte ne l'ont rejointe que pour rester en vie, sans partager aucune de ses croyances.",
+			source = "",
+		},
+		["gustberry lowlands"] = {
+			name = "Plaines Aérelles",
+			short = "Une rivière serpente à travers les plaines Aérelles. Des grenouilles peuplent ses berges, des papillons virevoltent au-dessus des prés, et des matriarches coureuses des nuages y parcourent la contrée avec leurs petits.",
+			full = "Une rivière serpente à travers les plaines Aérelles. Des grenouilles peuplent ses berges, des papillons virevoltent au-dessus des prés, et des matriarches coureuses des nuages y parcourent la contrée avec leurs petits. Les sectateurs des Al'Aketh s'y sont également installés, menés par la commandante Belguilos, qu'ils surnomment la Briseuse, et qui servait jadis parmi les garde-paix.",
+			source = "",
+		},
+		["nightclaw cavern"] = {
+			name = "Caverne de la Noctegriffe",
+			short = "La Noctegriffe, un cercle de druides shen'dorei, maintient son repaire dans une caverne au nord-est de la forêt de Trombenoire.",
+			full = "La Noctegriffe, un cercle de druides shen'dorei, maintient son repaire dans une caverne au nord-est de la forêt de Trombenoire. Les druides shen'dorei se font rares de nos jours, et la Noctegriffe se tient à l'écart de toutes les autres factions de l'île.",
+			source = "",
+		},
+		["overlook standing stones"] = {
+			name = "Pierres dressées surplombantes",
+			short = "Des fées du vent, de minuscules élémentaires d'air, voltigent parmi les pierres dressées surplombantes. Elles poussent un petit cri et s'évanouissent dès qu'on les effraie.",
+			full = "Des fées du vent, de minuscules élémentaires d'air, voltigent parmi les pierres dressées surplombantes. Elles poussent un petit cri et s'évanouissent dès qu'on les effraie. Des gardiens et des élémentalistes des Sculpte-vents veillent sur ces mégalithes.",
+			source = "",
+		},
+		["rise of spirits"] = {
+			name = "Cime des Esprits",
+			short = "La cime des Esprits est un haut lieu sacré de l'île de Zéphras, perché au terme d'un col.",
+			full = "La cime des Esprits est un haut lieu sacré de l'île de Zéphras, perché au terme d'un col. Les chamans éolides y boivent un sapta, un élixir imprégné de magie qui lie un esprit à un élément et permet aux âmes les plus résolues de percevoir les éléments comme nul autre. Seule une poignée de chamans en détiennent la recette, et le sapta ne se boit qu'en terre sacrée, jamais ailleurs.",
+			source = "",
+		},
+		["rohashi spires"] = {
+			name = "Flèches Rohashi",
+			short = "Les flèches Rohashi s'élancent dans les cieux au-dessus du sanctuaire d'Akir. Des prêtres célestes et des gardes d'honneur de la secte des Al'Aketh en tiennent les hauteurs.",
+			full = "Les flèches Rohashi s'élancent dans les cieux au-dessus du sanctuaire d'Akir. Des prêtres célestes et des gardes d'honneur de la secte des Al'Aketh en tiennent les hauteurs.",
+			source = "",
+		},
+		["ruins of banaethal"] = {
+			name = "Ruines de Ban’aethal",
+			short = "Les fèvres-mages de Ban'aethal comptaient parmi les plus grands artisans des îles Éolides.",
+			full = "Les fèvres-mages de Ban'aethal comptaient parmi les plus grands artisans des îles Éolides. Lorsque la magie qui soutenait la cité faillit, ses habitants s'enfuirent dans la nuit tandis qu'elle sombrait dans le vide céleste. Des Vents creux, élémentaires d'air spectraux, dérivent désormais parmi ses ruines.",
+			source = "",
+		},
+		["sanctum of storms"] = {
+			name = "Sanctum des Tempêtes",
+			short = "Des prêtres célestes et des gardes d'honneur de la secte des Al'Aketh occupent le sanctum des Tempêtes.",
+			full = "Des prêtres célestes et des gardes d'honneur de la secte des Al'Aketh occupent le sanctum des Tempêtes.",
+			source = "",
+		},
+		["shadowgale forest"] = {
+			name = "Forêt de Trombenoire",
+			short = "Les druides de la Noctegriffe, un cercle discret, vivent dans la forêt de Trombenoire et se tiennent à l'écart de toutes les autres factions de l'île.",
+			full = "Les druides de la Noctegriffe, un cercle discret, vivent dans la forêt de Trombenoire et se tiennent à l'écart de toutes les autres factions de l'île. Depuis la disparition des esprits du vent, des fées du vent spectrales appelées Vents creux apparaissent entre les arbres. Certaines nuits, on entend s'élever près d'elles un chant empreint de mélancolie.",
+			source = "",
+		},
+		["shendar highlands"] = {
+			name = "Hautes-terres de Shen’dar",
+			short = "Les Sculpte-vents, des chamans qui communient avec les esprits élémentaires, protègent les pierres dressées des hautes-terres de Shen'dar, un sanctuaire de magie élémentaire.",
+			full = "Les Sculpte-vents, des chamans qui communient avec les esprits élémentaires, protègent les pierres dressées des hautes-terres de Shen'dar, un sanctuaire de magie élémentaire. Des bandits écument également ces hauteurs.",
+			source = "",
+		},
+		["shendar village"] = {
+			name = "Shen’dar",
+			short = "L'auberge de Calmebrise s'élève au cœur du village de Shen'dar.",
+			full = "L'auberge de Calmebrise s'élève au cœur du village de Shen'dar. Un ancien des Sculpte-vents et un ancien de l'Ordre suprême y résident tous deux, la connétable Aonda y veille avec quelques garde-paix, et un missionnaire de la secte des Al'Aketh déambule parmi les villageois.",
+			source = "",
+		},
+		["shriekling den"] = {
+			name = "Tanière des criailleuses",
+			short = "Des criailleuses nichent dans cette caverne, à peu de distance de Valanaar, entourées de leurs oisillons et de leur matriarche.",
+			full = "Des criailleuses nichent dans cette caverne, à peu de distance de Valanaar, entourées de leurs oisillons et de leur matriarche.",
+			source = "",
+		},
+		["shrine of akir"] = {
+			name = "Sanctuaire d’Akir",
+			short = "Le sanctuaire d'Akir est aux mains de la secte des Al'Aketh.",
+			full = "Le sanctuaire d'Akir est aux mains de la secte des Al'Aketh. Gardiens, maîtres-lames, gardes d'honneur, mande-esprits et prêtres célestes y montent la garde, parmi lesquels Zaal Pare-tempête et Tel'daeor le Parle-tempête ; frère Zendraas y officie également.",
+			source = "",
+		},
+		["skywall"] = {
+			name = "Mur-Céleste",
+			short = "Mur-Céleste est le plan élémentaire de l'air, un royaume gouverné par d'antiques esprits du vent, au sein duquel flotte l'île de Zéphras.",
+			full = "Mur-Céleste est le plan élémentaire de l'air, un royaume gouverné par d'antiques esprits du vent, au sein duquel flotte l'île de Zéphras. Deux autres îles éolides, Anvilas et Siroccas, dérivent quelque part dans ses cieux, mais tout contact avec elles fut rompu lorsque les esprits du vent disparurent.\n\nLa secte des Al'Aketh proclame que le véritable souverain de Mur-Céleste est Al'Akir le seigneur des Vents, et lui voue un culte. Les perceciels des Éolides ne peuvent naviguer à travers le plan vers Azeroth qu'en suivant les courants de son énergie élémentaire.",
+			source = "",
+		},
+		["thendal cave"] = {
+			name = "Grotte de Thendal",
+			short = "Des charognards urseras ont établi leur tanière dans la grotte de Thendal, à l'ouest du village, sous l'autorité d'une matriarche que les forestiers du bosquet de Thendal nomment Urs'anah.",
+			full = "Des charognards urseras ont établi leur tanière dans la grotte de Thendal, à l'ouest du village, sous l'autorité d'une matriarche que les forestiers du bosquet de Thendal nomment Urs'anah.",
+			source = "",
+		},
+		["thendal grove"] = {
+			name = "Bosquet de Thendal",
+			short = "Les forestiers veillent sur le bosquet de Thendal, qui fait face à l'un des anciens pylônes de l'île. La magie qui anime ce dernier est devenue instable et erratique.",
+			full = "Les forestiers veillent sur le bosquet de Thendal, qui fait face à l'un des anciens pylônes de l'île. La magie qui anime ce dernier est devenue instable et erratique.",
+			source = "",
+		},
+		["thendal standing stones"] = {
+			name = "Pierres dressées de Thendal",
+			short = "Une ligne tellurique a percé le sol aux pierres dressées de Thendal, comme plusieurs autres récemment à travers Zéphras, faisant affleurer l'énergie arcanique à la surface.",
+			full = "Une ligne tellurique a percé le sol aux pierres dressées de Thendal, comme plusieurs autres récemment à travers Zéphras, faisant affleurer l'énergie arcanique à la surface. De simples fées du vent dérivent ici, réagissant aux humeurs et aux intentions de quiconque s'en approche, et les Al'Aketh s'emploient à les agiter. Des élémentaires de vents tourbillonnants et des convertis de la secte rôdent parmi les pierres.",
+			source = "",
+		},
+		["thendal village"] = {
+			name = "Thendal",
+			short = "Les forestiers du bosquet de Thendal patrouillent dans les bois qui entourent le village de Thendal, leur foyer, que dirige Rorian le Cherchejour.",
+			full = "Les forestiers du bosquet de Thendal patrouillent dans les bois qui entourent le village de Thendal, leur foyer, que dirige Rorian le Cherchejour. Les Sculpte-vents et l'Ordre suprême, qui se défient partout ailleurs sur l'île, cohabitent ici dans une relative harmonie. Les villageois connaissent l'existence des Al'Aketh depuis quelque temps déjà et se sont contentés d'observer la secte de loin.",
+			source = "",
+		},
+		["valanaar"] = {
+			name = "Valanaar",
+			short = "Talaanis Chantelombre, haut ancien de l'île de Zéphras, réside à Valanaar.",
+			full = "Talaanis Chantelombre, haut ancien de l'île de Zéphras, réside à Valanaar. L'Ordre suprême et les Sculpte-vents possèdent chacun leur loge dans la cité, tandis que les garde-paix, la milice de l'île, veillent sur ses rues sous les ordres de leur capitaine, Valennia Poing-Tempête. La ville possède sa propre auberge de Calmebrise.",
+			source = "",
+		},
+		["valanaar skydocks"] = {
+			name = "Quais aériens de Valanaar",
+			short = "Les perceciels, les aéronefs des Éolides, accostent à ces quais. Ils reliaient jadis les différentes îles entre elles, avant que les traversées ne deviennent trop périlleuses.",
+			full = "Les perceciels, les aéronefs des Éolides, accostent à ces quais. Ils reliaient jadis les différentes îles entre elles, avant que les traversées ne deviennent trop périlleuses.",
+			source = "",
+		},
+		["west pylon watchtower"] = {
+			name = "Tour de guet du pylône ouest",
+			short = "Des guerriers des Al'Aketh tiennent la tour de guet du pylône ouest, et un prêtre céleste de la secte veille à son sommet.",
+			full = "Des guerriers des Al'Aketh tiennent la tour de guet du pylône ouest, et un prêtre céleste de la secte veille à son sommet.",
+			source = "",
+		},
+		["windfield orchard"] = {
+			name = "Verger Champ-des-Vents",
+			short = "La famille Champ-des-Vents entretient ici un verger où elle cultive des pommes d'orage.",
+			full = "La famille Champ-des-Vents entretient ici un verger où elle cultive des pommes d'orage. Un immense assemblage datant de l'époque des esprits du vent arpente les champs depuis des décennies, laissant échapper un léger bourdonnement sous ses plaques d'armure. La famille n'y prête guère attention.",
+			source = "",
+		},
+		["windsong lake"] = {
+			name = "Lac Chantevent",
+			short = "Certains des assemblages offerts aux Éolides par les esprits du vent sombrèrent dans les eaux du lac Chantevent lorsque les pylônes faillirent.",
+			full = "Certains des assemblages offerts aux Éolides par les esprits du vent sombrèrent dans les eaux du lac Chantevent lorsque les pylônes faillirent. Un battosaure connu sous le nom de l'Égaré hante ses profondeurs.",
+			source = "",
+		},
+		["windsong standing stones"] = {
+			name = "Pierres dressées de Chantevent",
+			short = "De petits élémentaires d'air appelés fées du vent vivent parmi les pierres dressées de Chantevent.",
+			full = "De petits élémentaires d'air appelés fées du vent vivent parmi les pierres dressées de Chantevent.",
+			source = "",
+		},
+	},
+	-- Rives Claires: 17 subzones
+	[2548] = {
+		["ashwoods fall"] = {
+			name = "Ashwood's Fall",
+			short = "Des chariots brisés jonchent les abords d'une tour de guet en ruine, dont les murailles éventrées disparaissent sous les gravats et les barricades de bois.",
+			full = "Des chariots brisés jonchent les abords d'une tour de guet en ruine, dont les murailles éventrées disparaissent sous les gravats et les barricades de bois. Rosalind Ashwood, éclaireuse de la Confrérie, chevaucha jadis jusqu'à Venteuse pour avertir les familles d'une attaque imminente de la Horde et mena leur convoi vers Fort-Lointain. La Horde rattrapa la colonne près d'une tour de guet, et nul n'en réchappa. Les débris de chariots et le nom du lieu laissent peu de doute : c'est bien ici que s'est joué le drame.",
+			source = "",
+		},
+		["bolderok"] = {
+			name = "Bolder’ok",
+			short = "Des ogres tiennent Bolder'ok, un campement établi au nord-ouest de Venteuse. Jadis rangés sous la bannière du Marteau du crépuscule, ils ont rompu avec la secte pour s'allier à la Horde.",
+			full = "Des ogres tiennent Bolder'ok, un campement établi au nord-ouest de Venteuse. Jadis rangés sous la bannière du Marteau du crépuscule, ils ont rompu avec la secte pour s'allier à la Horde.",
+			source = "",
+		},
+		["bristle hills"] = {
+			name = "Collines Hirsutes",
+			short = "Des gnolls occupent les collines Hirsutes, où leurs campements et leurs tanières se nichent entre les crêtes.",
+			full = "Des gnolls occupent les collines Hirsutes, où leurs campements et leurs tanières se nichent entre les crêtes. Ils dérobent du minerai aux mineurs qui travaillent plus au sud et volent à la nuit tombée des lames de scie à la Garde du Sud, probablement pour en forger des armes tranchantes. Chez les gnolls des Carmines, la force prime sur tout.\n\nUn gnoll âgé du nom de Snargl vit dans une tanière au cœur des collines. Les sons qu'il pousse sont particulièrement pénibles, mais sa seule présence galvanise ses congénères et inquiète les éclaireurs qui s'approchent. À la Garde du Sud, on estime que sa mort sèmerait la panique parmi les gnolls des Carmines.",
+			source = "",
+		},
+		["eastwind shore"] = {
+			name = "Rivage d’Estevent",
+			short = "Le rivage d'Estevent s'étire le long de la côte au nord du port de Poudremèche.",
+			full = "Le rivage d'Estevent s'étire le long de la côte au nord du port de Poudremèche. Les murlocs y sont un véritable fléau, et le maître du port se plaint de voir marins comme pêcheurs venir sans cesse lui en rebattre les oreilles.\n\nPlus au nord, les plages sont aux mains d'une bande de pirates, les boucaniers et mousquetaires de l'équipage des mers de l'Est. Aussi destructeurs que sanguinaires, ils pillent les cargaisons et coulent les navires. Le capitaine Courbepièce mouille le long du rivage, au grand dam d'un marchand rival qui l'accuse d'empiéter sur son territoire.",
+			source = "",
+		},
+		["elbrims farm"] = {
+			name = "Ferme d’Elbrim",
+			short = "La ferme d'Elbrim a été ravagée par les sectateurs du Marteau du crépuscule. De braves gens avaient peiné des années dans ces champs pour nourrir soldats et civils, tandis que l'armée prélevait leurs rations.",
+			full = "La ferme d'Elbrim a été ravagée par les sectateurs du Marteau du crépuscule. De braves gens avaient peiné des années dans ces champs pour nourrir soldats et civils, tandis que l'armée prélevait leurs rations. Selon les fermiers, la protection qu'on leur avait promise n'est jamais venue.\n\nLes paysans tombés lors du raid reposent dans un cimetière à l'ouest de la ferme, et les survivants entendent bien récupérer ce que les pillards leur ont dérobé.",
+			source = "",
+		},
+		["farholde keep"] = {
+			name = "Donjon de Fort-Lointain",
+			short = "Fort-Lointain se dresse sur une île côtière choisie par les chevaliers pour ses défenses naturelles.",
+			full = "Fort-Lointain se dresse sur une île côtière choisie par les chevaliers pour ses défenses naturelles. Ils la fortifièrent avec les rescapés qu'ils avaient arrachés aux griffes de la Première Guerre, alors que la Horde coupait la route du retour.\n\nDes années après la Deuxième Guerre, une armée de la Horde mit le siège devant le donjon. Des pillards arrivèrent par la mer et sabotèrent les navires en état de naviguer amarrés au port, empêchant quiconque de fuir ou d'appeler à l'aide. Les familles s'entassaient derrière les murs, les vivres s'épuisaient et le moral sombrait. À la faveur de la nuit, un agent de la Confrérie nommé Fern Feuille-pourpre s'infiltra dans le camp ennemi et élimina les chefs de la Horde. À l'aube, sire Howard Armstrong mena une charge depuis les portes. Les guerriers de la Horde attendirent des ordres qui ne vinrent jamais, avant de rompre les rangs et de fuir. Howard et plusieurs de ses compagnons tombèrent dans l'assaut. Leurs mémoriaux se dressent dans le donjon, que tient encore aujourd'hui le chevalier-commandant Demar Brant.",
+			source = "",
+		},
+		["kroldok stronghold"] = {
+			name = "Bastion Krol’dok",
+			short = "Le bastion Krol'dok est une forteresse ogre. C'est entre ses murs que se replia l'armée de la Horde lorsque le siège de Fort-Lointain fut brisé.",
+			full = "Le bastion Krol'dok est une forteresse ogre. C'est entre ses murs que se replia l'armée de la Horde lorsque le siège de Fort-Lointain fut brisé.",
+			source = "",
+		},
+		["meadowsbrook"] = {
+			name = "Ruissepré",
+			short = "Des chevaliers qui venaient de libérer les captifs de Clairsoleil trouvèrent la route du retour coupée par la Horde et s'établirent ici avec les survivants.",
+			full = "Des chevaliers qui venaient de libérer les captifs de Clairsoleil trouvèrent la route du retour coupée par la Horde et s'établirent ici avec les survivants. Quelque temps plus tard, un détachement de la Confrérie en retraite tomba sur le village, et son soutien offrit à la Confrérie son premier point d'ancrage dans les rives Claires.",
+			source = "",
+		},
+		["powderfuse port"] = {
+			name = "Port de Poudremèche",
+			short = "Melbin Poudremèche, un ingénieur gobelin, prétend avoir bâti de ses mains tout ce qui compose ce port de la côte est et en être l'unique propriétaire. À l'en croire, le site n'était qu'un terrain vague à son arrivée.",
+			full = "Melbin Poudremèche, un ingénieur gobelin, prétend avoir bâti de ses mains tout ce qui compose ce port de la côte est et en être l'unique propriétaire. À l'en croire, le site n'était qu'un terrain vague à son arrivée. Jazzle Coup-bas y aménage une arène qui n'a pas encore ouvert ses portes, et peste de voir la Horde et l'Alliance s'étriper gratuitement dans les champs plutôt que de payer pour s'affronter dans la sienne.",
+			source = "",
+		},
+		["rogmar"] = {
+			name = "Rog’mar",
+			short = "La Horde entretient à Rog'mar l'un de ses principaux établissements dans les rives Claires.",
+			full = "La Horde entretient à Rog'mar l'un de ses principaux établissements dans les rives Claires.",
+			source = "",
+		},
+		["southern watch"] = {
+			name = "Garde du Sud",
+			short = "La Garde du Sud est un avant-poste humain des rives Claires où veille le capitaine Cedric Dalton.",
+			full = "La Garde du Sud est un avant-poste humain des rives Claires où veille le capitaine Cedric Dalton. Les gnolls sont une épine dans le pied de la garnison depuis l'arrivée des soldats : moins redoutables que le Marteau du crépuscule, ils n'en sont pas moins agressifs, tenaces et nombreux. Les collines au-delà du poste en grouillent, rendant la route vers le nord périlleuse et exposant ceux qui vivent hors des remparts du donjon de Fort-Lointain.\n\nDe temps à autre, quelques gnolls se faufilent dans le camp à la nuit tombée pour y chaparder. Un éclaireur dépêché dans les collines en est revenu couvert d'ecchymoses et de morsures, et le poste transmet ses rapports sur l'agitation gnoll au chevalier-commandant de Fort-Lointain.",
+			source = "",
+		},
+		["sunnyglade"] = {
+			name = "Clairsoleil",
+			short = "Clairsoleil était jadis une bourgade riche et prospère du royaume d'Hurlevent.",
+			full = "Clairsoleil était jadis une bourgade riche et prospère du royaume d'Hurlevent. Au cours de la Première Guerre, l'Ancienne Horde la détruisit presque entièrement et réduisit les survivants en esclavage, n'épargnant qu'une tour de mage afin que les orcs puissent percer les secrets de la magie humaine. Plus tard, la Confrérie du Cheval tint ces ruines. Lorsque la Horde revint à la charge, Roderick l'Inflexible, capitaine de la Confrérie, défendit un pont le temps qu'un éclaireur porte l'alerte à Fort-Lointain ; il y perdit un bras mais survécut. Le Marteau du crépuscule occupe désormais les ruines, et la tour de mage se dresse toujours.",
+			source = "",
+		},
+		["terrals watch"] = {
+			name = "Guet de Terral",
+			short = "Une bannière ornée d'un emblème de cheval flotte au-dessus de l'entrée barrée du guet de Terral, une tour de guet en pierre dont les murs supérieurs se sont en partie effondrés.",
+			full = "Une bannière ornée d'un emblème de cheval flotte au-dessus de l'entrée barrée du guet de Terral, une tour de guet en pierre dont les murs supérieurs se sont en partie effondrés. Un large escalier de pierre mène jusqu'à sa porte, flanquée de deux lampes allumées.",
+			source = "",
+		},
+		["turners logging camp"] = {
+			name = "Camp de bûcherons de Turner",
+			short = "Des bûcherons travaillent le long du fleuve au camp de bûcherons de Turner, sous les ordres du contremaître Halligan Turner, au nord-ouest du donjon de Fort-Lointain.",
+			full = "Des bûcherons travaillent le long du fleuve au camp de bûcherons de Turner, sous les ordres du contremaître Halligan Turner, au nord-ouest du donjon de Fort-Lointain. La forteresse a besoin de leur bois pour s'agrandir, mais les routes sont devenues si dangereuses que les livraisons se font au compte-gouttes. Un fermier au sud compte leur envoyer des fruits et des légumes afin de varier quelque peu l'ordinaire des hommes.\n\nAu nord, la Horde de Rog'mar convoite les haches et les scies des bûcherons, fondant les lames humaines pour forger ses propres armes. Les chasseurs de têtes de la Horde envoient quant à eux des recrues dérober le bois du camp pour en tailler des lances.",
+			source = "",
+		},
+		["twilights shroud"] = {
+			name = "Suaire du Crépuscule",
+			short = "Le suaire du Crépuscule compte parmi les bases que tient le Marteau du crépuscule dans les rives Claires, aux côtés du bastion Krol'dok.",
+			full = "Le suaire du Crépuscule compte parmi les bases que tient le Marteau du crépuscule dans les rives Claires, aux côtés du bastion Krol'dok. Au nord s'étendent les Terres ingrates.",
+			source = "",
+		},
+		["wheelers grange"] = {
+			name = "Grange des Charron",
+			short = "Benjy Charron se tient devant le corps de ferme de cette métairie proche du donjon de Fort-Lointain, tandis que des moissonneurs hostiles envahissent ses champs.",
+			full = "Benjy Charron se tient devant le corps de ferme de cette métairie proche du donjon de Fort-Lointain, tandis que des moissonneurs hostiles envahissent ses champs.",
+			source = "",
+		},
+		["windstead"] = {
+			name = "Venteuse",
+			short = "Des familles ayant échappé à la destruction de Clairsoleil découvrirent un lac caché dans les montagnes et fondèrent Venteuse sur ses rives, craignant que la Horde ne finisse par les retrouver.",
+			full = "Des familles ayant échappé à la destruction de Clairsoleil découvrirent un lac caché dans les montagnes et fondèrent Venteuse sur ses rives, craignant que la Horde ne finisse par les retrouver. Après des années d'isolement, les villageois balayèrent l'avertissement de Fort-Lointain, qui les prévenait de son incapacité à les défendre en cas de grande bataille. Lorsque le danger se rapprocha, certains fuirent par la côte et d'autres par la route. Le village est aujourd'hui désert, et les pirates des mers de l'Est occupent ses ruines.",
+			source = "",
+		},
+	},
+	-- Shen’dralas: 5 subzones
+	[2652] = {
+		["bristleback retreat"] = {
+			name = "Retraite des Dos-hirsute",
+			short = "Des gnolls à la peau bleue de la tribu Crins-pâles ont établi leur campement à la retraite des Dos-hirsute ; braconniers, écorcheurs et tanneurs s'y affairent.",
+			full = "Des gnolls à la peau bleue de la tribu Crins-pâles ont établi leur campement à la retraite des Dos-hirsute ; braconniers, écorcheurs et tanneurs s'y affairent.",
+			source = "",
+		},
+		["evenshades overlook"] = {
+			name = "Surplomb d’Ombrégale",
+			short = "L'archimage Mordent Ombrégale se tient ici, hors des ruines qui s'étendent au nord de la cité. Bien-né parmi les Shen'dralar, il continue d'appeler la ville par son vrai nom, Eldre'Thalas.",
+			full = "L'archimage Mordent Ombrégale se tient ici, hors des ruines qui s'étendent au nord de la cité. Bien-né parmi les Shen'dralar, il continue d'appeler la ville par son vrai nom, Eldre'Thalas. Il déplore l'état pitoyable du temple et de ses jardins après des millénaires d'abandon, affirmant que Shen'dralas n'est plus que l'ombre hantée de sa gloire passée. La cité a survécu à la Grande Fracture, mais tant des siens y ont péri qu'il ne peut l'oublier ; son regard porte au loin vers une fosse commune où reposent ses proches. Hormis ceux de son ordre demeurés cloîtrés auprès du prince Tortheldrin au plus profond de la ville, il n'a rencontré aucun autre survivant, et ne s'attarde guère dans la bibliothèque qui fut jadis son foyer.",
+			source = "",
+		},
+		["forlorn gardens"] = {
+			name = "Jardins Lugubres",
+			short = "Les jardins Lugubres s'étendent près de Shen'dralas, non loin d'un temple. Mithera en était la gardienne et savait qu'un jour viendrait où nul ne pourrait plus en prendre soin.",
+			full = "Les jardins Lugubres s'étendent près de Shen'dralas, non loin d'un temple. Mithera en était la gardienne et savait qu'un jour viendrait où nul ne pourrait plus en prendre soin. Elle enchanta un collier offert par sa fille afin qu'une nouvelle génération de pousses s'éveille en tréants chargés de veiller sur les jardins à sa place, puis le déposa sur un piédestal enchanté dans un petit sanctuaire.\n\nUn tréant se distinguait entre tous. Doté de vie et d'une volonté propre, il consacrait ses journées à soigner chaque fleur et chaque bourgeon, et s'enracinait le soir venu pour offrir un nid aux plus petites créatures. Mithera ignore ce qu'il est advenu des jardins, mais garde espoir pour un ami cher, Bois-destin.",
+			source = "",
+		},
+		["magram front"] = {
+			name = "Front des Magram",
+			short = "Le clan Magram a établi le front des Magram comme tête de pont de l'autre côté de la vallée des Ossements, afin de préparer son avancée dans la forêt voisine.",
+			full = "Le clan Magram a établi le front des Magram comme tête de pont de l'autre côté de la vallée des Ossements, afin de préparer son avancée dans la forêt voisine. Sur place, les Magram répondent aux ordres d'Hagiak. Les hurans Dos-hirsute sont arrivés à peu près au même moment que les centaures et se sont emparés d'un artéfact dans le temple voisin, ce qui tient depuis les Magram en respect.\n\nUn second village centaure s'étend au sud-ouest, celui des Gelkis, dont les Magram entendent traiter les parias en ennemis. Ils convoitent ce campement de renégats pour en faire leur prochain bastion et y lever une armée capable de soumettre les autres clans.",
+			source = "",
+		},
+		["outcast hideaway"] = {
+			name = "Planque des renégats",
+			short = "La planque des renégats est un campement de centaures Gelkis exilés.",
+			full = "La planque des renégats est un campement de centaures Gelkis exilés. Ils se sont tournés vers la nécromancie dans une manœuvre tortueuse visant à rallier le clan Magram, alors même que les Magram comptent s'emparer du camp pour leur propre compte.\n\nTous les Gelkis présents ici n'ont pas fait ce choix. Rokren fut attiré dans ce refuge par les siens sous la promesse d'y trouver la sécurité. La guerre en Désolace échappait à tout contrôle, mais jamais Rokren n'aurait imaginé voir des Gelkis céder à la nécromancie. Pour s'être élevé contre ces pratiques, il fut menacé de mort s'il osait quitter sa tente.",
+			source = "",
 		},
 	},
 }

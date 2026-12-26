@@ -13,6 +13,8 @@ import type { Capability, TeamKind } from "@/lib/permissions";
 
 import type { Settings } from "./found";
 
+import { DEFAULT_GAME, GAME_LABELS, type Game } from "@/lib/game";
+
 import { addressable } from "./place";
 import { isSlug } from "./slug";
 import { forgetTeams, plainTeamOf, TEAM_ORDER, type TeamId } from "./store";
@@ -27,6 +29,8 @@ export type TeamSummary = {
   official: boolean;
   /** `va` for voice actors, who record their own lines; `ai` for a team that voices with generated audio. */
   kind: TeamKind;
+  /** The game whose lines it voices, fixed once it has work. */
+  game: Game;
   /** The languages it voices, beside any other team of each. */
   langs: Lang[];
   /** English's first team, with its plain packs: every other team starts from it, so it is never deleted. */
@@ -68,11 +72,11 @@ export async function listTeams(only?: TeamId): Promise<TeamSummary[]> {
   const [teams, langs, members, base] = await Promise.all([
     // Across teams: a team's runs are its own (row-level security).
     queryIn<{
-      id: TeamId; slug: string; name: string; ownStorage: boolean; official: boolean; kind: TeamKind;
+      id: TeamId; slug: string; name: string; ownStorage: boolean; official: boolean; kind: TeamKind; game: Game;
       deletingAt: Date | null; deleteError: string | null; delisted: number; delists: number;
     }>(
       ALL_TEAMS,
-      `select t."id", t."slug", t."name", t."ownStorage", t."official", t."kind", t."deletingAt", t."deleteError",
+      `select t."id", t."slug", t."name", t."ownStorage", t."official", t."kind", t."game", t."deletingAt", t."deleteError",
               d."delisted", d."delists"
          from "team" t
          left join lateral (
@@ -120,7 +124,7 @@ export async function resolveAdmin(adminEmail: string | null): Promise<string | 
  * a language, and only their id is returned.
  */
 export async function createTeam(
-  input: { slug: string; name: string; adminEmail: string | null; kind?: TeamKind },
+  input: { slug: string; name: string; adminEmail: string | null; kind?: TeamKind; game?: Game },
   actorId: string,
 ): Promise<{ id: TeamId; adminId: string | null }> {
   // It has no language yet, so it may join one as its second team.
@@ -130,8 +134,8 @@ export async function createTeam(
     try {
       // Inserted with its kind: a team's kind is frozen once it exists.
       const { rows } = await client.query<{ id: TeamId }>(
-        `insert into "team" ("slug", "name", "kind") values ($1, $2, $3) returning "id"`,
-        [input.slug, input.name, input.kind ?? "ai"],
+        `insert into "team" ("slug", "name", "kind", "game") values ($1, $2, $3, $4) returning "id"`,
+        [input.slug, input.name, input.kind ?? "ai", input.game ?? DEFAULT_GAME],
       );
       // Its audio goes to its own bucket, never our archive, unless a site admin lifts that. A site
       // owner made it, so it is official.
@@ -148,7 +152,7 @@ export async function createTeam(
 
 /** A refusal part way keeps the team and the languages it already joined, so its message says which. */
 export async function createTeamWithLangs(
-  input: { slug: string; name: string; adminEmail: string | null; langs: readonly Lang[]; kind?: TeamKind },
+  input: { slug: string; name: string; adminEmail: string | null; langs: readonly Lang[]; kind?: TeamKind; game?: Game },
   actorId: string,
 ): Promise<{ team: TeamSummary; joined: Lang[] }> {
   const { id, adminId } = await createTeam(input, actorId);
@@ -200,6 +204,25 @@ export async function setOwnStorage(team: TeamId, ownStorage: boolean, actorId: 
 /** Whether the team's releases skip review and its packs go unlabelled. */
 export async function setOfficial(team: TeamId, official: boolean, actorId: string): Promise<void> {
   await setFlag(team, "official", official, actorId);
+}
+
+/** Moves a team to another game, which the database refuses once it has work or plain packs. */
+export async function setGame(team: TeamId, game: Game, actorId: string): Promise<void> {
+  const slug = await withTeam(ALL_TEAMS, async (client) => {
+    try {
+      const { rows } = await client.query<{ slug: string }>(
+        `update "team" set "game" = $2 where "id" = $1 returning "slug"`,
+        [team, game],
+      );
+      if (rows.length === 0) throw new TeamError("No such team.", 404);
+      return rows[0].slug;
+    } catch (error) {
+      if ((error as { code?: string }).code !== "P0001") throw error;
+      throw new TeamError("A team with takes, recordings, text overrides or plain packs keeps its game.", 409);
+    }
+  });
+  forgetTeams();
+  await recordActivity({ kind: "team.game", lang: null, actorId, subject: slug, detail: { game } });
 }
 
 export async function renameTeam(team: TeamId, name: string, actorId: string): Promise<void> {
@@ -265,12 +288,16 @@ export async function joinLanguage(
   actorId: string,
   settings: Settings = "fresh",
   source?: TeamId,
-): Promise<{ first: boolean; from: string | null; switchedOn: boolean }> {
-  const { rows: kinds } = await client.query<{ kind: TeamKind }>(`select "kind" from "team" where "id" = $1`, [team]);
+): Promise<{ first: boolean; firstOfGame: boolean; from: string | null; switchedOn: boolean }> {
+  const { rows: kinds } = await client.query<{ kind: TeamKind; game: Game }>(
+    `select "kind", "game" from "team" where "id" = $1`,
+    [team],
+  );
+  const game = kinds[0]?.game ?? DEFAULT_GAME;
   // Voice actors record their own lines, so there are no voices, roster or settings to start from.
   const voiced = kinds[0]?.kind !== "va";
-  const { rows: teams } = await client.query<{ teamId: TeamId; slug: string; kind: TeamKind }>(
-    `select tl."teamId", t."slug", t."kind" from "team_language" tl join "team" t on t."id" = tl."teamId"
+  const { rows: teams } = await client.query<{ teamId: TeamId; slug: string; kind: TeamKind; game: Game }>(
+    `select tl."teamId", t."slug", t."kind", t."game" from "team_language" tl join "team" t on t."id" = tl."teamId"
       where tl."lang" = $1
       order by ${TEAM_ORDER}`,
     [lang],
@@ -279,6 +306,10 @@ export async function joinLanguage(
   // Joining first switches the language on, and players would get packs holding only the lines
   // somebody recorded.
   if (!voiced && teams.length === 0) throw new TeamError("A voice actor team joins a language that already has a team.");
+  // The language's own pages are Classic's, so without a Classic team they would have none to show.
+  if (game !== DEFAULT_GAME && !teams.some((row) => row.game === DEFAULT_GAME)) {
+    throw new TeamError(`A ${GAME_LABELS[game]} team joins a language that already has a Classic team.`);
+  }
   // A voice actor team has no voices or settings to start from; without an AI team the roster is English's.
   const copyable = teams.filter((row) => row.kind !== "va");
   const from = settings === "copy" && voiced ? ((source ? copyable.find((row) => row.teamId === source) : copyable[0]) ?? null) : null;
@@ -296,6 +327,6 @@ export async function joinLanguage(
   }
   const first = teams.length === 0;
   const switchedOn = first && !(await setEnabledOn(client, lang, true, actorId));
-  return { first, from: from?.slug ?? null, switchedOn };
+  return { first, firstOfGame: !teams.some((row) => row.game === game), from: from?.slug ?? null, switchedOn };
 }
 

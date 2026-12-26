@@ -88,7 +88,7 @@ Defaults = {
             -- One switch for every feature addon's Contribute button, since they all hand
             -- the player the same box and a player who does not want one wants none.
             HideButtons = false,
-            -- The chat line inviting English-voice players to rate upcoming voices (Feedback.lua).
+            -- The chat line inviting English-voice players to rate new voices (Feedback.lua).
             HideFeedback = false,
             -- The chat line naming a voice pack that a guild, party or raid member has newer.
             HidePackUpdates = false,
@@ -395,6 +395,7 @@ function Addon:InitDB()
             Addon:ForgetVoiceOrder()
             Addon:RebindModules()
             Addon:ApplyProfile()
+            Addon:OptionsWritten()
         end
         self.db.RegisterCallback(self, "OnProfileChanged", Apply)
         self.db.RegisterCallback(self, "OnProfileCopied", Apply)
@@ -533,6 +534,74 @@ function Addon:RestoreLayout(key, frame)
     return true
 end
 
+--- Where an addon would have a window rest while the player has not placed it (SetPlayerDefaultPlace),
+--- by layout key ("Minimal", "Player", "DialogueUI"): { point, x, y } in UIParent's units.
+Addon.addonPlaces = {}
+
+--- A window's own scale: on a host, its GetScale makes up for the host's.
+local function BaseScale(frame)
+    return frame.spokenBaseScale or Addon:Profile("Frame").FrameScale
+end
+
+--- False when the player placed the window or no addon gave it a place, so the caller places it.
+function Addon:PlaceAtAddonDefault(key, frame)
+    local place = frame and self.addonPlaces[key]
+    if not place or self:IsPlayerPlaced(key) then return false end
+    local k = BaseScale(frame)
+    frame:ClearAllPoints()
+    frame:SetPoint(place.point, UIParent, place.point, place.x / k, place.y / k)
+    return true
+end
+
+--- The top left, in UIParent's units, of the window under `key` at the place an addon gave it, or nil.
+--- Worked out rather than read off the frame, which has no place while a host hides UIParent.
+--- `height`: the one the window settles at, where its own may still be changing.
+function Addon:AddonDefaultTopLeft(key, frame, height)
+    local place = frame and self.addonPlaces[key]
+    if not place then return nil end
+    local k = BaseScale(frame)
+    local w, h = (frame:GetWidth() or 0) * k, (height or frame:GetHeight() or 0) * k
+    local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+    local point = place.point
+    local left = point:find("LEFT") and place.x or point:find("RIGHT") and (W + place.x - w) or (W / 2 + place.x - w / 2)
+    local top = point:find("TOP") and (H + place.y) or point:find("BOTTOM") and (place.y + h) or (H / 2 + place.y + h / 2)
+    return left, top
+end
+
+--- Whether the player placed the window under `key` (a drag, or a width they set).
+function Addon:IsPlayerPlaced(key)
+    local saved = self:Layout()[key]
+    return type(saved) == "table" and saved.left ~= nil
+end
+
+function Addon:PlayerOptions()
+    local frame, transcript = self:Profile("Frame"), self:Profile("Transcript")
+    return {
+        style = self:DisplayStyle(),
+        scale = tonumber(frame.FrameScale) or Defaults.profile.Frame.FrameScale,
+        locked = frame.LockFrame and true or false,
+        hidePortrait = frame.HidePortrait and true or false,
+        lines = transcript.Lines == 1 and 1 or 2,
+        subtitleScale = tonumber(transcript.SubtitleScale) or Defaults.profile.Transcript.SubtitleScale,
+        subtitleShadow = tonumber(transcript.SubtitleShadow) or Defaults.profile.Transcript.SubtitleShadow,
+    }
+end
+
+-- The options as other addons last heard of them.
+local toldOptions
+
+--- Call after writing one of GetPlayerOptions' options and refreshing the windows, which other
+--- addons measure when told. Never while drawing: the captions redraw 20 times a second.
+function Addon:OptionsWritten()
+    if not self.db then return end
+    local now, changed = self:PlayerOptions(), false
+    for key, value in pairs(now) do
+        if toldOptions and toldOptions[key] ~= value then changed = true end
+    end
+    toldOptions = now
+    if changed then Callbacks:Fire("PLAYER_OPTIONS_CHANGED") end
+end
+
 --- Hosted windows still move: ApplyHost keeps their effective scale and their anchor on
 --- UIParent, so a place saved while hosted is the same place without the host.
 function Addon:IsFrameLocked()
@@ -574,7 +643,7 @@ function Addon:ApplyHost(frame)
         return
     end
     local host, cfg = self.playerHost, self:Profile("Frame")
-    local base = frame.spokenBaseScale or cfg.FrameScale
+    local base = BaseScale(frame)
     if host then
         frame:SetParent(host)
         frame:SetScale(base * UIParent:GetEffectiveScale() / host:GetEffectiveScale())
@@ -674,6 +743,7 @@ local function RegisterSlashCommand()
             Addon:SetPlayerStyle(style)
             PlayerFrame:RefreshConfig()
             Transcript:RefreshConfig()
+            Addon:OptionsWritten()
             Redraw()
         end
         return true
@@ -696,7 +766,6 @@ local function RegisterSlashCommand()
             { "/sp reset", L.OPT_RESET },
             { "/sp diagnostics", L.OPT_DIAGNOSTICS },
             { "/sp history", L.OPT_HISTORY },
-            { "/sp folder Interface\\SpokenAudio | off", L.SOUNDS_FOLDER_HELP },
             { "/sp settings", L.SETTINGS },
         }
         table.insert(lines, { "/sp collect", L.OPT_GATHER })
@@ -743,6 +812,7 @@ local function RegisterSlashCommand()
         elseif (verb == "rows" or verb == "transcript") and (rest == "1" or rest == "2") then
             Addon.db.profile.Transcript.Lines = tonumber(rest)
             Transcript:RefreshConfig()
+            Addon:OptionsWritten()
             Redraw()
         elseif command == "transcript reset" then
             Transcript:Reset()
@@ -771,14 +841,6 @@ local function RegisterSlashCommand()
             Options:ShowDiagnostics()
         elseif command == "history" then
             History:Show()
-        elseif verb == "folder" then
-            -- From the player's own words: `rest` is in small letters.
-            local folder = strtrim(input):match("^%S+%s+(.+)$")
-            if folder and not SoundUtils:SetFolder(rest ~= "off" and folder or nil) then
-                print("Spoken: " .. L.SOUNDS_FOLDER_REFUSED)
-            else
-                print("Spoken: " .. format(L.SOUNDS_FOLDER_FMT, SoundUtils:GetFolder() or "Interface\\AddOns"))
-            end
         else
             Help()
         end
@@ -790,6 +852,7 @@ end
 function Addon:Enable()
     if self.enabled then return end
     self:InitDB()
+    self:OptionsWritten()
     self.enabled = true
     PlayerFrame:Initialize()
     Transcript:Initialize()
@@ -898,24 +961,12 @@ function Addon:RetireOldFolders()
     local text = format(L.OLD_FOLDERS_FMT, SEPARATOR .. " " .. table.concat(found, "\n" .. SEPARATOR .. " "))
     print("|cff66bbffSpoken:|r " .. text)
     if StaticPopupDialogs and StaticPopup_Show and not self:IsGamepadUI() then
-        -- Left-aligned while shown, for the list: the popup frames are shared by every addon and
-        -- centred by default, so the alignment goes back as it closes.
-        local function Body(dialog)
-            return dialog.text or dialog.Text or (dialog.GetName and _G[dialog:GetName() .. "Text"])
-        end
         StaticPopupDialogs.SPOKEN_OLD_FOLDERS = {
             text = text, button1 = L.OLD_FOLDERS_RELOAD, button2 = L.OLD_FOLDERS_LATER,
             OnAccept = function() ReloadUI() end,
-            OnShow = function(dialog)
-                local body = Body(dialog)
-                if body and body.SetJustifyH then body:SetJustifyH("LEFT") end
-            end,
-            OnHide = function(dialog)
-                local body = Body(dialog)
-                if body and body.SetJustifyH then body:SetJustifyH("CENTER") end
-            end,
             timeout = 0, whileDead = 1, hideOnEscape = 1,
         }
+        SpokenLayout.LeftAlignPopup(StaticPopupDialogs.SPOKEN_OLD_FOLDERS)
         StaticPopup_Show("SPOKEN_OLD_FOLDERS")
     end
 end
@@ -1005,6 +1056,9 @@ loader:SetScript("OnEvent", function(_, ev, name)
         Texts:Load()
         Interface:Load()
         Content:Load()
+    elseif ev == "ADDON_LOADED" then
+        -- A voice pack loaded on demand brings its content with it.
+        Content:TakePacks()
     elseif ev == "PLAYER_ENTERING_WORLD" then
         Addon:StopWhereNotRead()
     elseif ev == "PLAYER_LOGIN" then

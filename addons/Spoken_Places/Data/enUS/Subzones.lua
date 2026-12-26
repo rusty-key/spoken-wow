@@ -163,7 +163,7 @@ local subzones = {
 		["tiragarde keep"] = {
 			name = "Tiragarde Keep",
 			short = "Tiragarde Keep rises white against the red rock of the Scuttle Coast, a stronghold that should never have stood in Durotar at all.",
-			full = "Tiragarde Keep rises white against the red rock of the Scuttle Coast, a stronghold that should never have stood in Durotar at all. Grand Admiral Daelin Proudmoore had it raised in haste when he brought his fleet from Kul Tiras to make war on the orcs. The attack was thrown back and the keep fell. Daelin died at Theramore, but orders he had left behind sent Lieutenant Benedict to retake the ruin. Kul Tiras marines and sailors now patrol its crumbling ramparts, well trained and full of contempt for the Horde. Young Horde warriors are sent again and again to test themselves against them, and none has driven them out. Sometimes the soldiers rob Razor Hill.",
+			full = "Tiragarde Keep rises white against the red rock of the Scuttle Coast, a stronghold that should never have stood in Durotar at all. Grand Admiral Daelin Proudmoore had it raised in haste when he brought his fleet from Kul Tiras to make war on the orcs. The attack was thrown back and the keep fell. Daelin died at Theramore, and Lieutenant Benedict has since retaken the ruin. Kul Tiras marines and sailors now patrol its crumbling ramparts, well trained and full of contempt for the Horde. Young Horde warriors are sent again and again to test themselves against them, and none has driven them out. Sometimes the soldiers rob Razor Hill.",
 			source = "https://warcraft.wiki.gg/wiki/Tiragarde_Keep",
 		},
 		["torkren farm"] = {
@@ -695,7 +695,7 @@ local subzones = {
 		["agmonds end"] = {
 			name = "Agmond's End",
 			short = "Prospector Agmond was in charge of the dwarf excavations in the Badlands, and this small dig in the south central part of the zone was the southernmost of them.",
-			full = "Prospector Agmond was in charge of the dwarf excavations in the Badlands, and this small dig in the south central part of the zone was the southernmost of them. Troggs had infested the site, and Agmond met his end here. The dig stands abandoned, and it bears his name.",
+			full = "Prospector Agmond was in charge of the dwarf excavations in the Badlands, and this small dig in the south central part of the zone was the southernmost of them. Troggs have infested the site. The dig stands abandoned, and it bears his name.",
 			source = "https://warcraft.wiki.gg/wiki/Agmond's_End",
 		},
 		["angor fortress"] = {
@@ -785,7 +785,7 @@ local subzones = {
 		["uldaman"] = {
 			name = "Uldaman",
 			short = "Legends say the titans made the troggs from stone, judged them a failure and locked them away in a vault under the earth. Then they tried again, and the dwarves were the result.",
-			full = "Legends say the titans made the troggs from stone, judged them a failure and locked them away in a vault under the earth. Then they tried again, and the dwarves were the result. That vault is Uldaman.\n\nDwarves from Ironforge dug into it before the Third War and woke the troggs. Now the Dark Iron dwarves push inside, hoping to take the Discs of Norgannon, which record how the dwarves were made, for their master Ragnaros.",
+			full = "Legends say the titans made the troggs from stone, judged them a failure and locked them away in a vault under the earth. Then they tried again, and the dwarves were the result. That vault is Uldaman.\n\nDwarves from Ironforge dug into it before the Third War and woke the troggs. Now the Dark Iron dwarves push inside for their master Ragnaros.",
 			source = "https://warcraft.wiki.gg/wiki/Uldaman",
 		},
 		["valley of fangs"] = {
@@ -800,7 +800,7 @@ local subzones = {
 		["altar of storms"] = {
 			name = "Altar of Storms",
 			short = "In the Second War the altars of storms were carved from the runestone at Caer Darrow and crowned with bronze figures.",
-			full = "In the Second War the altars of storms were carved from the runestone at Caer Darrow and crowned with bronze figures. Dark and arcane power ran through those figures and twisted the stone's elven magic, and on the altars the ogre magi were given their spells. Even the rest of the Horde kept away from the cold stone. The elves knew their sacred runestone had been defiled, and they swore to destroy every altar in the Eastern Kingdoms.\n\nOnly a few altars remain. This one stands at the western edge of the Blasted Lands, and the Shadowsworn cult holds it now with its enforcers, warlocks and dreadweavers. Lady Sevine, an orc warlock who became a demon in the service of the dreadlord Razelikh, stands among them.",
+			full = "In the Second War the altars of storms were carved from the runestone at Caer Darrow and crowned with bronze figures. Dark and arcane power ran through those figures and twisted the stone's elven magic, and on the altars the ogre magi were given their spells. Even the rest of the Horde kept away from the cold stone. The elves knew their sacred runestone had been defiled, and they swore to destroy every altar in the Eastern Kingdoms.\n\nOnly a few altars remain. This one stands at the western edge of the Blasted Lands, and the Shadowsworn cult holds it now with its enforcers, warlocks and dreadweavers.",
 			source = "",
 		},
 		["dark portal"] = {
@@ -983,7 +983,7 @@ local subzones = {
 		["scarlet monastery"] = {
 			name = "Scarlet Monastery",
 			short = "The monastery in the northeast corner of Tirisfal Glades was once a cathedral of the Church of the Holy Light. It held great libraries and served as a seminary where paladins trained.",
-			full = "The monastery in the northeast corner of Tirisfal Glades was once a cathedral of the Church of the Holy Light. It held great libraries and served as a seminary where paladins trained. Alexandros Mograine spent months here in his youth, praying and studying.\n\nAfter the Third War the Scarlet Crusade took it as their stronghold in the war on the Scourge and the Forsaken. They made it a military camp and a place to hold their prisoners. They are fanatics who hate every race but human and hold that any outsider may carry the plague. High Inquisitor Whitemane is the monastery's true master.",
+			full = "The monastery in the northeast corner of Tirisfal Glades was once a cathedral of the Church of the Holy Light. It held great libraries and served as a seminary where paladins trained. Alexandros Mograine spent months here in his youth, praying and studying.\n\nAfter the Third War the Scarlet Crusade took it as their stronghold in the war on the Scourge and the Forsaken. They made it a military camp and a place to hold their prisoners. They are fanatics who hate every race but human and hold that any outsider may carry the plague.",
 			source = "https://warcraft.wiki.gg/wiki/Scarlet_Monastery",
 		},
 		["scarlet watch post"] = {
@@ -1094,7 +1094,7 @@ local subzones = {
 		["fenris keep"] = {
 			name = "Fenris Keep",
 			short = "Fenris Keep once housed a sizable part of Lordaeron's army. When the Scourge washed over the land, the keep did not escape.",
-			full = "Fenris Keep once housed a sizable part of Lordaeron's army. When the Scourge washed over the land, the keep did not escape. Thule Ravenclaw, an ambitious young mage once of the Kirin Tor, sided with the Scourge and bent the local gnolls to his will, making them the Rot Hide. He is master of the keep, and his gnolls fall on anyone who comes near.",
+			full = "Fenris Keep once housed a sizable part of Lordaeron's army. When the Scourge washed over the land, the keep did not escape. Thule Ravenclaw is master of the keep now, and the Rot Hide gnolls fall on anyone who comes near.",
 			source = "https://warcraft.wiki.gg/wiki/Fenris_Keep",
 		},
 		["greymane wall"] = {
@@ -1287,7 +1287,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Writhing_Haunt",
 		},
 	},
-	-- Eastern Plaguelands: 28 subzones
+	-- Eastern Plaguelands: 30 subzones
 	[1423] = {
 		["blackwood lake"] = {
 			name = "Blackwood Lake",
@@ -1367,6 +1367,12 @@ local subzones = {
 			full = "Forest troll shadow hunters of the Mossflayer tribe hold Mazra'Alor, the great ziggurat at the heart of Zul'Mashar. Zul'Mashar is home to Warlord Thresh'jin and Zul'Brin Warpbranch.",
 			source = "https://warcraft.wiki.gg/wiki/Mazra'Alor",
 		},
+		["naxxramas"] = {
+			name = "Naxxramas",
+			short = "Naxxramas floats above the Plaguewood in the Eastern Plaguelands, a massive necropolis that serves as the seat of the lich Kel'Thuzad, one of the Lich King's most powerful officers.",
+			full = "Naxxramas floats above the Plaguewood in the Eastern Plaguelands, a massive necropolis that serves as the seat of the lich Kel'Thuzad, one of the Lich King's most powerful officers. The only way in is a teleport spire in the middle of the Plaguewood.\n\nHorrors of the past and new terrors yet to be unleashed are gathering inside as the Lich King's servants prepare their assault. Soon the Scourge will march again.",
+			source = "",
+		},
 		["northdale"] = {
 			name = "Northdale",
 			short = "Banshees and unseen, eyeless watchers haunt the wrecked houses of Northdale, a destroyed town north of Light's Hope Chapel and southeast of the entrance to Quel'Thalas.",
@@ -1414,6 +1420,12 @@ local subzones = {
 			short = "The high seat of the Scarlet Crusade's religious power is the Scarlet Basilica, a great cathedral in Tyr's Hand, where Crusader Lord Valdelmar is found.",
 			full = "The high seat of the Scarlet Crusade's religious power is the Scarlet Basilica, a great cathedral in Tyr's Hand, where Crusader Lord Valdelmar is found. It stands close to Tyr's Hand Abbey and has ties to the Scarlet Monastery far off in Tirisfal Glades. The building is much like the Cathedral of Light in Stormwind.",
 			source = "https://warcraft.wiki.gg/wiki/Scarlet_Basilica",
+		},
+		["scarlet enclave"] = {
+			name = "Scarlet Enclave",
+			short = "In the southeast corner of the Eastern Plaguelands, one stretch of land stayed clean while the rest of the region rotted. This is the Scarlet Enclave, and its capital is Tyr's Hand, a fortified city of churches.",
+			full = "In the southeast corner of the Eastern Plaguelands, one stretch of land stayed clean while the rest of the region rotted. This is the Scarlet Enclave, and its capital is Tyr's Hand, a fortified city of churches. The city is among the oldest and most revered holy sites of the Church of the Light. After the Scourging of Lordaeron it became one of the last strongholds of the living, and the undead came against its walls almost daily.\n\nNew Avalon lies within the Enclave. A force of Dathrohan loyalists left Stratholme and took the Enclave by force from their more measured brethren.",
+			source = "",
 		},
 		["stratholme"] = {
 			name = "Stratholme",
@@ -1895,7 +1907,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Tundrid_Hills",
 		},
 	},
-	-- Searing Gorge: 11 subzones
+	-- Searing Gorge: 15 subzones
 	[1427] = {
 		["blackchar cave"] = {
 			name = "Blackchar Cave",
@@ -1903,11 +1915,29 @@ local subzones = {
 			full = "Blackchar Cave, in the southwest of the gorge near Blackrock Mountain, is sealed off. What it holds is a mystery.",
 			source = "https://warcraft.wiki.gg/wiki/Blackchar_Cave",
 		},
+		["blackrock depths"] = {
+			name = "Blackrock Depths",
+			short = "Hundreds of years ago, at the end of the War of the Three Hammers, Sorcerer-Thane Thaurissan summoned Ragnaros.",
+			full = "Hundreds of years ago, at the end of the War of the Three Hammers, Sorcerer-Thane Thaurissan summoned Ragnaros. The blast wiped out his own capital, and the Firelord set the surviving Dark Iron dwarves to carve a new one under the volcano that rose in its place. That is Shadowforge City, a capital that rivals Ironforge in size. Much of it was built by Franclorn Forgewright, the clan's chief architect. It is the only place in the world where Dark Iron can be smelted.\n\nBeyond the prison blocks lie the Ring of the Law and the Grim Guzzler, a tavern full of drunks. Emperor Dagran Thaurissan rules the clan from the Imperial Seat. Dark Iron dwarves seized Princess Moira Bronzebeard of Ironforge on her road to Lakeshire, and she now rules at his side. People argue over whether he ensorcelled her or she chose him. Ragnaros still commands the clan, and the Emperor resents it. He has dreamed of conquering the other dwarf clans and using their strength to break free of the Firelord.",
+			source = "",
+		},
 		["blackrock mountain"] = {
 			name = "Blackrock Mountain",
 			short = "The Bronzebeard and Wildhammer armies were marching to purge the Dark Iron clan when the ridge burst upward into Blackrock Mountain.",
 			full = "The Bronzebeard and Wildhammer armies were marching to purge the Dark Iron clan when the ridge burst upward into Blackrock Mountain. King Madoran and King Khardros turned their armies back rather than face the Firelord who had come with it. Where the Dark Iron kingdom had stood, a volcano rose, and Ragnaros withdrew into its core and set the surviving dwarves to carve a new city beneath it.\n\nTwo powers share the mountain now. Ragnaros rules from the molten core with his Dark Iron dwarves, golems and elementals. Nefarian watches from Blackwing Lair above, with the Dark Horde of Blackrock orcs at his command. Each means to raise an army and take Azeroth.",
 			source = "https://warcraft.wiki.gg/wiki/Blackrock_Mountain",
+		},
+		["blackrock spire"] = {
+			name = "Blackrock Spire",
+			short = "Franclorn Forgewright designed Blackrock Spire as a symbol of Dark Iron power, and the dwarves held it for centuries. In the First War the Shadow Council made a secret refuge there.",
+			full = "Franclorn Forgewright designed Blackrock Spire as a symbol of Dark Iron power, and the dwarves held it for centuries. In the First War the Shadow Council made a secret refuge there. Orgrim Doomhammer's Horde stormed the mountain and broke the council, and the Dark Irons, on Ragnaros's secret orders, let the orcs keep the spire as their base. After the Second War the Blackrock orcs struck a bargain with the dwarves. The Dark Irons would go deeper, and the orcs would hold the heights. The bargain was never meant to be kept.\n\nNow Nefarian holds the upper spire with his black dragons and wages war on the dwarves below. He took the Dark Horde as a personal army, and Rend Blackhand leads it as warchief, with orcs, ogres and trolls under his banner. Overlord Wyrmthalak rules the lower halls, where the soldiers are billeted, and spiders infest one ruined corner. Nefarian keeps working on his experiments above them all.",
+			source = "",
+		},
+		["blackwing lair"] = {
+			name = "Blackwing Lair",
+			short = "Nefarian, a black dragon, made his lair in the upper Blackrock Spire.",
+			full = "Nefarian, a black dragon, made his lair in the upper Blackrock Spire. He struck an alliance with Rend Blackhand and manipulated the orcs of the Dark Horde into letting the black dragonflight use the mountain as a base, then hid a laboratory in the upper spires. There he experiments with the blood of every dragonflight, much of it taken from living dragons, hoping to build a chromatic dragonflight.\n\nRazorgore the Untamed guards the black dragon eggs in the first chamber, with orcs under his command, and Chromaggus, one of Nefarian's creations, still guards the lair. Nefarian learned that the dwarves below were led by Ragnaros and vowed to crush the Firelord and claim all of Blackrock Mountain for himself. The red dragonflight, the black flight's oldest enemy, has taken alarm at his plans.",
+			source = "",
 		},
 		["cauldron"] = {
 			name = "The Cauldron",
@@ -1932,6 +1962,12 @@ local subzones = {
 			short = "Dwarves from Ironforge once dug at the Grimesilt Dig Site. The Dark Iron dwarves took it over and hold it still. Dorius Stonetender, one of the original workers, lies injured at the bottom of the pit.",
 			full = "Dwarves from Ironforge once dug at the Grimesilt Dig Site. The Dark Iron dwarves took it over and hold it still. Dorius Stonetender, one of the original workers, lies injured at the bottom of the pit.",
 			source = "https://warcraft.wiki.gg/wiki/Grimesilt_Dig_Site",
+		},
+		["molten core"] = {
+			name = "Molten Core",
+			short = "At the very bottom of Blackrock Depths lies the heart of Blackrock Mountain, and it was made late in the War of the Three Hammers.",
+			full = "At the very bottom of Blackrock Depths lies the heart of Blackrock Mountain, and it was made late in the War of the Three Hammers. Sorcerer-Thane Thaurissan, leader of the Dark Iron dwarves, tried to draw fire up from the deep places of the world as a weapon against the Bronzebeard and Wildhammer clans. His wife Modgud had just been killed, and his rage tore a breach into the plane of fire. Ragnaros came through it. His rebirth shattered the Redridge Mountains and raised the volcano now called Blackrock Mountain.\n\nThe Dark Irons who survived the blast were enslaved. Ragnaros cannot stray far from the Core. The burning lake where he lies is a rift to the plane of fire, and his elemental servants keep passing through it, while corehounds and lava elementals roam the caverns. Chief among his agents is Majordomo Executus, a flamewaker and the only one able to call the Firelord from his slumber.",
+			source = "",
 		},
 		["sea of cinders"] = {
 			name = "The Sea of Cinders",
@@ -2188,7 +2224,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Westbrook_Garrison",
 		},
 	},
-	-- Deadwind Pass: 9 subzones
+	-- Deadwind Pass: 10 subzones
 	[1430] = {
 		["aridens camp"] = {
 			name = "Ariden's Camp",
@@ -2219,6 +2255,12 @@ local subzones = {
 			short = "The builders of the Ivory Tower of Karazhan are lost to time. It stands on a nexus of ley lines in southern Deadwind Pass, and it became the seat of Medivh, the last Guardian of Tirisfal.",
 			full = "The builders of the Ivory Tower of Karazhan are lost to time. It stands on a nexus of ley lines in southern Deadwind Pass, and it became the seat of Medivh, the last Guardian of Tirisfal. Befitting his title, Medivh had amassed a vast collection of writings and artifacts, greater even than that of the Kirin Tor. He was killed inside the tower in the First War by Khadgar, Anduin Lothar and Garona.\n\nSince then the tower has stood abandoned, and a curse lies on it and the land around it. Ghosts fill its halls, and demons are said to walk among them.",
 			source = "https://warcraft.wiki.gg/wiki/Karazhan",
+		},
+		["karazhan crypts"] = {
+			name = "Karazhan Crypts",
+			short = "A crypt runs beneath the tower of Karazhan in Deadwind Pass. The way in is the cemetery at Morgan's Plot, behind the tower, and long halls called Pauper's Walk lead on around the crypt.",
+			full = "A crypt runs beneath the tower of Karazhan in Deadwind Pass. The way in is the cemetery at Morgan's Plot, behind the tower, and long halls called Pauper's Walk lead on around the crypt.\n\nThe rooms are grim. One is a pit where skeletons lie in a heap, and another a chamber where humans hang upside down in the water on ropes tied to chains. The Tomb of the Unrepentant holds a large pool and a few graves, with a theater above it. A small red book lies in the pit, the Dialogues of the Dead. It gives off an ominous aura, and no tale of it is known.",
+			source = "",
 		},
 		["masters cellar"] = {
 			name = "The Master's Cellar",
@@ -2508,7 +2550,7 @@ local subzones = {
 		["stonewatch"] = {
 			name = "Stonewatch",
 			short = "The humans of Lakeshire held Stonewatch as a fortress against the orc raids that come down from the Burning Steppes.",
-			full = "The humans of Lakeshire held Stonewatch as a fortress against the orc raids that come down from the Burning Steppes. It has an easily defended keep, an armored tower beside it, and falls that pour down the cliff face below.\n\nThe warlock Morganth struck a bargain with the Blackrock warlord Gath'Ilzogg. With Morganth's dark magic behind them, the orcs fell on the keep with horrific savagery, beat the 12th Sabre Regiment and took the fortress.\n\nThe alliance did not last. Morganth turned on the orcs and raised a tower of his own, where he built an army of Shadowhide gnolls. Left to fend for themselves, the Blackrock orcs hold Stonewatch still.",
+			full = "The humans of Lakeshire held Stonewatch as a fortress against the orc raids that come down from the Burning Steppes. It has an easily defended keep, an armored tower beside it, and falls that pour down the cliff face below.\n\nThe Blackrock warlord Gath'Ilzogg fell on the keep with horrific savagery, beat the 12th Sabre Regiment and took the fortress. The Blackrock orcs hold Stonewatch still.",
 			source = "https://warcraft.wiki.gg/wiki/Stonewatch",
 		},
 		["stonewatch falls"] = {
@@ -2896,7 +2938,7 @@ local subzones = {
 		["deadmines"] = {
 			name = "The Deadmines",
 			short = "Before the First War, the tunnels beneath Moonbrook were the greatest gold mine in human lands. The First War emptied them of miners, and afterward they were left alone and thought haunted.",
-			full = "Before the First War, the tunnels beneath Moonbrook were the greatest gold mine in human lands. The First War emptied them of miners, and afterward they were left alone and thought haunted. Later a crew from the Miners' League worked part of the tunnels under Foreman Thistlenettle. The Defias Brotherhood attacked them at their work, a tunnel fell in, and the miners who died there walk the dark as restless undead.\n\nThe Brotherhood has made the mines its headquarters. Edwin VanCleef is building a juggernaut at the bottom of them with the help of goblins, a ship meant to destroy Stormwind from the sea.",
+			full = "Before the First War, the tunnels beneath Moonbrook were the greatest gold mine in human lands. The First War emptied them of miners, and afterward they were left alone and thought haunted. Later a crew from the Miners' League worked part of the tunnels under Foreman Thistlenettle. The Defias Brotherhood attacked them at their work, a tunnel fell in, and the miners who died there walk the dark as restless undead.\n\nThe Brotherhood has made the mines its headquarters.",
 			source = "https://warcraft.wiki.gg/wiki/Deadmines",
 		},
 		["demonts place"] = {
@@ -3837,7 +3879,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Windshear_Mine",
 		},
 	},
-	-- Desolace: 20 subzones
+	-- Desolace: 21 subzones
 	[1443] = {
 		["bolgans hole"] = {
 			name = "Bolgan's Hole",
@@ -3892,6 +3934,12 @@ local subzones = {
 			short = "The night elf ruins here take their name from Mannoroth, the dreaded pit lord. The earth was dead already, and the demons that live here have blasted it further with fel magic.",
 			full = "The night elf ruins here take their name from Mannoroth, the dreaded pit lord. The earth was dead already, and the demons that live here have blasted it further with fel magic. It hangs thick in the air, and a deadly pall falls over anyone who crosses into the coven.\n\nBurning Blade cultists summoned these demons through a number of magical portals. Infernals, succubi, felhounds and felguards now stalk the ruins, and the orc warlock Jugkar Grim'rod stands here for the Burning Blade. It is the largest gathering of demons in central Kalimdor, and new portals keep opening.",
 			source = "https://warcraft.wiki.gg/wiki/Mannoroc_Coven",
+		},
+		["maraudon"] = {
+			name = "Maraudon",
+			short = "Under the meadows of Mashan'she lay a great cavern, where the mountain giant Landslide grew gardens of crystal.",
+			full = "Under the meadows of Mashan'she lay a great cavern, where the mountain giant Landslide grew gardens of crystal. The earth elemental princess Theradras came to hide there from imprisonment in the Elemental Plane, and she slept. A tauren shaman woke her 1,100 years before the Dark Portal, taking her voice for that of the Earth Mother. She rose and drained the meadows of their life until they became the wasteland of Desolace.\n\nZaetar, a son of Cenarius, came out of the Emerald Dream to see what had happened and fell in love with her. Their children were the first centaur khans, and the khans murdered their father. Fearing Cenarius, Theradras hid Zaetar's body in the crystal caverns of Terramok and trapped his spirit, and its energy turned her home into a place of corruption. The centaur call the cave Maraudon and hold it sacred. The Maraudine clan guards it, and only their most devout priests may enter. The ghosts of the first khans walk beside Theradras's elemental servants.",
+			source = "",
 		},
 		["nijels point"] = {
 			name = "Nijel's Point",
@@ -3971,7 +4019,7 @@ local subzones = {
 		["dire maul"] = {
 			name = "Dire Maul",
 			short = "Twelve thousand years ago a covert sect of night elf sorcerers raised Eldre'Thalas to guard Queen Azshara's most prized arcane secrets.",
-			full = "Twelve thousand years ago a covert sect of night elf sorcerers raised Eldre'Thalas to guard Queen Azshara's most prized arcane secrets. Among its Highborne were the arcanists of the Shen'dralar.\n\nThe Great Sundering cut the Highborne off from the Well of Eternity. When Prince Tortheldrin set out to bind a demon, Immol'thar, the Highborne who warned that it would give the Burning Legion a foothold again died in a single bloody night. Other Shen'dralar rose in secret under a masked leader called the Shal'nan. After a last raid on Tortheldrin's sanctum, the Shal'nan led his people west out of the city, and they sailed into the unknown. Those who stayed lived on the demon's power for thousands of years, until holding him cost more than he gave. Tortheldrin then killed many of his own people so the rest could draw more from him, and the survivors drew back into the heart of the city, leaving the rest to whatever came.\n\nOgres, satyrs and ghosts hold the ruins now, and the stone still stands.",
+			full = "Twelve thousand years ago a covert sect of night elf sorcerers raised Eldre'Thalas to guard Queen Azshara's most prized arcane secrets. Among its Highborne were the arcanists of the Shen'dralar.\n\nThe Great Sundering cut the Highborne off from the Well of Eternity. When Prince Tortheldrin set out to bind a demon, Immol'thar, the Highborne who warned that it would give the Burning Legion a foothold again died in a single bloody night. Other Shen'dralar rose in secret under a masked leader called the Shal'nan. After a last raid on Tortheldrin's sanctum, the Shal'nan led his people west out of the city, and they sailed into the unknown. Those who stayed drew back into the heart of the city, leaving the rest to whatever came.\n\nOgres, satyrs and ghosts hold the ruins now, and the stone still stands.",
 			source = "https://warcraft.wiki.gg/wiki/Dire_Maul",
 		},
 		["dream bough"] = {
@@ -4824,7 +4872,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Timbermaw_Hold",
 		},
 	},
-	-- Silithus: 20 subzones
+	-- Silithus: 22 subzones
 	[1451] = {
 		["bones of grakkarond"] = {
 			name = "Bones of Grakkarond",
@@ -4841,7 +4889,7 @@ local subzones = {
 		["cenarion hold"] = {
 			name = "Cenarion Hold",
 			short = "Cenarion Hold stands in Silithus on the ground of an ancient night elf settlement. It is one of the biggest druid strongholds in Kalimdor, almost as large as Moonglade itself.",
-			full = "Cenarion Hold stands in Silithus on the ground of an ancient night elf settlement. It is one of the biggest druid strongholds in Kalimdor, almost as large as Moonglade itself. After the War of the Shifting Sands the Cenarion Circle took on the duty of defending it against the silithid and the other forces that grow more hostile in this region, and of guarding the imprisoned Old God C'Thun and its armies.\n\nIt is a hard, embattled place to live, and the silithid press constantly against its walls.",
+			full = "Cenarion Hold stands in Silithus on the ground of an ancient night elf settlement. It is one of the biggest druid strongholds in Kalimdor, almost as large as Moonglade itself. After the War of the Shifting Sands the Cenarion Circle took on the duty of defending it against the silithid and the other forces that grow more hostile in this region.\n\nIt is a hard, embattled place to live, and the silithid press constantly against its walls.",
 			source = "https://warcraft.wiki.gg/wiki/Cenarion_Hold",
 		},
 		["crystal vale"] = {
@@ -4886,6 +4934,12 @@ local subzones = {
 			full = "Highlord Demitrian makes his home in the Ravaged Twilight Camp, set in the Crystal Vale in northwestern Silithus.",
 			source = "https://warcraft.wiki.gg/wiki/Ravaged_Twilight_Camp",
 		},
+		["ruins of ahnqiraj"] = {
+			name = "Ruins of Ahn'Qiraj",
+			short = "At the end of the War of the Shifting Sands, the night elves and the dragonflights fought their way to the gates of Ahn'Qiraj. There they met more silithid war drones than they had seen anywhere in the war.",
+			full = "At the end of the War of the Shifting Sands, the night elves and the dragonflights fought their way to the gates of Ahn'Qiraj. There they met more silithid war drones than they had seen anywhere in the war. The qiraji and their silithid survived. A wall of stone and roots rose from the sands around the city and shut them inside, and the war left the city in ruins.\n\nA thousand years later the hives have spawned a new army, and the ruins swarm again with silithid and qiraji. When the Horde came in under Varok Saurfang, the collapsed halls were full of qiraji clutches, and the enemy grew past counting the deeper they went. General Rajaxx commands the qiraji here. On Watchers' Terrace stands Ossirian the Unscarred, a cunning anubisath who once hurled his obsidian sword and struck the bronze dragon Grakkarond from the sky.",
+			source = "",
+		},
 		["scarab dais"] = {
 			name = "The Scarab Dais",
 			short = "The Scarab Gong stands on a dais in southern Silithus, northwest of the Scarab Wall, outside Ahn'Qiraj.",
@@ -4895,7 +4949,7 @@ local subzones = {
 		["scarab wall"] = {
 			name = "The Scarab Wall",
 			short = "Along the southern edge of Silithus, between the silithid-held desert and the ruined city of Ahn'Qiraj, runs the Scarab Wall.",
-			full = "Along the southern edge of Silithus, between the silithid-held desert and the ruined city of Ahn'Qiraj, runs the Scarab Wall. It was molded from the sand itself at the end of the War of the Shifting Sands, and its sandstone bulk climbs high above the desert. Where the stone could rise no further, the magic of the bronze dragonflight took over and formed a barrier many times taller still.\n\nThe night elves and bronze dragons who made it named their creation Irana'ethil, Shield against the Shadow. It keeps C'Thun and its crawling minions sealed within.",
+			full = "Along the southern edge of Silithus, between the silithid-held desert and the ruined city of Ahn'Qiraj, runs the Scarab Wall. It was molded from the sand itself at the end of the War of the Shifting Sands, and its sandstone bulk climbs high above the desert. Where the stone could rise no further, the magic of the bronze dragonflight took over and formed a barrier many times taller still.\n\nThe night elves and bronze dragons who made it named their creation Irana'ethil, Shield against the Shadow. It keeps Ahn'Qiraj and its crawling minions sealed within.",
 			source = "https://warcraft.wiki.gg/wiki/Scarab_Wall",
 		},
 		["southwind village"] = {
@@ -4915,6 +4969,12 @@ local subzones = {
 			short = "A large peak in the middle of Silithus, just south of Cenarion Hold, is riddled through with silithid tunnels and filled by a hive.",
 			full = "A large peak in the middle of Silithus, just south of Cenarion Hold, is riddled through with silithid tunnels and filled by a hive. A haze of small silithid circles the stone at all hours, a living cloud that gave the pillar its name. Of the many hives built beneath the sands of Silithus, this is the largest.",
 			source = "https://warcraft.wiki.gg/wiki/Swarming_Pillar",
+		},
+		["temple of ahnqiraj"] = {
+			name = "Temple of Ahn'Qiraj",
+			short = "Ahn'Qiraj was a titan research station before it was anything else, and it also held the Old God C'Thun as a prisoner. The aqir who became the qiraji took it over and chose to serve the god kept inside.",
+			full = "Ahn'Qiraj was a titan research station before it was anything else, and it also held the Old God C'Thun as a prisoner. The aqir who became the qiraji took it over and chose to serve the god kept inside. The temple at its heart is older than any record. It stands as a monument to unspeakable gods and as the place where the qiraji breed their army.\n\nThe Twin Emperors, Vek'lor and Vek'nilash, rule the qiraji from the temple. For a thousand years only the barrier raised by the bronze dragon Anachronos and the night elves held them in, and in that time the qiraji grew in number. The seal is broken now, and legions of qiraji prepare to pour out over Kalimdor again.",
+			source = "",
 		},
 		["twilight base camp"] = {
 			name = "Twilight Base Camp",
@@ -5058,7 +5118,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Winterfall_Village",
 		},
 	},
-	-- Stormwind City: 4 subzones
+	-- Stormwind City: 5 subzones
 	[1453] = {
 		["champions hall"] = {
 			name = "Champions' Hall",
@@ -5071,6 +5131,12 @@ local subzones = {
 			short = "After the Second War the dwarves of Ironforge hurried to help their human allies rebuild Stormwind, but King Magni Bronzebeard thought the aid came too slowly.",
 			full = "After the Second War the dwarves of Ironforge hurried to help their human allies rebuild Stormwind, but King Magni Bronzebeard thought the aid came too slowly. He also wanted a way to send dwarven soldiers to the humans quickly if war returned. He turned to High Tinker Gelbin Mekkatorque, the finest engineer on Azeroth, who drew up a railway under the earth to link the two capitals.\n\nThe builders ran into a subterranean lake and then a plague of rats. The tram was finished anyway. Gnomes work on the line every day, and the rats have never quite gone.",
 			source = "https://warcraft.wiki.gg/wiki/Deeprun_Tram",
+		},
+		["stockade"] = {
+			name = "The Stockade",
+			short = "Beneath the canal district of Stormwind lies a prison for everyone from petty crooks to the most dangerous criminals in the land. Warden Thelwater presides over it, and it has been run loosely.",
+			full = "Beneath the canal district of Stormwind lies a prison for everyone from petty crooks to the most dangerous criminals in the land. Warden Thelwater presides over it, and it has been run loosely. When the Stormwind Army marched off to the front, a fourteen-year-old boy named Mac volunteered as a guard. He scolded prisoners for tearing their wool blankets into scarves, the badge of the Defias Brotherhood.\n\nNobles in Stormwind put holds on the death sentences of Targorr the Dread, a Blackrock orc, and Dextren Ward, a grave robber. Lakeshire and Darkshire sent agents into the cells to see the matter settled, and Ironforge did the same over a Dark Iron prisoner named Kam Deepfury. Now the convicts have revolted. The guards are driven out, Thelwater has escaped the holding area, and the Defias hold the halls under Bazil Thredd, once the lieutenant of Edwin VanCleef.",
+			source = "",
 		},
 		["stormwind harbor"] = {
 			name = "Stormwind Harbor",
@@ -5199,17 +5265,15 @@ local subzones = {
 			source = "",
 		},
 		["daegun"] = {
-			pending = true,
 			name = "Dae'gun",
-			short = "",
-			full = "",
+			short = "Dae'gun lies on Mount Hyjal. The demons that walked these lands during the great battle were defeated, yet some remain, and Felguard Sentinels are found in the ruins here.",
+			full = "Dae'gun lies on Mount Hyjal. The demons that walked these lands during the great battle were defeated, yet some remain, and Felguard Sentinels are found in the ruins here. A guardian of the lands says it is important that none of them escape. Defiling Hounds roam the place as well.\n\nMaerion Thaelemaches lingers here, left bleeding and abandoned, thrown aside so an army could flee, and meant to die buying them moments. Maerion was cursed to endure instead, and watched the ever-burning demons finish what steel could not. Horde and Alliance are returning to this desecrated mountain, Maerion says, and war stirs again.",
 			source = "",
 		},
 		["elderwild"] = {
-			pending = true,
 			name = "Elderwild",
-			short = "",
-			full = "",
+			short = "Elderwild lies among the craters of Mount Hyjal. The spirit of a Third War veteran wakes there with a yawn.",
+			full = "Elderwild lies among the craters of Mount Hyjal. The spirit of a Third War veteran wakes there with a yawn. Asking whether Archimonde was repelled, the spirit says it has almost forgotten what it once was, and that anyone walking these craters now is one of the first to do so in years.",
 			source = "",
 		},
 		["felblood scar"] = {
@@ -5245,10 +5309,9 @@ local subzones = {
 			source = "",
 		},
 		["tainted foothills"] = {
-			pending = true,
 			name = "Tainted Foothills",
-			short = "",
-			full = "",
+			short = "A workshop stands in the Tainted Foothills, above hills littered with fel shrubberies and plants. Kaylaena Springwhisper works there.",
+			full = "A workshop stands in the Tainted Foothills, above hills littered with fel shrubberies and plants. Kaylaena Springwhisper works there. The weeds burn well, which makes them handy for feeding a small furnace, and a risk too, since they twist together and bind up gears.",
 			source = "",
 		},
 	},
@@ -5297,10 +5360,9 @@ local subzones = {
 			source = "",
 		},
 		["rise of spirits"] = {
-			pending = true,
 			name = "Rise of Spirits",
-			short = "",
-			full = "",
+			short = "The Rise of Spirits is a sacred place on Zephras Isle, up a pass.",
+			full = "The Rise of Spirits is a sacred place on Zephras Isle, up a pass. Skyborne shaman drink a sapta there, a potion fused with magic that binds a spirit to an element and lets the strong willed see the elements as no one else can. Only a select few shaman know the recipe, and a sapta is drunk in a sacred place and nowhere else.",
 			source = "",
 		},
 		["rohashi spires"] = {
@@ -5450,24 +5512,21 @@ local subzones = {
 			source = "",
 		},
 		["bristle hills"] = {
-			pending = true,
 			name = "Bristle Hills",
-			short = "",
-			full = "",
+			short = "Gnolls hold the Bristle Hills, with camps and dens among the hills.",
+			full = "Gnolls hold the Bristle Hills, with camps and dens among the hills. They steal ore from the miners working the hills to the south, and saw blades from Southern Watch at night, which they likely work into weapons from the sharp metal. The Redridge gnolls value strength above all else.\n\nAn elder gnoll called Snargl lives in a den among the hills. The sounds he makes are unpleasant, and his presence inspires the gnolls around him and troubles the scouts who come near. Those at Southern Watch believe that killing him would sow panic among the Redridge gnolls.",
 			source = "",
 		},
 		["eastwind shore"] = {
-			pending = true,
 			name = "Eastwind Shore",
-			short = "",
-			full = "",
+			short = "Eastwind Shore is the coast north of Powderfuse Port. Murlocs are a nuisance along it, and the port's master complains that sailors and fishermen alike keep after the port about them.",
+			full = "Eastwind Shore is the coast north of Powderfuse Port. Murlocs are a nuisance along it, and the port's master complains that sailors and fishermen alike keep after the port about them.\n\nA crew of pirates called the Eastsea, buccaneers and musketeers, holds the beaches farther north. They are destructive and bloodthirsty, and they steal cargo and sink ships. A Captain Bentcoin keeps his ship along the shore, and a rival trader says he is muscling in on their turf.",
 			source = "",
 		},
 		["elbrims farm"] = {
-			pending = true,
 			name = "Elbrim's Farm",
-			short = "",
-			full = "",
+			short = "Elbrim's Farm was destroyed by the cultists of the Twilight's Hammer. Good folk had toiled in these fields for years to feed troops and civilians, and the military had taken their rations.",
+			full = "Elbrim's Farm was destroyed by the cultists of the Twilight's Hammer. Good folk had toiled in these fields for years to feed troops and civilians, and the military had taken their rations. The farmers say the protection they were promised never came.\n\nThe farm folk who died lie in a graveyard to the west of the farm, and the survivors want what the raiders took from them.",
 			source = "",
 		},
 		["farholde keep"] = {
@@ -5508,10 +5567,9 @@ local subzones = {
 			source = "",
 		},
 		["southern watch"] = {
-			pending = true,
 			name = "Southern Watch",
-			short = "",
-			full = "",
+			short = "Southern Watch is a human post in the Riverglades where Captain Cedric Dalton keeps the watch. The gnolls have been a thorn in the garrison's side ever since the soldiers arrived.",
+			full = "Southern Watch is a human post in the Riverglades where Captain Cedric Dalton keeps the watch. The gnolls have been a thorn in the garrison's side ever since the soldiers arrived. They are less a threat than the Twilight's Hammer, but they are aggressive, persistent and numerous. The hills beyond the post are infested with them, which makes passage north dangerous and puts those living outside the walls of Farholde Keep at risk.\n\nEvery so often a few gnolls sneak into the camp at night to steal. A scout sent into the hills has come back bruised, battered and bitten, and the post sends its reports of the gnoll uprisings on to the knight commander at Farholde Keep.",
 			source = "",
 		},
 		["sunnyglade"] = {
@@ -5527,10 +5585,9 @@ local subzones = {
 			source = "",
 		},
 		["turners logging camp"] = {
-			pending = true,
 			name = "Turner's Logging Camp",
-			short = "",
-			full = "",
+			short = "Lumberjacks work the river at Turner's Logging Camp, under the foreman Halligan Turner, to the northwest of Farholde Keep.",
+			full = "Lumberjacks work the river at Turner's Logging Camp, under the foreman Halligan Turner, to the northwest of Farholde Keep. The keep needs their wood to grow, but the roads have become so dangerous that shipments have slowed to a crawl. A farmer to the south means to send fruit and vegetables to give the men some variety in their diet.\n\nThe Horde at Rog'mar, to the north, want the lumberjacks' axes and saws and break down the human blades to forge weapons of their own. Horde headhunters send recruits to take the camp's lumber and sharpen it into spears.",
 			source = "",
 		},
 		["twilights shroud"] = {
@@ -5567,24 +5624,21 @@ local subzones = {
 			source = "",
 		},
 		["forlorn gardens"] = {
-			pending = true,
 			name = "Forlorn Gardens",
-			short = "",
-			full = "",
+			short = "The Forlorn Gardens lie near Shen'dralas, close to a temple. Mithera was the garden's caretaker and knew a day would come when it could no longer be tended.",
+			full = "The Forlorn Gardens lie near Shen'dralas, close to a temple. Mithera was the garden's caretaker and knew a day would come when it could no longer be tended. Mithera enchanted a necklace, a gift from a daughter, to turn a new generation of saplings into treants who would watch over the garden in Mithera's place, and set it on an enchanted pedestal in a small shrine.\n\nOne treant stood above the rest. He had been given life and a mind of his own, and he spent his days tending every bloom and bud and his evenings rooted in the ground as a nest for the smaller creatures. Mithera does not know what became of the garden, and holds out hope for a good friend, Woodwyrd.",
 			source = "",
 		},
 		["magram front"] = {
-			pending = true,
 			name = "Magram Front",
-			short = "",
-			full = "",
+			short = "The Magram clan built the Magram Front as a small foothold on the far side of the Valley of Bones, to prepare for a march into the nearby forest.",
+			full = "The Magram clan built the Magram Front as a small foothold on the far side of the Valley of Bones, to prepare for a march into the nearby forest. The Magram report to Hagiak there. Bristleback quilboar arrived about the time the centaurs did and took an artifact from the nearby temple, which has kept the Magram at bay.\n\nA second centaur village lies to the southwest, belonging to the Gelkis, and the Magram mean to treat its outcasts as enemies. They want the outcast encampment as their next settlement, and from it to raise an army to bring the other clans to their knees.",
 			source = "",
 		},
 		["outcast hideaway"] = {
-			pending = true,
 			name = "Outcast Hideaway",
-			short = "",
-			full = "",
+			short = "The Outcast Hideaway is an encampment of exiled Gelkis centaurs. They have turned to necromancy in a convoluted bid to defect to the Magram clan, and the Magram mean to take the camp for themselves.",
+			full = "The Outcast Hideaway is an encampment of exiled Gelkis centaurs. They have turned to necromancy in a convoluted bid to defect to the Magram clan, and the Magram mean to take the camp for themselves.\n\nNot every Gelkis here chose it. Rokren was lured to the hideaway by fellow Gelkis with an assurance of safety. The war in Desolace was growing beyond control, but Rokren never imagined the Gelkis turning to necromancy. After speaking against it, Rokren was threatened with death for stepping out of the tent.",
 			source = "",
 		},
 	},

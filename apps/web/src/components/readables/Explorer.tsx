@@ -1,5 +1,6 @@
 "use client";
 
+import { rewrittenState } from "@/lib/audio-state";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { BatchGenerate } from "@/components/catalogue/RowParts";
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
@@ -597,7 +598,7 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
                       ...row,
                       text,
                       chars: text.length,
-                      state: row.state === "missing" ? "missing" : "stale",
+                      state: rewrittenState(row.state),
                     };
                   }
                   return row;

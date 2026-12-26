@@ -19,6 +19,7 @@ import { recordingsFor } from "@/lib/recordings/store";
 import { filtersFromParams, needsDirty, needsLevels, withoutMadeBy } from "@/lib/search-request";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { search } from "@/lib/search";
+import { gameOf } from "@/lib/teams/store";
 import { refuseUnseenTeam } from "@/lib/teams/viewing";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
       recordingsFor("quests", lang),
       // The value filtersFromParams keeps, not just any `bt`: an invalid one filters nothing.
       (BROADCAST_STATUSES as readonly string[]).includes(params.get("bt") ?? "")
-        ? broadcastStatuses()
+        ? gameOf(lang).then(broadcastStatuses)
         : undefined,
     ]);
   } catch (error) {
@@ -65,7 +66,8 @@ export async function GET(request: NextRequest) {
   }
   if (!seesMadeBy) filters = withoutMadeBy(filters);
   // A link to a gossip line merged into another (lib/broadcast/relink.ts) shows the line it went into.
-  if (filters.line?.startsWith("g:")) filters = { ...filters, line: (await mergedInto(filters.line)) ?? filters.line };
+  const game = await gameOf(lang);
+  if (filters.line?.startsWith("g:")) filters = { ...filters, line: (await mergedInto(game, filters.line)) ?? filters.line };
   if (!recordings) filters = { ...filters, recorded: undefined };
   const index = fileIndexOf(lines);
   // Staleness for the whole corpus on every search, not only under an outdated filter: the
@@ -94,8 +96,8 @@ export async function GET(request: NextRequest) {
   const [stale, dirty, broadcast, siblings] = await Promise.all([
     context.stale ?? staleFiles(files, lang, context.overrides, index),
     context.dirty ?? dirtyQuestFiles(files, lang, context.overrides, index),
-    gossip.length > 0 ? broadcastIdsFor(gossip) : new Map<string, LineBroadcast[]>(),
-    gossip.length > 0 ? momentSiblingsFor(gossip) : new Map<string, string[]>(),
+    gossip.length > 0 ? broadcastIdsFor(game, gossip) : new Map<string, LineBroadcast[]>(),
+    gossip.length > 0 ? momentSiblingsFor(game, gossip) : new Map<string, string[]>(),
   ]);
   for (const line of result.lines) {
     line.stale = stale.has(line.audioPath);

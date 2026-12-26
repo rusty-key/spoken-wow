@@ -23,7 +23,7 @@ copy=(
   addons/Spoken_Places/Data
   pipelines/quests/cli-main.py pipelines/quests/tts_cli pipelines/quests/corpus pipelines/quests/assets/icon
   # What the quests build reads from outside its own folder.
-  addons/Spoken_Quests/Data/Compendium.lua apps/web/src/lib/npc/character-models.json docs/quests/CHANGELOG.md
+  addons/Spoken_Quests/Data/Compendium.lua addons/Spoken_Quests/Data/QuestText.lua apps/web/src/lib/npc/character-models.json docs/quests/CHANGELOG.md
   # Brann, the Discord bot, and the FAQ he answers from. He imports scripts/lib from beside him.
   apps/brann docs/support
 )

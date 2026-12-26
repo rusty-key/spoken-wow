@@ -142,6 +142,7 @@ package-audio: check-synced sounds lookup
 	 rm -rf dist/SpokenReadablesAudio && \
 	 rsync -a --exclude '.[!.]*' addons/SpokenReadablesAudio/ dist/SpokenReadablesAudio/ && \
 	 cp -p addons/Spoken/Data/DeveloperList.lua dist/SpokenReadablesAudio/Developers.lua && \
+	 node scripts/lib/pack-files.mjs dist/SpokenReadablesAudio && \
 	 (cd dist && zip -r -0 -q -X "$$zip_path" SpokenReadablesAudio -x '*.DS_Store' '*/.*') && \
 	 touch dist/SpokenReadablesAudio/SpokenReadablesAudio.toc || exit 1; \
 	 printf '%s\n' "built dist/SpokenReadablesAudio-$$version.zip"; \

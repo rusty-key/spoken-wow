@@ -36,11 +36,9 @@ One page, Game Menu, Options, AddOns, Spoken, Places:
 | Section | Setting | Saved as | Default |
 | --- | --- | --- | --- |
 | When to Read | Read Automatically | `autoplay` | on |
+| | Read Each Place | `autoplayExplored`, `autoplayEveryVisit`, `autoplayEveryVisitGap` | Once |
 | | Include Smaller Areas | `autoplaySubzones` | on |
-| | Include Places Found Before | `autoplayExplored` | on |
 | | Stop When Combat Starts | `autoplayStopInCombat` | off |
-| | Read Every Visit | `autoplayEveryVisit` | off |
-| | Read Again After (shown with Read Every Visit on) | `autoplayEveryVisitGap` | 1 day |
 | Stories | Show Story Beside Map | `showMapPanel` | on |
 | | Story Panel Width | `panelWidth` | 360 |
 | | Show Pictures | `showPictures` | on |
@@ -88,18 +86,17 @@ every player reads English and nothing errors.
 | --- | --- | --- |
 | Client locale | the game's own | The area names the game reports (so which `Data/<locale>/Aliases.lua` is used). |
 | Interface language | Spoken's Interface Language | The interface strings: an interface pack's (`Locale/Interface.lua`), then the built-in language's `Locale/<locale>.lua` (the client's on Auto), then English. |
-| Text language | Spoken's Text Language, `/spp lang` | The words of the stories on the map panel, the Compendium and the lookup tables, and of the captions and subtitles of the line playing, whatever the voice. The voice's words only where the Text Language has none for the place. |
+| Text language | Spoken's Text Language, `/spp lang` | The words of the stories on the map panel, the Compendium and the lookup tables, and of the captions and subtitles of the line playing, whatever the voice. English where the Text Language has none for the place, never the voice's language. |
 | Voice language | Spoken's Voice Language | The voice pack that reads. |
 
 Places follows Spoken's Voice Language and If a Voice Is Missing (`Audio.lua`, `GetVoiceLanguage`,
 `GetFallbackLanguage`). Text Language changes the words only and takes effect after `/reload`,
 because the data files for a language that was not active at load were never built.
-Auto follows the client's language once that language is finished, English until then. Choosing
+Auto follows the client's language once that language is ready, English until then. Choosing
 a language pins it on every client.
 
-- A language is offered only when `Data/Languages.lua` marks it ready (every story translated, and
-  an alias table where a client runs in it) and the client's fonts can draw it
-  (`CanRenderLanguage`, Spoken's `Texts:CanRender`). Spoken's Text Language lists every built-in
+- A language is offered only when `Data/Languages.lua` marks it ready (any story translated, and
+  an alias table where a client runs in it) and the client's fonts can draw it (`CanRenderLanguage`, Spoken's `Texts:CanRender`). Spoken's Text Language lists every built-in
   language the fonts can draw, plus any language an installed voice pack or a text pack brings
   (`docs/contributors/TEXT-PACKS.md`). Places reads one only where it is ready here, or a pack
   says `X-SpokenPlaces-Lore: 1`, and Auto otherwise. A text pack's `places` tables are taken as a lore pack's are,
@@ -117,8 +114,7 @@ a language pins it on every client.
   Korean, `ARKai_T.ttf` for Simplified Chinese, `blei00d.TTF` for Traditional Chinese (the font the
   game's `GameFontNormal` family uses for it), else `bKAI00M.TTF`, which an English Forever client
   ships in its place, and `FRIZQT___CYR.TTF` for Cyrillic.
-- Text has no per-line fallback to English. A language is offered only once every story is
-  translated, so a gap shows only in a preview. Audio does fall back, clip by clip: the active
+- Text has no per-line fallback to English: a place the language lacks is not listed or told. Audio does fall back, clip by clip: the active
   pack first, then the fallback language's packs, unless If a Voice Is Missing is Stay Silent.
 - `/spp lang <code> force` and the Developer page's Offer Unfinished Translations show an
   unfinished language. Every login prints a warning while the override is on.
@@ -223,20 +219,23 @@ The game announces a discovery once per character, and Places reads that message
   two seconds after login a greeting reads it instead, up to eight tries, only for a level 1
   character standing in one of the six starting areas (`STARTING_AREAS`). `greeted` in
   `SpokenPlacesCharacter` makes it happen once, and `/spp forget` clears it.
-- Read Every Visit reads the zone, and the area with Include Smaller Areas on, on every zone change
+- Read Each Place is one dropdown over three saved settings. Only When Discovered is
+  `autoplayExplored` and `autoplayEveryVisit` both off, Once is `autoplayExplored` on, and Once a
+  Day, Week or Month is `autoplayEveryVisit` on with that `autoplayEveryVisitGap`.
+- Once a Day, Week or Month reads the zone, and the area with Include Smaller Areas on, on every zone change
   and on entering a dungeon, unless that place started reading within the chosen wait: 1 day,
   1 week or 1 month of 30 days (`EVERY_VISIT_GAPS` in `Autoplay.lua`). Without the wait,
   riding along a zone border reads both zones over and over, and nothing shorter than a day
   is offered for the same reason. `readAt` keeps when each place last
   started reading, from any route, by the wall clock (`time()`): `GetTime()` starts from zero at
   every restart, and a month outlasts one. A time ahead of the clock counts as long ago. With it on,
-  a discovery of a place read within the wait reads nothing, and Include Places Found Before makes
-  no difference, so the panel greys it out. Forget Visited Places clears `readAt` too.
+  a discovery of a place read within the wait reads nothing, and `autoplayExplored` makes
+  no difference. Forget Visited Places clears `readAt` too.
 - Share Across Characters (off by default) joins each character's visited
-  places and heard stories on login and shares new ones as they occur. Read Every Visit still
-  repeats stories when enabled. Forget Visited Places clears the shared heard record and
+  places and heard stories on login and shares new ones as they occur. Once a Day, Week or
+  Month still repeats stories. Forget Visited Places clears the shared heard record and
   replay times, not the list of visited places, while sharing is on.
-- Include Places Found Before also reads on zone change, once per place, for a character that
+- Once (`autoplayExplored`) also reads on zone change, once per place, for a character that
   explored before installing. `heard` records places when a clip starts, not when it is queued.
   It was off by default, and every profile stored that off; loading a profile turns it on once
   (`autoplayExploredTurnedOn` marks that it was), so a player who turns it off later keeps it off.

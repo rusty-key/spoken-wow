@@ -88,7 +88,7 @@ export default function ReportsBadge({ source, lineId, count, canTriage }: Props
   async function resolve(id: number, status: Status) {
     setBusy(id);
     setError(null);
-    const report = await resolveReport(id, status);
+    const report = await resolveReport(place, id, status);
     setBusy(null);
 
     if (!report) return setError(t.resolveFailed);

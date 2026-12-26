@@ -1,6 +1,8 @@
 import pytest
 
 from tts_cli.naming import (
+    bark_file_name,
+    bark_line_id,
     broadcast_gossip_stem,
     filename_for_row,
     filename_from_line_id,
@@ -9,6 +11,7 @@ from tts_cli.naming import (
     gossip_stem_rank,
     line_id_for_row,
     localized_gossip_stem,
+    parse_quest_file_name,
     quest_moment_stem,
     quest_stem_from_line_id,
     quest_wording_file_name,
@@ -166,9 +169,27 @@ def test_a_wording_s_file_is_not_read_as_a_player_gender():
     assert filename_from_line_id("q:97287:accept:w1~orc-male-standard") == "97287-accept-w1-orc-male-standard"
 
 
+def test_a_quest_file_is_read_back_into_its_parts():
+    assert parse_quest_file_name("97287-accept") == ("", 97287, "accept", "")
+    assert parse_quest_file_name("m-97287-complete-w1") == ("m-", 97287, "complete", "-w1")
+    assert parse_quest_file_name("4377-dwarf-male-standard") is None
+
+
 def test_a_quest_line_s_stem_and_moment():
     assert quest_stem_from_line_id("q:5:accept") == "5-accept"
     assert quest_stem_from_line_id("q:5:accept:m") == "5-accept"
     assert quest_stem_from_line_id("q:5:accept:w3:f") == "5-accept-w3"
     assert quest_moment_stem("q:5:accept:w3:f") == "5-accept"
     assert quest_moment_stem("q:5:complete") == "5-complete"
+
+
+def test_bark_ids():
+    assert bark_line_id(557779, "orc", "female", "standard") == "n:557779:orc-female-standard"
+    assert bark_line_id(7744795, "bloodelf", "female", None) == "n:7744795:bloodelf-female"
+    assert bark_file_name(557779, "orc-female-standard") == "n557779-orc-female-standard"
+    assert subfolder_from_line_id("n:557779:orc-female-standard") == "barks"
+
+
+def test_bark_file_needs_its_voice():
+    with pytest.raises(ValueError, match="voice"):
+        filename_from_line_id("n:557779:orc-female-standard")

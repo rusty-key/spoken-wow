@@ -1,4 +1,5 @@
 import { bad, bodyOf, objectOf } from "@/lib/api-body";
+import { DEFAULT_GAME, isGame } from "@/lib/game";
 import { isLang } from "@/lib/lang";
 import { loadLanguages } from "@/lib/languages/catalogue";
 import { checkNewLanguage, describedName, LANG_CODE, NAME_RULE } from "@/lib/languages/validate";
@@ -28,8 +29,10 @@ export async function POST(request: Request) {
   if (!session) return signedOut();
 
   const body = objectOf(await bodyOf(request));
-  if (!body) return bad("Expected { lang, language?, teamName, note? }.");
+  if (!body) return bad("Expected { lang, language?, teamName, game?, note? }.");
   const { lang, language, teamName, note } = body;
+  const game = body.game === undefined ? DEFAULT_GAME : body.game;
+  if (!isGame(game)) return bad("game is classic or retail.");
   if (typeof lang !== "string" || !LANG_CODE.test(lang)) return bad("A language code is two lowercase letters and two capitals.");
   const team = describedName(teamName);
   if (!team) return bad(`A team needs a name of ${NAME_RULE}.`);
@@ -42,6 +45,7 @@ export async function POST(request: Request) {
   if (isLang(lang)) {
     if (language !== undefined && language !== null) return bad(`${lang} is already a language; send no names.`);
   } else {
+    if (game !== DEFAULT_GAME) return bad("A Retail team joins a language that already has a Classic team.");
     const given = objectOf(language);
     const checked = checkNewLanguage(lang, given?.name, given?.native);
     if ("error" in checked) return bad(checked.error);
@@ -53,6 +57,7 @@ export async function POST(request: Request) {
       lang,
       language: names,
       teamName: team,
+      game,
       note: typeof note === "string" && note.trim() ? note.trim() : null,
     });
     return Response.json({ request: made });

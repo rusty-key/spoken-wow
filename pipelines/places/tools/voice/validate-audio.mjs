@@ -13,10 +13,10 @@ import { join } from "node:path";
 
 import { clipsOnDisk } from "../../../lib/pieces.mjs";
 import { loadEnvFile } from "../lib/env.mjs";
-import { readLines, shipped } from "../lib/loredata.mjs";
+import { shipped } from "../lib/loredata.mjs";
 import { assignFiles, lineId } from "./naming.mjs";
 import { hasBrackets, loadPronunciation, toSpokenText } from "./normalise.mjs";
-import { LANG, loadManifest, packDir, soundsDir } from "./store.mjs";
+import { LANG, loadManifest, loadPlaces, packDir, soundsDir } from "./store.mjs";
 
 const LOOKUP_PATH = join(packDir(), "Data/Sounds.lua");
 
@@ -27,7 +27,7 @@ function problem(text) { problems.push(text); }
 function note(text) { notes.push(text); }
 
 async function main() {
-  const entries = await readLines();
+  const entries = await loadPlaces();
   const rules = await loadPronunciation();
   const files = assignFiles(entries);
   const manifest = await loadManifest();

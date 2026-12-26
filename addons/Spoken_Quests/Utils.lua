@@ -302,3 +302,14 @@ function Utils:DialogueUIThemeID()
     end
     return 1
 end
+
+--- Whether any of the frames with these global names is on screen.
+function Utils:AnyShown(names)
+    for _, name in ipairs(names) do
+        local frame = _G[name]
+        if frame and frame.IsVisible and frame:IsVisible() then
+            return true
+        end
+    end
+    return false
+end

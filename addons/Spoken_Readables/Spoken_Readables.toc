@@ -1,4 +1,4 @@
-## Interface: 11509, 20506, 16001
+## Interface: 11509, 20506, 16001, 120105, 120107
 ## Title: |cffb48cffSpoken|r |cff6cb8ffReadables|r
 ## Notes: Books, letters, notes and plaques read aloud through Spoken.
 ## Notes-deDE: Bücher, Briefe, Notizen und Tafeln werden über Spoken vorgelesen.

@@ -22,7 +22,8 @@ import pg from "pg";
 
 import { isClientLocale } from "../../../lib/locales.mjs";
 import { onDiskAsPieces, readPieceLengths } from "../../../lib/pieces.mjs";
-import { releaseClipsSql } from "../../../lib/release-team.mjs";
+import { DEFAULT_GAME, tableOf } from "../../../lib/games.mjs";
+import { releaseClipsSql, releaseGame } from "../../../lib/release-team.mjs";
 import { packTimes } from "../../../lib/word-times.mjs";
 import { canBeHad, compareIds, indexLua, luaId, luaTableId, pageIndex, quote } from "./lua.mjs";
 import { PLAYER_WORDS_SQL, registerPlayerWordRows } from "../../../lib/player-words.mjs";
@@ -165,6 +166,7 @@ export async function buildLookup({ lang = LANG, out = lookupPath(lang) } = {}) 
 
   const pool = new pg.Pool({ connectionString: url });
   try {
+    const game = await releaseGame((sql) => pool.query(sql));
     // A team's language speaks its tokens in its row's words, as the site spoke the take's text.
     const words = await pool.query({ text: PLAYER_WORDS_SQL, rowMode: "array" });
     registerPlayerWordRows(words.rows);
@@ -179,8 +181,8 @@ export async function buildLookup({ lang = LANG, out = lookupPath(lang) } = {}) 
               p."pageTextId" is not null as "numeric", p."pageTextId", p."lineId", p."bookId", b."title", b."text",
               t."file", t."durationSec", t."wordTimes", t."shownText" #>> '{}' as "shownText"
          from ${releaseClipsSql("'readables'", "$1")} t
-         join "book_line" b on b."lineId" = t."lineId" and b."lang" = $1 and b."isCurrent"
-         join "book_page" p on p."lineId" = t."lineId" and p."aliasOf" is null
+         join ${tableOf(game, "book_line")} b on b."lineId" = t."lineId" and b."lang" = $1 and b."isCurrent"
+         join ${tableOf(game, "book_page")} p on p."lineId" = t."lineId" and p."aliasOf" is null
         order by t."lineId", t."createdAt" desc, t."file") c
         order by c."pageTextId" nulls last, c."lineId"`,
       [lang],
@@ -192,6 +194,7 @@ export async function buildLookup({ lang = LANG, out = lookupPath(lang) } = {}) 
         pageId: luaTableId(r.pageId),
         bookId: luaTableId(r.bookId),
       })),
+      game,
     );
 
     // A language no client runs in has no index: no client shows its words, so a page
@@ -209,29 +212,31 @@ export async function buildLookup({ lang = LANG, out = lookupPath(lang) } = {}) 
           `select case when p."pageTextId" is not null then p."pageTextId"::text else substr(p."lineId", 3) end as "pageId",
                   p."pageTextId" is not null as "numeric",
                   p."bookId", p."pageNumber", p."ownerKind", coalesce(p."ownerIds", '{}') as "ownerIds",
-                  exists (select 1 from "book_line" e where e."lineId" = p."lineId" and e."lang" = $2 and e."isCurrent") as "inEnglish",
+                  exists (select 1 from ${tableOf(game, "book_line")} e where e."lineId" = p."lineId" and e."lang" = $2 and e."isCurrent") as "inEnglish",
                   array_remove(array[
-                    (select c."text" from "book_line" c where c."lineId" = p."lineId" and c."lang" = $1 and c."isCurrent"),
-                    (select x."text" from "book_line" x where x."lineId" = p."lineId" and x."lang" = $1
+                    (select c."text" from ${tableOf(game, "book_line")} c where c."lineId" = p."lineId" and c."lang" = $1 and c."isCurrent"),
+                    (select x."text" from ${tableOf(game, "book_line")} x where x."lineId" = p."lineId" and x."lang" = $1
                         and x."origin" in ('extracted', 'contributed')
                       order by (x."origin" = 'extracted') desc, x."version" desc limit 1)
                   ], null) as "texts",
-                  (select c."title" from "book_line" c where c."lineId" = p."lineId" and c."lang" = $1 and c."isCurrent") as "ownTitle"
-             from "book_page" p
+                  (select c."title" from ${tableOf(game, "book_line")} c where c."lineId" = p."lineId" and c."lang" = $1 and c."isCurrent") as "ownTitle"
+             from ${tableOf(game, "book_page")} p
             where p."aliasOf" is null
-              and exists (select 1 from "book_line" c where c."lineId" = p."lineId" and c."lang" = $1)`,
+              and exists (select 1 from ${tableOf(game, "book_line")} c where c."lineId" = p."lineId" and c."lang" = $1)`,
           [lang, LANG],
         ),
         // The same rule for the owners' names.
         pool.query(
-          `select distinct on ("kind", "entityId") "kind", "entityId", "name" from "entity_name"
+          `select distinct on ("kind", "entityId") "kind", "entityId", "name" from ${tableOf(game, "entity_name")}
             where "lang" = $1 and "origin" in ('extracted', 'contributed')
               and "kind" in ('gameobject', 'item')
             order by "kind", "entityId", ("origin" = 'extracted') desc, "version" desc`,
           [lang],
         ),
       ]);
-      entries = localeEntries(pages.rows, names.rows);
+      // Books.lua is Classic's, so another game's pack brings the index of every page itself.
+      const pageRows = game === DEFAULT_GAME ? pages.rows : pages.rows.map((page) => ({ ...page, inEnglish: false }));
+      entries = localeEntries(pageRows, names.rows);
       // English's own pages are indexed by Books.lua; only those it lacks are carried here.
       if (lang === LANG) entries = { known: [], extra: entries.extra };
     }

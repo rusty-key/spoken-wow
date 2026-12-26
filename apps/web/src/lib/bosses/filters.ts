@@ -4,9 +4,10 @@
 // server-only, so everything a client component needs as a value lives here.
 
 import { RECORDED, type Recorded } from "@/lib/recordings/live";
-import { REPORTS, SHORT_LINE, STATES, type Reports, type State } from "@/lib/places/filters";
+import { AUDIO_STATES } from "@/lib/audio-state";
+import { REPORTS, SHORT_LINE, type Reports, type State } from "@/lib/places/filters";
 
-export { REPORTS, SHORT_LINE, STATES, type Reports, type State };
+export { REPORTS, SHORT_LINE, type Reports, type State };
 
 export const FIELDS = ["any", "name", "instance", "text"] as const;
 
@@ -69,7 +70,7 @@ export function filtersFromParams(params: URLSearchParams): LineFilters {
     q: params.get("q") ?? undefined,
     field: oneOf(params.get("field"), FIELDS),
     mapID: Number.isInteger(mapID) && mapID > 0 ? mapID : undefined,
-    state: oneOf(params.get("state"), STATES),
+    state: oneOf(params.get("state"), AUDIO_STATES),
     dirty: params.get("dirty") === "1" || undefined,
     short: params.get("short") === "1" || undefined,
     reports: oneOf(params.get("fb"), REPORTS),

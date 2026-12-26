@@ -68,7 +68,8 @@ the suite runs one file at a time.
 (`make quests-export-corpus`), written by nothing else: a new dump goes into the database
 (`extract`), never into the file. Never hand-edit or merge-build it; change the database and
 export. `import-corpus` only seeds an empty database (it refuses a filled one); never run it
-against a live one. The pack build reads that file and never a database. MySQL (vmangos) is touched only
+against a live one. `--game retail` is another thing: Retail's text into Retail's tables, for each new
+client build (`docs/platform/GAMES.md`). The pack build reads that file and never a database. MySQL (vmangos) is touched only
 by the rare extract and import targets.
 
 **Filenames come from `tts_cli/naming.py` alone.** `apps/web/src/lib/audio.ts` mirrors its

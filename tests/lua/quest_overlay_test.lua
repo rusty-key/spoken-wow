@@ -14,6 +14,7 @@ stub.SetModernQuestLog({
     { questID = 748, title = "Poison Water", level = 8 },
     { questID = 96130, title = "Chakuyak", level = 9, tag = "(Elite)",
         description = "Bring me the tusks, and be quick about it." },
+    { questID = 78830, title = "Terror of the Desert Skies", level = 40 },
 })
 
 local VO = stub.LoadQuestsOverlay(here .. "/../../addons/Spoken_Quests/", here .. "/../../addons/Spoken/")
@@ -37,10 +38,13 @@ end
 
 VO.Addon:OnInitialize()
 VO.DataModules:Register("TestPack", {
-    SoundLengthLookupByFileName = { ["748-accept"] = 1, ["176-accept"] = 1 },
+    SoundLengthLookupByFileName = { ["748-accept"] = 1, ["176-accept"] = 1,
+        ["78830-accept-dwarf-male-standard"] = 1 },
+    -- Recorded only in its giver's voice: no plain 78830-accept.
+    QuestFileLookupByNPCID = { ["78830-accept"] = { [715] = "78830-accept-dwarf-male-standard" } },
     -- The quest log has no NPC to ask who gave the quest; the pack says, in English.
-    NPCIDLookupByQuestID = { [748] = 2948 },
-    NPCNameLookupByNPCID = { [2948] = "Mull Thunderhorn" },
+    NPCIDLookupByQuestID = { [748] = 2948, [78830] = 715 },
+    NPCNameLookupByNPCID = { [2948] = "Mull Thunderhorn", [715] = "Hemet Nesingwary" },
     ObjectIDLookupByQuestID = { [176] = 5555 },
     ObjectNameLookupByObjectID = { [5555] = "Wanted Poster" },
     GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
@@ -78,12 +82,14 @@ SpokenEnv.Addon.db.profile.Frame.Style = "minimal"
 local setCreatures = stub.SetCreatureCount()
 QuestLogQuests_Update()
 -- Asked while the list is read, so the portrait has the giver's appearance by the click.
-Expect("drawing the log asks the client about the giver", stub.SetCreatureCount() - setCreatures, 1)
+Expect("drawing the log asks the client about each giver", stub.SetCreatureCount() - setCreatures, 2)
 
 local buttons = VO.QuestOverlayUI.questPlayButtons
 Expect("a quest with a line has a button", buttons[748] ~= nil, true)
 Expect("...shown", buttons[748] and buttons[748]:IsShown(), true)
 Expect("...and enabled", buttons[748] and buttons[748]:IsEnabled(), true)
+Expect("a quest voiced only for its giver has its button enabled",
+    buttons[78830] and buttons[78830]:IsEnabled(), true)
 Expect("a quest with no line has one too", buttons[96130] ~= nil, true)
 Expect("...greyed out rather than absent", buttons[96130] and buttons[96130]:IsEnabled(), false)
 
@@ -245,8 +251,8 @@ Expect("with the icons off it is back beside the title", buttons[748].anchor.rel
 titleEndsAt, titleOffset = TitleEnd(row)
 Expect("...and the title has its own end back", titleEndsAt == row.StorylineTexture and titleOffset, -4)
 
-Expect("two rows drawn, two buttons displayed", table.getn(VO.QuestOverlayUI.displayedButtons), 2)
-Expect("...once, however often the log is redrawn", stub.SetCreatureCount() - setCreatures, 1)
+Expect("three rows drawn, three buttons displayed", table.getn(VO.QuestOverlayUI.displayedButtons), 3)
+Expect("...once each, however often the log is redrawn", stub.SetCreatureCount() - setCreatures, 2)
 
 -- Clicking it reads the quest's accept line, under the title the client reports rather than
 -- the one the row draws with its level prefix.
@@ -388,6 +394,14 @@ before = table.getn(played)
 detailsButton:Click()
 stub.Advance(3)
 Expect("...and plays nothing", table.getn(played), before)
+
+QuestMapFrame_ShowQuestDetails(78830)
+Expect("the details view lights Play for a quest voiced only for its giver", detailsButton:IsEnabled(), true)
+before = table.getn(played)
+detailsButton:Click()
+stub.Advance(3)
+Expect("...and it reads the giver's file", table.getn(played) > before and played[table.getn(played)],
+    "78830-accept-dwarf-male-standard")
 
 -- Contributing on: a quest the pack has no line for offers Contribute where its Play would be.
 SpokenEnv.Addon.db.profile.Contribute.HideButtons = false

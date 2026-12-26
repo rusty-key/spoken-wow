@@ -7,6 +7,7 @@
  */
 import { relinkGossip } from "@/lib/broadcast/relink";
 import { recordUpload, sameAsEnglish, uniqueById, type BroadcastRow } from "@/lib/broadcast/store";
+import { DEFAULT_GAME, isGame } from "@/lib/game";
 import { BASE_LANG, isClientLang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { currentSession } from "@/lib/session";
@@ -27,11 +28,13 @@ export async function POST(request: Request) {
   if (!session) return Response.json({ error: "sign in to send a cache" }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as
-    | { lang?: unknown; build?: unknown; texts?: unknown }
+    | { lang?: unknown; game?: unknown; build?: unknown; texts?: unknown }
     | null;
   const lang = await knownLang(body?.lang);
   // A cache is written by a game client, and not one in a language no client runs in.
   if (!lang || !isClientLang(lang)) return Response.json({ error: "unknown language" }, { status: 400 });
+  // Asked for, like the language: a cache holds a bare build number, which every client's shares.
+  const game = isGame(body?.game) ? body.game : DEFAULT_GAME;
   const raw = body?.build;
   const build = typeof raw === "number" && Number.isInteger(raw) && raw > 0 ? raw : null;
   if (!Array.isArray(body?.texts) || body.texts.length > MAX_TEXTS) {
@@ -47,7 +50,7 @@ export async function POST(request: Request) {
   ));
 
   if (lang !== BASE_LANG) {
-    const { compared, same } = await sameAsEnglish(texts);
+    const { compared, same } = await sameAsEnglish(game, texts);
     if (compared >= MIN_COMPARED && same * 2 > compared) {
       return Response.json(
         { error: "these read like English -- pick the cache from the folder named for this language" },
@@ -56,9 +59,9 @@ export async function POST(request: Request) {
     }
   }
 
-  const recorded = await recordUpload(session.user.id, lang, build, texts);
+  const recorded = await recordUpload(game, session.user.id, lang, build, texts);
   // New texts can name lines that had no id, and so tie a moment minted twice. The upload is
   // already stored, so a relink that fails is left to the next one.
-  await relinkGossip({ lang }).catch((error) => console.error("relink after a cache upload failed", error));
+  await relinkGossip(game, { lang }).catch((error) => console.error("relink after a cache upload failed", error));
   return Response.json(recorded);
 }

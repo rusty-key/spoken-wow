@@ -14,7 +14,7 @@ local Expect, Failures = H.Expecter(print)
 
 local BOOK = [[Interface\AddOns\Spoken_Quests\Textures\Book]]
 
-local lookup = {}
+local lookup = { ["104-accept-dwarf-male-standard"] = 3 }
 for _, q in ipairs({ 101, 102, 103 }) do
     lookup[q .. "-accept"] = 2; lookup[q .. "-progress"] = 2; lookup[q .. "-complete"] = 2
 end
@@ -36,6 +36,8 @@ local function Boot()
         WordTimesByFileName = { ["101-accept"] = "0 .5 1.25", [GREETING_HASH] = "0 .4" },
         GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
         GossipLookupByNPCID = { [1234] = { ["Greetings, traveller."] = GREETING_HASH } },
+        -- Recorded only in its giver's voice: no plain 104-accept.
+        QuestFileLookupByNPCID = { ["104-accept"] = { [1234] = "104-accept-dwarf-male-standard" } },
     })
     stub.Advance(2)   -- the deferred pack load
     world.title = "Test Quest"; world.questText = "Go."; world.progressText = "Done?"; world.rewardText = "Done."
@@ -346,6 +348,15 @@ Expect("a quest dialog opening cuts the NPC's voice at once", world.cvars.Sound_
 stub.Advance(1.0)
 Expect("...and its line is read under the mute", Spoken:GetCurrent() and Spoken:GetCurrent().fileName, "101-accept")
 Expect("...still muted", world.cvars.Sound_EnableDialog, "0")
+
+VO, env, Spoken = MuteBoot()
+world.questID = 104
+stub.ShowPanel("QuestFrameDetailPanel")
+Open(VO, "QUEST_DETAIL")
+Expect("a quest voiced only for its giver cuts the giver's greeting too", world.cvars.Sound_EnableDialog, "0")
+stub.Advance(1.0)
+Expect("...and is read in the giver's file", Spoken:GetCurrent() and Spoken:GetCurrent().fileName,
+    "104-accept-dwarf-male-standard")
 
 VO, env, Spoken = MuteBoot()
 world.questID = 999

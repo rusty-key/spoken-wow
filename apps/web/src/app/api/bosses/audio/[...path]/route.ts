@@ -8,14 +8,20 @@
  */
 import { langParam } from "@/lib/lang-server";
 import { isAddressable } from "@/lib/bosses/audio";
+import { gameOf } from "@/lib/teams/store";
+import { gameParam, readingGame } from "@/lib/reports/reading";
 import { serveViewed } from "@/lib/teams/viewing";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, context: { params: Promise<{ path: string[] }> }) {
   const rel = (await context.params).path.join("/");
-  if (!(await isAddressable(rel))) return new Response("no such boss audio", { status: 404 });
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
-  return serveViewed(request, "bosses", rel.slice(0, -".mp3".length), lang);
+  const game = gameParam(new URL(request.url).searchParams.get("game"));
+  const response = await readingGame(lang, game, async () => {
+    if (!(await isAddressable(await gameOf(lang), rel))) return new Response("no such boss audio", { status: 404 });
+    return serveViewed(request, "bosses", rel.slice(0, -".mp3".length), lang);
+  });
+  return response ?? new Response("no such audio", { status: 404 });
 }

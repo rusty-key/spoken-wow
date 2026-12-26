@@ -81,14 +81,14 @@ afterAll(async () => {
 
 describe("class words", () => {
   it("leaves the slot on a quest nobody marked", async () => {
-    const [kept] = await keepClassWords([submission(SENT)]);
+    const [kept] = await keepClassWords("classic", [submission(SENT)]);
     expect(kept.text).toBe(SENT);
   });
 
   it("marking puts the word back in its language's waiting rows, and intake puts it back after", async () => {
     const id = await waiting(SENT);
     const german = await waiting(SENT, "deDE");
-    const outcome = await markClassWord(id, true, MARKER);
+    const outcome = await markClassWord("classic", id, true, MARKER);
     expect(outcome).toEqual({ ok: true, questId: quest, texts: { [id]: RESTORED } });
     const { rows } = await asSystem.query<{ id: number; text: string; dedup: string }>(
       `select "id", "text", "dedup" from "contribution" where "id" = any($1::int[])`,
@@ -99,17 +99,17 @@ describe("class words", () => {
     expect(byId.get(id)).toMatchObject({ text: RESTORED, dedup: submission(RESTORED).dedup });
     expect(byId.get(german)?.text).toBe(SENT);
 
-    const [kept] = await keepClassWords([submission(SENT)]);
+    const [kept] = await keepClassWords("classic", [submission(SENT)]);
     expect(kept.text).toBe(RESTORED);
     expect(kept.dedup).toBe(submission(RESTORED).dedup);
-    const [elsewhere] = await keepClassWords([{ ...submission(SENT), locale: "deDE" }]);
+    const [elsewhere] = await keepClassWords("classic", [{ ...submission(SENT), locale: "deDE" }]);
     expect(elsewhere.text).toBe(SENT);
   });
 
   it("unmarking stops the restoring", async () => {
     const id = await waiting(SENT);
-    expect(await markClassWord(id, false, MARKER)).toEqual({ ok: true, questId: quest, texts: {} });
-    const [kept] = await keepClassWords([submission(SENT)]);
+    expect(await markClassWord("classic", id, false, MARKER)).toEqual({ ok: true, questId: quest, texts: {} });
+    const [kept] = await keepClassWords("classic", [submission(SENT)]);
     expect(kept.text).toBe(SENT);
   });
 });

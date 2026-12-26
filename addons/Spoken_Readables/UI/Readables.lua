@@ -39,7 +39,7 @@ local landed             -- the selection made for the player, where they stood;
 local openZones = {}          -- [mapID] = true: a zone's or city's line, opened
 local dungeonsOpen = {}       -- [mapID] = true: a zone's Dungeons and Raids line, opened
 local dungeonOpen = {}        -- ["mapID:map"] = true: a dungeon's line, opened
-local continentOpen = { [1414] = true, [1415] = true }
+local continentOpen = C.OpenContinents()
 local zonesOpen = {}          -- [key] = true: Other Lands' or Battlegrounds' banner, opened
 local ZONES_LABEL = { lands = "GROUP_LANDS", battlegrounds = "GROUP_BATTLEGROUNDS" }
 local IS_BATTLEGROUND = C.IS_BATTLEGROUND

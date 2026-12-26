@@ -53,7 +53,6 @@ of the side corpus/factions.json gives it (to everyone where it gives none). A l
 the database files them as the quest log does.
 """
 import argparse
-import csv
 import gzip
 import json
 import math
@@ -67,6 +66,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 QUESTS = os.path.dirname(HERE)
 sys.path.insert(0, QUESTS)
 
+from tts_cli.compendium import (ENTRY, LOCALES, PLAYABLE_RACES, SIDE_RACES, LuaText,  # noqa: E402
+                                 playable_races, quest_line, read_existing)
 from tts_cli.ignores import ignored_line_ids  # noqa: E402
 from tts_cli.quest_text import left_out, lua_string, removed_quests  # noqa: E402
 
@@ -77,14 +78,9 @@ IGNORED = os.path.join(QUESTS, "corpus", "ignored.json")
 OVERRIDES = os.path.join(QUESTS, "corpus", "compendium_overrides.json")
 OUT =os.path.join(ROOT, "addons", "Spoken_Quests", "Data", "Compendium.lua")
 CACHE = os.path.join(HERE, "cache")
-# The client's tables, in the cache pipelines/lib/wago.mjs keeps for every pipeline, under its
-# file names.
-WAGO_CACHE = os.path.join(ROOT, "pipelines", "lib", "cache", "wago")
-# Forever's client (wago.tools' wowf), and Classic Era's: the builds wago.mjs pins
-# (tests/test_compendium_tables.py holds them equal). With Era's alone, Forever's own zones and
-# sorts resolve to nothing, even where the DB names them.
-BUILD = "1.60.1.70959"
-ERA_BUILD = "1.15.9.69109"
+# Forever's tables first: with Era's alone, Forever's own zones and sorts resolve to nothing, even
+# where the DB names them.
+from tts_cli.wago import BUILD, ERA_BUILD, WAGO_CACHE, table  # noqa: E402,F401
 # Efficient Games' Forever data: what players' Forever clients recorded, per client build (EG Link,
 # CC BY 4.0, credited in THIRD_PARTY.md), at one commit of their repository: it grows every day,
 # and an export run twice must give the same file. Move it on purpose, and review the diff.
@@ -92,7 +88,6 @@ EG_COMMIT = "2ae21542f54d7168ab430d8b6248deb1f8d50a02"
 EG_DATA = f"https://raw.githubusercontent.com/JIVESCORP/eg-link-output-wowf/{EG_COMMIT}/data"
 EG_PRODUCT = "wow_classic_beta"
 EG_CACHE = os.path.join(CACHE, "efficient-games")
-LOCALES = ["deDE", "esES", "esMX", "frFR", "ptBR", "ruRU", "koKR", "zhCN", "zhTW"]
 
 # The dungeons and raids, and the other instances, under the zone their entrance is in, from the
 # table every pipeline and the addon share (pipelines/lib/dungeons.json). Forever's Excavation Site
@@ -120,28 +115,12 @@ BATTLEGROUND_ZONE = {int(m): row["zone"] for m, row in _INSTANCES["battlegrounds
 GENERIC_GIVER_ZONES = 4
 # The corpus's quest lines.
 SOURCES = ["accept", "progress", "complete"]
-# The races by side, as AllowableRaces bits (ChrRaces.PlayableRaceBit): Human, Dwarf, Night Elf,
-# Gnome and High Order Skyborne; Orc, Undead, Tauren, Troll and Windshaper Skyborne. Classic's
-# eight are bits 0-7 (race id less one), Forever's Skyborne 32 and 33.
+# Classic's eight races, as AllowableRaces bits 0-7 (race id less one).
 CLASSIC_RACES = 0xFF
-SIDE_RACES = {"alliance": 1 | 4 | 8 | 64 | 1 << 32, "horde": 2 | 16 | 32 | 128 | 1 << 33}
-PLAYABLE_RACES = SIDE_RACES["alliance"] | SIDE_RACES["horde"]
 # The class each class QuestSort is, as an AllowableClasses bit (class id less one): Warrior,
 # Paladin, Hunter, Rogue, Priest, Shaman, Mage, Warlock, Druid.
 SORT_CLASS = {81: 1 << 0, 141: 1 << 1, 261: 1 << 2, 162: 1 << 3, 262: 1 << 4, 82: 1 << 6, 161: 1 << 7,
               61: 1 << 8, 263: 1 << 10}
-
-
-def table(name, locale="enUS", build=BUILD):
-    os.makedirs(WAGO_CACHE, exist_ok=True)
-    path = os.path.join(WAGO_CACHE, f"{name}-{locale}-{build}.csv")
-    if not os.path.exists(path):
-        url = f"https://wago.tools/db2/{name}/csv?build={build}&locale={locale}"
-        request = urllib.request.Request(url, headers={"User-Agent": "curl/8.0"})
-        with urllib.request.urlopen(request) as response, open(path, "wb") as out:
-            out.write(response.read())
-    with open(path, encoding="utf-8") as f:
-        return list(csv.DictReader(f))
 
 
 def zone_assignments(uimap_rows, assign_rows):
@@ -624,13 +603,6 @@ def chain_links(rows, known, later=None, lines=None):
     return links
 
 
-def playable_races(mask):
-    """The playable races a race mask (PlayableRaceBit, as Forever's client has it) lets take a
-    quest, 0 for anyone. The bits kept are all below 2^53, so a Lua number holds the mask exactly."""
-    races = mask & PLAYABLE_RACES
-    return 0 if races == PLAYABLE_RACES else races
-
-
 def db_races(mask):
     """A DB AllowableRaces as Forever's client has the quest's races.
 
@@ -902,50 +874,6 @@ def sort_line(sid, names):
     return f"\t\t[{sid}] = {{ {', '.join([lua_string(names.get('enUS', str(sid)))] + locs)} }},"
 
 
-class LuaText(str):
-    """Lua written as it is: a chain's name read back from a file this wrote (parse_quest_line)."""
-
-
-def lua_name(name):
-    if isinstance(name, LuaText):
-        return str(name)
-    if isinstance(name, int):
-        return str(name)
-    locs = [f"{l} = {lua_string(name[l])}" for l in LOCALES if name.get(l)]
-    return "{ %s }" % ", ".join([lua_string(name["enUS"])] + locs)
-
-
-def quest_line(qid, title, zones=(), group=None, races=0, classes=0, prev=None, name=None, dungeon=None,
-               ender=None, notext=False):
-    parts = [lua_string(title)]
-    if zones:
-        parts.append("zones = { %s }" % ", ".join(str(z) for z in zones))
-    if dungeon and zones:
-        parts.append(f"dungeon = {dungeon}")
-    if isinstance(group, str):
-        parts.append(f"sort = {lua_string(group)}")
-    elif group:
-        parts.append(f"sort = {group}")
-    if prev:
-        parts.append(f"prev = {prev}")
-    if name is not None:
-        parts.append(f"name = {lua_name(name)}")
-    if ender:
-        kind, npc = ender.split(":")
-        parts.append(f"{'enderObject' if kind == 'gameobject' else 'ender'} = {npc}")
-    # Every race or class, or none named, is anyone, and goes unsaid. Classes are Classic's nine
-    # (bits by id less one); the DB's "all" is every bit set.
-    races = playable_races(races)
-    if races:
-        parts.append(f"races = {races}")
-    classes = classes & 0x5DF
-    if classes and classes != 0x5DF:
-        parts.append(f"classes = {classes}")
-    if notext:
-        parts.append("notext = true")
-    return f"\t\t[{qid}] = {{ {', '.join(parts)} }},"
-
-
 def render(quest_lines, sort_lines):
     return f"""-- AUTO-GENERATED by pipelines/quests/tools/export_compendium.py. Do not edit by hand.
 --
@@ -982,9 +910,6 @@ SpokenQuestsCompendium = {{
 \t}},
 }}
 """
-
-
-ENTRY = re.compile(r"^\t\t\[(-?\d+)\] = \{ .* \},$")
 
 
 def _lua_value(text, at):
@@ -1065,23 +990,6 @@ def reapply_overrides(quest_lines, entries):
         out[qid] = quest_line(qid, rec["title"], rec["zones"], rec["sort"], rec["races"], rec["classes"], rec["prev"],
                               name, rec.get("dungeon"), ender, notext)
     return out
-
-
-def read_existing(path):
-    """The quest and sort lines of a file this wrote, as they are. An older file's dungeon names
-    are left behind: Spoken's Data/Dungeons.lua has them."""
-    quest_lines, sort_lines, into = {}, {}, None
-    with open(path, encoding="utf-8") as f:
-        for line in f.read().splitlines():
-            if line == "\tquests = {":
-                into = quest_lines
-            elif line == "\tsorts = {":
-                into = sort_lines
-            elif line == "\t},":
-                into = None
-            elif into is not None and ENTRY.match(line):
-                into[int(ENTRY.match(line).group(1))] = line
-    return quest_lines, sort_lines
 
 
 def refile_dungeon(line):

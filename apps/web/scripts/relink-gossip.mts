@@ -10,13 +10,14 @@
  */
 import { closeDb } from "@/lib/db";
 import { relinkGossip } from "@/lib/broadcast/relink";
+import { DEFAULT_GAME } from "@/lib/game";
 
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is unset -- say which database to relink.");
   process.exit(1);
 }
 const dryRun = process.argv.includes("--dry-run");
-const { linked, merges } = await relinkGossip({ dryRun });
+const { linked, merges } = await relinkGossip(DEFAULT_GAME, { dryRun });
 console.log(`${dryRun ? "would link" : "linked"} ${linked} lines by text`);
 for (const [line, into] of merges) console.log(`${dryRun ? "would merge" : "merged"} ${line} into ${into}`);
 await closeDb();

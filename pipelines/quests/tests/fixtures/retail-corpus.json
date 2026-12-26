@@ -1,0 +1,43 @@
+{
+  "game": "retail",
+  "lines": [
+    {
+      "lineId": "q:783:accept",
+      "source": "accept",
+      "questId": 783,
+      "questTitle": "A Made-Up Errand",
+      "npcType": "creature",
+      "npcId": 823,
+      "npcName": "Deputy Placeholder",
+      "race": "human",
+      "gender": "male",
+      "voice": "human-male-standard",
+      "originalText": "These words were made up for a test, $N."
+    },
+    {
+      "lineId": "q:783:complete:f",
+      "source": "complete",
+      "questId": 783,
+      "questTitle": "A Made-Up Errand",
+      "npcType": "creature",
+      "npcId": 197,
+      "npcName": "Marshal Placeholder",
+      "race": "human",
+      "gender": "male",
+      "voice": "human-male-standard",
+      "originalText": "Well done, sister.",
+      "build": "11.2.5/63906"
+    },
+    {
+      "lineId": "g:0123456789abcdef0123456789abcdef",
+      "source": "gossip",
+      "npcType": "creature",
+      "npcId": 823,
+      "npcName": "Deputy Placeholder",
+      "race": "human",
+      "gender": "male",
+      "voice": "human-male-standard",
+      "originalText": "Nobody ever said this."
+    }
+  ]
+}

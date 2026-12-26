@@ -13,7 +13,7 @@ import { fill } from "@/lib/site-text/format";
 import { QuestLine, useNpcAnswers, WhoSpeaks } from "@/components/NpcAnswers";
 import SendersButton from "@/components/SendersButton";
 import { useLocalDates } from "@/components/useLocalDates";
-import type { ClientSummary } from "@/lib/contributions/client";
+import { clientsLabel, type ClientSummary } from "@/lib/contributions/client";
 import { genderSplit, hasClassSlot, readerSide, wordDiff, type DiffPart } from "@/lib/contributions/compare";
 import type { ContributionStatus } from "@/lib/contributions/contributions";
 import { otherGender, readingWord, sexWord, type ReaderGender } from "@/lib/contributions/gender";
@@ -53,7 +53,7 @@ export type CorrectionRow = {
   quest: { title: string; questId: number; stage: QuestStage | null; classWord: boolean } | null;
   /** Who the player's client said speaks the line; null when the envelope named nobody. */
   npc: { npcId: number; npcName: string | null } | null;
-  client: ClientSummary;
+  clients: ClientSummary[];
   locale: string;
   count: number;
   createdAt: string;
@@ -463,8 +463,7 @@ export default function CorrectionTable({
 
             <div className="bs-meta">
               <span>
-                {row.client.label} · {row.locale}
-                {row.client.buildNumber ? ` · ${row.client.buildNumber}` : null}
+                {clientsLabel(row.clients, row.locale)}
               </span>
               {row.readerGender ? <span>{fill(t.corrections.theirsReadBy, { gender: sexWord(t, row.readerGender) })}</span> : null}
               {wording.readBy.length ? <span>{fill(t.corrections.oursReadBy, { who: readingWord(t, wording.readBy) })}</span> : null}

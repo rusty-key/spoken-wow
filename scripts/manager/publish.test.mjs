@@ -880,3 +880,55 @@ test("delisting again after index.json failed to write takes the pack out of it 
   assert.equal(index(store).packs.SpokenPlacesAudio_deDE, undefined);
   assert.deepEqual(index(store).addons, SPOKEN);
 });
+
+// A Retail pack is listed where a Manager from before `clients` never looks.
+const midnight = { slug: "midnight", name: "Midnight", official: true };
+const retailFolder = "SpokenPlacesAudio_deDE_midnight";
+const retailPacks = [{ folder: retailFolder, section: "places", lang: "deDE", team: midnight, clients: ["retail"] }];
+const retailDist = (files = {}) => distOf({ [retailFolder]: { [`${retailFolder}.toc`]: toc("1.0.0"), ...files } });
+
+test("a Retail pack is listed in retailPacks alone, and Classic's packs stay as they were", async () => {
+  const store = await legacyChannel();
+  await run(store, distOf({ SpokenPlacesAudio_frFR: { "SpokenPlacesAudio_frFR.toc": "toc" } }), { packs: [{ folder: "SpokenPlacesAudio_frFR", section: "places", lang: "frFR" }], now: later });
+  const before = indexV2(store);
+  assert.ok(!("retailPacks" in before));
+  await run(store, retailDist(), { packs: retailPacks, now: new Date("2026-10-20T00:00:00Z") });
+  const v2 = indexV2(store);
+  assert.deepEqual(v2.packs, before.packs);
+  assert.deepEqual(Object.keys(v2.retailPacks), [retailFolder]);
+  assert.deepEqual(v2.retailPacks[retailFolder].clients, ["retail"]);
+  assert.equal(index(store).packs[retailFolder], undefined);
+
+  // A Classic release after it keeps it, and its own next one builds on it.
+  await run(store, distOf({ SpokenPlacesAudio_frFR: { "SpokenPlacesAudio_frFR.toc": "toc 2" } }), { packs: [{ folder: "SpokenPlacesAudio_frFR", section: "places", lang: "frFR" }], now: new Date("2026-10-21T00:00:00Z") });
+  assert.deepEqual(indexV2(store).retailPacks, v2.retailPacks);
+  const next = await run(store, retailDist({ "s/1.ogg": "eins" }), { packs: retailPacks, bump: "minor", now: new Date("2026-10-22T00:00:00Z") });
+  assert.equal(next.version, "1.1.0");
+});
+
+test("a Retail pack is staged, promoted and delisted in its own list", async () => {
+  const store = await legacyChannel();
+  const { staged } = await run(store, retailDist(), { packs: retailPacks, stage: true, now: later });
+  await promoting(store, staged);
+  assert.deepEqual(Object.keys(indexV2(store).retailPacks), [retailFolder]);
+  assert.equal(indexV2(store).packs[retailFolder], undefined);
+  await delist({ store, signingKey: keys.privateKey, folders: [retailFolder], log: quiet });
+  assert.deepEqual(indexV2(store).retailPacks, {});
+});
+
+test("a Retail pack never takes a Classic folder, nor a Classic pack a Retail one", async () => {
+  const store = await legacyChannel();
+  const plain = "SpokenPlacesAudio_deDE";
+  const retailPlain = [{ ...retailPacks[0], folder: plain }];
+  await assert.rejects(run(store, distOf({ [plain]: { [`${plain}.toc`]: "toc" } }), { packs: retailPlain, now: later }), /a folder with no team slug is Classic's/);
+  await run(store, retailDist(), { packs: retailPacks, now: later });
+  const { clients: _, ...classic } = retailPacks[0];
+  await assert.rejects(run(store, retailDist({ "s/1.ogg": "eins" }), { packs: [classic], now: new Date("2026-10-20T00:00:00Z") }), /is a Retail pack on the channel/);
+  await assert.rejects(run(store, retailDist(), { packs: [{ ...retailPacks[0], clients: ["retail", "forever"] }], now: new Date("2026-10-20T00:00:00Z") }), /is Retail's alone/);
+
+  const other = await legacyChannel();
+  await run(other, retailDist(), { packs: [classic], now: later });
+  await assert.rejects(run(other, retailDist({ "s/1.ogg": "eins" }), { packs: retailPacks, now: new Date("2026-10-20T00:00:00Z") }), /is a Classic pack on the channel/);
+  const { staged } = await run(memoryStore(), retailDist(), { packs: retailPacks, stage: true, now: later });
+  await assert.rejects(promoting(other, staged), /is a Classic pack on the channel/);
+});

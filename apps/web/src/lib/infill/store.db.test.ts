@@ -9,12 +9,19 @@ const file = `quests/test-${randomBytes(6).toString("hex")}.mp3`;
 const line = { originalText: "Hail, $c.", text: "Hail, adventurer.", playerGender: null };
 vi.mock("@/lib/audio", async (original) => ({
   ...(await original<object>()),
-  fileIndex: async () => new Map([[file, line]]),
+  fileIndex: async () => new Map([[file, lines[0]]]),
 }));
+
+/** Every corpus line, where the index above holds one per file. */
+const spoken = (lineId: string) => ({
+  ...line, lineId, fileName: file.slice("quests/".length, -".mp3".length), questId: 2, generatable: true, npcName: lineId, voice: "orc", questTitle: null,
+});
+const lines = [spoken("q:2:first"), spoken("q:3:second")];
+vi.mock("@/lib/quests/catalogue", async (original) => ({ ...(await original<object>()), corpus: async () => ({ lines }) }));
 
 const { closeDb, queryIn } = await import("@/lib/db");
 const { asSystem, dropLang, dropTeam, newTeamIn, testUser, uniqueLang } = await import("@/lib/teams/testing");
-const { addClip, infillTake, isInfillAudio } = await import("./store");
+const { addClip, infillPage, infillTake, isInfillAudio } = await import("./store");
 
 const sha = () => randomBytes(32).toString("hex");
 
@@ -45,6 +52,13 @@ it("keeps a clip for English's team alone, and serves only audio a clip names", 
     await dropLang(lang);
     await user.cleanup();
   }
+});
+
+it("finds a file by any line that shares it", async () => {
+  for (const q of ["q:2:first", "q:3:second"]) {
+    expect((await infillPage({ kind: "any", state: "any", q, page: 1 })).lines.map((each) => each.file)).toEqual([file]);
+  }
+  expect((await infillPage({ kind: "any", state: "any", q: "q:4:none", page: 1 })).total).toBe(0);
 });
 
 it("has no take for a file no $r or $c line names", async () => {

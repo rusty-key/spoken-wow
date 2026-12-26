@@ -410,7 +410,7 @@ end
 -- instance's own map is asked instead, and Spoken's Data/Dungeons.lua names the area whose story
 -- is its card. Once per character, by the heard record: an instance can be entered any number of
 -- times, and its story may already have been read at an outdoor area of the same name. With Read
--- Every Visit, again on any entry once the chosen wait has passed.
+-- Each Place on a day, week or month, again on any entry once that wait has passed.
 
 -- The story { mapID, key } of the dungeon or raid the player is in, or nil.
 local function InstanceStory()
@@ -578,10 +578,10 @@ end
 -- Discovery handling
 --------------------------------------------------------------------------------
 
--- Include Places Found Before may have read a discovered place already: at login it reads a
--- new character's zone, which the game announces only when the character walks out into it. Read
--- Every Visit reads on the zone change that comes with a discovery, so a place it read moments ago
--- is not read twice.
+-- `autoplayExplored` may have read a discovered place already: at login it reads a new
+-- character's zone, which the game announces only when the character walks out into it. Once a
+-- Day, Week or Month reads on the zone change that comes with a discovery, so a place it read
+-- moments ago is not read twice.
 local function HeardAlready(mapID, key, areaName)
 	if (not ReadsKnownPlaces() and not SpokenPlaces:SharesHistory()) or Due(mapID, key) then
 		return false

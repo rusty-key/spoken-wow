@@ -84,6 +84,31 @@ end
 -- [encounter id] = { { map, key }, ... }, from Data/Bosses.lua, built on first use. A fight against
 -- two bosses at once (the Weaver and Dreamscythe) is one encounter of both.
 local byEncounter
+
+local forgets = { function() byEncounter = nil end }
+
+--- Have `forget()` called when a voice pack adds bosses, for what was built from the module's data
+--- to be built again with them.
+function Bosses:OnContentAdded(forget)
+	table.insert(forgets, forget)
+end
+
+--- Lay content packs and voice packs over the module's data, once its data files have run.
+--- On Retail that data goes first.
+function Bosses:ApplyContent()
+	if not Spoken.ApplyContent then return end
+	local maps = _G.SpokenBosses and SpokenBosses.maps
+	Spoken:DropBuiltinContent(maps, _G.SpokenBossCreatures, _G.SpokenBossStories,
+		_G.SpokenBossCameraGroups, _G.SpokenBossCameraNudges)
+	Spoken:ApplyContent("bosses", {
+		maps = maps, creatures = _G.SpokenBossCreatures,
+		stories = _G.SpokenBossStories, cameraGroups = _G.SpokenBossCameraGroups,
+		cameraNudges = _G.SpokenBossCameraNudges,
+	}, function()
+		for _, forget in ipairs(forgets) do forget() end
+	end)
+end
+
 local function Encounters()
 	if byEncounter then return byEncounter end
 	byEncounter = {}

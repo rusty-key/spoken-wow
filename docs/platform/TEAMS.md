@@ -480,7 +480,8 @@ with several. The scripts run by hand that read one team's rows (`acted.mjs`, `f
   recorded their takes is counted as the team's own release page counted it when its build started
   (the takes live then). Each line plays the version built (`/api/releases/<id>/take`, a site owner's
   alone: the take routes serve another team only its live takes), and says so where the team recut it
-  since. A link opens the explorer on `?team=<slug>`. **Approve** makes
+  since. The page also shows the run that holds the queue, whichever team's, with how far it is, and
+  how many runs each approved version waits behind. A link opens the explorer on `?team=<slug>`. **Approve** makes
   the staged run `approved` and queues a `promote` run (`scripts/manager/cli.mjs promote`), which
   writes the staged entries into both indexes; its success makes the staged run `done`, so `done`
   keeps meaning "players have it", and the team's pending counts drop only then. An `approved`

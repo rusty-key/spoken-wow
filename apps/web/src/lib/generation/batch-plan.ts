@@ -11,6 +11,7 @@ import { broadcastStatuses } from "@/lib/broadcast/store";
 import { baseLineId } from "@/lib/contributions/naming";
 import type { CorpusLine } from "@/lib/corpus";
 import type { Lang } from "@/lib/lang";
+import { barkCatalogue } from "@/lib/barks/catalogue";
 import { catalogue as bossCatalogue } from "@/lib/bosses/catalogue";
 import { catalogue as zoneCatalogue } from "@/lib/places/catalogue";
 import { catalogue as bookCatalogue } from "@/lib/readables/catalogue";
@@ -32,6 +33,7 @@ import { queueWorker } from "./boot";
 import type { Preference } from "./preference";
 import { createBatch, enqueue, type QueueEntry } from "./queue";
 import { refusalResponse, storageRefusal } from "@/lib/blobs/keep";
+import { gameOf } from "@/lib/teams/store";
 import type { Provider } from "./speakers/speaker";
 
 export type Plan = {
@@ -179,7 +181,7 @@ export async function planQuestsByFilters(
     searchContext(needsStale(parsed), needsDirty(parsed), lang, true, needsLevels(parsed)),
     // The recorded filter, as /api/quests/search/lines narrowed the quote.
     parsed.recorded ? recordingsFor("quests", lang) : undefined,
-    parsed.broadcast ? broadcastStatuses() : undefined,
+    parsed.broadcast ? gameOf(lang).then(broadcastStatuses) : undefined,
     pinnedFor(lang, provider),
   ]);
   if (!recordings) parsed = { ...parsed, recorded: undefined };
@@ -238,7 +240,7 @@ function planEntries<T extends { id: string }>(entries: readonly T[], ids: strin
 }
 
 export async function planCatalogue(
-  section: "places" | "readables" | "bosses",
+  section: Source,
   ids: string[],
   lang: Lang,
 ): Promise<Plan> {
@@ -269,6 +271,21 @@ export async function planCatalogue(
             npcName: page.pageCount > 1 ? `${page.title} (${page.pageNumber}/${page.pageCount})` : page.title,
             preview: page.spoken.slice(0, 120),
             characters: page.spoken.length,
+          },
+        };
+      });
+    // Quests lines are planned by filters; the ones queued by id are barks.
+    case "quests":
+      return planEntries(await barkCatalogue(lang), ids, (entry) => {
+        if (!entry.voice || !entry.file) return { drop: "no-voice" };
+        if (entry.text.trim() === "") return { drop: "no-text" };
+        return {
+          job: {
+            lineId: entry.id,
+            file: entry.file,
+            npcName: `${entry.type} ${entry.kind}`,
+            preview: entry.text.slice(0, 120),
+            characters: entry.text.length,
           },
         };
       });

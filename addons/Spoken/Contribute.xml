@@ -6,4 +6,5 @@
     <Include file="Chat.lua"/>
     <Include file="Feedback.lua"/>
     <Include file="VoiceNotice.lua"/>
+    <Include file="SlowReload.lua"/>
 </Ui>

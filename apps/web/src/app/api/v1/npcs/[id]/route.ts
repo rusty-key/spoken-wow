@@ -2,6 +2,7 @@ import { bodyOf, objectOf } from "@/lib/api-body";
 import { BASE_LANG } from "@/lib/lang";
 import { applyLanguageDirection, directionRequest, NO_LANGUAGE_DIRECTION } from "@/lib/npc/direction-request";
 import { getResolution, parseResolutionKey, resolutionKey } from "@/lib/npc/store";
+import { gameOf } from "@/lib/teams/store";
 import { withToken } from "@/lib/text-api/guard";
 import { languageDirectionsOf, npcItem } from "@/lib/text-api/npcs";
 import { decodeId, invalid } from "@/lib/text-api/respond";
@@ -18,7 +19,7 @@ export async function GET(request: Request, { params }: Params) {
     const key = parseResolutionKey(id);
     if (!key) return unknownNpc(id);
     const [npc, own] = await Promise.all([
-      getResolution(key.npcKind, key.npcId),
+      getResolution(await gameOf(context.lang), key.npcKind, key.npcId),
       languageDirectionsOf(context.lang),
     ]);
     if (!npc) return unknownNpc(id);
@@ -39,7 +40,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
     const body = objectOf(await bodyOf(request));
     if (!body || !("direction" in body)) return invalid("send JSON with a direction");
-    const read = await directionRequest({ ...key, direction: body.direction ?? "" });
+    const read = await directionRequest(await gameOf(context.lang), { ...key, direction: body.direction ?? "" });
     if (read instanceof Response) return read;
     await applyLanguageDirection(read, context.lang, context.userId);
     const own = new Map(read.direction === null ? [] : [[resolutionKey(key.npcKind, key.npcId), read.direction]]);

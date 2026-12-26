@@ -10,14 +10,17 @@ vi.mock("@/lib/grants/store", () => ({
   viewerOf: async (s: typeof session) => (s ? { role: s.user.role, grants } : null),
 }));
 // A request with no team in its address: the core team's.
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-spoken-rest": "/frFR/quests?q=wolf" }) }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`);
   },
+  notFound: () => {
+    throw new Error("not found");
+  },
 }));
 
-const { backstageDenied, requireBackstage } = await import("./backstage");
+const { backstageDenied, featureDenied, requireBackstage, requireFeature } = await import("./backstage");
 
 beforeEach(() => {
   session = null;
@@ -48,10 +51,22 @@ describe("backstageDenied", () => {
 
 describe("requireBackstage", () => {
   it("sends somebody signed out to sign in, and a member to their profile", async () => {
-    await expect(requireBackstage("enUS")).rejects.toThrow("redirect /login");
+    await expect(requireBackstage("enUS")).rejects.toThrow("redirect /login?next=%2Fquests%3Fq%3Dwolf");
     session = { user: { id: "u", role: "member" } };
     await expect(requireBackstage("enUS")).rejects.toThrow("redirect /profile");
     grants = [{ lang: "enUS", capability: "edit" }];
     await expect(requireBackstage("enUS")).resolves.toBeUndefined();
+  });
+});
+
+describe("an unreleased feature", () => {
+  it("is refused to a maintainer and open to a site admin", async () => {
+    session = { user: { id: "u", role: "member" } };
+    grants = [{ lang: "enUS", capability: "admin" }];
+    expect((await featureDenied("barks"))?.status).toBe(403);
+    await expect(requireFeature("barks")).rejects.toThrow("not found");
+    session = { user: { id: "u", role: "admin" } };
+    expect(await featureDenied("barks")).toBeNull();
+    await expect(requireFeature("barks")).resolves.toBeUndefined();
   });
 });

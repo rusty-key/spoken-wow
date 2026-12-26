@@ -11,7 +11,10 @@ import { db } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 
-import { DELETED } from "./delete";
+import { GAMES } from "@/lib/game";
+import { tableOf } from "@/lib/tables";
+
+import { DELETED_FROM } from "./delete";
 import { forgetTeams, type TeamId } from "./store";
 
 let fixtures: Pool | undefined;
@@ -162,7 +165,7 @@ export async function runningJob(lang: Lang, team: TeamId): Promise<{ cleanup: (
 
 /** The team with every row under it, as a deletion takes them, and its reports. */
 export async function dropTeam(team: TeamId): Promise<void> {
-  for (const table of [...DELETED, "report"]) await asSystem.query(`delete from "${table}" where "teamId" = $1`, [team]);
+  for (const table of [...DELETED_FROM, `"report"`]) await asSystem.query(`delete from ${table} where "teamId" = $1`, [team]);
   await asSystem.query(`delete from "team" where "id" = $1`, [team]);
   // A language it shared is one team's again: the memo would still have the caller in no team there.
   forgetTeams();
@@ -198,7 +201,7 @@ export async function uniqueLang({ textByTeam = false } = {}): Promise<Lang> {
 /** uniqueLang's row, with the activity and grants left in it; its teams are dropped first. */
 export async function dropLang(lang: Lang): Promise<void> {
   await asSystem.query(`delete from "activity" where "lang" = $1`, [lang]);
-  await asSystem.query(`delete from "language_grant" where "lang" = $1`, [lang]);
+  for (const game of GAMES) await asSystem.query(`delete from ${tableOf(game, "language_grant")} where "lang" = $1`, [lang]);
   await asSystem.query(`delete from "language" where "code" = $1`, [lang]);
   forgetLanguages();
 }

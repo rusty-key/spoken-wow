@@ -15,7 +15,7 @@ export function jobLabel(job: JobProgress): string {
     case 'extracting':
       return S.jobs.extracting
     case 'installing':
-      return job.action === 'uninstall' ? S.jobs.removing : S.jobs.installing
+      return job.action === 'uninstall' ? S.jobs.removing : job.action === 'move' ? S.jobs.moving : S.jobs.installing
     case 'done':
       return S.jobs.done
     case 'cancelled':

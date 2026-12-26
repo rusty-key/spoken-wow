@@ -1,17 +1,17 @@
 /** Making one infilled clip: each placeholder replaced in turn on the admin's own fish.audio key. */
 import "server-only";
 
-import { failure, type Failure } from "@/lib/generation/errors";
-import { infill } from "@/lib/generation/fish-infill";
+import type { Failure } from "@/lib/generation/errors";
 import { BASE_LANG } from "@/lib/lang";
 import { keepDesignAudio } from "@/lib/voice-design/audio";
 import { lineTake } from "@/lib/voice-design/sources";
 import type { FishOptions } from "@/lib/voices/fish";
 
-import { decode, encodeMp3, framesOf, patch, RATE, silencesOf, wavOf } from "./audio";
+import { decode, encodeMp3, RATE, silencesOf, startsOf } from "./audio";
 import { addClip, type InfillTake } from "./store";
 import type { InfillClip, InfillSpans } from "./types";
-import { editsFor, placeholdersOf, spanOf, transcriptWith, type Edit, type Placeholder, type Reader, type Span } from "./words";
+import { replaceWords } from "./voice";
+import { editsFor, joinAdjacent, placeholdersOf, spanOf, transcriptWith, type Edit, type Placeholder, type Reader, type Span } from "./words";
 
 /** For all of a clip's requests: nginx gives up at 60 s, and a clip finished after that is paid for unseen. */
 const DEADLINE_MS = 45_000;
@@ -38,12 +38,13 @@ export async function suggestSpans(take: InfillTake): Promise<InfillSpans> {
   if (!times) return { spans: placeholders.map(() => null) };
   const samples = await samplesOf(take);
   const silences = await silencesOf(samples);
-  return { spans: placeholders.map(({ word }) => spanOf(word, times, silences, samples.length / RATE)) };
+  const starts = startsOf(samples, times);
+  return { spans: placeholders.map(({ word }) => spanOf(word, times, starts, silences, samples.length / RATE)) };
 }
 
 /** The placeholder's span, begun at its article where that is said again too. */
-function widened(span: Span, edit: Edit, { word }: Placeholder, times: number[] | null): Span {
-  return times && edit.from < word ? { ...span, start: Math.min(span.start, times[edit.from]) } : span;
+function widened(span: Span, edit: Edit, { word }: Placeholder, starts: number[] | null): Span {
+  return starts && edit.from < word ? { ...span, start: Math.min(span.start, starts[edit.from]) } : span;
 }
 
 export async function makeClip(
@@ -58,30 +59,20 @@ export async function makeClip(
   const edits = editsFor(take.shown, placeholders, reader);
   if (!edits) throw new InfillError("Pick a race and a class for this line.");
   if (spans.length !== placeholders.length) throw new InfillError("Every word to replace needs its start and end.");
-  let samples = await samplesOf(take);
-  const durationSec = samples.length / RATE;
-  const cuts = spans.map((span, i) => widened(span, edits[i], placeholders[i], take.wordTimes));
+  const whole = await samplesOf(take);
+  const durationSec = whole.length / RATE;
+  const starts = take.wordTimes && startsOf(whole, take.wordTimes);
+  const cuts = spans.map((span, i) => widened(span, edits[i], placeholders[i], starts));
   for (const [i, { start, end }] of cuts.entries()) {
     if (!(start >= (cuts[i - 1]?.end ?? 0) && end > start && end <= durationSec + 0.01)) {
       throw new InfillError("A word's start and end must be inside the clip, in order, and not overlap the next word's.");
     }
   }
 
-  let raw = samples;
-  const signal = AbortSignal.timeout(DEADLINE_MS);
-  // The last word first, so the times of the words before it still hold.
-  for (let i = edits.length - 1; i >= 0; i--) {
-    const frames = framesOf(cuts[i], samples.length);
-    const answer = await infill({ audio: wavOf(samples), transcript: transcriptWith(take.shown, edits, i), ...frames, signal }, options);
-    if (!answer.ok) return answer;
-    try {
-      raw = await decode(answer.audio);
-      samples = patch(samples, raw, frames);
-    } catch (error) {
-      console.error("infill: unusable answer", error);
-      return { ok: false, failure: failure("upstream", "fish.audio answered with audio that cannot be used. It may still have charged for it.") };
-    }
-  }
+  const joined = joinAdjacent(edits, cuts);
+  const replaced = await replaceWords(whole, take.shown, joined.edits, joined.spans, options, AbortSignal.timeout(DEADLINE_MS));
+  if (!replaced.ok) return replaced;
+  const { samples, raw } = replaced;
 
   const [patchedSha256, rawSha256] = await Promise.all(
     [samples, raw].map(async (each) => keepDesignAudio(await encodeMp3(each), BASE_LANG)),

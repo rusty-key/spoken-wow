@@ -61,7 +61,7 @@ We don't support them, so questions about them go to their maintainers.
 
 ## The Spoken Manager does not find my game
 
-Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_classic_era_` or `_anniversary_` folders, or the `Interface/AddOns` folder. On Linux the Manager looks inside Wine prefixes (`$WINEPREFIX`, `~/.wine`, `~/Games/*`, Lutris, Bottles, Steam/Proton and Heroic); anywhere else, add the folder yourself.
+Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_classic_era_`, `_anniversary_` or `_retail_` folders, or the `Interface/AddOns` folder. On Linux the Manager looks inside Wine prefixes (`$WINEPREFIX`, `~/.wine`, `~/Games/*`, Lutris, Bottles, Steam/Proton and Heroic); anywhere else, add the folder yourself.
 
 ## The Spoken Manager will not start or my system blocks it
 
@@ -72,13 +72,6 @@ Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_
 ## How do I update Spoken and the voice packs?
 
 In the Spoken Manager, a game's card shows an **Update** button when Spoken or any installed voice pack has a newer version; one press updates them all. Turn on **Keep Spoken Up to Date** in the Manager's settings and it installs these updates by itself. If you move from CurseForge to the Manager, it finds the addons already installed and updates over them; turn off the CurseForge app's updates for Spoken so the Manager handles them all. Otherwise, the CurseForge app updates its own installs. By hand, download the new zips and unzip them over the old folders.
-
-## The game freezes for many seconds on /reload
-
-The game goes over every file under `Interface/AddOns` before it reloads, and the voice packs are tens of thousands of files. Turning a pack off in the AddOns list does not help, as its files are still there. Two things do:
-
-- Uninstall the packs you do not listen to: another language, or the other faction's quests.
-- With a Spoken newer than 3.16.0, move the recordings to a folder outside AddOns and name it with `/sp folder Interface\SpokenAudio`. They have to be moved again after a voice pack updates. The steps and a script that does it: https://github.com/rusty-key/spoken-wow/blob/master/docs/spoken/RECORDINGS-FOLDER.md
 
 ## Can I go back to the old voices?
 
@@ -154,7 +147,7 @@ Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoke
 
 ## Places are only read once
 
-Places reads each zone and area once per character by default. Turn on **Read Every Visit** under When to Read on the **Places** page and choose how long to wait before the same place is read again. **Forget Visited Places** (`/spp forget`) clears this character's list.
+Places reads each zone and area once per character by default. To hear them again, set **Read Each Place** under When to Read on the **Places** page to **Once a Day**, **Once a Week** or **Once a Month**. **Forget Visited Places** (`/spp forget`) clears this character's list.
 
 ## What are the slash commands?
 
@@ -166,7 +159,6 @@ Places reads each zone and area once per character by default. Turn on **Read Ev
 - `/sp compendium`: open Azeroth's Compendium
 - `/sp settings`: settings
 - `/sp reset`: put the window and subtitles back in place
-- `/sp folder`: where the voice recordings are looked for (`/sp folder Interface\SpokenAudio` or `/sp folder off`)
 - `/sp diagnostics`: print what Spoken sees, for a bug report
 - `/sp help`: every command
 
@@ -210,7 +202,7 @@ Press the **Report** (bug) button on the subtitles or the window while the line 
 
 Voices do get redone, and specific feedback is what helps most: which character or race, in which language, and what is off, such as the accent, the age, the tone, the pace or how a name is said. An example of a line or NPC helps too. Post it here on the Discord.
 
-You can also rate the English voices at https://spoken.quest/listen: play each one, vote on whether it fits the character, and add a note on what would make it right. It needs no account. For a single bad line, press the **Report** (bug) button while it plays.
+You can also rate the English voices at https://spoken.quest/listen: play each one, vote on whether it fits the character, and add a note on what would make it right. It needs no account. If you designed a voice that fits better, send a sample at https://spoken.quest/listen/offer (this one needs an account). For a single bad line, press the **Report** (bug) button while it plays.
 
 ## How do I report a bug or a Lua error?
 
@@ -226,6 +218,6 @@ Nothing leaves your game until you send it. `/sp send` shows these steps in game
 
 ## How can I help with voices, translations or code?
 
-Voices and translations are worked on with the team on the Discord: https://spoken.quest/discord. The addon is open source at https://github.com/rusty-key/spoken-wow, and issues and pull requests are welcome.
+Voices and translations are worked on with the team on the Discord: https://spoken.quest/discord. To offer a voice you designed yourself, send a sample at https://spoken.quest/listen/offer; it needs an account. The addon is open source at https://github.com/rusty-key/spoken-wow, and issues and pull requests are welcome.
 
 Anyone can also make a voice pack, for example in a new language or with other voices. The guide is at https://github.com/rusty-key/spoken-wow/blob/master/community/README.md, and the voices are generated with your own key. Submit the pack at https://spoken.quest/packs: once it is approved, it shows on the Spoken Manager's **Community** page.

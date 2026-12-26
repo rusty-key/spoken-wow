@@ -51,7 +51,7 @@ local selection          -- { quest = id } | { mapID = id } | { sort = id } | { 
                          -- | { chain = key, ids = { id... }, first = id, where = key } | nil
 local landed             -- the selection made for the player, where they stood; any other they chose
 local openZones = {}     -- [mapID] = true: a zone's or city's line, opened
-local continentOpen = { [1414] = true, [1415] = true }
+local continentOpen = {}  -- [mapID] = true: a continent's banner, opened
 local groupOpen = {}
 local sectionOpen = {}
 
@@ -147,6 +147,21 @@ local function Kept()
     return db.CompendiumText[Locale()]
 end
 
+-- Whether the client's own words are in the Text Language, which is fixed for the session: read in
+-- another, a quest with none in it shows the English, not the client's.
+local readsClient
+local function ReadsClient()
+    if readsClient == nil then
+        local language, chosen = VO.Language:GetTextLanguage()
+        readsClient = not chosen or language == VO.Language:GetClientLanguage()
+    end
+    return readsClient
+end
+
+local function KeptShown()
+    return ReadsClient() and Kept() or nil
+end
+
 -- The client's title once it has one, else the English; asked for once where it is not loaded,
 -- and the list drawn again when it arrives (QUEST_DATA_LOAD_RESULT).
 local titles, asked = {}, {}
@@ -161,9 +176,9 @@ local function Title(id, ask)
         titles[id] = packed
         return packed
     end
-    local kept = Kept()
+    local kept = KeptShown()
     local title = kept and kept[id] and kept[id].title
-    if not title and Locale() ~= "enUS" and C_QuestLog and C_QuestLog.GetTitleForQuestID then
+    if not title and Locale() ~= "enUS" and ReadsClient() and C_QuestLog and C_QuestLog.GetTitleForQuestID then
         title = C_QuestLog.GetTitleForQuestID(id)
         if (type(title) ~= "string" or title == "") and ask and not asked[id] and C_QuestLog.RequestLoadQuestByID then
             asked[id] = true
@@ -179,17 +194,22 @@ local function Title(id, ask)
 end
 
 local function SortName(sort)
-    if GROUP_NAMES[sort] then return L[GROUP_NAMES[sort]] end
     local data = _G.SpokenQuestsCompendium
     local names = data and data.sorts and data.sorts[sort]
+    -- The tab's own names say what Classic files there, which is not what Retail does.
+    if GROUP_NAMES[sort] and (not names or Spoken:HasBuiltinContent()) then return L[GROUP_NAMES[sort]] end
     if not names then return tostring(sort) end
     return names[Locale()] or names[1]
 end
 
--- AllowableRaces and AllowableClasses are bit masks, bit (id - 1), save the races in `bits`:
--- Skyborne's (race ids 95 and 96) are PlayableRaceBit 32 and 33. Tested with arithmetic, since
--- bit.band is 32-bit.
-local RACE_BITS = { [95] = 32, [96] = 33 }
+-- AllowableRaces and AllowableClasses are bit masks, bit (id - 1), save the races in `bits`,
+-- by the client's ChrRaces PlayableRaceBit. Tested with arithmetic, since bit.band is 32-bit.
+local RACE_BITS = {
+    [34] = 11, [35] = 12, [36] = 13, [37] = 14, -- Dark Iron Dwarf, Vulpera, Mag'har Orc, Mechagnome
+    [70] = 15, [52] = 16, [84] = 17, [85] = 18, -- Dracthyr, Earthen
+    [91] = 19, [86] = 20,                       -- Haranir
+    [95] = 32, [96] = 33,                       -- Skyborne
+}
 local function Has(mask, id, bits)
     if not id or id < 1 then return true end
     return math.floor(mask / 2 ^ (bits and bits[id] or id - 1)) % 2 == 1
@@ -208,7 +228,7 @@ local function Allowed(quest)
 end
 
 local function OnThisClient(id)
-    return not VERSION or VERSION.Variant == "forever" or id < QUEST_LIMIT
+    return not VERSION or VERSION.Variant == "forever" or VERSION.Variant == "retail" or id < QUEST_LIMIT
 end
 
 -- What the game says this character has completed, read again on each refresh: the whole list
@@ -984,7 +1004,7 @@ end
 -- has a word for each.
 local function Stored(id, moment)
     local english = English(id)
-    local kept = Kept()
+    local kept = KeptShown()
     kept = kept and kept[id]
     local own = kept and kept[moment]
     local text = english[moment]
@@ -1079,7 +1099,8 @@ local function PartSound(id, moment)
     local guid = speaker and VO.Enums.GUID:CanHaveID(kind) and VO.Utils:MakeGUID(kind, speaker) or nil
     local stored, seen = Stored(id, moment)
     return { event = EVENTS[moment], questID = id, unitGUID = guid, text = stored and QuestsTab:Fill(stored),
-        textLocale = seen and VO.Language:GetClientLanguage() or VO.Language.BASE }, kind, speaker
+        textLocale = seen and VO.Language:GetClientLanguage() or VO.DataModules:IsPackWorded(id) and VO.Language:GetTextLanguage()
+            or VO.Language.BASE }, kind, speaker
 end
 
 local function SoundData(id, moment, origin)
@@ -1631,9 +1652,10 @@ local function OnHidden()
     QuestsTab:Refresh(true)
 end
 
---- Forget what Index() and Following() worked out, for a test that changes the client under them.
+--- Forget what Index() and the chains worked out: a voice pack brought quests, or a test changed the
+--- client under them.
 function QuestsTab:Reindex()
-    index, following = nil, nil
+    index, following, firstOf, stepsOf = nil, nil, {}, {}
 end
 
 function QuestsTab:Refresh(scrollToSelection)
@@ -1816,6 +1838,7 @@ end
 function QuestsTab:Setup()
     C = _G.SpokenCompendium
     if not C or C:Tab("quests") or not _G.SpokenQuestsCompendium then return end
+    continentOpen = C.OpenContinents()
     C:Register("quests", {
         label = L.COMPENDIUM_QUESTS,
         -- The first tab, before Zones (1) and Books (2).

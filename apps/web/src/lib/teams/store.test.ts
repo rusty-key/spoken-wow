@@ -87,7 +87,7 @@ describe("adoptEnglish", () => {
 
   const report = () =>
     createReport({
-      source: "quests", lang: NEW_LANG, lineId: null, target: "quest/1/accept", category: "other",
+      source: "quests", game: "classic", lang: NEW_LANG, lineId: null, target: "quest/1/accept", category: "other",
       body: "test", userId: null, name: null, email: null, ip: IP,
     });
 

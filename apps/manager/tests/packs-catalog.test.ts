@@ -112,7 +112,7 @@ describe('withChannel', () => {
 })
 
 describe('computeStatuses with the channel', () => {
-  const state = (): StateFile => ({ version: 1, manualGames: [], hiddenGames: [], installs: {} })
+  const state = (): StateFile => ({ version: 1, manualGames: [], hiddenGames: [], audioOutside: [], installs: {} })
   const cat = withChannel(emptyCatalog(), PRODUCTS, index, BASE)
 
   it('up to date when the recorded tag is the channel\'s', async () => {

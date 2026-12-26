@@ -1,9 +1,11 @@
 import "server-only";
 
-import { baseCatalogue, catalogue, type BossEntry } from "@/lib/bosses/catalogue";
+import { baseCatalogue, catalogue, gameCatalogue, type BossEntry } from "@/lib/bosses/catalogue";
 import { bossIdOf, parseBossLineId, restoreStory, retireStory, saveStory } from "@/lib/bosses/story";
 import { query } from "@/lib/db";
 import { BASE_LANG, type Lang } from "@/lib/lang";
+import { tableOf } from "@/lib/tables";
+import { gameOf } from "@/lib/teams/store";
 
 import { catalogueReads, nameVersionOf, nameVersions } from "./catalogue-page";
 import { saveNarratedOverride } from "./narrated-override";
@@ -14,13 +16,14 @@ function targetOf(entry: BossEntry): NameTarget {
 }
 
 async function itemsOf(lang: Lang, entries: BossEntry[]): Promise<TextItem[]> {
+  const game = await gameOf(lang);
   const [versions, names, english] = await Promise.all([
     query<{ bossId: number; version: number }>(
-      `select "bossId", "version" from "boss_line" where "lang" = $1 and "isCurrent" and "bossId" = any($2)`,
+      `select "bossId", "version" from ${tableOf(game, "boss_line")} where "lang" = $1 and "isCurrent" and "bossId" = any($2)`,
       [lang, entries.map((e) => e.bossId)],
     ),
     nameVersions(lang, entries.map(targetOf)),
-    baseCatalogue(BASE_LANG),
+    gameCatalogue(game, BASE_LANG),
   ]);
   const version = new Map(versions.map((row) => [row.bossId, row.version]));
   const englishText = new Map(english.map((e) => [e.id, e.text]));
@@ -40,8 +43,9 @@ async function itemsOf(lang: Lang, entries: BossEntry[]): Promise<TextItem[]> {
 async function versionOf(lang: Lang, id: string): Promise<number | null> {
   const parsed = parseBossLineId(id);
   if (!parsed) return null;
+  const game = await gameOf(lang);
   const [row] = await query<{ version: number }>(
-    `select l."version" from "boss_line" l join "boss" b on b."id" = l."bossId"
+    `select l."version" from ${tableOf(game, "boss_line")} l join ${tableOf(game, "boss")} b on b."id" = l."bossId"
       where b."map" = $1 and b."key" = $2 and l."lang" = $3 and l."isCurrent"`,
     [parsed.map, parsed.key, lang],
   );
@@ -63,8 +67,8 @@ export const bosses: SectionApi = {
     return saveNarratedOverride("bosses", args, entry?.text ?? null, await versionOf(args.lang, args.id));
   },
 
-  async nameTarget(_lang, id) {
-    const bossId = await bossIdOf(id);
+  async nameTarget(lang, id) {
+    const bossId = await bossIdOf(await gameOf(lang), id);
     return bossId === null ? null : { kind: "boss", entityId: String(bossId) };
   },
 

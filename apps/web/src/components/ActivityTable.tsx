@@ -7,6 +7,7 @@
  * button undoes a filter. Paging is an Older link carrying a keyset cursor rather than page
  * numbers; see listActivity for why.
  */
+import { GAME_LABELS, isGame } from "@/lib/game";
 import { ChevronDown, ChevronRight, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -386,6 +387,8 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
           : fill(t.teamUnofficial, { team: row.subject ?? "" }),
         quote: null,
       };
+    case "team.game":
+      return { what: fill(t.teamGame, { team: row.subject ?? "", game: isGame(d.game) ? GAME_LABELS[d.game] : "" }), quote: null };
     case "team.language_moved":
       return {
         what: fill(t.teamLanguageMoved, { from: str(d.from) ?? t.unknown, to: str(d.to) ?? t.unknown }),

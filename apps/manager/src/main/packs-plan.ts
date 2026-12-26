@@ -71,7 +71,7 @@ export function estimatePack(manifest: ChannelManifest, state: PackState | null)
   return sizeOf(manifest.files.filter((f) => state?.files[f.path]?.sha256 !== f.sha256))
 }
 
-const AUDIO = /\.(mp3|ogg)$/i
+export const AUDIO = /\.(mp3|ogg)$/i
 const PIECE = /^(.+)\/\d{2,}\.(mp3|ogg)$/i
 const FIRST_PIECE = /^(.+)\/01\.(mp3|ogg)$/i
 

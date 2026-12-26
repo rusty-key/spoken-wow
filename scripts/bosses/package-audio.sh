@@ -94,6 +94,7 @@ rm -f "$staging/$folder/$folder.toc.bak"
 
 echo "copying $count clips..."
 rsync -a --exclude '.DS_Store' --exclude '*.part' --exclude '.from-takes' "$SOUNDS/" "$staging/$folder/Sounds/"
+node "$REPO/scripts/lib/pack-files.mjs" "$staging/$folder"
 
 # Stored, not deflated: the payload is Ogg.
 (cd "$staging" && zip -r -0 -q -X "$zip_path" "$folder" -x '*.DS_Store' '*/.*')

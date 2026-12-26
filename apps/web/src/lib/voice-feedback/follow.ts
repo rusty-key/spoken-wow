@@ -241,3 +241,4 @@ async function sendQueued(before: Date, now: Date, send: Send): Promise<number> 
 }
 
 export const listenUrl = (lang: Lang) => `${SITE}${localeHref(lang, "/listen")}`;
+export const offerUrl = (lang: Lang) => `${SITE}${localeHref(lang, "/listen/offer")}`;

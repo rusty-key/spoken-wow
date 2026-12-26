@@ -7,6 +7,7 @@
  * and is allowed to fail: an address that matches nothing still deserves a form.
  */
 import type { Corpus, CorpusLine } from "@/lib/corpus";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { corpusAround } from "@/lib/quests/catalogue";
 
@@ -63,9 +64,9 @@ export function formatTarget(target: Target): string {
 }
 
 /** The lines `target` can resolve to, and others, without reading the language's whole corpus. */
-export function addressCorpus(target: Target, lang: Lang = BASE_LANG): Promise<Corpus> {
-  if (target.kind === "quest") return corpusAround(lang, { questId: target.questId });
-  return corpusAround(lang, { npcId: target.kind === "npc" ? target.npcId : target.objectId });
+export function addressCorpus(target: Target, lang: Lang = BASE_LANG, game?: Game): Promise<Corpus> {
+  if (target.kind === "quest") return corpusAround(lang, { questId: target.questId }, game);
+  return corpusAround(lang, { npcId: target.kind === "npc" ? target.npcId : target.objectId }, game);
 }
 
 /**

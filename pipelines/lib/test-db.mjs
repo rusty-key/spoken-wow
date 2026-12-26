@@ -48,11 +48,11 @@ export function seedDatabase(url = process.env.DATABASE_URL) {
       }
     },
 
-    /** A team of `kind` voicing `lang`, its packs plain (`_<lang>`) or carrying its slug. */
-    team(lang, { packName = "plain", official = true, name = null, kind = "ai" } = {}) {
+    /** A team of `kind` and `game` voicing `lang`, its packs plain (`_<lang>`) or carrying its slug. */
+    team(lang, { packName = "plain", official = true, name = null, kind = "ai", game = "classic" } = {}) {
       const slug = `test-${randomUUID().slice(0, 8)}`;
-      const [[id]] = sql(`insert into "team" ("slug", "name", "official", "kind")
-                          values (${lit(slug)}, ${lit(name ?? slug)}, ${official}, ${lit(kind)}) returning "id"`);
+      const [[id]] = sql(`insert into "team" ("slug", "name", "official", "kind", "game")
+                          values (${lit(slug)}, ${lit(name ?? slug)}, ${official}, ${lit(kind)}, ${lit(game)}) returning "id"`);
       teams.push(id);
       sql(`insert into "team_language" ("teamId", "lang", "packName") values (${lit(id)}, ${lit(lang)}, ${lit(packName)})`);
       return { id, slug, name: name ?? slug };

@@ -23,7 +23,7 @@ LUA ?= $(shell command -v luajit || command -v lua5.1)
         package-spoken package-spoken-all release-spoken release-spoken-dry \
         release-spoken-all release-spoken-all-dry \
         descriptions descriptions-check descriptions-published \
-        character-models dungeons bosses-extract bosses-export bosses-check bosses-sync bosses-check-synced \
+        character-models dungeons npc-sounds bosses-extract bosses-export bosses-check bosses-sync bosses-check-synced \
         bosses-cameras bosses-nudges \
         bosses-pull-live bosses-sounds bosses-lookup bosses-validate-audio bosses-package-audio \
         bosses-full-release bosses-upload-dry bosses-upload bosses-icon \
@@ -58,7 +58,9 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/pack_updates_test.lua
 	@$(LUA) tests/lua/text_packs_test.lua
 	@$(LUA) tests/lua/voice_notice_test.lua
+	@$(LUA) tests/lua/slow_reload_test.lua
 	@$(LUA) tests/lua/content_packs_test.lua
+	@$(LUA) tests/lua/retail_modules_test.lua
 	@$(LUA) tests/lua/interface_packs_test.lua
 	@$(LUA) tests/lua/interface_strings_test.lua
 	@$(LUA) tests/lua/developer_tooltip_test.lua
@@ -116,8 +118,10 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/snap_test.lua
 	@$(LUA) tests/lua/player_dialogueui_style_test.lua
 	@$(LUA) tests/lua/minimal_window_test.lua
+	@$(LUA) tests/lua/caption_lead_test.lua
 	@$(LUA) tests/lua/playback_control_test.lua
 	@$(LUA) tests/lua/narrators_test.lua
+	@$(LUA) tests/lua/option_offer_test.lua
 	@$(LUA) tests/lua/ellesmere_look_test.lua
 	@$(LUA) tests/lua/text_only_test.lua
 	@$(LUA) tests/lua/places_aliases_test.lua
@@ -130,9 +134,11 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/places_every_visit_test.lua
 	@$(LUA) tests/lua/places_pending_test.lua
 	@$(LUA) tests/lua/quests_source_test.lua
+	@$(LUA) tests/lua/quests_variants_test.lua
 	@$(LUA) tests/lua/quests_pack_text_test.lua
 	@$(LUA) tests/lua/quest_npc_silence_test.lua
 	@$(LUA) tests/lua/quest_greeting_first_test.lua
+	@$(LUA) tests/lua/quest_barks_test.lua
 	@$(LUA) tests/lua/data_modules_test.lua
 	@$(LUA) tests/lua/quests_language_test.lua
 	@$(LUA) tests/lua/quest_voice_files_test.lua
@@ -176,6 +182,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/quests_compendium_test.lua
 	@$(LUA) tests/lua/quests_shift_queue_test.lua
 	@$(LUA) tests/lua/quests_compendium_races_test.lua
+	@$(LUA) tests/lua/quests_pack_content_test.lua
 	@$(LUA) tests/lua/readables_language_test.lua
 	@$(LUA) tests/lua/gather_test.lua
 	@$(LUA) tests/lua/places_contribute_test.lua
@@ -187,6 +194,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/bosses_leatrix_test.lua
 	@$(LUA) tests/lua/bosses_openmap_test.lua
 	@$(LUA) tests/lua/bosses_audio_test.lua
+	@$(LUA) tests/lua/bosses_pack_content_test.lua
 	@$(LUA) tests/lua/places_story_place_test.lua
 	@$(LUA) tests/lua/places_area_zones_test.lua
 	@$(LUA) tests/lua/places_forever_places_test.lua
@@ -266,6 +274,11 @@ descriptions-published: ## Record the current descriptions as pasted into the si
 # that file, then the exporters that read it.
 dungeons: ## Rebuild addons/Spoken/Data/Dungeons.lua from pipelines/lib/dungeons.json and the client's Map table
 	@node pipelines/lib/dungeons.mjs
+
+# The game clips a pack mutes when it voices greetings, farewells and pissed lines. A file missing
+# from the list plays the game's voice beside ours, so run it when the Forever pin moves.
+npc-sounds: ## Rebuild pipelines/quests/voice/npc-sounds.json from the client's NPC voice tables
+	@node pipelines/lib/npc-sounds.mjs
 
 # The bosses of those dungeons and raids, from the client's DungeonEncounter table, for the bosses'
 # tab. It writes the boss tables, not Spoken_Bosses/Data/Bosses.lua: run bosses-export after it.

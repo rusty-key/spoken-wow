@@ -6,12 +6,12 @@ import NpcEditor from "@/components/NpcEditor";
 import { LinkTabs } from "@/components/StatusTabs";
 import TypesEditor from "@/components/TypesEditor";
 import { Contained, Wide } from "@/components/Width";
-import { clientOf } from "@/lib/contributions/client";
 import { summaryFromResolution } from "@/lib/contributions/speaker";
 import { BASE_LANG, localeHref } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { viewerOf } from "@/lib/grants/store";
-import { matchesClient } from "@/lib/contributions/client";
+import { gameClientFilter, matchesClients, type ClientFamily } from "@/lib/contributions/client";
+import { listNpcClients } from "@/lib/npc/clients";
 import { filtersOf, nameStateOf, pageOfNpcs } from "@/lib/npc/list";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
 import { countBodySuggestions, listBodySuggestions } from "@/lib/npc/suggestions";
@@ -19,6 +19,7 @@ import { fill } from "@/lib/site-text/format";
 import { can, isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 import { aiAllowedIn, canHere } from "@/lib/teams/kind";
+import { gameOf } from "@/lib/teams/store";
 import { uiText } from "@/lib/ui-text";
 import { loadRoster } from "@/lib/voices/roster-store";
 
@@ -60,22 +61,24 @@ export default async function Page({
   const asked = search.tab;
   const tab = admin && (asked === "types" || asked === "review") ? asked : "npcs";
   const npcs = tab === "npcs";
-  const [t, roster, resolutions, bodies, languageDirections, suggestions, counted] = await Promise.all([
+  const game = await gameOf(lang);
+  const [t, roster, resolutions, clients, bodies, languageDirections, suggestions, counted] = await Promise.all([
     readingLang(lang).then(uiText),
     loadRoster(lang),
     // English names are only read to match a search against.
-    npcs ? listResolutions(lang, { englishNames: lang !== BASE_LANG && Boolean(param("q")) }) : [],
-    npcs ? listBodies() : new Map<string, NpcBodyAnswer[]>(),
+    npcs ? listResolutions(game, lang, { englishNames: lang !== BASE_LANG && Boolean(param("q")) }) : [],
+    npcs ? listNpcClients(game) : new Map<string, ClientFamily[]>(),
+    npcs ? listBodies(game) : new Map<string, NpcBodyAnswer[]>(),
     npcs && ownDirections ? listLanguageDirections(lang) : new Map<string, string>(),
-    tab === "review" ? listBodySuggestions() : [],
-    admin && tab !== "review" ? countBodySuggestions() : 0,
+    tab === "review" ? listBodySuggestions(game) : [],
+    admin && tab !== "review" ? countBodySuggestions(game) : 0,
   ]);
   const waiting = tab === "review" ? suggestions.length : counted;
   const all = resolutions.map((row) => {
     const summary = summaryFromResolution(row, roster);
     return {
     ...summary,
-    client: row.build ? clientOf(row.build).family : null,
+    clients: clients.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
     bodies: bodies.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
     direction: row.direction ?? null,
     languageDirection: languageDirections.get(resolutionKey(row.npcKind, row.npcId)) ?? null,
@@ -85,9 +88,10 @@ export default async function Page({
   });
   // A maintainer who is not the admin comes here for the names their language still lacks.
   const defaultName = renames && !admin ? "other" : "all";
-  const filters = filtersOf(param, defaultName);
+  const read = filtersOf(param, defaultName);
+  const filters = { ...read, client: gameClientFilter(game, read.client) };
   const view = pageOfNpcs(all, roster, filters);
-  const inBin = all.filter((row) => matchesClient(row.client, filters.client));
+  const inBin = all.filter((row) => matchesClients(row.clients, filters.client));
   // Decided over every NPC, not the page shown, so the column does not come and go with paging.
   const anyDirection = all.some((row) => row.direction);
 
@@ -123,6 +127,7 @@ export default async function Page({
           <BodySuggestions initial={suggestions} roster={roster.data} />
         ) : (
           <NpcEditor
+            game={game}
             initial={view.rows}
             total={view.total}
             all={all.length}

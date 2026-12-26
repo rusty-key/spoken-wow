@@ -97,10 +97,43 @@ export function encodeMp3(samples: Int16Array): Promise<Buffer> {
   });
 }
 
+/** Lossless, for audio that is cut and encoded again later. */
+export function encodeFlac(samples: Int16Array): Promise<Buffer> {
+  return ffmpeg(wavOf(samples), "keeping the clip", async (file, dir) => {
+    const out = path.join(dir, "out.flac");
+    await run(FFMPEG, ["-v", "error", "-i", file, "-c:a", "flac", out]);
+    return fs.readFile(out);
+  });
+}
+
 /** Pauses long enough to follow a word: a shorter one is a stop inside it. */
 export function silencesOf(samples: Int16Array): Promise<[number, number][]> {
   return ffmpeg(wavOf(samples), "measuring the clip's pauses", async (file) => {
     const { stderr } = await run(FFMPEG, ["-hide_banner", "-i", file, "-af", "silencedetect=noise=-38dB:d=0.1", "-f", "null", "-"]);
     return parseSilences(stderr);
+  });
+}
+
+/** A word's time comes this long after its first sound at least, and that sound's lead-in this long before at most. */
+const [LATEST, EARLIEST] = [0.06, 0.2];
+const LOUDNESS_STEP = Math.round(0.01 * RATE);
+
+/**
+ * Where each word can be cut from the one before: the quietest moment ahead of its first sound. At
+ * the word's own time the "tr" of "traveler" has been said, and "orc" put there is heard as "trorc".
+ */
+export function startsOf(samples: Int16Array, times: readonly number[]): number[] {
+  const energyAt = (centre: number) =>
+    samples.subarray(Math.max(0, centre - LOUDNESS_STEP), centre + LOUDNESS_STEP).reduce((sum, sample) => sum + sample * sample, 0);
+  return times.map((time, word) => {
+    if (word === 0) return 0;
+    const from = Math.max(time - EARLIEST, times[word - 1]);
+    let quietest = Math.round(Math.max(from, time - LATEST) * RATE);
+    let least = energyAt(quietest);
+    for (let at = quietest - LOUDNESS_STEP; at >= from * RATE; at -= LOUDNESS_STEP) {
+      const energy = energyAt(at);
+      if (energy < least) [quietest, least] = [at, energy];
+    }
+    return quietest / RATE;
   });
 }

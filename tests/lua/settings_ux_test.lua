@@ -337,18 +337,6 @@ do
     SlashCmdList.SPOKEN("narrator on")
     env.Addon:SetPlayerStyle("minimal"); Options:UpdateRows()
     Expect("/sp help lists mute by its key's name", help:find("/sp mute on | off: " .. L.BIND_MUTE, 1, true) ~= nil, true)
-    said = {}
-    env.print = function(text) table.insert(said, text) end
-    SlashCmdList.SPOKEN("folder Interface\\SpokenAudio")
-    Expect("/sp folder names where the recordings are, in the player's letters", env.SoundUtils:GetFolder(), "Interface\\SpokenAudio")
-    Expect("...and says so", said[1], "Spoken: " .. L.SOUNDS_FOLDER_FMT:format("Interface\\SpokenAudio"))
-    SlashCmdList.SPOKEN("folder D:\\Voices")
-    Expect("one outside the game's folder is refused", said[2], "Spoken: " .. L.SOUNDS_FOLDER_REFUSED)
-    SlashCmdList.SPOKEN("folder")
-    Expect("alone it only says which", said[3], said[1])
-    SlashCmdList.SPOKEN("folder off")
-    Expect("off goes back to the packs' own", env.SoundUtils:GetFolder(), nil)
-    env.print = print_
     local Q = env.SoundQueue
     said = {}
     env.print = function(text) table.insert(said, text) end
@@ -983,6 +971,47 @@ do
     Expect("a team's donation page is a link after Buy Me a Coffee", #rows == 7 and rows[6].title, "Buy Me a Coffee")
     Expect("...named for the team", last and last.title, "Support Stimmen")
     Expect("...holding its address", last and last.url, "https://ko-fi.com/stimmen")
+end
+
+---------------------------------------------------------------- the options other addons read
+-- Each row that writes one of GetPlayerOptions' options tells the addons following them, once.
+do
+    local Spoken, told = _G.Spoken, 0
+    local frame, scaleThen = Spoken:GetPlayerFrame(), nil
+    local handle = Spoken:RegisterCallback("PLAYER_OPTIONS_CHANGED", function()
+        told, scaleThen = told + 1, frame:GetScale()
+    end)
+    local page = _G.SpokenOptionsPanel.layout
+    local rows = { [L.OPT_SCALE] = "scale", [L.OPT_SUBTITLE_SIZE] = "subtitleScale", [L.TRANSCRIPT_SHADOW] = "subtitleShadow",
+        [L.TRANSCRIPT_LINES] = "lines", [L.OPT_LOCK_FRAME] = "locked", [L.OPT_HIDE_PORTRAIT] = "hidePortrait" }
+    local tried = 0
+    for _, entry in ipairs(page.entries) do
+        local option, row = rows[entry.label], entry.frame
+        if option then
+            local function Set(value)
+                if row.layoutSlider then
+                    row.layoutSlider:SetValue(value)
+                    row.layoutSlider.scripts.OnValueChanged(row.layoutSlider, value)
+                else
+                    row:SetChecked(value)
+                    row.scripts.OnClick(row)
+                end
+            end
+            local before = Spoken:GetPlayerOptions()[option]
+            local range = row.layoutRange
+            told = 0
+            if range then Set(before == range[2] and range[1] or range[2]) else Set(not before) end
+            Expect(entry.label .. ": other addons are told once",
+                told .. " " .. tostring(Spoken:GetPlayerOptions()[option] ~= before), "1 true")
+            if option == "scale" then
+                Expect("...once the window has its new size", scaleThen, Spoken:GetPlayerOptions().scale)
+            end
+            Set(before)
+            tried = tried + 1
+        end
+    end
+    Expect("...every row that writes one, Hide Portrait's two included", tried, 7)
+    Spoken:UnregisterCallback(handle)
 end
 
 ---------------------------------------------------------------- Classic Era

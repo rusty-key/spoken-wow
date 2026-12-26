@@ -44,7 +44,10 @@ end
 
 VO.Addon:OnInitialize()
 VO.DataModules:Register("TestPack", {
-    SoundLengthLookupByFileName = { ["748-accept"] = 1 },
+    SoundLengthLookupByFileName = { ["748-accept"] = 1, ["78830-accept-dwarf-male-standard"] = 1 },
+    -- Recorded only in its giver's voice: no plain 78830-accept.
+    QuestFileLookupByNPCID = { ["78830-accept"] = { [715] = "78830-accept-dwarf-male-standard" } },
+    NPCIDLookupByQuestID = { [78830] = 715 },
     GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
 })
 stub.Advance(2)
@@ -121,6 +124,13 @@ Expect("...without touching the block or the item", Changed(lateWatched), "")
 lateItem:Hide()
 VO.QuestOverlayUI.UpdateTrackerButtons()
 Expect("a hidden item leaves Play in the corner", latePlay.anchor.relativeTo, lateBlock)
+
+local giverBlock = Block()
+giverBlock.id = 78830
+Expect("a quest voiced only for its giver gets Play", PlayOf(giverBlock) ~= nil, true)
+local unvoicedBlock = Block()
+unvoicedBlock.id = 96130
+Expect("a quest no pack voices gets none", PlayOf(unvoicedBlock), nil)
 
 local ktBlock = Block()
 Expect("Kaliel's Tracker's quests get Play", PlayOf(ktBlock, KT_QuestObjectiveTracker) ~= nil, true)

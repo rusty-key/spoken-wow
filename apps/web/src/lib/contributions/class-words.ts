@@ -13,7 +13,9 @@ import "server-only";
 
 import { recordActivity } from "@/lib/activity/store";
 import { db } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { isLang } from "@/lib/lang";
+import { tableOf } from "@/lib/tables";
 
 import { hasClassSlot, restoreClassWords } from "./compare";
 import type { Submission } from "./contributions";
@@ -34,7 +36,10 @@ export function isMarked(marks: Set<string>, row: Pick<Row, "source" | "locale" 
 }
 
 /** The marks on the quests `rows` name, each in the row's language, for isMarked. */
-export async function classWordMarks(rows: readonly Pick<Row, "source" | "locale" | "meta">[]): Promise<Set<string>> {
+export async function classWordMarks(
+  game: Game,
+  rows: readonly Pick<Row, "source" | "locale" | "meta">[],
+): Promise<Set<string>> {
   const pairs = rows.flatMap((row) => {
     const questId = questOf(row);
     return questId === null ? [] : [{ lang: row.locale, questId }];
@@ -43,20 +48,20 @@ export async function classWordMarks(rows: readonly Pick<Row, "source" | "locale
   const { rows: marked } = await db().query<{ lang: string; questId: number }>(
     `select distinct q."lang", q."questId"
        from unnest($1::text[], $2::int[]) as m ("lang", "questId")
-       join "quest_class_word" q on q."lang" = m."lang" and q."questId" = m."questId"`,
+       join ${tableOf(game, "quest_class_word")} q on q."lang" = m."lang" and q."questId" = m."questId"`,
     [pairs.map((pair) => pair.lang), pairs.map((pair) => pair.questId)],
   );
   return new Set(marked.map((mark) => markKey(mark.lang, mark.questId)));
 }
 
 /** Each row's text with its class slots put back where its quest is marked; null where none changed. */
-async function restoredTexts(rows: readonly Row[]): Promise<(string | null)[]> {
+async function restoredTexts(game: Game, rows: readonly Row[]): Promise<(string | null)[]> {
   const slotted = rows.filter((row) => row.text && hasClassSlot(row.text));
-  const marks = await classWordMarks(slotted);
+  const marks = await classWordMarks(game, slotted);
   const restoring = new Set(slotted.filter((row) => isMarked(marks, row) && momentNamed(row)));
   if (restoring.size === 0) return rows.map(() => null);
 
-  const byMoment = await momentTexts([...restoring].map((row) => ({ locale: row.locale, moment: momentNamed(row)! })));
+  const byMoment = await momentTexts(game, [...restoring].map((row) => ({ locale: row.locale, moment: momentNamed(row)! })));
   return rows.map((row) => {
     if (!restoring.has(row) || !row.text) return null;
     const lines = oneLineEach(byMoment.get(`${row.locale}|${momentNamed(row)}`) ?? []);
@@ -67,8 +72,8 @@ async function restoredTexts(rows: readonly Row[]): Promise<(string | null)[]> {
 }
 
 /** Submissions as intake should store them: class slots put back on marked quests, and deduplicated on that text. */
-export async function keepClassWords(submissions: Submission[]): Promise<Submission[]> {
-  const restored = await restoredTexts(submissions);
+export async function keepClassWords(game: Game, submissions: Submission[]): Promise<Submission[]> {
+  const restored = await restoredTexts(game, submissions);
   return submissions.map((submission, index) => {
     const text = restored[index];
     if (text === null) return submission;
@@ -84,8 +89,8 @@ export type ClassWordOutcome = { ok: true; questId: number; texts: Record<number
  * triage, and answers with their new texts by id. Each is deduplicated on its new text, as intake
  * now files the same paste, unless a row already holds that text.
  */
-export async function markClassWord(id: number, kept: boolean, userId: string): Promise<ClassWordOutcome> {
-  const { rows } = await db().query<Contribution>(`select ${CONTRIBUTION_COLUMNS} from "contribution" where "id" = $1`, [id]);
+export async function markClassWord(game: Game, id: number, kept: boolean, userId: string): Promise<ClassWordOutcome> {
+  const { rows } = await db().query<Contribution>(`select ${CONTRIBUTION_COLUMNS} from ${tableOf(game, "contribution")} where "id" = $1`, [id]);
   const contribution = rows[0];
   const questId = contribution ? questOf(contribution) : null;
   if (!contribution || questId === null || !isLang(contribution.locale)) return { ok: false };
@@ -93,11 +98,11 @@ export async function markClassWord(id: number, kept: boolean, userId: string): 
 
   if (kept) {
     await db().query(
-      `insert into "quest_class_word" ("questId", "lang", "markedBy") values ($1, $2, $3) on conflict do nothing`,
+      `insert into ${tableOf(game, "quest_class_word")} ("questId", "lang", "markedBy") values ($1, $2, $3) on conflict do nothing`,
       [questId, lang, userId],
     );
   } else {
-    await db().query(`delete from "quest_class_word" where "questId" = $1 and "lang" = $2`, [questId, lang]);
+    await db().query(`delete from ${tableOf(game, "quest_class_word")} where "questId" = $1 and "lang" = $2`, [questId, lang]);
   }
   const logged = recordActivity({
     kind: "contribution.edited",
@@ -115,18 +120,18 @@ export async function markClassWord(id: number, kept: boolean, userId: string): 
   // Loose on purpose: hasClassSlot decides, on the few rows this finds.
   const [waiting] = await Promise.all([
     db().query<Contribution>(
-      `select ${CONTRIBUTION_COLUMNS} from "contribution"
+      `select ${CONTRIBUTION_COLUMNS} from ${tableOf(game, "contribution")}
         where "source" = 'quests' and "status" = 'new' and "locale" = $2
           and "meta"->>'quest' = $1 and "text" ~ '\\$[cC]'`,
       [String(questId), lang],
     ),
     logged,
   ]);
-  const restored = await restoredTexts(waiting.rows);
+  const restored = await restoredTexts(game, waiting.rows);
   const changes = waiting.rows.flatMap((row, index) => {
     const text = restored[index];
     return text === null ? [] : [{ id: row.id, text, dedup: dedupOf(row.source, row.key, row.locale, text) }];
   });
-  const rewritten = await rewriteWaitingTexts(changes);
+  const rewritten = await rewriteWaitingTexts(game, changes);
   return { ok: true, questId, texts: Object.fromEntries(rewritten.map((row) => [row.id, row.text ?? ""])) };
 }

@@ -23,7 +23,7 @@ vi.mock("@/components/useCan", () => ({
   useCan: () => (capability: string) => held.capabilities.includes(capability),
 }));
 
-const facets: Facets = { races: [], genders: [], flavors: [], voices: [], flavorScopes: [], zones: [] };
+const facets: Facets = { races: [], genders: [], flavors: [], voices: [], flavorScopes: [], zones: [], game: "classic" };
 const line: ResultLine = {
   lineId: "q:1:accept",
   source: "accept",
@@ -57,7 +57,7 @@ const line: ResultLine = {
   ignored: null,
   madeBy: null,
 };
-const result: SearchResult = { lines: [line], total: 12, counts: { all: 12, missing: 0, stale: 0, current: 12 }, offset: 0, limit: 50 };
+const result: SearchResult = { lines: [line], total: 12, counts: { all: 12, untranslated: 0, missing: 0, stale: 0, current: 12 }, offset: 0, limit: 50 };
 const fetchMock = vi.fn();
 
 beforeEach(() => {

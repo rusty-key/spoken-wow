@@ -21,6 +21,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { DEFAULT_GAME } from "../../pipelines/lib/games.mjs";
 import { BASE_LOCALE, CODES } from "../../pipelines/lib/locales.mjs";
 import { unwrap } from "./changelog.mjs";
 import { parseFrontmatter } from "./frontmatter.mjs";
@@ -79,8 +80,13 @@ export function packSlug(team) {
 // The folders of a pack with no store page, a team's or a new language's: English's Manager
 // folders for the section, each carrying the language and slug, and naming the English folder
 // (`english`) it is derived from.
-export function derivedFolders(section, lang, slug, packs = loadPacks()) {
-  const english = managerFolders(packs).filter((p) => p.section === section && p.lang === BASE_LOCALE);
+//
+// Only Classic's quests are known by side (tts_cli/factions.py), so any other game's all ship in
+// Shared, and its Alliance and Horde packs would be empty.
+export function derivedFolders(section, lang, slug, packs = loadPacks(), game = DEFAULT_GAME) {
+  const sided = (p) => ["alliance", "horde"].includes(describeFolder(p.folder)?.pack);
+  const english = managerFolders(packs).filter((p) =>
+    p.section === section && p.lang === BASE_LOCALE && (game === DEFAULT_GAME || !sided(p)));
   if (english.length === 0) throw new Error(`English has no ${section} folders on the Manager's channel`);
   return english.map((p) => ({ folder: teamFolder(p.folder, lang, slug), section, lang, english: p.folder }));
 }

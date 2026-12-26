@@ -150,7 +150,7 @@ end
 --- Whether a tracker shows Play on this quest: the part and the setting are on and a pack voices it.
 function QuestOverlayUI:ShowsTrackerButton(questID)
     return Addon:IsPartOn() and (not Addon.db or Addon.db.profile.TrackerPlayButton ~= false)
-        and DataModules:PrepareSound({ event = Enums.SoundEvent.QuestAccept, questID = questID }) and true or false
+        and DataModules:HasQuestLogLine(questID)
 end
 
 function QuestOverlayUI:UpdatePlayButtonTexture(questID)
@@ -184,18 +184,10 @@ function QuestOverlayUI:BindPlayButton(playButton, questID, soundTitle, origin)
     PrimeGiver(questID)
     playButton:SetScript("OnClick", function(self)
         if not self.soundData then
-            local type, id = DataModules:GetQuestLogQuestGiverTypeAndID(questID)
-            self.soundData = {
-                event = Enums.SoundEvent.QuestAccept,
-                questID = questID,
-                name = id and DataModules:GetObjectName(type, id) or "Unknown Name",
-                title = soundTitle,
-                unitGUID = id and Enums.GUID:CanHaveID(type) and Utils:MakeGUID(type, id) or nil,
-                -- A poster or an item has no face to draw: the line shows a notice, as the dialog's does.
-                unitIsObjectOrItem = id ~= nil and not Enums.GUID:IsCreature(type),
-                -- For the debug log: which screen queued it.
-                origin = origin or "the quest log's Play button",
-            }
+            self.soundData = DataModules:QuestLogLine(questID)
+            self.soundData.title = soundTitle
+            -- For the debug log: which screen queued it.
+            self.soundData.origin = origin or "the quest log's Play button"
         end
 
         local soundData = self.soundData
@@ -346,7 +338,7 @@ function QuestOverlayUI:Update()
 
             local playButton = self.questPlayButtons[questID]
             local shown = playButton
-            if DataModules:PrepareSound({ event = Enums.SoundEvent.QuestAccept, questID = questID }) then
+            if DataModules:HasQuestLogLine(questID) then
                 self:UpdatePlayButton(title, questID, questLogTitleFrame, normalText, questCheck)
                 playButton:Enable()
             else

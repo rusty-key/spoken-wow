@@ -5,6 +5,7 @@
  * this side is which subdirectory a line lives in, and it lives here alone - it is the
  * TypeScript twin of subfolder_from_line_id in tts_cli/naming.py.
  */
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { memoOn } from "@/lib/memo";
 import type { Corpus, CorpusLine } from "./corpus";
@@ -49,8 +50,8 @@ export function audioRelPath(line: Pick<CorpusLine, "lineId" | "fileName">): str
 const fileIndexKey = Symbol.for("spoken.file-index");
 
 /** Per language, since a file is the same in every one but the line's text is not. */
-export async function fileIndex(lang: Lang = BASE_LANG): Promise<Map<string, CorpusLine>> {
-  return fileIndexOf(await corpus(lang));
+export async function fileIndex(lang: Lang = BASE_LANG, game?: Game): Promise<Map<string, CorpusLine>> {
+  return fileIndexOf(await corpus(lang, game));
 }
 
 /** fileIndex of a corpus the caller already read, which saves the stamp check that read costs. */

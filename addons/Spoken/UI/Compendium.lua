@@ -1762,7 +1762,11 @@ end
 --------------------------------------------------------------------------------
 
 C.WORLD = 947
-C.CONTINENTS = { 1414, 1415 } -- Kalimdor, the Eastern Kingdoms
+-- Kalimdor and the Eastern Kingdoms, and Retail's Quel'Thalas, a continent inside the latter.
+C.CONTINENTS = _G.SpokenEnv and SpokenEnv.Version and SpokenEnv.Version.Variant == "retail" and { 12, 13, 2537 }
+	or { 1414, 1415 }
+C.IS_CONTINENT = {}
+for _, mapID in ipairs(C.CONTINENTS) do C.IS_CONTINENT[mapID] = true end
 -- Where the client cannot say (C_Map's parents), Classic's own map ids: Kalimdor's zones and
 -- cities, then the Eastern Kingdoms'.
 local KNOWN_CONTINENT = {}
@@ -1780,7 +1784,14 @@ C.IS_BATTLEGROUND = {}
 for _, mapID in ipairs(C.BATTLEGROUNDS) do C.IS_BATTLEGROUND[mapID] = true end
 
 function C.IsContinent(mapID)
-	return mapID == 1414 or mapID == 1415
+	return C.IS_CONTINENT[mapID] == true
+end
+
+--- Every continent open, for a tab to start from: its own table, as each tab keeps its own.
+function C.OpenContinents()
+	local open = {}
+	for _, mapID in ipairs(C.CONTINENTS) do open[mapID] = true end
+	return open
 end
 
 function C.MapName(mapID)
@@ -1802,8 +1813,10 @@ function C.DungeonName(map)
 end
 
 local continentCache = {}
---- The continent a zone is on: up the game's map tree until one is reached, else Classic's ids.
+--- The continent a zone is on: up the game's map tree until one is reached, else Classic's ids. Nil
+--- for a continent, as Retail's Quel'Thalas would else be a zone of the Eastern Kingdoms.
 function C.ContinentOf(mapID)
+	if C.IS_CONTINENT[mapID] then return nil end
 	if continentCache[mapID] ~= nil then return continentCache[mapID] or nil end
 	local found
 	local current, steps = mapID, 0
@@ -1811,10 +1824,10 @@ function C.ContinentOf(mapID)
 		local info = C_Map.GetMapInfo(current)
 		local parent = info and info.parentMapID
 		if not parent or parent == 0 then break end
-		if parent == 1414 or parent == 1415 then found = parent break end
+		if C.IS_CONTINENT[parent] then found = parent break end
 		current, steps = parent, steps + 1
 	end
-	found = found or KNOWN_CONTINENT[mapID]
+	if not found and C.IS_CONTINENT[KNOWN_CONTINENT[mapID]] then found = KNOWN_CONTINENT[mapID] end
 	continentCache[mapID] = found or false
 	return found
 end

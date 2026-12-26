@@ -10,7 +10,9 @@ import "server-only";
 import { auditDetail, type ApiAudit } from "@/lib/activity/kinds";
 import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
-import { withTextTeam } from "@/lib/teams/store";
+import type { Game } from "@/lib/game";
+import { tableOf } from "@/lib/tables";
+import { gameOf, withTextTeam } from "@/lib/teams/store";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { makeShort } from "./tools";
 
@@ -68,10 +70,10 @@ export type CorpusRow = {
  * key in code-unit order, is what tools/lore/lua.mjs emits; `collate "C"` is what makes
  * Postgres agree with JavaScript's `<` on the keys.
  */
-export async function corpusRows(lang: Lang = BASE_LANG): Promise<CorpusRow[]> {
+export async function corpusRows(game: Game, lang: Lang = BASE_LANG): Promise<CorpusRow[]> {
   return query<CorpusRow>(
     `select "lineId", "mapID", "kind", "key", "name", "full", "short", "source"
-       from "lore_line"
+       from ${tableOf(game, "lore_line")}
       where "isCurrent" and "lang" = $1
       order by ("kind" = 'subzone'), "mapID", "key" collate "C"`,
     [lang],
@@ -81,9 +83,9 @@ export async function corpusRows(lang: Lang = BASE_LANG): Promise<CorpusRow[]> {
 /**
  * The live version of every line, keyed by lineId.
  */
-export async function currentLore(lang: Lang = BASE_LANG): Promise<Map<string, LoreLine>> {
+export async function currentLore(game: Game, lang: Lang = BASE_LANG): Promise<Map<string, LoreLine>> {
   const rows = await query<Row>(
-    `select ${COLUMNS} from "lore_line" where "isCurrent" and "lang" = $1`,
+    `select ${COLUMNS} from ${tableOf(game, "lore_line")} where "isCurrent" and "lang" = $1`,
     [lang],
   );
   return new Map(rows.map((row) => [row.lineId, toVersion(row)]));
@@ -94,8 +96,9 @@ export async function loreHistory(
   lineId: string,
   lang: Lang = BASE_LANG,
 ): Promise<LoreVersion[]> {
+  const game = await gameOf(lang);
   const rows = await query<Row>(
-    `select ${COLUMNS} from "lore_line"
+    `select ${COLUMNS} from ${tableOf(game, "lore_line")}
       where "lineId" = $1 and "lang" = $2
       order by "version" desc`,
     [lineId, lang],
@@ -131,9 +134,10 @@ export async function saveLore(args: {
   audit?: ApiAudit;
 }): Promise<LoreVersion & { wrote: boolean }> {
   const lang = args.lang ?? BASE_LANG;
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
     const { rows: currentRows } = await client.query<Row & { mapID: number; kind: string; key: string | null }>(
-      `select ${COLUMNS}, "mapID", "kind", "key" from "lore_line"
+      `select ${COLUMNS}, "mapID", "kind", "key" from ${tableOf(game, "lore_line")}
         where "lineId" = $1 and "lang" = $2 and "isCurrent" for update`,
       [args.lineId, lang],
     );
@@ -147,7 +151,7 @@ export async function saveLore(args: {
       const { rows: english } = await client.query<
         Row & { mapID: number; kind: string; key: string | null }
       >(
-        `select ${COLUMNS}, "mapID", "kind", "key" from "lore_line"
+        `select ${COLUMNS}, "mapID", "kind", "key" from ${tableOf(game, "lore_line")}
           where "lineId" = $1 and "lang" = $2 and "isCurrent"`,
         [args.lineId, BASE_LANG],
       );
@@ -186,19 +190,19 @@ export async function saveLore(args: {
 
     const { rows: maxRows } = await client.query<{ version: string }>(
       `select coalesce(max("version"), 0) as "version"
-         from "lore_line" where "lineId" = $1 and "lang" = $2`,
+         from ${tableOf(game, "lore_line")} where "lineId" = $1 and "lang" = $2`,
       [args.lineId, lang],
     );
     const version = Number(maxRows[0].version) + 1;
 
     await client.query(
-      `update "lore_line" set "isCurrent" = false
+      `update ${tableOf(game, "lore_line")} set "isCurrent" = false
         where "lineId" = $1 and "lang" = $2 and "isCurrent"`,
       [args.lineId, lang],
     );
 
     const { rows: inserted } = await client.query<Row>(
-      `insert into "lore_line"
+      `insert into ${tableOf(game, "lore_line")}
          ("lineId", "version", "isCurrent", "origin", "mapID", "kind", "key",
           "name", "full", "short", "shortIsManual", "source", "editedBy", "note", "lang")
        values ($1, $2, true, 'edited', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
@@ -265,22 +269,23 @@ export async function restoreLore(
   lang: Lang,
   by: string | null,
 ): Promise<LoreVersion> {
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
     const { rows } = await client.query<Row>(
-      `select ${COLUMNS} from "lore_line"
+      `select ${COLUMNS} from ${tableOf(game, "lore_line")}
         where "lineId" = $1 and "lang" = $3 and "version" = $2 for update`,
       [lineId, version, lang],
     );
     if (!rows[0]) throw new LoreMissing(`${lineId} has no version ${version}`);
 
     const { rows: was } = await client.query<{ version: number }>(
-      `update "lore_line" set "isCurrent" = false
+      `update ${tableOf(game, "lore_line")} set "isCurrent" = false
         where "lineId" = $1 and "lang" = $2 and "isCurrent"
         returning "version"`,
       [lineId, lang],
     );
     const { rows: restored } = await client.query<Row>(
-      `update "lore_line" set "isCurrent" = true
+      `update ${tableOf(game, "lore_line")} set "isCurrent" = true
         where "lineId" = $1 and "lang" = $3 and "version" = $2
         returning ${COLUMNS}`,
       [lineId, version, lang],
@@ -308,9 +313,10 @@ export async function restoreLore(
  * since there is no earlier version to move to, and the row stays as the record of what it said.
  */
 export async function retireLore(lineId: string, version: number, lang: Lang, by: string | null): Promise<void> {
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
     const { rowCount } = await client.query(
-      `update "lore_line" set "isCurrent" = false
+      `update ${tableOf(game, "lore_line")} set "isCurrent" = false
         where "lineId" = $1 and "lang" = $2 and "version" = $3 and "isCurrent"`,
       [lineId, lang, version],
     );

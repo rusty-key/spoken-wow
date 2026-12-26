@@ -15,6 +15,7 @@ import type { TeamKind } from "@/lib/permissions";
 import type { ClientBase, PoolClient, QueryResult, QueryResultRow } from "pg";
 
 import { ALL_TEAMS, query, queryIn, type TeamId, withTeam } from "@/lib/db";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { BASE_LANG, type Lang, type Place } from "@/lib/lang";
 
 import { actingTeams } from "./acting";
@@ -34,17 +35,17 @@ const TTL_MS = 60_000;
 /** How old the memo must be for a miss to read the mapping again: at most once a second. */
 const MISS_REFRESH_MS = 1_000;
 
-/** How a language's teams are ordered, over "team_language" tl joined to "team" t: plain packs first, then by name. */
-export const TEAM_ORDER = `tl."packName" = 'plain' desc, t."name", t."slug"`;
+/** How a language's teams are ordered, over "team_language" tl joined to "team" t: Classic's first, then plain packs, then by name. */
+export const TEAM_ORDER = `t."game" <> '${DEFAULT_GAME}', tl."packName" = 'plain' desc, t."name", t."slug"`;
 
 /** A team that voices a language, as the memo keeps it. */
-export type TeamRef = { id: TeamId; slug: string; name: string };
+export type TeamRef = { id: TeamId; slug: string; name: string; game: Game };
 
 type Mapping = {
   /** Each language's teams: the one with plain packs first, then by name. */
   langs: Map<Lang, TeamId[]>;
   plain: Map<Lang, TeamId>;
-  /** The languages with more than one team, built once per read since the overlay asks on every call. */
+  /** The languages whose team depends on who is acting, built once per read since the overlay asks on every call. */
   shared: Set<Lang>;
   teams: Map<TeamId, TeamRef>;
   kinds: Map<TeamId, TeamKind>;
@@ -60,8 +61,8 @@ export function forgetTeams(): void {
 function mapping(): Promise<Mapping> {
   listenInServer("spoken_team_language", forgetTeams);
   if (cached && Date.now() - cached.at < TTL_MS) return cached.mapping;
-  const read = query<{ lang: Lang; teamId: TeamId; plain: boolean; slug: string; name: string; kind: TeamKind }>(
-    `select tl."lang", tl."teamId", tl."packName" = 'plain' as "plain", t."slug", t."name", t."kind"
+  const read = query<{ lang: Lang; teamId: TeamId; plain: boolean; slug: string; name: string; kind: TeamKind; game: Game }>(
+    `select tl."lang", tl."teamId", tl."packName" = 'plain' as "plain", t."slug", t."name", t."kind", t."game"
        from "team_language" tl join "team" t on t."id" = tl."teamId"
       order by ${TEAM_ORDER}`,
   ).then((rows) => {
@@ -70,12 +71,17 @@ function mapping(): Promise<Mapping> {
     const teams = new Map<TeamId, TeamRef>();
     const kinds = new Map<TeamId, TeamKind>();
     for (const row of rows) {
-      teams.set(row.teamId, { id: row.teamId, slug: row.slug, name: row.name });
+      teams.set(row.teamId, { id: row.teamId, slug: row.slug, name: row.name, game: row.game });
       kinds.set(row.teamId, row.kind);
       langs.set(row.lang, [...(langs.get(row.lang) ?? []), row.teamId]);
       if (row.plain) plain.set(row.lang, row.teamId);
     }
-    const shared = new Set([...langs].filter(([, ids]) => ids.length > 1).map(([lang]) => lang));
+    // One with a single team of another game counts: an address naming no team is not that team's.
+    const shared = new Set(
+      [...langs]
+        .filter(([, ids]) => ids.length > 1 || ids.some((id) => teams.get(id)?.game !== DEFAULT_GAME))
+        .map(([lang]) => lang),
+    );
     return { langs, plain, shared, teams, kinds };
   });
   cached = { at: Date.now(), mapping: read };
@@ -114,7 +120,7 @@ export async function voiceActorLangs(): Promise<Set<Lang>> {
   return new Set([...langs].filter(([, ids]) => ids.some((id) => kinds.get(id) === "va")).map(([lang]) => lang));
 }
 
-/** The languages with more than one team, where who is acting decides the team. */
+/** The languages where who is acting decides the team: those with several, or with only another game's. */
 export async function sharedLangs(): Promise<Set<Lang>> {
   return (await mapping()).shared;
 }
@@ -128,17 +134,17 @@ export async function teamsOf(lang: Lang): Promise<TeamRef[]> {
   return (langs.get(lang) ?? []).flatMap((id) => teams.get(id) ?? []);
 }
 
-/** The team of `lang` a slug names, or its core team (the first teamsOf lists) for null. */
+/** The team of `lang` a slug names, or its core team for null. */
 export async function teamBySlug(lang: Lang, slug: string | null): Promise<TeamRef | undefined> {
   const teams = await teamsOf(lang);
-  return slug === null ? teams[0] : teams.find((team) => team.slug === slug);
+  return slug === null ? coreOf(teams) : teams.find((team) => team.slug === slug);
 }
 
 /** Where `team` works on `lang`: its own address, or none for the language's core team. */
 export async function teamPlace(lang: Lang, team: TeamId): Promise<Place> {
   const teams = await teamsOf(lang);
-  const index = teams.findIndex((each) => each.id === team);
-  return { lang, team: index > 0 ? teams[index].slug : null };
+  const core = coreOf(teams)?.id === team;
+  return { lang, team: core ? null : (teams.find((each) => each.id === team)?.slug ?? null) };
 }
 
 /** Null where the request acts in none of `lang`'s teams. */
@@ -147,9 +153,32 @@ export async function ownPlace(lang: Lang): Promise<Place | null> {
   return team ? teamPlace(lang, team) : null;
 }
 
-/** The team a site owner, or anybody with no choice made, acts in: the first as teamsOf lists them. */
+/**
+ * The team whose address names no team: the first of the game such an address is, so another
+ * game's team never answers for it, even where it alone voices the language.
+ */
+function coreOf(teams: readonly TeamRef[]): TeamRef | undefined {
+  return teams.find((team) => team.game === DEFAULT_GAME);
+}
+
+/** The team a site owner, or anybody with no choice made, acts in: the language's core team. */
 export async function defaultTeamOf(lang: Lang): Promise<TeamRef | undefined> {
-  return (await teamsOf(lang))[0];
+  return coreOf(await teamsOf(lang));
+}
+
+/** The game a reader of `lang` is in: the game of the team whose work they see (readerOf). */
+export async function gameOf(lang: Lang): Promise<Game> {
+  const team = await readerOf(lang);
+  return (team && (await mapping()).teams.get(team)?.game) || DEFAULT_GAME;
+}
+
+/** The game of `team`, whoever is asking. */
+export async function gameOfTeam(team: TeamId): Promise<Game> {
+  const known = (await mapping()).teams.get(team);
+  if (known) return known.game;
+  // One that voices no language yet is not in the memo.
+  const rows = await query<{ game: Game }>(`select "game" from "team" where "id" = $1`, [team]);
+  return rows[0]?.game ?? DEFAULT_GAME;
 }
 
 /** The team whose packs in `lang` carry no slug; undefined when no team has them. A miss reads again once. */
@@ -199,7 +228,7 @@ async function overlay({ langs: teams, shared }: Mapping, langs: readonly (Lang 
   for (const lang of langs) {
     const ids = lang && teams.get(lang);
     if (!lang || !ids) continue;
-    const team = ids.length === 1 ? ids[0] : acting?.get(lang);
+    const team = shared.has(lang) ? acting?.get(lang) : ids[0];
     if (team && ids.includes(team)) owners.set(lang, team);
   }
   return owners;

@@ -14,15 +14,17 @@
  *
  * An ignore in one language is that language's team's, or the language's own, which every team
  * of it honours; one in every language belongs to no team. Those with no team have "teamId"
- * written null rather than left to whichever team the write ran as.
+ * written null rather than left to whichever team the write ran as. They are Classic's: no row
+ * says which game it means, so a Retail team's ignores are always its own.
  */
 import type { PoolClient } from "pg";
 
 import { recordActivity } from "../activity/store";
 import { ALL_TEAMS, queryIn, withTeam } from "../db";
 import { baseLineId } from "../contributions/naming";
+import { DEFAULT_GAME } from "../game";
 import { BASE_LANG, type Lang } from "../lang";
-import { ownerOrAll, teamOf, type TeamId } from "../teams/store";
+import { gameOf, ownerOrAll, teamOf, type TeamId } from "../teams/store";
 
 export type LineIgnore = {
   lineId: string;
@@ -79,6 +81,7 @@ export async function readIgnores(lang: Lang = BASE_LANG): Promise<Map<string, L
   // A language nobody owns has no ignores of its own, and reads across every team so that the
   // every-language ignores still hide its lines.
   const reader = await ownerOrAll(lang);
+  const game = await gameOf(lang);
   const current = await stamp(reader);
   const slot = `${reader}:${lang}`;
   const hit = memo.get(slot);
@@ -87,9 +90,9 @@ export async function readIgnores(lang: Lang = BASE_LANG): Promise<Map<string, L
   const rows = await queryIn<IgnoreRow>(
     reader,
     `select "lineId", "lang", "reason", "createdAt", "createdBy" from "line_ignore"
-      where "lang" is null or "lang" = $1
+      where ("lang" is null or "lang" = $1) and ("teamId" is not null or $2)
       order by "lang" nulls last`,
-    [lang],
+    [lang, game === DEFAULT_GAME],
   );
   const map = new Map(rows.map((r) => [r.lineId, toIgnore(r)]));
   memo.set(slot, { stamp: current, map });
@@ -163,12 +166,13 @@ export async function clearIgnore(
 ): Promise<boolean> {
   lineId = baseLineId(lineId);
   const team = lang === null ? null : await teamOf(lang);
+  const shared = lang === null || (await gameOf(lang)) === DEFAULT_GAME;
   // As ALL_TEAMS, since only it may delete a row with no team; the team is named instead.
   const { rowCount } = await withTeam(ALL_TEAMS, (client) =>
     client.query(
       `delete from "line_ignore"
-        where "lineId" = $1 and "lang" is not distinct from $2 and ("teamId" is null or "teamId" = $3)`,
-      [lineId, lang, team],
+        where "lineId" = $1 and "lang" is not distinct from $2 and ("teamId" is null and $4 or "teamId" = $3)`,
+      [lineId, lang, team, shared],
     ),
   );
   forgetIgnores();

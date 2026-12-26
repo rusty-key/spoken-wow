@@ -13,6 +13,10 @@
 import "server-only";
 
 import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { promisify } from "node:util";
 
 import type { RecordingFormat } from "./match";
@@ -77,4 +81,15 @@ export async function probeRecording(file: string): Promise<Probed> {
     return { error: "is not an audio file ffprobe can read" };
   }
   return readProbe(JSON.parse(stdout) as FfprobeJson);
+}
+
+/** From a scratch copy: ffprobe reads files. */
+export async function probeBytes(data: Buffer): Promise<Probed> {
+  const scratch = path.join(os.tmpdir(), `spoken-probe-${randomBytes(6).toString("hex")}`);
+  try {
+    await fs.writeFile(scratch, data);
+    return await probeRecording(scratch);
+  } finally {
+    await fs.rm(scratch, { force: true });
+  }
 }

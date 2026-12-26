@@ -131,7 +131,7 @@ describe("catalogue", () => {
   });
 
   it("finds it by its key", async () => {
-    expect((await pageById(bookId, "esES"))?.id).toBe(lineId);
-    expect(await pageById("../x", "esES")).toBeUndefined();
+    expect((await pageById("classic", bookId, "esES"))?.id).toBe(lineId);
+    expect(await pageById("classic", "../x", "esES")).toBeUndefined();
   });
 });

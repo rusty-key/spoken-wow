@@ -162,9 +162,9 @@ describe("staleQuestTakes", () => {
 
   it("follows its NPC's direction", async () => {
     const { npcType: kind, npcId } = line;
-    const before = await getResolution(kind, npcId);
+    const before = await getResolution("classic", kind, npcId);
     if (!before) {
-      await upsertResolution({
+      await upsertResolution("classic", {
         npcKind: kind, npcId, npcName: null, race: null, gender: null, flavor: null, provenance: "none",
         confirmed: false, doubtful: false, modelFileId: null, sex: null, creatureType: null, build: null,
         note: null, resolvedBy: null,
@@ -174,10 +174,10 @@ describe("staleQuestTakes", () => {
     expect(await stale()).toBe(false);
     const index = await fileIndex();
     try {
-      await setDirection(kind, npcId, "[pirate accent]");
+      await setDirection("classic", kind, npcId, "[pirate accent]");
       expect(await stale(index)).toBe(true);
     } finally {
-      if (before) await setDirection(kind, npcId, before.direction ?? null);
+      if (before) await setDirection("classic", kind, npcId, before.direction ?? null);
       else await asSystem.query(`delete from "npc" where "npcKind" = $1 and "npcId" = $2`, [kind, npcId]);
     }
   });

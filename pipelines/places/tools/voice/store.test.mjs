@@ -2,6 +2,7 @@
 // row-level security; skipped without one. The store fixes its language when it loads, so each
 // read is its own process.
 import { execFileSync } from "node:child_process";
+import { randomInt } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, test } from "node:test";
@@ -30,9 +31,11 @@ before(() => {
 
 after(() => seed?.cleanup());
 
-function manifest(env) {
+const manifest = (env) => fromStore("await store.loadManifest()", env);
+
+function fromStore(expression, env) {
   const script = `const store = await import(${JSON.stringify(STORE)});
-                  console.log(JSON.stringify(await store.loadManifest())); await store.close();`;
+                  console.log(JSON.stringify(${expression})); await store.close();`;
   const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
     env: { ...process.env, SPOKEN_RELEASE_TEAM: "", DATABASE_URL: seed.url, SPOKEN_PLACES_LANG: lang, ...env },
     encoding: "utf8",
@@ -56,4 +59,27 @@ test("a voice actor team's release reads its recording of a line, with nothing a
 
 test("a language only the site knows is refused outside a release", { skip }, () => {
   assert.throws(() => manifest({}), /is not a language/);
+});
+
+test("a Retail team's build has Retail's places and words alone; a Classic team's, the committed lore", { skip }, () => {
+  const mapID = 900_000_000 + randomInt(1e8);
+  const lineId = `z:${mapID}`;
+  const retail = seed.team(lang, { packName: "slug", game: "retail" });
+  for (const [schema, words] of [["public", "Classic's words."], ["retail", "Retail's words."]]) {
+    seed.onCleanup(`delete from "${schema}"."entity_name" where "name" = 'Xq ${mapID}'`);
+    seed.onCleanup(`delete from "${schema}"."lore_line" where "lineId" = '${lineId}'`);
+    for (const code of ["enUS", lang]) {
+      seed.sql(`insert into "${schema}"."lore_line" ("lineId", "lang", "version", "isCurrent", "origin", "mapID", "kind", "name", "full", "short")
+                values ('${lineId}', '${code}', 1, true, 'edited', ${mapID}, 'zone', 'Xq ${mapID}', ${seed.lit(words)}, '')`);
+    }
+  }
+  const text = `(await store.loadCurrentLore()).get("${lineId}")`;
+  const place = `(await store.loadPlaces()).find((e) => e.mapID === ${mapID}) ?? null`;
+  assert.equal(fromStore(text, { SPOKEN_RELEASE_TEAM: retail.id }), "Retail's words.");
+  assert.equal(fromStore(text, { SPOKEN_RELEASE_TEAM: a.id }), "Classic's words.");
+  assert.deepEqual(fromStore(place, { SPOKEN_RELEASE_TEAM: retail.id }),
+    { mapID, key: null, kind: "zone", name: `Xq ${mapID}`, short: "", full: "Retail's words.", source: null });
+  // Classic's come from the committed files, which have Durotar and not this test's place.
+  assert.equal(fromStore(place, { SPOKEN_RELEASE_TEAM: a.id }), null);
+  assert.equal(fromStore("(await store.loadPlaces()).some((e) => e.mapID === 1411)", { SPOKEN_RELEASE_TEAM: a.id }), true);
 });

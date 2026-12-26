@@ -29,7 +29,7 @@ function post(ids: unknown): Request {
 }
 
 async function file(source: "quests" | "places", lang: string, status = "open"): Promise<number> {
-  await createReport({
+  await createReport({ game: "classic",
     source,
     lang: lang as "enUS",
     lineId: `skip-${Math.random()}`,

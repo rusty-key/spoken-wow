@@ -57,15 +57,15 @@ function greeting(id: number, text: string) {
 
 describe("lineStates", () => {
   it("knows a quest line the corpus has, written the client's way", async () => {
-    expect(await lineStates([moment("accept", "Hello, $N.\n\nTurn right at the tree.")])).toEqual([{ kind: "known", lineId: `q:${quest}:accept`, variant: 0 }]);
+    expect(await lineStates("classic", [moment("accept", "Hello, $N.\n\nTurn right at the tree.")])).toEqual([{ kind: "known", lineId: `q:${quest}:accept`, variant: 0 }]);
   });
 
   it("finds a player-gender variant under its moment", async () => {
-    expect(await lineStates([moment("complete", "Thank you, sir.")])).toEqual([{ kind: "known", lineId: `q:${quest}:complete:m`, variant: 0 }]);
+    expect(await lineStates("classic", [moment("complete", "Thank you, sir.")])).toEqual([{ kind: "known", lineId: `q:${quest}:complete:m`, variant: 0 }]);
   });
 
   it("gives the corpus text of a moment that reads differently", async () => {
-    expect(await lineStates([moment("accept", "Hello, $N.\n\nTurn left at the tree.")])).toEqual([
+    expect(await lineStates("classic", [moment("accept", "Hello, $N.\n\nTurn left at the tree.")])).toEqual([
       {
         kind: "changed",
         closest: 0,
@@ -78,7 +78,7 @@ describe("lineStates", () => {
   });
 
   it("sets a changed moment against the wording closest to the player's", async () => {
-    const [state] = await lineStates([moment("accept", "Oh, so you are back.")]);
+    const [state] = await lineStates("classic", [moment("accept", "Oh, so you are back.")]);
     expect(state.kind === "changed" && state.wordings[state.closest]).toEqual({
       lineId: `q:${quest}:accept:w1`,
       variant: 0,
@@ -87,31 +87,31 @@ describe("lineStates", () => {
   });
 
   it("counts a text any wording of the moment says as known", async () => {
-    expect(await lineStates([moment("accept", "Oh, you are back.")])).toEqual([{ kind: "known", lineId: `q:${quest}:accept:w1`, variant: 0 }]);
+    expect(await lineStates("classic", [moment("accept", "Oh, you are back.")])).toEqual([{ kind: "known", lineId: `q:${quest}:accept:w1`, variant: 0 }]);
   });
 
   it("compares a translation against its own language's text", async () => {
-    expect(await lineStates([moment("accept", "Hallo, $N.\n\nBiegt rechts ab.", "deDE")])).toEqual([{ kind: "known", lineId: `q:${quest}:accept`, variant: 0 }]);
-    expect(await lineStates([moment("accept", "Hello, $N.\n\nTurn right at the tree.", "frFR")])).toEqual([
+    expect(await lineStates("classic", [moment("accept", "Hallo, $N.\n\nBiegt rechts ab.", "deDE")])).toEqual([{ kind: "known", lineId: `q:${quest}:accept`, variant: 0 }]);
+    expect(await lineStates("classic", [moment("accept", "Hello, $N.\n\nTurn right at the tree.", "frFR")])).toEqual([
       { kind: "missing" },
     ]);
   });
 
   it("calls a moment with an event no quest has missing, whatever the event says", async () => {
-    expect(await lineStates([moment("accept(", "Hello, $N.")])).toEqual([{ kind: "missing" }]);
+    expect(await lineStates("classic", [moment("accept(", "Hello, $N.")])).toEqual([{ kind: "missing" }]);
   });
 
   it("calls a quest id past the integer ceiling missing", async () => {
     const huge = { source: "quests" as const, locale: "enUS", text: "Hi.", meta: { quest: "99999999999", event: "accept" } };
-    expect(await lineStates([huge])).toEqual([{ kind: "missing" }]);
+    expect(await lineStates("classic", [huge])).toEqual([{ kind: "missing" }]);
   });
 
   it("calls a moment the corpus lacks missing", async () => {
-    expect(await lineStates([moment("progress", "Any luck?")])).toEqual([{ kind: "missing" }]);
+    expect(await lineStates("classic", [moment("progress", "Any luck?")])).toEqual([{ kind: "missing" }]);
   });
 
   it("knows a greeting only from the NPC that speaks it, and never calls one changed", async () => {
-    expect(await lineStates([greeting(npc, "Well met, traveler."), greeting(npc, "Begone."), greeting(npc + 1, "Well met, traveler.")])).toEqual([
+    expect(await lineStates("classic", [greeting(npc, "Well met, traveler."), greeting(npc, "Begone."), greeting(npc + 1, "Well met, traveler.")])).toEqual([
       { kind: "known", lineId: gossipId, variant: 0 },
       { kind: "missing" },
       { kind: "missing" },
@@ -127,13 +127,13 @@ describe("lineStates", () => {
       [npc],
     );
     try {
-      expect(await lineStates([woman, man])).toEqual([{ kind: "missing" }, { kind: "known", lineId: expect.any(String), variant: 0 }]);
+      expect(await lineStates("classic", [woman, man])).toEqual([{ kind: "missing" }, { kind: "known", lineId: expect.any(String), variant: 0 }]);
       await db().query(
         `insert into "npc_body" ("npcKind", "npcId", "race", "sex", "flavor", "provenance")
          values ('creature', $1, 'human', 2, 'official', 'corpus'), ('creature', $1, 'human', 3, 'official', 'client')`,
         [npc],
       );
-      expect(await lineStates([woman, man])).toEqual([{ kind: "known", lineId: expect.any(String), variant: 0 }, { kind: "known", lineId: expect.any(String), variant: 0 }]);
+      expect(await lineStates("classic", [woman, man])).toEqual([{ kind: "known", lineId: expect.any(String), variant: 0 }, { kind: "known", lineId: expect.any(String), variant: 0 }]);
     } finally {
       await db().query(`delete from "npc_body" where "npcKind" = 'creature' and "npcId" = $1`, [npc]);
       await db().query(`delete from "npc" where "npcKind" = 'creature' and "npcId" = $1`, [npc]);
@@ -149,13 +149,13 @@ describe("lineStates", () => {
       [npc],
     );
     try {
-      expect((await lineStates([gnome]))[0]).toEqual({ kind: "missing" });
+      expect((await lineStates("classic", [gnome]))[0]).toEqual({ kind: "missing" });
       await db().query(
         `insert into "npc_body" ("npcKind", "npcId", "race", "sex", "flavor", "provenance")
          values ('creature', $1, 'human', 2, 'standard', 'corpus'), ('creature', $1, 'gnome', 2, null, 'client')`,
         [npc],
       );
-      expect((await lineStates([gnome]))[0]).toEqual({ kind: "known", lineId: expect.any(String), variant: 0 });
+      expect((await lineStates("classic", [gnome]))[0]).toEqual({ kind: "known", lineId: expect.any(String), variant: 0 });
     } finally {
       await db().query(`delete from "npc_body" where "npcKind" = 'creature' and "npcId" = $1`, [npc]);
       await db().query(`delete from "npc" where "npcKind" = 'creature' and "npcId" = $1`, [npc]);
@@ -170,13 +170,13 @@ describe("lineStates", () => {
       [npc],
     );
     try {
-      expect((await lineStates([woman]))[0]).toEqual({ kind: "missing" });
+      expect((await lineStates("classic", [woman]))[0]).toEqual({ kind: "missing" });
       await db().query(
         `insert into "npc_body_suggestion" ("npcKind", "npcId", "race", "sex", "status")
          values ('creature', $1, 'human', 3, 'rejected')`,
         [npc],
       );
-      expect((await lineStates([woman]))[0]).toMatchObject({ kind: "known" });
+      expect((await lineStates("classic", [woman]))[0]).toMatchObject({ kind: "known" });
     } finally {
       await db().query(`delete from "npc" where "npcKind" = 'creature' and "npcId" = $1`, [npc]);
     }
@@ -195,7 +195,7 @@ describe("lineStates", () => {
          values ('creature', $1, 'human', 3, 'official', 'moderator')`,
         [npc],
       );
-      expect((await lineStates([woman]))[0]).toEqual({ kind: "missing" });
+      expect((await lineStates("classic", [woman]))[0]).toEqual({ kind: "missing" });
     } finally {
       await db().query(`delete from "npc_body" where "npcKind" = 'creature' and "npcId" = $1`, [npc]);
       await db().query(`delete from "npc" where "npcKind" = 'creature' and "npcId" = $1`, [npc]);
@@ -210,14 +210,14 @@ describe("lineStates", () => {
       [npc],
     );
     try {
-      expect((await lineStates([man]))[0]).toEqual({ kind: "known", lineId: expect.any(String), variant: 0 });
+      expect((await lineStates("classic", [man]))[0]).toEqual({ kind: "known", lineId: expect.any(String), variant: 0 });
     } finally {
       await db().query(`delete from "npc" where "npcKind" = 'creature' and "npcId" = $1`, [npc]);
     }
   });
 
   it("leaves a readables row naming no page missing", async () => {
-    expect(await lineStates([{ source: "readables", locale: "enUS", text: "Page", meta: {} }])).toEqual([{ kind: "missing" }]);
+    expect(await lineStates("classic", [{ source: "readables", locale: "enUS", text: "Page", meta: {} }])).toEqual([{ kind: "missing" }]);
   });
 });
 
@@ -254,7 +254,7 @@ describe("lineStates: readables", () => {
   });
 
   it("calls a readables row with this language's words known, and other words changed", async () => {
-    const [known, changed, missing] = await lineStates([
+    const [known, changed, missing] = await lineStates("classic", [
       { source: "readables", locale: "esES", text: `Texto uno ${base}.`, meta: { book: `Libro ${base}`, number: "1" } },
       { source: "readables", locale: "esES", text: `Words one ${base}.`, meta: { book: `Libro ${base}`, number: "1" } },
       { source: "readables", locale: "esES", text: "Nada.", meta: { book: `Nuevo ${base}`, number: "1" } },
@@ -265,7 +265,7 @@ describe("lineStates: readables", () => {
   });
 
   it("honours the page a moderator named over the one the words find", async () => {
-    const [named, ownText, newBook] = await lineStates([
+    const [named, ownText, newBook] = await lineStates("classic", [
       { source: "readables", locale: "esES", text: `Words two ${base}.`, meta: {}, matchLineId: pages[0] },
       { source: "readables", locale: "esES", text: `Texto uno ${base}.`, meta: {}, matchLineId: pages[0] },
       { source: "readables", locale: "esES", text: `Texto uno ${base}.`, meta: { book: `Libro ${base}`, number: "1" }, matchNewBook: true },

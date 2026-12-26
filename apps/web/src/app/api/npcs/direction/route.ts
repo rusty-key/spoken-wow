@@ -6,17 +6,19 @@ import { recordActivity } from "@/lib/activity/store";
 import { requireAdmin } from "@/lib/generation/authz";
 import { readDirectionRequest } from "@/lib/npc/direction-request";
 import { resolutionKey, setDirection } from "@/lib/npc/store";
+import { gameOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   const { lang, session, denied } = await requireAdmin(request);
   if (denied) return denied;
-  const read = await readDirectionRequest(request);
+  const game = await gameOf(lang);
+  const read = await readDirectionRequest(game, request);
   if (read instanceof Response) return read;
   const { npc, npcKind, npcId, direction } = read;
 
-  await setDirection(npcKind, npcId, direction);
+  await setDirection(game, npcKind, npcId, direction);
   await recordActivity({
     kind: "npc.direction", lang, actorId: session.user.id, subject: resolutionKey(npcKind, npcId),
     detail: { npcName: npc.npcName, direction },

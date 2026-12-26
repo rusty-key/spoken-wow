@@ -1136,8 +1136,21 @@ end
 -- OnAccept differs across the clients this file loads on.
 local pendingAccept
 
+local function JustifyPopup(dialog, justify)
+    local body = dialog.text or dialog.Text or (dialog.GetName and _G[dialog:GetName() .. "Text"])
+    if body and body.SetJustifyH then body:SetJustifyH(justify) end
+end
+
+--- Left-align a StaticPopupDialogs entry's text, for one that holds a list. Every addon shares the
+--- popup frames, centred by default, so the alignment goes back as it closes.
+function Layout.LeftAlignPopup(info)
+    info.OnShow = function(dialog) JustifyPopup(dialog, "LEFT") end
+    info.OnHide = function(dialog) JustifyPopup(dialog, "CENTER") end
+end
+
 --- Ask before doing something that cannot be undone. `accept` runs on the first button.
-function Layout.Confirm(question, acceptLabel, cancelLabel, accept)
+--- `leftAlign` is for a question that holds a list; the controller UI's own dialog ignores it.
+function Layout.Confirm(question, acceptLabel, cancelLabel, accept, leftAlign)
     if GamepadUI() then
         ShowPrompt(question, acceptLabel, cancelLabel, accept, false)
         return
@@ -1156,6 +1169,7 @@ function Layout.Confirm(question, acceptLabel, cancelLabel, accept)
         OnCancel = function() pendingAccept = nil end,
         timeout = 0, whileDead = 1, hideOnEscape = 1,
     }
+    if leftAlign then Layout.LeftAlignPopup(StaticPopupDialogs.SPOKEN_LAYOUT_CONFIRM) end
     pendingAccept = accept
     StaticPopup_Show("SPOKEN_LAYOUT_CONFIRM", question)
 end

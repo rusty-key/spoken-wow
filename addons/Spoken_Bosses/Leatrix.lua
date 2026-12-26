@@ -8,6 +8,7 @@ local CurrentMapID = M.CurrentMapID
 
 local byMapCreature
 local byCreature
+Bosses:OnContentAdded(function() byMapCreature = nil end)
 local LEATRIX_CREATURE_ALIASES = {
 	-- Leatrix's Stratholme pin uses Balnazzar's phase creature, not the creature in Spoken's data.
 	[10813] = { map = 329, key = "balnazzar" },
@@ -233,7 +234,7 @@ local function Setup()
 	if setup then return end
 	setup = true
 	WorldMapFrame:HookScript("OnShow", ScanSoon)
-	if hooksecurefunc then
+	if hooksecurefunc and WorldMapFrame.OnMapChanged then
 		hooksecurefunc(WorldMapFrame, "OnMapChanged", function()
 			activeDungeonID = nil
 			ScanSoon()

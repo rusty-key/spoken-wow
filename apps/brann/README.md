@@ -51,7 +51,8 @@ Each change shows in the server's audit log as Brann's, with the reason `/va add
   with the next deploy.
 - An opinion gets no answer, with one exception: a vague complaint about the voices ("the voices
   are horrible"). He asks which voice and what is off about it, and links https://spoken.quest/listen,
-  where players rate the voices. A complaint that already says what is wrong is left to the team.
+  where players rate the voices, and https://spoken.quest/listen/offer, where they send a voice they
+  designed. A complaint that already says what is wrong is left to the team.
 - He ignores bots, moderators (they are the ones answering), messages under 15 characters, and
   a reply from one player to another. Mention him (`@Brann`) to ask him directly anyway.
 - He answers each player in a channel at most once a minute, and keeps out while someone else is

@@ -116,35 +116,19 @@ function SoundUtils:WhyInaudible(channel)
     return nil
 end
 
--- The client goes over every file under Interface\AddOns before it reloads, about 25 seconds with
--- two languages' packs (#1748), and over none elsewhere. A player can keep the recordings in a
--- folder of their own, `<folder>\<pack>\...` as they were in AddOns, and name it with /sp folder.
--- The packs' tables stay in AddOns. A recording found there plays from there, not from the folder: a
--- pack updated since its recordings were moved has the newer ones.
-local ADDONS = "^[Ii]nterface[\\/][Aa]dd[Oo]ns[\\/](.+)$"
+-- Spoken Manager can keep a voice pack's audio in Sound\Spoken\<pack>\ instead of the pack's own
+-- folder: the client looks through every file in AddOns on each /reload, which freezes the game
+-- for seconds once a few packs are installed. It does not look through Sound\.
+local PACK_FILE = "^Interface\\AddOns\\(Spoken%a-Audio[^\\]*\\.+)$"
 
---- The player's folder for recordings, or nil. It is where this computer keeps them, so it is every
---- character's.
----@return string|nil
-function SoundUtils:GetFolder()
-    return Addon.db and Addon.db.global.SoundsFolder or nil
-end
-
---- The client takes paths inside the game's own folder only.
----@param folder string|nil nil or "" for the packs' own folders
----@return boolean accepted
-function SoundUtils:SetFolder(folder)
-    folder = strtrim(folder or ""):gsub("/", "\\"):gsub("^\\+", ""):gsub("\\+$", "")
-    if folder:find(":", 1, true) or folder:find("..", 1, true) then return false end
-    Addon.db.global.SoundsFolder = folder ~= "" and folder or nil
-    return true
-end
-
+--- AddOns is tried first: a clip in both places
+--- means another addon manager has put a newer pack there, and the one outside is the old recording.
 local function PlayFile(path, channel)
     local willPlay, handle = PlaySoundFile(path, channel)
-    local folder = not willPlay and SoundUtils:GetFolder()
-    local inPack = folder and path:match(ADDONS)
-    if inPack then return PlaySoundFile(folder .. "\\" .. inPack, channel) end
+    local packFile = not willPlay and path:match(PACK_FILE)
+    if packFile then
+        return PlaySoundFile("Sound\\Spoken\\" .. packFile, channel)
+    end
     return willPlay, handle
 end
 
@@ -180,6 +164,20 @@ end
 ---@param channel string
 function SoundUtils:PlayCue(channel)
     PlaySound(SOUNDKIT.IG_QUEST_LOG_CLOSE, channel)
+end
+
+--- Whether a pack's file is in its own folder: Spoken Manager can keep a pack's voice files outside
+--- AddOns, and the pack's .toc says the same either way. With sound off
+--- this is always false.
+---@param folder string
+---@param file string
+---@return boolean
+function SoundUtils:InAddOns(folder, file)
+    local willPlay, handle = PlaySoundFile("Interface\\AddOns\\" .. folder .. "\\" .. file, "Master")
+    if willPlay then
+        StopSound(handle)
+    end
+    return willPlay
 end
 
 ---@param clip { handle: number? }

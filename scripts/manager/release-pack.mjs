@@ -8,6 +8,7 @@
 // (scripts/lib/packs.mjs derivedFolders). A derived pack has no page: its title names the language
 // and team, its first version is 1.0.0 (publish.mjs bumps it from the channel after that), and its
 // .toc names the team and, for a language Spoken does not build in, the language.
+import { clientsOf, DEFAULT_GAME } from "../../pipelines/lib/games.mjs";
 import { BASE_LOCALE } from "../../pipelines/lib/locales.mjs";
 import { derivedFolders, findPack, loadPacks, managerFolders, packsFor, packSlug } from "../lib/packs.mjs";
 import { keepsCommittedFolder } from "./stage-pack.mjs";
@@ -15,10 +16,11 @@ import { keepsCommittedFolder } from "./stage-pack.mjs";
 /**
  * `team` is releaseTeam's (release-team.mjs), with a voice actor team's `actors` (liveActors). The plan:
  *
- * - `folders`: `{ folder, section, lang, pack, title, version, team, authors }` each. `title` null keeps
+ * - `folders`: `{ folder, section, lang, pack, title, version, team, authors, clients? }` each. `title` null keeps
  *   the build's own (English's quests packs); `version` null is English's, from its changelog
  *   (quests) or its .toc; `team` is the one index-v2.json lists the pack under (listedTeam), and
- *   `authors` the names it credits the pack to.
+ *   `authors` the names it credits the pack to, `clients` the games a Retail pack is made for.
+ * - `game`: whose text the pack holds, Classic's where the team says nothing.
  * - `toc`: the .toc keys the release adds: a derived pack's team and language, a voice actor
  *   team's actors with `author`, its Author line, and any pack's donation link with its team's name.
  * - `readmePage`: the store page whose body is the README, or null to keep the folder's own.
@@ -34,7 +36,9 @@ export function releasePlan(section, lang, team, packs = loadPacks()) {
     : plan.toc;
   // An official team's plain packs name no team, so the link carries the name to thank.
   if (team.donation) toc = { ...toc, donation: team.donation, donationName: team.name };
-  return { ...plan, toc, folders: plan.folders.map((f) => ({ ...f, authors: team.authors })) };
+  const game = team.game ?? DEFAULT_GAME;
+  const clients = clientsOf(game);
+  return { ...plan, game, toc, folders: plan.folders.map((f) => ({ ...f, authors: team.authors, ...(clients ? { clients } : {}) })) };
 }
 
 /**
@@ -77,7 +81,7 @@ function derivedPlan(section, lang, team, packs) {
   const slug = packSlug(team);
   const english = packsFor(section, BASE_LOCALE, packs);
   const listed = listedTeam(team);
-  const folders = derivedFolders(section, lang, slug, packs).map(({ folder, english: englishFolder }) => {
+  const folders = derivedFolders(section, lang, slug, packs, team.game).map(({ folder, english: englishFolder }) => {
     const page = english.find((p) => p.folder === englishFolder);
     if (!page) throw new Error(`${englishFolder} has no English page to name a derived pack after`);
     // "Spoken Audio: Places" is English's; "Spoken Japanese Audio: Places" a language's.

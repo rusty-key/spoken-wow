@@ -18,6 +18,8 @@ manager: true
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
+## Made a better voice? Send it to us: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+
 Narrated books, letters and notes for **[Spoken](https://www.curseforge.com/wow/addons/spoken)**'s Readables module. This addon is data only — it does nothing on its own.
 
 One clip per page, covering every readable book, letter, note and plaque in the world that can be spoken at all.

@@ -41,18 +41,20 @@ describe('Blizzard files', () => {
     expect(parseFlavorInfo('Product Flavor!STRING:0')).toBeUndefined()
   })
 
-  it('labels the three supported game versions', () => {
+  it('labels the supported game versions', () => {
     expect(labelFor('forever')).toBe('WoW: Forever')
     expect(labelFor('classic_era')).toBe('WoW: Classic Era')
     expect(labelFor('anniversary')).toBe('WoW: Anniversary')
+    expect(labelFor('retail')).toBe('WoW: Retail')
   })
 
   it('knows the supported flavor folders and no others', () => {
-    expect(SUPPORTED_FLAVORS).toEqual(['forever', 'classic_era', 'anniversary'])
+    expect(SUPPORTED_FLAVORS).toEqual(['forever', 'classic_era', 'anniversary', 'retail'])
     expect(flavorOfFolder('_forever_')).toBe('forever')
     expect(flavorOfFolder('_CLASSIC_ERA_')).toBe('classic_era')
     expect(flavorOfFolder('_anniversary_')).toBe('anniversary')
-    for (const other of ['_classic_beta_', '_retail_', '_classic_', '_classic_ptr_', '_xptr_', '_ptr_', '_beta_', '_classic_era_ptr_', 'Interface', '']) {
+    expect(flavorOfFolder('_retail_')).toBe('retail')
+    for (const other of ['_classic_beta_', '_retail_ptr_', 'retail', '_classic_', '_classic_ptr_', '_xptr_', '_ptr_', '_beta_', '_classic_era_ptr_', 'Interface', '']) {
       expect(flavorOfFolder(other)).toBeNull()
     }
   })
@@ -151,10 +153,21 @@ describe('describeFlavorFolder', () => {
   })
 
   it('refuses a folder of a game Spoken does not run on, even with a real install in it', async () => {
-    for (const folder of ['_retail_', '_classic_', '_ptr_', '_xptr_', '_classic_ptr_', '_beta_']) {
+    for (const folder of ['_classic_', '_ptr_', '_xptr_', '_classic_ptr_', '_beta_']) {
       const flavor = makeGameFolders(tmpDir(), { flavorFolder: folder, product: 'wow' })
       expect(await describeFlavorFolder(flavor, 'auto')).toBeNull()
     }
+  })
+
+  it("reads Retail's version from the build.info row of its product, wow, whether or not .flavor.info names it", async () => {
+    const root = path.join(tmpDir(), 'World of Warcraft')
+    write(path.join(root, '.build.info'), BUILD_INFO)
+    const retail = path.join(root, '_retail_')
+    fs.mkdirSync(path.join(retail, 'Interface'), { recursive: true })
+    const expected = { flavor: 'retail', product: 'wow', gameVersion: '11.2.0.62213', label: 'WoW: Retail' }
+    expect(await describeFlavorFolder(retail, 'auto')).toMatchObject(expected)
+    write(path.join(retail, '.flavor.info'), 'Product Flavor!STRING:0\nwow\n')
+    expect(await describeFlavorFolder(retail, 'auto')).toMatchObject(expected)
   })
 
   it('names a _forever_ folder without .flavor.info by its folder', async () => {
@@ -180,11 +193,12 @@ describe('resolveGamePath', () => {
     await makeGame(base, { flavorFolder: '_anniversary_', product: 'wow_anniversary' })
     await makeGame(base, { flavorFolder: '_classic_era_', product: 'wow_classic_era' })
     await makeGame(base, { flavorFolder: '_forever_', product: 'wow_forever' })
+    await makeGame(base, { flavorFolder: '_retail_', product: 'wow' })
     // A game version Spoken does not run on sits beside them and is left out.
-    makeGameFolders(base, { flavorFolder: '_retail_', product: 'wow' })
+    makeGameFolders(base, { flavorFolder: '_ptr_', product: 'wowt' })
     const res = await resolveGamePath(path.join(base, 'World of Warcraft'), 'manual')
     expect(res.error).toBeUndefined()
-    expect(res.games.map((g) => g.flavorFolder)).toEqual(['_forever_', '_classic_era_', '_anniversary_'])
+    expect(res.games.map((g) => g.flavorFolder)).toEqual(['_forever_', '_classic_era_', '_anniversary_', '_retail_'])
   })
 
   it('refuses the ended Forever beta in _classic_beta_ and keeps _forever_ beside it', async () => {
@@ -207,16 +221,16 @@ describe('resolveGamePath', () => {
 
   it('refuses a game version Spoken does not run on, by whatever path it is given', async () => {
     const base = tmpDir()
-    const retail = makeGameFolders(base, { flavorFolder: '_retail_', product: 'wow' })
-    const message = 'Spoken runs on WoW: Forever, Classic Era and Anniversary. _retail_ is not one of them.'
-    expect(notSupportedMessage('_retail_')).toBe(message)
-    for (const p of [retail, path.join(retail, 'Interface'), path.join(retail, 'Interface', 'AddOns'), path.join(base, 'World of Warcraft')]) {
+    const xptr = makeGameFolders(base, { flavorFolder: '_xptr_', product: 'wowxptr' })
+    const message = 'Spoken runs on WoW: Forever, Classic Era, Anniversary and Retail. _xptr_ is not one of them.'
+    expect(notSupportedMessage('_xptr_')).toBe(message)
+    for (const p of [xptr, path.join(xptr, 'Interface'), path.join(xptr, 'Interface', 'AddOns'), path.join(base, 'World of Warcraft')]) {
       const res = await resolveGamePath(p, 'manual')
       expect(res.games).toEqual([])
       expect(res.error).toBe(message)
     }
     const ptr = makeGameFolders(tmpDir(), { flavorFolder: '_classic_ptr_', product: 'wow_classic_ptr' })
-    expect((await resolveGamePath(ptr, 'manual')).error).toBe('Spoken runs on WoW: Forever, Classic Era and Anniversary. _classic_ptr_ is not one of them.')
+    expect((await resolveGamePath(ptr, 'manual')).error).toBe('Spoken runs on WoW: Forever, Classic Era, Anniversary and Retail. _classic_ptr_ is not one of them.')
   })
 
   it('refuses a folder that holds an Interface folder but is not a flavor folder', async () => {
@@ -243,7 +257,7 @@ describe('scanGames, addGame, removeGame', () => {
     const data = tmpDir()
     const base = tmpDir()
     const a = await makeGame(base, { flavorFolder: '_anniversary_', product: 'wow_anniversary' })
-    makeGameFolders(base, { flavorFolder: '_retail_', product: 'wow' })
+    makeGameFolders(base, { flavorFolder: '_ptr_', product: 'wowt' })
     const other = tmpDir()
     const b = await makeGame(other)
 
@@ -270,20 +284,20 @@ describe('scanGames, addGame, removeGame', () => {
 
   it('refuses to add a game Spoken does not run on, and forgets such a saved game on the next scan', async () => {
     const data = tmpDir()
-    const retail = makeGameFolders(tmpDir(), { flavorFolder: '_retail_', product: 'wow' })
-    const res = await addGame(data, retail)
-    expect(res.error).toMatch(/_retail_ is not one of them/)
+    const ptr = makeGameFolders(tmpDir(), { flavorFolder: '_ptr_', product: 'wowt' })
+    const res = await addGame(data, ptr)
+    expect(res.error).toMatch(/_ptr_ is not one of them/)
     expect(loadState(data).manualGames).toEqual([])
 
-    // A state file written by an earlier run, which listed Retail and one supported game.
+    // A state file written by an earlier run, which listed the PTR and one supported game.
     const good = await makeGame(tmpDir())
-    fs.writeFileSync(path.join(data, 'state.json'), JSON.stringify({ manualGames: [retail, good.root], installs: {} }))
+    fs.writeFileSync(path.join(data, 'state.json'), JSON.stringify({ manualGames: [ptr, good.root], installs: {} }))
     const games = await scanGames(data, { autoPaths: [] })
     expect(games.map((g) => g.id)).toEqual([good.id])
     expect(loadState(data).manualGames).toEqual([good.root])
     // Nothing on disk was touched.
-    expect(fs.existsSync(path.join(retail, 'Interface', 'AddOns'))).toBe(true)
-    expect(fs.existsSync(path.join(retail, 'WTF'))).toBe(true)
+    expect(fs.existsSync(path.join(ptr, 'Interface', 'AddOns'))).toBe(true)
+    expect(fs.existsSync(path.join(ptr, 'WTF'))).toBe(true)
   })
 
   it('moves a saved Forever beta to the _forever_ folder beside it, or forgets it', async () => {

@@ -18,6 +18,7 @@ import {
 import { CLIENT_FILTER_OPTIONS } from "@/components/ClientSelect";
 import LevelBound from "@/components/LevelBound";
 import { useUiText } from "@/components/UiTextProvider";
+import { DEFAULT_GAME } from "@/lib/game";
 import { DEFAULT_CLIENT_FILTER, type ClientFilter } from "@/lib/contributions/client";
 import { BROADCAST_OPTIONS, type BroadcastStatus } from "@/lib/broadcast/status";
 import type { MadeByFacets } from "@/lib/takes/made-by";
@@ -288,13 +289,15 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
             <FilterToggle label={l.hasNarration} checked={filters.narration ?? false} onChange={(narration) => onFilters({ narration })} />
             {/* Shows only the ignored lines: mixing nobody-will-voice-these back in is not a view anyone asked for. */}
             <FilterToggle label={l.onlyIgnored} checked={filters.ignored ?? false} onChange={(ignored) => onFilters({ ignored })} />
-            <FilterSelect
-              label={f.client}
-              any={facetsText.client[DEFAULT_CLIENT_FILTER]}
-              value={filters.client && filters.client !== DEFAULT_CLIENT_FILTER ? filters.client : undefined}
-              options={clientOptions}
-              onChange={(client) => onFilters({ client: (client ?? DEFAULT_CLIENT_FILTER) as ClientFilter })}
-            />
+            {facets.game === DEFAULT_GAME ? (
+              <FilterSelect
+                label={f.client}
+                any={facetsText.client[DEFAULT_CLIENT_FILTER]}
+                value={filters.client && filters.client !== DEFAULT_CLIENT_FILTER ? filters.client : undefined}
+                options={clientOptions}
+                onChange={(client) => onFilters({ client: (client ?? DEFAULT_CLIENT_FILTER) as ClientFilter })}
+              />
+            ) : null}
           </FilterGroup>
         </>
       }

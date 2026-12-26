@@ -20,6 +20,7 @@
 import { requireIn } from "@/lib/generation/authz";
 import { isKnownLine } from "@/lib/places/catalogue";
 import { LoreConflict, LoreMissing, loreHistory, restoreLore, saveLore } from "@/lib/places/lore";
+import { gameOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +77,7 @@ export async function PUT(request: Request) {
   }
   // Same reasoning as the flags route: nothing here has a foreign key onto the catalogue,
   // so this is what stops a typo becoming a row nothing will ever show.
-  if (!(await isKnownLine(body.lineId))) {
+  if (!(await isKnownLine(await gameOf(lang), body.lineId))) {
     return Response.json({ error: `unknown lineId ${body.lineId}` }, { status: 400 });
   }
 

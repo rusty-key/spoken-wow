@@ -23,6 +23,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import Pagination from "@/components/Pagination";
 import ClientSelect from "@/components/ClientSelect";
 import { DEFAULT_CLIENT_FILTER, type ClientFilter } from "@/lib/contributions/client";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { summaryFromResolution, summaryFromBody } from "@/lib/contributions/speaker";
 import { bareDirection } from "@/lib/generation/narration";
 import { fill } from "@/lib/site-text/format";
@@ -384,6 +385,7 @@ export default function NpcEditor({
   readOnly,
   renames,
   ownDirections,
+  game,
 }: {
   initial: NpcRow[];
   /** How many NPCs the view matches, and how many there are. */
@@ -404,6 +406,7 @@ export default function NpcEditor({
   renames: boolean;
   /** Whether to show and set the page language's own directions. */
   ownDirections: boolean;
+  game: Game;
 }) {
   const lang = useLang();
   const place = usePlace();
@@ -647,10 +650,12 @@ export default function NpcEditor({
           {fill(words.shownOf, { n: total, all })}
           {renames ? ` · ${fill(words.namesLeft, { n: unnamed, lang: language })}` : null}
         </span>
-        <ClientSelect
-          value={client}
-          onChange={(next) => setParam("client", next === DEFAULT_CLIENT_FILTER ? undefined : next)}
-        />
+        {game === DEFAULT_GAME ? (
+          <ClientSelect
+            value={client}
+            onChange={(next) => setParam("client", next === DEFAULT_CLIENT_FILTER ? undefined : next)}
+          />
+        ) : null}
       </div>
 
       {total > 0 && !readOnly ? (

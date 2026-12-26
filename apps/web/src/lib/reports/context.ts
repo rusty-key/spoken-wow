@@ -10,7 +10,11 @@ import { nameless } from "@/lib/contributions/reader";
 import type { Source } from "@/lib/sections";
 import { isSlug } from "@/lib/teams/slug";
 
-export type ReportContext = { fields: Record<string, string>; text: string | null };
+/** The race and class variants heard in a quests line: their ids, and who they are said for. */
+export type HeardVariants = { variants: string; saidFor: string };
+
+/** `fields` and `text` are what the addon claims. `heard` is what the site looked up itself. */
+export type ReportContext = { fields: Record<string, string>; text: string | null; heard?: HeardVariants };
 
 /**
  * The context in a raw envelope, or null when it is not one of `source`'s.
@@ -205,7 +209,7 @@ export function outdatedVersion(context: ReportContext | null): string | null {
  */
 /** The words the facts are labelled with, which are the reader's and not this module's. */
 export type FactWords = Record<
-  "addon" | "client" | "language" | "pack" | "npc" | "quest" | "book" | "place" | "seen",
+  "addon" | "client" | "language" | "pack" | "npc" | "quest" | "book" | "place" | "seen" | "saidFor",
   string
 > & { hearing: string; page: string; noPack: string; sex: Record<string, string> };
 
@@ -241,5 +245,6 @@ export function contextFacts(
     w.seen,
     [f.kind, f.creature, f.sex && w.sex[f.sex]].filter(Boolean).join(", ") || undefined,
   );
+  add(w.saidFor, context.heard?.saidFor);
   return facts;
 }

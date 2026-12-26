@@ -299,6 +299,14 @@ else
   rm -f "$todo"
 fi
 
+# --- quieter barks ---------------------------------------------------------------------
+if [ -d "$staging/barks" ] && ! command -v ffmpeg >/dev/null 2>&1; then
+  echo "warning: no ffmpeg, so barks ship at full volume only" >&2
+else
+  # Unquoted on purpose: OGG_FLAGS is several arguments, or none.
+  node "$REPO/scripts/audio/quiet-barks.mjs" "$staging" $OGG_FLAGS
+fi
+
 # --- the modules -----------------------------------------------------------------------
 #
 # ONE STAGED STORE, SEVERAL PACKS. 600 MB is more than CurseForge takes in one upload and more
@@ -332,6 +340,9 @@ for pack in $PACKS; do
     version="$(pack_field "$pack" version)"
     language_args=(--language "$LANGUAGE")
     if [ -n "$LOCALE_TEXT" ] && [ "$pack" = gossip ]; then language_args+=(--locale-text "$LOCALE_TEXT"); fi
+  elif [ -f "$QUESTS/corpus/barks.json" ]; then
+    # Only English's barks are voiced.
+    language_args=(--barks corpus/barks.json)
   fi
 
   echo

@@ -36,7 +36,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   viewer.grants = [{ lang: "deDE", capability: "configure" }];
-  await upsertResolution({
+  await upsertResolution("classic", {
     npcKind: "creature", npcId, npcName: null, race: "human", gender: "male", flavor: "standard",
     provenance: "corpus", confirmed: true, doubtful: false, modelFileId: null, sex: null,
     creatureType: null, build: null, note: null, resolvedBy: null,
@@ -72,7 +72,7 @@ describe("POST /api/npcs/language-direction", () => {
   });
 
   it("overrides the global direction in its language only, and clears back to it", async () => {
-    await setDirection("creature", npcId, "[pirate accent]");
+    await setDirection("classic", "creature", npcId, "[pirate accent]");
 
     const response = await post({ direction: " sailor's drawl " });
     expect(response.status).toBe(200);

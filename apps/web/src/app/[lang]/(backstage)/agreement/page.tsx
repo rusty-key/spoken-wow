@@ -5,18 +5,15 @@ import AgreementText from "@/components/AgreementText";
 import Link from "@/components/LocaleLink";
 import { Contained } from "@/components/Width";
 import { agreementOf, creator, offerSha256 } from "@/lib/agreement/store";
-import { pageLang } from "@/lib/lang-server";
+import { returnPath, signInHref } from "@/lib/auth-return";
+import { localeHref } from "@/lib/lang";
+import { pageLang, pagePlace } from "@/lib/lang-server";
 import { currentSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Voice actor agreement · Spoken" };
 
 // Per person, and it changes the moment they accept or withdraw.
 export const dynamic = "force-dynamic";
-
-/** Only a path on this site, so the link cannot send an actor somewhere else once they accept. */
-function nextPath(value: string | string[] | undefined): string | null {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : null;
-}
 
 /**
  * The voice actors' agreement: anyone can read it, and anyone signed in can accept it. Uploads
@@ -31,7 +28,7 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
   const lang = await pageLang(params);
-  const next = nextPath((await searchParams).next);
+  const next = returnPath((await searchParams).next);
   const party = creator();
   const session = await currentSession();
   const { standing, latest } = session ? await agreementOf(session.user.id) : { standing: null, latest: null };
@@ -46,7 +43,7 @@ export default async function Page({
   } else if (!session) {
     action = (
       <p className="text-sm">
-        <Link href="/login" className="underline underline-offset-4">
+        <Link href={signInHref(next ? `/agreement?next=${encodeURIComponent(next)}` : "/agreement")} className="underline underline-offset-4">
           Sign in
         </Link>{" "}
         to accept the agreement.
@@ -61,7 +58,7 @@ export default async function Page({
         defaultCredit={session.user.name ?? ""}
         standing={standing}
         latest={latest}
-        next={next}
+        next={next && localeHref(await pagePlace(lang), next)}
       />
     );
   }

@@ -27,7 +27,7 @@ function catalogOf(releases: Record<string, ReleaseInfo[]>): Catalog {
   return { ...emptyCatalog(), releases }
 }
 
-const state = (): StateFile => ({ version: 1, manualGames: [], hiddenGames: [], installs: {} })
+const state = (): StateFile => ({ version: 1, manualGames: [], hiddenGames: [], audioOutside: [], installs: {} })
 const settings = (patch: Partial<Settings> = {}): Settings => ({ ...DEFAULT_SETTINGS, ...patch })
 
 async function statusOf(game: GameInstall, catalog: Catalog, productId: string, s: Settings = settings(), st: StateFile = state()) {

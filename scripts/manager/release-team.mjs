@@ -4,6 +4,7 @@
 //
 // A team's pack name in the language decides its folders: `plain` builds `<Pack>_<lang>`, `slug`
 // `<Pack>_<lang>_<slug>` (scripts/lib/packs.mjs teamFolder).
+import { DEFAULT_GAME } from "../../pipelines/lib/games.mjs";
 import { derivedFolders, loadPacks, packSlug } from "../lib/packs.mjs";
 
 /** Every language's English and native names, which index-v2.json carries for the Manager. */
@@ -15,8 +16,9 @@ export async function languageNames(db) {
 }
 
 /**
- * `slug` null is the language's only team: `make manager-release`, or a press from before the site
- * named the team. A language with several teams has no default, so one must be named.
+ * `slug` null is the language's only Classic team: `make manager-release`, or a press from before the
+ * site named the team. A language with several has no default, so one must be named, as must a
+ * Retail team, which is never a language's own.
  */
 export async function releaseTeam(db, lang, slug = null) {
   const { rows: languages } = await db.query(
@@ -25,16 +27,18 @@ export async function releaseTeam(db, lang, slug = null) {
   );
   if (languages.length === 0) throw new Error(`${lang} is not a language`);
   const { rows } = await db.query(
-    `select t."id", t."slug", t."name", t."official", t."kind", tl."packName", d."url" as "donation"
+    `select t."id", t."slug", t."name", t."official", t."kind", t."game", tl."packName", d."url" as "donation"
        from "team" t join "team_language" tl on tl."teamId" = t."id"
        left join "pack_donation" d on d."teamId" = t."id" and d."lang" = tl."lang"
-      where tl."lang" = $1 and ($2::text is null or t."slug" = $2)`,
-    [lang, slug],
+      where tl."lang" = $1 and case when $2::text is null then t."game" = $3 else t."slug" = $2 end`,
+    [lang, slug, DEFAULT_GAME],
   );
   if (rows.length === 0) throw new Error(slug === null ? `${lang} has no team` : `no team ${slug} voices ${lang}`);
   if (rows.length > 1) throw new Error(`${lang} has several teams: name one with --team`);
   const [team] = rows;
   const [language] = languages;
+  // The database refuses it too: a plain pack's folder is Classic's.
+  if (team.game !== DEFAULT_GAME && packSlug(team) === null) throw new Error(`${team.slug} is a ${team.game} team, whose packs must carry its slug`);
   return {
     id: team.id,
     slug: team.slug,
@@ -42,6 +46,7 @@ export async function releaseTeam(db, lang, slug = null) {
     official: team.official,
     packName: team.packName,
     kind: team.kind,
+    game: team.game,
     donation: team.donation,
     authors: await teamAuthors(db, team.id, lang),
     language: { code: language.code, name: language.name, native: language.native, client: language.client },
@@ -90,5 +95,5 @@ export async function liveActors(db, section, lang, teamId) {
  */
 export async function teamPackFolders(db, section, lang, slug, packs = loadPacks()) {
   const team = await releaseTeam(db, lang, slug);
-  return derivedFolders(section, lang, packSlug(team), packs).map((p) => p.folder);
+  return derivedFolders(section, lang, packSlug(team), packs, team.game).map((p) => p.folder);
 }

@@ -249,7 +249,7 @@ function Skin:StartSettle(dialog)
     local left = (x - width / 2) * ui
     local bendX, bendY = BowOf(left, top * ui, toLeft, toTop, SETTLE_BOW)
     self.settling = { time = 0, from = from, to = to,
-        left = left, top = top * ui, height = height * ui, toLeft = toLeft, toTop = toTop, bendX = bendX, bendY = bendY }
+        left = left, top = top * ui, height = height * ui, toLeft = toLeft, bendX = bendX, bendY = bendY }
     -- In full at once, where the dialog was: no fade, so not one image either (Update above may
     -- have it waiting to fade in). Its paper alone: its words come in as it lands (Skin:LandStep).
     self.wanted, self.fadeTime, self.preparing, self.arming = true, nil, nil, nil
@@ -278,12 +278,14 @@ function Skin:SettleStep(elapsed)
     self:FitControls()
     local pixels = ui * scale
     local toHeight = (self.settledHeight or frame:GetHeight()) * ui * settling.to
+    -- Asked at every step: a line laid out mid-flight can change the height, and with it the top.
+    local _, toTop = self:Home()
     local height = Lerp(settling.height, toHeight, eased)
     local width = (frame:GetWidth() or 0) * ui * base
     local left = Bend(settling.left, settling.bendX or settling.left, settling.toLeft, eased) - (grow - 1) * width / 2
     -- Up a touch as it is lifted, the curve starting from there.
     local rise = SETTLE_RISE * ui * lift
-    local top = Bend(settling.top + rise, settling.bendY or settling.top, settling.toTop, eased) + (grow - 1) * height / 2
+    local top = Bend(settling.top + rise, settling.bendY or settling.top, toTop, eased) + (grow - 1) * height / 2
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / pixels, top / pixels)
     frame:SetHeight(height * grow / pixels)

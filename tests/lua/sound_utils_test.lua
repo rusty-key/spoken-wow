@@ -72,39 +72,44 @@ Expect("...without leaving a handle behind", probe.handle, nil)
 world.missing["gone.ogg"] = true
 Expect("TestSound says no for a missing file", SU:TestSound({ path = "gone.ogg" }, "Master"), false)
 
----------------------------------------------------------------- recordings kept out of AddOns (#1748)
+---------------------------------------------------------------- a pack's audio outside AddOns
 stub.ResetSound()
-local PACK = [[Interface\AddOns\SpokenQuestsAudio\generated\sounds\quests\10-accept\01.ogg]]
-local MOVED = [[Interface\SpokenAudio\SpokenQuestsAudio\generated\sounds\quests\10-accept\01.ogg]]
-Expect("no folder from the first install", SU:GetFolder(), nil)
-SU:PlaySound({ path = PACK }, "Master")
-Expect("...so a recording plays from its pack", table.concat(world.played, " "), PACK)
+local INSIDE = [[Interface\AddOns\SpokenQuestsAudioShared_zhTW\generated\sounds\quests\2878-complete\01.ogg]]
+local OUTSIDE = [[Sound\Spoken\SpokenQuestsAudioShared_zhTW\generated\sounds\quests\2878-complete\01.ogg]]
 
-stub.ResetSound()
-Expect("a folder is taken with the player's letters and the client's slashes", SU:SetFolder(" Interface/SpokenAudio/ "), true)
-Expect("...and kept", SU:GetFolder(), [[Interface\SpokenAudio]])
-world.missing[PACK] = true
-local moved = { path = PACK }
-Expect("a recording moved out of its pack plays", SU:PlaySound(moved, "Dialog"), true)
-Expect("...from the folder", table.concat(world.played, " "), MOVED)
+world.missing[INSIDE] = true
+Expect("a file in neither place is refused", SU:PlaySound({ path = INSIDE }, "Master"), false)
+Expect("...and TestSound says so", SU:TestSound({ path = INSIDE }, "Master"), false)
+
+world.outside[OUTSIDE] = true
+local moved = { path = INSIDE }
+Expect("a pack's file outside AddOns plays", SU:PlaySound(moved, "Dialog"), true)
+Expect("...from there", world.played[1], OUTSIDE)
 Expect("...on the channel it was given", world.playedChannels[1], "Dialog")
-Expect("...with its handle", moved.handle ~= nil, true)
-Expect("TestSound finds it there too", SU:TestSound({ path = PACK }, "Master"), true)
-world.missing[MOVED] = true
-Expect("one in neither is missing", SU:TestSound({ path = PACK }, "Master"), false)
+Expect("...with its handle on the clip", moved.handle, 1)
+Expect("...and the clip keeps its own path", moved.path, INSIDE)
+Expect("TestSound finds it there too", SU:TestSound({ path = INSIDE }, "Master"), true)
+Expect("...and stops it at once", world.stopped[1], 2)
 
-stub.ResetSound()
-SU:PlaySound({ path = PACK }, "Master")
-Expect("a pack updated since plays its own, not the older one in the folder", table.concat(world.played, " "), PACK)
+world.missing[INSIDE] = nil
+SU:PlaySound({ path = INSIDE }, "Master")
+Expect("in both places, the one in AddOns plays", world.played[#world.played], INSIDE)
 
-stub.ResetSound()
-world.missing["a.ogg"] = true
-Expect("a path outside AddOns is not looked for in it", SU:PlaySound({ path = "a.ogg" }, "Master"), false)
-Expect("a folder on another drive is refused", SU:SetFolder([[D:\Voices]]), false)
-Expect("...or above the game's", SU:SetFolder([[Interface\..\..\Voices]]), false)
-Expect("...and the one it had stays", SU:GetFolder(), [[Interface\SpokenAudio]])
-SU:SetFolder(nil)
-Expect("without one, the packs' own again", SU:GetFolder(), nil)
+world.outside[OUTSIDE] = nil
+SU:PlaySound({ path = INSIDE }, "Master")
+Expect("a pack kept in AddOns still plays from there", world.played[#world.played], INSIDE)
+
+local function PlaysOutside(folder)
+    stub.ResetSound()
+    world.missing["Interface\\AddOns\\" .. folder .. "\\Sounds\\1.ogg"] = true
+    world.outside["Sound\\Spoken\\" .. folder .. "\\Sounds\\1.ogg"] = true
+    SU:PlaySound({ path = "Interface\\AddOns\\" .. folder .. "\\Sounds\\1.ogg" }, "Master")
+    return world.played[1] ~= nil
+end
+Expect("an English pack", PlaysOutside("SpokenPlacesAudio"), true)
+Expect("a team's pack", PlaysOutside("SpokenBossesAudio_enUS_astro-ogvo"), true)
+Expect("Spoken's own modules are no pack", PlaysOutside("Spoken_Quests"), false)
+Expect("nor is another addon", PlaysOutside("BigWigs"), false)
 
 if failures > 0 then
     print(string.format("\n%d failure(s)", failures))

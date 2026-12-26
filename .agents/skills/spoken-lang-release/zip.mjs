@@ -8,7 +8,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { loadConfig } from "./config.mjs";
+import { loadConfig, noClips } from "./config.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i === -1 ? null : args[i + 1]; };
@@ -18,6 +18,8 @@ const cfg = loadConfig(opt("--lang"));
 
 const toc = join(cfg.addonsDir, folder, `${folder}.toc`);
 if (!existsSync(toc)) throw new Error(`${folder} is not installed in ${cfg.addonsDir}`);
+const silent = noClips(cfg.addonsDir, folder);
+if (silent) throw new Error(silent);
 const version = (readFileSync(toc, "utf8").match(/^## Version:[ \t]*(\S+)/m) ?? [])[1];
 if (!version) throw new Error(`${folder}.toc has no ## Version`);
 // The version names the zip, which is deleted first if it exists: no path separators or "..".

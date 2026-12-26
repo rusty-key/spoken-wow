@@ -16,6 +16,7 @@ import { broadcastStatuses } from "@/lib/broadcast/store";
 import { recordingsFor } from "@/lib/recordings/store";
 import { filtersFromParams, needsDirty, needsLevels, needsStale, withoutMadeBy } from "@/lib/search-request";
 import { batchPlan, matchingLines } from "@/lib/search";
+import { gameOf } from "@/lib/teams/store";
 import { refuseUnseenTeam } from "@/lib/teams/viewing";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
     // when filtering on it; recordingsFor is undefined for anybody who may not see them, and
     // the filter then matches on nothing -- recordedMatches without the recordings.
     filters.recorded ? recordingsFor("quests", lang) : undefined,
-    filters.broadcast ? broadcastStatuses() : undefined,
+    filters.broadcast ? gameOf(lang).then(broadcastStatuses) : undefined,
   ]);
   if (!recordings) filters = { ...filters, recorded: undefined };
   const lines = matchingLines(catalogue, voiced, filters, { ...context, recordings, broadcast });

@@ -9,11 +9,12 @@
 import "server-only";
 
 import type { CorrectionRow, CorrectionSource } from "@/components/CorrectionTable";
+import type { Game } from "@/lib/game";
 import { explorerHref } from "@/lib/links";
 import { observedFrom } from "@/lib/npc/resolve";
 
 import { classWordMarks, isMarked } from "./class-words";
-import { clientOf, matchesClient } from "./client";
+import { clientsOf, sentFrom } from "./client";
 import { readable } from "./compare";
 import { tabOf, type LineState } from "./known";
 import { momentOf } from "./naming";
@@ -23,25 +24,28 @@ import { observationMeta, type Contribution } from "./store";
 import { questFor } from "./triage";
 import type { Filter } from "@/lib/search";
 
-export async function correctionRowsFor({
-  listed,
-  states,
-  source,
-  client,
-  stage,
-  minSent,
-  q,
-  searchIn,
-}: {
-  listed: Contribution[];
-  states: LineState[];
-  source: CorrectionSource;
-  client: ClientFilter;
-  stage: StageFilter;
-  minSent: number | undefined;
-  q: string;
-  searchIn: Filter;
-}): Promise<CorrectionRow[]> {
+export async function correctionRowsFor(
+  game: Game,
+  {
+    listed,
+    states,
+    source,
+    client,
+    stage,
+    minSent,
+    q,
+    searchIn,
+  }: {
+    listed: Contribution[];
+    states: LineState[];
+    source: CorrectionSource;
+    client: ClientFilter;
+    stage: StageFilter;
+    minSent: number | undefined;
+    q: string;
+    searchIn: Filter;
+  },
+): Promise<CorrectionRow[]> {
   const candidates = listed.flatMap((row, index) => {
     const state = states[index];
     if (row.count < (minSent ?? 0)) return [];
@@ -49,14 +53,15 @@ export async function correctionRowsFor({
   });
   if (candidates.length === 0) return [];
   const [marks, readers] = await Promise.all([
-    classWordMarks(candidates.map(({ row }) => row)),
+    classWordMarks(game, candidates.map(({ row }) => row)),
     source === "quests"
-      ? readersOf(candidates.flatMap(({ row, state }) => state.wordings.map((line) => ({ ...line, lang: row.locale }))))
+      ? readersOf(game, candidates.flatMap(({ row, state }) => state.wordings.map((line) => ({ ...line, lang: row.locale }))))
       : () => [],
   ]);
 
   return candidates.flatMap(({ row, state }) => {
-    if (!matchesClient(clientOf(row.build).family, client)) return [];
+    const clients = clientsOf(row);
+    if (!sentFrom(clients, client)) return [];
     const quest = source === "quests" ? questFor(row) : null;
     if (source === "quests" && !matchesStage(quest, stage)) return [];
     const observed = observedFrom(observationMeta(row));
@@ -80,7 +85,7 @@ export async function correctionRowsFor({
         closest: state.closest,
         quest: quest === "gossip" || quest === null ? null : { ...quest, classWord: isMarked(marks, row) },
         title: source === "readables" ? bookTitleOf(row.meta) : null,
-        client: clientOf(row.build),
+        clients,
         locale: row.locale,
         count: row.count,
         createdAt: row.createdAt,

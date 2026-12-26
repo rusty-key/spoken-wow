@@ -16,6 +16,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 
+import { featureDenied } from "@/lib/backstage";
 import { isSource } from "@/lib/sections";
 import { requireAnyRegenerate, requireSpeaker, requireIn } from "@/lib/generation/authz";
 import { planCatalogue, planQuestsByFilters, queuePlan, type Plan } from "@/lib/generation/batch-plan";
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
   const userId = session.user.id;
 
   let plan: Plan;
-  if (source === "quests") {
+  if (source === "quests" && (body.filters !== undefined || body.lineIds === undefined)) {
     if (typeof body.filters !== "string") {
       return NextResponse.json(
         { error: "filters is required, as a query string", kind: "bad-request" },
@@ -79,6 +80,9 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    // The quests lines queued by id are barks.
+    const hidden = source === "quests" ? await featureDenied("barks") : null;
+    if (hidden) return hidden;
     plan = await planCatalogue(source, body.lineIds as string[], lang);
   }
 

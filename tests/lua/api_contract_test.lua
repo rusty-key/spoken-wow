@@ -42,12 +42,13 @@ local PUBLIC = {
     "RegisterCallback", "UnregisterCallback",
     "RegisterText", "RegisterInterfaceStrings", "RegisterContent",
     "HasLog", "Log", "IsLogOn", "AddLogSource", "AddDiagnostics",
-    "RegisterNarrator", "SuggestNarrator", "Previous", "CanPrevious", "GetWaitingCount", "GetHeldReason",
+    "RegisterNarrator", "SuggestNarrator", "SuggestOption", "Previous", "CanPrevious", "GetWaitingCount", "GetHeldReason",
     "CreateControl", "ShowCaptions", "CreatePortrait", "CreateActions", "GetSpeaker",
     "GetQueue", "AddGate", "WordMarks",
     "GetSentences", "HoldAfter", "PlayFromSentence",
     "Remove", "Recheck",
     "GetBookPage", "ReadBookFrom", "StopBook", "SetBookButtonsHidden", "FindBook", "IsReadingBook",
+    "GetPlayerOptions", "SetPlayerDefaultPlace", "IsPlayerPlaced",
 }
 do
     local marked, pending = {}, false
@@ -91,6 +92,7 @@ local METHODS = {
     -- frame, settings
     "GetPlayerFrame", "GetSettingsCategory", "OpenSettings", "RefreshPlayer",
     "GetPlayerStyle", "SetPlayerHost", "AddDialogueUISettings",
+    "GetPlayerOptions", "SetPlayerDefaultPlace", "IsPlayerPlaced",
     -- Azeroth's Compendium's Text Size, which Places, Readables and Quests draw their words at
     "CompendiumFontSize", "SetCompendiumFontSize",
     -- the profile a feature addon's own AceDB settings start a new character on

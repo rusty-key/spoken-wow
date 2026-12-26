@@ -18,12 +18,14 @@
  * reject landed on; any other status clears the rows' reasons.
  */
 import { mayIgnoreIn, requireCapability } from "@/lib/generation/authz";
-import { readablesContributions, contributionLocales } from "@/lib/contributions/store";
+import { actingContributions } from "@/lib/contributions/acting";
+import { readablesContributions } from "@/lib/contributions/store";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { isStatus, RESOLVE_MANY_MAX, type ResolveManyResult } from "@/lib/contributions/contributions";
 import { bulkAcceptable, loadBookCorpus, matchBook, type BookMatchResult } from "@/lib/contributions/book-match";
-import { resolveContributions } from "@/lib/contributions/accept";
+import { resolveContributions, type ResolveOutcome } from "@/lib/contributions/accept";
+import { GAMES } from "@/lib/game";
 
 export const dynamic = "force-dynamic";
 
@@ -47,12 +49,12 @@ export async function POST(request: Request) {
     return Response.json({ error: `send 1 to ${RESOLVE_MANY_MAX} contribution ids` }, { status: 400 });
   }
 
-  const locales = await contributionLocales(ids);
+  const places = await actingContributions(ids);
   const allowed = new Map<Lang, boolean>();
   const ignorable = new Set<Lang>();
   const langOf = new Map<string, Lang>();
   let userId: string | null = null;
-  for (const locale of new Set(locales.values())) {
+  for (const locale of new Set([...places.values()].map((place) => place.locale))) {
     const lang = (await knownLang(locale)) ?? BASE_LANG;
     langOf.set(locale, lang);
     if (allowed.has(lang)) continue;
@@ -69,35 +71,37 @@ export async function POST(request: Request) {
     return Response.json({ results: Object.fromEntries(ids.map((id) => [id, { ok: false, error: UNKNOWN }])) });
   }
 
-  let permitted = ids.filter((id) => {
-    const locale = locales.get(id);
-    return locale !== undefined && allowed.get(langOf.get(locale)!);
+  const permitted = ids.filter((id) => {
+    const place = places.get(id);
+    return place !== undefined && allowed.get(langOf.get(place.locale)!);
   });
   const skipped = new Map<number, string>();
-  const bookMatches = new Map<number, BookMatchResult>();
-  if (body.status === "accepted" && permitted.length > 0) {
-    const readables = await readablesContributions(permitted);
+  const outcomes = new Map<number, ResolveOutcome | Error>();
+  for (const game of GAMES) {
+    let own = permitted.filter((id) => places.get(id)!.game === game);
+    if (own.length === 0) continue;
+    const bookMatches = new Map<number, BookMatchResult>();
+    const readables = body.status === "accepted" ? await readablesContributions(game, own) : [];
     if (readables.length > 0) {
-      const corpus = await loadBookCorpus();
+      const corpus = await loadBookCorpus(game);
       for (const row of readables) {
         const match = matchBook(row, corpus);
         if (bulkAcceptable(match)) bookMatches.set(row.id, match);
         else skipped.set(row.id, SKIPPED[match.kind]);
       }
-      permitted = permitted.filter((id) => !skipped.has(id));
+      own = own.filter((id) => !skipped.has(id));
     }
+    const resolved = await resolveContributions(
+      game,
+      own,
+      body.status,
+      userId,
+      (id) => ignorable.has(langOf.get(places.get(id)!.locale)!),
+      bookMatches,
+      typeof body.reason === "string" ? body.reason : null,
+    );
+    for (const [id, outcome] of resolved) outcomes.set(id, outcome);
   }
-  const outcomes = await resolveContributions(
-    permitted,
-    body.status,
-    userId,
-    (id) => {
-      const locale = locales.get(id);
-      return locale !== undefined && ignorable.has(langOf.get(locale)!);
-    },
-    bookMatches,
-    typeof body.reason === "string" ? body.reason : null,
-  );
 
   const results: Record<number, ResolveManyResult> = {};
   for (const id of ids) {
