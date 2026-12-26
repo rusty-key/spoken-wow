@@ -53,12 +53,13 @@ export async function absorb(client, { from, to }) {
     [from, to],
   );
   await client.query(`update "text_override" set "lineId" = $2 where "lineId" = $1 and "source" = 'readables'`, [from, to]);
-  // Both pages may have had a current take in one language; the newer stays current.
+  // A team may have had a current take of both pages in one language; its newer stays current.
   await client.query(
     `update "take" set "isCurrent" = false
       where "lineId" = $1 and "source" = 'readables' and "isCurrent"
         and "id" <> (select max(t."id") from "take" t
-                      where t."lineId" = $1 and t."source" = 'readables' and t."isCurrent" and t."lang" = "take"."lang")`,
+                      where t."lineId" = $1 and t."source" = 'readables' and t."isCurrent" and t."lang" = "take"."lang"
+                        and t."teamId" = "take"."teamId")`,
     [to],
   );
   await client.query(`update "regeneration_job" set "lineId" = $2 where "lineId" = $1 and "source" = 'readables'`, [from, to]);
