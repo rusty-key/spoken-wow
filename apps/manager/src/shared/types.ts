@@ -395,9 +395,15 @@ export type JobPhase =
   | 'error'
   | 'cancelled'
 
+export function jobEnded(job: JobProgress): boolean {
+  return job.phase === 'done' || job.phase === 'error' || job.phase === 'cancelled'
+}
+
 export interface JobProgress {
   jobId: string
   gameId: string
+  /** Jobs with the same one run one at a time. Set by the queue. */
+  lane?: string
   productId: string
   /** A repair is an install of the version already there. */
   action: 'install' | 'repair' | 'uninstall' | 'publish' | 'move'

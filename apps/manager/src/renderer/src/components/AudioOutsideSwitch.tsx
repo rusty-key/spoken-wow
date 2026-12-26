@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { VOICE_FILES, type AudioOutside, type GameInstall, type JobProgress } from '@shared/types'
 import { api, errorText } from '../api'
-import { jobBusy, languageName } from '../catalog'
-import { jobKey, useStore, type State } from '../store'
+import { jobBusy, runPercent } from '../catalog'
+import { jobKey, languageNameIn, useStore, type State } from '../store'
 import { S } from '../strings'
 import { packName } from '../voices'
 import { Switch } from './Controls'
@@ -12,21 +12,17 @@ function jobName(state: State, productId: string): string | undefined {
   if (productId === 'spoken') return 'Spoken'
   const product = state.products.find((p) => p.id === productId)
   if (!product) return state.community.packs.find((p) => `community/${p.id}` === productId)?.title
-  const { lang } = product
-  return lang ? `${packName(product)} · ${state.languages.find((l) => l.code === lang)?.name ?? languageName(lang)}` : packName(product)
+  return product.lang ? `${packName(product)} · ${languageNameIn(state, product.lang)}` : packName(product)
 }
 
-/** What a waiting job of `game` waits for: the one running on its AddOns folder. */
-export function waitText(state: State, game: GameInstall): string {
-  const folder = game.addOnsPath.toLowerCase()
-  const sharing = new Set(state.games.filter((g) => g.id === game.id || g.addOnsPath.toLowerCase() === folder).map((g) => g.id))
-  const running = Object.values(state.jobs).find((j) => sharing.has(j.gameId) && jobBusy(j) && j.phase !== 'queued')
+export function waitText(state: State, waiting: JobProgress): string {
+  const running = Object.values(state.jobs).find((j) => j.lane === waiting.lane && jobBusy(j) && j.phase !== 'queued')
   if (running?.action === 'publish') return S.jobs.waitPublish
   const name = running && jobName(state, running.productId)
   if (!name) return S.jobs.queued
   if (running.action === 'uninstall') return S.jobs.waitRemove(name)
-  if (running.phase !== 'downloading' || running.total <= 0) return S.jobs.waitInstall(name)
-  return S.jobs.waitDownload(name, Math.min(100, Math.floor((running.received / running.total) * 100)))
+  const percent = runPercent(running)
+  return running.phase === 'downloading' && percent !== null ? S.jobs.waitDownload(name, percent) : S.jobs.waitInstall(name)
 }
 
 export function AudioOutsideSwitch({ game }: { game: GameInstall }): ReactNode {
@@ -76,7 +72,7 @@ export function AudioOutsideSwitch({ game }: { game: GameInstall }): ReactNode {
       asked={asked}
       confirming={confirming}
       job={job}
-      waiting={job?.phase === 'queued' ? waitText(state, game) : ''}
+      waiting={job?.phase === 'queued' ? waitText(state, job) : ''}
       error={error}
       onChange={(on) => void change(on)}
       onMove={() => asked !== null && void move(asked)}

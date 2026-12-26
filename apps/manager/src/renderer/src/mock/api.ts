@@ -363,7 +363,7 @@ export function createMockApi(): ManagerApi {
   let pick = 0
   const failedOnce = new Set<string>()
 
-  const emit = (p: JobProgress): void => jobListeners.forEach((l) => l({ ...p }))
+  const emit = (p: JobProgress): void => jobListeners.forEach((l) => l({ ...p, lane: p.gameId }))
 
   function releasesFor(productId: string): ReleaseInfo[] {
     const pk = packs.find((x) => `community/${x.id}` === productId)

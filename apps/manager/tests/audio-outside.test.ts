@@ -338,7 +338,6 @@ describe('the switch', () => {
   }
   type Run = Awaited<ReturnType<typeof setup>>
 
-  /** Keeps the game's lane busy until the returned call. */
   function holdLane({ svc, game }: Run): () => void {
     let free!: () => void
     const gate = new Promise<void>((r) => (free = r))

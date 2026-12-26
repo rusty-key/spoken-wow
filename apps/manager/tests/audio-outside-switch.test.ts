@@ -3,25 +3,21 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'
 import { productById } from '../src/shared/products'
-import { VOICE_FILES, type AudioOutside, type GameInstall, type JobProgress, type Product } from '../src/shared/types'
+import { VOICE_FILES, type AudioOutside, type JobProgress, type Product } from '../src/shared/types'
 import { AudioOutsideView, waitText } from '../src/renderer/src/components/AudioOutsideSwitch'
 import { initial, jobKey, reducer, type State } from '../src/renderer/src/store'
 import { setUiLanguage } from '../src/renderer/src/strings'
 
 afterEach(() => setUiLanguage('enUS'))
 
-const GAME: GameInstall = {
-  id: 'g1', root: '/wow/_forever_', addOnsPath: '/wow/_forever_/Interface/AddOns', flavorFolder: '_forever_', flavor: 'forever',
-  product: 'wow_forever', label: 'WoW: Forever', source: 'auto', writable: true
-}
 const OFF: AudioOutside = { on: false, wanted: null, blocked: null, left: [] }
 const ES = productById('quests-audio-esES')!
 
-const progress = (over: Partial<JobProgress>): JobProgress => ({ jobId: 'j', gameId: 'g1', productId: ES.id, action: 'install', phase: 'installing', received: 0, total: 0, bytesPerSecond: 0, ...over })
+const progress = (over: Partial<JobProgress>): JobProgress => ({ jobId: 'j', gameId: 'g1', lane: 'g1', productId: ES.id, action: 'install', phase: 'installing', received: 0, total: 0, bytesPerSecond: 0, ...over })
 const move = (over: Partial<JobProgress> = {}): JobProgress => progress({ jobId: 'm', productId: VOICE_FILES, action: 'move', ...over })
 
-function stateWith(jobs: JobProgress[], games = [GAME], products: Product[] = [ES, productById('spoken')!]): State {
-  return { ...initial, games, products, jobs: Object.fromEntries(jobs.map((j) => [jobKey(j.gameId, j.productId), j])) }
+function stateWith(jobs: JobProgress[], products: Product[] = [ES, productById('spoken')!]): State {
+  return { ...initial, products, jobs: Object.fromEntries(jobs.map((j) => [jobKey(j.gameId, j.productId), j])) }
 }
 
 type ViewProps = Parameters<typeof AudioOutsideView>[0]
@@ -72,7 +68,8 @@ describe('the switch', () => {
 })
 
 describe('what a waiting move waits for', () => {
-  const wait = (job: Partial<JobProgress>, games = [GAME]): string => waitText(stateWith([progress(job), move({ phase: 'queued' })], games), GAME)
+  const waiting = move({ phase: 'queued' })
+  const wait = (job: Partial<JobProgress>): string => waitText(stateWith([progress(job), waiting]), waiting)
 
   it('names the pack and how far its download is', () => {
     expect(wait({ phase: 'downloading', received: 42, total: 100 })).toBe('Waiting for Quests · Español (España) to finish downloading (42%)')
@@ -83,9 +80,8 @@ describe('what a waiting move waits for', () => {
   })
 
   it('looks at other games only when they share the AddOns folder', () => {
-    const other = { ...GAME, id: 'g2', addOnsPath: '/other/AddOns' }
-    expect(wait({ gameId: 'g2' }, [GAME, other])).toBe('Waiting')
-    expect(wait({ gameId: 'g2' }, [GAME, { ...other, addOnsPath: GAME.addOnsPath }])).toContain('Quests')
+    expect(wait({ gameId: 'g2', lane: 'g2' })).toBe('Waiting')
+    expect(wait({ gameId: 'g2' })).toContain('Quests')
     expect(wait({ phase: 'queued' })).toBe('Waiting')
   })
 })

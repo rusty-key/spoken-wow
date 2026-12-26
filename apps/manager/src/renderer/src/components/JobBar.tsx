@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react'
 import type { JobProgress } from '@shared/types'
+import { runPercent } from '../catalog'
 import { formatBytes, formatCount, formatSpeed } from '../format'
 import { S } from '../strings'
 
 export function jobLabel(job: JobProgress): string {
-  const pct = job.total > 0 ? Math.min(100, Math.floor((job.received / job.total) * 100)) : 0
+  const pct = runPercent(job)
   switch (job.phase) {
     case 'queued':
       return S.jobs.queued
     case 'downloading':
-      return job.total > 0 ? S.jobs.downloading(pct) : S.jobs.downloadingUnknown
+      return pct !== null ? S.jobs.downloading(pct) : S.jobs.downloadingUnknown
     case 'verifying':
       return S.jobs.verifying
     case 'extracting':

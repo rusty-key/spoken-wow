@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { CHANNELS, type AddGameResult, type ClearDownloadsResult, type InstallOptions } from '../shared/api'
-import { AUDIO_OUTSIDE_SPOKEN, VOICE_FILES, isSupportedFlavor, type AudioOutside, type Catalog, type CatalogUpdate, type CommunityCatalog, type GameInstall, type JobProgress, type LineChanges, type Product, type ProductStatus, type ReleaseInfo, type SendResult, type Settings, type SharingChoice, type SharingStatus, type Snapshot } from '../shared/types'
+import { AUDIO_OUTSIDE_SPOKEN, VOICE_FILES, isSupportedFlavor, jobEnded, type AudioOutside, type Catalog, type CatalogUpdate, type CommunityCatalog, type GameInstall, type JobProgress, type LineChanges, type Product, type ProductStatus, type ReleaseInfo, type SendResult, type Settings, type SharingChoice, type SharingStatus, type Snapshot } from '../shared/types'
 import { supportsGame } from '../shared/clients'
 import { installedVoiceProduct, languagesFor, productById, productsFor } from '../shared/products'
 import { compareVersions } from '../shared/version'
@@ -105,12 +105,11 @@ export class ManagerService {
   private shareRetryAt = 0
   private shareTimer: ReturnType<typeof setInterval> | null = null
   private updateTimer: ReturnType<typeof setInterval> | null = null
-  /** The last progress of each job under way, by job id: a window opened later is told of them. */
+  /** By job id, for a window opened while they run. */
   private jobsNow = new Map<string, JobProgress>()
-  /** How each game's last move of voice files ended: one resumed at the start can end before the window is there. */
+  /** By game id: a move resumed at the start can end before the window is there to hear of it. */
   private movesEnded = new Map<string, JobProgress>()
-  /** The move of voice files each game last asked for, until it ends. */
-  private moves = new Map<string, { on: boolean; jobId?: string }>()
+  private moves = new Map<string, { on: boolean; jobId: string }>()
   private quitting = false
   /** share.json, read once and kept: every poll would otherwise parse up to LEDGER_CAP hashes. */
   private ledger: ShareLedger
@@ -182,7 +181,7 @@ export class ManagerService {
   }
 
   private jobProgress(p: JobProgress): void {
-    const ended = p.phase === 'done' || p.phase === 'error' || p.phase === 'cancelled'
+    const ended = jobEnded(p)
     if (ended) this.jobsNow.delete(p.jobId)
     else this.jobsNow.set(p.jobId, p)
     if (p.productId === VOICE_FILES) {
@@ -755,7 +754,7 @@ export class ManagerService {
     return [...new Set(voices.flatMap(allowedFolders))]
   }
 
-  /** Why the game's voice files cannot be kept outside AddOns, in plain words; null when they can. */
+  /** In plain words; null when nothing stops it. */
   private async outsideBlocked(game: GameInstall): Promise<string | null> {
     if (!isSupportedFlavor(game.flavor)) return notSupportedMessage(game.flavorFolder)
     for (const dir of [game.addOnsPath, path.dirname(game.addOnsPath)]) {
@@ -783,8 +782,8 @@ export class ManagerService {
   async setAudioOutside(gameId: string, on: boolean): Promise<string> {
     const game = this.requireGame(gameId)
     const current = this.moves.get(gameId)
-    if (current?.jobId && current.on === on) return current.jobId
-    if (current?.jobId) this.cancel(current.jobId)
+    if (current?.on === on) return current.jobId
+    if (current) this.cancel(current.jobId)
     return this.startMove(game, on, false)
   }
 
@@ -793,9 +792,7 @@ export class ManagerService {
     updateState(this.opts.dataPath, (s) => {
       s.audioOutsideWanted[game.id] = on
     })
-    const move: { on: boolean; jobId?: string } = { on }
-    this.moves.set(game.id, move)
-    move.jobId = this.jobs.enqueue({
+    const jobId = this.jobs.enqueue({
       gameId: game.id,
       lane: folderKey(game.addOnsPath),
       productId: VOICE_FILES,
@@ -822,7 +819,9 @@ export class ManagerService {
         }
       }
     })
-    return move.jobId
+    const move = { on, jobId }
+    this.moves.set(game.id, move)
+    return jobId
   }
 
   /** Does nothing once a newer request has taken the move's place. */
@@ -834,12 +833,12 @@ export class ManagerService {
         delete s.audioOutsideWanted[gameId]
       })
     } catch (err) {
-      // Thrown out of a job's end, it would leave the game's next jobs waiting for good.
+      // Thrown, it would keep the player's cancel from stopping the job.
       log('Could not forget the move of voice files:', err)
     }
   }
 
-  /** Starts the moves a quit or a crash cut short, without asking again. One no longer possible is dropped, so it cannot fail at every start. */
+  /** A move that is no longer possible is dropped, so it cannot fail at every start. */
   private async resumeMoves(): Promise<void> {
     for (const [gameId, on] of Object.entries(loadState(this.opts.dataPath).audioOutsideWanted)) {
       const game = this.games.find((g) => g.id === gameId)
@@ -869,14 +868,13 @@ export class ManagerService {
     return clearDownloads(this.downloadsPath())
   }
 
-  /** The player's Cancel. */
   cancel(jobId: string): void {
     // Before the job has stopped: a crash while its files go back must not start the move again.
     for (const [gameId, move] of this.moves) if (move.jobId === jobId) this.forgetMove(gameId, move)
     this.jobs.cancel(jobId)
   }
 
-  /** Stops every job before the Manager quits. Unlike a cancel, a move of voice files starts again at the next start. */
+  /** Unlike a cancel, leaves a move of voice files to start again at the next start. */
   quit(): Promise<void> {
     this.quitting = true
     return this.jobs.cancelAll()

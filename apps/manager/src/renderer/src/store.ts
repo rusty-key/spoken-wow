@@ -3,7 +3,7 @@
 import { createContext, createElement, useContext, useEffect, useMemo, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
 import type { AddGameResult, ManagerApi, UpdaterState } from '@shared/api'
 import type { Catalog, CatalogUpdate, CommunityCatalog, ContributorView, GameInstall, JobProgress, Product, ProductStatus, SendResult, Settings, SharingStatus, Snapshot, VoiceLanguage } from '@shared/types'
-import { DEFAULT_SETTINGS, isSupportedFlavor } from '@shared/types'
+import { DEFAULT_SETTINGS, isSupportedFlavor, jobEnded } from '@shared/types'
 import { languageName } from '@shared/products'
 import { api, errorText } from './api'
 import type { Platform } from './strings'
@@ -392,7 +392,7 @@ export function connect(
     a.onJob((job) => {
       dispatch({ type: 'job', job })
       // Every game, because another one may share the AddOns folder the job changed.
-      if (job.phase === 'done' || job.phase === 'error' || job.phase === 'cancelled') refetchAll()
+      if (jobEnded(job)) refetchAll()
     }),
     a.onGamesChanged((games) => {
       dispatch({ type: 'games', games })
@@ -468,9 +468,13 @@ export function useSupportedGames(): GameInstall[] {
 }
 
 /** Only the channel's index names a team's language. */
+export function languageNameIn(state: State, code: string): string {
+  return state.languages.find((l) => l.code === code)?.name ?? languageName(code)
+}
+
 export function useLanguageName(): (code: string) => string {
   const { state } = useStore()
-  return (code) => state.languages.find((l) => l.code === code)?.name ?? languageName(code)
+  return (code) => languageNameIn(state, code)
 }
 
 /** The game the Spoken, Voice packs and Community pages show: the chosen one, else the first supported. */
