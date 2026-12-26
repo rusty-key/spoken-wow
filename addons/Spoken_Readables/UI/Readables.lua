@@ -103,8 +103,8 @@ local Dungeon, DungeonName = C.Dungeon, C.DungeonName
 -- index.dungeons[mapID][map] = { [type] = { ids } } for each dungeon whose entrance is in it, the
 -- three groups, the types, and `all`, what every count is out of. A readable Data/Places.lua does
 -- not carry is left out everywhere: places.mjs drops the Deprecated and TEST items no one can
--- find, and counting them would keep every total out of reach. Built once: the data is fixed for
--- the session.
+-- find, and counting them would keep every total out of reach. Built once, and again when a voice
+-- pack's books join the data.
 local index
 local function Index()
 	if index then return index end
@@ -209,6 +209,11 @@ local function Nth()
 		end
 	end
 	return nth
+end
+
+-- A voice pack's books join the data as packs load, after the index may have been built.
+function SpokenReadables:ForgetCompendiumIndex()
+	index, nth, titles = nil, nil, {}
 end
 
 -- A readable's name in the list and on its page: its title, numbered where others share it.

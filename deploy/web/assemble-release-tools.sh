@@ -14,6 +14,8 @@ copy=(
   pipelines/lib
   pipelines/places/tools pipelines/places/assets
   pipelines/readables/tools pipelines/readables/assets
+  # The readables lookup carries the books Books.lua lacks, each where placements.json puts it.
+  addons/Spoken_Readables/Data/Books.lua pipelines/readables/placements.json
   pipelines/bosses/assets
   publishers
   addons/SpokenPlacesAudio addons/SpokenReadablesAudio addons/SpokenBossesAudio

@@ -167,11 +167,19 @@ frame:SetScript("OnEvent", function(_, name, payload, second)
 	elseif name == "ADDON_LOADED" then
 		-- Every addon's load fires this; only this addon's own restores SpokenReadablesSettings.
 		if payload == ADDON_NAME then
-			local data, places = _G.SpokenReadablesData or {}, _G.SpokenReadablesPlaces or {}
 			if Spoken and Spoken.ApplyContent then
+				-- A kind with no table here is refused for the session, packs' books and all.
+				local data = _G.SpokenReadablesData or { version = 1 }
+				local places = _G.SpokenReadablesPlaces or { version = 1 }
+				_G.SpokenReadablesData, _G.SpokenReadablesPlaces = data, places
+				for _, kind in ipairs({ "index", "loose", "pages", "books", "owners" }) do
+					data[kind] = data[kind] or {}
+				end
+				places.books = places.books or {}
 				Spoken:DropBuiltinContent(data.index, data.loose, data.pages, data.books, data.owners, places.books)
 				Spoken:ApplyContent("readables", { index = data.index, loose = data.loose, pages = data.pages,
-					books = data.books, owners = data.owners, places = places.books })
+					books = data.books, owners = data.owners, places = places.books },
+					function() SpokenReadables:OnContentAdded() end)
 			end
 			SpokenReadables:InitDB()
 			frame:UnregisterEvent("ADDON_LOADED")

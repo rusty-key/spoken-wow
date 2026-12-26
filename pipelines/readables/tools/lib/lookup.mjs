@@ -14,8 +14,13 @@
 // found at all. It ships in the pack because a client in that locale is the only one it can
 // match, and a player there who wants the language installs the pack. A language no client
 // runs in carries none.
+//
+// And every pack carries, as content (docs/contributors/CONTENT-PACKS.md), the books in its
+// language that Books.lua does not have, written by the same code as Books.lua: Spoken adds
+// them where the pack's language is the Text Language, so the Compendium lists a book contributed
+// in Spanish alone to a player reading Spanish.
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import pg from "pg";
@@ -25,11 +30,14 @@ import { onDiskAsPieces, readPieceLengths } from "../../../lib/pieces.mjs";
 import { DEFAULT_GAME, tableOf } from "../../../lib/games.mjs";
 import { releaseClipsSql, releaseGame } from "../../../lib/release-team.mjs";
 import { packTimes } from "../../../lib/word-times.mjs";
-import { canBeHad, compareIds, indexLua, luaId, luaTableId, pageIndex, quote } from "./lua.mjs";
+import { corpusSql } from "./corpus.mjs";
+import { bookIdsIn, canBeHad, compareIds, indexLua, luaId, luaTableId, packContentLua, pageIndex, quote } from "./lua.mjs";
+import { PLACEMENTS, readPlacements } from "./placements.mjs";
 import { PLAYER_WORDS_SQL, registerPlayerWordRows } from "../../../lib/player-words.mjs";
 import { shownPage } from "./text.mjs";
 
 const ROOT = new URL("../../../../", import.meta.url).pathname;
+const BOOKS_LUA = join(ROOT, "addons/Spoken_Readables/Data/Books.lua");
 const LANG = "enUS";
 
 /**
@@ -80,13 +88,28 @@ export function localeEntries(pages, names) {
 }
 
 /**
+ * The corpus rows (corpusSql) of a pack's content: those of the books the addon's Books.lua does not
+ * have. A page of a book it has is left out, as Spoken never adds to a book's list of pages: it
+ * reaches the reader through the pack's `extraIndex` and `books`. Books.lua is Classic's, so another
+ * game's pack carries every page.
+ *
+ * @param books the ids of Books.lua's books (bookIdsIn)
+ */
+export function contentRows(rows, books, game = DEFAULT_GAME) {
+  return rows
+    .filter((row) => game !== DEFAULT_GAME || !books.has(luaTableId(row.bookId)))
+    .map((row) => ({ ...row, pageId: luaTableId(row.pageId), bookId: luaTableId(row.bookId) }));
+}
+
+/**
  * Data/Sounds.lua for a pack.
  *
  * @param lang the language the clips are recorded in
  * @param clips `{ pageId, file, durationSec, wordTimes, text, shownText, pieces? }`, in page order
  * @param entries a language's localeEntries, or null for a language with no index
+ * @param content the pack's content, as packContentLua writes it
  */
-export function packLua(lang, clips, entries = null) {
+export function packLua(lang, clips, entries = null, content = []) {
   const lines = [
     HEADER,
     "",
@@ -151,6 +174,7 @@ export function packLua(lang, clips, entries = null) {
     "SpokenReadablesAudioPacks[ADDON_NAME] = pack",
     "",
   );
+  if (content.length > 0) lines.push(...content, "");
   return lines.join("\n");
 }
 
@@ -159,8 +183,10 @@ export function packLua(lang, clips, entries = null) {
  *
  * @param options.lang which language's takes, defaulting to English
  * @param options.out an explicit path, for tests
+ * @param options.booksLua the addon's Books.lua, whose books the pack's content leaves out
+ * @param options.placements the placements file places.mjs writes
  */
-export async function buildLookup({ lang = LANG, out = lookupPath(lang) } = {}) {
+export async function buildLookup({ lang = LANG, out = lookupPath(lang), booksLua = BOOKS_LUA, placements = PLACEMENTS } = {}) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set -- the takes live in Postgres");
 
@@ -241,12 +267,16 @@ export async function buildLookup({ lang = LANG, out = lookupPath(lang) } = {}) 
       if (lang === LANG) entries = { known: [], extra: entries.extra };
     }
 
+    const corpus = await pool.query(corpusSql((name) => tableOf(game, name)), [lang]);
+    const own = contentRows(corpus.rows, bookIdsIn(await readFile(booksLua, "utf8")), game);
+    const content = own.length > 0 ? packContentLua(lang, own, await readPlacements(placements), game) : [];
+
     await mkdir(dirname(out), { recursive: true });
     // A page the release shipped as sentence pieces (scripts/audio/sounds.mjs), its folder beside the table's.
     const sounds = join(dirname(dirname(out)), "Sounds");
     const lengths = readPieceLengths("readables", lang);
     for (const row of rows) if (lengths[row.file] && onDiskAsPieces(sounds, row.file)) row.pieces = lengths[row.file];
-    await writeFile(out, packLua(lang, rows, entries));
+    await writeFile(out, packLua(lang, rows, entries, content));
 
     return { clips: rows.length, pages: entries ? entries.known.length + entries.extra.length : null, path: out };
   } finally {
