@@ -54,11 +54,6 @@ export function liveRunText(job: JobProgress): string {
   return job.message ?? `${S.contributor.starting}…`
 }
 
-/** Null while a step has no bytes to count. */
-export function runPercent(job: JobProgress): number | null {
-  return job.total > 0 ? Math.min(100, Math.floor((job.received / job.total) * 100)) : null
-}
-
 /** The publish job of a store in any game, since the service runs one per store; a running job wins over a finished one. */
 export function publishJobFor(jobs: Record<string, JobProgress>, store: StoreId): JobProgress | undefined {
   const mine = Object.values(jobs).filter((j) => j.action === 'publish' && j.productId === `publish/${store}`)

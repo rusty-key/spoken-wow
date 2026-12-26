@@ -350,10 +350,20 @@ export function createMockApi(): ManagerApi {
   }
   let cleared = false
   const audioOutside = new Set<string>()
+  const moves = new Map<string, boolean>()
+  // ?outside=old,missing,linked,shared,readonly: why the voice files switch is not available. ?movefail=1: a move fails half way.
+  const outsideParam = q.get('outside')
+  const BLOCKED: Record<string, string> = {
+    old: 'Needs Spoken 3.17.0 or newer. This game has 3.16.0.',
+    missing: 'Needs Spoken 3.17.0 or newer. It is not installed on this game.',
+    linked: 'The AddOns folder is a link to another folder, which other games may use too.',
+    shared: 'WoW: Classic Era uses the same AddOns folder, and would play no voices.',
+    readonly: 'The manager cannot write to the AddOns folder.'
+  }
   let pick = 0
   const failedOnce = new Set<string>()
 
-  const emit = (p: JobProgress): void => jobListeners.forEach((l) => l({ ...p }))
+  const emit = (p: JobProgress): void => jobListeners.forEach((l) => l({ ...p, lane: p.gameId }))
 
   function releasesFor(productId: string): ReleaseInfo[] {
     const pk = packs.find((x) => `community/${x.id}` === productId)
@@ -542,16 +552,38 @@ export function createMockApi(): ManagerApi {
       running.get(jobId)?.cancel()
     },
     async audioOutside(gameId) {
-      return { on: audioOutside.has(gameId), offered: !!installs[gameId]?.spoken, left: [] }
+      const on = audioOutside.has(gameId)
+      const have = installs[gameId]?.spoken?.version
+      const blocked = outsideParam ? BLOCKED[outsideParam] ?? null : have ? null : BLOCKED.missing!
+      return { on, wanted: moves.get(gameId) ?? null, blocked: on ? null : blocked, left: [] }
     },
     async setAudioOutside(gameId, on) {
-      const job: JobProgress = { jobId: `job-${++seq}`, gameId, productId: VOICE_FILES, action: 'move', phase: 'installing', received: 0, total: 0, bytesPerSecond: 0 }
+      const total = 48_213
+      const job: JobProgress = { jobId: `job-${++seq}`, gameId, productId: VOICE_FILES, action: 'move', phase: 'queued', received: 0, total: 0, unit: 'files', bytesPerSecond: 0 }
+      moves.set(gameId, on)
+      const end = (p: Partial<JobProgress>): void => {
+        window.clearInterval(handle.timer)
+        running.delete(job.jobId)
+        moves.delete(gameId)
+        emit({ ...job, ...p })
+      }
+      const handle = { timer: 0, cancel: () => end({ phase: 'cancelled' }) }
+      const ahead = [...running.keys()]
+      running.set(job.jobId, handle)
       emit(job)
-      window.setTimeout(() => {
+      let moved = 0
+      handle.timer = window.setInterval(() => {
+        if (ahead.some((id) => running.has(id))) return
+        if (q.has('movefail') && moved > total / 2) return end({ phase: 'error', message: 'Nothing was changed. Close the game, then try again.' })
+        if (moved < total) {
+          emit({ ...job, phase: 'installing', received: moved, total })
+          moved = Math.min(total, moved + 1100)
+          return
+        }
         if (on) audioOutside.add(gameId)
         else audioOutside.delete(gameId)
-        emit({ ...job, phase: 'done', ...(q.has('running') ? { message: 'Voice files moved. Restart the game to hear them.' } : {}) })
-      }, 1500)
+        end({ phase: 'done', ...(q.has('running') ? { message: 'Voice files moved. Restart the game to hear them.' } : {}) })
+      }, 100)
       return job.jobId
     },
     async gameRunning() {

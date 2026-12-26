@@ -1,5 +1,5 @@
 // Small readers over the snapshot: releases, statuses, flavors, languages.
-import type { Catalog, Flavor, JobProgress, ProductStatus, ReleaseInfo } from '@shared/types'
+import { jobEnded, type Catalog, type Flavor, type JobProgress, type ProductStatus, type ReleaseInfo } from '@shared/types'
 import { supportsGame } from '@shared/clients'
 import { compareVersions } from '@shared/version'
 import { languageName } from '@shared/products'
@@ -68,7 +68,12 @@ type ActiveJob = JobProgress & { phase: 'queued' | 'downloading' | 'verifying' |
 
 /** A job that is still going: it takes the place of a button. */
 export function jobBusy(job: JobProgress | undefined): job is ActiveJob {
-  return !!job && job.phase !== 'done' && job.phase !== 'error' && job.phase !== 'cancelled'
+  return !!job && !jobEnded(job)
+}
+
+/** Null while there is no total to measure against. */
+export function runPercent(job: JobProgress): number | null {
+  return job.total > 0 ? Math.min(100, Math.floor((job.received / job.total) * 100)) : null
 }
 
 /** One job after another: two at once would race over the same AddOns folder. */

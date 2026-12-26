@@ -111,14 +111,20 @@ through. The rest of each pack stays in `AddOns`. It is off until you turn it on
   until the game restarts. If Windows holds a file open, everything stays where it was.
 - The game finds new files in `Sound` only when it starts, so restart it after a move or a pack
   update. `/reload` is not enough.
-- The switch shows once the installed Spoken is 3.17.0 or newer, the first that plays from there. It
-  does not show when `AddOns` or `Interface` is a link, or when two games share one `AddOns` folder.
+- A move waits for other downloads and installs on that game, and says which. Cancel stops it, waiting
+  or moving, and puts the files back. If the Manager quits or crashes first, the move starts again at
+  the next start, without asking again.
+- The switch needs Spoken 3.17.0 or newer, the first that plays from there. It is greyed out, with the
+  reason below it, until then, and also when the `AddOns` folder cannot be written to, when `AddOns` or
+  `Interface` is a link, or when two games share one `AddOns` folder.
 - Only packs the Manager installed from the Voice Packs page's channel move. Community packs, packs
   another addon manager installed, and an older version installed from its zip stay in `AddOns`. The
   switch names those of the channel's packs that stayed; Install or Repair moves them.
 - Use the Manager to update and remove these packs. Another addon manager does not know about
   `Sound/Spoken`: a pack it updates plays from `AddOns` again, and one it removes leaves its clips in
   `Sound/Spoken`.
+- Clips a player moved there by hand (`docs/spoken/RECORDINGS-FOLDER.md`) are taken over when the
+  switch is turned on. With it off, a pack's next update or repair moves them back into `AddOns`.
 - Do not link a second game to this `AddOns` folder while the switch is on: that game finds no clips
   in its own `Sound` folder and stays silent. Turn the switch off first.
 

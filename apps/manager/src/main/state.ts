@@ -116,8 +116,10 @@ export interface StateFile {
   hiddenGames: string[]
   /** gameId -> productId -> record. */
   installs: Record<string, Record<string, InstallRecord>>
-  /** Game ids. */
+  /** Game ids. Changes only once the files have moved: installs read it to know where clips go. */
   audioOutside: string[]
+  /** gameId -> the position of a move that has not ended, to be started again after a quit or a crash. */
+  audioOutsideWanted: Record<string, boolean>
 }
 
 export function stateFile(dataPath: string): string {
@@ -125,7 +127,7 @@ export function stateFile(dataPath: string): string {
 }
 
 function emptyState(): StateFile {
-  return { version: 1, manualGames: [], hiddenGames: [], installs: {}, audioOutside: [] }
+  return { version: 1, manualGames: [], hiddenGames: [], installs: {}, audioOutside: [], audioOutsideWanted: {} }
 }
 
 function strings(v: unknown): string[] {
@@ -139,6 +141,9 @@ export function sanitizeState(raw: unknown): StateFile {
   out.manualGames = strings(r.manualGames)
   out.hiddenGames = strings(r.hiddenGames)
   out.audioOutside = strings(r.audioOutside)
+  if (typeof r.audioOutsideWanted === 'object' && r.audioOutsideWanted !== null) {
+    for (const [gameId, on] of Object.entries(r.audioOutsideWanted)) if (typeof on === 'boolean') out.audioOutsideWanted[gameId] = on
+  }
   const installs = r.installs
   if (typeof installs === 'object' && installs !== null) {
     for (const [gameId, products] of Object.entries(installs as Record<string, unknown>)) {

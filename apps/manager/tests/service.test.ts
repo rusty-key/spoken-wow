@@ -204,7 +204,7 @@ describe('ManagerService', () => {
       saveState(data, {
         version: 1,
         manualGames: [],
-        hiddenGames: [], audioOutside: [],
+        hiddenGames: [], audioOutside: [], audioOutsideWanted: {},
         installs: { [game.id]: { spoken: { version: '3.4.0', folders: ['Spoken'], installedAt: '', tag: 'spoken/v3.4.0', pinned: true } } }
       })
       svc.setSettings({ autoUpdateContent: true })
@@ -226,7 +226,7 @@ describe('ManagerService', () => {
           saveState(s.data, {
             version: 1,
             manualGames: [],
-            hiddenGames: [], audioOutside: [],
+            hiddenGames: [], audioOutside: [], audioOutsideWanted: {},
             installs: { [second.id]: { spoken: { version, folders: ['Spoken'], installedAt: '', tag: `spoken/v${version}`, pinned: true } } }
           })
         return { ...s, second, pin }

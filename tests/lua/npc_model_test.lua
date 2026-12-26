@@ -154,4 +154,12 @@ Expect("...nor the probe shown", stub.playerModel.shown, false)
 world.modelStillLoading = false
 world.npcGUID = "Creature-0-0-0-0-1234-0"; world.modelFileID = nil
 
+world.npcGUID = "Creature-0-0-0-0-15906-99"
+calls = stub.SetUnitCount()
+stub.Secrets(world.npcGUID)
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Secrets()
+Expect("a secret GUID raises nothing and asks for nothing", stub.SetUnitCount(), calls)
+world.npcGUID = "Creature-0-0-0-0-1234-0"
+
 os.exit(Failures() == 0 and 0 or 1)
