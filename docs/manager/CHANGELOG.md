@@ -2,17 +2,17 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
-## Unreleased
+## 0.5.0 — 2026-12-26
 
-- **Send us a voice you made:** the voice feedback banner now links to
-  spoken.quest/listen/offer too. *([rusty-key](https://github.com/rusty-key))*
-- **Install and update Spoken on Retail.** The Manager finds your Retail game by itself and offers only
-  voice packs made for Retail; there are none yet. *([rusty-key](https://github.com/rusty-key))*
 - **Stop /reload freezing with many voice packs:** turn on Keep Voice Files Outside AddOns under
   Settings, Game Folders. You can follow the move or cancel it. Needs Spoken 3.17.0.
   *([rusty-key](https://github.com/rusty-key))*
 - **Voice packs download faster** on fast connections.
   *([rusty-key](https://github.com/rusty-key))*
+- **Install and update Spoken on Retail.** The Manager finds your Retail game by itself and offers only
+  voice packs made for Retail; there are none yet. *([rusty-key](https://github.com/rusty-key))*
+- **Send us a voice you made:** the voice feedback banner now links to
+  spoken.quest/listen/offer too. *([rusty-key](https://github.com/rusty-key))*
 
 ## 0.4.1 — 2026-12-23
 
