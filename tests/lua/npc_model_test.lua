@@ -154,4 +154,18 @@ Expect("...nor the probe shown", stub.playerModel.shown, false)
 world.modelStillLoading = false
 world.npcGUID = "Creature-0-0-0-0-1234-0"; world.modelFileID = nil
 
+-- Combat target/mouseover events and secret GUIDs never trigger a model probe.
+world.npcGUID = "Creature-0-0-0-0-15906-99"
+world.inCombat = true
+calls = stub.SetUnitCount()
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.FireEvent("UPDATE_MOUSEOVER_UNIT")
+Expect("targeting or hovering a split creature in combat asks for nothing", stub.SetUnitCount(), calls)
+world.inCombat = false
+stub.Secrets(world.npcGUID)
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Secrets()
+Expect("a secret GUID raises nothing and asks for nothing", stub.SetUnitCount(), calls)
+world.npcGUID = "Creature-0-0-0-0-1234-0"
+
 os.exit(Failures() == 0 and 0 or 1)

@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Lower CPU use during combat, boss kills and world map use,** across Spoken and its Quests,
+  Bosses and Readables modules. *([Ironship](https://github.com/Ironship))*
 - **The Compendium lists quests your voice pack has in your Text Language,** even ones Spoken itself does not have yet. *([rusty-key](https://github.com/rusty-key))*
 - **Places captions show your Text Language, else English,** never the voice's language. *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium lists bosses your voice pack has,** even ones Spoken itself does not have yet. Stories show your Text Language, else English. *([rusty-key](https://github.com/rusty-key))*

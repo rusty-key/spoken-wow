@@ -118,7 +118,7 @@ function methods:GetModelFileID() return self.fileID end
 function methods:ClearModel() self.fileID=nil end
 function methods:SetAnimation(value) self.animation=value end
 for _,method in ipairs({'SetMovable','SetResizable','SetClampedToScreen','SetUserPlaced','RegisterForDrag',
-    'RegisterForClicks','RegisterEvent','EnableMouseWheel','SetClipsChildren','SetShadowColor','SetShadowOffset',
+    'RegisterForClicks','RegisterEvent','UnregisterEvent','EnableMouseWheel','SetClipsChildren','SetShadowColor','SetShadowOffset',
     'SetJustifyH','SetJustifyV','SetWordWrap','SetBlendMode','SetCustomCamera','SetModelScale'}) do
     methods[method]=function() end
 end

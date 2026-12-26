@@ -191,6 +191,7 @@ end
 --- The player targeted a unit, or one came into view (`unit`): a world boss, alive and not yet told,
 --- is watched until it dies. A target cleared, as it is when the boss dies, leaves the watch as it was.
 function Bosses:UnitSeen(unit)
+	if IsInInstance and Spoken.NotSecret((IsInInstance())) then return end
 	unit = unit or "target"
 	local guid = Spoken.NotSecret(UnitGUID and UnitGUID(unit))
 	if not guid or watched[guid] then return end

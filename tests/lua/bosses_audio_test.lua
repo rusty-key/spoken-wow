@@ -258,5 +258,21 @@ do
     _G.Spoken:StopAll()
 end
 
+-- GetAudioPacks caches the sorted list across calls until packs or voice settings change.
+do
+    Setup("enUS", "auto", "enUS", {
+        SpokenBossesAudio = Pack("SpokenBossesAudio", "enUS", 128),
+        SpokenBossesAudio_deDE = Pack("SpokenBossesAudio_deDE", "deDE", 96),
+    })
+    local first = Bosses:GetAudioPacks()
+    local second = Bosses:GetAudioPacks()
+    Expect("GetAudioPacks reuses its cached list when inputs are unchanged", first == second, true)
+    local byLang1 = Bosses:GetAudioPacks("enUS")
+    local byLang2 = Bosses:GetAudioPacks("enUS")
+    Expect("...and its filtered language list too", byLang1 == byLang2, true)
+    _G.SpokenBossesAudioPacks.SpokenBossesAudio_deDE.bitrate = 192
+    Expect("...and rebuilds when a pack's bitrate changes", Bosses:GetAudioPacks() ~= first, true)
+end
+
 stub.SetLocale("enUS")
 if Failures() > 0 then os.exit(1) end

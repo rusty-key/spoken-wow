@@ -335,6 +335,7 @@ ExpectCurrent("read-after-accept is not cut by Stop When Window Closes", ACCEPT_
 StartScenario()
 world.questID = afterAccept
 stub.ShowPanel("QuestLogDetailFrame")
+_G.QuestLogDetailFrame:Show()
 stub.Advance(3)
 Expect("read-after-accept still reads a quest-log page", ACCEPT_LINE)
 
@@ -1190,6 +1191,28 @@ do
     world.npcGUID, world.unitSex, world.modelFileID, world.modelStillLoading = npc, sex, model, false
     StartScenario()
 end
+
+-- The 10 Hz quest watcher runs only while a quest dialog or unread snapshot is active.
+local function ExpectBool(scenario, actual, expected)
+    if actual == expected then
+        print("ok   " .. scenario)
+    else
+        failures = failures + 1
+        print(string.format("FAIL %s\n     expected: %s\n     actual:   %s", scenario, tostring(expected), tostring(actual)))
+    end
+end
+ExpectBool("quest watcher stops when idle", VO.Addon.autoQuestTicker == nil, true)
+world.questID = full
+stub.ShowPanel("QuestFrameDetailPanel")
+stub.FireEvent("QUEST_DETAIL")
+ExpectBool("...starts when a quest dialog opens", VO.Addon.autoQuestTicker ~= nil, true)
+stub.Advance(0.6)
+world.questID = 0
+stub.ShowPanel(nil)
+stub.FireEvent("QUEST_FINISHED")
+stub.Advance(0.2)
+ExpectBool("...and stops again once the dialog closes", VO.Addon.autoQuestTicker == nil, true)
+StartScenario()
 
 if failures > 0 then
     print(string.format("\n%d scenario(s) failed", failures))

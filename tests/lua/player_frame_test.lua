@@ -1329,5 +1329,41 @@ ExpectOf("...and for a line kept as pieces, Pause between Skip Backward and Stop
 env.SoundQueue:RemoveAllSoundsFromQueue()
 env.Addon:SetPlayerStyle("classic")
 
+-- StaticPortrait only listens to unit portrait/model events while a model clip is queued.
+env.SoundQueue:RemoveAllSoundsFromQueue()
+Expect("StaticPortrait watcher is unregistered when queue is empty",
+    env.StaticPortrait.watcher.events.UNIT_PORTRAIT_UPDATE, nil)
+quests:Enqueue(H.Clip({ present = { header = "Thrall", portrait = { kind = "model", creatureID = 4949 } } }))
+Expect("...registers when a model clip is queued",
+    env.StaticPortrait.watcher.events.UNIT_PORTRAIT_UPDATE, true)
+env.SoundQueue:RemoveAllSoundsFromQueue()
+Expect("...and unregisters again when the queue empties",
+    env.StaticPortrait.watcher.events.UNIT_PORTRAIT_UPDATE, nil)
+
+-- Portrait OnUpdate frames the head once per loaded model and throttles/caps uncached SetCreature retries.
+do
+    local portrait = CreateFrame("Frame")
+    portrait:Show()
+    local framed, retries = 0, 0
+    local origFrameHead = env.Portrait.FrameHead
+    env.Portrait.FrameHead = function(self, model) framed = framed + 1; return origFrameHead(self, model) end
+    env.Portrait:Configure(portrait, { present = { portrait = { kind = "model", creatureID = 639 } } })
+    local model = portrait.model
+    local onUpdate = model.hooks.OnUpdate[1]
+    for _ = 1, 60 do onUpdate(model, 0.016) end
+    Expect("Portrait frames a loaded model once instead of every OnUpdate frame", framed, 1)
+    model.GetModelFileID = function() return 118355 end
+    for _ = 1, 60 do onUpdate(model, 0.016) end
+    Expect("...and frames once more when a different model finishes loading", framed, 2)
+    local origSetCreature = model.SetCreature
+    model.SetCreature = function(self, id) retries = retries + 1; return origSetCreature(self, id) end
+    model.GetModelFileID = function() return nil end
+    model.oldCreatureID = 99998
+    model.framedModelID, model.retryElapsed, model.retryTotal = nil, nil, nil
+    for _ = 1, 600 do onUpdate(model, 0.0167) end
+    Expect("...and caps uncached SetCreature retries instead of calling every frame", retries <= 30 and retries > 0, true)
+    env.Portrait.FrameHead = origFrameHead
+end
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll player frame tests passed")

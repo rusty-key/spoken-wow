@@ -387,4 +387,14 @@ world.unitSex = 2
 PACK.module.FollowupLookupByNPCSex = nil
 _G.DEFAULT_CHAT_FRAME.AddMessage = addMessage
 
+-- On a non-English client, World Chatter skips registering monster chat events and MatchByName exits early.
+local deVO = Boot("deDE")
+Expect("on deDE, Chatter registers no monster chat events", deVO.Chatter.frame.events.CHAT_MSG_MONSTER_YELL, nil)
+local normCalled = false
+local origNorm = deVO.Followup.Normalize
+deVO.Followup.Normalize = function(t) normCalled = true; return origNorm(t) end
+Expect("...and MatchByName returns nil without normalizing", deVO.Chatter:MatchByName("Halt!", "Twin Guard"), nil)
+Expect("...never touching the name index", normCalled, false)
+deVO.Followup.Normalize = origNorm
+
 if Failures() > 0 then os.exit(1) end

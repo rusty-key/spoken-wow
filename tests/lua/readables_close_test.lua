@@ -46,9 +46,13 @@ SpokenReadablesData.index["William's Shipment"][1][B:ChecksumOf(LETTER)] = 15
 
 ---------------------------------------------------------------- readable items in the bags
 local bagItems = {}
+local bagScans = 0
 _G.C_Container = {
     GetContainerNumSlots = function(bag) return bag == 1 and 4 or 0 end,
-    GetContainerItemID = function(bag, slot) return bag == 1 and bagItems[slot] or nil end,
+    GetContainerItemID = function(bag, slot)
+        bagScans = bagScans + 1
+        return bag == 1 and bagItems[slot] or nil
+    end,
 }
 SpokenReadablesCharacter.found = {}
 bagItems[2] = 745 -- Report: Kobolds, a quest item in the corpus.
@@ -56,6 +60,18 @@ stub.FireEvent("BAG_UPDATE_DELAYED")
 Expect("a carried note is found", B:IsBookFound(209), true)
 Expect("carrying a note does not start narration", #Spoken:GetQueue(), 0)
 Expect("carrying a note does not mark it heard", B:HasReadBook(209), false)
+
+-- During combat, bag scans wait for PLAYER_REGEN_ENABLED instead of scanning on every bag update.
+SpokenReadablesCharacter.found = {}
+stub.world.inCombat = true
+bagScans = 0
+stub.FireEvent("BAG_UPDATE_DELAYED")
+stub.FireEvent("BAG_UPDATE_DELAYED")
+Expect("bag updates during combat do not scan bags", bagScans, 0)
+Expect("...and defer marking until combat ends", B:IsBookFound(209), false)
+stub.world.inCombat = false
+stub.FireEvent("PLAYER_REGEN_ENABLED")
+Expect("...then scan once when combat ends", B:IsBookFound(209), true)
 _G.C_Container = nil
 
 SpokenReadablesData.owners.item[990003] = 209
