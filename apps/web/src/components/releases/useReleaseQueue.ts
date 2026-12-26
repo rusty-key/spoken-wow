@@ -12,9 +12,9 @@ function moved(from: ReleaseQueue, to: ReleaseQueue): boolean {
 }
 
 /**
- * The release queue as the page rendered it, kept current while the tab is shown. The page is
- * rendered again only when the queue moved: it counts every waiting version's lines, too
- * much for every check. `missed` is how many checks in a row got no answer.
+ * Keeps the rendered queue current while the tab is shown. The page renders again only when the
+ * queue moved, as counting every waiting version's lines is too much for every check. `missed` is
+ * how many checks in a row got no answer.
  */
 export function useReleaseQueue(rendered: ReleaseQueue): { queue: ReleaseQueue; missed: number } {
   const router = useRouter();
@@ -39,8 +39,8 @@ export function useReleaseQueue(rendered: ReleaseQueue): { queue: ReleaseQueue; 
       // Against what the page rendered, not the last check, so a refresh that failed is tried again.
       if (moved(rendered, next)) router.refresh();
     };
-    const timer = setInterval(() => void check(), POLL_MS);
     const look = () => void check();
+    const timer = setInterval(look, POLL_MS);
     document.addEventListener("visibilitychange", look);
     return () => {
       gone = true;

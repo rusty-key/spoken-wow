@@ -2,7 +2,6 @@ import { useUiText } from "@/components/UiTextProvider";
 import type { RunProgress } from "@/lib/releases/log";
 import { fill } from "@/lib/site-text/format";
 
-/** How far a release run is: a bar over its steps, and the files its upload has sent. */
 export default function RunProgressBar({ progress }: { progress: RunProgress | null }) {
   const t = useUiText();
   if (!progress) return null;

@@ -1,4 +1,4 @@
-/** GET /api/releases/queue: what the release queue is doing across every team, for the review page. Site owners only. */
+/** GET /api/releases/queue: the release queue across every team. Site owners only. */
 import { requireAdminSession } from "@/lib/generation/authz";
 import { releaseQueue } from "@/lib/releases/queue";
 

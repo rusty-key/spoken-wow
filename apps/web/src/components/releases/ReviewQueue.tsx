@@ -8,6 +8,8 @@ import LocaleLink from "@/components/LocaleLink";
 import { IconPreview } from "@/components/PackIcon";
 import { TEXTAREA } from "@/components/packs/common";
 import ReleaseReview from "@/components/ReleaseReview";
+import { packName } from "@/components/releases/packName";
+import RunningDot from "@/components/releases/RunningDot";
 import RunProgressBar from "@/components/releases/RunProgressBar";
 import { useReleaseQueue } from "@/components/releases/useReleaseQueue";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
 import { DAY_TIME, useLocalDates } from "@/components/useLocalDates";
-import { langName, localeHref, withLang } from "@/lib/lang";
+import { localeHref, withLang } from "@/lib/lang";
 import type { ReleaseQueue, WaitingVersion } from "@/lib/releases/sections";
 import { fill } from "@/lib/site-text/format";
 import type { UiText } from "@/lib/ui-text/en";
@@ -70,17 +72,16 @@ export default function ReviewQueue({ waiting, queue: rendered }: { waiting: Wai
   );
 }
 
-/** The run every other one waits for, whichever team's. */
 function RunningNow({ run }: { run: NonNullable<ReleaseQueue["active"]> }) {
   const words = useUiText();
   const t = words.releases;
   const when = useLocalDates();
-  const name = fill(t.teamSectionInLang, { team: run.team, section: words.menu.sectionsNav[run.section], lang: langName(run.lang) });
+  const name = packName(words, run.team, run);
   const doing = { release: t.runningRelease, promote: t.runningPromote, delist: t.runningDelist }[run.kind];
   return (
     <div className="border-primary/35 bg-primary/10 mt-3 space-y-2 rounded-lg border px-4 py-3 text-sm">
       <p className="flex flex-wrap items-center gap-x-2">
-        <span aria-hidden className="bg-primary size-2 shrink-0 animate-pulse rounded-full motion-reduce:animate-none" />
+        <RunningDot />
         <span className="font-medium">{fill(doing, { name })}</span>
         <span className="text-muted-foreground tabular-nums">{fill(t.sinceDate, { date: when(run.startedAt) })}</span>
       </p>
@@ -102,11 +103,7 @@ function QueueItem({ version, ahead }: { version: WaitingVersion; ahead: number 
   const [open, setOpen] = useState(false);
 
   const { pending, team } = version;
-  const name = fill(t.teamSectionInLang, {
-    team: team.name,
-    section: words.menu.sectionsNav[version.section],
-    lang: langName(version.lang),
-  });
+  const name = packName(words, team.name, version);
   const total = pending.count + pending.textChanges;
 
   async function decide(action: "approve" | "reject") {
@@ -131,6 +128,7 @@ function QueueItem({ version, ahead }: { version: WaitingVersion; ahead: number 
     }
   }
 
+  const listing = ahead > 0 ? fill(t.waitingTurn, { n: ahead }) : t.beingListed;
   const actions = rejecting ? (
     <form
       className="grid gap-2"
@@ -169,7 +167,7 @@ function QueueItem({ version, ahead }: { version: WaitingVersion; ahead: number 
     <div className="flex flex-wrap gap-2">
       <Button disabled={busy || version.approving} onClick={() => void decide("approve")}>
         <Check aria-hidden />
-        {version.approving ? (ahead > 0 ? fill(t.waitingTurn, { n: ahead }) : t.beingListed) : busy ? t.approving : t.approve}
+        {version.approving ? listing : busy ? t.approving : t.approve}
       </Button>
       <Button variant="outline" disabled={busy || version.approving} onClick={() => setRejecting(true)}>
         {t.rejectMore}

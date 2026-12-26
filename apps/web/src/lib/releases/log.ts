@@ -21,7 +21,6 @@ export type LogLine = {
 
 const STEP = /^==> step (\d+)\/(\d+): (.+)$/;
 
-/** How far a run is: the step it is on, and the files its upload has counted. */
 export type RunProgress = { at: number; of: number; files: { done: number; of: number } | null };
 
 /**

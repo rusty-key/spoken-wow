@@ -5,26 +5,24 @@ import { ALL_TEAMS, queryIn } from "@/lib/db";
 import { readDropletRun } from "./droplet";
 import { progressOf } from "./log";
 import { isActive, UNSETTLED_STATES, type ReleaseQueue } from "./sections";
-import type { ReleaseRun } from "./store";
+import { QUEUE_ORDER, type ReleaseRun } from "./store";
 
 type Row = Pick<ReleaseRun, "id" | "kind" | "state" | "section" | "lang" | "step" | "promotes"> & { team: string; startedAt: Date };
 
 /**
- * What runs now, whichever team's, and how many runs each approved version waits behind. Site
- * owners only. Reads and never syncs: syncActive may start the next run, and encoding its takes
- * would hold the page. The tick (tick.ts) moves the queue on.
+ * Every team's runs, so for site owners only. It never calls syncActive, which may start the next
+ * run and hold the page while its takes are encoded.
  */
 export async function releaseQueue(): Promise<ReleaseQueue> {
-  // In the order claimNext starts them.
   const rows = await queryIn<Row>(
     ALL_TEAMS,
-    `select r."id", r."kind", r."state", r."section", r."lang", r."step", r."promotes", t."name" as "team",
-            coalesce(r."startedAt", r."createdAt") as "startedAt"
-       from "release_run" r join "team" t on t."id" = r."teamId"
-      where r."state" = any($1::text[]) order by r."state" = 'queued', r."createdAt", r."id"`,
+    `select "id", "kind", "state", "section", "lang", "step", "promotes",
+            (select t."name" from "team" t where t."id" = "release_run"."teamId") as "team",
+            coalesce("startedAt", "createdAt") as "startedAt"
+       from "release_run" where "state" = any($1::text[]) order by "state" = 'queued', ${QUEUE_ORDER}`,
     [UNSETTLED_STATES],
   );
-  const run = rows[0] && isActive(rows[0].state) ? rows[0] : null;
+  const run = rows.find((row) => isActive(row.state)) ?? null;
   const job = run ? await readDropletRun(run.id) : null;
   return {
     active: run && {

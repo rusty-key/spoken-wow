@@ -6,6 +6,7 @@ import { usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import ReleaseLog from "@/components/ReleaseLog";
 import ReleaseReview from "@/components/ReleaseReview";
+import RunningDot from "@/components/releases/RunningDot";
 import RunProgressBar from "@/components/releases/RunProgressBar";
 import { Toaster, useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
@@ -49,7 +50,7 @@ const SHOWN: Record<RunView["state"], string> = {
 export function outcomeText(run: RunView): string {
   if (run.kind === "delist") return run.state === "done" ? "Delisted by a site owner." : "A site owner's delisting did not go through.";
   if (run.state === "awaiting_review") return "Waiting for a site owner to review it.";
-  if (run.state === "approved") return "Approved by a site owner; being listed.";
+  if (run.state === "approved") return "Approved by a site owner; waiting to be listed.";
   if (run.state === "rejected") return `Not approved: ${run.reviewNote ?? ""}`;
   if (run.state === "superseded") return "Replaced by a newer version before it was reviewed.";
   if (run.state === "done") return run.version ? `Released ${run.version}.` : "Released.";
@@ -224,7 +225,7 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
       {/* The team's own run in this language shows on its section's card. */}
       {elsewhere && (
         <div className="border-primary/35 bg-primary/10 mb-5 flex items-center gap-3 rounded-lg border px-4 py-3 text-sm">
-          <span aria-hidden className="bg-primary size-2 shrink-0 animate-pulse rounded-full motion-reduce:animate-none" />
+          <RunningDot />
           <p>
             {elsewhere.own && elsewhere.kind === "delist" ? (
               <>{where} is being delisted by a site owner.</>
@@ -391,7 +392,7 @@ function SectionCard({
         <dd className="min-w-0">
           {current ? (
             <span className="inline-flex flex-wrap items-center gap-x-2">
-              <span aria-hidden className="bg-primary size-2 animate-pulse rounded-full motion-reduce:animate-none" />
+              <RunningDot />
               <RunLink run={current}>{current.step ?? SHOWN[current.state]}</RunLink>
               {current.startedAt && (
                 <span className="text-muted-foreground tabular-nums">since {date(current.startedAt, SINCE)}</span>
