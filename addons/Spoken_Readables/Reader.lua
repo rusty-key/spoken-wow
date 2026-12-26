@@ -377,9 +377,7 @@ end
 function SpokenReadables:RememberPageText(pageId, language, text, title)
 	self.pageText = self.pageText or {}
 	self.pageText[language] = self.pageText[language] or {}
-	self.pageText[language][pageId] = text:gsub("\r\n?", "\n"):gsub("%$[Bb]", "\n")
-		:gsub("<[^>]+>", " "):gsub("[ \t]+", " "):gsub(" ?\n ?", "\n"):gsub("\n\n+", "\n\n")
-		:gsub("^%s+", ""):gsub("%s+$", "")
+	self.pageText[language][pageId] = self:Normalise(text)
 	local book = self:PlaceOf(pageId)
 	if book and type(title) == "string" and title ~= "" then
 		self.bookTitle = self.bookTitle or {}

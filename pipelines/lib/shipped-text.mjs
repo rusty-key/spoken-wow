@@ -18,12 +18,12 @@ export function fault(text) {
   return GARBLED.test(text ?? "") ? "garbled" : null;
 }
 
-/** As fault, for a quest's title. One that opens with a bracket is a developer's note: "[DEPRECATED]…". */
+/** A title that opens with a bracket carries a developer's note: "[DEPRECATED]…". */
 const titleFault = (name) => fault(name) ?? (name.startsWith("[") ? "tagged" : null);
 
 /**
- * A line as the addon reads it, or null where it has no words, damaged ones or a token the addon
- * cannot fill ("$2oa bombas"): shown raw it would read as a fault, and the English line has the amount.
+ * A line as the addon reads it, or null where it is empty, damaged or has a token the addon cannot
+ * fill ("$2oa bombas"), whose English line has the amount.
  */
 export function writtenLine(text) {
   if (fault(text)) return null;
@@ -52,24 +52,29 @@ export function questWords({ listed, lines, english, ignored, titles }) {
   const faults = [];
   for (const { lineId, questId, text } of lines) {
     if (!listed.has(questId) || ignored.has(lineId) || english.get(lineId) === text) continue;
-    if (fault(text)) faults.push(`${lineId}: ${fault(text)}`);
+    const wrong = fault(text);
+    if (wrong) faults.push(`${lineId}: ${wrong}`);
     const words = writtenLine(text);
     if (words) kept.push({ lineId, questId, moment: MOMENTS.indexOf(lineId.split(":")[2]), words });
   }
   // The Compendium asks for a quest's plain line, which one kept only by its wordings does not have.
-  const momentOf = (lineId) => lineId.split(":").slice(0, 3).join(":");
-  const plain = new Set(kept.filter((line) => !/:w\d/.test(line.lineId)).map((line) => momentOf(line.lineId)));
-  const first = kept.filter((line) => /:w1(?:$|:)/.test(line.lineId) && !plain.has(momentOf(line.lineId)));
+  const momentOf = (line) => `${line.questId}:${line.moment}`;
+  const plain = new Set(kept.filter((line) => !/:w\d/.test(line.lineId)).map(momentOf));
+  const first = kept.filter((line) => /:w1\b/.test(line.lineId) && !plain.has(momentOf(line)));
   kept.push(...first.map((line) => ({ ...line, lineId: line.lineId.replace(":w1", "") })));
   kept.sort((a, b) => a.questId - b.questId || a.moment - b.moment || (a.lineId < b.lineId ? -1 : 1));
-  const named = titles
-    .map((t) => ({ ...t, name: t.name?.trim() }))
-    .filter((t) => listed.has(t.questId) && t.name && t.name !== t.english?.trim());
-  named.sort((a, b) => a.questId - b.questId);
+  const named = new Map();
+  for (const t of [...titles].sort((a, b) => a.questId - b.questId)) {
+    const name = t.name?.trim();
+    if (!listed.has(t.questId) || !name || name === t.english?.trim()) continue;
+    const wrong = titleFault(name);
+    if (wrong) faults.push(`title of quest ${t.questId}: ${wrong}`);
+    else named.set(t.questId, name);
+  }
   return {
     lines: new Map(kept.map((line) => [line.lineId, line.words])),
-    titles: new Map(named.filter((t) => !titleFault(t.name)).map((t) => [t.questId, t.name])),
-    faults: [...faults, ...named.filter((t) => titleFault(t.name)).map((t) => `title of quest ${t.questId}: ${titleFault(t.name)}`)],
+    titles: named,
+    faults,
   };
 }
 
@@ -88,7 +93,8 @@ export function readableWords({ pageBook, rows }) {
   for (const row of [...rows].sort((a, b) => a.pageNumber - b.pageNumber)) {
     const pageId = luaTableId(row.pageId);
     if (!pageBook.has(pageId)) continue;
-    if (fault(row.text)) faults.push(`b:${pageId}: ${fault(row.text)}`);
+    const wrong = fault(row.text);
+    if (wrong) faults.push(`b:${pageId}: ${wrong}`);
     const words = row.text === row.english ? null : writtenLine(row.text);
     if (words) pages.set(pageId, words);
     const title = [row.ownerName, row.title].map((name) => name?.trim())

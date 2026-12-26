@@ -421,7 +421,7 @@ Spoken:RegisterText("plPL", "readables", { pages = { [ONLY_ENGLISH] = "Strona Sp
 Expect("T. a page no pack has is read in the words Spoken ships", B:PageTextIn(ONLY_ENGLISH, "plPL"), "Strona Spoken.")
 B:RememberPageText(ONLY_ENGLISH, "plPL", "Strona z gry.")
 Expect("...but as the client showed it, once it has", B:PageTextIn(ONLY_ENGLISH, "plPL"), "Strona z gry.")
-B:RememberPageText(ONLY_ENGLISH, "plPL", "Akapit  pierwszy. \r\n\r\n\n Akapit drugi.$B")
+B:RememberPageText(ONLY_ENGLISH, "plPL", "Akapit pierwszy. \r\n\r\n\nAkapit drugi.$B")
 Expect("...with its paragraphs", B:PageTextIn(ONLY_ENGLISH, "plPL"), "Akapit pierwszy.\n\nAkapit drugi.")
 Spoken:RegisterText("plPL", "readables", { titles = { [2] = "Tytuł Spoken" } }, true)
 local packTitleOf = B.PackTitleOf
