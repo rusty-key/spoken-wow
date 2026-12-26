@@ -2203,7 +2203,7 @@ local subzones = {
 		["raven hill"] = {
 			name = "Rabenflucht",
 			short = "Die Häuser von Rabenflucht stehen leer im Westen des Dämmerwalds, der Fäulnis und der Dunkelheit überlassen. Fast niemand ist mehr da.",
-			full = "Die Häuser von Rabenflucht stehen leer im Westen des Dämmerwalds, der Fäulnis und der Dunkelheit überlassen. Fast niemand ist mehr da. Bibbers, ein verängstigter Mann, versteckt sich hier vor seiner dunklen Vergangenheit, und ein Goblin namens Bliztik hält sich im obersten Stock eines der Gebäude verborgen. Die Unsichtbaren suchen den Rest der Stadt heim und ziehen durch ihre leeren Räume.",
+			full = "Die Häuser von Rabenflucht stehen leer im Westen des Dämmerwalds, der Fäulnis und der Dunkelheit überlassen. Fast niemand ist mehr da. Jitters, ein verängstigter Mann, versteckt sich hier vor seiner dunklen Vergangenheit, und ein Goblin namens Bliztik hält sich im obersten Stock eines der Gebäude verborgen. Die Unsichtbaren suchen den Rest der Stadt heim und ziehen durch ihre leeren Räume.",
 			source = "https://warcraft.wiki.gg/wiki/Raven_Hill",
 		},
 		["raven hill cemetery"] = {
@@ -2221,7 +2221,7 @@ local subzones = {
 		["rotting orchard"] = {
 			name = "Der verlassene Obstgarten",
 			short = "Worgen vom Rudel der Nachtheuler haben den verlassenen Obstgarten im Süden des Dämmerwalds besetzt. Sie errichten Lager zwischen den baufälligen Gebäuden.",
-			full = "Worgen vom Rudel der Nachtheuler haben den verlassenen Obstgarten im Süden des Dämmerwalds besetzt. Sie errichten Lager zwischen den baufälligen Gebäuden. Schattenwirker der Nachtheuler üben dort ihre Magie aus, und Schleicher der Nachtheuler halten in den Schatten Wache.",
+			full = "Worgen vom Rudel der Nachtheuler haben den verlassenen Obstgarten im Süden des Dämmerwalds besetzt. Sie errichten Lager zwischen den baufälligen Gebäuden. Schattenwirker der Nachtheuler üben dort ihre Magie aus, und Dunkelläufer der Nachtheuler halten in den Schatten Wache.",
 			source = "https://warcraft.wiki.gg/wiki/Rotting_Orchard",
 		},
 		["tranquil gardens cemetery"] = {
