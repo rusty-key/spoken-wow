@@ -10,7 +10,7 @@
 // regeneration pass picks up. If these two ever disagree, the explorer is lying about what
 // needs regenerating.
 
-import { byState, unvoicedState, type StateCounts } from "@/lib/audio-state";
+import { byState, type StateCounts } from "@/lib/audio-state";
 import { isDirty } from "@/lib/generation/dirty";
 import { recordedMatches, type LiveRecording } from "@/lib/recordings/live";
 import { madeByFacets, madeByMatches, type MadeBy, type MadeByFacets } from "@/lib/takes/made-by";
@@ -38,7 +38,7 @@ export type ResultLine = {
   file: string;
   generatable: boolean;
   skipReason: string | null;
-  state: State | null;
+  state: State;
   take: Take | null;
   /** How many reports on this page are still open. The count is public; the bodies are not. */
   reportsOpen: number;
@@ -84,11 +84,8 @@ export type SearchResult = {
   recordable?: true;
 };
 
-export function stateOf(page: BookPage, take: Take | undefined): State | null {
-  if (!take) {
-    if (page.missing?.text) return unvoicedState("untranslated");
-    return unvoicedState(page.generatable ? null : "invalid-chars");
-  }
+export function stateOf(page: BookPage, take: Take | undefined): State {
+  if (!take) return page.missing?.text ? "untranslated" : "missing";
   return take.textHash === pageHashFor(page, take) ? "current" : "stale";
 }
 

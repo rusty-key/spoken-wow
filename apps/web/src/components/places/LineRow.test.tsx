@@ -31,14 +31,14 @@ const goldshire: ResultLine = {
   override: null,
 };
 
-function row(line: ResultLine, may: { canRegenerate: boolean; canEdit: boolean }, state?: RowState) {
+function row(line: ResultLine, may: { canRegenerate: boolean; canEdit: boolean }, state?: RowState, unvoiced?: () => "no-voice") {
   const noop = () => {};
   render(
     <LangProvider lang="deDE">
       <table>
         <tbody>
           <LineRow
-            section={{ source: "places", facetLabel: "Zone", ownLineText: "Zone line" }}
+            section={{ source: "places", facetLabel: "Zone", ownLineText: "Zone line", unvoiced }}
             line={line}
             current={false}
             showTakes
@@ -143,4 +143,11 @@ test("an untranslated line says so in the audio column and offers nothing to gen
   expect(screen.queryByText("no audio")).toBeNull();
   expect(screen.queryAllByText("untranslated").length).toBeGreaterThan(0);
   expect(screen.queryByRole("button", { name: "Generate Goldshire" })).toBeNull();
+});
+
+test("a line with no voice names the cause in the audio column and cannot be generated", async () => {
+  row({ ...goldshire, state: "missing" }, { canRegenerate: true, canEdit: true }, undefined, () => "no-voice");
+  expect(screen.queryByText("no voice")).not.toBeNull();
+  await openMore();
+  expect(screen.getByRole("button", { name: "Generate Goldshire" })).toHaveProperty("disabled", true);
 });

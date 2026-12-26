@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { useUiText } from "@/components/UiTextProvider";
 import type { Estimate } from "@/lib/generation/billing";
-import type { BatchSkip, GenerationStatusResponse } from "@/lib/generation/client";
+import { SKIP_WORDS, type BatchSkip, type GenerationStatusResponse } from "@/lib/generation/client";
 import { usd } from "@/lib/generation/money";
 import { fill } from "@/lib/site-text/format";
 
@@ -20,13 +20,6 @@ function n(value: number): string {
 }
 
 const SKIP_REASONS: BatchSkip[] = ["no-voice", "untranslated", "invalid-chars", "shared-file"];
-
-const SKIP_WORDS = {
-  "no-voice": "noVoice",
-  untranslated: "untranslated",
-  "invalid-chars": "invalidChars",
-  "shared-file": "sharedFile",
-} as const;
 
 export type PendingBatch = {
   label: string;

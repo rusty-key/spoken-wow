@@ -61,8 +61,8 @@ describe("stateOf", () => {
     expect(stateOf(untranslated, undefined)).toBe("untranslated");
   });
 
-  it("is in no state for a page nothing can voice", () => {
-    expect(stateOf(page({ generatable: false, skipReason: "empty" }), undefined)).toBeNull();
+  it("is missing for a page with text nothing can voice", () => {
+    expect(stateOf(page({ generatable: false, skipReason: "substitution" }), undefined)).toBe("missing");
   });
 
   it("is current when the take's hash matches the spoken text", () => {

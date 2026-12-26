@@ -1,7 +1,7 @@
 // A take is current when its hash is the bark's text as any generator is sent it: a take does
 // not say which one cut it, and they shape a sound like <grunts> differently.
 
-import { byState, unvoicedState, type StateCounts } from "@/lib/audio-state";
+import { byState, type StateCounts } from "@/lib/audio-state";
 import { isDirty } from "@/lib/generation/dirty";
 import { PAGE_SIZE } from "@/lib/page-size";
 import type { SearchContext, Take } from "@/lib/places/catalogue";
@@ -31,7 +31,7 @@ export type ResultLine = {
   chars: number;
   short: boolean;
   file: string;
-  state: State | null;
+  state: State;
   take: Take | null;
   reportsOpen: number;
   dirty: boolean;
@@ -51,8 +51,8 @@ export type SearchResult = {
   madeBy?: MadeByFacets;
 };
 
-export function stateOf({ hashes, voice }: Pick<VoicedBark, "hashes" | "voice">, take: Take | undefined): State | null {
-  if (!take) return unvoicedState(voice === null ? "no-voice" : null);
+export function stateOf(hashes: string[], take: Take | undefined): State {
+  if (!take) return "missing";
   return hashes.includes(take.textHash) ? "current" : "stale";
 }
 
@@ -75,7 +75,7 @@ function decorate(entry: VoicedBark, place: number, context: SearchContext): Res
     chars,
     short: chars < SHORT_LINE,
     file,
-    state: stateOf(entry, take),
+    state: stateOf(entry.hashes, take),
     take: take ?? null,
     reportsOpen: context.reports.get(entry.id) ?? 0,
     madeBy: context.madeBy?.get(entry.id) ?? null,

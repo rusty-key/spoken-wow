@@ -116,6 +116,14 @@ export type BatchJob = {
 /** Mirrors BatchSkip in lib/search.ts. */
 export type BatchSkip = "untranslated" | "no-voice" | "invalid-chars" | "shared-file";
 
+/** Each reason's key in the page's words, catalogue.dialogs.regenerate.reasons. */
+export const SKIP_WORDS = {
+  "no-voice": "noVoice",
+  untranslated: "untranslated",
+  "invalid-chars": "invalidChars",
+  "shared-file": "sharedFile",
+} as const satisfies Record<BatchSkip, string>;
+
 export type BatchJobs = {
   jobs: BatchJob[];
   /** Lines the filters matched, which is what the button counts. */

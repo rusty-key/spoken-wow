@@ -3,7 +3,7 @@ import { hasTake, type AudioState } from "@/lib/audio-state";
 
 import type { OverrideView } from "./types";
 
-type Row = { id: string; state: AudioState | null; override: OverrideView | null };
+type Row = { id: string; state: AudioState; override: OverrideView | null };
 
 /**
  * `rows` with the line's override set to `text`, or cleared for null. A row with a take reads

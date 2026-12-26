@@ -20,17 +20,17 @@ function take(textHash: string): Take {
 
 describe("stateOf", () => {
   it("is missing without a take, current when either provider's hash matches, stale otherwise", () => {
-    expect(stateOf({ hashes: ["a", "b"], voice: "orc-female-standard" }, undefined)).toBe("missing");
-    expect(stateOf({ hashes: ["a", "b"], voice: "orc-female-standard" }, take("b"))).toBe("current");
-    expect(stateOf({ hashes: ["a", "b"], voice: "orc-female-standard" }, take("c"))).toBe("stale");
+    expect(stateOf(["a", "b"], undefined)).toBe("missing");
+    expect(stateOf(["a", "b"], take("b"))).toBe("current");
+    expect(stateOf(["a", "b"], take("c"))).toBe("stale");
   });
 
   it("is stale for a type with no voice, which has no hash", () => {
-    expect(stateOf({ hashes: [], voice: null }, take("a"))).toBe("stale");
+    expect(stateOf([], take("a"))).toBe("stale");
   });
 
-  it("is in no state for a type with no voice and no take, which nobody can generate", () => {
-    expect(stateOf({ hashes: [], voice: null }, undefined)).toBeNull();
+  it("is missing for a type with no voice and no take, so that it shows under No audio", () => {
+    expect(stateOf([], undefined)).toBe("missing");
   });
 });
 

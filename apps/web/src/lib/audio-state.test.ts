@@ -28,10 +28,10 @@ describe("audioStateFromParams", () => {
 });
 
 describe("byState", () => {
-  it("counts a line with no state in all alone", () => {
-    const lines = [{ state: "untranslated" }, { state: "missing" }, { state: null }] as const;
+  it("counts every state, and shows the lines of the pressed one", () => {
+    const lines = [{ state: "untranslated" }, { state: "missing" }, { state: "current" }] as const;
     const { counts, matched } = byState([...lines], "missing");
-    expect(counts).toEqual({ all: 3, untranslated: 1, missing: 1, stale: 0, current: 0 });
+    expect(counts).toEqual({ all: 3, untranslated: 1, missing: 1, stale: 0, current: 1 });
     expect(matched).toEqual([{ state: "missing" }]);
   });
 });
@@ -41,6 +41,5 @@ describe("rewrittenState", () => {
     expect(rewrittenState("untranslated")).toBe("missing");
     expect(rewrittenState("current")).toBe("stale");
     expect(rewrittenState("missing")).toBe("missing");
-    expect(rewrittenState(null)).toBeNull();
   });
 });

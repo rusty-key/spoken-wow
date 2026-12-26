@@ -6,7 +6,9 @@ import { useRef, useState, type ReactNode } from "react";
 import { useUiText } from "@/components/UiTextProvider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { AudioState } from "@/lib/audio-state";
+import { SKIP_WORDS } from "@/lib/generation/client";
 import { fill } from "@/lib/site-text/format";
+import type { UnvoicedReason } from "@/lib/text-gate";
 import { cn } from "@/lib/utils";
 
 export type RowAction = {
@@ -160,10 +162,22 @@ export function StateWord({ tone, title, children }: { tone: StateTone; title?: 
   );
 }
 
-/** StateWord for a row whose audio is not current; null is a line that cannot be voiced. */
-export function AudioStateWord({ state }: { state: Exclude<AudioState, "current"> | null }) {
-  const { row, facets } = useUiText().catalogue;
-  if (state === null) return <StateWord tone="skip">{row.notVoiced}</StateWord>;
+/** StateWord for a row whose audio is not current. `unvoiced` is why no audio can be made for it. */
+export function AudioStateWord({
+  state,
+  unvoiced = null,
+}: {
+  state: Exclude<AudioState, "current">;
+  unvoiced?: UnvoicedReason | null;
+}) {
+  const { row, facets, dialogs } = useUiText().catalogue;
   if (state === "untranslated") return <StateWord tone="skip">{facets.audioLower.untranslated}</StateWord>;
+  if (state === "missing" && unvoiced) {
+    return (
+      <StateWord tone="skip" title={row.noAudio}>
+        {dialogs.regenerate.reasons[SKIP_WORDS[unvoiced]]}
+      </StateWord>
+    );
+  }
   return <StateWord tone={state}>{state === "missing" ? row.noAudio : row.outdated}</StateWord>;
 }
