@@ -107,6 +107,14 @@ describe("the window's start-up", () => {
   })
 })
 
+describe('jobs under way when the window opens', () => {
+  it('come with the snapshot', async () => {
+    const job: JobProgress = { jobId: 'j', gameId: 'g1', productId: 'voice-files', action: 'move', phase: 'queued', received: 0, total: 0, bytesPerSecond: 0 }
+    const s = await start(null, { ...snapshot(update('A')), jobs: [job] })
+    expect(Object.values(s.jobs)).toEqual([job])
+  })
+})
+
 describe('a job that ends', () => {
   it('reads the statuses of every game again, since games can share an AddOns folder', () => {
     const asked: string[] = []

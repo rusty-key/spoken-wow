@@ -197,6 +197,11 @@ export const S_ZH: Dict = {
   jobs: {
     moving: '正在移动语音文件',
     queued: '等待中',
+    files: (done: string, total: string) => `${done} / ${total} 个文件`,
+    waitDownload: (name: string, pct: number) => `正在等待 ${name} 下载完成（${pct}%）`,
+    waitInstall: (name: string) => `正在等待 ${name} 安装完成`,
+    waitRemove: (name: string) => `正在等待 ${name} 移除完成`,
+    waitPublish: '正在等待语音包上传完成',
     downloading: (pct: number) => `下载中 ${pct}%`,
     downloadingUnknown: '下载中',
     verifying: '校验中',

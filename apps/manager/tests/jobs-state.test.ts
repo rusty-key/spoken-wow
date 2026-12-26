@@ -91,6 +91,47 @@ describe('JobManager', () => {
     expect(jm.enqueue({ ...spec, run: async () => undefined })).not.toBe(a)
   })
 
+  it('a request made while a cancelled job is still stopping is a new job', async () => {
+    const jm = new JobManager(() => undefined)
+    let go!: () => void
+    const gate = new Promise<void>((r) => (go = r))
+    const spec = { gameId: 'g', productId: 'p', action: 'install' as const, run: () => gate }
+    const a = jm.enqueue(spec)
+    jm.cancel(a)
+    const b = jm.enqueue(spec)
+    expect(b).not.toBe(a)
+    expect(jm.enqueue(spec)).toBe(b)
+    go()
+    await tick()
+    expect(jm.active()).toEqual([])
+  })
+
+  it('a hook that throws does not leave the lane waiting', async () => {
+    const jm = new JobManager(() => undefined)
+    const ran: string[] = []
+    const boom = (): void => {
+      throw new Error('disk full')
+    }
+    const spec = (productId: string) => ({ gameId: 'g', productId, action: 'install' as const, onDropped: boom, onEnded: boom, run: async () => void ran.push(productId) })
+    jm.enqueue(spec('a'))
+    const dropped = jm.enqueue(spec('b'))
+    jm.enqueue(spec('c'))
+    expect(jm.cancel(dropped)).toBe(true)
+    await jm.cancelAll()
+    jm.enqueue(spec('d'))
+    await tick()
+    expect(ran).toEqual(['a', 'd'])
+    expect(jm.active()).toEqual([])
+  })
+
+  it('says which lane a job is on, so the window can tell what a queued one waits for', async () => {
+    const events: JobProgress[] = []
+    const jm = new JobManager((p) => events.push(p))
+    jm.enqueue({ gameId: 'g', lane: 'shared', productId: 'a', action: 'install', run: async ({ jobId, emit }) => emit({ jobId, gameId: 'g', productId: 'a', action: 'install', phase: 'done', received: 0, total: 0, bytesPerSecond: 0 }) })
+    await tick()
+    expect(events.map((e) => [e.phase, e.lane])).toEqual([['queued', 'shared'], ['done', 'shared']])
+  })
+
   it('cancels a queued job without running it, and aborts a running one', async () => {
     const events: JobProgress[] = []
     const jm = new JobManager((p) => events.push(p))

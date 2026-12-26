@@ -3,7 +3,7 @@
 import { createContext, createElement, useContext, useEffect, useMemo, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
 import type { AddGameResult, ManagerApi, UpdaterState } from '@shared/api'
 import type { Catalog, CatalogUpdate, CommunityCatalog, ContributorView, GameInstall, JobProgress, Product, ProductStatus, SendResult, Settings, SharingStatus, Snapshot, VoiceLanguage } from '@shared/types'
-import { DEFAULT_SETTINGS, isSupportedFlavor } from '@shared/types'
+import { DEFAULT_SETTINGS, isSupportedFlavor, jobEnded } from '@shared/types'
 import { languageName } from '@shared/products'
 import { api, errorText } from './api'
 import type { Platform } from './strings'
@@ -131,6 +131,8 @@ export function reducer(s: State, a: Action): State {
     case 'job': {
       const key = jobKey(a.job.gameId, a.job.productId)
       if (a.job.phase === 'cancelled') {
+        // One stopped to make way for a newer request ends after that one was queued.
+        if (s.jobs[key] && s.jobs[key].jobId !== a.job.jobId) return s
         const { [key]: _gone, ...rest } = s.jobs
         return { ...s, jobs: rest }
       }
@@ -361,6 +363,8 @@ export function connect(
     try {
       const snap = await a.snapshot()
       starting = true
+      // Before anything else is waited for: an event of these jobs from here on is newer.
+      snap.jobs?.forEach((job) => dispatch({ type: 'job', job }))
       const entries = await Promise.all(
         snap.games.map(async (g) => [g.id, await a.statuses(g.id).catch(() => [] as ProductStatus[])] as const)
       )
@@ -388,7 +392,7 @@ export function connect(
     a.onJob((job) => {
       dispatch({ type: 'job', job })
       // Every game, because another one may share the AddOns folder the job changed.
-      if (job.phase === 'done' || job.phase === 'error' || job.phase === 'cancelled') refetchAll()
+      if (jobEnded(job)) refetchAll()
     }),
     a.onGamesChanged((games) => {
       dispatch({ type: 'games', games })
@@ -464,9 +468,13 @@ export function useSupportedGames(): GameInstall[] {
 }
 
 /** Only the channel's index names a team's language. */
+export function languageNameIn(state: State, code: string): string {
+  return state.languages.find((l) => l.code === code)?.name ?? languageName(code)
+}
+
 export function useLanguageName(): (code: string) => string {
   const { state } = useStore()
-  return (code) => state.languages.find((l) => l.code === code)?.name ?? languageName(code)
+  return (code) => languageNameIn(state, code)
 }
 
 /** The game the Spoken, Voice packs and Community pages show: the chosen one, else the first supported. */

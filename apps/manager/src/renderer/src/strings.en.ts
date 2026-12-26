@@ -211,6 +211,11 @@ export const S_EN = {
   jobs: {
     moving: 'Moving voice files',
     queued: 'Waiting',
+    files: (done: string, total: string) => `${done} of ${total} files`,
+    waitDownload: (name: string, pct: number) => `Waiting for ${name} to finish downloading (${pct}%)`,
+    waitInstall: (name: string) => `Waiting for ${name} to finish installing`,
+    waitRemove: (name: string) => `Waiting for ${name} to be removed`,
+    waitPublish: 'Waiting for a pack upload to finish',
     downloading: (pct: number) => `Downloading ${pct}%`,
     downloadingUnknown: 'Downloading',
     verifying: 'Verifying',
