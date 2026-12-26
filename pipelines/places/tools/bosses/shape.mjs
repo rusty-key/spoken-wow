@@ -47,3 +47,34 @@ export function storiesForExport(bosses, stories) {
   }
   return out;
 }
+
+/** Each boss's story in `lang` alone, in English where it has none: Spoken reads a pack's stories only
+ * where the player reads `lang`, so any other language would ship unread. */
+function storiesIn(stories, lang) {
+  const out = new Map();
+  for (const [id, langs] of stories) {
+    const code = langs.has(lang) ? lang : "enUS";
+    if (langs.has(code)) out.set(id, new Map([[code, langs.get(code)]]));
+  }
+  return out;
+}
+
+/**
+ * A voice pack's content: every live boss, shaped as the export shapes it. A boss with no English name
+ * is left out, in `skipped` ("map\tkey"), rather than thrown on: one unfinished boss would stop every
+ * language's pack from building.
+ */
+export function packContent(bosses, names, stories, lang) {
+  const named = [];
+  const skipped = [];
+  for (const b of live(bosses)) {
+    if (names.get(String(b.id))?.get("enUS")) named.push(b);
+    else skipped.push(`${b.map}\t${b.key}`);
+  }
+  return {
+    ...bossesForExport(named, names),
+    creatures: creaturesForExport(named),
+    stories: storiesForExport(named, storiesIn(stories, lang)),
+    skipped,
+  };
+}

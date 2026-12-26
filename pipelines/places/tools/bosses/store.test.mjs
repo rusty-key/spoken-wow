@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { seedDatabase } from "../../../lib/test-db.mjs";
-import { close, readBosses, readLiveTakes, readStories } from "./store.mjs";
+import { close, readBosses, readLiveTakes, readNames, readStories } from "./store.mjs";
 
 const seed = seedDatabase();
 const skip = seed ? false : "DATABASE_URL is not set";
@@ -50,7 +50,7 @@ test("a voice actor team's release reads its recordings, which carry no words of
   delete process.env.SPOKEN_RELEASE_TEAM;
 });
 
-test("a release reads its game's bosses and stories, though both games have the boss", { skip }, async () => {
+test("a release reads its game's bosses, names and stories, though both games have the boss", { skip }, async () => {
   const id = 900_000_000 + randomInt(1e8);
   const retail = seed.team(lang, { packName: "slug", game: "retail" });
   for (const [schema, words] of [["public", "Classic's."], ["retail", "Retail's."]]) {
@@ -61,11 +61,16 @@ test("a release reads its game's bosses and stories, though both games have the 
     seed.sql(`insert into "${schema}"."boss_line" ("bossId", "lang", "version", "isCurrent", "origin", "text") values (${id}, '${lang}', 1, true, 'edited', ${seed.lit(words)})`);
     seed.onCleanup(`delete from "${schema}"."boss_line" where "bossId" = ${id}`);
   }
+  for (const [schema, name] of [["public", "Classic's name"], ["retail", "Retail's name"]]) {
+    seed.sql(`insert into "${schema}"."entity_name" ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name") values ('boss', '${id}', '${lang}', 1, true, 'edited', ${seed.lit(name)})`);
+    seed.onCleanup(`delete from "${schema}"."entity_name" where "kind" = 'boss' and "entityId" = '${id}'`);
+  }
   const twin = `boss:${id}:twin`;
   for (const team of [b, retail]) seed.take({ team: team.id, source: "bosses", lang, file: `twin-${id}`, lineId: twin, sha256: "c".repeat(64) });
-  for (const [team, words, retired] of [[b, "Classic's.", true], [retail, "Retail's.", false]]) {
+  for (const [team, words, name, retired] of [[b, "Classic's.", "Classic's name", true], [retail, "Retail's.", "Retail's name", false]]) {
     process.env.SPOKEN_RELEASE_TEAM = team.id;
     assert.equal((await readLiveTakes(lang)).find((take) => take.lineId === twin).text, words);
+    assert.equal((await readNames("boss")).get(String(id)).get(lang), name);
     assert.equal((await readStories()).get(id).get(lang).text, words);
     assert.deepEqual((await readBosses({ includeRetired: true })).filter((boss) => boss.id === id).map((boss) => boss.retired), [retired]);
   }

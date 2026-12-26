@@ -360,9 +360,11 @@ _G.SpokenBossStories[36]["edwin vancleef"] = { "He led the Brotherhood.", deDE =
 Click("Edwin VanCleef")
 Expect("...a story with other languages beside it, the English where the client's has none", page.body.text.text, "He led the Brotherhood.")
 _G.GetLocale = function() return "deDE" end
+H.ReadText(nil)
 Click("Edwin VanCleef")
 Expect("...in the client's language where it has one", page.body.text.text, "Er führte die Bruderschaft.")
 _G.GetLocale = function() return "enUS" end
+H.ReadText(nil)
 -- A boss with a creature in Data/Creatures.lua: its story, under its portrait over its dungeon and name.
 _G.SpokenBossCreatures = { [36] = { ["edwin vancleef"] = { creature = 639, display = 1305 } } }
 Bosses:RefreshBosses()

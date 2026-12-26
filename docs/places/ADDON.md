@@ -92,12 +92,11 @@ every player reads English and nothing errors.
 Places follows Spoken's Voice Language and If a Voice Is Missing (`Audio.lua`, `GetVoiceLanguage`,
 `GetFallbackLanguage`). Text Language changes the words only and takes effect after `/reload`,
 because the data files for a language that was not active at load were never built.
-Auto follows the client's language once that language is finished, English until then. Choosing
+Auto follows the client's language once that language is ready, English until then. Choosing
 a language pins it on every client.
 
-- A language is offered only when `Data/Languages.lua` marks it ready (every story translated, and
-  an alias table where a client runs in it) and the client's fonts can draw it
-  (`CanRenderLanguage`, Spoken's `Texts:CanRender`). Spoken's Text Language lists every built-in
+- A language is offered only when `Data/Languages.lua` marks it ready (any story translated, and
+  an alias table where a client runs in it) and the client's fonts can draw it (`CanRenderLanguage`, Spoken's `Texts:CanRender`). Spoken's Text Language lists every built-in
   language the fonts can draw, plus any language an installed voice pack or a text pack brings
   (`docs/contributors/TEXT-PACKS.md`). Places reads one only where it is ready here, or a pack
   says `X-SpokenPlaces-Lore: 1`, and Auto otherwise. A text pack's `places` tables are taken as a lore pack's are,
@@ -115,8 +114,7 @@ a language pins it on every client.
   Korean, `ARKai_T.ttf` for Simplified Chinese, `blei00d.TTF` for Traditional Chinese (the font the
   game's `GameFontNormal` family uses for it), else `bKAI00M.TTF`, which an English Forever client
   ships in its place, and `FRIZQT___CYR.TTF` for Cyrillic.
-- Text has no per-line fallback to English. A language is offered only once every story is
-  translated, so a gap shows only in a preview. Audio does fall back, clip by clip: the active
+- Text has no per-line fallback to English: a place the language lacks is not listed or told. Audio does fall back, clip by clip: the active
   pack first, then the fallback language's packs, unless If a Voice Is Missing is Stay Silent.
 - `/spp lang <code> force` and the Developer page's Offer Unfinished Translations show an
   unfinished language. Every login prints a warning while the override is on.

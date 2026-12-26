@@ -3149,7 +3149,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Wildbend_River",
 		},
 	},
-	-- Vale Gris: 40 subzones
+	-- Vale Gris: 41 subzones
 	[1440] = {
 		["astranaar"] = {
 			name = "Astranaar",
@@ -3264,6 +3264,12 @@ local subzones = {
 			short = "Uma torre e um único salão dos elfos noturnos se erguem em silêncio aqui, abrigando um punhado de defensores e, o mais estranho para o Vale Gris, dois humanos entre os elfos: Firo Maniferro e Dinis, o Purificador, os únicos de sua espécie neste posto.",
 			full = "Uma torre e um único salão dos elfos noturnos se erguem em silêncio aqui, abrigando um punhado de defensores e, o mais estranho para o Vale Gris, dois humanos entre os elfos: Firo Maniferro e Dinis, o Purificador, os únicos de sua espécie neste posto.\n\nSão poucos, pois a corrupção que se espalha entre os pelursos próximos desvia mãos que, de outra forma, poderiam montar guarda aqui, deixando os defensores do posto sobrecarregados.",
 			source = "https://warcraft.wiki.gg/wiki/Maestra's_Post",
+		},
+		["moonwell"] = {
+			name = "Poço Lunar",
+			short = "Os elfos noturnos enchem seus Poços Lunares com a água sagrada da Nascente da Eternidade, despejada a partir de uma fonte já purificada, e o luar de Eluna a mantém pura.",
+			full = "Os elfos noturnos enchem seus Poços Lunares com a água sagrada da Nascente da Eternidade, despejada a partir de uma fonte já purificada, e o luar de Eluna a mantém pura. As piscinas de pedra brilham com água prateada e curam tanto a terra ao redor quanto quem beber dela. As sacerdotisas lavam os mortos elfos noturnos nessas águas antes do sepultamento, e as Sentinelas honram os poços como santuários de Eluna.\n\nEste Poço Lunar fica a leste do Lago Íris, e uma dríade chamada Shael'dryn permanece junto a ele.",
+			source = "",
 		},
 		["mystral lake"] = {
 			name = "Lago Mistral",
@@ -4202,7 +4208,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Zul'Farrak",
 		},
 	},
-	-- Azshara: 26 subzones
+	-- Azshara: 28 subzones
 	[1447] = {
 		["bay of storms"] = {
 			name = "Baía das Tempestades",
@@ -4221,6 +4227,12 @@ local subzones = {
 			short = "Os Confins Amargos ficam no nordeste de Azshara, repletos de hipogrifos, gosmas e quimeras. Ao longo da borda norte, gigantes das montanhas expulsaram os animais menores e tomaram o terreno para si.",
 			full = "Os Confins Amargos ficam no nordeste de Azshara, repletos de hipogrifos, gosmas e quimeras. Ao longo da borda norte, gigantes das montanhas expulsaram os animais menores e tomaram o terreno para si.",
 			source = "https://warcraft.wiki.gg/wiki/Bitter_Reaches",
+		},
+		["blackmaw hold"] = {
+			name = "Gruta Bocanera",
+			short = "No alto das montanhas de Azshara, corredores estreitos levam à Gruta Bocanera, uma caverna de vermelhos e dourados enferrujados.",
+			full = "No alto das montanhas de Azshara, corredores estreitos levam à Gruta Bocanera, uma caverna de vermelhos e dourados enferrujados. Uma seita de Pelursos Bosqueneros caiu sob uma corrupção insidiosa, embora outros membros de seu clã tenham mantido a mente sã. Ritualistas entoam cânticos no coração de um ritual distorcido, e javalis patrulham as passagens.\n\nDo outro lado de um lago fica uma caverna onde um urso em decomposição espreita, e larvas famintas irrompem das cicatrizes infestadas em suas costas.",
+			source = "",
 		},
 		["forlorn ridge"] = {
 			name = "Cordilheira Esquecida",
@@ -4257,6 +4269,12 @@ local subzones = {
 			short = "Os sátiros Legashi mantêm seu acampamento no norte de Azshara, a leste de Ursolan.",
 			full = "Os sátiros Legashi mantêm seu acampamento no norte de Azshara, a leste de Ursolan.\n\nAqui o Arquimago Tauriel certa vez encontrou um grimório, uma descoberta que chamou a atenção para este acampamento de criaturas tocadas pela energia vil, que de resto não tem nada de notável.",
 			source = "https://warcraft.wiki.gg/wiki/Legash_Encampment",
+		},
+		["legashi stronghold"] = {
+			name = "Fortaleza Legashi",
+			short = "Sátiros Legashi lotam a Fortaleza Legashi, em Azshara, a mesma seita que acampa no Assentamento Legashi.",
+			full = "Sátiros Legashi lotam a Fortaleza Legashi, em Azshara, a mesma seita que acampa no Assentamento Legashi.",
+			source = "",
 		},
 		["ravencrest monument"] = {
 			name = "Monumento a Cristacorvo",
@@ -4826,7 +4844,7 @@ local subzones = {
 			source = "https://warcraft.wiki.gg/wiki/Ragefire_Chasm",
 		},
 	},
-	-- Altaforja: 2 subzones
+	-- Altaforja: 3 subzones
 	[1455] = {
 		["deeprun tram"] = {
 			name = "Metrô Correfundo",
@@ -4839,6 +4857,12 @@ local subzones = {
 			short = "Os Portões de Altaforja se erguem onde a grande rampa de Dun Morogh sobe para encontrar a montanha, visíveis a quilômetros de distância sobre a neve antes que o viajante chegue até eles.",
 			full = "Os Portões de Altaforja se erguem onde a grande rampa de Dun Morogh sobe para encontrar a montanha, visíveis a quilômetros de distância sobre a neve antes que o viajante chegue até eles. São o limiar entre as terras abertas dos anões e a própria Altaforja.\n\nAo atravessá-los, fica-se sob o olhar de uma enorme estátua erguida ao Grão-rei Modimus Sidermar, posta para vigiar logo depois da entrada, de modo que ninguém entre na cidade sem antes passar sob seus olhos.",
 			source = "https://warcraft.wiki.gg/wiki/Gates_of_Ironforge",
+		},
+		["hall of thanes"] = {
+			name = "Salão dos Thanes",
+			short = "O espírito de um antigo thane não consegue descansar neste salão, consumido por um rancor ancestral.",
+			full = "O espírito de um antigo thane não consegue descansar neste salão, consumido por um rancor ancestral. Seu servo fantasmagórico permanece no salão, falando em palavras truncadas e pedindo apenas que seu thane tenha permissão para dormir.\n\nO salão guarda uma tabuleta de logo após a Guerra dos Três Martelos, que estabelece os termos da paz entre os clãs Barbabronze e Martelo Feroz. Madoran, o primeiro rei Barbabronze de Altaforja após a guerra civil, mandou redigi-la assim que os Barbabronze conquistaram a montanha. Os Martelo Feroz e os Barbabronze assinaram o documento. Os Ferro Negro não.",
+			source = "",
 		},
 	},
 	-- Penhasco do Trovão: 4 subzones
@@ -4908,6 +4932,225 @@ local subzones = {
 			short = "Acima da cidade soterrada, o palácio de Lordaeron ainda está de pé, com seus salões abertos para o céu e seus jardins em ruínas. Aqui morreu o grande reino da Aliança, e aqui seus fantasmas nunca partiram de todo.",
 			full = "Acima da cidade soterrada, o palácio de Lordaeron ainda está de pé, com seus salões abertos para o céu e seus jardins em ruínas. Aqui morreu o grande reino da Aliança, e aqui seus fantasmas nunca partiram de todo.\n\nFoi Arthas Menethil quem pôs fim a ele. O príncipe voltou para casa à frente de um exército erguido contra seu próprio povo, recebido por estes portões com sinos e aplausos antes que alguém entendesse no que ele havia se transformado. Encontrou seu pai, o Rei Terenas, à sua espera na sala do trono e o matou ali mesmo. De pé sobre o corpo, pronunciou palavras que ainda ecoam naquela sala para quem se demora ali: que o reino cairia e que, de suas cinzas, uma nova ordem surgiria para abalar o mundo. Não era bravata. Em poucos dias, a cidade e seu povo foram massacrados, e Lordaeron passou a pertencer ao Flagelo.\n\nDizem que quem ainda caminha pelo pátio pode ouvir o que a pedra se lembra: vozes abafadas, o repicar dos sinos de boas-vindas, um murmúrio vindo da sala do trono que nunca se apaga de todo. Os que conseguem ver além do véu dizem que os cidadãos de Lordaeron ainda caminham por ali, sem saber que seu reino já não existe.",
 			source = "https://warcraft.wiki.gg/wiki/Ruins_of_Lordaeron",
+		},
+	},
+	-- Monte Hyjal: 5 subzones
+	[2482] = {
+		["cradle of tranquility"] = {
+			name = "Berço da Tranquilidade",
+			short = "Jereman, o Deus Selvagem corvo medonho, vive no Berço da Tranquilidade.",
+			full = "Jereman, o Deus Selvagem corvo medonho, vive no Berço da Tranquilidade.",
+			source = "",
+		},
+		["elderwild"] = {
+			name = "Velhamata",
+			short = "A Velhamata fica entre as crateras do Monte Hyjal. O espírito de um veterano da Terceira Guerra acorda ali com um bocejo.",
+			full = "A Velhamata fica entre as crateras do Monte Hyjal. O espírito de um veterano da Terceira Guerra acorda ali com um bocejo. Ao perguntar se Archimonde foi repelido, o espírito diz que quase esqueceu o que um dia foi, e que quem quer que caminhe por essas crateras agora é um dos primeiros a fazer isso em anos.",
+			source = "",
+		},
+		["malornes retreat"] = {
+			name = "Refúgio de Malorne",
+			short = "Um vale profundo, coberto por uma densa vegetação, estende-se por aqui, com uma grande entrada de caverna em uma de suas extremidades.",
+			full = "Um vale profundo, coberto por uma densa vegetação, estende-se por aqui, com uma grande entrada de caverna em uma de suas extremidades. Os pelursos fizeram da caverna seu lar e são hostis a qualquer intruso.",
+			source = "",
+		},
+		["mournings rest"] = {
+			name = "Repouso do Lamento",
+			short = "Marrosis, o Deus Selvagem abutre, vive no Repouso do Lamento",
+			full = "Marrosis, o Deus Selvagem abutre, vive no Repouso do Lamento",
+			source = "",
+		},
+		["summit of eternity"] = {
+			name = "Pico da Eternidade",
+			short = "Nordrassil, a Árvore do Mundo, ergue-se no cume do Monte Hyjal. Durante a Terceira Guerra, Arquimonde liderou seu exército em direção a ela, devastando as florestas pelo caminho.",
+			full = "Nordrassil, a Árvore do Mundo, ergue-se no cume do Monte Hyjal. Durante a Terceira Guerra, Arquimonde liderou seu exército em direção a ela, devastando as florestas pelo caminho. Após a guerra, Malfurion Tempesfúria isolou a montanha e a árvore sob uma densa camada de vegetação, e Nordrassil vem se recuperando lentamente.",
+			source = "",
+		},
+	},
+	-- Ilha de Zefras: 26 subzones
+	[2521] = {
+		["bandit hideout"] = {
+			name = "Esconderijo dos Bandidos",
+			short = "Bandidos se escondem neste local e roubam pedras eólicas dos estoques da aldeia para sobreviver.",
+			full = "Bandidos se escondem neste local e roubam pedras eólicas dos estoques da aldeia para sobreviver. Alguns deles são refugiados de povoados que entraram em colapso e acabaram recorrendo ao crime quando não tinham mais para onde ir.",
+			source = "",
+		},
+		["east pylon watchtower"] = {
+			name = "Torre de Guarda do Pilar Leste",
+			short = "Os cultistas de Al'Aketh cercaram a Torre de Vigia do Pilar Leste, e os Pacificadores resistem à ofensiva para defendê-la.",
+			full = "Os cultistas de Al'Aketh cercaram a Torre de Vigia do Pilar Leste, e os Pacificadores resistem à ofensiva para defendê-la. Os pilares que lhe dão nome são antigas âncoras, dádivas dos espíritos do vento, que mantêm a ilha suspensa no ar.",
+			source = "",
+		},
+		["fairweather stables"] = {
+			name = "Estábulo Bontempo",
+			short = "Genn Bontempo mantém Vagaventos no Estábulo Bontempo e treina cavaleiros para montá-los. Essas enormes aves têm temperamento difícil e derrubam qualquer novato que não saiba lidar com elas.",
+			full = "Genn Bontempo mantém Vagaventos no Estábulo Bontempo e treina cavaleiros para montá-los. Essas enormes aves têm temperamento difícil e derrubam qualquer novato que não saiba lidar com elas. Por isso, ele só ensina aqueles que já possuem alguma experiência e dinheiro para pagar pelo treinamento.\n\nNos cercados, os Vagaventos, de plumagem parda, tempestuosa e empírea, arrumam suas penas, gorjeiam e observam os visitantes com curiosidade. Um deles parece até não conseguir conter a empolgação.",
+			source = "",
+		},
+		["falaath village"] = {
+			name = "Aldeia de Falaath",
+			short = "O culto Al'Aketh ocupa a Aldeia Falaath. Um alfaiate chamado Zendraas vivia aqui e, quando os cultistas tomaram sua casa, ele vestiu suas túnicas e professou sua fé.",
+			full = "O culto Al'Aketh ocupa a Aldeia Falaath. Um alfaiate chamado Zendraas vivia aqui e, quando os cultistas tomaram sua casa, ele vestiu suas túnicas e professou sua fé. Passou a desenhar boa parte das roupas do culto. Alguns membros entraram no culto para continuar vivos e não têm nenhuma de suas crenças.",
+			source = "",
+		},
+		["gustberry lowlands"] = {
+			name = "Baixios dos Lufopomos",
+			short = "Um rio flui pelos Baixios dos Lufopomo. Rãs habitam suas margens, borboletas sobrevoam a região e Matriarcas Correnuvens vagam pela área acompanhadas de seus filhotes.",
+			full = "Um rio flui pelos Baixios dos Lufopomo. Rãs habitam suas margens, borboletas sobrevoam a região e Matriarcas Correnuvens vagam pela área acompanhadas de seus filhotes. Cultistas de Al'Aketh também se estabeleceram por ali, liderados pela Comandante Belguilos, a quem chamam de A Quebradora. Ela já foi uma Pacificadora.",
+			source = "",
+		},
+		["nightclaw cavern"] = {
+			name = "Caverna dos Noctigarra",
+			short = "Os Noctigarra, um círculo de druidas shen'dorei, mantêm seu refúgio em uma caverna no nordeste da Floresta Umbréola.",
+			full = "Os Noctigarra, um círculo de druidas shen'dorei, mantêm seu refúgio em uma caverna no nordeste da Floresta Umbréola. Os druidas shen'dorei são raros atualmente, e os Noctigarra se mantêm afastados de todas as outras facções da ilha.",
+			source = "",
+		},
+		["overlook standing stones"] = {
+			name = "Pedras Erguidas do Mirante",
+			short = "Emanações do Vento, minúsculos elementais do ar, flutuam entre as Pedras Erguidas do Mirante. Eles emitem guinchos e desaparecem quando se assustam.",
+			full = "Emanações do Vento, minúsculos elementais do ar, flutuam entre as Pedras Erguidas do Mirante. Eles emitem guinchos e desaparecem quando se assustam. Guardiões e elementalistas dos Moldavento vigiam as pedras.",
+			source = "",
+		},
+		["rohashi spires"] = {
+			name = "Pináculos Rohashi",
+			short = "Os Pináculos Rohashi se erguem nos céus, acima do Santuário de Akir. Sacerdotes dos céus e guardas de honra do culto de Al'Aketh ocupam essas estruturas.",
+			full = "Os Pináculos Rohashi se erguem nos céus, acima do Santuário de Akir. Sacerdotes dos céus e guardas de honra do culto de Al'Aketh ocupam essas estruturas.",
+			source = "",
+		},
+		["ruins of banaethal"] = {
+			name = "Ruínas de Ban'aethal",
+			short = "Os magífices de Ban'aethal eram os mais habilidosos artesãos das Ilhas Celestes. Quando a magia que sustentava o povoado falhou, seus habitantes fugiram durante a noite, enquanto ele começava a despencar pelos céus.",
+			full = "Os magífices de Ban'aethal eram os mais habilidosos artesãos das Ilhas Celestes. Quando a magia que sustentava o povoado falhou, seus habitantes fugiram durante a noite, enquanto ele começava a despencar pelos céus. Agora, Abantesma do Vento, elementais fantasmagóricos do ar, vagam entre as ruínas.",
+			source = "",
+		},
+		["sanctum of storms"] = {
+			name = "Sacrário das Tempestades",
+			short = "Sacerdotes dos céus e guardas de honra do culto de Al'Aketh ocupam o Sacrário das Tempestades.",
+			full = "Sacerdotes dos céus e guardas de honra do culto de Al'Aketh ocupam o Sacrário das Tempestades.",
+			source = "",
+		},
+		["shadowgale forest"] = {
+			name = "Floresta Umbréola",
+			short = "Os Druidas Noctigarra, um círculo reservado e misterioso, habitam a Floresta Umbréola e se mantêm afastados de todas as outras facções da ilha.",
+			full = "Os Druidas Noctigarra, um círculo reservado e misterioso, habitam a Floresta Umbréola e se mantêm afastados de todas as outras facções da ilha. Desde o desaparecimento dos espíritos do vento, espíritos fantasmagóricos chamados Abantesma do Vento têm surgido entre as árvores. Em algumas noites, ouve-se um canto melancólico nas proximidades.",
+			source = "",
+		},
+		["shendar highlands"] = {
+			name = "Planalto de Shen'dar",
+			short = "Os Moldavento, xamãs que se comunicam com os espíritos elementais, protegem as pedras erguidas no Planalto de Shen'dar, um local sagrado de magia elemental.",
+			full = "Os Moldavento, xamãs que se comunicam com os espíritos elementais, protegem as pedras erguidas no Planalto de Shen'dar, um local sagrado de magia elemental. Bandidos também perambulam pelos planaltos.",
+			source = "",
+		},
+		["shendar village"] = {
+			name = "Aldeia de Shen'dar",
+			short = "A Estalagem Brisa Serena fica na Aldeia de Shen'dar. Um ancião dos Moldaventos e uma anciã da Alta Ordem também vivem aqui.",
+			full = "A Estalagem Brisa Serena fica na Aldeia de Shen'dar. Um ancião dos Moldaventos e uma anciã da Alta Ordem também vivem aqui. A Oficial Aonda patrulha o local acompanhado de alguns Pacificadores, enquanto um missionário do culto de Al'Aketh circula entre os aldeões.",
+			source = "",
+		},
+		["shriekling den"] = {
+			name = "Covil dos Guinchotes",
+			short = "Os guinchotes fazem seus ninhos nesta caverna, a pouca distância de Valanaar, onde vivem com seus filhotes e sua matriarca.",
+			full = "Os guinchotes fazem seus ninhos nesta caverna, a pouca distância de Valanaar, onde vivem com seus filhotes e sua matriarca.",
+			source = "",
+		},
+		["shrine of akir"] = {
+			name = "Santuário de Akir",
+			short = "O Santuário de Akir está sob o domínio do culto de Al'Aketh. Guardiões, mestres de espadas, guardas de honra, evoca-espíritos e sacerdotes dos céus vigiam o local.",
+			full = "O Santuário de Akir está sob o domínio do culto de Al'Aketh. Guardiões, mestres de espadas, guardas de honra, evoca-espíritos e sacerdotes dos céus vigiam o local. Entre eles estão Zaal Stormshield e Tel'daeor, a Voz da Tempestade. O Irmão Zendraas também serve no santuário.",
+			source = "",
+		},
+		["skywall"] = {
+			name = "Muralha Celeste",
+			short = "Muralha Celeste é o Plano Elemental do Ar, um reino governado por antigos espíritos do vento, onde a Ilha de Zefras permanece suspensa.",
+			full = "Muralha Celeste é o Plano Elemental do Ar, um reino governado por antigos espíritos do vento, onde a Ilha de Zefras permanece suspensa. Duas outras ilhas celonatas, Anvilas e Siroccas, também flutuam nesse plano, mas o contato com elas foi perdido quando os espíritos do vento desapareceram.\n\nO culto de Al'Aketh acredita que o verdadeiro soberano da Muralha Celeste é Al'Akir, o Senhor dos Ventos, e o venera como tal. As embarcações Rasgacéus dos Celonatos só podem ser conduzidas através desse plano em direção a Azeroth por meio da compreensão do fluxo de sua energia elemental.",
+			source = "",
+		},
+		["thendal cave"] = {
+			name = "Caverna Thendal",
+			short = "Os Catadores Ursera fazem seu covil na Caverna Thendal, a oeste da Aldeia de Thendal, sob o comando de uma matriarca que os patrulheiros do Bosque de Thendal chamam de Urs'anah.",
+			full = "Os Catadores Ursera fazem seu covil na Caverna Thendal, a oeste da Aldeia de Thendal, sob o comando de uma matriarca que os patrulheiros do Bosque de Thendal chamam de Urs'anah.",
+			source = "",
+		},
+		["thendal grove"] = {
+			name = "Bosque Thendal",
+			short = "Patrulheiros vigiam o Bosque Thendal, de onde se avista um dos antigos pilares da ilha. Sua magia se tornou instável e irregular.",
+			full = "Patrulheiros vigiam o Bosque Thendal, de onde se avista um dos antigos pilares da ilha. Sua magia se tornou instável e irregular.",
+			source = "",
+		},
+		["thendal standing stones"] = {
+			name = "Pedras Erguidas de Thendal",
+			short = "Um meridiano rompeu a superfície nas Pedras Erguidas de Thendal, assim como várias outras que surgiram recentemente por toda Zefras, trazendo a energia arcana para perto da superfície.",
+			full = "Um meridiano rompeu a superfície nas Pedras Erguidas de Thendal, assim como várias outras que surgiram recentemente por toda Zefras, trazendo a energia arcana para perto da superfície. Pequenas Emanações do Vento flutuam pelo local, reagindo às emoções e intenções de quem se aproxima, e os Al'Aketh vêm provocando sua agitação. Elementais Ventos Turbulentos e convertidos ao culto vagam entre as pedras.",
+			source = "",
+		},
+		["thendal village"] = {
+			name = "Aldeia Thendal",
+			short = "Os Patrulheiros do Bosque de Thendal vigiam as florestas ao redor da Aldeia de Thendal, seu lar, e Rorian, o Caça-alva, lidera a comunidade.",
+			full = "Os Patrulheiros do Bosque de Thendal vigiam as florestas ao redor da Aldeia de Thendal, seu lar, e Rorian, o Caça-alva, lidera a comunidade. Os Moldavento e a Alta Ordem, que em outras partes da ilha desconfiam uns dos outros, convivem aqui em relativa harmonia. Os aldeões já conhecem o culto de Al'Aketh há algum tempo e têm preferido apenas observá-lo à distância.",
+			source = "",
+		},
+		["valanaar"] = {
+			name = "Valanaar",
+			short = "Talaanis Cantonegro, Sumo Ancião da Ilha de Zefras, vive em Valanaar.",
+			full = "Talaanis Cantonegro, Sumo Ancião da Ilha de Zefras, vive em Valanaar. Tanto a Alta ordem quanto os Moldaventos mantêm um alojamento no vilarejo, e os Pacificadores, a milícia da ilha, patrulham suas ruas sob o comando de sua capitã, Valennia Tempespunho. O vilarejo também conta com sua própria Estalagem, a Brisa Serena",
+			source = "",
+		},
+		["valanaar skydocks"] = {
+			name = "Aerodocas de Valanaar",
+			short = "Rasgacéus, as aeronaves que os Celonatos usam para viajar entre seus povoados, atracam aqui. Elas costumavam fazer a rota entre as ilhas, até que as travessias se tornaram perigosas.",
+			full = "Rasgacéus, as aeronaves que os Celonatos usam para viajar entre seus povoados, atracam aqui. Elas costumavam fazer a rota entre as ilhas, até que as travessias se tornaram perigosas.",
+			source = "",
+		},
+		["west pylon watchtower"] = {
+			name = "Torre de Guarda do Pilar Oeste",
+			short = "Guerreiros Al'Aketh dominam a Torre de Guarda do Pilar Oeste, e um sacerdote do céu do culto fica em seu topo.",
+			full = "Guerreiros Al'Aketh dominam a Torre de Guarda do Pilar Oeste, e um sacerdote do céu do culto fica em seu topo.",
+			source = "",
+		},
+		["windfield orchard"] = {
+			name = "Pomar dos Campo de Vento",
+			short = "A família Campo de Vento mantém um pomar neste local, onde cultiva maçãs-dos-raios.",
+			full = "A família Campo de Vento mantém um pomar neste local, onde cultiva maçãs-dos-raios. Uma enorme Constructo dos tempos dos espíritos do vento perambula pelos campos há décadas, e um zumbido tênue vem debaixo de suas placas de armadura. A família praticamente não lhe dá atenção.",
+			source = "",
+		},
+		["windsong lake"] = {
+			name = "Lago Cantéolo",
+			short = "Alguns dos Constructos concedidos pelos espíritos do vento aos Celonatos caíram no Lago Cantéolo quando os pilares falharam. Um Manguadonte conhecido como O Perdido habita suas águas.",
+			full = "Alguns dos Constructos concedidos pelos espíritos do vento aos Celonatos caíram no Lago Cantéolo quando os pilares falharam. Um Manguadonte conhecido como O Perdido habita suas águas.",
+			source = "",
+		},
+		["windsong standing stones"] = {
+			name = "Pedras Erguidas de Cantéolo",
+			short = "Pequenos elementais do ar chamados de Emanações do Vento vivem entre as Pedras Erguidas de Cantéolo.",
+			full = "Pequenos elementais do ar chamados de Emanações do Vento vivem entre as Pedras Erguidas de Cantéolo.",
+			source = "",
+		},
+	},
+	-- Sendas do Rio: 4 subzones
+	[2548] = {
+		["ashwoods fall"] = {
+			name = "Ashwood's Fall",
+			short = "Carroças destruídas jazem ao redor de uma torre de vigia em ruínas, e escombros e barricadas de madeira ocupam suas muralhas desmoronadas.",
+			full = "Carroças destruídas jazem ao redor de uma torre de vigia em ruínas, e escombros e barricadas de madeira ocupam suas muralhas desmoronadas. Rosalinda Freixo, uma batedora da Irmandade, cavalgou até Posto do Vento para alertar as famílias de lá sobre um ataque iminente da Horda e conduzi-las em um comboio rumo a Ermoforte. A Horda alcançou o comboio junto a uma torre de vigia, e ninguém sobreviveu. As carroças e o nome do local indicam que esta deve ser aquela torre.",
+			source = "",
+		},
+		["bolderok"] = {
+			name = "Bolder'ok",
+			short = "Os ogros ocupam Bolder'ok, um assentamento a noroeste de Posto do Vento. Antigamente, lutavam ao lado do Martelo do Crepúsculo, mas romperam com o clã e se aliaram à Horda.",
+			full = "Os ogros ocupam Bolder'ok, um assentamento a noroeste de Posto do Vento. Antigamente, lutavam ao lado do Martelo do Crepúsculo, mas romperam com o clã e se aliaram à Horda.",
+			source = "",
+		},
+		["farholde keep"] = {
+			name = "Bastilha de Ermoforte",
+			short = "Ermoforte ergue-se em uma ilha costeira que os cavaleiros escolheram por suas defesas naturais.",
+			full = "Ermoforte ergue-se em uma ilha costeira que os cavaleiros escolheram por suas defesas naturais. Eles a fortificaram com a ajuda dos sobreviventes que haviam resgatado durante a Primeira Guerra, pois a Horda havia bloqueado o caminho de volta para casa.\n\nAnos após a Segunda Guerra, um exército da Horda sitiou a fortaleza. Saqueadores chegaram pelo mar e sabotaram os navios em condições de navegar que estavam ancorados ali, impedindo que alguém escapasse ou buscasse ajuda. As famílias se amontoaram no interior da fortaleza, as provisões começaram a escassear e o moral despencou.\n\nDurante a noite, uma agente da Irmandade chamada Fern Crimsonleaf infiltrou-se no acampamento inimigo e matou os líderes da Horda. Ao amanhecer, Sir Howard Armstrong liderou uma investida para fora dos portões. Os soldados da Horda aguardaram por ordens que nunca chegaram e, por fim, debandaram. Howard e vários de seus companheiros morreram durante a investida. Seus memoriais estão no interior da fortaleza, que ainda permanece sob o comando do cavaleiro Demar Brant.",
+			source = "",
+		},
+		["meadowsbrook"] = {
+			name = "Arroio dos Prados",
+			short = "Os cavaleiros que haviam resgatado os cativos de Clareira Ensolarada descobriram que a Horda havia bloqueado o caminho de volta para casa e acabaram se estabelecendo aqui com os sobreviventes.",
+			full = "Os cavaleiros que haviam resgatado os cativos de Clareira Ensolarada descobriram que a Horda havia bloqueado o caminho de volta para casa e acabaram se estabelecendo aqui com os sobreviventes. Algum tempo depois, um destacamento da Irmandade, em retirada diante da Horda, chegou à aldeia. Com a ajuda dos moradores, a Irmandade conseguiu estabelecer uma posição nas Sendas do Rio.",
+			source = "",
 		},
 	},
 }
