@@ -387,4 +387,8 @@ world.unitSex = 2
 PACK.module.FollowupLookupByNPCSex = nil
 _G.DEFAULT_CHAT_FRAME.AddMessage = addMessage
 
+-- On a non-English client nothing NPCs say can be matched.
+local deVO = Boot("deDE")
+Expect("on deDE, Chatter registers no monster chat events", deVO.Chatter.frame.events.CHAT_MSG_MONSTER_YELL, nil)
+
 if Failures() > 0 then os.exit(1) end
