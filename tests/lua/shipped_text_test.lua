@@ -83,6 +83,13 @@ end)
 Expect("an installed text pack's words win over the shipped ones", Spoken:TextIn("esES", "quests", "lines", "q:5:accept"),
     "De otro equipo.")
 Expect("...which stay for the rest", Spoken:TextIn("esES", "quests", "lines", "q:5:complete") ~= nil, true)
+Expect("...and say they are Spoken's own", (select(2, Spoken:TextIn("esES", "quests", "lines", "q:5:complete"))), true)
+Expect("...as a pack's do not", (select(2, Spoken:TextIn("esES", "quests", "lines", "q:5:accept"))), false)
+Spoken = Boot("16001", "esES", nil, function(Spoken)
+    Spoken:RegisterText("esES", "quests", { lines = { ["q:5:accept"] = "", ["q:5:complete"] = { "", src = "abc" } } })
+end)
+Expect("a line the pack leaves empty is the shipped one", Spoken:TextIn("esES", "quests", "lines", "q:5:accept") ~= nil, true)
+Expect("...with the hash of its English too", Spoken:TextIn("esES", "quests", "lines", "q:5:complete") ~= nil, true)
 
 stub.SetLocale("enUS")
 if Failures() > 0 then print(Failures() .. " failure(s)"); os.exit(1) end

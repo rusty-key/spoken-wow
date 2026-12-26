@@ -1114,6 +1114,31 @@ do
     Click("Velas")
     Expect("...but the words its own window showed win on Auto", PartOf(L.QUEST_PART_ACCEPT).text,
         "Palabras de la ventana.")
+    texts:Reset()
+    texts.chosen = true
+    Spoken:RegisterText("esMX", "quests", { lines = { ["q:60:accept"] = "Texto de Spoken." },
+        titles = { [CANDLES] = "Velas de Spoken" } }, true)
+    Tab:Keep("accept", "Palabras de la ventana.", "Velas de la ventana")
+    Expect("a title the client showed comes before the one Spoken ships", Tab:Title(CANDLES), "Velas de la ventana")
+    Expect("the client's own language, chosen, keeps the window's words over Spoken's",
+        VO.DataModules:TextPackText({ fileName = "60-accept", text = "Palabras de la ventana." }), nil)
+    Expect("...but not over a line it has only in English",
+        VO.DataModules:TextPackText({ fileName = "60-accept", textLocale = "enUS" }), "Texto de Spoken.")
+    Spoken:RegisterText("esMX", "quests", { lines = { ["q:60:accept"] = "De un paquete." } })
+    Expect("...and an installed pack's words still come first",
+        VO.DataModules:TextPackText({ fileName = "60-accept", text = "Palabras de la ventana." }), "De un paquete.")
+    local UNWRITTEN = 92434
+    Expect("a quest with no English and no translation has nothing to read", Tab:HasWords(UNWRITTEN), false)
+    Spoken:RegisterText("esMX", "quests", { lines = { ["q:92434:accept"] = "Sangre en las calles." } }, true)
+    Expect("...and is no longer missing once Spoken ships its words", Tab:HasWords(UNWRITTEN), true)
+    local fontFor, titleFont, titleFile = Spoken.FontForLanguage, _G.QuestTitleFont, nil
+    _G.QuestTitleFont = { GetFont = function() return "Fonts/MORPHEUS.TTF", 18 end }
+    Spoken.FontForLanguage = function(_, _, code) return "Fonts/" .. code .. ".ttf" end
+    local heading = page.body.parts[1].heading
+    heading.SetFont = function(_, file) titleFile = file end
+    page.body:SetParts(page.body.lastParts)
+    Expect("a quest's page is written in a font that draws the Text Language", titleFile, "Fonts/esMX.ttf")
+    Spoken.FontForLanguage, _G.QuestTitleFont, heading.SetFont = fontFor, titleFont, nil
     VO.Addon.db.global.CompendiumText.esMX[CANDLES] = nil
     stub.world.questID = shownPage
     texts:Reset()

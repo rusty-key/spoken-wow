@@ -7,6 +7,12 @@ test("a line's tokens are written in the forms the addon fills", () => {
   assert.equal(writtenLine("Hola, $$N. $Gamigo:amiga;\r\n\r\nVete.|n"), "Hola, $N. $gamigo:amiga;\n\nVete.");
 });
 
+test("a token may touch the next word where the language writes it so", () => {
+  for (const text of ["$N님, 안녕", "聪明的$C肯定", "$Ns Aufgabe", "les $cs."]) assert.equal(writtenLine(text), text);
+  assert.equal(writtenLine("Des $Rs Tod"), null);
+  assert.equal(writtenLine("Hola $Nama"), null);
+});
+
 test("a line with a token the addon cannot fill has no words, so the English stands in", () => {
   assert.equal(writtenLine("La nota pide $2oa bombas."), null);
   assert.equal(writtenLine("Reunimos $2063w piezas."), null);

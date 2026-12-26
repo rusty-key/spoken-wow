@@ -1064,8 +1064,8 @@ end
 
 --- Public. For a text pack (docs/contributors/TEXT-PACKS.md): the words of `section` ("quests",
 --- "readables", "bosses" or "places") in the language `code`. Kept only where `code` is the Text
---- Language; returns whether they were. `shipped` is for Spoken's own modules: their words go under
---- every pack's.
+--- Language; returns whether they were. `shipped` is for Spoken's own modules: their words are
+--- read where no pack has any.
 ---@param code string
 ---@param section string
 ---@param data table
@@ -1115,8 +1115,9 @@ function Spoken:ContentOrigin(section, kind, id)
     return Content:Origin(section, kind, id)
 end
 
---- A text pack's words in `code`, under `section`, `kind` and each key in turn, or nil:
---- Spoken:TextIn("plPL", "readables", "pages", 1234).
+--- A text pack's words in `code`, else those Spoken ships, under `section`, `kind` and each key in
+--- turn, or nil: Spoken:TextIn("plPL", "readables", "pages", 1234). The second value says whether
+--- they are Spoken's own, which a module puts after what the client showed.
 function Spoken:TextIn(code, section, kind, ...)
     return Texts:Get(code, section, kind, ...)
 end

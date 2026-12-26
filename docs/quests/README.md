@@ -332,7 +332,8 @@ Compendium titles a quest with it before what the client showed (`UI/QuestsTab.l
 every client and in a chosen Text Language too. A client knows only the titles of quests it has shown,
 in its own language, and Classic's has no `C_QuestLog.GetTitleForQuestID` to ask for the rest, so
 without it a quest whose window was never opened kept its English title. A text pack's titles come
-before a voice pack's, on Auto too.
+before a voice pack's, on Auto too; those Spoken ships (`Text/<lang>.lua`) after both and after what
+the client showed.
 
 Given the addon's `Data/Compendium.lua` and `Data/QuestText.lua` (`--compendium`, `--quest-text`,
 both defaulting to the committed files; a Retail build reads neither), `build` writes

@@ -101,7 +101,8 @@ Quest and gossip captions are the game window's words on Auto, or a voice pack's
 the client's language. A quest played from the Compendium that this client never showed has no
 window's words, so on Auto too it takes a pack's, as its page does. With a Text Language chosen they are the words of a voice pack in that
 language, the one playing or another installed, else a text pack's (by line id, `$N`, `$C`, `$R` and `$G` filled in for the player),
-else the window's. Matching a line always reads the window's words. A quests pack built before the
+else the window's where the client is in that language, else Spoken's own (`Text/<lang>.lua`), else
+the window's. Matching a line always reads the window's words. A quests pack built before the
 Text Language loads its words only on a client in its own language. A boss's story is in the Text
 Language where a voice pack, a text pack or Spoken Bosses' own stories have it, else in English from the same.
 

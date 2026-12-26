@@ -348,8 +348,9 @@ and to listen to wherever you are. Which readables exist and where they are come
 `Data/Places.lua` (`pipelines/readables/tools/places.mjs`); what this character has found, from
 `SpokenReadablesCharacter` (`Core.lua`); the words, from `Data/Books.lua`. In a Text Language other
 than English (Spoken's setting; the client's on Auto), a page is in that language where a voice pack
-in it has the page's words, else a text pack (`docs/contributors/TEXT-PACKS.md`), else
-Spoken's own `Text/<lang>.lua`, or where the client showed the page this session (`SpokenReadables:TextLanguagePageText`), and in English otherwise. That is
+in it has the page's words, else a text pack (`docs/contributors/TEXT-PACKS.md`), else where the
+client showed the page this session, else in Spoken's own `Text/<lang>.lua`
+(`SpokenReadables:TextLanguagePageText`), and in English otherwise. That is
 decided page by page, so one readable can be in two languages. Its title follows the same way
 (`SpokenReadables:TitleIn`). A caption is in the same words whatever the voice, English on an
 English client, and in the recording's language only where the client's has none

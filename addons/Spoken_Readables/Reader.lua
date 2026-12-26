@@ -404,18 +404,22 @@ local function KeptText(self, pageId, language)
 	return type(kept) == "string" and kept ~= "" and kept or nil
 end
 
---- A page's words in `language` from a text pack (Spoken's Texts.lua), its tokens filled in for the
---- player, or nil.
+--- A page's words in `language` from a text pack or Spoken's own (Spoken's Texts.lua), its tokens
+--- filled in for the player, or nil. The second value says whether they are Spoken's own.
 function SpokenReadables:TextPackPage(pageId, language)
-	local text = Spoken and Spoken.TextIn and Spoken:TextIn(language, "readables", "pages", pageId)
-	return text and self:FillPlayerTokens(text) or nil
+	if not (Spoken and Spoken.TextIn) then return nil end
+	local text, shipped = Spoken:TextIn(language, "readables", "pages", pageId)
+	return text and self:FillPlayerTokens(text) or nil, shipped
 end
 
 --- A page's words in `language`: the words of a pack recorded in it, which are what its voice says,
---- else a text pack's, else the page as the client showed it this session. Nil where none has them.
+--- else a text pack's, else the page as the client showed it this session, else Spoken's own, which
+--- may word it differently than the page the player has open. Nil where none has them.
 function SpokenReadables:PageTextIn(pageId, language)
-	return self:PackPageText(pageId, language) or self:TextPackPage(pageId, language)
-		or KeptText(self, pageId, language)
+	local packed = self:PackPageText(pageId, language)
+	if packed then return packed end
+	local text, shipped = self:TextPackPage(pageId, language)
+	return shipped and KeptText(self, pageId, language) or text or KeptText(self, pageId, language)
 end
 
 --- A page's words in the Text Language, or nil. Page by page, so a readable can be in two

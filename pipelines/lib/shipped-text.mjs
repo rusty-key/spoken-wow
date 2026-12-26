@@ -3,12 +3,13 @@
 // pipelines/readables/tools/export-languages.mjs reads them and writes the files.
 
 import { quote } from "./lua-text.mjs";
-import { writtenPlayerTokens } from "./player-words.mjs";
+import { GLUED, writtenPlayerTokens } from "./player-words.mjs";
 
 const MOMENTS = ["accept", "progress", "complete"];
 
-/** The tokens the addon fills (Utils:FillPlayerTokens). One glued to a letter is a broken token. */
-const FILLED = /\$g[^:;]*:[^;]*;|\$[bB]|\$[nNcCrR](?!\p{L})/gu;
+/** The tokens the addon fills (Utils:FillPlayerTokens). One glued to a letter is a
+ * broken token, save German's and French's s ("$Ns", "$cs"). */
+const FILLED = new RegExp(String.raw`\$g[^:;]*:[^;]*;|\$[bB]|\$[nNcCrR](?!${GLUED})|\$[nNcC]s(?!\p{L})`, "gu");
 
 /**
  * A line as the addon reads it, or null where it has no words or a token the addon cannot fill

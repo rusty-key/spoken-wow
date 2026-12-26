@@ -170,14 +170,15 @@ local function Title(id, ask)
     -- Packs before the client: a client knows only the quests it has shown, in its own language,
     -- and Classic's cannot be asked for the rest.
     local language = VO.Language:GetTextLanguage()
-    local packed = (Spoken and Spoken.TextIn and Spoken:TextIn(language, "quests", "titles", id))
-        or (language ~= VO.Language.BASE and VO.DataModules:PackTitle(id, language))
+    local text, shipped
+    if Spoken and Spoken.TextIn then text, shipped = Spoken:TextIn(language, "quests", "titles", id) end
+    local packed = not shipped and text or (language ~= VO.Language.BASE and VO.DataModules:PackTitle(id, language))
     if packed then
         titles[id] = packed
         return packed
     end
     local kept = KeptShown()
-    local title = kept and kept[id] and kept[id].title
+    local title = kept and kept[id] and kept[id].title or text
     if not title and Locale() ~= "enUS" and ReadsClient() and C_QuestLog and C_QuestLog.GetTitleForQuestID then
         title = C_QuestLog.GetTitleForQuestID(id)
         if (type(title) ~= "string" or title == "") and ask and not asked[id] and C_QuestLog.RequestLoadQuestByID then
@@ -1024,6 +1025,15 @@ local function PartText(soundData)
     return VO.DataModules:TextPackText(soundData) or soundData.text
 end
 
+--- For the page (SpokenCompendium.NewPage, SpokenTextView): the font file to write the Text
+--- Language in where it uses `fontObject`. The client's own may lack the letters of another script.
+function ns:FontFor(fontObject)
+    if Spoken and Spoken.FontForLanguage then
+        return Spoken:FontForLanguage(fontObject, (VO.Language:GetTextLanguage()), VO.Language)
+    end
+    return fontObject and fontObject.GetFont and fontObject:GetFont() or nil
+end
+
 --- Keep what the open quest window shows, in this client's language.
 function QuestsTab:Keep(moment, text, title)
     local id = GetQuestID and VO.NotSecret(GetQuestID())
@@ -1065,10 +1075,16 @@ local function Shows(id, moment, now)
     return moment ~= "complete" or (now and CompletedNow or Completed)(id) or Unlocked()
 end
 
--- Reads stored text only, so a row can ask it on every render.
+-- A row asks it on every render: the packs are searched only for a quest with no words stored.
 function QuestsTab:HasWords(id)
     for _, moment in ipairs(MOMENTS) do
         if Shows(id, moment) and Stored(id, moment) ~= nil then return true end
+    end
+    for _, moment in ipairs(MOMENTS) do
+        if Shows(id, moment) and VO.DataModules:TextPackText({ fileName = id .. "-" .. moment,
+            textLocale = VO.Language.BASE }) then
+            return true
+        end
     end
     return false
 end
