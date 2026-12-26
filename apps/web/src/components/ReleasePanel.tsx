@@ -6,10 +6,12 @@ import { usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import ReleaseLog from "@/components/ReleaseLog";
 import ReleaseReview from "@/components/ReleaseReview";
+import RunProgressBar from "@/components/releases/RunProgressBar";
 import { Toaster, useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
 import { useLocalDates } from "@/components/useLocalDates";
 import { langName, type Lang, withLang } from "@/lib/lang";
+import { progressOf } from "@/lib/releases/log";
 import { cn } from "@/lib/utils";
 import {
   isSettled,
@@ -431,7 +433,7 @@ function SectionCard({
           )}
         </dd>
       </dl>
-      {current && <Progress run={current} />}
+      {current && <RunProgressBar progress={progressOf(current.step, current.log)} />}
       <div className="mt-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t pt-3">
         <div className="mr-auto flex min-w-0 flex-wrap items-center gap-x-3">
           {logRun && <ReleaseLog run={logRun} />}
@@ -477,46 +479,5 @@ function SectionCard({
         onRelease={onRelease}
       />
     </article>
-  );
-}
-
-/**
- * How far a run is, from what release.mjs announces: its "step 2 of 5", and within the upload
- * the "100/415 blobs" it counts. A run that announces neither shows no bar rather than a guess.
- */
-function Progress({ run }: { run: RunView }) {
-  const t = useUiText();
-  const step = /step (\d+) of (\d+)/.exec(run.step ?? "");
-  if (!step) return null;
-  const [at, of] = [Number(step[1]), Number(step[2])];
-  const blobs = [...(run.log ?? "").matchAll(/^\s*(\d+)\/(\d+) blobs$/gm)].at(-1);
-  const within = blobs ? Number(blobs[1]) / Number(blobs[2]) : 0;
-  const share = Math.min(1, (at - 1 + within) / of);
-  return (
-    <div>
-      <div
-        role="progressbar"
-        aria-label={t.release.progress}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(share * 100)}
-        className="bg-muted h-1.5 overflow-hidden rounded-full"
-      >
-        <div
-          className="bg-primary h-full rounded-full transition-[width] duration-700 ease-out"
-          style={{ width: `${Math.max(4, share * 100)}%` }}
-        />
-      </div>
-      <p className="text-muted-foreground mt-1.5 flex justify-between text-xs tabular-nums">
-        <span>
-          Step {at} of {of}
-        </span>
-        {blobs && (
-          <span>
-            {blobs[1]} of {blobs[2]} files uploaded
-          </span>
-        )}
-      </p>
-    </div>
   );
 }

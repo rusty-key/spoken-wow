@@ -1,5 +1,7 @@
 import type { Lang } from "@/lib/lang";
 
+import type { RunProgress } from "./log";
+
 /** Browser-safe: the panel imports it, and store.ts is server-only. */
 export const RELEASE_SECTIONS = ["quests", "places", "readables", "bosses"] as const;
 
@@ -168,6 +170,23 @@ export type WaitingVersion = {
   /** The team's own icon the version ships, base64 TGA; null for the default. */
   icon: string | null;
   pending: PendingView;
+};
+
+/** The release queue across every team, for the site owners' review page. */
+export type ReleaseQueue = {
+  /** The run that holds the lock; null when none does. */
+  active: {
+    id: string;
+    kind: ReleaseKind;
+    team: string;
+    section: ReleaseSection;
+    lang: Lang;
+    /** ISO: when its job started. */
+    startedAt: string;
+    progress: RunProgress | null;
+  } | null;
+  /** By approved version: how many runs end before its listing starts, 0 once it is being listed. */
+  ahead: Record<string, number>;
 };
 
 /** A team's pack that is on the channel: its newest approved version in a section and language. */
