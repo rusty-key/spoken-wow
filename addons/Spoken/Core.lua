@@ -1056,6 +1056,9 @@ loader:SetScript("OnEvent", function(_, ev, name)
         Texts:Load()
         Interface:Load()
         Content:Load()
+    elseif ev == "ADDON_LOADED" then
+        -- A voice pack loaded on demand brings its content with it.
+        Content:TakePacks()
     elseif ev == "PLAYER_ENTERING_WORLD" then
         Addon:StopWhereNotRead()
     elseif ev == "PLAYER_LOGIN" then

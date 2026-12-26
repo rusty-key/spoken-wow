@@ -1101,9 +1101,16 @@ function Spoken:DropBuiltinContent(...)
 end
 
 --- Lay every content pack's `section` over a module's own tables (`tables` keyed by kind), once its
---- data files have run.
-function Spoken:ApplyContent(section, tables)
-    Content:Apply(section, tables)
+--- data files have run. Voice packs' content arrives later too; `onAdded()` is then called for the
+--- module to rebuild what it built from its tables.
+function Spoken:ApplyContent(section, tables, onAdded)
+    Content:Apply(section, tables, onAdded)
+end
+
+--- The voice pack that added `id`, or something under it, to `section`'s `kind`, or nil where the
+--- id is the module's own or a content pack's.
+function Spoken:ContentOrigin(section, kind, id)
+    return Content:Origin(section, kind, id)
 end
 
 --- A text pack's words in `code`, under `section`, `kind` and each key in turn, or nil:
@@ -1672,7 +1679,7 @@ end
 local FEATURES = {
     stories = true, captions = true, callbacks = true, log = true, narrators = true,
     ["text-packs"] = true, ["interface-packs"] = true, ["content-packs"] = true,
-    ["content-quests"] = true,
+    ["content-quests"] = true, ["pack-content"] = true,
 }
 
 --- Public. Whether this Spoken has `feature`: a name from docs/spoken/API.md, or "story:<kind>"

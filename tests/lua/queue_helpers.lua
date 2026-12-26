@@ -258,6 +258,22 @@ function M.RowsIn(frame, rows)
     return rows
 end
 
+--- The frame templates the Compendium's window is made of, which the client stub leaves bare.
+function M.StubCompendiumFrames()
+    local createFrame = _G.CreateFrame
+    _G.CreateFrame = function(kind, name, parent, template)
+        local frame = createFrame(kind, name, parent, template)
+        if template == "PortraitFrameTemplate" then
+            function frame:SetTitle(text) self.title = text end
+            function frame:SetPortraitToAsset(path) self.portrait = path end
+            frame.CloseButton = createFrame("Button", nil, frame)
+        elseif template == "MaximizeMinimizeButtonFrameTemplate" then
+            frame.MinimizeButton, frame.MaximizeButton = createFrame("Button", nil, frame), createFrame("Button", nil, frame)
+        end
+        return frame
+    end
+end
+
 --- Runs `run` with the addons' chat lines dropped.
 function M.Quiet(run)
     local before = _G.print
