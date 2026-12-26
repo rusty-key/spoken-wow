@@ -358,7 +358,9 @@ is the Text Language (see Packs below), and the tab then lists it like any other
 readables-places` reads the books from `book_page` (`DATABASE_URL`), in any language, the repack's
 world DB (`PLACES_MYSQL_*`) and its map files (`PLACES_MAPS`, the repack's `data/maps` folder; it
 stops without them). A minted book is placed from the item or object a player read it from, and one
-nothing places is listed under the origin not known. `Data/Places.lua` holds the books with an English
+nothing places is listed under the origin not known. Without the repack, `make readables-places
+ARGS=--no-db` needs only `DATABASE_URL`: every book keeps the place `placements.json` has, and a new
+minted book is under the origin not known until the next run with the repack. `Data/Places.lua` holds the books with an English
 page; `pipelines/readables/placements.json` holds every book's place, for the packs. A quest places a readable only when the quests corpus or the
 client's QuestV2 has it: the repack also carries Cataclysm's quest rows.
 

@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  bookOwners, cannotBeHad, dungeonsOf, foreverQuests, isTemplateCopy, placeBook, placeLua,
-  typeOf, unplacedPlace,
+  bookOwners, cannotBeHad, dungeonsOf, foreverQuests, isTemplateCopy, keptPlaces, placeBook, placeLua, typeOf, unplacedPlace,
 } from "./places.mjs";
 
 test("a difficulty or test copy of a creature is not a source", () => {
@@ -141,4 +140,15 @@ test("a place had in too many zones is wide, and an event's names it", () => {
 
 test("a readable read from nowhere known is typed and has no kind", () => {
   assert.equal(placeLua(unplacedPlace({ title: "Mountaineer Gretchen's Report", texts: ["Words."] })), '{ type = "scroll" }');
+});
+
+test("without the world DB a book keeps its place, a new minted one has no origin, and an extracted one with none stays out", () => {
+  const book = (title) => ({ title, rows: [{ text: "Words." }] });
+  const books = new Map([[15, book("A Letter")], [16, book("A Page")], ["nold", book("Old Note")], ["nnew", book("Ranger's Report")],
+    [17, book("Deprecated Letter")]]);
+  const placed = { kind: "carried", type: "letter", zones: [1429] };
+  const known = new Map([[15, placed], ["nold", { kind: "world", type: "note", zones: [1436] }], [17, placed], ["ngone", placed]]);
+  const { places, added, left } = keptPlaces(books, known);
+  assert.deepEqual([...places], [[15, placed], ["nold", known.get("nold")], ["nnew", { type: "scroll" }]]);
+  assert.deepEqual([added, left], [["nnew"], [16]]);
 });

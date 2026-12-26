@@ -128,6 +128,25 @@ export function unplacedPlace({ title, texts }) {
   return { type: typeOf({ title, texts }) };
 }
 
+// Every book's place without the world DB: the one `known` has, else, for a minted book, under the
+// origin not known. An extracted book with none stays out: the run with the DB found no way to have it.
+export function keptPlaces(books, known) {
+  const [places, added, left] = [new Map(), [], []];
+  for (const [id, book] of books) {
+    const texts = book.rows.map((row) => row.text);
+    if (cannotBeHad(book.title, texts, id)) continue;
+    if (known.has(id)) {
+      places.set(id, known.get(id));
+    } else if (typeof id === "string") {
+      places.set(id, unplacedPlace({ title: book.title, texts }));
+      added.push(id);
+    } else {
+      left.push(id);
+    }
+  }
+  return { places, added, left };
+}
+
 export function placeLua(place) {
   const parts = [];
   if (place.kind) parts.push(`kind = "${place.kind}"`);
