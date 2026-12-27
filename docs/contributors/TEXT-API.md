@@ -352,7 +352,7 @@ asked. Who sent a contribution is never included.
 | Field | Meaning |
 |---|---|
 | `kind` | `new`: the site has no such line. `correction`: it has other text, listed in `wordings`. `known`: it already says this, so there is nothing to do |
-| `wordings`, `closest` | what the site says now, and the index of the one nearest the player's text |
+| `wordings`, `closest` | what the site says now (`text`), the game's own text the player's was compared with (`printed`), and the index of the wording nearest the player's text. Where `text` and `printed` differ, someone edited the line |
 | `englishText` | the English line it translates, where there is one |
 | `book` | for `readables`, the page it was matched to, and the candidates when that is ambiguous |
 | `waiting` | why accepting would be refused until an admin acts, such as an NPC with no known voice |
@@ -426,7 +426,7 @@ curl -X POST -H "Authorization: Bearer $SPOKEN_TOKEN" -H "Content-Type: applicat
 
 Send a `status`, or `as` to accept the game's text: `new`, `fix` (with optional `lineId`, `variant`
 and `drops`) or `wording`, as for a contribution. Accepting needs **text** and marks the report
-`fixed`. If it is refused, the text may stay stored as a new contribution, and the error names it.
+`fixed`. Text already accepted is refused, so a repeated request never undoes a later edit. If it is refused, the text may stay stored as a new contribution, and the error names it.
 Nothing here makes audio.
 
 ## Undoing a run

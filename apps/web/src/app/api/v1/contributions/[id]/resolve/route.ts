@@ -1,5 +1,7 @@
 /** Accepting, rejecting or reopening one contribution, with everything the site's review page may send along. */
-import { bookMatchOf } from "@/lib/contributions/book-match";
+import { normaliseText } from "@readables-tools/lib/text.mjs";
+
+import { bookMatchOf, loadBookCorpus, matchBook } from "@/lib/contributions/book-match";
 import { isStatus } from "@/lib/contributions/contributions";
 import { isReaderGender } from "@/lib/contributions/gender";
 import { lineStates } from "@/lib/contributions/known";
@@ -40,7 +42,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (split !== undefined && (!isReaderGender(split) || as !== "fix")) {
       return invalid('split is "m" or "f", and goes with "as": "fix"');
     }
-    const bookMatch = bookMatchOf(body.bookMatch);
+    let bookMatch = bookMatchOf(body.bookMatch);
     if (body.bookMatch !== undefined && (!bookMatch || as !== "new")) {
       return invalid('bookMatch is a contribution\'s book.match, and goes with "as": "new"');
     }
@@ -50,9 +52,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       // Accepting a correction twice would put its text back over any edit made since.
       if (row.status === "accepted") return decided("this contribution is already accepted");
       if (text !== undefined && row.status !== "new") return decided("only a contribution still new takes an edit of its text");
-      const [state] = await lineStates(game, [row]);
-      const refused = mismatch(as, state.kind === "changed");
+      const words = text === undefined ? row : { ...row, text: normaliseText(text) };
+      const match = row.source === "readables" ? matchBook(words, await loadBookCorpus(game)) : undefined;
+      const changed = match ? match.kind === "correction" : (await lineStates(game, [words]))[0].kind === "changed";
+      const refused = mismatch(as, changed);
       if (refused) return refused;
+      // The accept matches again under its lock, and refuses a page that gained text since this look.
+      bookMatch ??= match;
     }
 
     const { contribution, refused } =

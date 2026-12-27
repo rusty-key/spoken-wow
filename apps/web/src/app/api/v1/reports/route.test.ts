@@ -166,6 +166,16 @@ describe("POST /api/v1/reports/{id}/resolve", () => {
     expect(rows[0].text).toBe("다른 말.");
   });
 
+  it("does not put accepted text back over a later edit", async () => {
+    const id = await report();
+    const auth = await token();
+    expect((await answer(auth, id, { as: "fix" })).status).toBe(200);
+    await asSystem.query(`update "quest_line" set "text" = '고친 말.' where "lineId" = $1 and "lang" = $2 and "isCurrent"`, [lineId, LANG]);
+    expect((await answer(auth, id, { as: "fix" })).status).toBe(409);
+    const { rows } = await asSystem.query(`select "text" from "quest_line" where "lineId" = $1 and "lang" = $2 and "isCurrent"`, [lineId, LANG]);
+    expect(rows).toEqual([{ text: "고친 말." }]);
+  });
+
   it("lets a team's edit close its audio report but not write our text", async () => {
     const [text, audio] = [await report(), await report({ queue: "audio" })];
     const auth = await token();

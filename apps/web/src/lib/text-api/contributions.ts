@@ -20,7 +20,10 @@ import { waitingReason, type Section, type WaitingReason } from "@/lib/contribut
 import { readerGenderOf } from "@/lib/contributions/readers";
 import { contributionsIn, type Contribution } from "@/lib/contributions/store";
 import { bookFor, questFor, type BookSummary, type NpcSummary, type QuestSummary } from "@/lib/contributions/triage";
+import { query } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, langName, type Lang } from "@/lib/lang";
+import { tableOf } from "@/lib/tables";
 import { gameOf } from "@/lib/teams/store";
 import { loadRoster } from "@/lib/voices/roster-store";
 
@@ -43,8 +46,12 @@ export type ContributionItem = {
   key: string;
   text: string | null;
   englishText: string | null;
-  /** For a correction, what the corpus says now; `closest` indexes the one nearest the player's text. */
-  wordings: { lineId: string; variant: number; text: string }[];
+  /**
+   * For a correction, what accepting it as a fix replaces (`text`), and the game's own text it was
+   * compared on (`printed`), which an edit leaves as it was. `closest` indexes the one nearest the
+   * player's text.
+   */
+  wordings: { lineId: string; variant: number; text: string; printed: string }[];
   closest: number | null;
   quest: QuestSummary | null;
   npc: Pick<NpcSummary, "npcKind" | "npcId" | "npcName" | "race" | "gender" | "flavor"> | null;
@@ -62,6 +69,20 @@ export type ContributionItem = {
   updatedAt: string;
 };
 
+const wordingKey = (line: { lineId: string; variant: number }) => `${line.lineId}|${line.variant}`;
+
+/** What each quest wording the rows would correct speaks now, by wordingKey. */
+async function spokenTexts(game: Game, lang: Lang, states: readonly LineState[]): Promise<Map<string, string>> {
+  const lineIds = states.flatMap((state) => (state.kind === "changed" ? state.wordings.map((line) => line.lineId) : []));
+  if (lineIds.length === 0) return new Map();
+  const rows = await query<{ lineId: string; variant: number; text: string }>(
+    `select "lineId", "variant", "text" from ${tableOf(game, "quest_line")}
+      where "lang" = $1 and "isCurrent" and "lineId" = any($2::text[])`,
+    [lang, lineIds],
+  );
+  return new Map(rows.map((row) => [wordingKey(row), row.text]));
+}
+
 export async function contributionItems(lang: Lang, rows: Contribution[]): Promise<ContributionItem[]> {
   if (rows.length === 0) return [];
   const game = await gameOf(lang);
@@ -72,7 +93,7 @@ export async function contributionItems(lang: Lang, rows: Contribution[]): Promi
     englishFor(game, rows),
     rows.some((row) => row.source === "readables") ? loadBookCorpus(game) : null,
   ]);
-  const npcs = await npcSummaries(game, rows, roster);
+  const [npcs, spoken] = await Promise.all([npcSummaries(game, rows, roster), spokenTexts(game, lang, states)]);
   const describe = corpus && pageDescriber(corpus)(lang);
 
   return rows.map((row, index) => {
@@ -100,7 +121,12 @@ export async function contributionItems(lang: Lang, rows: Contribution[]): Promi
       englishText,
       wordings:
         state.kind === "changed"
-          ? state.wordings.map(({ lineId, variant, text }) => ({ lineId, variant, text: readable(text) }))
+          ? state.wordings.map((line) => ({
+              lineId: line.lineId,
+              variant: line.variant,
+              text: readable(spoken.get(wordingKey(line)) ?? line.text),
+              printed: readable(line.text),
+            }))
           : [],
       closest: state.kind === "changed" ? state.closest : null,
       quest,

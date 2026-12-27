@@ -18,7 +18,7 @@ vi.mock("@/lib/grants/store", async (importOriginal) => ({
 import { closeDb } from "@/lib/db";
 import { asSystem, testUser } from "@/lib/teams/testing";
 import type { ContributionItem } from "@/lib/text-api/contributions";
-import { LANG } from "@/lib/text-api/testing";
+import { createNarratedFixtures, LANG, type NarratedFixtures } from "@/lib/text-api/testing";
 import { createToken } from "@/lib/tokens/store";
 
 import { POST as answerPage } from "./[id]/page/route";
@@ -139,6 +139,18 @@ describe("GET /api/v1/contributions", () => {
     expect(body).not.toMatch(/secret/i);
   });
 
+  it("shows what the line speaks now, over what the game prints", async () => {
+    await asSystem.query(`update "quest_line" set "text" = '고친 안녕.' where "lineId" = $1 and "lang" = $2`, [lineId, LANG]);
+    const { contribution: item } = (await (await one(await token("read"), await correction())).json()) as { contribution: ContributionItem };
+    expect(item.wordings).toEqual([{ lineId, variant: 0, text: "고친 안녕.", printed: "안녕." }]);
+  });
+
+  it("answers a cursor past every id with an empty page", async () => {
+    const response = await GET(request(await token("read"), "?cursor=9999999999"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ items: [], nextCursor: null });
+  });
+
   it("says why a line waits on an admin", async () => {
     const id = await contribution({ source: "quests", text: "안녕, 친구.", meta: {} });
     const { contribution: item } = (await (await one(await token("read"), id)).json()) as { contribution: ContributionItem };
@@ -190,6 +202,15 @@ describe("POST /api/v1/contributions/{id}/resolve", () => {
     expect(await stored(id)).toMatchObject({ status: "new", text: "다른 말." });
   });
 
+  it("judges an edit by its own words, not the player's", async () => {
+    const id = await correction("안녕.");
+    const edit = { status: "accepted", text: "고친 말." };
+    expect((await answer(await token(), id, edit)).status).toBe(409);
+    expect(await stored(id)).toMatchObject({ status: "new", text: "안녕." });
+    expect((await answer(await token(), id, { ...edit, as: "fix" })).status).toBe(200);
+    expect(await spoken()).toBe("고친 말.");
+  });
+
   it("refuses a fix where there is nothing to fix", async () => {
     expect((await answer(await token(), await contribution(), { status: "accepted", as: "fix" })).status).toBe(409);
   });
@@ -219,6 +240,39 @@ describe("POST /api/v1/contributions/{id}/resolve", () => {
     const other = await contribution({ locale: "deDE" });
     expect((await answer(await token(), other, { status: "accepted" })).status).toBe(404);
     expect((await stored(other)).status).toBe("new");
+  });
+});
+
+describe("a book page with no text yet", () => {
+  let f: NarratedFixtures;
+
+  beforeEach(async () => {
+    f = await createNarratedFixtures("classic");
+    return () => f.remove();
+  });
+
+  async function page(text: string) {
+    const id = await contribution({ source: "readables", text, meta: { book: tag, number: "1" } });
+    await asSystem.query(`update "contribution" set "matchLineId" = $2 where "id" = $1`, [id, f.page.lineId]);
+    return id;
+  }
+
+  const versions = async () =>
+    (await asSystem.query(`select 1 from "book_line" where "lineId" = $1 and "lang" = $2`, [f.page.lineId, LANG])).rows.length;
+
+  it("takes one of two texts accepted at once", async () => {
+    const ids = [await page("첫 번째."), await page("두 번째.")];
+    const auth = await token();
+    const statuses = await Promise.all(ids.map(async (id) => (await answer(auth, id, { status: "accepted" })).status));
+    expect(statuses.sort()).toEqual([200, 409]);
+    expect(await versions()).toBe(1);
+  });
+
+  it("is not overwritten by an edit of the text it took", async () => {
+    const auth = await token();
+    expect((await answer(auth, await page("첫 번째."), { status: "accepted" })).status).toBe(200);
+    expect((await answer(auth, await page("첫 번째."), { status: "accepted", text: "두 번째." })).status).toBe(409);
+    expect(await versions()).toBe(1);
   });
 });
 

@@ -452,7 +452,7 @@ export async function contributionPage(
 ): Promise<Contribution[]> {
   const { rows } = await db().query<Contribution>(
     `select ${COLUMNS} from ${tableOf(game, "contribution")}
-      where "locale" = $1 and "id" > $2 and ($3::text is null or "status" = $3) and ($4::text is null or "source" = $4)
+      where "locale" = $1 and "id" > $2::bigint and ($3::text is null or "status" = $3) and ($4::text is null or "source" = $4)
       order by "id" limit $5`,
     [locale, after, status, source, limit],
   );

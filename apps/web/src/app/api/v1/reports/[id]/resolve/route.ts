@@ -42,7 +42,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     const submission = await submissionIn(lang, report);
     if (typeof submission === "string") return Response.json({ error: submission }, { status: 409 });
-    const { state } = await reportContribution(await gameOf(lang), submission);
+    const { state, stored } = await reportContribution(await gameOf(lang), submission);
+    // Accepting it twice would put its text back over any edit made since.
+    if (stored?.status === "accepted") {
+      return Response.json({ error: `this text is already accepted, as contribution ${stored.id}`, kind: "changed" }, { status: 409 });
+    }
     // contributeReport writes a missing line whatever it is asked for, so "wording" is held to the corpus here.
     const refused =
       as === "wording" && state.kind === "missing"
