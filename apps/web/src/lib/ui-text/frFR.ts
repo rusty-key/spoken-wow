@@ -1901,6 +1901,8 @@ const frFR: Dictionary = {
     raiseAbove: "Supérieure à {version}",
     raiseEveryZip: "L'augmenter à chaque nouveau zip",
     reviewedBy: "Un administrateur le vérifie avant que les joueurs puissent l'installer depuis le Spoken Manager.",
+    game: "Jeu",
+    gameHint: "Classic regroupe Forever, Classic Era et Anniversary. Le jeu ne change jamais.",
     sectionWord: "Section",
     sendForReview: "Envoyer pour vérification",
     size: "Taille en octets",

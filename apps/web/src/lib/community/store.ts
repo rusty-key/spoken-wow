@@ -18,6 +18,7 @@ import type { ActivityDetail } from "@/lib/activity/kinds";
 import { recordActivity } from "@/lib/activity/store";
 import { ALL_TEAMS, query, withTeam } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
+import type { Game } from "@/lib/game";
 import { adminEmails, SITE } from "@/lib/site";
 import { isAdmin } from "@/lib/permissions";
 
@@ -48,6 +49,7 @@ export type Pack = {
   id: string;
   lang: string;
   section: Section;
+  game: Game;
   ownerId: string | null;
   ownerName: string | null;
   listed: boolean;
@@ -74,6 +76,8 @@ export type ManagerEntry = {
   license?: string;
   /** YYYY-MM-DD of the first approval. */
   addedAt: string;
+  /** Left out for a Classic pack: the Manager reads no list as every Classic client. */
+  clients?: string[];
 };
 
 const MAX_REASON = 500;
@@ -106,7 +110,7 @@ function submissionOf(row: SubmissionRow): Submission {
  */
 async function packs(where: string, params: unknown[], client?: Client): Promise<Pack[]> {
   const sql = `
-    select p."id", p."lang", p."section", p."ownerId", u."name" as "ownerName",
+    select p."id", p."lang", p."section", p."game", p."ownerId", u."name" as "ownerName",
            p."unlistedAt" is null as "listed", p."createdAt",
            live.j as "live", pending.j as "pending", rejected.j as "lastRejected"
       from "community_pack" p
@@ -135,6 +139,7 @@ async function packs(where: string, params: unknown[], client?: Client): Promise
     id: row.id,
     lang: row.lang,
     section: row.section,
+    game: row.game,
     ownerId: row.ownerId,
     ownerName: row.ownerName,
     listed: row.listed,
@@ -221,13 +226,13 @@ function emailAdmins(to: string[], s: Submission): void {
 export async function createPack(actorId: string, input: unknown): Promise<Pack> {
   const checked = validateNewPack(input);
   if (!checked.ok) throw rulesBroken(checked.errors);
-  const { id, lang, section, ...f } = checked.value;
+  const { id, lang, section, game, ...f } = checked.value;
 
   const { pack, submission, admins } = await act(async (client) => {
     const created = await client.query(
-      `insert into "community_pack" ("id", "ownerId", "lang", "section") values ($1, $2, $3, $4)
+      `insert into "community_pack" ("id", "ownerId", "lang", "section", "game") values ($1, $2, $3, $4, $5)
        on conflict ("id") do nothing`,
-      [id, actorId, lang, section],
+      [id, actorId, lang, section, game],
     );
     if (created.rowCount === 0) {
       throw new PackError("That pack id is taken. Choose another.", 409, { id: "That pack id is taken." });
@@ -454,7 +459,8 @@ export async function historyByPack(): Promise<Map<string, Submission[]>> {
   return byPack;
 }
 
-type EntryRow = Omit<ManagerEntry, "size" | "homepage" | "license"> & {
+type EntryRow = Omit<ManagerEntry, "size" | "homepage" | "license" | "clients"> & {
+  game: Game;
   size: string;
   homepage: string | null;
   license: string | null;
@@ -462,7 +468,7 @@ type EntryRow = Omit<ManagerEntry, "size" | "homepage" | "license"> & {
 
 export async function managerEntries(): Promise<ManagerEntry[]> {
   const rows = await query<EntryRow>(
-    `select distinct on (p."id") p."id", s."title", s."author", s."description", p."lang", p."section",
+    `select distinct on (p."id") p."id", s."title", s."author", s."description", p."lang", p."section", p."game",
             s."version", s."size"::text as "size", s."sha256", s."url", s."homepage", s."license",
             to_char((min(s."reviewedAt") over (partition by p."id")) at time zone 'UTC', 'YYYY-MM-DD') as "addedAt"
        from "community_pack" p
@@ -485,5 +491,6 @@ export async function managerEntries(): Promise<ManagerEntry[]> {
     ...(row.homepage ? { homepage: row.homepage } : {}),
     ...(row.license ? { license: row.license } : {}),
     addedAt: row.addedAt,
+    ...(row.game === "retail" ? { clients: ["retail"] } : {}),
   }));
 }

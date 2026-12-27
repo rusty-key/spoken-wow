@@ -127,6 +127,14 @@ describe("a new pack", () => {
     expect((await listOwned(author.id)).find((p) => p.id === id)).toMatchObject({ live: { version: "1.0.0" }, pending: null });
   });
 
+  it("made for Retail names Retail alone in the Manager's list", async () => {
+    const id = nextId();
+    const pack = await createPack(author.id, { ...newPack(id), game: "retail" });
+    expect(pack.game).toBe("retail");
+    await decide(admin.id, pack.pending!.id, "approve");
+    expect((await managerEntries()).find((e) => e.id === id)?.clients).toEqual(["retail"]);
+  });
+
   it("refuses an id already taken", async () => {
     const id = nextId();
     await createPack(author.id, newPack(id));
