@@ -2,7 +2,7 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
-## 3.18.0 — 2026-12-27
+## 3.17.1 — 2026-12-27
 
 - **Selecting a friendly NPC in combat no longer causes an error.** *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium unlocks letters, notes and books from quests you have already completed,** even if
