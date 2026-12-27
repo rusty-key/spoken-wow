@@ -22,7 +22,7 @@ import { NO_API_KEY } from "@/lib/no-api-key";
 import { currentSession } from "@/lib/session";
 import { viewerOf } from "@/lib/grants/store";
 import { queuesOf, type Queue } from "@/lib/reports/reports";
-import { can, canConfigureGeneration, isAdmin, langsWhere, type Capability } from "@/lib/permissions";
+import { canConfigureGeneration, isAdmin, langsWhere, mayIgnore, type Capability } from "@/lib/permissions";
 import { aiAllowedIn, aiLangs, canHere, overrideCapability, spendsHere } from "@/lib/teams/kind";
 
 export type Session = Awaited<ReturnType<typeof auth.api.getSession>>;
@@ -59,13 +59,8 @@ export async function requireCapability(
   return { session, denied: null };
 }
 
-/**
- * Whether this session may ignore a line in `lang`, the ignore route's rule: in English an
- * ignore holds in every language, which only whoever configures generation decides.
- */
 export async function mayIgnoreIn(session: NonNullable<Session>, lang: Lang): Promise<boolean> {
-  if (lang === BASE_LANG) return canConfigureGeneration(session.user.role);
-  return can(await viewerOf(session), "ignore", lang);
+  return mayIgnore(await viewerOf(session), lang);
 }
 
 export async function requireConfigure(): Promise<
