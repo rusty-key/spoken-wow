@@ -472,6 +472,12 @@ CloseAll("MERCHANT_CLOSED")
 Expect("...and says goodbye at full volume", Played("barks/n2-orc-v1"), true)
 Expect("...without a call the client blocks", blocked, 0)
 stub.Advance(15)
+VO.Addon.db.profile.Audio.Barks = false
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+Expect("...nor with barks turned off", blocked, 0)
+VO.Addon.db.profile.Audio.Barks = true
+stub.Advance(15)
 Reset()
 combat = false
 stub.FireEvent("PLAYER_TARGET_CHANGED")

@@ -4,8 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Selecting or talking to a friendly NPC in combat no longer causes an error** with NPC Greetings in
-  Spoken's Voices on. *([rusty-key](https://github.com/rusty-key))*
+- **Selecting a friendly NPC in combat no longer causes an error.**
+  *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.17.0 — 2026-12-26
 
