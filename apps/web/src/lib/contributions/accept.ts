@@ -102,8 +102,8 @@ export type ResolveRefusal =
   | { ok: false; reason: "malformed"; message: string };
 
 /**
- * The picked English line as the reviewer saw it on a greeting (english-line.ts), null where they saw
- * none. `replaces` is the stamp of the translation they agreed to replace.
+ * The picked English line as the reviewer saw it on a greeting, null where they saw none.
+ * `replaces` is the stamp of the translation they agreed to replace.
  */
 export type SeenPick = { lineId: string; replaces: string | null } | null;
 

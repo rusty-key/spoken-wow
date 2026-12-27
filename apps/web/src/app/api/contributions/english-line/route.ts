@@ -1,9 +1,7 @@
 /**
  * A reviewer's answer to "which English line is this?" for a greeting the matcher found none for:
- * GET lists the English lines its NPC speaks, POST picks one or clears the pick. Stored on the
- * contribution; keeping the row then writes that line's translation (accept.ts).
- *
- * Gated on the row's language: whoever may edit it.
+ * GET lists the English lines its NPC speaks, POST picks one or clears the pick.
+ * Only whoever may edit the row's language may ask.
  */
 import type { NextRequest } from "next/server";
 

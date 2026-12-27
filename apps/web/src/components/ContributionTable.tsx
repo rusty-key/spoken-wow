@@ -302,7 +302,7 @@ export default function ContributionTable({
     [router],
   );
 
-  /** A greeting's English line picked by hand (api/contributions/english-line), or cleared with null. True when saved. */
+  /** Null clears the pick. True when saved. */
   const pickEnglish = useCallback(
     async (contributionId: number, lineId: string | null): Promise<boolean> => {
       setMatchBusy(contributionId);
@@ -945,7 +945,7 @@ const ReviewRow = memo(function ReviewRow({
       : book?.match.kind === "known"
         ? t.contributions.alreadyInCorpus
         : null;
-  // The translation keeping this row would replace, shown before the button that does it.
+  // The translation that keeping this row would replace.
   const replacing = current === "new" ? (row.picked?.line?.current ?? null) : null;
   const { check } = row;
   const sent = editedText ?? row.text ?? "";

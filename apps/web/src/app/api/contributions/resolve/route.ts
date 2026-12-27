@@ -19,7 +19,7 @@ import { actingContribution } from "@/lib/contributions/acting";
 
 export const dynamic = "force-dynamic";
 
-/** The picked English line the reviewer saw (accept.ts SeenPick); undefined when the request names none. */
+/** The picked English line the reviewer saw; undefined when the request names none. */
 function seenPickOf(value: unknown): SeenPick | undefined {
   if (value === null) return null;
   const { lineId, replaces } = (value ?? {}) as Record<string, unknown>;

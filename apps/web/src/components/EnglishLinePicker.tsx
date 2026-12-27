@@ -20,10 +20,7 @@ export function matchingEnglishLines(lines: readonly EnglishLine[], typed: strin
   });
 }
 
-/**
- * The English lines a greeting's NPC speaks, to pick the one it translates. Read when opened: some
- * NPCs speak dozens, and most rows never need them.
- */
+/** Loads its lines when opened: some NPCs speak dozens, and most rows never need them. */
 export default function EnglishLinePicker({
   contributionId,
   picked,
@@ -31,7 +28,6 @@ export default function EnglishLinePicker({
   onPick,
 }: {
   contributionId: number;
-  /** The line picked now, or null. */
   picked: string | null;
   disabled: boolean;
   /** Null clears the pick. True when it was saved. */

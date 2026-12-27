@@ -631,5 +631,5 @@ function summariseWaiting(
   });
 }
 
-/** A row's checks, with the English line they were read against, and the picked one where that is it. */
+/** A row's checks, with the English line they were read against. */
 type Checked = LineCheck & { english: string | null; picked: EnglishLine | null };

@@ -1,11 +1,9 @@
 /**
- * The English line a reviewer picks for a greeting no step of gossip.ts could place: the client
- * never says which line is on screen, so a translation whose words BroadcastText lacks looks like
- * a line English does not have.
+ * The English line a reviewer picks for a greeting. The client never says which line is on screen,
+ * so a translation whose words BroadcastText lacks looks like a line English does not have.
  *
- * The pick is `matchLineId` on the contribution, the column a readables row's page is kept in: the
- * moment's id, without `:m`/`:f`. Only a line the row's own NPC already speaks can be picked, so
- * keeping it never adds a speaker, and an NPC re-typed since its files were made still has its lines.
+ * The pick is the contribution's `matchLineId`: the moment's id, without `:m`/`:f`. Only a line the
+ * row's own NPC already speaks can be picked, so keeping it never adds a speaker.
  */
 import type { PoolClient } from "pg";
 
@@ -22,11 +20,10 @@ import { observationMeta, type Contribution } from "./store";
 
 type Queryable = Pick<PoolClient, "query">;
 
-/** An English greeting, and what the contribution's language has for it. */
 export type EnglishLine = {
   lineId: string;
   english: string;
-  /** The language's current translation, or null where it has none. */
+  /** The contribution language's translation, or null where it has none. */
   current: string | null;
   /** Which versions `current` is, so replacing it can be refused once it has moved. */
   stamp: string | null;

@@ -61,7 +61,7 @@ export type Contribution = {
   pageId: number | null;
   /**
    * A moderator's answer to "which page is this?" (migration 0074): a page, a place in a book, or a
-   * new book. On a greeting, `matchLineId` is the English line it translates (english-line.ts).
+   * new book. On a greeting, `matchLineId` is the English line it translates.
    */
   matchLineId: string | null;
   matchBookId: string | null;
@@ -172,8 +172,8 @@ export async function setContributionMatch(game: Game, id: number, answer: BookA
 
 /**
  * Record which English line a greeting translates, or clear the answer with null. A no-op, returning
- * null, for a row already decided: what its accept wrote is not moved by a later pick. That the row
- * can carry the line is the caller's to check (english-line.ts). Returns the updated row.
+ * null, for a row already decided: what its accept wrote is not moved by a later pick. The caller
+ * checks that the row can carry the line.
  */
 export async function setContributionEnglishLine(
   game: Game,
@@ -200,7 +200,6 @@ export async function setContributionEnglishLine(
   return row;
 }
 
-/** One contribution, whole. */
 export async function contributionById(game: Game, id: number): Promise<Contribution | null> {
   const { rows } = await db().query<Contribution>(
     `select ${COLUMNS} from ${tableOf(game, "contribution")} where "id" = $1`,

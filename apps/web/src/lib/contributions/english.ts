@@ -4,7 +4,8 @@
  * Read only, and batched: one query for every quest moment (momentTexts, English's template with
  * its placeholders), one for every greeting (BroadcastText, which holds each language's text
  * under one id) whose English line no reviewer picked. Readables and places are answered by the
- * caller, from what the page already loads. A contribution in English has no English original to compare with, and gets none.
+ * caller, from what the page already loads. A contribution in English has no English original to
+ * compare with, and gets none.
  */
 import "server-only";
 
