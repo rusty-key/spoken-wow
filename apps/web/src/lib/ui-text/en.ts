@@ -2875,6 +2875,7 @@ export const EN = {
     cancelEdit: "Cancel edit",
     wrongBook: "Wrong book?",
     wrongBookHow: "Say which book and page the player's text is from, where it is not this one",
+    wrongBookEditing: "Cancel the edit first: moving the row would lose it. You can edit the text again under New lines",
     openPage: "Open the page",
     openLine: "Open the line",
     oursNow: "Ours now",

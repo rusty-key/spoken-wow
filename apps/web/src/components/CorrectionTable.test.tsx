@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -291,4 +291,40 @@ test("a refused move says why and keeps the choices open", async () => {
   expect(await screen.findByText("its page is already written")).toBeTruthy();
   expect(screen.getByRole("button", { name: "This one" })).toBeTruthy();
   expect(refreshMock).not.toHaveBeenCalled();
+});
+
+test("a move that lands leaves another row's open choices alone", async () => {
+  let land = (_: Response) => {};
+  fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (land = resolve)));
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[pageRow, { ...pageRow, id: 8 }]} />
+    </LangProvider>,
+  );
+  const [first, second] = screen.getAllByRole("button", { name: "Wrong book?" });
+  await user.click(first);
+  await user.click(screen.getByRole("button", { name: "This one" }));
+  await user.click(second);
+  await user.type(screen.getByRole("combobox", { name: "Book" }), "Tale");
+
+  land(Response.json({ ok: true }));
+  await waitFor(() => expect(refreshMock).toHaveBeenCalled());
+  expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Book" }).value).toBe("Tale");
+});
+
+test("a row open for editing is not moved, as the move would lose the edit", async () => {
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[pageRow]} />
+    </LangProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Edit text" }));
+  await user.click(screen.getByRole("button", { name: "Wrong book?" }));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "This one" }).disabled).toBe(true);
+  expect(screen.getByText(/Cancel the edit first/)).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Cancel edit" }));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "This one" }).disabled).toBe(false);
 });

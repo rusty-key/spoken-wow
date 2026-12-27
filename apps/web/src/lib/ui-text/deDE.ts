@@ -1433,6 +1433,7 @@ const deDE: Dictionary = {
     cancelEdit: "Bearbeiten abbrechen",
     wrongBook: "Falsches Buch?",
     wrongBookHow: "Angeben, aus welchem Buch und von welcher Seite der Text des Spielers stammt, wenn nicht von dieser",
+    wrongBookEditing: "Zuerst die Bearbeitung abbrechen: Beim Verschieben ginge sie verloren. Unter den neuen Zeilen lässt sich der Text wieder bearbeiten",
     openPage: "Die Seite öffnen",
     openLine: "Die Zeile öffnen",
     oursNow: "Unserer jetzt",

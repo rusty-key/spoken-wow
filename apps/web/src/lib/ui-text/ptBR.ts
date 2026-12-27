@@ -1430,6 +1430,7 @@ const ptBR: Dictionary = {
     cancelEdit: "Cancelar edição",
     wrongBook: "Livro errado?",
     wrongBookHow: "Diga de qual livro e página é o texto do jogador, se não for desta",
+    wrongBookEditing: "Cancele a edição primeiro: ela se perderia ao mover a linha. Você pode editar o texto de novo nas linhas novas",
     openPage: "Abrir a página",
     openLine: "Abrir a fala",
     oursNow: "O nosso agora",

@@ -235,7 +235,7 @@ export default function CorrectionTable({
     async (id: number, answer: MatchAnswer) => {
       await held(id, async () => {
         if (!(await post("/api/contributions/page", id, answer ?? { clear: true }))) return;
-        setPlacingId(null);
+        setPlacingId((open) => (open === id ? null : open));
         router.refresh();
       });
     },
@@ -515,12 +515,12 @@ export default function CorrectionTable({
             </div>
             {row.book && placingId === row.id && current === "new" ? (
               <div className="bs-aside">
-                <p className="bs-label">{t.corrections.wrongBookHow}</p>
+                <p className="bs-label">{editing ? t.corrections.wrongBookEditing : t.corrections.wrongBookHow}</p>
                 <MatchCell
                   book={row.book}
                   books={labels}
                   listId={BOOK_LIST}
-                  busy={hold}
+                  busy={hold || editing}
                   locked={false}
                   onSave={(answer) => void matchPage(row.id, answer)}
                 />

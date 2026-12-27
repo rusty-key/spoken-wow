@@ -1429,6 +1429,7 @@ const esES: Dictionary = {
     cancelEdit: "Cancelar edición",
     wrongBook: "¿Otro libro?",
     wrongBookHow: "Indica de qué libro y página es el texto del jugador, si no es de esta",
+    wrongBookEditing: "Cancela antes la edición: se perdería al mover la fila. Puedes volver a editar el texto en las líneas nuevas",
     openPage: "Abrir la página",
     openLine: "Abrir la línea",
     oursNow: "La nuestra ahora",

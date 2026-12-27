@@ -1429,6 +1429,7 @@ const frFR: Dictionary = {
     cancelEdit: "Annuler la modification",
     wrongBook: "Mauvais livre ?",
     wrongBookHow: "Indiquer de quel livre et de quelle page vient le texte du joueur, si ce n’est pas celle-ci",
+    wrongBookEditing: "Annulez d’abord la modification : elle serait perdue en déplaçant la ligne. Vous pourrez modifier le texte dans les nouvelles lignes",
     openPage: "Ouvrir la page",
     openLine: "Ouvrir la réplique",
     oursNow: "Le nôtre",
