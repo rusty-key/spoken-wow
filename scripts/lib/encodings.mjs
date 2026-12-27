@@ -5,6 +5,8 @@
 import { spawn } from "node:child_process";
 import { open } from "node:fs/promises";
 
+import { afirRawFor, effectsGraph, effectsId, parseEffects } from "./voice-effects.mjs";
+
 export const PLAIN = "ogg-q0-44k";
 
 /**
@@ -42,6 +44,35 @@ export function isProfile(profile) {
   return PROFILES.includes(profile);
 }
 
+/**
+ * SQL for what the "take" row `take` is encoded as, which its encoding is recorded under: `profile`
+ * (SQL for its team's), then "+" and its voice's effects when it has any. The effects are spelled
+ * out, so an encoder needs nothing else, and a changed setting encodes its takes again. The most
+ * specific "voice_effect" key wins: a slot, then its race and gender, then its race.
+ *
+ * An imported clip has none: it ships as its team made it. Nor has a take that a narrator shares
+ * with the voice: both are in one file, and the narrator would sound like a ghost too.
+ */
+export function encodingKeySql(profile, take) {
+  return `(${profile} || coalesce('+' || (
+    select fx."effects" from "voice_effect" fx
+     where fx."teamId" = ${take}."teamId" and fx."lang" = ${take}."lang" and fx."effects" <> ''
+       and ${take}."origin" <> 'imported' and ${take}."narratorVoice" is null
+       and (${take}."voice" = fx."key" or starts_with(${take}."voice", fx."key" || '-'))
+     order by length(fx."key") desc limit 1), ''))`;
+}
+
+function splitKey(key) {
+  const at = key.indexOf("+");
+  return at < 0 ? { profile: key, effects: "" } : { profile: key.slice(0, at), effects: key.slice(at + 1) };
+}
+
+/** What a build cache adds to a master's hash: "" without effects, so their clips keep their names. */
+export function cacheSuffix(key) {
+  const id = effectsId(splitKey(key).effects);
+  return id ? `-${id}` : "";
+}
+
 /** The integrated loudness ffmpeg's ebur128 summary reports, null when it reports none. */
 export function parseLoudness(stderr) {
   const found = [...stderr.matchAll(/\bI:\s+(-?\d+(?:\.\d+)?) LUFS/g)];
@@ -64,9 +95,9 @@ function gainChain(before, gain) {
   return `${before},volume=${gain.toFixed(2)}dB,${LIMITER}`;
 }
 
-function measure(ffmpeg, input, before) {
+function measure(ffmpeg, input, filter) {
   return new Promise((resolve, reject) => {
-    const child = spawn(ffmpeg, ["-nostdin", "-hide_banner", "-nostats", ...input, "-af", `${before},ebur128`, "-f", "null", "-"], {
+    const child = spawn(ffmpeg, ["-nostdin", "-hide_banner", "-nostats", ...input, ...filter, "-f", "null", "-"], {
       stdio: ["ignore", "ignore", "pipe"],
       timeout: 60_000,
     });
@@ -95,12 +126,18 @@ export async function inputFormat(file) {
 }
 
 /**
- * ffmpeg's filter arguments for `profile`, for a decode of `input` (ffmpeg's arguments up to the
- * output's). Measured on the whole take, so the pieces cut from it share one gain.
+ * ffmpeg's filter arguments for `key` (encodingKeySql), for a decode of `input` (ffmpeg's arguments
+ * up to the output's). Measured on the whole take, so the pieces cut from it share one gain, and
+ * after its effects, so what ships is as loud as the profile says.
  */
-export async function filterArgs(profile, input, ffmpeg = "ffmpeg") {
-  if (profile === PLAIN) return [];
-  if (profile === SOFT) return ["-af", softChain(await measure(ffmpeg, input, SOFT_BEFORE))];
-  if (profile === LEVEL) return ["-af", levelChain(await measure(ffmpeg, input, MONO))];
-  throw new Error(`unknown encoding profile ${profile}`);
+export async function filterArgs(key, input, ffmpeg = "ffmpeg") {
+  const { profile, effects } = splitKey(key);
+  if (!isProfile(profile)) throw new Error(`unknown encoding profile ${profile}`);
+  const steps = parseEffects(effects);
+  const graph = steps.length ? effectsGraph(steps, { afirRaw: await afirRawFor(ffmpeg) }) : null;
+  const through = (chain) => (graph ? ["-filter_complex", `${graph};[fx]${chain}[out]`, "-map", "[out]"] : ["-af", chain]);
+  // The effects add to the voice, and a hot take would clip.
+  if (profile === PLAIN) return graph ? through(LIMITER) : [];
+  const [before, chain] = profile === SOFT ? [SOFT_BEFORE, softChain] : [MONO, levelChain];
+  return through(chain(await measure(ffmpeg, input, through(`${before},ebur128`))));
 }

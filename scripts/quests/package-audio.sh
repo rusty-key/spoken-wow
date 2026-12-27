@@ -178,6 +178,17 @@ echo "planning..."
   --threshold "$THRESHOLD" --language "$LANGUAGE") > "$plan"
 count="$(wc -l <"$plan" | tr -d ' ')"
 
+# A fifth column: what each clip is encoded as. A voice's effects (sounds.mjs wrote them beside the
+# clips) belong to the profiles a pack ships, and such a clip has its own name in the cache.
+effects=/dev/null
+[[ $ENCODE != ogg-q0-44k* ]] || [ ! -f "$STORE/voice-effects.tsv" ] || effects="$STORE/voice-effects.tsv"
+# ENCODE can name another profile than the team's, so only the part after the "+" is taken.
+awk -F'\t' -v OFS='\t' -v encode="$ENCODE" '
+  FILENAME != ARGV[2] { suffix[$1] = $2; as[$1] = encode substr($3, index($3, "+")); next }
+  { print $1 suffix[$4], $2, $3, $4, ($4 in as) ? as[$4] : encode }
+' "$effects" "$plan" > "$plan.as"
+mv "$plan.as" "$plan"
+
 # Directories first in one pass, so placing the clips below is a flat run of cp rather
 # than thousands of mkdir processes.
 rsync -a -f'+ */' -f'- *' "$STORE/" "$staging/"
@@ -196,9 +207,9 @@ else
   # Deduplicated: two identical masters share a key, and two workers must not write one
   # cache entry between them.
   todo="$(mktemp)"
-  awk -F'\t' '$3 == "encode" {print $1 "\t" $4}' "$plan" | sort -u -k1,1 \
-    | while IFS=$'\t' read -r key rel; do
-        [ -f "$cache/$key.$FORMAT" ] || printf '%s\t%s\n' "$key" "$STORE/$rel"
+  awk -F'\t' '$3 == "encode" {print $1 "\t" $4 "\t" $5}' "$plan" | sort -u -k1,1 \
+    | while IFS=$'\t' read -r key rel as; do
+        [ -f "$cache/$key.$FORMAT" ] || printf '%s\t%s\t%s\n' "$key" "$STORE/$rel" "$as"
       done > "$todo"
 
   wanted="$(awk -F'\t' '$3 == "encode"' "$plan" | wc -l | tr -d ' ')"
@@ -211,7 +222,7 @@ else
     # an incremented shell variable would die with it.
     progress="$(mktemp)"
     export CACHE="$cache" PROGRESS="$progress" TOTAL="$encoded" \
-           FORMAT="$FORMAT" OGG_FLAGS="$OGG_FLAGS" ENCODE="$ENCODE" REPO="$REPO"
+           FORMAT="$FORMAT" OGG_FLAGS="$OGG_FLAGS" REPO="$REPO"
     encode_one() {
       # Via .part and mv, so an interrupted run cannot leave a truncated file under a
       # name claiming to be a complete encode of that checksum. The pid is in there too,
@@ -223,15 +234,15 @@ else
       local in=mp3
       head -c4 "$1" | grep -q '^OggS' && in=ogg
       if [ "$FORMAT" = ogg ]; then
-        local filter=() chain
-        if [[ $ENCODE == ogg-q0-44k-* ]]; then
+        local filter=() args arg
+        if [[ $3 == ogg-q0-44k?* ]]; then
           # No set -e in this worker: without the check, a failed measure ships the clip unfiltered.
-          chain="$(node --input-type=module -e '
+          args="$(node --input-type=module -e '
             const { filterArgs } = await import(process.argv[1]);
-            console.log((await filterArgs(process.argv[2], ["-f", process.argv[4], "-i", process.argv[3]]))[1]);
-          ' "$REPO/scripts/lib/encodings.mjs" "$ENCODE" "$1" "$in")" && [ -n "$chain" ] \
-            || { echo "error: measuring $1 for $ENCODE failed" >&2; exit 1; }
-          filter=(-af "$chain")
+            console.log((await filterArgs(process.argv[2], ["-f", process.argv[4], "-i", process.argv[3]])).join("\n"));
+          ' "$REPO/scripts/lib/encodings.mjs" "$3" "$1" "$in")" && [ -n "$args" ] \
+            || { echo "error: measuring $1 for $3 failed" >&2; exit 1; }
+          while IFS= read -r arg; do filter+=("$arg"); done <<<"$args"
         fi
         # Unquoted on purpose: OGG_FLAGS is several arguments, set by this script and
         # nothing else.
@@ -254,7 +265,7 @@ else
 
     echo "encoding $encoded files ($ENCODE, mono) across $JOBS jobs (cache: $cache)"
     echo "  $hits of $wanted already cached"
-    tr '\t\n' '\0\0' <"$todo" | xargs -0 -P "$JOBS" -n 2 bash -c 'encode_one "$1" "$0"'
+    tr '\t\n' '\0\0' <"$todo" | xargs -0 -P "$JOBS" -n 3 bash -c 'encode_one "$1" "$0" "$2"'
     [ -t 1 ] && printf '\n'
     rm -f "$progress"
   else
@@ -271,7 +282,7 @@ else
   # that encodes larger than its master ships larger. So does an imported Ogg master in an mp3
   # pack: kept, it would ship as an Ogg named .mp3.
   kept=0
-  while IFS=$'\t' read -r key kbps action rel; do
+  while IFS=$'\t' read -r key kbps action rel _; do
     if [ "$action" != encode ]; then
       cp "$STORE/$rel" "$staging/$rel"
     elif [ "$FORMAT" != mp3 ] || head -c4 "$STORE/$rel" | grep -q '^OggS' \

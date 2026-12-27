@@ -26,6 +26,8 @@ const encodeModule = await import("./encode");
 const { PROFILE, encodeArchivedForPack, encodeForPack, encodeMissingForPack, encodeOgg, oggDurationSec } = encodeModule;
 const { LEVEL, LEVEL_LUFS, SOFT, inputFormat, parseLoudness } = await import("../../../../../scripts/lib/encodings.mjs");
 const { commitTake } = await import("./commit");
+const { cutMissingForPack } = await import("./pieces");
+const { restoreTake } = await import("./restore");
 const { asSystem, dropLang, dropTeam, newTeamIn, plainTeam, uniqueLang } = await import("@/lib/teams/testing");
 const { recordedDirOf } = await import("./adapters");
 const { asTeam } = await import("@/lib/teams/acting");
@@ -369,6 +371,53 @@ describe.skipIf(!tools)("encodeForPack", () => {
       await asSystem.query(`delete from "activity" where "subject" = $1`, [file]);
       await asSystem.query(`delete from "take" where "file" = $1`, [file]);
       await dropTeam(team);
+    }
+  });
+
+  it("encodes a take with its voice's effects at commit, and again when they change", async () => {
+    const restore = useArchiveForTests(memoryBlobs(), "r2");
+    const master = fs.readFileSync(sine("effects", 0.4));
+    const sha = sha256Of(master);
+    const lang = await uniqueLang();
+    const team = await newTeamIn(lang, true, "encode-effects");
+    const keys = async (table: "take_encoding" | "take_pieces") =>
+      (await db().query(`select "profile" from "${table}" where "sha256" = $1 order by "id"`, [sha])).rows.map((row) => row.profile);
+    const setEffects = (effects: string) =>
+      asSystem.query(
+        `insert into "voice_effect" ("teamId", "lang", "key", "effects") values ($1, $2, 'scourge', $3)
+         on conflict ("teamId", "lang", "key") do update set "effects" = excluded."effects"`,
+        [team, lang, effects],
+      );
+    try {
+      await setEffects("reverb=-15:40:1:4500");
+      const first = await commitTake("quests", "gossip/effects.mp3", master, { lineId: "g:effects", voice: "scourge-male-dark" }, { lang });
+      const wet = `${PROFILE}+reverb=-15:40:1:4500`;
+      expect(await keys("take_encoding")).toEqual([wet]);
+      expect(await keys("take_pieces")).toEqual([wet]);
+      const { rows } = await db().query(`select "durationSec"::float8 as "sec" from "take_encoding" where "sha256" = $1`, [sha]);
+      // The 2 s clip and its reverb's tail.
+      expect(rows[0].sec).toBeGreaterThan(3);
+      expect((await encodeMissingForPack("quests", lang, team)).encoded).toBe(0);
+
+      await setEffects("lowshelf=120:3");
+      const next = `${PROFILE}+lowshelf=120:3`;
+      expect((await encodeMissingForPack("quests", lang, team)).encoded).toBe(1);
+      expect((await cutMissingForPack("quests", lang, team, 60_000)).cut).toBe(1);
+      expect(await keys("take_encoding")).toEqual([wet, next]);
+      expect(await keys("take_pieces")).toEqual([wet, next]);
+
+      await setEffects("lowshelf=120:6");
+      await restoreTake("quests", "gossip/effects.mp3", first.version, lang, null);
+      expect(await keys("take_encoding")).toEqual([wet, next, `${PROFILE}+lowshelf=120:6`]);
+    } finally {
+      restore();
+      await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+      await db().query(`delete from "take_pieces" where "sha256" = $1`, [sha]);
+      await asSystem.query(`delete from "voice_effect" where "teamId" = $1`, [team]);
+      await asSystem.query(`delete from "activity" where "lang" = $1`, [lang]);
+      await asSystem.query(`delete from "take" where "teamId" = $1`, [team]);
+      await dropTeam(team);
+      await dropLang(lang);
     }
   });
 
