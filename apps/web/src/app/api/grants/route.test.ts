@@ -6,10 +6,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeDb } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 import type { Viewer } from "@/lib/permissions";
+import { tableOf } from "@/lib/tables";
 import { forgetTeams, sharedLangs } from "@/lib/teams/store";
-import { addMember, asSystem, dropLang, dropTeam, newTeamIn, plainTeam, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
+import { addMember, asSystem, dropLang, dropTeam, newTeamIn, plainTeam, setTeamGame, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
 
 const who = vi.hoisted(() => ({ viewer: { role: null, grants: [] } as Viewer, id: "" }));
 // The address of the page the call is made from, which names the team a site owner acts in.
@@ -312,71 +314,57 @@ describe("/api/grants in a language with two teams", () => {
   });
 
   it("gives text for the game of the page a site owner is on, whichever team the person is in", async () => {
-    await asSystem.query(`update "team" set "game" = 'retail' where "id" = $1`, [teamB]);
-    forgetTeams();
+    await setTeamGame(teamB, "retail");
     who.id = granter.id;
     who.viewer = { role: "admin", grants: [] };
-    const holds = async (schema: string) =>
-      (await systemRows(`select 1 from "${schema}"."language_grant" where "userId" = $1`, [v.id])).length;
+    const holds = async (game: Game) =>
+      (await systemRows(`select 1 from ${tableOf(game, "language_grant")} where "userId" = $1`, [v.id])).length;
     const [{ slug }] = await systemRows<{ slug: string }>(`select "slug" from "team" where "id" = $1`, [teamB]);
     page.path = `/${slug}/${lang}/admin`;
     expect((await putFor(`${v.id}@example.invalid`, ["text"])).status).toBe(200);
-    expect([await holds("public"), await holds("retail")]).toEqual([0, 1]);
+    expect([await holds("classic"), await holds("retail")]).toEqual([0, 1]);
 
     expect((await remove("text", v.id, lang)).status).toBe(200);
-    expect([await holds("public"), await holds("retail")]).toEqual([0, 0]);
+    expect([await holds("classic"), await holds("retail")]).toEqual([0, 0]);
   });
 
-  it("gives and takes text for the game the Users page names, and answers with every team's grants", async () => {
-    await asSystem.query(`update "team" set "game" = 'retail' where "id" = $1`, [teamB]);
-    forgetTeams();
+  const siteGive = (userId: string, games: string[]) =>
+    PUT(
+      new Request("https://example.com/api/grants?site=1", {
+        method: "PUT",
+        body: JSON.stringify({ email: `${userId}@example.invalid`, lang, capabilities: ["text"], games }),
+      }),
+    );
+  const siteTake = (userId: string, game: string) =>
+    DELETE(
+      new Request(
+        `https://example.com/api/grants?${new URLSearchParams({ userId, lang, capability: "text", game, site: "1" })}`,
+        { method: "DELETE" },
+      ),
+    );
+
+  it("gives and takes text for the games the Users page names, and answers with every team's grants", async () => {
+    await setTeamGame(teamB, "retail");
     who.id = granter.id;
     who.viewer = { role: "admin", grants: [] };
-    const fromUsers = async (method: "PUT" | "DELETE", game: string) => {
-      const response =
-        method === "PUT"
-          ? await PUT(
-              new Request("https://example.com/api/grants?site=1", {
-                method,
-                body: JSON.stringify({ email: `${v.id}@example.invalid`, lang, capabilities: ["text"], game }),
-              }),
-            )
-          : await DELETE(
-              new Request(
-                `https://example.com/api/grants?${new URLSearchParams({ userId: v.id, lang, capability: "text", game, site: "1" })}`,
-                { method },
-              ),
-            );
+    const textOf = async (response: Response) => {
       expect(response.status).toBe(200);
       const { grants } = (await response.json()) as { grants: { userId: string; lang: string; capability: string; game: string }[] };
       const here = grants.filter((grant) => grant.lang === lang);
       expect(here.map((grant) => grant.userId)).toContain(w.id);
       return here.filter((grant) => grant.userId === v.id && grant.capability === "text").map((grant) => grant.game);
     };
-    expect(await fromUsers("PUT", "retail")).toEqual(["retail"]);
-    expect(await fromUsers("PUT", "classic")).toEqual(["classic", "retail"]);
-    expect(await fromUsers("DELETE", "retail")).toEqual(["classic"]);
-    expect(await fromUsers("DELETE", "classic")).toEqual([]);
+    expect(await textOf(await siteGive(v.id, ["retail"]))).toEqual(["retail"]);
+    expect(await textOf(await siteTake(v.id, "retail"))).toEqual([]);
+    expect(await textOf(await siteGive(v.id, ["classic", "retail"]))).toEqual(["classic", "retail"]);
+    expect(await textOf(await siteTake(v.id, "retail"))).toEqual(["classic"]);
   });
 
-  it("refuses the Users page's requests to anybody but a site owner, and a game that is none", async () => {
-    const give = (game: string) =>
-      PUT(
-        new Request("https://example.com/api/grants?site=1", {
-          method: "PUT",
-          body: JSON.stringify({ email: `${fresh.id}@example.invalid`, lang, capabilities: ["text"], game }),
-        }),
-      );
-    const take = (game: string) =>
-      DELETE(
-        new Request(
-          `https://example.com/api/grants?${new URLSearchParams({ userId: fresh.id, lang, capability: "text", game, site: "1" })}`,
-          { method: "DELETE" },
-        ),
-      );
-    expect([(await give("retail")).status, (await take("retail")).status]).toEqual([403, 403]);
+  it("refuses the Users page's requests to anybody but a site owner, and text of no game", async () => {
+    expect([(await siteGive(fresh.id, ["retail"])).status, (await siteTake(fresh.id, "retail")).status]).toEqual([403, 403]);
     who.viewer = { role: "admin", grants: [] };
-    expect([(await give("tbc")).status, (await take("tbc")).status]).toEqual([400, 400]);
+    expect([(await siteGive(fresh.id, ["tbc"])).status, (await siteTake(fresh.id, "tbc")).status]).toEqual([400, 400]);
+    expect((await siteGive(fresh.id, [])).status).toBe(400);
   });
 
   it("files a site owner's removal of a team's row under that team", async () => {

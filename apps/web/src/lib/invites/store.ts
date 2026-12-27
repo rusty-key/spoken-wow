@@ -425,7 +425,7 @@ export async function acceptInvite(
   // `text` needs only a team of the same game, whose text it is.
   if (!isAdmin(viewer?.role)) {
     const now = await teamIn(invite.invitedById, lang);
-    const sameGame = now === team || (now !== null && (await gameOfTeam(now)) === game);
+    const sameGame = now !== null && (await gameOfTeam(now)) === game;
     const lost = capabilities.find((one) => (one === "text" ? !sameGame : now !== team));
     if (lost) return { ok: false, reason: "inviter-cannot-grant", inviterName, capability: lost };
   }

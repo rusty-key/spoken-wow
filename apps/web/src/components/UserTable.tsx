@@ -22,7 +22,6 @@ import {
 import { authClient } from "@/lib/auth-client";
 import type { GrantRow } from "@/lib/grants/store";
 import { giveSiteGrants, takeSiteGrant } from "@/lib/grants/client";
-import { DEFAULT_GAME, GAMES } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import { nextUserSort, usersQuery, type UserSort } from "@/lib/users/sort";
 import { cn } from "@/lib/utils";
@@ -103,17 +102,15 @@ export default function UserTable({
     return true;
   }
 
-  /** One request a game, since a request's `text` is of one; what is no game's goes with the first. */
-  async function grant(userId: string, email: string, lang: Lang, choices: readonly GrantChoice[]) {
-    const games = GAMES.filter((game) => choices.some((choice) => choice.game === game));
-    for (const [index, game] of (games.length ? games : [DEFAULT_GAME]).entries()) {
-      const capabilities = choices
-        .filter((choice) => choice.game === game || (index === 0 && choice.game === null))
-        .map((choice) => choice.capability);
-      if (!(await saving(userId, () => giveSiteGrants(lang, email, capabilities, game)))) return false;
-    }
-    return true;
-  }
+  const grant = (userId: string, email: string, lang: Lang, choices: readonly GrantChoice[]) =>
+    saving(userId, () =>
+      giveSiteGrants(
+        lang,
+        email,
+        [...new Set(choices.map((choice) => choice.capability))],
+        choices.flatMap((choice) => choice.game ?? []),
+      ),
+    );
 
   const revoke = (userId: string, lang: Lang, { capability, game }: GrantChoice) =>
     void saving(userId, () => takeSiteGrant(lang, userId, capability, game));

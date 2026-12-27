@@ -49,9 +49,14 @@ export function entryOf(row: BarkRow): BarkEntry {
   };
 }
 
-/** In type order, then greeting, farewell, pissed, then the game's file order. None for a Retail team: the clips are Classic's. */
+/** Whether the language is read in a game with barks: the clips are Classic's, and `npc_bark` names no game. */
+export async function hasBarks(lang: Lang): Promise<boolean> {
+  return (await gameOf(lang)) === DEFAULT_GAME;
+}
+
+/** In type order, then greeting, farewell, pissed, then the game's file order. None in a game without barks. */
 export async function barkCatalogue(lang: Lang, gameFile?: number): Promise<BarkEntry[]> {
-  if ((await gameOf(lang)) !== DEFAULT_GAME) return [];
+  if (!(await hasBarks(lang))) return [];
   const rows = await readAs<BarkRow>(
     lang,
     `with "played" as (

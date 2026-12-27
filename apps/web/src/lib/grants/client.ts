@@ -34,12 +34,9 @@ export const giveGrants = (place: Place, email: string, capabilities: readonly s
 export const takeGrant = (place: Place, userId: string, capability: string) =>
   sendGrants("DELETE", withLang(place, `/api/grants?${new URLSearchParams({ userId, lang: place.lang, capability })}`));
 
-/**
- * The Users page's own: it belongs to no team, so it names the game a `text` grant is of, and is
- * answered with every grant on the site.
- */
-export const giveSiteGrants = (lang: Lang, email: string, capabilities: readonly string[], game: Game | null) =>
-  sendGrants("PUT", "/api/grants?site=1", { email, lang, capabilities, ...(game && { game }) });
+/** For the Users page, which belongs to no team: the answer is every grant on the site. */
+export const giveSiteGrants = (lang: Lang, email: string, capabilities: readonly string[], games: readonly Game[]) =>
+  sendGrants("PUT", "/api/grants?site=1", { email, lang, capabilities, games });
 
 export const takeSiteGrant = (lang: Lang, userId: string, capability: string, game: Game | null) =>
   sendGrants(

@@ -192,7 +192,7 @@ export function isOtherTeam(error: unknown): boolean {
  *
  * Team capabilities go to `options.team`, else the team the granter works on the language in,
  * else the language's one team. Somebody who works on it in another team is refused with
- * OtherTeamError. `text` is of `options.textGame`, else of that team's game. `options.within`
+ * OtherTeamError. `text` is given for each of `options.textGames`, else for that team's game. `options.within`
  * runs first on the same transaction.
  */
 export async function addGrants(
@@ -200,7 +200,7 @@ export async function addGrants(
   lang: string,
   capabilities: readonly Capability[],
   grantedBy: string,
-  options: { team?: TeamId; textGame?: Game; within?: (client: ClientBase) => Promise<void> } = {},
+  options: { team?: TeamId; textGames?: readonly Game[]; within?: (client: ClientBase) => Promise<void> } = {},
 ): Promise<void> {
   if (!isLang(lang)) throw new Error(`${lang} is not a language this site knows`);
   const members = capabilities.filter((capability) => capability !== "text");
@@ -211,7 +211,7 @@ export async function addGrants(
     ? (options.team ?? (teams ? await teamIn(grantedBy, lang) : null) ?? (await teamOf(lang)))
     : await ownerOrAll(lang);
   const landing = options.team ?? (team === ALL_TEAMS ? null : team);
-  const game = options.textGame ?? (landing ? await gameOfTeam(landing) : DEFAULT_GAME);
+  const textGames = options.textGames ?? [landing ? await gameOfTeam(landing) : DEFAULT_GAME];
   try {
     await withTeam(team, async (client) => {
       // First, so that a throw from it grants nothing.
@@ -220,7 +220,11 @@ export async function addGrants(
         const theirs = await teamIn(userId, lang, client);
         if (theirs && theirs !== team) throw new OtherTeamError(lang);
       }
-      const added = await grantOn(client, game, team, userId, lang, capabilities, grantedBy);
+      const added: Capability[] = [];
+      if (members.length < capabilities.length) {
+        for (const game of textGames) added.push(...(await grantOn(client, game, team, userId, lang, ["text"], grantedBy)));
+      }
+      if (members.length) added.push(...(await insertMembers(client, team, userId, lang, members, grantedBy)));
       await recordActivities(
         added.map((capability) => ({
           kind: "grant.added",
@@ -310,7 +314,7 @@ export async function removeGrant(
 
 /**
  * With `team`, a team capability is removed only from that team. `text` is removed from
- * `textGame`, else from the team's game, else from the reader's. Null when there was nothing to
+ * `textGame`, else from the reader's game. Null when there was nothing to
  * remove; else the team the removed row was in, none for `text`.
  */
 async function deleteGrant(
@@ -321,7 +325,7 @@ async function deleteGrant(
   textGame?: Game,
 ): Promise<{ team?: TeamId } | null> {
   if (capability === "text") {
-    const game = textGame ?? (team ? await gameOfTeam(team) : await gameOf(lang));
+    const game = textGame ?? (await gameOf(lang));
     const rows = await query(
       `delete from ${tableOf(game, "language_grant")} where "userId" = $1 and "lang" = $2 returning 1`,
       [userId, lang],

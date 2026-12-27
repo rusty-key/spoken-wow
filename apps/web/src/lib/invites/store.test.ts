@@ -6,7 +6,9 @@ import { createHash } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeDb, withTeam } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
+import { tableOf } from "@/lib/tables";
 import { teamIn } from "@/lib/teams/acting";
 import { forgetTeams } from "@/lib/teams/store";
 import {
@@ -16,6 +18,7 @@ import {
   dropTeam,
   newTeamIn,
   plainTeam,
+  setTeamGame,
   systemRows,
   testUser,
   uniqueLang,
@@ -270,11 +273,10 @@ describe("an invite to look after a game's text", () => {
     users.push(made);
     return made;
   };
-  const team = async (game: "classic" | "retail") => {
+  const team = async (game: Game) => {
     const id = await newTeamIn(lang, false, `invites-${game}`);
-    await asSystem.query(`update "team" set "game" = $2 where "id" = $1`, [id, game]);
     teams.push(id);
-    forgetTeams();
+    await setTeamGame(id, game);
     return id;
   };
   const invited = async (to: { id: string }, by: { id: string }, into: string) => {
@@ -282,19 +284,15 @@ describe("an invite to look after a game's text", () => {
     const { token } = await createInvite({ ...args({ email: address, lang, invitedBy: by.id, team: into }), capabilities: ["text"] });
     return () => acceptInvite(token, { id: to.id, email: address });
   };
-  const maintains = (schema: "public" | "retail", userId: string) =>
-    systemRows(`select "lang" from "${schema}"."language_grant" where "userId" = $1`, [userId]);
+  const maintains = (game: Game, userId: string) =>
+    systemRows(`select "lang" from ${tableOf(game, "language_grant")} where "userId" = $1`, [userId]);
 
   afterEach(async () => {
-    for (const id of teams) {
-      await asSystem.query(`delete from "activity" where "teamId" = $1`, [id]);
-      await dropTeam(id);
-    }
+    for (const id of teams) await dropTeam(id);
     await dropLang(lang);
     for (const one of users) await one.cleanup();
     teams = [];
     users = [];
-    forgetTeams();
   });
 
   it("gives nothing once its inviter works in the other game", async () => {
@@ -307,7 +305,7 @@ describe("an invite to look after a game's text", () => {
     await addMember(retail, admin.id, lang, "admin");
 
     expect(await accept()).toMatchObject({ ok: false, reason: "inviter-cannot-grant", capability: "text" });
-    expect(await maintains("public", guest.id)).toEqual([]);
+    expect(await maintains("classic", guest.id)).toEqual([]);
     expect(await maintains("retail", guest.id)).toEqual([]);
   });
 
@@ -320,7 +318,7 @@ describe("an invite to look after a game's text", () => {
     const accept = await invited(guest, admin, retail);
 
     expect(await accept()).toMatchObject({ ok: true });
-    expect(await maintains("public", guest.id)).toEqual([]);
+    expect(await maintains("classic", guest.id)).toEqual([]);
     expect(await maintains("retail", guest.id)).toEqual([{ lang }]);
   });
 });

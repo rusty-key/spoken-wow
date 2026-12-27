@@ -28,7 +28,7 @@ export const CAPABILITY_COLOURS: Record<Capability, string> = {
   admin: "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300",
 };
 
-/** A capability to give or take, with the game it is of: `text` is one game's, the rest a team's. */
+/** `text` is one game's; every other capability is a team's, its game null. */
 export type GrantChoice = Pick<GrantRow, "capability" | "game">;
 
 const CHOICES: readonly GrantChoice[] = CAPABILITIES.flatMap((capability): GrantChoice[] =>
@@ -193,13 +193,13 @@ function GrantPicker({
   const label = useChoiceLabel();
   const langs = allLangs().filter((code) => offer(code).length > 0);
   const [lang, setLang] = useState(fixed ?? langs[0]);
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [picked, setPicked] = useState<ReadonlySet<GrantChoice>>(new Set());
   const offered = lang ? offer(lang) : [];
 
-  const toggle = (key: string) =>
+  const toggle = (choice: GrantChoice) =>
     setPicked((current) => {
       const next = new Set(current);
-      if (!next.delete(key)) next.add(key);
+      if (!next.delete(choice)) next.add(choice);
       return next;
     });
 
@@ -209,7 +209,7 @@ function GrantPicker({
       onSubmit={(event) => {
         event.preventDefault();
         // In CHOICES' order, whatever order they were ticked in.
-        if (lang && picked.size) onPick(lang, offered.filter((choice) => picked.has(keyOf(choice))));
+        if (lang && picked.size) onPick(lang, offered.filter((choice) => picked.has(choice)));
       }}
     >
       {fixed ? null : (
@@ -239,9 +239,9 @@ function GrantPicker({
             type="button"
             size="sm"
             variant="outline"
-            aria-pressed={picked.has(keyOf(choice))}
-            className={cn(picked.has(keyOf(choice)) ? CAPABILITY_COLOURS[choice.capability] : "text-muted-foreground")}
-            onClick={() => toggle(keyOf(choice))}
+            aria-pressed={picked.has(choice)}
+            className={cn(picked.has(choice) ? CAPABILITY_COLOURS[choice.capability] : "text-muted-foreground")}
+            onClick={() => toggle(choice)}
           >
             {label(choice)}
           </Button>

@@ -2,8 +2,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { asTeam } from "@/lib/teams/acting";
-import { forgetTeams } from "@/lib/teams/store";
-import { asSystem, dropTeam, newTeamIn } from "@/lib/teams/testing";
+import { asSystem, dropTeam, newTeamIn, setTeamGame } from "@/lib/teams/testing";
 
 import { parseBarkLineId } from "@/lib/contributions/naming";
 
@@ -81,8 +80,7 @@ describe("somebody acting in a Retail team", () => {
   it("reads, edits and restores none of Classic's barks", async () => {
     const retail = await newTeamIn("enUS", false, "barks-retail");
     try {
-      await asSystem.query(`update "team" set "game" = 'retail' where "id" = $1`, [retail]);
-      forgetTeams();
+      await setTeamGame(retail, "retail");
       await extracted("Hail.");
       await asTeam("enUS", retail, async () => {
         expect(await barkHistory(ID, "enUS")).toEqual([]);

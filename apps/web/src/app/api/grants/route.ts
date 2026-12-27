@@ -11,7 +11,7 @@ import { headers } from "next/headers";
 
 import { auth } from "@/lib/auth";
 import { addGrants, listGrants, OtherTeamError, refusedGrant, removeGrant, userByEmail, viewerOf } from "@/lib/grants/store";
-import { isGame } from "@/lib/game";
+import { isGame, type Game } from "@/lib/game";
 import { deletingResponse } from "@/lib/teams/deleting";
 import { listingFor, notAllowed } from "@/lib/invites/listing";
 import {
@@ -23,6 +23,7 @@ import {
   revokeOpenFor,
   normalEmail,
 } from "@/lib/invites/store";
+import type { Lang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { isAdmin, isCapability, removesOwnAdmin, type Viewer } from "@/lib/permissions";
 import { teamIn } from "@/lib/teams/acting";
@@ -37,12 +38,17 @@ async function viewer(): Promise<{ viewer: Viewer; userId: string } | null> {
   return session && seen ? { viewer: seen, userId: session.user.id } : null;
 }
 
-/** A request of the Users page, which belongs to no team: it names its game and shows every team's grants. */
+/** The Users page belongs to no team, so it names its games and is answered with every team's grants. */
 const ofSite = (request: Request) => new URL(request.url).searchParams.get("site") === "1";
+
+/** The games a request's `text` is for; null when the Users page names none the site voices. */
+async function textGamesOf(site: boolean, lang: Lang, named: unknown): Promise<Game[] | null> {
+  if (!site) return [await gameOf(lang)];
+  return Array.isArray(named) && named.length > 0 && named.every(isGame) ? named : null;
+}
 
 const wrongGame = () => Response.json({ error: "game is not one the site voices" }, { status: 400 });
 
-/** What a save answers: the grants its own page lists. */
 async function saved(who: { viewer: Viewer; userId: string }, site: boolean, extra: Record<string, unknown> = {}) {
   return site ? Response.json({ grants: await listGrants(), invites: [], ...extra }) : listingFor(who.viewer, who.userId, extra);
 }
@@ -62,7 +68,7 @@ export async function PUT(request: Request) {
     email?: unknown;
     lang?: unknown;
     capabilities?: unknown;
-    game?: unknown;
+    games?: unknown;
   };
   const { email, capabilities } = body;
   const lang = await knownLang(body.lang);
@@ -75,8 +81,8 @@ export async function PUT(request: Request) {
   ) {
     return Response.json({ error: "expected { email, lang, capabilities: [...] }" }, { status: 400 });
   }
-  const named = site ? body.game : undefined;
-  if (named !== undefined && !isGame(named)) return wrongGame();
+  const textGames = capabilities.includes("text") ? await textGamesOf(site, lang, body.games) : [];
+  if (!textGames) return wrongGame();
   const address = normalEmail(email);
   if (!address) return Response.json({ error: `${email} is not an email address` }, { status: 400 });
   // By email, not by id: a language admin cannot list the users, and an address is what
@@ -96,8 +102,7 @@ export async function PUT(request: Request) {
     try {
       await addGrants(user.id, lang, capabilities, who.userId, {
         team,
-        // A team's page shows its own game's text maintainers, wherever the person works.
-        textGame: named ?? (await gameOf(lang)),
+        textGames,
         within: (client) => revokeOpenFor(client, lang, address, user.id, capabilities, who.userId),
       });
     } catch (error) {
@@ -150,8 +155,8 @@ export async function DELETE(request: Request) {
   if (!userId || !lang || !isCapability(capability)) {
     return Response.json({ error: "userId, lang and capability are required" }, { status: 400 });
   }
-  const named = site ? (params.get("game") ?? undefined) : undefined;
-  if (named !== undefined && !isGame(named)) return wrongGame();
+  const textGames = capability === "text" ? await textGamesOf(site, lang, params.getAll("game")) : [];
+  if (!textGames) return wrongGame();
   // A site owner works on the target's team, not the one they act in.
   const theirTeam = isAdmin(who.viewer.role) ? await teamIn(userId, lang) : undefined;
   const kind = theirTeam ? await teamKindOf(theirTeam) : (await actingTeamRow(lang))?.kind;
@@ -166,6 +171,6 @@ export async function DELETE(request: Request) {
       ? [undefined, undefined]
       : await Promise.all([teamIn(who.userId, lang), teamIn(userId, lang)]);
   if (team && theirs && theirs !== team) return notAllowed();
-  await removeGrant(userId, lang, capability, who.userId, team ?? undefined, named);
+  await removeGrant(userId, lang, capability, who.userId, team ?? undefined, textGames[0]);
   return saved(who, site);
 }

@@ -65,18 +65,18 @@ test("offers the text of the game not held yet, and gives it for that game", asy
   await userEvent.click(choices.getByRole("button", { name: /Retail/ }));
   await userEvent.click(screen.getByRole("button", { name: /^Grant in/ }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ capabilities: ["text"], game: "retail" });
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ capabilities: ["text"], games: ["retail"] });
 });
 
-test("gives both games' text, and the team's capabilities once", async () => {
+test("gives both games' text and the team's capabilities in one save", async () => {
   table([{ ...text("classic"), capability: "record", game: null, teamSlug: "german" }]);
   await userEvent.click(screen.getByRole("button", { name: /more.*German/i }));
   const choices = within(screen.getByRole("group"));
   for (const name of [/Classic/, /Retail/, "edit"]) await userEvent.click(choices.getByRole("button", { name }));
   await userEvent.click(screen.getByRole("button", { name: /^Grant in/ }));
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-  expect(fetchMock.mock.calls.map((call) => JSON.parse(call[1].body))).toMatchObject([
-    { capabilities: ["text", "edit"], game: "classic" },
-    { capabilities: ["text"], game: "retail" },
-  ]);
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+    capabilities: ["text", "edit"],
+    games: ["classic", "retail"],
+  });
 });

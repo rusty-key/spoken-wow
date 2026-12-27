@@ -8,13 +8,12 @@ import type { PoolClient } from "pg";
 
 import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
-import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
-import { gameOf, withTextTeam } from "@/lib/teams/store";
+import { withTextTeam } from "@/lib/teams/store";
 
 import { parseBarkLineId, type BarkKey } from "@/lib/contributions/naming";
 
-import type { BarkKind } from "./catalogue";
+import { hasBarks, type BarkKind } from "./catalogue";
 
 export type BarkVersion = {
   lineId: string;
@@ -47,11 +46,14 @@ function keyOf(lineId: string): BarkKey {
 
 const params = (key: BarkKey, lang: Lang) => [key.gameFile, key.race, key.gender, key.flavor, lang];
 
+/** Somebody acting in a game without barks holds that game's `text`, not the barks'. */
+async function requireBarks(lineId: string, lang: Lang): Promise<void> {
+  if (!(await hasBarks(lang))) throw new BarkMissing(`${lineId} is not a bark on the site`);
+}
+
 /** The bark's rows, locked, so two first saves cannot both claim the next version. */
 async function lockRows(client: PoolClient, lineId: string, lang: Lang): Promise<{ key: BarkKey; rows: Row[] }> {
   const key = keyOf(lineId);
-  // Only Classic has barks, and somebody acting in another game holds that game's `text`.
-  if ((await gameOf(lang)) !== DEFAULT_GAME) throw new BarkMissing(`${lineId} is not a bark on the site`);
   const { rows } = await client.query<Row>(
     `select ${COLUMNS} from "npc_bark" where ${WHERE} order by "version" desc for update`,
     params(key, lang),
@@ -63,7 +65,7 @@ async function lockRows(client: PoolClient, lineId: string, lang: Lang): Promise
 /** Every version of one bark in one language, newest first. */
 export async function barkHistory(lineId: string, lang: Lang): Promise<BarkVersion[]> {
   const key = parseBarkLineId(lineId);
-  if (!key || (await gameOf(lang)) !== DEFAULT_GAME) return [];
+  if (!key || !(await hasBarks(lang))) return [];
   const rows = await query<Row>(
     `select ${COLUMNS} from "npc_bark" where ${WHERE} order by "version" desc`,
     params(key, lang),
@@ -81,6 +83,7 @@ export async function saveBark(args: {
   expectedVersion?: number | null;
 }): Promise<BarkVersion & { wrote: boolean }> {
   const { lang, lineId } = args;
+  await requireBarks(lineId, lang);
   return withTextTeam(lang, async (client, team) => {
     const { key, rows } = await lockRows(client, lineId, lang);
     const current = rows.find((row) => row.isCurrent);
@@ -112,6 +115,7 @@ export async function saveBark(args: {
 
 /** Puts an earlier version back by moving the live flag. */
 export async function restoreBark(lineId: string, version: number, lang: Lang, by: string | null): Promise<BarkVersion> {
+  await requireBarks(lineId, lang);
   return withTextTeam(lang, async (client, team) => {
     const { key, rows } = await lockRows(client, lineId, lang);
     if (!rows.some((row) => row.version === version)) throw new BarkMissing(`${lineId} has no version ${version}`);
