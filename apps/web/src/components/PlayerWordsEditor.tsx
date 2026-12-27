@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useState } from "react";
 
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,6 +92,7 @@ export default function PlayerWordsEditor({
 }) {
   const t = useUiText().playerWords;
   const router = useRouter();
+  const place = usePlace();
   const [words, setWords] = useState<Draft>(() => draftOf(initial));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -113,7 +115,7 @@ export default function PlayerWordsEditor({
     setBusy(true);
     setError(null);
     const body = next && { m: formsOf(next, "m"), f: formsOf(next, "f"), quantity: next.quantity };
-    const result = await send(withLang({ lang, team: null }, "/api/languages/player-words"), "PUT", { words: body });
+    const result = await send(withLang(place, "/api/languages/player-words"), "PUT", { words: body });
     setBusy(false);
     if (!result.ok) return setError(result.error);
     if (!next) setWords(draftOf(defaults));
