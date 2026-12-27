@@ -1009,13 +1009,13 @@ export const EN = {
       from: "From (s)",
       length: "Length (s)",
       transcript: "Transcript, which must match the clip exactly",
-      alwaysUse: "Always speak this voice with fish.audio",
+      alwaysUse: "Always speak this voice with fish.audio for me",
       reCut: "Re-cut",
       tooShort: "That clip is only {seconds} s long.",
       saveTranscript: "Save transcript",
       remove: "Remove",
       pinNote:
-        "Its lines go to fish.audio even for somebody generating with ElevenLabs, on their own fish.audio key and settings. A narrated line goes with it, so the narrator needs a reference too.",
+        "Only your own lines move: they go to fish.audio even while you generate with ElevenLabs, on your fish.audio key and settings. A narrated line goes with it, so the narrator needs a reference too.",
       lede:
         "fish.audio speaks this voice from {min}-{max} seconds of one clip and a transcript of it, sent with every line. Nothing is cloned into an account, so one reference works for everybody. Cutting one transcribes it on your fish.audio key.",
       clip: "Clip",

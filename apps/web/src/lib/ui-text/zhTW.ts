@@ -2011,7 +2011,7 @@ const zhTW: Dictionary = {
     },
     reference: {
       addClipFirst: "請先新增一段音訊。",
-      alwaysUse: "這個聲線一律使用 fish.audio",
+      alwaysUse: "我產生時，這個聲線一律使用 fish.audio",
       cut: "剪出參考音訊",
       from: "起點（秒）",
       importSeed: "匯入 {voice} 的種子音訊，合併成一個錄音版本",
@@ -2020,7 +2020,7 @@ const zhTW: Dictionary = {
       clip: "音訊",
       importFailed: "匯入失敗（{status}）",
       noClipsNoSeed: "還沒有音訊，這個聲線也沒有種子音訊。到 ElevenLabs 分頁上傳一些，才能裁切參考音訊。",
-      pinNote: "它的台詞即使對用 ElevenLabs 產生的人也會送到 fish.audio，並用他們自己的 fish.audio 金鑰與設定。旁白台詞也會一起送去，所以旁白也需要參考音訊。",
+      pinNote: "只影響你自己產生的內容：即使你用 ElevenLabs 產生，它的台詞也會送到 fish.audio，並用你的 fish.audio 金鑰與設定。旁白台詞也會一起送去，所以旁白也需要參考音訊。",
       reCut: "重新裁切",
       requestFailed: "失敗（{status}）",
       saveTranscript: "儲存逐字稿",

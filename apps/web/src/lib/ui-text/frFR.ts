@@ -2023,7 +2023,7 @@ const frFR: Dictionary = {
     },
     reference: {
       addClipFirst: "Ajoutez d'abord un extrait.",
-      alwaysUse: "Toujours dire cette voix avec fish.audio",
+      alwaysUse: "Toujours dire cette voix avec fish.audio pour moi",
       cut: "Découper la référence",
       from: "De (s)",
       importSeed: "Importer les extraits d'origine de {voice}, fusionnés en une seule prise",
@@ -2032,7 +2032,7 @@ const frFR: Dictionary = {
       clip: "Extrait",
       importFailed: "l'importation a échoué ({status})",
       noClipsNoSeed: "Aucun extrait pour l'instant, et aucun extrait d'origine pour cette voix. Téléversez-en dans l'onglet ElevenLabs pour couper une référence.",
-      pinNote: "Ses répliques vont à fish.audio même pour qui génère avec ElevenLabs, avec sa propre clé et ses propres réglages fish.audio. Une réplique narrée l'accompagne, donc la voix off a besoin d'une référence elle aussi.",
+      pinNote: "Ne concerne que ce que vous générez : ses répliques vont à fish.audio même quand vous générez avec ElevenLabs, avec votre clé et vos réglages fish.audio. Une réplique narrée l'accompagne, donc la voix off a besoin d'une référence elle aussi.",
       reCut: "Recouper",
       requestFailed: "échec ({status})",
       saveTranscript: "Enregistrer la transcription",

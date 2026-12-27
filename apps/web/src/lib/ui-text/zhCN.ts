@@ -1974,7 +1974,7 @@ const zhCN: Dictionary = {
     },
     reference: {
       addClipFirst: "请先添加片段。",
-      alwaysUse: "这条声线始终用 fish.audio 朗读",
+      alwaysUse: "我生成时，这条声线始终用 fish.audio 朗读",
       cut: "截取参考音频",
       from: "起始（秒）",
       importSeed: "导入 {voice} 的种子片段，合并成一条录音",
@@ -1983,7 +1983,7 @@ const zhCN: Dictionary = {
       clip: "片段",
       importFailed: "导入失败（{status}）",
       noClipsNoSeed: "还没有片段，这条声线也没有种子片段。请先在 ElevenLabs 标签页上传，才能截取参考音频。",
-      pinNote: "即使有人用 ElevenLabs 生成，它的台词也走 fish.audio，使用对方自己的 fish.audio 密钥和设置。旁白台词也会跟着走，所以旁白也需要一份参考音频。",
+      pinNote: "只影响你自己生成的内容：即使你用 ElevenLabs 生成，它的台词也走 fish.audio，使用你的 fish.audio 密钥和设置。旁白台词也会跟着走，所以旁白也需要一份参考音频。",
       reCut: "重新截取",
       requestFailed: "失败（{status}）",
       saveTranscript: "保存逐字稿",

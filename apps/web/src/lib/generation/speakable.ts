@@ -8,7 +8,7 @@ import { readApiKey } from "@/lib/api-key";
 import type { Lang } from "@/lib/lang";
 import type { Rosters } from "@/lib/search";
 import { currentSession } from "@/lib/session";
-import { pinnedVoices } from "@/lib/voices/references";
+import { pinnedVoices } from "@/lib/voices/pins";
 
 import { readPreference } from "./preference";
 import { speakerFrom } from "./speakers/for";
@@ -23,9 +23,9 @@ export async function viewerSpender(lang: Lang): Promise<Spender | null> {
   return { userId, provider: (await readPreference(userId, lang)).provider };
 }
 
-/** A pinned voice's line is a fish.audio job in whatever batch it falls in. */
-export async function pinnedFor(lang: Lang, provider: Provider): Promise<Set<string>> {
-  return provider === "fish" ? new Set<string>() : pinnedVoices(lang);
+/** A line in a voice the spender pinned is a fish.audio job in whatever batch of theirs it falls in. */
+export async function pinnedFor({ userId, provider }: Spender, lang: Lang): Promise<Set<string>> {
+  return provider === "fish" ? new Set<string>() : pinnedVoices(lang, userId);
 }
 
 /**

@@ -71,7 +71,7 @@ export function linesForItems(
 }
 
 async function voicesFor(spender: Spender, lang: Lang): Promise<{ pinned: Set<string>; rosters: Rosters }> {
-  const pinned = await pinnedFor(lang, spender.provider);
+  const pinned = await pinnedFor(spender, lang);
   return { pinned, rosters: await rostersFor(spender, lang, pinned) };
 }
 

@@ -82,6 +82,17 @@ describe("submissionFrom", () => {
     ).toBe(null);
   });
 
+  it("refuses text that is only markup, which normalises to nothing", () => {
+    for (const text of ["$B", '<HTML><BODY><IMG src="x"/></BODY></HTML>']) {
+      expect(submissionFrom({ ...quests, text })).toBe(null);
+    }
+  });
+
+  it("keeps a line that is one aside opening with a tag's name", () => {
+    const text = "<A solitary bandit sits on the edge of the precipice.>";
+    expect(submissionFrom({ ...quests, text })?.text).toBe(text);
+  });
+
   it("dedups on the normalised text, so trailing whitespace is not a second row", () => {
     const spaced: Envelope = { ...quests, text: "Убей шестерых.   \n\n\n" };
     expect(submissionFrom(spaced)?.dedup).toBe(submissionFrom(quests)?.dedup);

@@ -5,7 +5,6 @@ import { Download, Loader2, Scissors, Trash2 } from "lucide-react";
 
 import { usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUiText } from "@/components/UiTextProvider";
@@ -30,7 +29,7 @@ import type { Sample } from "@/lib/voices/samples";
  */
 export type ReferenceView = Pick<
   Reference,
-  "sample" | "startSec" | "endSec" | "transcript" | "clipHash" | "pinned"
+  "sample" | "startSec" | "endSec" | "transcript" | "clipHash"
 >;
 
 type Props = {
@@ -67,7 +66,7 @@ export default function FishReference({
   );
   const [duration, setDuration] = useState<number | null>(null);
   const [transcript, setTranscript] = useState(initial?.transcript ?? "");
-  const [busy, setBusy] = useState<"import" | "cut" | "transcript" | "pin" | "delete" | null>(null);
+  const [busy, setBusy] = useState<"import" | "cut" | "transcript" | "delete" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // The chosen clip's length, from its metadata, so a window past its end is refused here
@@ -102,7 +101,7 @@ export default function FishReference({
         ? fill(words.tooShort, { seconds: duration.toFixed(1) })
         : null));
 
-  async function send(kind: "cut" | "transcript" | "pin" | "delete", init: RequestInit) {
+  async function send(kind: "cut" | "transcript" | "delete", init: RequestInit) {
     setBusy(kind);
     setError(null);
     try {
@@ -293,22 +292,6 @@ export default function FishReference({
               {busy === "delete" ? <Loader2 className="animate-spin" /> : <Trash2 />}
               {words.remove}
             </Button>
-          </div>
-          <div className="flex items-start gap-2">
-            <Checkbox
-              id={`${voice}-reference-pinned`}
-              checked={reference.pinned}
-              disabled={busy !== null}
-              onCheckedChange={(on) =>
-                send("pin", { method: "PATCH", body: JSON.stringify({ pinned: on === true }) })
-              }
-            />
-            <Label htmlFor={`${voice}-reference-pinned`} className="grid gap-0.5 text-xs font-normal">
-              <span className="font-medium">{words.alwaysUse}</span>
-              <span className="text-muted-foreground">
-                {words.pinNote}
-              </span>
-            </Label>
           </div>
         </div>
       )}

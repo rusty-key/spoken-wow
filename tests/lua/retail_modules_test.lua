@@ -60,7 +60,7 @@ end
 _G.UISpecialFrames = _G.UISpecialFrames or {}
 
 local GLOBALS = { "Spoken", "SpokenEnv", "SpokenSettings", "SpokenCompendium", "SpokenDungeons", "VoiceOver",
-    "SpokenQuestsCompendium", "SpokenQuestsText", "SpokenQuestFaces", "SpokenReadablesData", "SpokenReadablesPlaces",
+    "SpokenQuestsCompendium", "SpokenQuestsText", "SpokenQuestFaces", "SpokenReadablesData", "SpokenReadablesBookInfo",
     "SpokenBosses", "SpokenBossCreatures", "SpokenBossStories", "SpokenBossCameraGroups", "SpokenBossCameraNudges" }
 
 -- Every frame made, so the one before's events can be dropped when Spoken is loaded again.
@@ -119,7 +119,7 @@ local function Shipped(loaded)
         ["Forever's names"] = Z.ForeverNames, ["the areas not on Forever"] = Z.NotOnForever,
         ["the book index"] = SpokenReadablesData.index, ["the loose index"] = SpokenReadablesData.loose,
         ["the pages"] = SpokenReadablesData.pages, ["the books"] = SpokenReadablesData.books,
-        ["the books' owners"] = SpokenReadablesData.owners, ["the books' places"] = SpokenReadablesPlaces.books,
+        ["the books' owners"] = SpokenReadablesData.owners, ["the books' places"] = SpokenReadablesBookInfo.books,
         ["the bosses"] = SpokenBosses.maps, ["the bosses' creatures"] = SpokenBossCreatures,
         ["the bosses' stories"] = SpokenBossStories, ["the camera groups"] = SpokenBossCameraGroups,
         ["the camera nudges"] = SpokenBossCameraNudges,

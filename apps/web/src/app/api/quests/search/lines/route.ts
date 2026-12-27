@@ -55,5 +55,5 @@ export async function GET(request: NextRequest) {
 
 async function viewerRosters(lang: Lang): Promise<Rosters | undefined> {
   const spender = await viewerSpender(lang);
-  return spender ? rostersFor(spender, lang, await pinnedFor(lang, spender.provider)) : undefined;
+  return spender ? rostersFor(spender, lang, await pinnedFor(spender, lang)) : undefined;
 }

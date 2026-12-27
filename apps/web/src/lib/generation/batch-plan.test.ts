@@ -21,13 +21,14 @@ const catalogues = vi.hoisted(() => ({
   barks: [] as unknown[],
   books: [] as unknown[],
   bosses: [] as unknown[],
+  /** Each person's pinned voices, by user id. */
+  pins: new Map<string, Set<string>>(),
   realFilters: false,
   /** Holds filtersFromParams back until it settles, when set. */
   filtersGate: null as Promise<void> | null,
 }));
 
 const rosters = vi.hoisted(() => ({
-  pinned: new Set<string>(),
   keys: {} as Record<string, string>,
   voices: {} as Record<string, string[]>,
   error: null as string | null,
@@ -56,7 +57,7 @@ vi.mock("@/lib/barks/catalogue", () => ({ barkCatalogue: async () => catalogues.
 vi.mock("@/lib/places/catalogue", () => ({ catalogue: async () => catalogues.places }));
 vi.mock("@/lib/readables/catalogue", () => ({ catalogue: async () => catalogues.books }));
 vi.mock("@/lib/bosses/catalogue", () => ({ catalogue: async () => catalogues.bosses }));
-vi.mock("@/lib/voices/references", () => ({ pinnedVoices: async () => rosters.pinned }));
+vi.mock("@/lib/voices/pins", () => ({ pinnedVoices: async (_lang: string, userId: string) => catalogues.pins.get(userId) ?? new Set<string>() }));
 vi.mock("./preference", () => ({ readPreference: async () => ({}) }));
 vi.mock("@/lib/api-key", () => ({ readApiKey: async (_user: string, provider: string) => rosters.keys[provider] ?? null }));
 vi.mock("./speakers/for", () => ({
@@ -108,7 +109,7 @@ beforeEach(() => {
   catalogues.ignores = new Map();
   catalogues.realFilters = false;
   catalogues.filtersGate = null;
-  rosters.pinned = new Set();
+  catalogues.pins = new Map();
   rosters.keys = { elevenlabs: "k", fish: "k" };
   rosters.voices = { elevenlabs: ["orc-male"], fish: [] };
   rosters.error = null;
@@ -289,6 +290,23 @@ describe("planQuestsByItems", () => {
   });
 });
 
+describe("a pinned voice", () => {
+  it("moves only its owner's lines to fish.audio", async () => {
+    const line = quest("q:5:accept");
+    catalogues.corpusLines = [line];
+    catalogues.pins = new Map([["pinner", new Set([line.voice])]]);
+    rosters.voices.fish = [line.voice];
+    const providers = async (userId: string) => {
+      const spender = { ...SPENDER, userId };
+      const items = await planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", spender);
+      const filtered = await planQuestsByFilters("", "enUS", spender);
+      return [...items.jobs, ...filtered.jobs].map((job) => job.provider);
+    };
+    expect(await providers("pinner")).toEqual(["fish", "fish"]);
+    expect(await providers("other")).toEqual([undefined, undefined]);
+  });
+});
+
 describe("planQuestsByFilters", () => {
   it("reads the pronunciation context for dirty=1, without which no line matches", async () => {
     catalogues.realFilters = true;
@@ -351,7 +369,7 @@ describe("a voice the generator does not have", () => {
   });
 
   it("asks fish.audio about a pinned voice", async () => {
-    rosters.pinned = new Set(["gnome-male", "orc-male"]);
+    catalogues.pins = new Map([[SPENDER.userId, new Set(["gnome-male", "orc-male"])]]);
     rosters.voices.fish = ["gnome-male"];
     catalogues.corpusLines = [quest("q:5:accept"), quest("q:6:accept", { voice: "gnome-male" })];
     const result = await planned();

@@ -65,6 +65,7 @@ type Props = {
   /** Slots with seed clips to import in this language. */
   seedSlots: string[];
   initialReferences: Record<string, ReferenceView>;
+  initialPins: string[];
   raceTags: Record<string, string>;
   voiceStudio: Promise<VoiceStudioView | null>;
   manager: boolean;
@@ -389,6 +390,7 @@ export default function VoicesTabs(props: Props) {
           seedSlots={props.seedSlots}
           references={references}
           setReferences={setReferences}
+          initialPins={props.initialPins}
           raceTags={props.raceTags}
           directs={props.directs}
           editing={editing}

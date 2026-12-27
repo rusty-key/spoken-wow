@@ -22,6 +22,7 @@ SourceMethods.__index = SourceMethods
 ---@field channel? fun():string
 ---@field admit? fun(clip, queue):boolean, string?
 ---@field testBeforeQueue? boolean
+---@field recording? fun(pageId: any): table?   -- readables only: the recording of a page no book holds
 ---@field onQueueEnter? fun()
 ---@field onQueueEmpty? fun()
 ---@field packs? fun():string[] -- the voice packs this source found installed, by name
@@ -53,6 +54,7 @@ function Sources:Register(key, info)
         noNarrator = info.noNarrator,
         admit = info.admit,
         testBeforeQueue = info.testBeforeQueue,
+        recording = info.recording,
         onQueueEnter = info.onQueueEnter,
         onQueueEmpty = info.onQueueEmpty,
         packs = info.packs,

@@ -113,6 +113,7 @@ export type ActivityDetail = {
   "reference.set": { sample?: string; transcript?: string | null };
   "reference.edited": { transcript?: string | null };
   "reference.deleted": Record<string, never>;
+  // Only older rows: a personal pin is not logged.
   "reference.pinned": Record<string, never>;
   "reference.unpinned": Record<string, never>;
   "sample.added": { files: string[] };

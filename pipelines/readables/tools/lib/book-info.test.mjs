@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  bookOwners, cannotBeHad, dungeonsOf, foreverQuests, isTemplateCopy, keptPlaces, placeBook, placeLua, provingQuests,
+  bookOwners, cannotBeHad, dungeonsOf, foreverQuests, isTemplateCopy, keptPlaces, placeBook, infoLua, provingQuests,
   typeOf, unplacedPlace,
-} from "./places.mjs";
+} from "./book-info.mjs";
 
 test("a difficulty or test copy of a creature is not a source", () => {
   assert.equal(isTemplateCopy("Alliance Sentinel (1)"), true);
@@ -130,22 +130,22 @@ test("a book's owners are its way into the world database, the letter copy left 
 test("a place lists its zones, a dungeon's spawn under the zone of its entrance", () => {
   const place = placeBook({ kind: "world", type: "plaque", spots: new Set([-389, 1440]) }, { 389: 1454 }, 8);
   assert.deepEqual(place, { kind: "world", type: "plaque", zones: [1440, 1454], dungeons: [389] });
-  assert.equal(placeLua(place), '{ kind = "world", type = "plaque", zones = { 1440, 1454 }, dungeons = { 389 } }');
+  assert.equal(infoLua(place), '{ kind = "world", type = "plaque", zones = { 1440, 1454 }, dungeons = { 389 } }');
 });
 
 test("a place had in too many zones is wide, and an event's names it", () => {
   const spots = new Set([1, 2, 3, 4]);
   const place = placeBook({ kind: "carried", type: "letter", event: "winterveil", spots }, {}, 3);
-  assert.equal(placeLua(place), '{ kind = "carried", type = "letter", event = "winterveil", wide = true }');
+  assert.equal(infoLua(place), '{ kind = "carried", type = "letter", event = "winterveil", wide = true }');
 });
 
 test("a place names the quests that prove it was had", () => {
-  assert.equal(placeLua({ kind: "carried", type: "letter", zones: [1429], quests: [4, 30] }),
+  assert.equal(infoLua({ kind: "carried", type: "letter", zones: [1429], quests: [4, 30] }),
     '{ kind = "carried", type = "letter", zones = { 1429 }, quests = { 4, 30 } }');
 });
 
 test("a readable read from nowhere known is typed and has no kind", () => {
-  assert.equal(placeLua(unplacedPlace({ title: "Mountaineer Gretchen's Report", texts: ["Words."] })), '{ type = "scroll" }');
+  assert.equal(infoLua(unplacedPlace({ title: "Mountaineer Gretchen's Report", texts: ["Words."] })), '{ type = "scroll" }');
 });
 
 test("without the world DB a book keeps its place, a new minted one has no origin, and an extracted one with none stays out", () => {
