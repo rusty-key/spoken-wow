@@ -20,6 +20,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   Undercity Guardians, on a client that is not in English. *([rusty-key](https://github.com/rusty-key))*
 - **With a controller, choosing a quest reward no longer jumps to the Open in Azeroth's Compendium
   button,** on WoW Forever. *([rusty-key](https://github.com/rusty-key))*
+- **With a controller, press right on a quest in the quest log to play it, and again to stop it,** on
+  WoW Forever, outside combat. *([rusty-key](https://github.com/rusty-key))*
 - **The Small Window and the DialogueUI window name who starts a quest even when the quest has the same
   name,** as many quests from objects and items do. *([rusty-key](https://github.com/rusty-key))*
 - **`/summonpet` macros in an OPie ring summon the pet again,** and so does the game's own

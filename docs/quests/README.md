@@ -2343,6 +2343,10 @@ the type. The row may not hold its quest yet when its title is anchored, so once
 title that disagrees with the row's own icon is moved again to match the button, after the
 client measured it. An error in the hook is logged and never reaches the client's quest log.
 
+Under Forever's controller UI, right on a quest in that list presses the button beside it, Play or
+Contribute, and the cursor stays on the quest. The cursor never stops on the buttons themselves: Y
+there would open the game's menu for a zone header. The game refuses this in combat.
+
 A quest-log play button has no NPC to ask who is speaking. The dialog names its speaker with
 `UnitName("questnpc")` in the client's own language; the log looks the giver up in the pack
 (`NPCIDLookupByQuestID` and its object and item twins) and names them from
