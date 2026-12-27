@@ -7,6 +7,7 @@ import { readApiKey } from "@/lib/api-key";
 import type { Lang } from "@/lib/lang";
 import { pinnedVoices } from "@/lib/voices/pins";
 
+import { layoutOf } from "./layout";
 import { absentVoice, hasEveryVoice } from "./needed-voice";
 import { readPreference, type Preference } from "./preference";
 import type { Provider } from "./providers";
@@ -53,8 +54,10 @@ export async function voicesFor(userId: string, lang: Lang, provider?: Provider)
 
   const fish = pinned && !pinned.noApiKey ? pinned.references : new Set<string>();
   return (text, voice) => {
-    const roster = pinned?.voices.has(voice) ? fish : own;
-    return hasEveryVoice(text, voice, (slot) => roster.has(slot));
+    const isPinned = pinned?.voices.has(voice);
+    const roster = isPinned ? fish : own;
+    const layout = layoutOf(isPinned ? "fish" : chosen, preference.fish.model);
+    return hasEveryVoice(text, voice, layout, (slot) => roster.has(slot));
   };
 }
 
@@ -83,8 +86,10 @@ export async function missingVoiceFor(userId: string, lang: Lang, provider?: Pro
   ]);
   const fish = pinned && !pinned.noApiKey ? pinned.references : null;
   return (text, voice) => {
-    const roster = pinned?.voices.has(voice) ? fish : own;
-    return roster !== null && absentVoice(text, voice, (slot) => roster.has(slot)) !== undefined;
+    const isPinned = pinned?.voices.has(voice);
+    const roster = isPinned ? fish : own;
+    const layout = layoutOf(isPinned ? "fish" : chosen, preference.fish.model);
+    return roster !== null && absentVoice(text, voice, layout, (slot) => roster.has(slot)) !== undefined;
   };
 }
 

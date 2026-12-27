@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   provider: "elevenlabs",
+  fishModel: "s2.1-pro",
   keys: {} as Record<string, string>,
   rosters: {} as Record<string, { ids: Map<string, string>; error: string | null }>,
   pins: new Set<string>(),
@@ -9,7 +10,7 @@ const state = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api-key", () => ({ readApiKey: async (_user: string, provider: string) => state.keys[provider] ?? null }));
 vi.mock("@/lib/voices/pins", () => ({ pinnedVoices: async () => state.pins }));
-vi.mock("./preference", () => ({ readPreference: async () => ({ provider: state.provider }) }));
+vi.mock("./preference", () => ({ readPreference: async () => ({ provider: state.provider, fish: { model: state.fishModel } }) }));
 vi.mock("./speakers/for", () => ({
   speakerFrom: (provider: string) => ({ voices: async () => state.rosters[provider] }),
 }));
@@ -20,6 +21,7 @@ const roster = (...names: string[]) => ({ ids: new Map(names.map((name) => [name
 
 beforeEach(() => {
   state.provider = "elevenlabs";
+  state.fishModel = "s2.1-pro";
   state.keys = { elevenlabs: "k" };
   state.rosters = { elevenlabs: roster("orc-male"), fish: roster("troll-male") };
   state.pins = new Set();
@@ -86,5 +88,28 @@ describe("missingVoiceFor", () => {
     expect((await missingVoiceFor("u", "enUS"))("Hey mon.", "troll-male")).toBe(false);
     state.keys = {};
     expect((await missingVoiceFor("u", "enUS"))("Hey mon.", "troll-male")).toBe(false);
+  });
+});
+
+describe("a manner clause, which fish.audio's S3 models have the NPC act out", () => {
+  const LINE = "안녕. <중얼거리며> 가라.";
+
+  it.each([
+    ["s3-pro", true],
+    ["s2.1-pro", false],
+  ])("needs no narrator on S3 only: %s", async (model, speakable) => {
+    state.fishModel = model;
+    state.keys.fish = "f";
+    expect((await voicesFor("u", "koKR", "fish"))(LINE, "troll-male")).toBe(speakable);
+    expect((await missingVoiceFor("u", "koKR", "fish"))(LINE, "troll-male")).toBe(!speakable);
+    state.pins = new Set(["troll-male"]);
+    expect((await voicesFor("u", "koKR"))(LINE, "troll-male")).toBe(speakable);
+    expect((await missingVoiceFor("u", "koKR"))(LINE, "troll-male")).toBe(!speakable);
+  });
+
+  it("still needs one for a scene", async () => {
+    state.fishModel = "s3-pro";
+    state.keys.fish = "f";
+    expect((await missingVoiceFor("u", "koKR", "fish"))("<생각에 잠기는 엘로> 가라.", "troll-male")).toBe(true);
   });
 });

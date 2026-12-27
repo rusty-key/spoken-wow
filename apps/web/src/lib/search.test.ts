@@ -454,7 +454,7 @@ describe("overrides", () => {
 
   it("keeps only the lines whose every voice exists under voiceReady", () => {
     const line = corpus.lines.find((l) => l.lineId === "q:123:complete")!;
-    const hasVoices = (text: string, voice: string) => hasEveryVoice(text, voice, (slot) => slot === line.voice);
+    const hasVoices = (text: string, voice: string) => hasEveryVoice(text, voice, "elevenlabs", (slot) => slot === line.voice);
     const ids = (context: Parameters<typeof matchingLines>[3]) =>
       matchingLines(corpus, store, { state: "missing", voiceReady: true }, context).map((l) => l.lineId);
 
