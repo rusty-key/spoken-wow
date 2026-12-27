@@ -1045,6 +1045,11 @@ const koKR: Dictionary = {
     noTextSent: "(보낸 텍스트 없음)",
     matchBook: "맞추기",
     newBookShort: "새 책",
+    noBookId: "ID 없음",
+    bookId: "아이템 또는 오브젝트 ID",
+    bookIdKind: "ID 종류",
+    startNewBook: "새 책 시작",
+    newBookHow: "책을 여는 아이템 또는 오브젝트입니다. 모르면 비워 두세요.",
     clearPick: "해제",
     groups: {
       clean: {
@@ -1120,7 +1125,6 @@ const koKR: Dictionary = {
     linesLede: "플레이어의 게임 클라이언트가 보낸 대사입니다. 각각을 원문과 비교한 뒤 유지하거나 버리세요. 유지한 대사는 다음 더빙 작업에서 더빙됩니다.",
     linesWaitingOnAdmin: "관리자를 기다리는 대사",
     linesYouDecide: "내가 결정할 대사가 여기에 표시됩니다.",
-    newBookChoice: "새 책",
     newLinesArrive: "플레이어가 보낼 때마다 새 대사가 도착합니다.",
     nextArrow: "다음 →",
     noClientAfter: ". 텍스트는 각 대사의 페이지에 쓰입니다.",

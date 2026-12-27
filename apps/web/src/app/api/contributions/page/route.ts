@@ -1,13 +1,15 @@
 /**
  * A moderator's answer to "which page is this?" for a readables contribution: a page in any
- * language, a place in a book, or a new book. Stored on the contribution; where there is no
- * answer, the matcher's own decision stands. Refused once the row's page is written, which is
- * one-way.
+ * language, a place in a book, or a new book and the item or object that opens it. Stored on
+ * the contribution; where there is no answer, the matcher's own decision stands. Refused once the
+ * row's page is written, which is one-way.
  *
  * Gated on the row's language: whoever may edit it.
  */
+import { namesOneBook } from "@readables-tools/lib/owners.mjs";
+
 import { requireCapability } from "@/lib/generation/authz";
-import { loadBookCorpus, matchBook } from "@/lib/contributions/book-match";
+import { loadBookCorpus, matchBook, titleIn, type BookOwner } from "@/lib/contributions/book-match";
 import { setContributionMatch, type BookAnswer } from "@/lib/contributions/store";
 import { actingContribution } from "@/lib/contributions/acting";
 import { BASE_LANG } from "@/lib/lang";
@@ -16,9 +18,21 @@ import { INT32_MAX } from "@/lib/npc/npc";
 
 export const dynamic = "force-dynamic";
 
+/** Undefined for an id nothing can have, and for the letter copy, which every letter shares. */
+function ownerOf(value: unknown): BookOwner | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { kind, id } = value as Record<string, unknown>;
+  if ((kind !== "item" && kind !== "object") || typeof id !== "number") return undefined;
+  return Number.isInteger(id) && id > 0 && id <= INT32_MAX && namesOneBook(kind, id) ? { kind, id } : undefined;
+}
+
 function answerOf(body: Record<string, unknown>): BookAnswer | undefined {
   if (body.clear === true) return null;
-  if (body.newBook === true) return { newBook: true };
+  if (body.newBook === true) {
+    if (body.owner === undefined) return { newBook: true };
+    const owner = ownerOf(body.owner);
+    return owner && { newBook: true, owner };
+  }
   if (typeof body.lineId === "string" && /^b:(\d+|n[0-9a-f-]{36})$/.test(body.lineId)) return { lineId: body.lineId };
   if (typeof body.bookId === "string" && typeof body.pageNumber === "number"
       && Number.isInteger(body.pageNumber) && body.pageNumber > 0 && body.pageNumber <= 1000) {
@@ -35,7 +49,7 @@ export async function POST(request: Request) {
   }
   const answer = answerOf(body);
   if (answer === undefined) {
-    return Response.json({ error: "a page, a book and page number, a new book, or clear" }, { status: 400 });
+    return Response.json({ error: "a page, a book and page number, a new book with the item or object that opens it, or clear" }, { status: 400 });
   }
 
   // Permission before existence, as ../npc-identity does, so a member learns nothing about which ids exist.
@@ -50,6 +64,15 @@ export async function POST(request: Request) {
   }
   if (answer && "bookId" in answer && !corpus.pages.some((p) => p.bookId === answer.bookId)) {
     return Response.json({ error: `there is no book ${answer.bookId}` }, { status: 400 });
+  }
+
+  if (answer && "newBook" in answer && answer.owner) {
+    const { kind, id: entry } = answer.owner;
+    const [bookId] = corpus.byOwner.get(`${kind}:${entry}`) ?? [];
+    if (bookId !== undefined) {
+      const title = titleIn(corpus.byBook.get(bookId)?.[0], place.locale);
+      return Response.json({ error: `${kind} ${entry} already opens ${title} (#${bookId}) -- match the row to that book` }, { status: 409 });
+    }
   }
 
   const recorded = await setContributionMatch(place.game, id, answer, session.user.id);

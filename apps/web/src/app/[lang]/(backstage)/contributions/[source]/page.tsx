@@ -22,9 +22,11 @@ import {
   bulkAcceptable,
   loadBookCorpus,
   matchBook,
+  matchedOwners,
   pageDescriber,
   type BookCandidate,
   type BookMatchResult,
+  type BookOwner,
 } from "@/lib/contributions/book-match";
 import { buildFilterOf, buildOptions, clientsOf, gameClientFilter, matchesBuild, matchesClient, sentFrom } from "@/lib/contributions/client";
 import { corpusLookup } from "@/lib/contributions/existing";
@@ -128,6 +130,7 @@ async function bookMatchesFor(game: Game, contributions: Contribution[]) {
       matches: new Map<number, BookMatchResult>(),
       describe: (_lang: string) => (id: string) => id,
       candidatesOf: (_row: Contribution, _match: BookMatchResult): BookCandidate[] => [],
+      ownersOf: (_row: Contribution, _match: BookMatchResult): BookOwner[] => [],
       englishOf: (_match: BookMatchResult | undefined): string | null => null,
     };
   }
@@ -139,7 +142,13 @@ async function bookMatchesFor(game: Game, contributions: Contribution[]) {
     const lineId = match && "lineId" in match ? match.lineId : null;
     return (lineId && corpus.byLine.get(lineId)?.texts.get(BASE_LANG)) || null;
   };
-  return { matches, describe, candidatesOf: (row: Contribution, match: BookMatchResult) => bookCandidates(match, corpus, row), englishOf };
+  return {
+    matches,
+    describe,
+    candidatesOf: (row: Contribution, match: BookMatchResult) => bookCandidates(match, corpus, row),
+    ownersOf: (row: Contribution, match: BookMatchResult) => matchedOwners(match, corpus, row),
+    englishOf,
+  };
 }
 
 /**
@@ -398,7 +407,7 @@ export default async function Page({
   });
 
   // Every matching row's, not just this page's: "Keep all" leaves out the ones the matcher can't place.
-  const { matches: bookMatches, describe, candidatesOf, englishOf: bookEnglish } = await bookMatchesFor(game, matching);
+  const { matches: bookMatches, describe, candidatesOf, ownersOf, englishOf: bookEnglish } = await bookMatchesFor(game, matching);
 
   /** The English line each row translates, and what the review checks find against it. */
   async function checksFor(rows: Contribution[], places?: Record<number, string>): Promise<Map<number, Checked>> {
@@ -482,6 +491,7 @@ export default async function Page({
             describe(row.locale),
             pageHref,
             candidatesOf(row, bookMatches.get(row.id)!),
+            ownersOf(row, bookMatches.get(row.id)!),
           )
         : null,
     hasLine: linedIds.has(row.id),

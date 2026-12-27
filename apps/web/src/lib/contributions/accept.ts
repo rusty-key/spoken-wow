@@ -65,7 +65,7 @@ import { asTeam } from "@/lib/teams/acting";
 import { freshOwners, type TeamId } from "@/lib/teams/store";
 
 import { namesOneBook } from "@readables-tools/lib/owners.mjs";
-import { loadBookCorpus, matchBook, sameMatch, type BookCorpus, type BookMatchResult } from "./book-match";
+import { answeredOwner, loadBookCorpus, matchBook, sameMatch, sentOwners, type BookCorpus, type BookMatchResult, type BookOwner } from "./book-match";
 import { sameLine } from "./compare";
 import type { ContributionStatus } from "./contributions";
 import { momentTexts } from "./known";
@@ -885,7 +885,8 @@ async function acceptBookContribution(
       break;
     }
   }
-  const firstOwner = await addOwner(game, client, lineId, contribution.meta, corpus);
+  const answered = answeredOwner(contribution);
+  const firstOwner = await addOwner(game, client, lineId, answered ? [answered] : sentOwners(contribution.meta), corpus);
   await nameOwnersIfUnnamed(game, client, { lineId, lang, title, userId, note, everyLanguage: firstOwner });
   return null;
 }
@@ -969,22 +970,21 @@ async function nameOwnersIfUnnamed(
 }
 
 /**
- * The item or object the client read this page from, added to the page's owners when no page
- * in the corpus has it: Forever renumbered some objects, and the next client to open one finds
- * the page by id rather than by its words. Answers whether that gave an ownerless page its first
- * owner.
+ * The items and objects this page was read from, as the client or a moderator said, added to the
+ * page's owners where no page in the corpus has them: Forever renumbered some objects, and the
+ * next client to open one finds the page by id rather than by its words. Answers whether that
+ * gave an ownerless page its first owner.
  */
 async function addOwner(
   game: Game,
   client: PoolClient,
   lineId: string,
-  meta: Record<string, string>,
+  owners: BookOwner[],
   corpus: BookCorpus,
 ): Promise<boolean> {
   let first = false;
-  for (const kind of ["item", "object"] as const) {
-    const id = Number(meta[kind]);
-    if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) continue;
+  for (const { kind, id } of owners) {
+    if (id > 2_147_483_647) continue;
     if (!namesOneBook(kind, id) || corpus.byOwner.has(`${kind}:${id}`)) continue;
     const { rows } = await client.query<{ first: boolean }>(
       `update ${tableOf(game, "book_page")} p set "ownerKind" = coalesce(p."ownerKind", $2),

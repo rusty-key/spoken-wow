@@ -125,7 +125,7 @@ describe("loadBookCorpus", () => {
     const corpus = await loadBookCorpus("classic");
     expect(corpus.pages.find((p) => p.lineId === twoOwnerLineId)!.titles.get("frFR")).toEqual(["Premier nom", "Second nom"]);
     const row = { locale: "frFR", text: "Mots", meta: { book: "Second nom", number: "1" },
-      matchLineId: null, matchBookId: null, matchPageNumber: null, matchNewBook: false };
+      matchLineId: null, matchBookId: null, matchPageNumber: null, matchNewBook: false, matchOwnerKind: null, matchOwnerId: null };
     expect(matchBook(row, corpus)).toEqual({ kind: "translation", lineId: twoOwnerLineId, via: "title" });
   });
 

@@ -1293,6 +1293,11 @@ const zhTW: Dictionary = {
     noTextSent: "（未傳送文字）",
     matchBook: "配對",
     newBookShort: "新書",
+    noBookId: "無 ID",
+    bookId: "物品或物體 ID",
+    bookIdKind: "ID 類型",
+    startNewBook: "建立新書",
+    newBookHow: "開啟這本書的物品或物體。不知道可留空。",
     clearPick: "清除",
     groups: {
       clean: {
@@ -1368,7 +1373,6 @@ const zhTW: Dictionary = {
     linesLede: "玩家遊戲用戶端送來的台詞。請逐則與原文比對，再決定採用或丟棄。採用的台詞會在之後的配音執行中配音。",
     linesWaitingOnAdmin: "等待管理員處理的台詞",
     linesYouDecide: "由你決定的台詞會顯示在這裡。",
-    newBookChoice: "新的書籍",
     newLinesArrive: "玩家送出後，新的台詞就會進來。",
     nextArrow: "下一頁 →",
     noClientAfter: "。它的文字寫在每則台詞自己的頁面上。",

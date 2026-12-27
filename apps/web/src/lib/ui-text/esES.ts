@@ -1255,6 +1255,11 @@ const esES: Dictionary = {
     noTextSent: "(sin texto enviado)",
     matchBook: "Emparejar",
     newBookShort: "Libro nuevo",
+    noBookId: "sin id",
+    bookId: "Id del objeto",
+    bookIdKind: "Tipo de id",
+    startNewBook: "Crear un libro nuevo",
+    newBookHow: "El objeto del inventario (item) o del mundo (object) que abre el libro. Déjalo vacío si no lo sabes.",
     clearPick: "Quitar",
     groups: {
       clean: {
@@ -1330,7 +1335,6 @@ const esES: Dictionary = {
     linesLede: "Líneas que enviaron los clientes de los jugadores. Compara cada una con el original y luego consérvala o descártala. Las líneas conservadas se doblan en una pasada de doblaje posterior.",
     linesWaitingOnAdmin: "Líneas esperando a un administrador",
     linesYouDecide: "Las líneas que decides tú aparecen aquí.",
-    newBookChoice: "Libro nuevo",
     newLinesArrive: "Llegan líneas nuevas cada vez que los jugadores las envían.",
     nextArrow: "Siguiente →",
     noClientAfter: ". Su texto se escribe en la página de cada línea.",

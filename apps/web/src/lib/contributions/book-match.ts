@@ -22,6 +22,9 @@ import { memoByLang } from "@/lib/memo";
 import { bookPageStamp, versionStamp } from "@/lib/stamp";
 import { tableOf } from "@/lib/tables";
 
+/** An item or object that opens a book. */
+export type BookOwner = { kind: "object" | "item"; id: number };
+
 export type BookCorpusPage = {
   lineId: string;
   bookId: string;
@@ -61,6 +64,9 @@ export type BookMatchInput = {
   matchBookId: string | null;
   matchPageNumber: number | null;
   matchNewBook: boolean;
+  /** What opens the new book, where the moderator said. */
+  matchOwnerKind: BookOwner["kind"] | null;
+  matchOwnerId: number | null;
 };
 
 export type BookMatchResult =
@@ -170,6 +176,38 @@ function pageNumberOf(meta: Record<string, string>): number {
   return Number.isInteger(number) && number > 0 ? number : 1;
 }
 
+/** The item or object a client read a page from, where its envelope says. */
+export function sentOwners(meta: Record<string, string>): BookOwner[] {
+  return (["item", "object"] as const).flatMap((kind) => {
+    const id = Number(meta[kind]);
+    return Number.isInteger(id) && id > 0 ? [{ kind, id }] : [];
+  });
+}
+
+/** What a moderator said opens a row's new book. */
+export function answeredOwner(row: Pick<BookMatchInput, "matchNewBook" | "matchOwnerKind" | "matchOwnerId">): BookOwner | null {
+  return row.matchNewBook && row.matchOwnerKind && row.matchOwnerId !== null
+    ? { kind: row.matchOwnerKind, id: row.matchOwnerId }
+    : null;
+}
+
+/**
+ * Every item and object that opens the book a row is matched to, or the one a moderator gave its
+ * new book. The client's own comes first, so a list cut short still shows that the two agree.
+ */
+export function matchedOwners(match: BookMatchResult, corpus: BookCorpus, row: BookMatchInput): BookOwner[] {
+  if (match.kind === "ambiguous") return [];
+  if (match.kind === "new-book") return [answeredOwner(row)].filter((owner) => owner !== null);
+  const bookId = "bookId" in match ? match.bookId : corpus.byLine.get(match.lineId)?.bookId;
+  const owners = new Map<string, BookOwner>();
+  for (const { ownerKind: kind, ownerIds } of corpus.byBook.get(bookId ?? "") ?? []) {
+    if (kind) for (const id of ownerIds) owners.set(`${kind}:${id}`, { kind, id });
+  }
+  const sent = new Set(sentOwners(row.meta).map(({ kind, id }) => `${kind}:${id}`));
+  const all = [...owners];
+  return [...all.filter(([key]) => sent.has(key)), ...all.filter(([key]) => !sent.has(key))].map(([, owner]) => owner);
+}
+
 function onPage(page: BookCorpusPage, said: string, row: BookMatchInput, corpus: BookCorpus, via: MatchVia): BookMatchResult {
   const current = page.texts.get(row.locale);
   if (current === undefined) return { kind: "translation", lineId: page.lineId, via };
@@ -204,7 +242,7 @@ export type BookCandidate = {
   /** The page shown for it: the row's own, or the book's first when the book has no such page. */
   lineId: string;
   excerpt: string | null;
-  owner: { kind: "object" | "item"; id: number } | null;
+  owner: BookOwner | null;
 };
 
 const EXCERPT_LENGTH = 120;
@@ -267,12 +305,16 @@ export function matchBook(row: BookMatchInput, corpus: BookCorpus): BookMatchRes
     if (page) return onPage(page, said, row, corpus, "moderator");
   }
   if (row.matchBookId) return inBook(corpus, row.matchBookId, pageNumber, said, row, "moderator");
-  if (row.matchNewBook) return { kind: "new-book", title, pageNumber, via: "moderator" };
+  if (row.matchNewBook) {
+    // Once one page of the new book is accepted, the others marked with its id join it.
+    const owner = answeredOwner(row);
+    const books = owner && corpus.byOwner.get(`${owner.kind}:${owner.id}`);
+    if (books?.size === 1) return inBook(corpus, [...books][0], pageNumber, said, row, "moderator");
+    return { kind: "new-book", title, pageNumber, via: "moderator" };
+  }
 
   // 1. What the client read it from.
-  for (const kind of ["item", "object"] as const) {
-    const id = Number(row.meta[kind]);
-    if (!Number.isInteger(id) || id <= 0) continue;
+  for (const { kind, id } of sentOwners(row.meta)) {
     const books = corpus.byOwner.get(`${kind}:${id}`);
     if (books?.size === 1) return inBook(corpus, [...books][0], pageNumber, said, row, "owner");
   }

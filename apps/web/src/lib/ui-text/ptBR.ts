@@ -1046,6 +1046,11 @@ const ptBR: Dictionary = {
     noTextSent: "(nenhum texto enviado)",
     matchBook: "Emparelhar",
     newBookShort: "Livro novo",
+    noBookId: "sem id",
+    bookId: "Id do item ou objeto",
+    bookIdKind: "Tipo de id",
+    startNewBook: "Começar um livro novo",
+    newBookHow: "O item ou objeto que abre o livro. Deixe vazio se não souber.",
     clearPick: "Limpar",
     groups: {
       clean: {
@@ -1121,7 +1126,6 @@ const ptBR: Dictionary = {
     linesLede: "Falas que os clientes de jogo dos jogadores enviaram. Compare cada uma com o original, depois mantenha ou descarte. As falas mantidas são dubladas numa rodada de dublagem posterior.",
     linesWaitingOnAdmin: "Falas esperando um administrador",
     linesYouDecide: "As falas que você decide aparecem aqui.",
-    newBookChoice: "Livro novo",
     newLinesArrive: "Falas novas chegam sempre que os jogadores as enviam.",
     nextArrow: "Próxima →",
     noClientAfter: ". O texto dele é escrito na página de cada fala.",

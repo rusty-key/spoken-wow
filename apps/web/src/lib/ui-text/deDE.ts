@@ -1259,6 +1259,11 @@ const deDE: Dictionary = {
     noTextSent: "(kein Text gesendet)",
     matchBook: "Abgleichen",
     newBookShort: "Neues Buch",
+    noBookId: "keine ID",
+    bookId: "Gegenstands- oder Objekt-ID",
+    bookIdKind: "Art der ID",
+    startNewBook: "Neues Buch beginnen",
+    newBookHow: "Der Gegenstand oder das Objekt, das das Buch öffnet. Leer lassen, wenn unbekannt.",
     clearPick: "Zurücksetzen",
     groups: {
       clean: {
@@ -1334,7 +1339,6 @@ const deDE: Dictionary = {
     linesLede: "Zeilen, die die Spielclients von Spielern geschickt haben. Vergleiche jede mit dem Original und behalte oder verwirf sie dann. Behaltene Zeilen werden in einem späteren Vertonungslauf vertont.",
     linesWaitingOnAdmin: "Zeilen, die auf einen Admin warten",
     linesYouDecide: "Zeilen, über die du entscheidest, erscheinen hier.",
-    newBookChoice: "Neues Buch",
     newLinesArrive: "Neue Zeilen kommen, wann immer Spieler sie schicken.",
     nextArrow: "Weiter →",
     noClientAfter: ". Der Text steht auf der eigenen Seite jeder Zeile.",

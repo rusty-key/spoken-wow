@@ -13,7 +13,7 @@ import type { Game } from "@/lib/game";
 import { explorerHref } from "@/lib/links";
 import { observedFrom } from "@/lib/npc/resolve";
 
-import { loadBookCorpus, matchBook, pageDescriber, sameTitledBooks, type BookCorpus } from "./book-match";
+import { loadBookCorpus, matchBook, matchedOwners, pageDescriber, sameTitledBooks, type BookCorpus } from "./book-match";
 import { classWordMarks, isMarked } from "./class-words";
 import { clientsOf, sentFrom } from "./client";
 import { readable } from "./compare";
@@ -111,7 +111,7 @@ function bookReader(corpus: BookCorpus, pageHref: (lineId: string) => string): (
   const describe = pageDescriber(corpus);
   return (row) => {
     const match = matchBook(row, corpus);
-    const book = bookFor(row, match, describe(row.locale), pageHref, sameTitledBooks(match, corpus, row));
+    const book = bookFor(row, match, describe(row.locale), pageHref, sameTitledBooks(match, corpus, row), matchedOwners(match, corpus, row));
     // `wordings` already carries the page's words to the client.
     return book && match.kind === "correction" ? { ...book, match: { ...match, current: "" } } : book;
   };

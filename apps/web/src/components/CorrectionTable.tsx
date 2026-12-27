@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { BookList, bookLabels, MatchCell, type BookChoice, type MatchAnswer } from "@/components/BookMatch";
+import { BookList, bookLabels, MatchCell, OwnerLinks, type BookChoice, type MatchAnswer } from "@/components/BookMatch";
 import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
@@ -123,7 +123,7 @@ export default function CorrectionTable({
   const lang = useLang();
   const place = usePlace();
   const router = useRouter();
-  const labels = useMemo(() => bookLabels(books, t.contributions.newBookChoice), [books, t.contributions.newBookChoice]);
+  const labels = useMemo(() => bookLabels(books), [books]);
   /**
    * Statuses changed here, with the server's status they were changed from: once a refresh brings
    * another status for the row (another tab reopened it), the server's wins.
@@ -327,7 +327,10 @@ export default function CorrectionTable({
             </div>
 
             <div className="min-w-0">
-              <p className="bs-label">{row.wordings.length > 1 ? t.corrections.pickWording : t.corrections.oursNow}</p>
+              <p className="bs-label">
+                {row.wordings.length > 1 ? t.corrections.pickWording : t.corrections.oursNow}
+                {row.book ? <> · <OwnerLinks owners={row.book.matchedOwners} /></> : null}
+              </p>
               {row.wordings.length > 1 ? (
                 <ul className="flex flex-col gap-2">
                   {row.wordings.map((line, index) => (
@@ -358,7 +361,10 @@ export default function CorrectionTable({
             </div>
 
             <div className="min-w-0">
-              <p className="bs-label">{t.corrections.theirs}</p>
+              <p className="bs-label">
+                {t.corrections.theirs}
+                {row.book ? <> · <OwnerLinks owners={row.book.sentOwners} /></> : null}
+              </p>
               {editing ? (
                 <textarea
                   className="bs-textarea"
