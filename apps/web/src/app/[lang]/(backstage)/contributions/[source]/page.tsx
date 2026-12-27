@@ -133,12 +133,11 @@ async function bookMatchesFor(game: Game, contributions: Contribution[]) {
   }
   const corpus = await loadBookCorpus(game);
   const matches = new Map(readables.map((row) => [row.id, matchBook(row, corpus)]));
-  const byLine = new Map(corpus.pages.map((p) => [p.lineId, p]));
   const describe = pageDescriber(corpus);
   // The English page a row was matched to, for the review page's side-by-side and checks.
   const englishOf = (match: BookMatchResult | undefined): string | null => {
     const lineId = match && "lineId" in match ? match.lineId : null;
-    return (lineId && byLine.get(lineId)?.texts.get(BASE_LANG)) || null;
+    return (lineId && corpus.byLine.get(lineId)?.texts.get(BASE_LANG)) || null;
   };
   return { matches, describe, candidatesOf: (row: Contribution, match: BookMatchResult) => bookCandidates(match, corpus, row), englishOf };
 }

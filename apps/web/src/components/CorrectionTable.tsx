@@ -135,7 +135,6 @@ export default function CorrectionTable({
   const [droppingId, setDroppingId] = useState<number | null>(null);
   /** The row whose Keep both choices are open. */
   const [keepingId, setKeepingId] = useState<number | null>(null);
-  /** The row whose page is being picked again. */
   const [placingId, setPlacingId] = useState<number | null>(null);
   const [reasonsOf, setReasonsOf] = useState<Record<number, string>>({});
   /** A long backlog renders a page at a time: every row diffs both texts. */
@@ -558,7 +557,7 @@ export default function CorrectionTable({
           </div>
         );
       })}
-      {books.length > 0 ? <BookList id={BOOK_LIST} books={labels} /> : null}
+      {placingId !== null ? <BookList id={BOOK_LIST} books={labels} /> : null}
       {initial.length > limit ? (
         <div className="px-4 py-3">
           <button type="button" className="bs-btn bs-btn-text" onClick={() => setLimit((shown) => shown + CORRECTIONS_SHOWN)}>

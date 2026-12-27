@@ -3,7 +3,7 @@
 /** Which page or book a readables contribution is, and the controls to say otherwise. */
 import { useState } from "react";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { useLang } from "@/components/LangProvider";
 import { LiteButton } from "@/components/LiteControls";
 import { useUiText } from "@/components/UiTextProvider";
 import type { BookSummary } from "@/lib/contributions/triage";
@@ -63,7 +63,6 @@ export function MatchCell({
 }: {
   book: BookSummary;
   books: BookLabels;
-  /** The BookList the book field offers. */
   listId: string;
   busy: boolean;
   locked: boolean;
@@ -71,7 +70,6 @@ export function MatchCell({
 }) {
   const t = useUiText();
   const lang = useLang();
-  const place = usePlace();
   const [choice, setChoice] = useState("");
   const [pageNumber, setPageNumber] = useState(String(book.number ?? 1));
   const picked = books.get(choice.trim());
@@ -187,4 +185,3 @@ export function MatchCell({
     </div>
   );
 }
-

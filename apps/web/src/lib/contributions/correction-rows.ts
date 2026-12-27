@@ -46,7 +46,6 @@ export async function correctionRowsFor(
     minSent: number | undefined;
     q: string;
     searchIn: Filter;
-    /** Where a book page is shown, by its line id. */
     pageHref: (lineId: string) => string;
   },
 ): Promise<CorrectionRow[]> {
@@ -64,7 +63,7 @@ export async function correctionRowsFor(
     source === "readables" ? loadBookCorpus(game) : null,
   ]);
 
-  const describe = corpus && pageDescriber(corpus);
+  const bookOf = corpus ? bookReader(corpus, pageHref) : () => null;
 
   return candidates.flatMap(({ row, state }) => {
     const clients = clientsOf(row);
@@ -92,7 +91,7 @@ export async function correctionRowsFor(
         closest: state.closest,
         quest: quest === "gossip" || quest === null ? null : { ...quest, classWord: isMarked(marks, row) },
         title: source === "readables" ? bookTitleOf(row.meta) : null,
-        book: corpus && describe ? bookOf(row, corpus, describe, pageHref) : null,
+        book: bookOf(row),
         clients,
         locale: row.locale,
         count: row.count,
@@ -108,15 +107,14 @@ export async function correctionRowsFor(
   });
 }
 
-/** The page a row corrects, and the other books of its title it may belong to instead. */
-function bookOf(
-  row: Contribution,
-  corpus: BookCorpus,
-  describe: ReturnType<typeof pageDescriber>,
-  pageHref: (lineId: string) => string,
-): BookSummary | null {
-  const match = matchBook(row, corpus);
-  return bookFor(row, match, describe(row.locale), pageHref, sameTitledBooks(match, corpus, row));
+function bookReader(corpus: BookCorpus, pageHref: (lineId: string) => string): (row: Contribution) => BookSummary | null {
+  const describe = pageDescriber(corpus);
+  return (row) => {
+    const match = matchBook(row, corpus);
+    const book = bookFor(row, match, describe(row.locale), pageHref, sameTitledBooks(match, corpus, row));
+    // `wordings` already carries the page's words to the client.
+    return book && match.kind === "correction" ? { ...book, match: { ...match, current: "" } } : book;
+  };
 }
 
 /** The title and page number a client showed a book page under. */

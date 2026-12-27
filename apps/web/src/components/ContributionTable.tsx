@@ -143,15 +143,11 @@ const BOOK_LIST = "contribution-readables";
 /** What a resolve may carry beside the status: the reviewer's edit on an accept, a reason on a reject. */
 type ResolveExtra = { text?: string; reason?: string };
 
-
 const STATUS_KEYS: Record<ContributionStatus, "statusNew" | "statusAccepted" | "statusRejected"> = {
   new: "statusNew",
   accepted: "statusAccepted",
   rejected: "statusRejected",
 };
-
-
-
 
 export default function ContributionTable({
   initial,
