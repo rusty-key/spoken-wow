@@ -51,6 +51,9 @@ vi.mock("@/lib/readables/catalogue", () => ({ catalogue: async () => catalogues.
 vi.mock("@/lib/bosses/catalogue", () => ({ catalogue: async () => catalogues.bosses }));
 vi.mock("@/lib/voices/pins", () => ({ pinnedVoices: async (_lang: string, userId: string) => catalogues.pins.get(userId) ?? new Set<string>() }));
 
+const voicesFor = vi.hoisted(() => vi.fn());
+vi.mock("./voice-ready", () => ({ voicesFor }));
+
 vi.mock("./queue", () => ({ createBatch: mocks.createBatch, enqueue: mocks.enqueue }));
 vi.mock("@/lib/activity/store", () => ({ recordActivity: mocks.recordActivity }));
 vi.mock("./authz", () => ({ requireApiKey: mocks.requireApiKey }));
@@ -307,6 +310,16 @@ describe("planQuestsByFilters", () => {
     }));
     const result = await planQuestsByFilters("dirty=1", "enUS", "elevenlabs", "u");
     expect(result.jobs.map((one) => one.file)).toEqual([audioRelPath(dirty)]);
+  });
+
+  it("ready=1 queues only the lines whose voices exist on the batch's provider", async () => {
+    const ready = quest("q:5:accept");
+    catalogues.corpusLines = [ready, { ...quest("q:6:accept"), voice: "nobody-made" }];
+    catalogues.realFilters = true;
+    voicesFor.mockResolvedValue((_text: string, voice: string) => voice !== "nobody-made");
+    const result = await planQuestsByFilters("state=missing&ready=1", "enUS", "voicestudio", "u");
+    expect(voicesFor).toHaveBeenCalledWith("u", "enUS", "voicestudio");
+    expect(result.jobs.map((one) => one.lineId)).toEqual(["q:5:accept"]);
   });
 
   it("does not read it otherwise", async () => {

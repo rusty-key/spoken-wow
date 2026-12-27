@@ -127,3 +127,12 @@ describe("GET /api/quests/search/lines?nonarrator=1", () => {
     expect(await matching("&nonarrator=1")).toBe((await matching("")) - narrator.length - directionOnly.length);
   });
 });
+
+describe("GET /api/quests/search/lines?ready=1", () => {
+  it("is dropped for somebody who generates nothing here, and so has no voices to ask about", async () => {
+    const response = await asTeam(lang, a, () =>
+      GET(new NextRequest(`https://example.com/api/quests/search/lines?lang=${lang}&ready=1&line=${encodeURIComponent(line.lineId)}`)),
+    );
+    expect(((await response.json()) as { matched: number }).matched).toBe(1);
+  });
+});

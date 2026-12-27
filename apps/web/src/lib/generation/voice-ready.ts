@@ -1,0 +1,69 @@
+/**
+ * Which lines somebody's own generator has every voice for, asked once for a whole search.
+ */
+import "server-only";
+
+import { readApiKey } from "@/lib/api-key";
+import type { Lang } from "@/lib/lang";
+import { pinnedVoices } from "@/lib/voices/pins";
+
+import { hasEveryVoice } from "./needed-voice";
+import { readPreference, type Preference } from "./preference";
+import type { Provider } from "./providers";
+import { speakerFrom } from "./speakers/for";
+
+/** The voices could not be read. An empty answer would say no line can be voiced. */
+export class VoicesUnread extends Error {}
+
+/** A 409 for VoicesUnread, for a route's catch; anything else is thrown on. */
+export function voicesUnreadResponse(error: unknown): Response {
+  if (!(error instanceof VoicesUnread)) throw error;
+  return Response.json({ error: error.message, code: "voices_unread", kind: "auth" }, { status: 409 });
+}
+
+export type HasVoices = (text: string, voice: string) => boolean;
+
+/**
+ * The voices `userId` pinned to fish.audio in `lang`, and what decides whether fish.audio can
+ * speak them. Null when nothing is pinned.
+ */
+export async function pinnedReferences(userId: string, lang: Lang, preference: Preference) {
+  const voices = await pinnedVoices(lang, userId);
+  if (voices.size === 0) return null;
+  const fishKey = await readApiKey(userId, "fish").catch(() => null);
+  const references = await speakerFrom("fish", fishKey ?? "", preference).voices(lang);
+  return { voices, references: new Set(references.ids.keys()), noApiKey: !fishKey };
+}
+
+/** @param provider the one a batch is queued on, when it is already fixed. */
+export async function voicesFor(userId: string, lang: Lang, provider?: Provider): Promise<HasVoices> {
+  const preference = await readPreference(userId, lang);
+  const chosen = provider ?? preference.provider;
+  const [key, pinned] = await Promise.all([
+    readApiKey(userId, chosen).catch(() => null),
+    chosen === "fish" ? null : pinnedReferences(userId, lang, preference),
+  ]);
+
+  let own = new Set<string>();
+  if (key) {
+    const { ids, error } = await rosterOf(chosen, key, preference, userId, lang);
+    if (error && ids.size === 0) throw new VoicesUnread(`your voices could not be read: ${error}`);
+    own = new Set(ids.keys());
+  } else if (!pinned || pinned.noApiKey) {
+    throw new VoicesUnread("your voices could not be read: no key is set for your generator");
+  }
+
+  const fish = pinned && !pinned.noApiKey ? pinned.references : new Set<string>();
+  return (text, voice) => {
+    const roster = pinned?.voices.has(voice) ? fish : own;
+    return hasEveryVoice(text, voice, (slot) => roster.has(slot));
+  };
+}
+
+async function rosterOf(provider: Provider, key: string, preference: Preference, userId: string, lang: Lang) {
+  try {
+    return await speakerFrom(provider, key, preference, userId).voices(lang);
+  } catch (error) {
+    throw new VoicesUnread(`your voices could not be read: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}

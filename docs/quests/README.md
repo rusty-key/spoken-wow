@@ -643,6 +643,13 @@ includes an NPC's line that is nothing but a stage direction. A narrator line th
 partly to an NPC's voice (`_goblin-male-zany_`) stays, and so does an NPC's line with words beside
 its stage direction.
 
+**The voice-ready filter is for voicing everything that can be voiced now.** `?ready=1` (Only
+voice-ready lines) keeps the lines with speakable text whose every voice, the narrator's included,
+exists in the viewer's own generator, or in fish.audio for a voice they pinned there. No audio
+(`?state=missing`) alone also lists lines still waiting for a voice or a text fix. The two together,
+`?state=missing&ready=1`, are what a batch can voice today. Only somebody who may regenerate has the
+filter, and it reports an error when their voices cannot be read.
+
 **Only Era and Forever lines are shown by default.** Other clients send lines too: TBC
 Anniversary, the 1.12, 2.4.3 and 3.3.5a legacy clients, retail, and Wowhead's TBC pages. Those
 lines are accepted and kept, but the explorer, a queued batch and the Missing audio ranking

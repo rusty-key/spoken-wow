@@ -197,6 +197,7 @@ const zhTW: Dictionary = {
     pageOf: "第 {page} 頁，共 {count} 頁",
     empty: "沒有台詞符合這次搜尋。",
     emptyFilters: "沒有內容符合這些篩選條件。",
+    voicesUnread: "無法讀取你的聲線，因此無法依聲線就緒篩選。請在個人資料中檢查生成器的金鑰，或關閉此篩選。",
     showingOne: "只顯示一則台詞：",
     showEverything: "顯示全部",
     /** This page's pronunciation marks, and the way to clear them in one click. */
@@ -269,6 +270,7 @@ const zhTW: Dictionary = {
         dirty: "發音",
         narration: "旁白",
         noNarrator: "僅旁白台詞",
+        voiceReady: "聲線就緒",
         ignored: "已忽略",
       },
       /** The values a pill shows, where they are words rather than a corpus name. */
@@ -301,6 +303,9 @@ const zhTW: Dictionary = {
         pronunciationMoved: "發音已變動",
         hasNarration: "含旁白",
         noNarrator: "隱藏僅由旁白朗讀的台詞",
+        voiceReady: "僅聲線就緒的台詞",
+        voiceReadyHint:
+          "台詞所需的聲線在你的生成器中都已存在，現在就可以配音。單獨使用「{missing}」時，還會列出仍缺少聲線或需要修正文字的台詞。",
         onlyIgnored: "僅已忽略的台詞",
         kind: "種類",
         length: "長度",

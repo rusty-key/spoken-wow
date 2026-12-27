@@ -22,7 +22,7 @@ import { VOICESTUDIO_DEFAULT_MODEL } from "@/lib/generation/voicestudio-connecti
 import { getWallet } from "@/lib/voices/fish";
 import { generationStatus } from "@/lib/generation/status";
 import type { Lang } from "@/lib/lang";
-import { pinnedVoices } from "@/lib/voices/pins";
+import { pinnedReferences } from "@/lib/generation/voice-ready";
 
 export const dynamic = "force-dynamic";
 
@@ -102,17 +102,12 @@ export async function GET(request: Request) {
  * fish.audio key and its rate. Null when nothing is pinned.
  */
 async function pinnedStatus(userId: string, lang: Lang, preference: Preference) {
-  const voices = await pinnedVoices(lang, userId);
-  if (voices.size === 0) return null;
-  const fishKey = await readApiKey(userId, "fish").catch(() => null);
-  const [references, rate] = await Promise.all([
-    speakerFrom("fish", fishKey ?? "", preference).voices(lang),
-    observedFishRate(preference.fish.model, lang),
-  ]);
+  const pinned = await pinnedReferences(userId, lang, preference);
+  if (!pinned) return null;
   return {
-    voices: [...voices].sort(),
-    references: [...references.ids.keys()].sort(),
-    noApiKey: !fishKey,
-    rate,
+    voices: [...pinned.voices].sort(),
+    references: [...pinned.references].sort(),
+    noApiKey: pinned.noApiKey,
+    rate: await observedFishRate(preference.fish.model, lang),
   };
 }

@@ -32,7 +32,8 @@ import { RECORDED, type Recorded } from "@/lib/recordings/live";
 import { BROADCAST_STATUSES } from "@/lib/broadcast/status";
 import type { Facets } from "@/lib/facets";
 import { levelFromParam, sourcesFromParam } from "@/lib/line-fields";
-import { NARRATOR_VOICE, slotsOf } from "@/lib/generation/narration";
+import { NARRATOR_VOICE } from "@/lib/generation/narration";
+import { absentVoice } from "@/lib/generation/needed-voice";
 import { PROVIDER_NAME } from "@/lib/generation/providers";
 import { isS3FishModel } from "@/lib/generation/layout";
 import {
@@ -82,6 +83,7 @@ function filterParams(filters: LineFilters): URLSearchParams {
   if (filters.client && filters.client !== DEFAULT_CLIENT_FILTER) params.set("client", filters.client);
   if (filters.narration) params.set("narration", "1");
   if (filters.noNarrator) params.set("nonarrator", "1");
+  if (filters.voiceReady) params.set("ready", "1");
   if (filters.line) params.set("line", filters.line);
   if (filters.overridden) params.set("overridden", "1");
   if (filters.ignored) params.set("ignored", "1");
@@ -182,6 +184,8 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       client: clientFilterOf(params.get("client")),
       narration: params.get("narration") === "1",
       noNarrator: params.get("nonarrator") === "1",
+      // The server drops it for anybody else, and a pill must not claim otherwise.
+      voiceReady: showRegenerate && params.get("ready") === "1",
       line: params.get("line") ?? undefined,
       overridden: params.get("overridden") === "1",
       ignored: params.get("ignored") === "1",
@@ -197,7 +201,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       maxLevel: levelFromParam(params.get("maxLevel")),
       playerGender: (["m", "f"] as const).find((value) => value === params.get("playerGender")),
     }),
-    [params, urlQuery, facets.zones],
+    [params, urlQuery, facets.zones, showRegenerate],
   );
 
   const [query, setQuery] = useState(urlQuery);
@@ -205,6 +209,8 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
   // True from the start: the first search runs in an effect, after the first paint, and
   // until it answers the table has nothing to show but this.
   const [loading, setLoading] = useState(true);
+  /** The voice-ready filter could not be answered: said, or the page would only go blank. */
+  const [voicesUnread, setVoicesUnread] = useState(false);
   const [current, setCurrent] = useState<ResultLine | null>(null);
 
   // Which voices exist and what is left of the character budget. Read once, and only for
@@ -348,6 +354,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
         ...("zone" in next ? { zone: next.zone === undefined ? undefined : String(next.zone) } : {}),
         ...("narration" in next ? { narration: next.narration ? "1" : undefined } : {}),
         ...("noNarrator" in next ? { nonarrator: next.noNarrator ? "1" : undefined } : {}),
+        ...("voiceReady" in next ? { ready: next.voiceReady ? "1" : undefined } : {}),
         ...("client" in next ? { client: next.client === DEFAULT_CLIENT_FILTER ? undefined : next.client } : {}),
         ...("line" in next ? { line: next.line } : {}),
         ...("overridden" in next ? { overridden: next.overridden ? "1" : undefined } : {}),
@@ -415,7 +422,9 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
     fetch(withLang(place, `/api/quests/search?${search}`), { signal: controller.signal })
       .then(async (r) => {
         // An error body is no result: a team renamed since the page loaded answers 404.
-        setResult(r.ok ? ((await r.json()) as SearchResult) : null);
+        const body = await r.json().catch(() => null);
+        setResult(r.ok ? (body as SearchResult) : null);
+        setVoicesUnread(!r.ok && body?.code === "voices_unread");
         setLoading(false);
       })
       .catch((error) => {
@@ -597,7 +606,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
         return `${pinned ? `${line.voice} is pinned to fish.audio: n` : "N"}o ${provider} ${target === "voicestudio" ? "connection" : "key"} on your account — set one in your profile`;
       }
       // The line's own voice is needed only if it reads part of the line.
-      const absent = slotsOf(line.override ?? line.text, line.voice).find((slot) => !voices.includes(slot));
+      const absent = absentVoice(line.override ?? line.text, line.voice, (slot) => voices.includes(slot));
       if (!absent) return null;
       if (absent === line.voice) return missing(absent);
       return `${absent === NARRATOR_VOICE ? "Narrated line" : "Marked line"}: ${missing(absent)}`;
@@ -893,6 +902,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
           onFilters={updateFilters}
           onClearAll={clearAll}
           canTriage={canTriage}
+          canVoice={showRegenerate}
           madeBy={result?.madeBy}
           recordable={showRecordings}
           counts={result?.counts}
@@ -939,6 +949,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
 
       <div className="bs-wide">
         {loading && !result && <Loading />}
+        {voicesUnread && !loading && <p role="alert" className="cat-empty">{t.voicesUnread}</p>}
 
         {result && result.lines.length > 0 && (
           <div className="cat-list">

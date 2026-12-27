@@ -204,6 +204,7 @@ const deDE: Dictionary = {
     pageOf: "Seite {page} von {count}",
     empty: "Keine Zeile passt zu dieser Suche.",
     emptyFilters: "Zu diesen Filtern passt nichts.",
+    voicesUnread: "Deine Stimmen konnten nicht gelesen werden, daher kann nicht nach bereiten Stimmen gefiltert werden. Prüfe den Schlüssel deines Generators im Profil oder schalte den Filter aus.",
     showingOne: "Eine Zeile wird angezeigt:",
     showEverything: "Alles anzeigen",
     /** Die Aussprachemarken dieser Seite und der Weg, sie mit einem Klick zu löschen. */
@@ -276,6 +277,7 @@ const deDE: Dictionary = {
         dirty: "Aussprache",
         narration: "Erzählung",
         noNarrator: "Reine Erzählerzeilen",
+        voiceReady: "Stimme bereit",
         ignored: "Ignoriert",
       },
       /** Die Werte, die eine Pille zeigt, wo sie Worte sind und kein Korpusname. */
@@ -307,6 +309,9 @@ const deDE: Dictionary = {
         pronunciationMoved: "Aussprache verschoben",
         hasNarration: "Hat Erzählung",
         noNarrator: "Reine Erzählerzeilen ausblenden",
+        voiceReady: "Nur Zeilen mit bereiter Stimme",
+        voiceReadyHint:
+          "Jede Stimme, die die Zeile braucht, gibt es in deinem Generator, du kannst sie also jetzt vertonen. „{missing}“ allein zeigt auch Zeilen, denen noch eine Stimme oder eine Textkorrektur fehlt.",
         onlyIgnored: "Nur ignorierte Zeilen",
         kind: "Art",
         length: "Länge",

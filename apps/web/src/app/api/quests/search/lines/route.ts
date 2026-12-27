@@ -9,6 +9,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { backstageDenied } from "@/lib/backstage";
+import { requireCapability } from "@/lib/generation/authz";
+import { voicesFor, voicesUnreadResponse } from "@/lib/generation/voice-ready";
 import { langParam, worksHere } from "@/lib/lang-server";
 import { corpus } from "@/lib/quests/catalogue";
 import { searchContext } from "@/lib/quests/context";
@@ -32,6 +34,18 @@ export async function GET(request: NextRequest) {
   const seesMadeBy = await worksHere(lang);
   let filters = await filtersFromParams(request.nextUrl.searchParams, lang);
   if (!seesMadeBy) filters = withoutMadeBy(filters);
+  // Whoever cannot generate has no voices to ask about, so the filter is dropped, as the page hides it.
+  let hasVoices;
+  if (filters.voiceReady) {
+    const { session } = await requireCapability("regenerate", lang);
+    if (session) {
+      const read = await voicesFor(session.user.id, lang).catch(voicesUnreadResponse);
+      if (read instanceof Response) return read;
+      hasVoices = read;
+    } else {
+      filters = { ...filters, voiceReady: false };
+    }
+  }
   const [catalogue, { voiced, context }, recordings, broadcast] = await Promise.all([
     corpus(lang),
     searchContext(needsStale(filters), needsDirty(filters), lang, seesMadeBy, needsLevels(filters)),
@@ -42,7 +56,7 @@ export async function GET(request: NextRequest) {
     filters.broadcast ? gameOf(lang).then(broadcastStatuses) : undefined,
   ]);
   if (!recordings) filters = { ...filters, recorded: undefined };
-  const lines = matchingLines(catalogue, voiced, filters, { ...context, recordings, broadcast });
+  const lines = matchingLines(catalogue, voiced, filters, { ...context, recordings, broadcast, hasVoices });
   // The same overrides the estimate is built from, so the quote prices the text that will
   // actually be sent rather than the text the corpus happens to hold.
   // `matched` and `skipped` account for the gap between the button's count and the jobs.
