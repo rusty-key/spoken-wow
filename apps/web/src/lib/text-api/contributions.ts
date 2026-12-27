@@ -6,7 +6,6 @@ import {
   matchBook,
   matchedOwners,
   pageDescriber,
-  type BookMatchResult,
 } from "@/lib/contributions/book-match";
 import { momentHasSpeaker } from "@/lib/contributions/accept";
 import { clientsOf, type ClientFamily } from "@/lib/contributions/client";
@@ -26,6 +25,8 @@ import { BASE_LANG, langName, type Lang } from "@/lib/lang";
 import { tableOf } from "@/lib/tables";
 import { gameOf } from "@/lib/teams/store";
 import { loadRoster } from "@/lib/voices/roster-store";
+
+import { idOf } from "./triage";
 
 /** What accepting the text would do: write a line the corpus lacks, change one it has, or nothing. */
 export type ContributionKind = "new" | "correction" | "known";
@@ -55,12 +56,11 @@ export type ContributionItem = {
   closest: number | null;
   quest: QuestSummary | null;
   npc: Pick<NpcSummary, "npcKind" | "npcId" | "npcName" | "race" | "gender" | "flavor"> | null;
-  book: Pick<BookSummary, "title" | "number" | "match" | "label" | "sentOwners" | "matchedOwners" | "candidates"> | null;
+  book: Omit<BookSummary, "href"> | null;
   place: { zone: string | null; subzone: string | null } | null;
   readerGender: ReaderGender | null;
   /** Why accepting would be refused until an admin acts, or null. */
   waiting: WaitingReason | null;
-  /** What the player wrote beside the text. */
   comment: string | null;
   rejectReason: string | null;
   count: number;
@@ -71,7 +71,6 @@ export type ContributionItem = {
 
 const wordingKey = (line: { lineId: string; variant: number }) => `${line.lineId}|${line.variant}`;
 
-/** What each quest wording the rows would correct speaks now, by wordingKey. */
 async function spokenTexts(game: Game, lang: Lang, states: readonly LineState[]): Promise<Map<string, string>> {
   const lineIds = states.flatMap((state) => (state.kind === "changed" ? state.wordings.map((line) => line.lineId) : []));
   if (lineIds.length === 0) return new Map();
@@ -89,12 +88,11 @@ export async function contributionItems(lang: Lang, rows: Contribution[]): Promi
   const [states, roster, hasSpeaker, english, corpus] = await Promise.all([
     lineStates(game, rows),
     loadRoster(lang),
-    momentHasSpeaker(game, rows),
+    momentHasSpeaker(game, rows.filter((row) => row.status === "new")),
     englishFor(game, rows),
     rows.some((row) => row.source === "readables") ? loadBookCorpus(game) : null,
   ]);
   const [npcs, spoken] = await Promise.all([npcSummaries(game, rows, roster), spokenTexts(game, lang, states)]);
-  const describe = corpus && pageDescriber(corpus)(lang);
 
   return rows.map((row, index) => {
     const state = states[index];
@@ -102,9 +100,10 @@ export async function contributionItems(lang: Lang, rows: Contribution[]): Promi
     const npc = npcs[row.id] ?? null;
     let book: ContributionItem["book"] = null;
     let englishText = english.get(row.id) ?? null;
-    if (corpus && describe && row.source === "readables") {
-      const match: BookMatchResult = matchBook(row, corpus);
-      const summary = bookFor(row, match, describe, undefined, bookCandidates(match, corpus, row), matchedOwners(match, corpus, row));
+    if (corpus && row.source === "readables") {
+      const match = matchBook(row, corpus);
+      const candidates = bookCandidates(match, corpus, row);
+      const summary = bookFor(row, match, pageDescriber(corpus)(lang), undefined, candidates, matchedOwners(match, corpus, row));
       if (summary) {
         const { href: _href, ...shown } = summary;
         book = shown;
@@ -159,7 +158,9 @@ export const unknownContribution = (id: string) =>
   Response.json({ error: `unknown contribution ${id}` }, { status: 404 });
 
 /** The row, where it was sent in `lang` to the game the token's owner works in. */
-export async function contributionIn(lang: Lang, id: number): Promise<Contribution | null> {
+export async function contributionIn(lang: Lang, raw: string): Promise<Contribution | null> {
+  const id = idOf(raw);
+  if (id === null) return null;
   const [row] = await contributionsIn(await gameOf(lang), lang, [id]);
   return row ?? null;
 }

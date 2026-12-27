@@ -1,8 +1,6 @@
-/** Accepting, rejecting or reopening one contribution, with everything the site's review page may send along. */
 import { normaliseText } from "@readables-tools/lib/text.mjs";
 
 import { bookMatchOf, loadBookCorpus, matchBook } from "@/lib/contributions/book-match";
-import { isStatus } from "@/lib/contributions/contributions";
 import { isReaderGender } from "@/lib/contributions/gender";
 import { lineStates } from "@/lib/contributions/known";
 import { acceptCorrectionRequest, resolveOne } from "@/lib/contributions/moderate";
@@ -11,7 +9,7 @@ import { gameOf } from "@/lib/teams/store";
 import { contributionIn, contributionItems, unknownContribution } from "@/lib/text-api/contributions";
 import { withToken } from "@/lib/text-api/guard";
 import { invalid } from "@/lib/text-api/respond";
-import { acceptOptions, fieldsOf, idOf, mismatch } from "@/lib/text-api/triage";
+import { acceptOptions, decisionOf, fieldsOf, mismatch } from "@/lib/text-api/triage";
 
 export const dynamic = "force-dynamic";
 
@@ -22,17 +20,16 @@ const decided = (error: string) => Response.json({ error, kind: "changed" }, { s
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withToken(request, { need: "write", also: "text", noQuery: true }, async ({ lang, userId }, viewer) => {
     const { id: raw } = await params;
-    const id = idOf(raw);
-    const row = id === null ? null : await contributionIn(lang, id);
-    if (id === null || !row) return unknownContribution(raw);
+    const row = await contributionIn(lang, raw);
+    if (!row) return unknownContribution(raw);
+    const id = Number(row.id);
 
     const body = await fieldsOf(request, ["status", "reason", ...ACCEPT]);
     if (body instanceof Response) return body;
-    const { status, reason, text, split } = body;
-    if (!isStatus(status)) return invalid("status must be accepted, rejected or new");
-    if (reason !== undefined && (typeof reason !== "string" || status !== "rejected")) {
-      return invalid("reason is text, and goes with rejected");
-    }
+    const decision = decisionOf(body);
+    if (decision instanceof Response) return decision;
+    const { status, reason } = decision;
+    const { text, split } = body;
     const extra = status === "accepted" ? undefined : ACCEPT.find((name) => name in body);
     if (extra) return invalid(`${extra} goes with accepted`);
     if (text !== undefined && typeof text !== "string") return invalid("text must be a string");
@@ -65,7 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       as === "new"
         ? await resolveOne(game, id, status, userId, {
             text,
-            reason: reason ?? null,
+            reason,
             bookMatch,
             mayIgnore: status === "rejected" && mayIgnore(viewer, lang),
           })

@@ -283,8 +283,8 @@ export async function reportById(id: number, lang: Lang): Promise<Report | null>
   const rows = await readScoped<Report>(
     lang,
     (clause) => `select ${COLUMNS} from "report" where ${clause}`,
-    [`"id" = $1`],
-    [id],
+    [`"id" = $1`, `"lang" = $2`],
+    [id, lang],
   );
   return rows[0] ?? null;
 }

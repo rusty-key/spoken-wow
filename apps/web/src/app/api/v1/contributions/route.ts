@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   return withToken(request, { also: "text" }, async ({ lang }) => {
-    const page = parsePage(request, { status: isStatus, section: isSection });
+    const page = parsePage(request, { status: { test: isStatus }, section: { test: isSection } });
     if (page instanceof Response) return page;
     const { filter, after, limit } = page;
     const found = await contributionPage(await gameOf(lang), lang, {

@@ -1,7 +1,4 @@
-/**
- * What a moderator's request does to contributions, for the site's session routes and /api/v1 alike.
- * Each caller checks the permission first, and that the row is one it may act on.
- */
+/** Nothing here checks a permission: the caller does, and that the row is one it may act on. */
 import "server-only";
 
 import { namesOneBook } from "@readables-tools/lib/owners.mjs";
@@ -25,7 +22,7 @@ import {
 
 export const UNKNOWN = "unknown contribution";
 
-export type Moderated = { contribution: Contribution; refused: null } | { contribution: null; refused: Response };
+type Moderated = { contribution: Contribution; refused: null } | { contribution: null; refused: Response };
 
 const refuse = (status: number, body: Record<string, unknown>): Moderated => ({
   contribution: null,
@@ -43,13 +40,12 @@ export async function resolveOne(
   const outcome = await resolveContribution(game, id, status, userId, undefined, mayIgnore, bookMatch, { text, reason });
   if (outcome.ok) return { contribution: outcome.contribution, refused: null };
   if (outcome.reason === "not-found") return refuse(404, { error: UNKNOWN });
-  // needs-speaker and one-way are both refusals a moderator can act on -- 409, not 400: the
-  // request was well-formed, the contribution's current state is what refuses it.
+  // 409 where the request was well formed and the contribution's current state refuses it.
   return refuse(outcome.reason === "malformed" ? 400 : 409, { error: outcome.message, kind: outcome.reason });
 }
 
 /** `text` is the moderator's edit of the player's text, saved on the row before it is accepted. */
-export type CorrectionRequest = {
+type CorrectionRequest = {
   wording: boolean;
   pick?: WordingPick;
   split?: ReaderGender;
@@ -88,12 +84,8 @@ const SKIPPED: Record<string, string> = {
 };
 
 /**
- * One result per id of `ids`, all of which the caller may act on.
- *
- * Accepting readables rows in bulk takes only those the matcher places in a page that exists or
- * will (bulkAcceptable): an ambiguous, known, correction or new-book row is left as it is and
- * answered with why, one corpus read for the lot. Each accept is held to the match checked here,
- * so a row another accept turned into a correction meanwhile is refused, not written.
+ * One result per id. A readables row is accepted only where bulkAcceptable says so, and is held to
+ * the match checked here: one another accept turned into a correction meanwhile is refused.
  */
 export async function resolveMany(
   places: ReadonlyMap<number, ContributionPlace>,

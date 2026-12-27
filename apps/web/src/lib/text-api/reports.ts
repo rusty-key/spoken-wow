@@ -7,11 +7,12 @@ import type { Viewer } from "@/lib/permissions";
 import type { HeardVariants } from "@/lib/reports/context";
 import { reportContribution, reportSubmission, type ReportContribution } from "@/lib/reports/contribute";
 import { queuesOf, type Category, type Queue, type Report, type Status } from "@/lib/reports/reports";
-import { reportById, reportPlace } from "@/lib/reports/store";
+import { reportById } from "@/lib/reports/store";
 import type { Source } from "@/lib/sections";
 import { gameOf } from "@/lib/teams/store";
 
 import { KINDS, type ContributionKind } from "./contributions";
+import { idOf } from "./triage";
 
 /** Built field by field: the stored row also holds the reporter's name, email and account. */
 export type ReportItem = {
@@ -22,7 +23,6 @@ export type ReportItem = {
   category: Category;
   queue: Queue;
   status: Status;
-  /** What the player wrote. */
   comment: string;
   /** What the player's addon said it saw: its fields, and the text the game showed. */
   game: { fields: Record<string, string>; text: string | null; heard: HeardVariants | null } | null;
@@ -47,8 +47,7 @@ export function reportItem(report: Report): ReportItem {
   };
 }
 
-/** The report's text against the corpus, as a contribution's is, or why it cannot be accepted here. */
-export type ReportText =
+type ReportText =
   | {
       kind: ContributionKind;
       text: string;
@@ -58,7 +57,7 @@ export type ReportText =
     }
   | { kind: "none"; reason: string };
 
-/** The submission a report's text makes in the token's language, or why it makes none. */
+/** Or why the text makes none. */
 export async function submissionIn(lang: Lang, report: Report): Promise<Submission | string> {
   const sent = reportSubmission(report);
   if (typeof sent === "string") return sent;
@@ -88,9 +87,8 @@ export function noQueue(lang: Lang): Response {
 }
 
 /** The report, where the token's owner works its queue: any other reads as one that does not exist. */
-export async function reportIn(lang: Lang, viewer: Viewer | null, id: number): Promise<Report | null> {
-  // reportById cuts by team and game, not by language: a text report of any language passes it.
-  if ((await reportPlace(id))?.lang !== lang) return null;
-  const report = await reportById(id, lang);
+export async function reportIn(lang: Lang, viewer: Viewer | null, raw: string): Promise<Report | null> {
+  const id = idOf(raw);
+  const report = id === null ? null : await reportById(id, lang);
   return report && queuesOf(viewer, lang).includes(report.queue) ? report : null;
 }

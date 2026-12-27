@@ -1,9 +1,10 @@
-import { isCategory, isStatus, queuesOf } from "@/lib/reports/reports";
+import { isCategory, isStatus, queuesOf, type Category, type Status } from "@/lib/reports/reports";
 import { reportPage } from "@/lib/reports/store";
-import { isSource } from "@/lib/sections";
+import { isSource, type Source } from "@/lib/sections";
 import { withToken } from "@/lib/text-api/guard";
 import { noQueue, reportItem } from "@/lib/text-api/reports";
 import { cut, parsePage } from "@/lib/text-api/triage";
+import { hasNul } from "@/lib/text-api/types";
 
 export const dynamic = "force-dynamic";
 
@@ -12,22 +13,21 @@ export async function GET(request: Request) {
     const queues = queuesOf(viewer, lang);
     if (queues.length === 0) return noQueue(lang);
     const page = parsePage(request, {
-      status: isStatus,
-      section: isSource,
-      category: isCategory,
-      lineId: (value) => value !== "",
+      status: { test: isStatus },
+      section: { test: isSource },
+      category: { test: isCategory },
+      lineId: { test: (value) => value !== "" && !hasNul(value) },
     });
     if (page instanceof Response) return page;
     const { filter, after, limit } = page;
-    const { status, section, category, lineId } = filter;
     const found = await reportPage(
       lang,
       queues,
       {
-        status: isStatus(status) ? status : undefined,
-        source: isSource(section) ? section : undefined,
-        category: isCategory(category) ? category : undefined,
-        lineId,
+        status: filter.status as Status | undefined,
+        source: filter.section as Source | undefined,
+        category: filter.category as Category | undefined,
+        lineId: filter.lineId,
       },
       after,
       limit + 1,

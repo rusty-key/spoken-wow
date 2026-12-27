@@ -459,7 +459,6 @@ export async function contributionPage(
   return rows;
 }
 
-/** The rows among `ids` sent in `locale`. */
 export async function contributionsIn(game: Game, locale: string, ids: readonly number[]): Promise<Contribution[]> {
   const { rows } = await db().query<Contribution>(
     `select ${COLUMNS} from ${tableOf(game, "contribution")} where "locale" = $1 and "id" = any($2::bigint[])`,
