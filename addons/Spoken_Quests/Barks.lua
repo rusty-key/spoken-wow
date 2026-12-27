@@ -161,19 +161,23 @@ local function PoolsOf(module, guid)
     return flavor and module.BarkPoolsByType[body .. "-" .. flavor] or nil
 end
 
---- Nil in combat, when the distance is unknown: the client blocks the question about a friendly
---- unit and reports the addon for asking, which pcall does not stop.
-local function Within(unit, check)
-    if InCombatLockdown and InCombatLockdown() then
-        return nil
-    end
-    local ok, inside = pcall(CheckInteractDistance or error, unit, check)
-    return not ok or inside and true or false
+local function InCombat()
+    return InCombatLockdown and InCombatLockdown()
 end
 
---- Nil for full volume, also at an unknown distance: the player was just at the NPC's window.
+--- False in combat, where the client blocks the call for a friendly unit and reports the addon even
+--- through pcall.
+local function Within(unit, check)
+    if InCombat() then
+        return false
+    end
+    local ok, inside = pcall(CheckInteractDistance or error, unit, check)
+    return not ok or inside
+end
+
+--- Nil for full volume. In combat the distance is unknown, but the player is mostly at the NPC's window.
 local function LevelOf(module, unit)
-    if not unit or Within(unit, NEAR_CHECK) ~= false then
+    if not unit or InCombat() or Within(unit, NEAR_CHECK) then
         return nil
     end
     local wanted = Within(unit, MID_CHECK) and "mid" or "far"

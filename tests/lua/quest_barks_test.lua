@@ -446,8 +446,7 @@ Expect("...and a click on another NPC greets only once it is selected", Bark("n"
 world.mouseoverGUID = nil
 stub.Advance(15)
 
--- In combat the client blocks an addon asking how far a friendly unit is: it reports the addon
--- past any pcall, and the call returns nothing.
+-- A blocked call raises no Lua error for pcall to catch, so the stub counts them.
 local combat, blocked = true, 0
 _G.InCombatLockdown = function() return combat end
 _G.CheckInteractDistance = function()
