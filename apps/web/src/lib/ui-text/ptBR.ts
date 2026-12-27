@@ -1899,6 +1899,8 @@ const ptBR: Dictionary = {
     raiseAbove: "Maior que {version}",
     raiseEveryZip: "Aumente para cada zip novo",
     reviewedBy: "Um administrador revisa antes de os jogadores poderem instalá-lo pelo Spoken Manager.",
+    game: "Jogo",
+    gameHint: "Classic inclui Forever, Classic Era e Anniversary. O jogo nunca muda.",
     sectionWord: "Seção",
     sendForReview: "Enviar para revisão",
     size: "Tamanho em bytes",

@@ -3,6 +3,7 @@
 // exactly what it accepts.
 
 import { objectOf } from "@/lib/api-body";
+import { DEFAULT_GAME, isGame, type Game } from "@/lib/game";
 
 export const SECTIONS = ["quests", "places", "readables"] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -18,7 +19,7 @@ export type PackFields = {
   homepage: string | null;
   license: string | null;
 };
-export type NewPack = PackFields & { id: string; lang: string; section: Section };
+export type NewPack = PackFields & { id: string; lang: string; section: Section; game: Game };
 
 type Errors = Record<string, string>;
 type Result<T> = { ok: true; value: T } | { ok: false; errors: Errors };
@@ -185,8 +186,12 @@ export function validateNewPack(input: unknown): Result<NewPack> {
   const section = typeof r.section === "string" ? r.section.trim() : "";
   if (!(SECTIONS as readonly string[]).includes(section)) errors.section = "Choose quests, places or readables.";
 
+  // Scripts written before packs named a game send none, and made Classic packs.
+  const game = r.game === undefined ? DEFAULT_GAME : r.game;
+  if (!isGame(game)) errors.game = "Choose classic or retail.";
+
   const checked = validateFields(r);
   if (!checked.ok) return { ok: false, errors: { ...errors, ...checked.errors } };
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { ...checked.value, id, lang, section: section as Section } };
+  if (!isGame(game) || Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { ...checked.value, id, lang, section: section as Section, game } };
 }

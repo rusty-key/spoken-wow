@@ -1852,6 +1852,8 @@ const zhCN: Dictionary = {
     raiseAbove: "要高于 {version}",
     raiseEveryZip: "每个新 zip 都要提高版本号",
     reviewedBy: "玩家能从 Spoken Manager 安装之前，会先由管理员审核。",
+    game: "游戏",
+    gameHint: "Classic 包括 Forever、Classic Era 和 Anniversary。游戏选定后不能更改。",
     sectionWord: "栏目",
     sendForReview: "提交审核",
     size: "大小（字节）",

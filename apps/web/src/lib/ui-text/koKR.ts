@@ -1897,6 +1897,8 @@ const koKR: Dictionary = {
     raiseAbove: "{version}보다 높게",
     raiseEveryZip: "새 zip마다 올리세요",
     reviewedBy: "플레이어가 Spoken Manager에서 설치하려면 먼저 관리자가 검토합니다.",
+    game: "게임",
+    gameHint: "Classic에는 Forever, Classic Era, Anniversary가 포함됩니다. 게임은 나중에 바꿀 수 없습니다.",
     sectionWord: "섹션",
     sendForReview: "검토 요청",
     size: "크기(바이트)",

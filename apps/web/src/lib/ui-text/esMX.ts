@@ -1899,6 +1899,8 @@ const esMX: Dictionary = {
     raiseAbove: "Mayor que {version}",
     raiseEveryZip: "Auméntala con cada zip nuevo",
     reviewedBy: "Un administrador lo revisa antes de que los jugadores puedan instalarlo desde el Spoken Manager.",
+    game: "Juego",
+    gameHint: "Classic incluye Forever, Classic Era y Anniversary. El juego no cambia nunca.",
     sectionWord: "Sección",
     sendForReview: "Enviar a revisión",
     size: "Tamaño en bytes",
