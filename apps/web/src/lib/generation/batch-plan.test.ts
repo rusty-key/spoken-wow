@@ -20,6 +20,8 @@ const catalogues = vi.hoisted(() => ({
   places: [] as unknown[],
   books: [] as unknown[],
   bosses: [] as unknown[],
+  /** Each person's pinned voices, by user id. */
+  pins: new Map<string, Set<string>>(),
   realFilters: false,
   /** Holds filtersFromParams back until it settles, when set. */
   filtersGate: null as Promise<void> | null,
@@ -47,7 +49,10 @@ vi.mock("@/lib/search-request", async (importOriginal) => {
 vi.mock("@/lib/places/catalogue", () => ({ catalogue: async () => catalogues.places }));
 vi.mock("@/lib/readables/catalogue", () => ({ catalogue: async () => catalogues.books }));
 vi.mock("@/lib/bosses/catalogue", () => ({ catalogue: async () => catalogues.bosses }));
-vi.mock("@/lib/voices/references", () => ({ pinnedVoices: async () => new Set<string>() }));
+vi.mock("@/lib/voices/pins", () => ({ pinnedVoices: async (_lang: string, userId: string) => catalogues.pins.get(userId) ?? new Set<string>() }));
+
+const voicesFor = vi.hoisted(() => vi.fn());
+vi.mock("./voice-ready", () => ({ voicesFor }));
 
 vi.mock("./queue", () => ({ createBatch: mocks.createBatch, enqueue: mocks.enqueue }));
 vi.mock("@/lib/activity/store", () => ({ recordActivity: mocks.recordActivity }));
@@ -232,6 +237,7 @@ describe("planQuestsByItems", () => {
       [{ id: "q:5:accept", variant: 0 }, { id: "q:6:accept", variant: 0 }],
       "enUS",
       "elevenlabs",
+      "u",
     );
     expect(result.jobs).toHaveLength(1);
     expect(result.matched).toBe(2);
@@ -240,7 +246,7 @@ describe("planQuestsByItems", () => {
 
   it("does not hide a line of a client the default view leaves out", async () => {
     catalogues.corpusLines = [quest("q:5:accept", { clients: ["anniversary"] })];
-    const result = await planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", "elevenlabs");
+    const result = await planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", "elevenlabs", "u");
     expect(result.jobs).toHaveLength(1);
     expect(result.dropped).toEqual({});
   });
@@ -253,7 +259,7 @@ describe("planQuestsByItems", () => {
 
     let release = () => {};
     catalogues.filtersGate = new Promise<void>((resolve) => (release = resolve));
-    const planned = planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", "elevenlabs");
+    const planned = planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", "elevenlabs", "u");
     await vi.waitFor(() => expect(searchContext).toHaveBeenCalledWith(false, false, "enUS", true, false));
     release();
     expect((await planned).jobs).toHaveLength(1);
@@ -261,16 +267,31 @@ describe("planQuestsByItems", () => {
 
   it("plans a progress line as a job, like any other line", async () => {
     catalogues.corpusLines = [quest("q:5:progress", { source: "progress" })];
-    const result = await planQuestsByItems([{ id: "q:5:progress", variant: 0 }], "enUS", "elevenlabs");
+    const result = await planQuestsByItems([{ id: "q:5:progress", variant: 0 }], "enUS", "elevenlabs", "u");
     expect(result.jobs).toHaveLength(1);
     expect(result.dropped).toEqual({});
+  });
+});
+
+describe("a pinned voice", () => {
+  it("moves only its owner's lines to fish.audio", async () => {
+    const line = quest("q:5:accept");
+    catalogues.corpusLines = [line];
+    catalogues.pins = new Map([["pinner", new Set([line.voice])]]);
+    const providers = async (userId: string) => {
+      const items = await planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", "elevenlabs", userId);
+      const filtered = await planQuestsByFilters("", "enUS", "elevenlabs", userId);
+      return [...items.jobs, ...filtered.jobs].map((job) => job.provider);
+    };
+    expect(await providers("pinner")).toEqual(["fish", "fish"]);
+    expect(await providers("other")).toEqual([undefined, undefined]);
   });
 });
 
 describe("planQuestsByFilters", () => {
   it("reads the pronunciation context for dirty=1, without which no line matches", async () => {
     catalogues.realFilters = true;
-    await planQuestsByFilters("dirty=1", "enUS", "elevenlabs");
+    await planQuestsByFilters("dirty=1", "enUS", "elevenlabs", "u");
     expect(searchContext).toHaveBeenCalledWith(false, true, "enUS", true, false);
   });
 
@@ -287,13 +308,23 @@ describe("planQuestsByFilters", () => {
         ...(asked ? { dirty: new Set([audioRelPath(dirty)]) } : {}),
       },
     }));
-    const result = await planQuestsByFilters("dirty=1", "enUS", "elevenlabs");
+    const result = await planQuestsByFilters("dirty=1", "enUS", "elevenlabs", "u");
     expect(result.jobs.map((one) => one.file)).toEqual([audioRelPath(dirty)]);
+  });
+
+  it("ready=1 queues only the lines whose voices exist on the batch's provider", async () => {
+    const ready = quest("q:5:accept");
+    catalogues.corpusLines = [ready, { ...quest("q:6:accept"), voice: "nobody-made" }];
+    catalogues.realFilters = true;
+    voicesFor.mockResolvedValue((_text: string, voice: string) => voice !== "nobody-made");
+    const result = await planQuestsByFilters("state=missing&ready=1", "enUS", "voicestudio", "u");
+    expect(voicesFor).toHaveBeenCalledWith("u", "enUS", "voicestudio");
+    expect(result.jobs.map((one) => one.lineId)).toEqual(["q:5:accept"]);
   });
 
   it("does not read it otherwise", async () => {
     catalogues.realFilters = true;
-    await planQuestsByFilters("q=hello", "enUS", "elevenlabs");
+    await planQuestsByFilters("q=hello", "enUS", "elevenlabs", "u");
     expect(searchContext).toHaveBeenCalledWith(false, false, "enUS", true, false);
   });
 });

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CHANNELS } from '../src/shared/api'
 import type { Catalog, JobProgress } from '../src/shared/types'
 import { describeFlavorFolder } from '../src/main/games'
+import { folderKey } from '../src/main/guard'
 import { ManagerService, UPDATE_CHECK_MS } from '../src/main/service'
 import { loadSettings, loadState, saveState } from '../src/main/state'
 import { makeGame, makeGameFolders, serveBuffer, sha256, startServer, tmpDir, toc, waitFor, write, yazlZip, type TestServer } from './helpers'
@@ -370,6 +371,38 @@ describe('ManagerService', () => {
     expect(cat.offline).toBe(true)
     expect(cat.error).toMatch(/Could not reach GitHub/)
     expect(cat.releases.spoken).toHaveLength(2)
+  })
+
+  it('Remove stops what is running and waiting for the game, but not a removal of Spoken', async () => {
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    const { svc, game, sent } = await setup({ gate })
+    await svc.refreshCatalog(true)
+    const running = svc.install(game.id, 'spoken')
+    const waiting = svc.jobs.enqueue({ gameId: game.id, lane: folderKey(game.addOnsPath), productId: 'other', action: 'install', run: async () => undefined })
+    const uninstall = svc.uninstall(game.id, 'spoken')
+    svc.removeGame(game.id)
+    open()
+    expect((await waitFor(sent, running)).phase).toBe('cancelled')
+    expect((await waitFor(sent, waiting)).phase).toBe('cancelled')
+    expect((await waitFor(sent, uninstall)).phase).toBe('done')
+    expect(fs.existsSync(path.join(game.addOnsPath, 'Spoken'))).toBe(false)
+  })
+
+  it('a game removed during a scan stays off the list', async () => {
+    const { svc, game } = await setup()
+    const scan = svc.scan()
+    svc.removeGame(game.id)
+    expect(await scan).toEqual([])
+    expect(svc.games).toEqual([])
+  })
+
+  it('adding another path to a listed game answers with the listed one', async () => {
+    const { svc, game } = await setup()
+    const link = path.join(tmpDir(), path.basename(game.root))
+    fs.symlinkSync(game.root, link, 'junction')
+    expect((await svc.addGame(link)).game?.id).toBe(game.id)
+    expect(svc.games.map((g) => g.id)).toEqual([game.id])
   })
 
   it('adds and removes games and validates settings', async () => {

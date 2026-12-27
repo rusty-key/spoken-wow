@@ -534,6 +534,15 @@ describe("resolveContribution: quests accept", () => {
   });
 });
 
+describe("resolveContribution: a quest row with no text", () => {
+  it("says the text is missing, not that the event is unknown", async () => {
+    const id = await contribution("1:complete", "", { quest: "1", event: "complete" });
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({
+      ok: false, reason: "malformed", message: "contribution has no text to voice",
+    });
+  });
+});
+
 describe("resolveContributions: a batch, side by side", () => {
   it("two contributions for one quest moment write one line, with both NPCs as its speakers", async () => {
     await speaker(npcId, "orc", "female", "standard");

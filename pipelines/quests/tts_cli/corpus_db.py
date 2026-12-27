@@ -294,17 +294,79 @@ def _import_types(cur, npcs, game=DEFAULT_GAME):
             new_flavor = cur.rowcount > 0
         if not (new_race or new_flavor) or not voice or is_model_voice(voice):
             continue
-        # The types are every team's, so every team's roster gets the voice. As the table owner
-        # with no spoken.team, the column default is null, so each team is named. Not a Classic
-        # team's for a Retail race, which nobody there is ever asked to voice.
-        teams = """from "team" t where %s = 'classic' or t."game" = %s"""
-        cur.execute("""insert into "voice" ("teamId", "name", "race", "gender")
-                       select t."id", %s, %s, %s """ + teams + """
-                       on conflict do nothing""", (voice, race, gender or "", game, game))
-        cur.execute("""insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice")
-                       select t."id", %s, %s, %s, %s """ + teams + """
-                       on conflict do nothing""",
-                    (race, gender, flavor if new_flavor else None, voice, game, game))
+        _give_voice(cur, race, gender, flavor if new_flavor else None, voice, game)
+
+
+def _give_voice(cur, race, gender, flavor, voice, game):
+    """Has every team's roster read the combination in `voice`, unless the team already reads it in
+    another. As the table owner with no spoken.team, the "teamId" default is null, so each team is
+    named. Not a Classic team for a Retail import: nobody there is ever asked to voice it."""
+    teams = """from "team" t where %s = 'classic' or t."game" = %s"""
+    cur.execute("""insert into "voice" ("teamId", "name", "race", "gender")
+                   select t."id", %s, %s, %s """ + teams + """
+                   on conflict do nothing""", (voice, race, gender or "", game, game))
+    cur.execute("""insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice")
+                   select t."id", %s, %s, %s, %s """ + teams + """
+                   on conflict do nothing""", (race, gender, flavor, voice, game, game))
+
+
+def _import_line_types(cur, lines, game):
+    """The types a Retail file's lines name, each read by its line's voice on Retail's teams.
+
+    The site voices an NPC by its type, never by its line, and Retail's teams start from Classic's
+    roster: it has none of Retail's races and reads a human only by a flavor Retail's lines lack.
+    A type without genders gets none: types are shared, and Classic's NPCs of it have no gender.
+    """
+    voices = {}
+    for row in lines:
+        # The narrator is a voice and not a type: npc_from_speakers answers with a type that has one.
+        if row["race"] == "narrator" or is_model_voice(row["voice"]):
+            continue
+        voices.setdefault((row["race"], row["gender"], row["flavor"]), Counter())[row["voice"]] += 1
+
+    cur.execute("""select r."key" from "race" r
+                    where not exists (select 1 from "gender" g where g."race" = r."key")""")
+    genderless = {key for key, in cur.fetchall()}
+    for (race, gender, flavor), named in voices.items():
+        cur.execute("""insert into "race" ("key") values (%s) on conflict do nothing""", (race,))
+        if race not in genderless:
+            cur.execute("""insert into "gender" ("race", "gender") values (%s, %s)
+                           on conflict do nothing""", (race, gender))
+            if flavor:
+                cur.execute("""insert into "flavor" ("race", "gender", "flavor") values (%s, %s, %s)
+                               on conflict do nothing""", (race, gender, flavor))
+        _give_voice(cur, race, gender, flavor, named.most_common(1)[0][0], game)
+
+
+def _import_names(cur, names, t=CLASSIC):
+    """{(kind, id): [names, first met first]} -> entity_name, ahead of the rows that name them.
+
+    The tables' triggers take an advisory lock per name until the commit, and Retail has more names
+    than Postgres can lock at once. Named here, they leave the triggers nothing to do. An edited
+    name stands, and so does one that any row still gives, as the triggers have it.
+    """
+    cur.execute(f"""lock table {t.entity_name} in share row exclusive mode""")
+    cur.execute(
+        f"""select "kind", "entityId", max("version"),
+                  max("name") filter (where "isCurrent"), max("origin") filter (where "isCurrent")
+             from {t.entity_name} where "lang" = %s group by 1, 2""", (LANG,))
+    known = {(kind, entity): rest for kind, entity, *rest in cur.fetchall()}
+    renamed, new = [], []
+    for (kind, entity), given in names.items():
+        version, current, origin = known.get((kind, str(entity)), (0, None, None))
+        if origin == "edited" or current in given:
+            continue
+        if current is not None:
+            renamed.append((kind, str(entity)))
+        new.append((kind, str(entity), LANG, version + 1, given[0]))
+    _bulk(cur, "entity_name: retired names", renamed,
+          f"""update {t.entity_name} e set "isCurrent" = false from (values %s) as v(kind, entity)
+               where e."kind" = v.kind and e."entityId" = v.entity
+                 and e."lang" = '{LANG}' and e."isCurrent" """)
+    _bulk(cur, "entity_name: new names", new,
+          f"""insert into {t.entity_name}
+               ("kind", "entityId", "lang", "version", "name", "isCurrent", "origin") values %s""",
+          "(%s, %s, %s, %s, %s, true, 'extracted')")
 
 
 def _import_npcs(cur, npc_rows, t=CLASSIC):
@@ -638,7 +700,7 @@ def import_corpus_data(corpus, verbose=True, force=False):
             )
             recorded = {(r[0], r[1]): r[2:] for r in cur.fetchall()}
 
-            unchanged, retire, inserts = [], [], []
+            unchanged, retire, inserts, titles = [], [], [], {}
             split = split_here(variants, live)
             for line_id, payloads in variants.items():
                 for variant, payload in enumerate(payloads):
@@ -662,6 +724,8 @@ def import_corpus_data(corpus, verbose=True, force=False):
                             counts["recorded before"] += 1
                             continue
                     counts[action] += 1
+                    if action != "record" and row["questId"] is not None and row["questTitle"]:
+                        titles.setdefault(("quest", row["questId"]), []).append(row["questTitle"])
 
                     structure = (
                         row["source"], row["questId"], row["questTitle"],
@@ -683,6 +747,7 @@ def import_corpus_data(corpus, verbose=True, force=False):
                          row["skipReason"], build)
                     )
 
+            _import_names(cur, titles, t)
             _bulk(cur, "quest_line: structure of unchanged lines", unchanged,
                   f"""update {t.quest_line} q
                         set "source" = v.source, "questId" = v.qid, "questTitle" = v.title,
@@ -748,6 +813,12 @@ def import_corpus_data(corpus, verbose=True, force=False):
                         (f'{row["lineId"]}:{side}', variant, LANG, len(lines) + len(speaker_rows))
                         + speaker
                     )
+            speakers = {}
+            for row in speaker_rows:
+                npc_type, npc_id, npc_name = row[4:7]
+                if npc_name:
+                    speakers.setdefault((npc_type, npc_id), []).append(npc_name)
+            _import_names(cur, speakers, t)
             _bulk(cur, "quest_line_speaker", speaker_rows,
                   f"""insert into {t.quest_line_speaker}
                        ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName",
@@ -774,6 +845,11 @@ def import_corpus_data(corpus, verbose=True, force=False):
             if "npcs" in corpus:
                 _import_types(cur, corpus["npcs"], t.game)
                 kept_npcs = _import_npcs(cur, npc_rows, t)
+            if t.game == RETAIL:
+                _import_line_types(cur, lines, t.game)
+                cur.execute("""select count(*) from "team" where "game" = %s""", (t.game,))
+                if not cur.fetchone()[0]:
+                    print("No team is Retail's yet, so no roster got its voices: import again once one is.")
             # The site reads an NPC's voice from npc alone (apps/web migration 0071). Retail's file
             # may name no NPCs, and its speakers then answer for them all.
             if "npcs" in corpus or t.game == RETAIL:

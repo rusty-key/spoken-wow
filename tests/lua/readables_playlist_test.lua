@@ -48,7 +48,7 @@ local B = LoadReadables()
 B:InitDB()
 B:SetupSource()
 dofile(READABLES .. "Data/Books.lua")
-dofile(READABLES .. "Data/Places.lua")
+dofile(READABLES .. "Data/BookInfo.lua")
 
 --- The readables clips in the player's queue, in order, by page id.
 local function QueuedPages()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bookCandidates, bookMatchOf, indexCorpus, matchBook, type BookCorpus, type BookMatchInput } from "./book-match";
+import { bookCandidates, bookMatchOf, indexCorpus, matchBook, sameTitledBooks, type BookCorpus, type BookMatchInput } from "./book-match";
 
 function page(lineId: string, bookId: string, pageNumber: number, texts: Record<string, string>, titles: Record<string, string>, owner?: [ "object" | "item", number ]) {
   return {
@@ -54,6 +54,40 @@ describe("bookCandidates", () => {
 
   it("leaves out a candidate the corpus no longer has", () => {
     expect(bookCandidates({ kind: "ambiguous", candidates: ["b:12345", "12345"] }, corpus, row({}))).toEqual([]);
+  });
+});
+
+describe("sameTitledBooks", () => {
+  // Two books of one title: 272124's notes, and 270312's verse, whose page 4 has no English yet.
+  const title = { enUS: "Translated Tale" };
+  const tales = indexCorpus([
+    page("b:n1", "notes", 3, { enUS: "When the <rock> broke" }, title, ["item", 272124]),
+    page("b:n2", "notes", 4, { enUS: "The city was broken, and the clever <plot?>" }, title),
+    page("b:v1", "verse", 1, { esES: "Un dios despierto" }, { esES: "Historia traducida" }, ["item", 270312]),
+    page("b:v2", "verse", 3, { enUS: "When the stone shattered" }, title),
+    page("b:v3", "verse", 4, { esES: "El plan hecho añicos" }, { esES: "Historia traducida" }),
+  ]);
+  const verse = row({ locale: "enUS", text: "A plan asunder", meta: { book: "Translated Tale", number: "4" }, matchBookId: "notes", matchPageNumber: 4 });
+
+  it("offers the other book of a correction's title, named and owned though that page is neither", () => {
+    const match = matchBook(verse, tales);
+    expect(match).toMatchObject({ kind: "correction", lineId: "b:n2" });
+    const found = sameTitledBooks(match, tales, verse);
+    expect(found).toEqual([
+      expect.objectContaining({
+        answer: { bookId: "verse", pageNumber: 4 },
+        label: "Translated Tale p.4",
+        excerpt: "El plan hecho añicos",
+        owner: { kind: "item", id: 270312 },
+      }),
+    ]);
+    // Taking the offer fills the empty page and leaves the other book's words alone.
+    expect(matchBook({ ...verse, matchBookId: "verse" }, tales)).toMatchObject({ kind: "translation", lineId: "b:v3" });
+  });
+
+  it("offers nothing where no other book has the title", () => {
+    const only = row({ text: "Otra nota", meta: { book: "Nota de Wiley", number: "1" } });
+    expect(sameTitledBooks(matchBook(only, corpus), corpus, only)).toEqual([]);
   });
 });
 
@@ -124,6 +158,18 @@ describe("matchBook", () => {
     it("is not matched by the letter's title", () => {
       expect(matchBook(row({ locale: "deDE", text: "Seid gegrüßt, $c!", meta: { item: "8383", book: "Schlichter Brief", number: "1" } }), letters))
         .toEqual({ kind: "new-book", title: "Schlichter Brief", pageNumber: 1, via: "none" });
+    });
+
+    it("is not matched by the letter's title when the client sent no item", () => {
+      expect(matchBook(row({ locale: "deDE", text: "Seid gegrüßt, $c!", meta: { book: "Schlichter Brief", number: "1" } }), letters))
+        .toEqual({ kind: "new-book", title: "Schlichter Brief", pageNumber: 1, via: "none" });
+    });
+
+    it("leaves a book of the same title alone when another item or object opened it", () => {
+      for (const opener of ["item", "object"]) {
+        expect(matchBook(row({ locale: "deDE", text: "Neue Worte", meta: { [opener]: "12", book: "Schlichter Brief", number: "1" } }), letters))
+          .toMatchObject({ kind: "correction", lineId: "b:nsfk", via: "title" });
+      }
     });
 
     it("is not told apart from pages with the same words by the letter's title", () => {

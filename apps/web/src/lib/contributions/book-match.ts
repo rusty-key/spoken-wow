@@ -10,7 +10,7 @@
  * Computed against the corpus as it stands, never stored: once a new book's first page is
  * accepted, its other pages find it by title.
  */
-import { namesOneBook } from "@readables-tools/lib/owners.mjs";
+import { isLetterCopy, namesOneBook } from "@readables-tools/lib/owners.mjs";
 import { normaliseText } from "@readables-tools/lib/text.mjs";
 
 import type { PoolClient } from "pg";
@@ -38,6 +38,9 @@ export type BookCorpusPage = {
 };
 export type BookCorpus = {
   pages: BookCorpusPage[];
+  byLine: Map<string, BookCorpusPage>;
+  /** bookId -> its pages, in order */
+  byBook: Map<string, BookCorpusPage[]>;
   /** normalised words, in any language -> the pages that have them */
   byText: Map<string, BookCorpusPage[]>;
   /** lineId -> lang -> normalised words */
@@ -132,12 +135,17 @@ function addTo<K, V>(map: Map<K, Set<V>>, key: K, value: V) {
 
 /** The lookups matchBook uses, built once so a call never re-reads a page's words. */
 export function indexCorpus(pages: BookCorpusPage[]): BookCorpus {
+  const byLine = new Map(pages.map((page) => [page.lineId, page]));
+  const byBook = new Map<string, BookCorpusPage[]>();
   const byTextSets = new Map<string, Set<BookCorpusPage>>();
   const normalised = new Map<string, Map<string, string>>();
   const byTitle = new Map<string, Set<string>>();
   const byPlace = new Map<string, BookCorpusPage>();
   const byOwner = new Map<string, Set<string>>();
   for (const page of pages) {
+    const book = byBook.get(page.bookId);
+    if (book) book.push(page);
+    else byBook.set(page.bookId, [page]);
     const own = new Map<string, string>();
     for (const [lang, text] of page.texts) {
       const said = normal(text);
@@ -152,8 +160,9 @@ export function indexCorpus(pages: BookCorpusPage[]): BookCorpus {
     const kind = page.ownerKind;
     if (kind) for (const id of page.ownerIds) if (namesOneBook(kind, id)) addTo(byOwner, `${kind}:${id}`, page.bookId);
   }
+  for (const book of byBook.values()) book.sort((a, b) => a.pageNumber - b.pageNumber);
   const byText = new Map([...byTextSets].map(([said, set]) => [said, [...set]]));
-  return { pages, byText, normalised, byTitle, byPlace, byOwner };
+  return { pages, byLine, byBook, byText, normalised, byTitle, byPlace, byOwner };
 }
 
 function pageNumberOf(meta: Record<string, string>): number {
@@ -177,6 +186,15 @@ export function titleIn(page: BookCorpusPage | undefined, lang: string): string 
   return page?.titles.get(lang)?.[0] ?? page?.titles.get(BASE_LANG)?.[0] ?? [...(page?.titles.values() ?? [])][0]?.[0] ?? "untitled";
 }
 
+/** Names a page, or a book given as `book:{id}`, by the title a language's clients show. */
+export function pageDescriber(corpus: BookCorpus): (lang: string) => (id: string) => string {
+  return (lang) => (id) => {
+    if (id.startsWith("book:")) return titleIn(corpus.byBook.get(id.slice(5))?.[0], lang);
+    const page = corpus.byLine.get(id);
+    return page ? `${titleIn(page, lang)} p.${page.pageNumber}` : id;
+  };
+}
+
 /** One page or book an ambiguous row may be, with enough to tell it from same-named others. */
 export type BookCandidate = {
   key: string;
@@ -197,25 +215,44 @@ export function bookCandidates(
   corpus: BookCorpus,
   row: Pick<BookMatchInput, "locale" | "meta">,
 ): BookCandidate[] {
-  if (match.kind !== "ambiguous") return [];
+  return match.kind === "ambiguous" ? candidatesFor(match.candidates, corpus, row) : [];
+}
+
+function candidatesFor(ids: string[], corpus: BookCorpus, row: Pick<BookMatchInput, "locale" | "meta">): BookCandidate[] {
   const pageNumber = pageNumberOf(row.meta);
-  return match.candidates.flatMap((candidate) => {
+  return ids.flatMap((candidate) => {
     const isPage = candidate.startsWith("b:");
     const bookId = isPage ? null : candidate;
-    const own = isPage ? corpus.pages.find((p) => p.lineId === candidate) : corpus.byPlace.get(`${bookId}\u0000${pageNumber}`);
-    const page = own ?? corpus.pages.filter((p) => p.bookId === bookId).sort((a, b) => a.pageNumber - b.pageNumber)[0];
+    const own = isPage ? corpus.byLine.get(candidate) : corpus.byPlace.get(`${bookId}\u0000${pageNumber}`);
+    const page = own ?? corpus.byBook.get(candidate)?.[0];
     if (!page) return [];
+    // The owner and title are often stored on another page of the book.
+    const pages = [page, ...(corpus.byBook.get(page.bookId) ?? [])];
+    const owned = pages.find((p) => p.ownerKind);
+    const named = pages.find((p) => p.titles.has(row.locale)) ?? page;
     const text = page.texts.get(row.locale) ?? page.texts.get(BASE_LANG) ?? [...page.texts.values()][0];
     return [{
       key: candidate,
       answer: isPage ? { lineId: candidate } : { bookId: page.bookId, pageNumber },
-      label: `${titleIn(page, row.locale)} p.${isPage ? page.pageNumber : pageNumber}${own ? "" : " (new page)"}`,
+      label: `${titleIn(named, row.locale)} p.${isPage ? page.pageNumber : pageNumber}${own ? "" : " (new page)"}`,
       bookId: page.bookId,
       lineId: page.lineId,
       excerpt: text ? text.replace(/\s+/g, " ").trim().slice(0, EXCERPT_LENGTH) : null,
-      owner: page.ownerKind && page.ownerIds.length > 0 ? { kind: page.ownerKind, id: page.ownerIds[0] } : null,
+      owner: owned?.ownerKind && owned.ownerIds.length > 0 ? { kind: owned.ownerKind, id: owned.ownerIds[0] } : null,
     }];
   });
+}
+
+/**
+ * The other books whose title the client may have meant, for a row matched to one page already: a
+ * title two books share can put a page of one in the other.
+ */
+export function sameTitledBooks(match: BookMatchResult, corpus: BookCorpus, row: Pick<BookMatchInput, "locale" | "meta">): BookCandidate[] {
+  const title = row.meta.book?.trim();
+  if (!title || !("lineId" in match) || isLetterCopy(row.locale, title, row.meta)) return [];
+  const own = corpus.byLine.get(match.lineId)?.bookId;
+  const others = [...(corpus.byTitle.get(`${row.locale}\u0000${title}`) ?? [])].filter((id) => id !== own).sort();
+  return candidatesFor(others, corpus, row);
 }
 
 export function matchBook(row: BookMatchInput, corpus: BookCorpus): BookMatchResult {
@@ -223,10 +260,10 @@ export function matchBook(row: BookMatchInput, corpus: BookCorpus): BookMatchRes
   const title = row.meta.book?.trim() ?? "";
   const said = row.text ? normal(row.text) : "";
   // A letter copy's title is the item's, the same on every letter, so it tells no page apart.
-  const telling = namesOneBook("item", Number(row.meta.item)) ? title : "";
+  const telling = isLetterCopy(row.locale, title, row.meta) ? "" : title;
 
   if (row.matchLineId) {
-    const page = corpus.pages.find((p) => p.lineId === row.matchLineId);
+    const page = corpus.byLine.get(row.matchLineId);
     if (page) return onPage(page, said, row, corpus, "moderator");
   }
   if (row.matchBookId) return inBook(corpus, row.matchBookId, pageNumber, said, row, "moderator");

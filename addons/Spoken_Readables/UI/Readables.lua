@@ -11,7 +11,7 @@
 -- line for each of its zones; then a banner each for the seasonal events' readables, for those had
 -- in too many zones to list under each and for those whose origin is not known, with a line for
 -- each kind inside. With By Zone off, the list is a banner for each kind alone, every readable
--- under its own. Where each is comes from Data/Places.lua; what this character has found, from
+-- under its own. Where each is comes from Data/BookInfo.lua; what this character has found, from
 -- SpokenReadablesCharacter (Core.lua). A readable not found yet is listed greyed, with a padlock, and
 -- does not open, unless Unlock Unfound Readables is on. On the right its pages, on parchment, with
 -- where it comes from and Play.
@@ -51,7 +51,7 @@ local zoneTypeOpen = {}       -- ["mapID:type"] = true: a zone's Books, Notes an
 local groupTypeOpen = {}      -- ["wide:type"] = true: the same in a group's banner; ["events:key"]
                               -- = true: an event's line in Holidays and Events
 -- The seasonal events, in the year's order, each a line in Holidays and Events (`event` in
--- Data/Places.lua). A readable whose event the data does not name is under its kind of writing.
+-- Data/BookInfo.lua). A readable whose event the data does not name is under its kind of writing.
 local EVENTS = { "fishingextravaganza", "harvestfestival", "winterveil", "scourgeinvasion" }
 local EVENT_NAMES = { winterveil = "EVENT_WINTER_VEIL", harvestfestival = "EVENT_HARVEST_FESTIVAL",
 	fishingextravaganza = "EVENT_FISHING_EXTRAVAGANZA", scourgeinvasion = "EVENT_SCOURGE_INVASION" }
@@ -101,7 +101,7 @@ local Dungeon, DungeonName = C.Dungeon, C.DungeonName
 
 -- Every readable by where it is: index.zones[mapID] = { [type] = { ids } } for the zone's own,
 -- index.dungeons[mapID][map] = { [type] = { ids } } for each dungeon whose entrance is in it, the
--- three groups, the types, and `all`, what every count is out of. A readable Data/Places.lua does
+-- three groups, the types, and `all`, what every count is out of. A readable Data/BookInfo.lua does
 -- not carry is left out everywhere: places.mjs drops the Deprecated and TEST items no one can
 -- find, and counting them would keep every total out of reach. Built once, and again when a voice
 -- pack's books join the data.
@@ -110,7 +110,7 @@ local function Index()
 	if index then return index end
 	index = { zones = {}, dungeons = {}, events = {}, wide = {}, unknown = {}, types = {}, all = {}, typeOf = {},
 		at = {}, eventOf = {} }
-	local places = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books or {}
+	local places = _G.SpokenReadablesBookInfo and SpokenReadablesBookInfo.books or {}
 	local function Add(mapID, type, id, map)
 		local zone = index.zones[mapID] or {}
 		index.zones[mapID] = zone
@@ -125,7 +125,7 @@ local function Index()
 	end
 	for id in pairs(Books()) do
 		local place = places[id]
-		if place or not _G.SpokenReadablesPlaces then
+		if place or not _G.SpokenReadablesBookInfo then
 			index.all[id] = true
 			local type = place and TYPE_NAMES[place.type] and place.type or "other"
 			index.typeOf[id] = type
@@ -861,7 +861,7 @@ local function ShowEntry()
 	end
 	if selection.book then
 		local id = selection.book
-		local place = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books[id] or {}
+		local place = _G.SpokenReadablesBookInfo and SpokenReadablesBookInfo.books[id] or {}
 		local where
 		if place.event then
 			where = L.GROUP_EVENTS
@@ -1236,7 +1236,7 @@ function SpokenReadables:SetupReadables()
 		onShow = function()
 			if selection == landed then selection = nil end
 			-- On every opening, not once at login: the client may load the quest history late, and a
-			-- later Places.lua may name more quests.
+			-- later BookInfo.lua may name more quests.
 			SpokenReadables:FindQuestReadables()
 		end,
 		enabled = function() return SpokenReadables:IsPartOn() end,

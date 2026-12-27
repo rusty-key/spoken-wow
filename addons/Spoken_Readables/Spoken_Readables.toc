@@ -28,7 +28,7 @@
 
 Checksum.lua
 Data/Books.lua
-Data/Places.lua
+Data/BookInfo.lua
 # Every language on every client: the Text Language may not be the client's. Each file returns at once
 # unless its language is the Text Language.
 Text/deDE.lua

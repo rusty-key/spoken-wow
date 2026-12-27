@@ -90,7 +90,7 @@ superpowers/
 # Raw MediaWiki API responses. Regenerate with `node pipelines/places/tools/scrape.mjs`.
 /pipelines/places/tools/cache/
 
-# The client's map tables from wago.tools, for `make readables-places`.
+# The client's map tables from wago.tools, for `make readables-book-info`.
 /pipelines/readables/tools/cache/
 
 # The pack's clips, assembled from the take archive by `make places-sounds`.
