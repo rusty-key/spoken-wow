@@ -13,6 +13,7 @@ import Panel from "@/components/backstage/Panel";
 import { correctionRowsFor } from "@/lib/contributions/correction-rows";
 import { checkLine, type LineCheck, type Verdict } from "@/lib/contributions/checks";
 import { englishFor } from "@/lib/contributions/english";
+import { pickedLines, takesEnglishLine, type EnglishLine } from "@/lib/contributions/english-line";
 import { WAITING_KINDS, waitingReason, type WaitingKind, type WaitingReason } from "@/lib/contributions/query";
 import { auth } from "@/lib/auth";
 import { baseCatalogue, bookFacets } from "@/lib/readables/catalogue";
@@ -412,8 +413,9 @@ export default async function Page({
 
   /** The English line each row translates, and what the review checks find against it. */
   async function checksFor(rows: Contribution[], places?: Record<number, string>): Promise<Map<number, Checked>> {
+    const picks = await pickedLines(game, rows);
     const [questEnglish, placeEnglish, copies] = await Promise.all([
-      englishFor(game, rows),
+      englishFor(game, rows, picks),
       places ?? (source === "places" ? existingTextFor(game, rows, bookMatches) : Promise.resolve({} as Record<number, string>)),
       readerCopiesOf(game, rows),
     ]);
@@ -429,7 +431,9 @@ export default async function Page({
         const envelope = parseEnvelope(row.raw);
         const classQuest = envelope.ok ? classQuestOf(envelope.value) : null;
         const english = englishOf(row);
-        return [row.id, { ...checkLine({ text: row.text, english, locale: row.locale, readers, classQuest }), english }];
+        const picked = picks.get(row.id) ?? null;
+        const replaces = row.status === "new" && picked?.current != null;
+        return [row.id, { ...checkLine({ text: row.text, english, locale: row.locale, replaces, readers, classQuest }), english, picked }];
       }),
     );
   }
@@ -498,7 +502,9 @@ export default async function Page({
     hasSpeaker: hasSpeaker.has(row.id),
     place: placeOf(row),
     english: checks.get(row.id)!.english,
-    check: (({ english: _english, ...check }) => check)(checks.get(row.id)!),
+    pickable: takesEnglishLine(row) && (row.matchLineId !== null || checks.get(row.id)!.english === null),
+    picked: row.source === "quests" && row.matchLineId !== null ? { lineId: row.matchLineId, line: checks.get(row.id)!.picked } : null,
+    check: (({ english: _english, picked: _picked, ...check }) => check)(checks.get(row.id)!),
     waiting: waiting.get(row.id) ?? null,
     rejectReason: row.rejectReason,
   }));
@@ -524,7 +530,8 @@ export default async function Page({
             return {
               id: row.id,
               status: row.status,
-              bulk: !match || bulkAcceptable(match),
+              // Replacing a translation is for the reviewer who sees it, one row at a time.
+              bulk: (!match || bulkAcceptable(match)) && checks.get(row.id)?.picked?.current == null,
               verdict: checks.get(row.id)?.verdict ?? "look",
               count: row.count,
             };
@@ -624,5 +631,5 @@ function summariseWaiting(
   });
 }
 
-/** A row's checks, with the English line they were read against. */
-type Checked = LineCheck & { english: string | null };
+/** A row's checks, with the English line they were read against, and the picked one where that is it. */
+type Checked = LineCheck & { english: string | null; picked: EnglishLine | null };

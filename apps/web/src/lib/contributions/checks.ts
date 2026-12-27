@@ -99,6 +99,7 @@ export function checkLine({
   text: sent,
   english,
   locale,
+  replaces = false,
   readers,
   classQuest,
 }: {
@@ -106,6 +107,8 @@ export function checkLine({
   /** The English line this one translates, or null where none was found. */
   english: string | null;
   locale: string;
+  /** The English line picked for it already has another translation, which keeping it replaces. */
+  replaces?: boolean;
   readers?: ReaderJudgement | null;
   /** The sender's class, where only that class can take the quest. */
   classQuest?: string | null;
@@ -182,6 +185,10 @@ export function checkLine({
     cues.push({ tone: "info", message: `Class quest: only ${classQuest} characters can take it, so the class is kept as written.` });
   }
 
+  if (replaces) {
+    cues.push({ tone: "info", message: "The English line already has a translation: keeping this one replaces it." });
+  }
+
   // An English contribution has no English original to read against; only another language misses one.
   const unread = translated && !english;
   // Counted before the no-English note, which leaves nothing for a fix to settle.
@@ -194,7 +201,7 @@ export function checkLine({
     ? "drop"
     : findings.some((finding) => finding.tone === "fix")
       ? "fix"
-      : findings.some((finding) => finding.tone === "info")
+      : findings.some((finding) => finding.tone === "info") || replaces
         ? "look"
         : "clean";
   // Offered only when it is the whole story: a fix beside another problem would not settle the line.

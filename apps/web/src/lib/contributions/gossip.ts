@@ -11,6 +11,8 @@
  *   3. failing both, a new line: `g:b{id}-{voice}` when the id is known, else `g:{md5}` in
  *      English and `g:{lang}-{md5}` in another language (naming.ts).
  *
+ * A reviewer's pick of the English line (english-line.ts) comes before all three.
+ *
  * A line found in step 2 may have no row in the contribution's language yet, and that row is
  * what accepting writes: a translation of its English, or, for a line English lacks, a row of
  * the language's own. Lines are never renamed: a moment minted twice before its id was known

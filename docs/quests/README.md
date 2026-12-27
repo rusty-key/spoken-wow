@@ -1412,6 +1412,19 @@ A gossip row, in any language, is matched in three steps (`apps/web/src/lib/cont
 3. **Otherwise a new line:** `g:b{id}-{voice}` when the id is known, else `g:{md5}` in English
    and `g:{lang}-{md5}` in another language.
 
+A greeting in another language can have an English line that no step finds, when BroadcastText lacks
+its words. The review page then says "No English line found" and offers **Pick the English line**:
+the current English greetings the row's NPC speaks, those with no translation yet first
+(`lib/contributions/english-line.ts`, `POST /api/contributions/english-line`). The pick is kept on the
+contribution (`matchLineId`, the column a readables row's page is kept in), can be cleared until the
+row is decided, and comes before the three steps. The row is checked against the picked line, and
+keeping it writes that line's translation, `localeText` included, with no new line and no new speaker.
+
+If the picked line already has a translation, the row shows it and Keep becomes **Replace
+translation**. The page sends which version it showed, so a translation changed since is not replaced;
+a bulk keep never replaces one. The old text stays in the line's history. A picked line that is gone
+by then, or that the NPC no longer speaks, is refused rather than written as a new line.
+
 What a match writes depends on what the line has. If it already has a row in the language,
 the NPC becomes one more speaker, unless it already is one. If it only has English, the
 language gets a translation of it. If it has no English, an English row makes it an English

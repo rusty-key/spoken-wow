@@ -59,7 +59,10 @@ export type Contribution = {
   npcName: string | null;
   /** The English page a moderator matched a readables contribution to (migration 0059); null until then. */
   pageId: number | null;
-  /** A moderator's answer to "which page is this?" (migration 0074): a page, a place in a book, or a new book. */
+  /**
+   * A moderator's answer to "which page is this?" (migration 0074): a page, a place in a book, or a
+   * new book. On a greeting, `matchLineId` is the English line it translates (english-line.ts).
+   */
   matchLineId: string | null;
   matchBookId: string | null;
   matchPageNumber: number | null;
@@ -165,6 +168,45 @@ export async function setContributionMatch(game: Game, id: number, answer: BookA
     detail: { field: "match", value: answer },
   });
   return row;
+}
+
+/**
+ * Record which English line a greeting translates, or clear the answer with null. A no-op, returning
+ * null, for a row already decided: what its accept wrote is not moved by a later pick. That the row
+ * can carry the line is the caller's to check (english-line.ts). Returns the updated row.
+ */
+export async function setContributionEnglishLine(
+  game: Game,
+  id: number,
+  lineId: string | null,
+  by: string | null,
+): Promise<Contribution | null> {
+  const { rows } = await db().query<Contribution>(
+    `update ${tableOf(game, "contribution")} set "matchLineId" = $2, "updatedAt" = now()
+      where "id" = $1 and "source" = 'quests' and "status" = 'new'
+      returning ${COLUMNS}`,
+    [id, lineId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  await recordActivity({
+    kind: "contribution.edited",
+    lang: isLang(row.locale) ? row.locale : null,
+    source: row.source,
+    subject: String(id),
+    actorId: by,
+    detail: { field: "match", value: lineId === null ? null : { lineId } },
+  });
+  return row;
+}
+
+/** One contribution, whole. */
+export async function contributionById(game: Game, id: number): Promise<Contribution | null> {
+  const { rows } = await db().query<Contribution>(
+    `select ${COLUMNS} from ${tableOf(game, "contribution")} where "id" = $1`,
+    [id],
+  );
+  return rows[0] ?? null;
 }
 
 /**
