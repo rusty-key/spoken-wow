@@ -15,7 +15,7 @@ import { cleanContributorTmp, cleanLeftovers, clearDownloads } from './cleanup'
 import { ContributorService, NO_SECRET_BOX, withUserAgent } from './contributor'
 import type { SecretBox } from './contributor-store'
 import { addGame, notSupportedMessage, removeGame, scanGames } from './games'
-import { allowedFolders, folderKey, isGameRunning, isLinked } from './guard'
+import { addOnsLink, allowedFolders, folderKey, isGameRunning, isLinkedCheckout, linkedCheckoutMessage } from './guard'
 import { fetchReleases } from './github'
 import { t, setMainLanguage } from './i18n'
 import { installProduct, recoverInterrupted, uninstallProduct, type FsOps, type JobContext } from './install'
@@ -744,10 +744,12 @@ export class ManagerService {
   async audioOutside(gameId: string): Promise<AudioOutside> {
     const game = this.requireGame(gameId)
     const on = this.keepsAudioOutside(game)
+    const link = await addOnsLink(game.addOnsPath)
     return {
       on,
       wanted: this.moves.get(gameId)?.on ?? null,
       blocked: on ? null : await this.outsideBlocked(game),
+      linked: link && path.basename(link),
       left: on ? await foldersWithAudioInAddOns(game, this.voiceFolders()) : []
     }
   }
@@ -760,9 +762,7 @@ export class ManagerService {
   /** In plain words; null when nothing stops it. */
   private async outsideBlocked(game: GameInstall): Promise<string | null> {
     if (!isSupportedFlavor(game.flavor)) return notSupportedMessage(game.flavorFolder)
-    for (const dir of [game.addOnsPath, path.dirname(game.addOnsPath)]) {
-      if (await isLinked(dir)) return t('service.outsideLinked', { folder: path.basename(dir) })
-    }
+    if (await isLinkedCheckout(game.addOnsPath)) return linkedCheckoutMessage()
     // Another game reading the same AddOns folder would look for the clips in its own Sound folder, and play none.
     const folder = folderKey(game.addOnsPath)
     const other = this.games.find((g) => g.id !== game.id && folderKey(g.addOnsPath) === folder)

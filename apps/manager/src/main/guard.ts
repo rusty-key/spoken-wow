@@ -60,14 +60,20 @@ export async function isLinked(p: string): Promise<boolean> {
   }
 }
 
+/** AddOns, or else Interface, when it is a link; null when neither is. */
+export async function addOnsLink(addOnsPath: string): Promise<string | null> {
+  for (const dir of [addOnsPath, path.dirname(addOnsPath)]) if (await isLinked(dir)) return dir
+  return null
+}
+
 /**
  * True when AddOns or Interface is a link into a git checkout. The addon folders there look like
  * plain ones, so an install would overwrite the developer's work.
  */
 export async function isLinkedCheckout(addOnsPath: string): Promise<boolean> {
   // AddOns may not exist yet in a linked Interface, so resolve the link and not the path through it.
-  const link = (await isLinked(addOnsPath)) ? addOnsPath : path.dirname(addOnsPath)
-  if (!(await isLinked(link))) return false
+  const link = await addOnsLink(addOnsPath)
+  if (!link) return false
   let dir: string
   try {
     dir = await fs.promises.realpath(link)
