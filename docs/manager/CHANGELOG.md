@@ -2,7 +2,7 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
-## Unreleased
+## 0.6.0 — 2026-12-27
 
 - **Remove any game from the list** under Settings, Game Folders, including the ones the Manager found
   by itself. *([rusty-key](https://github.com/rusty-key))*
