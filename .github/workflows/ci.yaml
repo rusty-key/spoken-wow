@@ -2,8 +2,7 @@ name: CI
 
 # Each job runs only when something it reads changed, so a site change does not wait on the
 # Lua harness and an addon change does not start Postgres. The filter lives in a job rather
-# than in `on: paths`: all four jobs are required checks, and a workflow skipped by `paths`
-# reports nothing, which leaves the PR waiting forever. A job skipped by `if` reports success.
+# than in `on: paths`, which can only skip the whole workflow.
 on:
   pull_request:
   push:
@@ -143,11 +142,33 @@ jobs:
       # which vendored Ace3 each client's zip carries, so it needs the whole tree.
       - run: python -m pytest -q
 
-  web:
-    name: Web
+  web-checks:
+    name: Web checks
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @spoken/web typecheck
+      - run: node --test deploy/web/bin/*.test.mjs
+
+  web-tests:
+    name: Web tests (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      # One shard's failure must not hide what the others would have found.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       postgres:
         image: postgres:16
@@ -168,8 +189,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @spoken/web typecheck
-      - run: node --test deploy/web/bin/*.test.mjs
       # Without them the encoding, reference and recording suites skip themselves.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg vorbis-tools
       # Several suites run against a real Postgres on purpose: the invariants they protect
@@ -187,12 +206,11 @@ jobs:
       - run: python cli-main.py import-corpus
         working-directory: pipelines/quests
       # As the app role, which row-level security binds; postgres, a superuser, bypasses it.
-      - run: pnpm --filter @spoken/web test
+      - run: pnpm --filter @spoken/web test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           DATABASE_ROLE: spoken_app
 
   places-pipeline:
-    # The old name, kept because the master ruleset requires a check by that name.
     name: Zones pipeline
     needs: changes
     if: needs.changes.outputs.places == 'true'
