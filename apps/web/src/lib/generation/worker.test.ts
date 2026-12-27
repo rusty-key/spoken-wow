@@ -20,6 +20,7 @@ import { createBatch, enqueue, type QueueEntry } from "./queue";
 import { clampToPool } from "./concurrency";
 import type { Provider } from "./providers";
 import type { RegenerateResult } from "./regenerate";
+import { invalidateStatus } from "./status";
 import { backoffFor, currentBudget, startWorker, type Worker } from "./worker";
 import type { Source } from "@/lib/sections";
 import { commitTake } from "@/lib/takes/commit";
@@ -1147,5 +1148,38 @@ describe("a VoiceStudio lane's width", () => {
   it("keeps one of the collaborator's slots back, and never goes below one", async () => {
     expect(await currentBudget(connection(3), "voicestudio", "omnivoice")).toBe(2);
     expect(await currentBudget(connection(1), "voicestudio", "omnivoice")).toBe(1);
+  });
+});
+
+describe("an ElevenLabs lane's width", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    invalidateStatus();
+  });
+
+  const onTier = (tier: string) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(url.endsWith("/v1/user/subscription") ? { tier } : url.endsWith("/v1/models") ? [] : { voices: [] }),
+      ),
+    );
+
+  it("gives a Scale account all the pool can serve", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTier("growing_business");
+    expect(await currentBudget("scale-key", "elevenlabs", "eleven_v4")).toBe(clampToPool(14, POOL_MAX));
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  // A plan is read once a minute per lane, so a warning per read would bury the log.
+  it("names an unrecognised tier in the log, once", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTier("tier_from_the_future");
+    expect(await currentBudget("new-key", "elevenlabs", "eleven_v4")).toBe(1);
+    expect(await currentBudget("new-key", "elevenlabs", "eleven_v4")).toBe(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain("tier_from_the_future");
   });
 });
