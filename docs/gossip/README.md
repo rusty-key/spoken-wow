@@ -67,6 +67,9 @@ option picked.
 
 After a pack update and reload, Listen and automatic playback use the updated recording.
 
+A greeting in a language the character does not know is not looked up. A notice is read instead
+(`docs/readables/README.md`, "A language the character cannot read").
+
 ## Settings
 
 Everything the Quests addon stores is in `SpokenQuestsSettings`, in the profile chosen on

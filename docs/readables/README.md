@@ -337,6 +337,16 @@ included, in the player's own file; the name is taken out when the file is uploa
 version older than 3.6.0 kept carry the name in their text with no `reader` beside it, and the
 site cannot tell it from the page's own words ("The Light keeps you."), so those go as they are.
 
+### A language the character cannot read
+
+The client shows such a page in made-up words and does not say so. `addons/Spoken/Unreadable.lua`
+tells it by the client's own word lists (`Data/LanguageWords.lua`, `make quests-language-words`): five
+words or more, over 72% of them on the lists. The page is not looked up, since what opened it still
+names the real one, and it is not gathered. Once one page is told, so is the rest of the open book. A
+notice is read in its place, once each time the book is opened. Its recordings are two pages no book holds, `nfe8dab2f-7a36-4f80-a676-424bfe154a8c` for a text
+and `n1faf24bb-708d-4a81-99d0-82a5cb6559e6` for an NPC. Where no pack has them the narrator shows the
+words for four seconds. Gossip does the same, once each time the window is opened.
+
 ### The Readables tab
 
 Azeroth's Compendium (Spoken's `UI/Compendium.lua`, shared with the Quests and Places tabs) is a
