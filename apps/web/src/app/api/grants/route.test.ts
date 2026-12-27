@@ -311,6 +311,22 @@ describe("/api/grants in a language with two teams", () => {
     ]);
   });
 
+  it("gives text for the game of the page a site owner is on, whichever team the person is in", async () => {
+    await asSystem.query(`update "team" set "game" = 'retail' where "id" = $1`, [teamB]);
+    forgetTeams();
+    who.id = granter.id;
+    who.viewer = { role: "admin", grants: [] };
+    const holds = async (schema: string) =>
+      (await systemRows(`select 1 from "${schema}"."language_grant" where "userId" = $1`, [v.id])).length;
+    const [{ slug }] = await systemRows<{ slug: string }>(`select "slug" from "team" where "id" = $1`, [teamB]);
+    page.path = `/${slug}/${lang}/admin`;
+    expect((await putFor(`${v.id}@example.invalid`, ["text"])).status).toBe(200);
+    expect([await holds("public"), await holds("retail")]).toEqual([0, 1]);
+
+    expect((await remove("text", v.id, lang)).status).toBe(200);
+    expect([await holds("public"), await holds("retail")]).toEqual([0, 0]);
+  });
+
   it("files a site owner's removal of a team's row under that team", async () => {
     who.id = granter.id;
     who.viewer = { role: "admin", grants: [] };

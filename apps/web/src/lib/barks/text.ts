@@ -8,8 +8,9 @@ import type { PoolClient } from "pg";
 
 import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
-import { withTextTeam } from "@/lib/teams/store";
+import { gameOf, withTextTeam } from "@/lib/teams/store";
 
 import { parseBarkLineId, type BarkKey } from "@/lib/contributions/naming";
 
@@ -49,6 +50,8 @@ const params = (key: BarkKey, lang: Lang) => [key.gameFile, key.race, key.gender
 /** The bark's rows, locked, so two first saves cannot both claim the next version. */
 async function lockRows(client: PoolClient, lineId: string, lang: Lang): Promise<{ key: BarkKey; rows: Row[] }> {
   const key = keyOf(lineId);
+  // Only Classic has barks, and somebody acting in another game holds that game's `text`.
+  if ((await gameOf(lang)) !== DEFAULT_GAME) throw new BarkMissing(`${lineId} is not a bark on the site`);
   const { rows } = await client.query<Row>(
     `select ${COLUMNS} from "npc_bark" where ${WHERE} order by "version" desc for update`,
     params(key, lang),
@@ -60,7 +63,7 @@ async function lockRows(client: PoolClient, lineId: string, lang: Lang): Promise
 /** Every version of one bark in one language, newest first. */
 export async function barkHistory(lineId: string, lang: Lang): Promise<BarkVersion[]> {
   const key = parseBarkLineId(lineId);
-  if (!key) return [];
+  if (!key || (await gameOf(lang)) !== DEFAULT_GAME) return [];
   const rows = await query<Row>(
     `select ${COLUMNS} from "npc_bark" where ${WHERE} order by "version" desc`,
     params(key, lang),

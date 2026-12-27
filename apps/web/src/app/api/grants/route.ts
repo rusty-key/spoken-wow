@@ -25,7 +25,7 @@ import {
 import { knownLang } from "@/lib/languages/catalogue";
 import { isAdmin, isCapability, removesOwnAdmin, type Viewer } from "@/lib/permissions";
 import { teamIn } from "@/lib/teams/acting";
-import { actingTeamRow, ownerOf, teamKindOf } from "@/lib/teams/store";
+import { actingTeamRow, gameOf, ownerOf, teamKindOf } from "@/lib/teams/store";
 import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 export const dynamic = "force-dynamic";
@@ -80,6 +80,8 @@ export async function PUT(request: Request) {
     try {
       await addGrants(user.id, lang, capabilities, who.userId, {
         team,
+        // The page shows its own game's text maintainers, wherever the person works.
+        textGame: await gameOf(lang),
         within: (client) => revokeOpenFor(client, lang, address, user.id, capabilities, who.userId),
       });
     } catch (error) {

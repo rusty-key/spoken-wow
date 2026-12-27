@@ -190,14 +190,15 @@ export function isOtherTeam(error: unknown): boolean {
  *
  * Team capabilities go to `options.team`, else the team the granter works on the language in,
  * else the language's one team. Somebody who works on it in another team is refused with
- * OtherTeamError. `options.within` runs first on the same transaction.
+ * OtherTeamError. `text` is of `options.textGame`, else of that team's game. `options.within`
+ * runs first on the same transaction.
  */
 export async function addGrants(
   userId: string,
   lang: string,
   capabilities: readonly Capability[],
   grantedBy: string,
-  options: { team?: TeamId; within?: (client: ClientBase) => Promise<void> } = {},
+  options: { team?: TeamId; textGame?: Game; within?: (client: ClientBase) => Promise<void> } = {},
 ): Promise<void> {
   if (!isLang(lang)) throw new Error(`${lang} is not a language this site knows`);
   const members = capabilities.filter((capability) => capability !== "text");
@@ -208,7 +209,7 @@ export async function addGrants(
     ? (options.team ?? (teams ? await teamIn(grantedBy, lang) : null) ?? (await teamOf(lang)))
     : await ownerOrAll(lang);
   const landing = options.team ?? (team === ALL_TEAMS ? null : team);
-  const game = landing ? await gameOfTeam(landing) : DEFAULT_GAME;
+  const game = options.textGame ?? (landing ? await gameOfTeam(landing) : DEFAULT_GAME);
   try {
     await withTeam(team, async (client) => {
       // First, so that a throw from it grants nothing.
@@ -236,15 +237,19 @@ export async function addGrants(
   }
 }
 
-/** The first of `capabilities` that `viewer` may not grant in `lang`, or null when they may grant them all. */
+/**
+ * The first of `capabilities` that `viewer` may not grant in `lang`, or null when they may grant
+ * them all. `game` is the one `text` would be of, the reader's unless given.
+ */
 export async function refusedGrant(
   viewer: Viewer | null,
   capabilities: readonly Capability[],
   lang: Lang,
   teamKind: TeamKind = "ai",
+  game?: Game,
 ): Promise<Capability | null> {
   // canGrant reads whose text it is only for `text`.
-  const byTeam = capabilities.includes("text") && (await textByTeam(lang));
+  const byTeam = capabilities.includes("text") && (await textByTeam(lang, game));
   return capabilities.find((capability) => !canGrant(viewer, capability, lang, byTeam, teamKind)) ?? null;
 }
 
