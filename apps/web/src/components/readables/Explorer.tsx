@@ -1,5 +1,6 @@
 "use client";
 
+import { useSounding } from "@/components/useSounding";
 import { rewrittenState } from "@/lib/audio-state";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { BatchGenerate } from "@/components/catalogue/RowParts";
@@ -128,6 +129,7 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
   const [keyRequired, setKeyRequired] = useState<string | null>(null);
 
   const audio = useRef<HTMLAudioElement | null>(null);
+  const { sounding, events } = useSounding();
   const searchInput = useRef<HTMLInputElement | null>(null);
 
   //----------------------------------------------------------------------------
@@ -507,6 +509,12 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
     queueMicrotask(() => void audio.current?.play().catch(() => {}));
   }, []);
 
+  /** A row's button. Not `play` itself, which j and k also call, and must never pause. */
+  const toggle = (line: ResultLine) => {
+    if (sounding && line.id === current?.id) audio.current?.pause();
+    else play(line);
+  };
+
   //----------------------------------------------------------------------------
   // Render
   //----------------------------------------------------------------------------
@@ -604,6 +612,7 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
                   return row;
                 })}
                 current={current}
+                sounding={sounding}
                 showTakes={ai}
                 showMadeBy={ai && result.madeBy !== undefined}
                 showRecordings={showRecordings}
@@ -613,7 +622,7 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
                 canEdit={canEdit}
                 canTriage={canTriage}
                 rowStates={rowStates}
-                onPlay={play}
+                onPlay={toggle}
                 onClearDirty={(line) => clearDirty([line.file])}
                 onDelete={
                   deleteLine.open &&
@@ -666,7 +675,7 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
         <Pagination page={page} pageCount={pageCount} onPage={(next) => updateUrl({ page: next })} />
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20">
+      <div className="fixed inset-x-0 bottom-0 z-20" {...events}>
         <RegenerationPanel
           queue={queue}
           note={queueNote}

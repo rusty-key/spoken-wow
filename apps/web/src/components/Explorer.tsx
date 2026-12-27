@@ -1,5 +1,6 @@
 "use client";
 
+import { useSounding } from "@/components/useSounding";
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
 import { isTypingTarget } from "@/lib/keyboard";
 import { useLang, usePlace } from "@/components/LangProvider";
@@ -290,6 +291,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
 
   const searchInput = useRef<HTMLInputElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
+  const { sounding, events } = useSounding();
 
   // Query values written to the URL and not yet echoed back. See lib/url-echo: the input
   // runs ahead of the URL, so an echo that arrives mid-word must not be adopted.
@@ -807,6 +809,12 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
     queueMicrotask(() => void audio.current?.play().catch(() => {}));
   }, []);
 
+  /** A row's button. Not `play` itself, which j and k also call, and must never pause. */
+  const toggle = (line: ResultLine) => {
+    if (sounding && line.key === current?.key) audio.current?.pause();
+    else play(line);
+  };
+
   const narrowTo = useCallback(
     (next: { q: string } & Record<string, string | undefined>) => {
       setQuery(next.q);
@@ -999,6 +1007,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                     <LineRow
                       line={line}
                       current={line.key === current?.key}
+                      playing={sounding && line.key === current?.key}
                       showTakes={showTakes}
                       showMadeBy={showMadeBy}
                       showRecordings={showRecordings}
@@ -1016,7 +1025,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                       stale={line.stale}
                       dirty={line.dirty && !cleared.has(line.audioPath)}
                       onClearDirty={(l) => clearDirty([l.audioPath])}
-                      onPlay={play}
+                      onPlay={toggle}
                       onEditText={lang !== BASE_LANG && canEditText ? setEditing : null}
                       onOverride={setOverriding}
                       onRename={lang !== BASE_LANG && canEditText ? rename : null}
@@ -1128,7 +1137,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
 
       {/* Panel and player are stacked in one fixed container so the panel sits flush on top of
           the player, whatever height the player happens to be. */}
-      <div className="fixed inset-x-0 bottom-0 z-40">
+      <div className="fixed inset-x-0 bottom-0 z-40" {...events}>
         <RegenerationPanel
           queue={queue}
           note={queueNote}
