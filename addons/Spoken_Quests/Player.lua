@@ -408,7 +408,7 @@ function Player:EnqueuePrepared(soundData, asked)
             Debug:Record("queued", format("Already queued: %s%s", soundData.fileName, From(soundData)))
         elseif reason == "missing" then
             Debug:Record("file-playback-failed", format([[The data entry exists, but PlaySoundFile rejected "%s" from module "%s"]],
-                tostring(soundData.filePath), tostring(soundData.module.METADATA.AddonName)))
+                soundData.filePath, soundData.module.METADATA.AddonName))
         elseif reason == "outranked" then
             Debug:Record("queue-outranked", "Gossip yields to the quest line that is queued")
         else

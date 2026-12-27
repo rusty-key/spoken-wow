@@ -49,6 +49,25 @@ function SpokenReadables:FindCarriedReadables()
 	end
 end
 
+--- Said once for the book, however many pages are turned.
+function SpokenReadables:OnUnreadablePage(text)
+	self.lastPage = nil
+	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
+	local number = (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1
+	local book = self:PlaceOf(self:OwnerPageOf(title, number, text))
+	self:MarkBookFound(book)
+	-- An earlier page too short to tell started the book, which would read this page's real words.
+	if book then self:StopReading(book) end
+	if self.toldUnreadable or not SpokenReadablesSettings or SpokenReadablesSettings.autoplay == false then
+		return 0
+	end
+	self.toldUnreadable = true
+	self:Explain("not read: this character cannot read its language")
+	local clip = self:UnreadableClip()
+	self.unreadableClip = clip and self.source:Enqueue(clip) and clip or nil
+	return self.unreadableClip and 1 or 0
+end
+
 --- A readable from a quest completed before Spoken was installed may be long gone from the bags, and
 --- the quest cannot be done again.
 function SpokenReadables:FindQuestReadables()
@@ -69,26 +88,6 @@ function SpokenReadables:FindQuestReadables()
 	self:MarkBooksFound(books)
 end
 
---- A page this character cannot read is open: say so, once for the book however many pages are
---- turned. It is found all the same, as any readable opened is.
-function SpokenReadables:OnUnreadablePage(text)
-	self.lastPage = nil
-	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
-	local number = (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1
-	local book = self:PlaceOf(self:OwnerPageOf(title, number, text))
-	self:MarkBookFound(book)
-	-- An earlier page too short to tell started the book, which would read this page's real words.
-	if book then self:StopReading(book) end
-	if self.toldUnreadable or not SpokenReadablesSettings or SpokenReadablesSettings.autoplay == false then
-		return 0
-	end
-	self.toldUnreadable = true
-	self:Explain("not read: this character cannot read its language")
-	local clip = self:UnreadableClip()
-	self.unreadableClip = clip and self.source:Enqueue(clip) and clip or nil
-	return self.unreadableClip and 1 or 0
-end
-
 --- A page became available. The addon's whole in-game entry point.
 function SpokenReadables:OnTextReady()
 	if not self.source then
@@ -96,7 +95,7 @@ function SpokenReadables:OnTextReady()
 	end
 
 	local text = ItemTextGetText and NotSecret(ItemTextGetText())
-	if not self:IsMail() and self:IsUnreadable(text) then
+	if not self:IsMail() and Spoken:IsUnreadable(text) then
 		return self:OnUnreadablePage(text)
 	end
 

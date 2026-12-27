@@ -528,7 +528,7 @@ function DataModules:HasGossipFor(soundData)
     local function Voiced(lines)
         for text in pairs(lines or {}) do
             probe.text = text
-            if self:PrepareSound(probe) then
+            if self:FindSound(probe) then
                 return true
             end
         end
@@ -1175,7 +1175,6 @@ local function GreetingOfVoice(fileName)
     return hash
 end
 
---- Fills in the notice read in place of words in a language this character does not know.
 local function UseUnreadableNotice(soundData)
     local notice = Spoken:UnreadableNotice(soundData.unitIsObjectOrItem and "written" or "spoken", "gossip")
     if not notice then
@@ -1184,7 +1183,7 @@ local function UseUnreadableNotice(soundData)
     soundData.fileName, soundData.filePath = notice.key, notice.path
     soundData.length, soundData.pieces, soundData.textOnly = notice.length, notice.pieces, notice.textOnly
     soundData.language, soundData.packText = notice.language, notice.text
-    soundData.module = { METADATA = { AddonName = notice.packFolder } }
+    soundData.module = notice.packFolder and { METADATA = { AddonName = notice.packFolder } } or nil
     return true
 end
 
@@ -1206,7 +1205,14 @@ function DataModules:PrepareSound(soundData)
     if Enums.SoundEvent:IsGossipEvent(soundData.event) and Spoken:IsUnreadable(soundData.text) then
         return UseUnreadableNotice(soundData)
     end
+    return self:FindSound(soundData)
+end
 
+--- PrepareSound for a line's own words, not read off the screen. HasGossipFor asks for every line of
+--- an NPC, and checking each for scrambling doubles its time.
+---@param soundData SoundData
+---@return boolean found
+function DataModules:FindSound(soundData)
     soundData.fileName = getFileNameForEvent[soundData.event](soundData)
 
     if soundData.fileName == nil then

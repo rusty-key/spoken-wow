@@ -16,7 +16,6 @@ local SAID = "They speak an unfamiliar language."
 local WRITTEN_PAGE = "nfe8dab2f-7a36-4f80-a676-424bfe154a8c"
 local SPOKEN_PAGE = "n1faf24bb-708d-4a81-99d0-82a5cb6559e6"
 
--- As players' clients showed them.
 local SKONK = "Forthis dana skilde nuff\n\nFaergas regen goth noth gol novas nud gol methrine va aetwinter. " ..
     "Novas vohl uden methrine lars nuff mod thor ve veld, veld aetwinter."
 local SKONK_READ = "Skonk's list second page\n\nGriffin taste real good but ogres ate all griffins in " ..
@@ -67,6 +66,7 @@ local function LoadReadables(pages)
     return B
 end
 
+_G.ItemTextGetMaterial = function() return "Stone" end
 local function Open(B, number, text)
     B.openedBy = { { kind = "item", id = 283389 } }
     stub.ShowPage({ title = "Skonk's List", number = number, text = text, hasNext = number == 1 })
@@ -85,6 +85,7 @@ local clip = Spoken:GetCurrent() or {}
 Expect("one who cannot does not hear the readable words", clip.pageId, nil)
 Expect("...but the notice, from the voice pack", clip.path, [[Interface\AddOns\SpokenReadablesAudio\Sounds\notice.mp3]])
 Expect("...with its words", (clip.present or {}).transcript, WRITTEN)
+Expect("...with a picture of what is open", clip.present and clip.present.portrait.texture, B.MATERIALS.Stone)
 Expect("...under the book's name", (clip.present or {}).header, "Skonk's List")
 Expect("...and has found the book", SpokenReadablesCharacter.found.nskonk, true)
 Expect("the page is not offered to be sent", B:CaptureContribution(), nil)
@@ -141,7 +142,9 @@ local function Boot(pages)
     _G.SpokenQuestsSettings = nil
     _G.SpokenReadables = nil
     local VO = stub.LoadQuests(QUESTS, SPOKEN)
-    if pages then _G.SpokenReadables = { Recording = function(_, page) return pages[page] end } end
+    if pages then
+        Spoken:RegisterSource("readables", { title = "Readables", recording = function(page) return pages[page] end })
+    end
     VO.Addon:OnInitialize()
     VO.DataModules:Register("TestPack", { SoundLengthLookupByFileName = { real = 3 }, LookupLocale = "enUS",
         GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,

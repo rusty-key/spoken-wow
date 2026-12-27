@@ -255,8 +255,7 @@ local function GossipOnScreen()
     return GetGossipText and NotSecret(GetGossipText()), Enums.SoundEvent.Gossip
 end
 
---- GossipOnScreen's words where this character can read them. Scrambled ones are not the NPC's, so
---- there is nothing to send, nor a line to look for.
+--- Nil for scrambled words: they are not the NPC's, so there is nothing to send or look up.
 local function ReadableGossip()
     local text, event = GossipOnScreen()
     if Spoken:IsUnreadable(text) then return nil end
