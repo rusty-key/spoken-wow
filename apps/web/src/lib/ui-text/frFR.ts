@@ -2564,6 +2564,8 @@ const frFR: Dictionary = {
       nothing: "Aucun corps n'attend de vérification.",
       current: "Voix actuelle",
       seenAs: "Vu comme",
+      reportedName: "Nom signalé ({lang})",
+      missingName: "Nom ({lang}), aucun signalé",
       lines: "{n} lignes",
       add: "Ajouter comme corps",
       addTitle: "Donner une voix de plus à chaque ligne de ce PNJ, avec ce corps",

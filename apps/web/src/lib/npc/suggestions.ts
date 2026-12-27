@@ -20,7 +20,7 @@ import { isSex, SEX_GENDER, type NpcRowKind, type Sex } from "./npc";
 import { observedFrom } from "./resolve";
 import { addBody, bodyToSuggest, canHaveBodies, flavorSeen, isVoicedAs } from "./split";
 import {
-  getBodies, getResolution, getResolutions, listBodies, resolutionKey, suggestionStands, upsertResolution,
+  getBodies, getResolution, getResolutions, listBodies, nameIfUnnamed, resolutionKey, suggestionStands, upsertResolution,
   type NpcBodyAnswer, type NpcResolution,
 } from "./store";
 
@@ -55,11 +55,15 @@ export type BodyEvidence = {
   sightings: number;
 };
 
+export type SuggestedName = { name: string; lang: Lang };
+
 export type BodySuggestion = {
   id: number;
   npcKind: NpcRowKind;
   npcId: number;
   npcName: string | null;
+  /** The name players' clients showed, for an NPC that has none. */
+  suggestedName: SuggestedName | null;
   race: string;
   sex: Sex;
   gender: "male" | "female";
@@ -77,9 +81,11 @@ type SuggestionRow = {
   npcId: number;
   race: string;
   sex: Sex;
+  name: string | null;
+  nameLang: Lang | null;
 };
 
-const COLUMNS = `"id", "npcKind", "npcId", "race", "sex"::int as "sex"`;
+const COLUMNS = `"id", "npcKind", "npcId", "race", "sex"::int as "sex", "name", "nameLang"`;
 
 // A `seen` envelope suggests a body for an NPC with no type, and has no contribution to stand on.
 const seenOnlySql = (game: Game) => `(
@@ -127,6 +133,7 @@ export async function listBodySuggestions(game: Game): Promise<BodySuggestion[]>
     npcKind: row.npcKind,
     npcId: row.npcId,
     npcName: npc.npcName,
+    suggestedName: !npc.npcName && row.name && row.nameLang ? { name: row.name, lang: row.nameLang } : null,
     race: row.race,
     sex: row.sex,
     gender: SEX_GENDER[row.sex],
@@ -184,7 +191,13 @@ async function evidenceFor(game: Game, ids: number[]): Promise<Map<number, BodyE
 
 export type BodyDecision =
   /** `add` voices the body beside the NPC's own; `replace` makes it the NPC's one answer. */
-  | { action: "add" | "replace"; flavor: string | null; current: { race: string | null; gender: string | null } }
+  | {
+      action: "add" | "replace";
+      flavor: string | null;
+      current: { race: string | null; gender: string | null };
+      /** As the admin read or corrected it. Kept only for an NPC that has no name. */
+      name: SuggestedName | null;
+    }
   | { action: "reject" };
 
 export type BodyOutcome = { ok: true } | { ok: false; reason: "not-found" | ApproveRefusal };
@@ -205,15 +218,20 @@ export async function decideBody(id: number, decision: BodyDecision, userId: str
     const found = rows[0];
     const npc = found && (await getResolution(game, found.npcKind, found.npcId));
     if (!found || !npc) return { ok: false, reason: "not-found" } as const;
+    let npcName = npc.npcName;
     if (decision.action !== "reject") {
       const refused = await approve(game, found, npc, decision, userId);
       if (refused) return { ok: false, reason: refused } as const;
+      if (!npcName && decision.name) {
+        npcName = decision.name.name;
+        await nameIfUnnamed(game, found.npcKind, found.npcId, npcName, decision.name.lang);
+      }
     }
     await client.query(
       `update ${tableOf(game, "npc_body_suggestion")} set "status" = $2, "resolvedBy" = $3, "updatedAt" = now() where "id" = $1`,
       [id, decision.action === "reject" ? "rejected" : "accepted", userId],
     );
-    return { ok: true, found, npcName: npc.npcName } as const;
+    return { ok: true, found, npcName } as const;
   });
   if (!outcome.ok) return outcome;
 

@@ -2563,6 +2563,8 @@ const ptBR: Dictionary = {
       nothing: "Nenhum corpo aguarda revisão.",
       current: "Com voz de",
       seenAs: "Visto como",
+      reportedName: "Nome informado ({lang})",
+      missingName: "Nome ({lang}), nenhum informado",
       lines: "{n} falas",
       add: "Adicionar como corpo",
       addTitle: "Dar voz a cada fala deste PNJ mais uma vez, com este corpo",
