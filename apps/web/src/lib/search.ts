@@ -297,13 +297,10 @@ export type BatchLine = {
   preview: string;
 };
 
-/**
- * Why a matched line is not a job of its own: never voiced, in a voice the generator does not
- * have, or its file is already in.
- */
+/** Why a matched line is not a job of its own. */
 export type BatchSkip = UnvoicedReason | "voice-missing" | "shared-file";
 
-/** The voices the generator of a line in `voice` has, or null when they are not known. */
+/** The voices the generator of a line in `voice` has. Null, not known, skips nothing. */
 export type Rosters = (voice: string) => ReadonlySet<string> | null;
 
 /**

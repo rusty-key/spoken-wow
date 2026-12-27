@@ -18,6 +18,7 @@ const catalogues = vi.hoisted(() => ({
   corpusLines: [] as unknown[],
   ignores: new Map<string, unknown>(),
   places: [] as unknown[],
+  barks: [] as unknown[],
   books: [] as unknown[],
   bosses: [] as unknown[],
   realFilters: false,
@@ -51,6 +52,7 @@ vi.mock("@/lib/search-request", async (importOriginal) => {
     },
   };
 });
+vi.mock("@/lib/barks/catalogue", () => ({ barkCatalogue: async () => catalogues.barks }));
 vi.mock("@/lib/places/catalogue", () => ({ catalogue: async () => catalogues.places }));
 vi.mock("@/lib/readables/catalogue", () => ({ catalogue: async () => catalogues.books }));
 vi.mock("@/lib/bosses/catalogue", () => ({ catalogue: async () => catalogues.bosses }));
@@ -378,16 +380,24 @@ describe("planCatalogue", () => {
       { id: "z:1", file: "places/1.mp3", spoken: "text", zoneName: "Z", short: "s", full: "f" },
       { id: "z:2", file: "places/2.mp3", spoken: "  ", zoneName: "Z", short: "s", full: "f" },
     ];
-    const result = await planCatalogue("places", ["z:1", "z:2", "z:9", "z:9"], "enUS");
+    const result = await planCatalogue("places", ["z:1", "z:2", "z:9", "z:9"], "enUS", SPENDER);
     expect(result.jobs.map((job) => job.lineId)).toEqual(["z:1"]);
     expect(result).toMatchObject({ matched: 2, dropped: { "no-text": 1 }, unknown: ["z:9"] });
+  });
+
+  it("drops a bark in a voice the generator does not have", async () => {
+    const bark = (id: string, voice: string) => ({ id, voice, file: `barks/${id}.mp3`, text: "Hail.", type: voice, kind: "greeting" });
+    catalogues.barks = [bark("n:1:orc-male", "orc-male"), bark("n:2:gnome-male", "gnome-male")];
+    const result = await planCatalogue("quests", ["n:1:orc-male", "n:2:gnome-male"], "enUS", SPENDER);
+    expect(result.jobs.map((job) => job.lineId)).toEqual(["n:1:orc-male"]);
+    expect(result.dropped).toEqual({ "voice-missing": 1 });
   });
 
   it("drops an ungeneratable readable as not-generatable", async () => {
     catalogues.books = [
       { id: "b:1", file: "r/1.mp3", spoken: "text", title: "T", pageCount: 1, pageNumber: 1, generatable: false },
     ];
-    const result = await planCatalogue("readables", ["b:1"], "enUS");
+    const result = await planCatalogue("readables", ["b:1"], "enUS", SPENDER);
     expect(result).toMatchObject({ matched: 1, dropped: { "not-generatable": 1 }, unknown: [] });
     expect(result.jobs).toEqual([]);
   });

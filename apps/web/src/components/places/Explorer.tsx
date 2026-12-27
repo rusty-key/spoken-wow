@@ -458,7 +458,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
 
     fetch(withLang(place, `${api}/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
       .then((response) => response.json())
-      .then(({ ids, totalChars }: { ids: string[]; totalChars: number }) => {
+      .then(({ ids, totalChars, skipped }: { ids: string[]; totalChars: number; skipped?: Batch["skipped"] }) => {
         const rate = status?.rate ?? { rate: LIST_RATE, samples: 0, modelId: null };
         settle(() => ({
           label: `all ${ids.length.toLocaleString()} filtered lines`,
@@ -470,6 +470,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
             rate,
           ),
           lineIds: ids,
+          skipped,
         }));
       })
       .catch(() => settle((open) => ({ ...open, failed: true })));

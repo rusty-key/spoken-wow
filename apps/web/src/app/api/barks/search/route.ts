@@ -6,6 +6,7 @@ import { backstageDenied, featureDenied } from "@/lib/backstage";
 import { barkContext, voicedCatalogue } from "@/lib/barks/catalogue";
 import { filtersFromParams } from "@/lib/barks/filters";
 import { search } from "@/lib/barks/search";
+import { rosterOf, viewerSpender } from "@/lib/generation/speakable";
 import { langParam, worksHere } from "@/lib/lang-server";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { refuseUnseenTeam } from "@/lib/teams/viewing";
@@ -35,15 +36,20 @@ export async function GET(request: Request) {
     );
   }
 
-  // Every matching id, for "voice everything this filter matches". Only barks with a voice:
-  // the queue drops the rest, so a quote that counted them would promise takes nobody gets.
+  // Every matching id, for "voice everything this filter matches". Only barks the viewer's
+  // generator has a voice for: the queue drops the rest, so a quote that counted them would promise takes nobody gets.
   if (params.get("ids") === "1") {
     const written = search(entries, context, filters, 0, Number.MAX_SAFE_INTEGER).lines.filter((line) => line.written);
+    const spender = await viewerSpender(lang);
+    const roster = spender && (await rosterOf(spender, lang));
+    const voiceOf = new Map(entries.map((entry) => [entry.id, entry.voice]));
+    const speakable = roster ? written.filter((line) => roster.has(voiceOf.get(line.id) ?? "")) : written;
     return Response.json({
-      ids: written.map((line) => line.id),
+      ids: speakable.map((line) => line.id),
+      skipped: { "voice-missing": written.length - speakable.length },
       dirtyFiles: written.filter((line) => line.dirty).map((line) => line.file),
-      total: written.length,
-      totalChars: written.reduce((sum, line) => sum + line.chars, 0),
+      total: speakable.length,
+      totalChars: speakable.reduce((sum, line) => sum + line.chars, 0),
     });
   }
   return Response.json(search(entries, context, filters, (page - 1) * PAGE_SIZE, PAGE_SIZE));

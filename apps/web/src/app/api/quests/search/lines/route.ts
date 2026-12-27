@@ -9,8 +9,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { backstageDenied } from "@/lib/backstage";
-import { readPreference } from "@/lib/generation/preference";
-import { pinnedFor, rostersFor } from "@/lib/generation/speakable";
+import { pinnedFor, rostersFor, viewerSpender } from "@/lib/generation/speakable";
 import type { Lang } from "@/lib/lang";
 import { langParam, worksHere } from "@/lib/lang-server";
 import { corpus } from "@/lib/quests/catalogue";
@@ -19,7 +18,6 @@ import { broadcastStatuses } from "@/lib/broadcast/store";
 import { recordingsFor } from "@/lib/recordings/store";
 import { filtersFromParams, needsDirty, needsLevels, needsStale, withoutMadeBy } from "@/lib/search-request";
 import { batchPlan, matchingLines, type Rosters } from "@/lib/search";
-import { currentSession } from "@/lib/session";
 import { gameOf } from "@/lib/teams/store";
 import { refuseUnseenTeam } from "@/lib/teams/viewing";
 
@@ -55,11 +53,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ jobs, matched: lines.length, skipped });
 }
 
-/** What the viewer's own generator can speak in `lang`, as queueing asks it. */
 async function viewerRosters(lang: Lang): Promise<Rosters | undefined> {
-  const session = await currentSession();
-  if (!session) return undefined;
-  const userId = session.user.id;
-  const { provider } = await readPreference(userId, lang);
-  return rostersFor({ userId, provider }, lang, await pinnedFor(lang, provider));
+  const spender = await viewerSpender(lang);
+  return spender ? rostersFor(spender, lang, await pinnedFor(lang, spender.provider)) : undefined;
 }

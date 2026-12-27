@@ -40,7 +40,7 @@ export type PendingBatch = {
   pinnedEstimate?: Estimate | null;
   /** The fetch failed, which the dialog says rather than waiting forever. */
   failed?: boolean;
-  /** Lines matched, and why some of them are not in `estimate`. Quests only. */
+  /** Lines matched, and why some of them are not in `estimate`. Quests, and barks without `matched`. */
   matched?: number;
   skipped?: Partial<Record<BatchSkip, number>>;
 };

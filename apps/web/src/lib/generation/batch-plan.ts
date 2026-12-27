@@ -33,7 +33,7 @@ import type { Preference } from "./preference";
 import { createBatch, enqueue, type QueueEntry } from "./queue";
 import { refusalResponse, storageRefusal } from "@/lib/blobs/keep";
 import { gameOf } from "@/lib/teams/store";
-import { pinnedFor, rostersFor, type Spender } from "./speakable";
+import { pinnedFor, rosterOf, rostersFor, type Spender } from "./speakable";
 import type { Provider } from "./speakers/speaker";
 
 export type Plan = {
@@ -70,7 +70,6 @@ export function linesForItems(
   return { lines: matched, unknown: [...new Set(unknown)] };
 }
 
-/** The pinned voices, and what every line's generator can speak. */
 async function voicesFor(spender: Spender, lang: Lang): Promise<{ pinned: Set<string>; rosters: Rosters }> {
   const pinned = await pinnedFor(lang, spender.provider);
   return { pinned, rosters: await rostersFor(spender, lang, pinned) };
@@ -248,6 +247,7 @@ export async function planCatalogue(
   section: Source,
   ids: string[],
   lang: Lang,
+  spender: Spender,
 ): Promise<Plan> {
   switch (section) {
     case "places":
@@ -280,9 +280,11 @@ export async function planCatalogue(
         };
       });
     // Quests lines are planned by filters; the ones queued by id are barks.
-    case "quests":
-      return planEntries(await barkCatalogue(lang), ids, (entry) => {
+    case "quests": {
+      const [barks, roster] = await Promise.all([barkCatalogue(lang), rosterOf(spender, lang)]);
+      return planEntries(barks, ids, (entry) => {
         if (!entry.voice || !entry.file) return { drop: "no-voice" };
+        if (roster && !roster.has(entry.voice)) return { drop: "voice-missing" };
         if (entry.text.trim() === "") return { drop: "no-text" };
         return {
           job: {
@@ -294,6 +296,7 @@ export async function planCatalogue(
           },
         };
       });
+    }
     default:
       return planEntries(await bossCatalogue(lang), ids, (entry) => {
         if (entry.text === null || entry.spoken === null || entry.spoken.trim() === "") return { drop: "no-text" };
