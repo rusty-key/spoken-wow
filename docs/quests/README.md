@@ -767,7 +767,8 @@ regenerated directly — one click, one answer. Anything larger goes through a q
 
 **A batch is rows in Postgres, not a loop in a tab.** Starting one posts the *filters* rather
 than a job list, and the server re-derives the same line set the search ran, so a
-forty-thousand-line batch is a small request. Closing the tab, reloading, losing the network
+forty-thousand-line batch is a small request. A line in a voice the collaborator's generator does
+not have in that language is left out, and the confirm dialog counts it as skipped. Closing the tab, reloading, losing the network
 or deploying mid-batch changes nothing: the jobs are still there, and whichever process holds
 the queue's Postgres advisory lock keeps draining them. That leader is one of the pm2 workers,
 elected rather than configured, and a `pm2 reload` is a handover — the outgoing leader

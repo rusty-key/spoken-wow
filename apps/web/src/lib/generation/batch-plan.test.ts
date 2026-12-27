@@ -25,6 +25,13 @@ const catalogues = vi.hoisted(() => ({
   filtersGate: null as Promise<void> | null,
 }));
 
+const rosters = vi.hoisted(() => ({
+  pinned: new Set<string>(),
+  keys: {} as Record<string, string>,
+  voices: {} as Record<string, string[]>,
+  error: null as string | null,
+}));
+
 const searchContext = vi.hoisted(() =>
   vi.fn(async (..._args: unknown[]) => ({
     voiced: new Set<string>(),
@@ -47,7 +54,14 @@ vi.mock("@/lib/search-request", async (importOriginal) => {
 vi.mock("@/lib/places/catalogue", () => ({ catalogue: async () => catalogues.places }));
 vi.mock("@/lib/readables/catalogue", () => ({ catalogue: async () => catalogues.books }));
 vi.mock("@/lib/bosses/catalogue", () => ({ catalogue: async () => catalogues.bosses }));
-vi.mock("@/lib/voices/references", () => ({ pinnedVoices: async () => new Set<string>() }));
+vi.mock("@/lib/voices/references", () => ({ pinnedVoices: async () => rosters.pinned }));
+vi.mock("./preference", () => ({ readPreference: async () => ({}) }));
+vi.mock("@/lib/api-key", () => ({ readApiKey: async (_user: string, provider: string) => rosters.keys[provider] ?? null }));
+vi.mock("./speakers/for", () => ({
+  speakerFrom: (provider: string) => ({
+    voices: async () => ({ ids: new Map(rosters.voices[provider]?.map((voice) => [voice, "id"])), error: rosters.error }),
+  }),
+}));
 
 vi.mock("./queue", () => ({ createBatch: mocks.createBatch, enqueue: mocks.enqueue }));
 vi.mock("@/lib/activity/store", () => ({ recordActivity: mocks.recordActivity }));
@@ -92,6 +106,10 @@ beforeEach(() => {
   catalogues.ignores = new Map();
   catalogues.realFilters = false;
   catalogues.filtersGate = null;
+  rosters.pinned = new Set();
+  rosters.keys = { elevenlabs: "k", fish: "k" };
+  rosters.voices = { elevenlabs: ["orc-male"], fish: [] };
+  rosters.error = null;
   mocks.requireApiKey.mockResolvedValue({ key: "k", denied: null });
 });
 
@@ -203,6 +221,8 @@ describe("estimatePlan", () => {
   });
 });
 
+const SPENDER = { userId: "u", provider: "elevenlabs" } as const;
+
 const quest = (lineId: string, extra: Record<string, unknown> = {}) =>
   ({
     lineId,
@@ -231,7 +251,7 @@ describe("planQuestsByItems", () => {
     const result = await planQuestsByItems(
       [{ id: "q:5:accept", variant: 0 }, { id: "q:6:accept", variant: 0 }],
       "enUS",
-      "elevenlabs",
+      SPENDER,
     );
     expect(result.jobs).toHaveLength(1);
     expect(result.matched).toBe(2);
@@ -240,7 +260,7 @@ describe("planQuestsByItems", () => {
 
   it("does not hide a line of a client the default view leaves out", async () => {
     catalogues.corpusLines = [quest("q:5:accept", { clients: ["anniversary"] })];
-    const result = await planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", "elevenlabs");
+    const result = await planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", SPENDER);
     expect(result.jobs).toHaveLength(1);
     expect(result.dropped).toEqual({});
   });
@@ -253,7 +273,7 @@ describe("planQuestsByItems", () => {
 
     let release = () => {};
     catalogues.filtersGate = new Promise<void>((resolve) => (release = resolve));
-    const planned = planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", "elevenlabs");
+    const planned = planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", SPENDER);
     await vi.waitFor(() => expect(searchContext).toHaveBeenCalledWith(false, false, "enUS", true, false));
     release();
     expect((await planned).jobs).toHaveLength(1);
@@ -261,7 +281,7 @@ describe("planQuestsByItems", () => {
 
   it("plans a progress line as a job, like any other line", async () => {
     catalogues.corpusLines = [quest("q:5:progress", { source: "progress" })];
-    const result = await planQuestsByItems([{ id: "q:5:progress", variant: 0 }], "enUS", "elevenlabs");
+    const result = await planQuestsByItems([{ id: "q:5:progress", variant: 0 }], "enUS", SPENDER);
     expect(result.jobs).toHaveLength(1);
     expect(result.dropped).toEqual({});
   });
@@ -270,7 +290,7 @@ describe("planQuestsByItems", () => {
 describe("planQuestsByFilters", () => {
   it("reads the pronunciation context for dirty=1, without which no line matches", async () => {
     catalogues.realFilters = true;
-    await planQuestsByFilters("dirty=1", "enUS", "elevenlabs");
+    await planQuestsByFilters("dirty=1", "enUS", SPENDER);
     expect(searchContext).toHaveBeenCalledWith(false, true, "enUS", true, false);
   });
 
@@ -287,14 +307,68 @@ describe("planQuestsByFilters", () => {
         ...(asked ? { dirty: new Set([audioRelPath(dirty)]) } : {}),
       },
     }));
-    const result = await planQuestsByFilters("dirty=1", "enUS", "elevenlabs");
+    const result = await planQuestsByFilters("dirty=1", "enUS", SPENDER);
     expect(result.jobs.map((one) => one.file)).toEqual([audioRelPath(dirty)]);
   });
 
   it("does not read it otherwise", async () => {
     catalogues.realFilters = true;
-    await planQuestsByFilters("q=hello", "enUS", "elevenlabs");
+    await planQuestsByFilters("q=hello", "enUS", SPENDER);
     expect(searchContext).toHaveBeenCalledWith(false, false, "enUS", true, false);
+  });
+});
+
+describe("a voice the generator does not have", () => {
+  const planned = async () => {
+    const byFilters = await planQuestsByFilters("", "enUS", SPENDER);
+    const items = catalogues.corpusLines.map((one) => ({ id: (one as CorpusLine).lineId, variant: 0 }));
+    const byItems = await planQuestsByItems(items, "enUS", SPENDER);
+    expect(byItems.jobs).toEqual(byFilters.jobs);
+    return byFilters;
+  };
+
+  it("drops the line, which could only fail", async () => {
+    catalogues.corpusLines = [quest("q:5:accept"), quest("q:6:accept", { voice: "gnome-male" })];
+    const result = await planned();
+    expect(result.jobs.map((one) => one.lineId)).toEqual(["q:5:accept"]);
+    expect(result.dropped).toEqual({ "voice-missing": 1 });
+  });
+
+  it("drops a line whose narrator or marked voice is the missing one", async () => {
+    catalogues.corpusLines = [
+      quest("q:5:accept", { text: "<He spits.> Aye." }),
+      quest("q:6:accept", { text: "Aye. _gnome-male_ No!" }),
+    ];
+    expect((await planned()).dropped).toEqual({ "voice-missing": 2 });
+  });
+
+  it("keeps a line its own voice reads none of", async () => {
+    rosters.voices.elevenlabs = ["narrator-male"];
+    catalogues.corpusLines = [quest("q:5:accept", { text: "<The box hums.>" })];
+    expect((await planned()).jobs).toHaveLength(1);
+  });
+
+  it("asks fish.audio about a pinned voice", async () => {
+    rosters.pinned = new Set(["gnome-male", "orc-male"]);
+    rosters.voices.fish = ["gnome-male"];
+    catalogues.corpusLines = [quest("q:5:accept"), quest("q:6:accept", { voice: "gnome-male" })];
+    const result = await planned();
+    expect(result.jobs).toMatchObject([{ lineId: "q:6:accept", provider: "fish" }]);
+    expect(result.dropped).toEqual({ "voice-missing": 1 });
+  });
+
+  it("drops nothing when the voices could not be read", async () => {
+    rosters.voices.elevenlabs = [];
+    rosters.error = "ElevenLabs is down";
+    catalogues.corpusLines = [quest("q:5:accept")];
+    expect((await planned()).jobs).toHaveLength(1);
+  });
+
+  it("drops nothing with no key to ask with", async () => {
+    rosters.keys = {};
+    rosters.voices.elevenlabs = [];
+    catalogues.corpusLines = [quest("q:5:accept")];
+    expect((await planned()).jobs).toHaveLength(1);
   });
 });
 

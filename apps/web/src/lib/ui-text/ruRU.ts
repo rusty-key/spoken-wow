@@ -509,7 +509,8 @@ const ruRU: Dictionary = {
       regenerate: {
         reasons: {
           invalidChars: "непроизносимые символы ($, < или >)",
-          noVoice: "без голоса",
+          noVoice: "для NPC не выбран голос",
+          voiceMissing: "в вашем генераторе нет голоса для этого языка",
           sharedFile: "тот же звуковой файл, что у другой строки, создан один раз",
           untranslated: "без перевода",
         },

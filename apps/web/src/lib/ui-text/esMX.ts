@@ -509,7 +509,8 @@ const esMX: Dictionary = {
       regenerate: {
         reasons: {
           invalidChars: "caracteres impronunciables ($, < o >)",
-          noVoice: "sin voz",
+          noVoice: "sin voz elegida para el PNJ",
+          voiceMissing: "falta la voz en tu generador para este idioma",
           sharedFile: "mismo archivo de audio que otra línea, generado una vez",
           untranslated: "sin traducir",
         },

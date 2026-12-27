@@ -83,8 +83,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ sec
     const derive = (provider: Provider): Promise<Plan> => {
       if (section !== "quests") return planCatalogue(section, items.map((item) => item.id), lang);
       return hasFilters
-        ? planQuestsByFilters(body.filters as string, lang, provider, parsed)
-        : planQuestsByItems(items, lang, provider);
+        ? planQuestsByFilters(body.filters as string, lang, { userId, provider }, parsed)
+        : planQuestsByItems(items, lang, { userId, provider });
     };
 
     if (body.dryRun === true) {

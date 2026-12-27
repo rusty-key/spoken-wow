@@ -18,7 +18,7 @@ import { npcKey } from "./corpus";
 import { baseLineId } from "./contributions/naming";
 import { audioRelPath } from "./audio";
 import { memoOn, memoOnWith } from "./memo";
-import { hasNarration, narratorOnly, restoresOnlyNarration } from "./generation/narration";
+import { hasNarration, narratorOnly, restoresOnlyNarration, slotsOf } from "./generation/narration";
 import type { NpcType, Source } from "./line-fields";
 import type { LineIgnore } from "./quests/ignores";
 import { overrideOf, type LineOverride } from "./quests/override";
@@ -297,8 +297,14 @@ export type BatchLine = {
   preview: string;
 };
 
-/** Why a matched line is not a job of its own: never voiced, or its file is already in. */
-export type BatchSkip = UnvoicedReason | "shared-file";
+/**
+ * Why a matched line is not a job of its own: never voiced, in a voice the generator does not
+ * have, or its file is already in.
+ */
+export type BatchSkip = UnvoicedReason | "voice-missing" | "shared-file";
+
+/** The voices the generator of a line in `voice` has, or null when they are not known. */
+export type Rosters = (voice: string) => ReadonlySet<string> | null;
 
 /**
  * The lines a batch would actually generate, plus a count of the matched lines that did not
@@ -311,6 +317,7 @@ export type BatchSkip = UnvoicedReason | "shared-file";
 export function batchPlan(
   lines: CorpusLine[],
   overrides: Map<string, LineOverride> = NO_CONTEXT.overrides,
+  rosters: Rosters = () => null,
 ): { jobs: BatchLine[]; skipped: Partial<Record<BatchSkip, number>> } {
   const byFile = new Map<string, BatchLine>();
   const skipped: Partial<Record<BatchSkip, number>> = {};
@@ -323,6 +330,11 @@ export function batchPlan(
     const unvoiced = unvoicedReason(line, text);
     if (unvoiced) {
       skip(unvoiced);
+      continue;
+    }
+    const roster = rosters(line.voice);
+    if (roster && !slotsOf(text, line.voice).every((slot) => roster.has(slot))) {
+      skip("voice-missing");
       continue;
     }
     if (byFile.has(audioPath)) {

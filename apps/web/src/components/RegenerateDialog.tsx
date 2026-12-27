@@ -19,10 +19,11 @@ function n(value: number): string {
   return value.toLocaleString();
 }
 
-const SKIP_REASONS: BatchSkip[] = ["no-voice", "untranslated", "invalid-chars", "shared-file"];
+const SKIP_REASONS: BatchSkip[] = ["no-voice", "voice-missing", "untranslated", "invalid-chars", "shared-file"];
 
 const SKIP_WORDS = {
   "no-voice": "noVoice",
+  "voice-missing": "voiceMissing",
   untranslated: "untranslated",
   "invalid-chars": "invalidChars",
   "shared-file": "sharedFile",

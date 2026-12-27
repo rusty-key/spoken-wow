@@ -18,13 +18,12 @@ import { catalogue as bookCatalogue } from "@/lib/readables/catalogue";
 import { corpus } from "@/lib/quests/catalogue";
 import { searchContext } from "@/lib/quests/context";
 import { recordingsFor } from "@/lib/recordings/store";
-import { batchPlan, dayStart, matchingLines, type LineFilters } from "@/lib/search";
+import { batchPlan, dayStart, matchingLines, type LineFilters, type Rosters } from "@/lib/search";
 import { AUDIO_STATES } from "@/lib/audio-state";
 import { CLIENT_FILTERS } from "@/lib/contributions/client";
 import { filtersFromParams, needsDirty, needsLevels, needsStale } from "@/lib/search-request";
 import type { Source } from "@/lib/sections";
 import { deletingResponse } from "@/lib/teams/deleting";
-import { pinnedVoices } from "@/lib/voices/references";
 
 import { requireApiKey } from "./authz";
 import { observedFishRate, observedRate } from "./calibration";
@@ -34,6 +33,7 @@ import type { Preference } from "./preference";
 import { createBatch, enqueue, type QueueEntry } from "./queue";
 import { refusalResponse, storageRefusal } from "@/lib/blobs/keep";
 import { gameOf } from "@/lib/teams/store";
+import { pinnedFor, rostersFor, type Spender } from "./speakable";
 import type { Provider } from "./speakers/speaker";
 
 export type Plan = {
@@ -70,13 +70,18 @@ export function linesForItems(
   return { lines: matched, unknown: [...new Set(unknown)] };
 }
 
-/** A pinned voice's line is a fish.audio job in whatever batch it falls in. */
-async function pinnedFor(lang: Lang, provider: Provider): Promise<Set<string>> {
-  return provider === "fish" ? new Set<string>() : pinnedVoices(lang);
+/** The pinned voices, and what every line's generator can speak. */
+async function voicesFor(spender: Spender, lang: Lang): Promise<{ pinned: Set<string>; rosters: Rosters }> {
+  const pinned = await pinnedFor(lang, spender.provider);
+  return { pinned, rosters: await rostersFor(spender, lang, pinned) };
 }
 
-function questPlan(lines: CorpusLine[], overrides: Parameters<typeof batchPlan>[1], pinned: Set<string>): Plan {
-  const { jobs, skipped } = batchPlan(lines, overrides);
+function questPlan(
+  lines: CorpusLine[],
+  overrides: Parameters<typeof batchPlan>[1],
+  { pinned, rosters }: Awaited<ReturnType<typeof voicesFor>>,
+): Plan {
+  const { jobs, skipped } = batchPlan(lines, overrides, rosters);
   return {
     // BatchLine calls it audioPath and the queue calls it file: a job is one mp3 on either side.
     jobs: jobs.map((job) => ({
@@ -170,11 +175,11 @@ export async function filterError(
 export async function planQuestsByFilters(
   filters: string,
   lang: Lang,
-  provider: Provider,
+  spender: Spender,
   parsed?: LineFilters,
 ): Promise<Plan> {
   parsed ??= await filtersFromParams(new URLSearchParams(filters), lang);
-  const [catalogue, { voiced, context }, recordings, broadcast, pinned] = await Promise.all([
+  const [catalogue, { voiced, context }, recordings, broadcast, voices] = await Promise.all([
     corpus(lang),
     // Behind `regenerate`, which is working in the language, so the model and author
     // filters narrow the batch exactly as they narrowed the page it was quoted from.
@@ -182,23 +187,23 @@ export async function planQuestsByFilters(
     // The recorded filter, as /api/quests/search/lines narrowed the quote.
     parsed.recorded ? recordingsFor("quests", lang) : undefined,
     parsed.broadcast ? gameOf(lang).then(broadcastStatuses) : undefined,
-    pinnedFor(lang, provider),
+    voicesFor(spender, lang),
   ]);
   if (!recordings) parsed = { ...parsed, recorded: undefined };
   const lines = matchingLines(catalogue, voiced, parsed, { ...context, recordings, broadcast });
   // The same overrides the estimate was built from, so what is queued is what was quoted.
-  return questPlan(lines, context.overrides, pinned);
+  return questPlan(lines, context.overrides, voices);
 }
 
 export async function planQuestsByItems(
   items: readonly { id: string; variant: number }[],
   lang: Lang,
-  provider: Provider,
+  spender: Spender,
 ): Promise<Plan> {
-  const [catalogue, defaults, pinned, { voiced, context }] = await Promise.all([
+  const [catalogue, defaults, voices, { voiced, context }] = await Promise.all([
     corpus(lang),
     filtersFromParams(new URLSearchParams(), lang),
-    pinnedFor(lang, provider),
+    voicesFor(spender, lang),
     // A bare query string sets neither a state nor a level, so the default view needs neither
     // staleness nor levels, and the context need not wait for the defaults.
     searchContext(false, false, lang, true, false),
@@ -209,7 +214,7 @@ export async function planQuestsByItems(
   const filters = { ...defaults, client: "all" as const };
   const lines = matchingLines({ lines: narrowed }, voiced, filters, context);
   const hidden = narrowed.length - lines.length;
-  const plan = questPlan(lines, context.overrides, pinned);
+  const plan = questPlan(lines, context.overrides, voices);
   return {
     ...plan,
     matched: narrowed.length,
