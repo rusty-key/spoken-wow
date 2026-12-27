@@ -240,7 +240,7 @@ describe("a copied letter with no text in the language", () => {
   });
 
   it("stays listed while it has audio or an open report", () => {
-    const voiced = context({ takes: new Map([["b:n1", take()]]) });
+    const voiced = context({ takes: new Map([["b:n1", take({ textHash: "hash-0" })]]) });
     expect(search([letter()], voiced, { state: "stale" }).total).toBe(1);
     const reported = context({ reports: new Map([["b:n1", 1]]) });
     expect(search([letter()], reported, { reports: "open" }).total).toBe(1);
