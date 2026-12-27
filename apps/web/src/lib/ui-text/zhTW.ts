@@ -1362,7 +1362,7 @@ const zhTW: Dictionary = {
     linesLede: "玩家遊戲用戶端送來的台詞。請逐則與原文比對，再決定採用或丟棄。採用的台詞會在之後的配音執行中配音。",
     linesWaitingOnAdmin: "等待管理員處理的台詞",
     linesYouDecide: "由你決定的台詞會顯示在這裡。",
-    anotherBook: "其他書籍",
+    changeBook: "更換書籍",
     searchBooks: "任意語言的標題或內文",
     noBooksFound: "沒有書籍包含這些詞。",
     moreBooks: "僅顯示前 {n} 項。輸入更多內容以縮小範圍。",

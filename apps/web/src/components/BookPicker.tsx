@@ -98,7 +98,7 @@ export default function BookPicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" className="bs-btn self-start" disabled={disabled}>
-          {t.anotherBook}
+          {t.changeBook}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="bs bs-drop w-96 max-w-[90vw]">

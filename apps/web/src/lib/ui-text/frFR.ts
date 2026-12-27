@@ -1324,7 +1324,7 @@ const frFR: Dictionary = {
     linesLede: "Répliques envoyées par les clients de jeu des joueurs. Comparez chacune à l'original, puis conservez-la ou écartez-la. Les répliques conservées sont doublées lors d'une génération ultérieure.",
     linesWaitingOnAdmin: "Répliques en attente d'un administrateur",
     linesYouDecide: "Les répliques que vous décidez apparaissent ici.",
-    anotherBook: "Autre livre",
+    changeBook: "Changer de livre",
     searchBooks: "Titre ou texte, dans toutes les langues",
     noBooksFound: "Aucun livre ne contient ces mots.",
     moreBooks: "Seulement les {n} premiers. Tapez-en plus pour affiner.",

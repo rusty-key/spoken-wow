@@ -1326,7 +1326,7 @@ const zhCN: Dictionary = {
     linesLede: "玩家游戏客户端发来的台词。逐条与原文对照，再决定采纳还是丢弃。采纳的台词会在之后的配音流程中配音。",
     linesWaitingOnAdmin: "等待管理员处理的台词",
     linesYouDecide: "由你决定的台词会出现在这里。",
-    anotherBook: "其他书籍",
+    changeBook: "更换书籍",
     searchBooks: "任意语言的标题或正文",
     noBooksFound: "没有书籍包含这些词。",
     moreBooks: "仅显示前 {n} 项。输入更多内容以缩小范围。",

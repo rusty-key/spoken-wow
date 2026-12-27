@@ -101,8 +101,8 @@ then the same words in any language, then the title and page number in the row's
 moderator picks one.
 
 A title only one book has in the row's language can still be the wrong book: another book of that
-title may have no text in the language yet. So every waiting row, a correction included, has an
-**Another book** button. It searches titles and page text in every language, and also places the
+title may have no text in the language yet. So every waiting row, a correction included, has a
+**Change book** button. It searches titles and page text in every language, and also places the
 row in a new book or clears an earlier answer.
 
 Accepting a row for a page nothing in the corpus has mints it: `b:n{uuid}`, in the matched book or

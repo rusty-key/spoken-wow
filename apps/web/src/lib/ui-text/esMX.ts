@@ -1324,7 +1324,7 @@ const esMX: Dictionary = {
     linesLede: "Líneas que enviaron los clientes de los jugadores. Compara cada una con el original y luego consérvala o descártala. Las líneas conservadas se doblan en una pasada de doblaje posterior.",
     linesWaitingOnAdmin: "Líneas esperando a un administrador",
     linesYouDecide: "Las líneas que decides tú aparecen aquí.",
-    anotherBook: "Otro libro",
+    changeBook: "Cambiar libro",
     searchBooks: "Título o texto, en cualquier idioma",
     noBooksFound: "Ningún libro tiene estas palabras.",
     moreBooks: "Solo los primeros {n}. Escribe más para acotar.",

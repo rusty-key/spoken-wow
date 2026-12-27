@@ -1328,7 +1328,7 @@ const deDE: Dictionary = {
     linesLede: "Zeilen, die die Spielclients von Spielern geschickt haben. Vergleiche jede mit dem Original und behalte oder verwirf sie dann. Behaltene Zeilen werden in einem späteren Vertonungslauf vertont.",
     linesWaitingOnAdmin: "Zeilen, die auf einen Admin warten",
     linesYouDecide: "Zeilen, über die du entscheidest, erscheinen hier.",
-    anotherBook: "Anderes Buch",
+    changeBook: "Buch ändern",
     searchBooks: "Titel oder Text, in jeder Sprache",
     noBooksFound: "Kein Buch enthält diese Wörter.",
     moreBooks: "Nur die ersten {n}. Tippe mehr, um einzugrenzen.",

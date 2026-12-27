@@ -1114,7 +1114,7 @@ const koKR: Dictionary = {
     linesLede: "플레이어의 게임 클라이언트가 보낸 대사입니다. 각각을 원문과 비교한 뒤 유지하거나 버리세요. 유지한 대사는 다음 더빙 작업에서 더빙됩니다.",
     linesWaitingOnAdmin: "관리자를 기다리는 대사",
     linesYouDecide: "내가 결정할 대사가 여기에 표시됩니다.",
-    anotherBook: "다른 책",
+    changeBook: "책 바꾸기",
     searchBooks: "모든 언어의 제목이나 본문",
     noBooksFound: "이 단어가 있는 책이 없습니다.",
     moreBooks: "처음 {n}개만 표시합니다. 더 입력하면 범위가 좁아집니다.",

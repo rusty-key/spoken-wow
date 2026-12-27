@@ -255,7 +255,7 @@ async function openPicker(initial: CorrectionRow) {
       <CorrectionTable source="readables" initial={[initial]} />
     </LangProvider>,
   );
-  await user.click(screen.getByRole("button", { name: "Another book" }));
+  await user.click(screen.getByRole("button", { name: "Change book" }));
   return user;
 }
 
@@ -290,5 +290,5 @@ test("a moderator's answer can be cleared", async () => {
 
 test("a quest correction has no book to change", () => {
   render(<CorrectionTable source="quests" initial={[row]} />);
-  expect(screen.queryByRole("button", { name: "Another book" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Change book" })).toBeNull();
 });

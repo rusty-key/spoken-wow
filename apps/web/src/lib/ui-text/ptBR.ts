@@ -1115,7 +1115,7 @@ const ptBR: Dictionary = {
     linesLede: "Falas que os clientes de jogo dos jogadores enviaram. Compare cada uma com o original, depois mantenha ou descarte. As falas mantidas são dubladas numa rodada de dublagem posterior.",
     linesWaitingOnAdmin: "Falas esperando um administrador",
     linesYouDecide: "As falas que você decide aparecem aqui.",
-    anotherBook: "Outro livro",
+    changeBook: "Trocar livro",
     searchBooks: "Título ou texto, em qualquer idioma",
     noBooksFound: "Nenhum livro tem essas palavras.",
     moreBooks: "Só os primeiros {n}. Digite mais para refinar.",

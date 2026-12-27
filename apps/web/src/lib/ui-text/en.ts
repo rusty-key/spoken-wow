@@ -2528,7 +2528,7 @@ export const EN = {
     bucket: "Bucket",
     readyCount: "Ready ({n})",
     blockedCount: "Needs a speaker ({n})",
-    anotherBook: "Another book",
+    changeBook: "Change book",
     searchBooks: "Title or text, in any language",
     noBooksFound: "No book has these words.",
     moreBooks: "Showing the first {n}. Type more to narrow them down.",
