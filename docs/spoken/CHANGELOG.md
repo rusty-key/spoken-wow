@@ -6,6 +6,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Spoken recognizes book pages with a note in brackets that starts with "A",** such as "<A crude
   rendition of the landscape>". *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium unlocks letters, notes and books from quests you have already completed,** even if
+  you no longer have them. *([anon1231823](https://github.com/anon1231823))*
 
 ## 3.17.0 — 2026-12-26
 
