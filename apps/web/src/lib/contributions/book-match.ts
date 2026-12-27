@@ -10,7 +10,7 @@
  * Computed against the corpus as it stands, never stored: once a new book's first page is
  * accepted, its other pages find it by title.
  */
-import { namesOneBook } from "@readables-tools/lib/owners.mjs";
+import { isLetterCopy, namesOneBook } from "@readables-tools/lib/owners.mjs";
 import { normaliseText } from "@readables-tools/lib/text.mjs";
 
 import type { PoolClient } from "pg";
@@ -223,7 +223,7 @@ export function matchBook(row: BookMatchInput, corpus: BookCorpus): BookMatchRes
   const title = row.meta.book?.trim() ?? "";
   const said = row.text ? normal(row.text) : "";
   // A letter copy's title is the item's, the same on every letter, so it tells no page apart.
-  const telling = namesOneBook("item", Number(row.meta.item)) ? title : "";
+  const telling = isLetterCopy(row.locale, title, row.meta) ? "" : title;
 
   if (row.matchLineId) {
     const page = corpus.pages.find((p) => p.lineId === row.matchLineId);
