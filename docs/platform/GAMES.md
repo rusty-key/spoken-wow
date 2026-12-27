@@ -25,11 +25,11 @@ text in tables of its own.
   Classic's, so without one they would have nothing to show.
 - **Each game's text has its own maintainers.** Retail's are in `retail.language_grant`, and the
   admins of its teams appoint them.
+- **TBC is Classic.** It adds to Classic's content, so it needs no tables of its own.
 - **Each game says its own player words**, what a recording says for `$N`, `$C` and `$R`: Classic's
   are in `language."playerWords"`, Retail's in `language."retailPlayerWords"` (migration 0186).
   Neither falls back to the other. A game with none says Spoken's own words, or refuses the line in a
   language Spoken has none for.
-- **TBC is Classic.** It adds to Classic's content, so it needs no tables of its own.
 - **A query says its game.** `lib/tables.ts` names a game's table (`tableOf(game, "quest_line")`).
   Nothing switches the connection's `search_path`: a query that forgot to say would read Classic
   without an error.
