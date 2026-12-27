@@ -514,7 +514,8 @@ const frFR: Dictionary = {
       regenerate: {
         reasons: {
           invalidChars: "caractères imprononçables ($, < ou >)",
-          noVoice: "aucune voix",
+          noVoice: "aucune voix choisie pour le PNJ",
+          voiceMissing: "voix absente de ton générateur pour cette langue",
           sharedFile: "même fichier audio qu'une autre réplique, généré une fois",
           untranslated: "non traduite",
         },

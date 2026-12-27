@@ -305,8 +305,8 @@ export type BatchLine = {
   preview: string;
 };
 
-/** Why a matched line is not a job of its own: never voiced, or its file is already in. */
-export type BatchSkip = UnvoicedReason | "shared-file";
+/** Why a matched line is not a job of its own. */
+export type BatchSkip = UnvoicedReason | "voice-missing" | "shared-file";
 
 /**
  * The lines a batch would actually generate, plus a count of the matched lines that did not
@@ -319,6 +319,7 @@ export type BatchSkip = UnvoicedReason | "shared-file";
 export function batchPlan(
   lines: CorpusLine[],
   overrides: Map<string, LineOverride> = NO_CONTEXT.overrides,
+  missingVoice: (text: string, voice: string) => boolean = () => false,
 ): { jobs: BatchLine[]; skipped: Partial<Record<BatchSkip, number>> } {
   const byFile = new Map<string, BatchLine>();
   const skipped: Partial<Record<BatchSkip, number>> = {};
@@ -331,6 +332,10 @@ export function batchPlan(
     const unvoiced = unvoicedReason(line, text);
     if (unvoiced) {
       skip(unvoiced);
+      continue;
+    }
+    if (missingVoice(text, line.voice)) {
+      skip("voice-missing");
       continue;
     }
     if (byFile.has(audioPath)) {

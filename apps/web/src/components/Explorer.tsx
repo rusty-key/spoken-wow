@@ -36,7 +36,7 @@ import { levelFromParam, sourcesFromParam } from "@/lib/line-fields";
 import { NARRATOR_VOICE } from "@/lib/generation/narration";
 import { absentVoice } from "@/lib/generation/needed-voice";
 import { PROVIDER_NAME } from "@/lib/generation/providers";
-import { isS3FishModel } from "@/lib/generation/layout";
+import { isS3FishModel, layoutOf } from "@/lib/generation/layout";
 import {
   fetchBatchJobs,
   fetchGenerationStatus,
@@ -607,8 +607,9 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       if (pinned ? pinned.noApiKey : status.noApiKey) {
         return `${pinned ? `${line.voice} is pinned to fish.audio: n` : "N"}o ${provider} ${target === "voicestudio" ? "connection" : "key"} on your account — set one in your profile`;
       }
+      const layout = layoutOf(target, (pinned ?? status).rate.modelId);
       // The line's own voice is needed only if it reads part of the line.
-      const absent = absentVoice(line.override ?? line.text, line.voice, (slot) => voices.includes(slot));
+      const absent = absentVoice(line.override ?? line.text, line.voice, layout, (slot) => voices.includes(slot));
       if (!absent) return null;
       if (absent === line.voice) return missing(absent);
       return `${absent === NARRATOR_VOICE ? "Narrated line" : "Marked line"}: ${missing(absent)}`;

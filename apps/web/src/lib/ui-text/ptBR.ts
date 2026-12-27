@@ -514,7 +514,8 @@ const ptBR: Dictionary = {
       regenerate: {
         reasons: {
           invalidChars: "caracteres impronunciáveis ($, < ou >)",
-          noVoice: "sem voz",
+          noVoice: "nenhuma voz escolhida para o NPC",
+          voiceMissing: "falta a voz no seu gerador para este idioma",
           sharedFile: "mesmo arquivo de áudio que outra fala, gerado uma vez",
           untranslated: "não traduzida",
         },

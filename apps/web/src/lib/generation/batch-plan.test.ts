@@ -18,6 +18,7 @@ const catalogues = vi.hoisted(() => ({
   corpusLines: [] as unknown[],
   ignores: new Map<string, unknown>(),
   places: [] as unknown[],
+  barks: [] as unknown[],
   books: [] as unknown[],
   bosses: [] as unknown[],
   /** Each person's pinned voices, by user id. */
@@ -46,13 +47,19 @@ vi.mock("@/lib/search-request", async (importOriginal) => {
     },
   };
 });
+vi.mock("@/lib/barks/catalogue", () => ({ barkCatalogue: async () => catalogues.barks }));
 vi.mock("@/lib/places/catalogue", () => ({ catalogue: async () => catalogues.places }));
 vi.mock("@/lib/readables/catalogue", () => ({ catalogue: async () => catalogues.books }));
 vi.mock("@/lib/bosses/catalogue", () => ({ catalogue: async () => catalogues.bosses }));
 vi.mock("@/lib/voices/pins", () => ({ pinnedVoices: async (_lang: string, userId: string) => catalogues.pins.get(userId) ?? new Set<string>() }));
 
 const voicesFor = vi.hoisted(() => vi.fn());
-vi.mock("./voice-ready", () => ({ voicesFor }));
+const missingVoiceFor = vi.hoisted(() => vi.fn());
+vi.mock("./voice-ready", () => ({
+  voicesFor,
+  missingVoiceFor,
+  knownRoster: async () => new Set(["orc-male"]),
+}));
 
 vi.mock("./queue", () => ({ createBatch: mocks.createBatch, enqueue: mocks.enqueue }));
 vi.mock("@/lib/activity/store", () => ({ recordActivity: mocks.recordActivity }));
@@ -97,6 +104,7 @@ beforeEach(() => {
   catalogues.ignores = new Map();
   catalogues.realFilters = false;
   catalogues.filtersGate = null;
+  missingVoiceFor.mockResolvedValue(() => false);
   mocks.requireApiKey.mockResolvedValue({ key: "k", denied: null });
 });
 
@@ -329,13 +337,37 @@ describe("planQuestsByFilters", () => {
   });
 });
 
+describe("a voice the generator does not have", () => {
+  it("drops the line, which could only fail", async () => {
+    catalogues.corpusLines = [quest("q:5:accept"), quest("q:6:accept", { voice: "gnome-male" })];
+    missingVoiceFor.mockResolvedValue((_text: string, voice: string) => voice === "gnome-male");
+    const items = [{ id: "q:5:accept", variant: 0 }, { id: "q:6:accept", variant: 0 }];
+    for (const result of [
+      await planQuestsByFilters("", "enUS", "elevenlabs", "u"),
+      await planQuestsByItems(items, "enUS", "elevenlabs", "u"),
+    ]) {
+      expect(result.jobs.map((one) => one.lineId)).toEqual(["q:5:accept"]);
+      expect(result.dropped).toEqual({ "voice-missing": 1 });
+    }
+    expect(missingVoiceFor).toHaveBeenCalledWith("u", "enUS", "elevenlabs");
+  });
+
+  it("drops a bark too", async () => {
+    const bark = (id: string, voice: string) => ({ id, voice, file: `barks/${id}.mp3`, text: "Hail.", type: voice, kind: "greeting" });
+    catalogues.barks = [bark("n:1:orc-male", "orc-male"), bark("n:2:gnome-male", "gnome-male")];
+    const result = await planCatalogue("quests", ["n:1:orc-male", "n:2:gnome-male"], "enUS", "elevenlabs", "u");
+    expect(result.jobs.map((one) => one.lineId)).toEqual(["n:1:orc-male"]);
+    expect(result.dropped).toEqual({ "voice-missing": 1 });
+  });
+});
+
 describe("planCatalogue", () => {
   it("counts matched, drops by reason and lists each unknown id once", async () => {
     catalogues.places = [
       { id: "z:1", file: "places/1.mp3", spoken: "text", zoneName: "Z", short: "s", full: "f" },
       { id: "z:2", file: "places/2.mp3", spoken: "  ", zoneName: "Z", short: "s", full: "f" },
     ];
-    const result = await planCatalogue("places", ["z:1", "z:2", "z:9", "z:9"], "enUS");
+    const result = await planCatalogue("places", ["z:1", "z:2", "z:9", "z:9"], "enUS", "elevenlabs", "u");
     expect(result.jobs.map((job) => job.lineId)).toEqual(["z:1"]);
     expect(result).toMatchObject({ matched: 2, dropped: { "no-text": 1 }, unknown: ["z:9"] });
   });
@@ -344,7 +376,7 @@ describe("planCatalogue", () => {
     catalogues.books = [
       { id: "b:1", file: "r/1.mp3", spoken: "text", title: "T", pageCount: 1, pageNumber: 1, generatable: false },
     ];
-    const result = await planCatalogue("readables", ["b:1"], "enUS");
+    const result = await planCatalogue("readables", ["b:1"], "enUS", "elevenlabs", "u");
     expect(result).toMatchObject({ matched: 1, dropped: { "not-generatable": 1 }, unknown: [] });
     expect(result.jobs).toEqual([]);
   });

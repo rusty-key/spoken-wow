@@ -514,7 +514,8 @@ const koKR: Dictionary = {
       regenerate: {
         reasons: {
           invalidChars: "말할 수 없는 글자 ($, < 또는 >)",
-          noVoice: "목소리 없음",
+          noVoice: "NPC에 지정된 목소리 없음",
+          voiceMissing: "선택한 생성기에 이 언어의 목소리 없음",
           sharedFile: "다른 대사와 같은 오디오 파일이라 한 번만 생성",
           untranslated: "번역 안 됨",
         },

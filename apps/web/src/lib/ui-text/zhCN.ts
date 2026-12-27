@@ -495,7 +495,8 @@ const zhCN: Dictionary = {
       regenerate: {
         reasons: {
           invalidChars: "无法朗读的字符（$、< 或 >）",
-          noVoice: "没有声线",
+          noVoice: "尚未为该 NPC 选择声线",
+          voiceMissing: "你的生成器中没有该语言的声线",
           sharedFile: "与另一条台词共用同一个音频文件，只生成一次",
           untranslated: "未翻译",
         },

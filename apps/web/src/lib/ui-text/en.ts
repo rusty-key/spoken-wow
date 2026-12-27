@@ -565,7 +565,8 @@ export const EN = {
         thisModel: "this model",
         /** Why some matched lines are not jobs of their own. */
         reasons: {
-          noVoice: "no voice",
+          noVoice: "no voice chosen for the NPC",
+          voiceMissing: "voice missing in your generator for this language",
           untranslated: "not translated",
           invalidChars: "unspeakable characters ($, < or >)",
           sharedFile: "same audio file as another line, generated once",

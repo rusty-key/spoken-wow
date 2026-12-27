@@ -516,7 +516,8 @@ const deDE: Dictionary = {
       regenerate: {
         reasons: {
           invalidChars: "unsprechbare Zeichen ($, < oder >)",
-          noVoice: "keine Stimme",
+          noVoice: "keine Stimme für den NPC gewählt",
+          voiceMissing: "Stimme fehlt in deinem Generator für diese Sprache",
           sharedFile: "dieselbe Audiodatei wie eine andere Zeile, einmal erzeugt",
           untranslated: "nicht übersetzt",
         },

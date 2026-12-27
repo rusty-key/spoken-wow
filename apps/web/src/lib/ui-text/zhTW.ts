@@ -508,7 +508,8 @@ const zhTW: Dictionary = {
       regenerate: {
         reasons: {
           invalidChars: "無法朗讀的字元（$、< 或 >）",
-          noVoice: "沒有聲線",
+          noVoice: "尚未為該 NPC 選擇聲線",
+          voiceMissing: "你的生成器中沒有此語言的聲線",
           sharedFile: "與另一則台詞共用同一個音訊檔案，只產生一次",
           untranslated: "未翻譯",
         },
