@@ -189,6 +189,12 @@ It is kept per line, in `quest_line.clientBuild`. The file is JSON, gzipped if i
 - `npcs`, `npcBodies` and `spawns` are optional, in the shape of `corpus.json.gz`. Without `npcs`,
   each NPC is answered from its lines. Leave the key out rather than give an empty list, which
   takes back the answers of the last import.
+- Every race and gender the lines name becomes a type, and each Retail team reads it in the voice its
+  lines name, unless the team already reads it in another. Types are shared, so Classic's lists of
+  them show Retail's races too; Classic's teams get none of the voices.
+
+Make the team Retail's on the Teams page before the import. A team that becomes Retail's afterwards
+has no voice for most lines until the same file is imported again.
 
 The file holds all of Retail's quest text, not the changes. Import the next build's the same way: the
 same words change nothing but their build, new words become a new version, and an edit made on the
