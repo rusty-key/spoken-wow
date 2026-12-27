@@ -1333,6 +1333,8 @@ const frFR: Dictionary = {
     noEnglishLine: "Aucune réplique anglaise trouvée.",
     pickEnglishLine: "Choisir la réplique anglaise",
     changeEnglishLine: "Changer",
+    pickThisLine: "Choisir",
+    linePicked: "Choisie",
     englishPicked: "Anglais, choisi à la main",
     englishLineGone: "La réplique anglaise choisie n'existe plus. Choisissez-en une autre.",
     searchEnglishLines: "Chercher dans les répliques de ce PNJ",

@@ -1371,6 +1371,8 @@ const zhTW: Dictionary = {
     noEnglishLine: "找不到英文台詞。",
     pickEnglishLine: "選擇英文台詞",
     changeEnglishLine: "變更",
+    pickThisLine: "選擇",
+    linePicked: "已選擇",
     englishPicked: "英文（手動選擇）",
     englishLineGone: "所選的英文台詞已不存在，請另選一句。",
     searchEnglishLines: "搜尋此 NPC 的台詞",

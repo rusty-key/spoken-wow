@@ -1335,6 +1335,8 @@ const zhCN: Dictionary = {
     noEnglishLine: "没有找到英文台词。",
     pickEnglishLine: "选择英文台词",
     changeEnglishLine: "更改",
+    pickThisLine: "选择",
+    linePicked: "已选择",
     englishPicked: "英文（手动选择）",
     englishLineGone: "所选的英文台词已不存在，请另选一条。",
     searchEnglishLines: "搜索该 NPC 的台词",

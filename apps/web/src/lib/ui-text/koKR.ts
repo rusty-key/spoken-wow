@@ -1123,6 +1123,8 @@ const koKR: Dictionary = {
     noEnglishLine: "영어 대사를 찾지 못했습니다.",
     pickEnglishLine: "영어 대사 고르기",
     changeEnglishLine: "변경",
+    pickThisLine: "선택",
+    linePicked: "선택됨",
     englishPicked: "영어 (직접 고름)",
     englishLineGone: "골랐던 영어 대사가 없어졌습니다. 다른 대사를 고르세요.",
     searchEnglishLines: "이 NPC의 대사 검색",

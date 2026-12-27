@@ -1124,6 +1124,8 @@ const ptBR: Dictionary = {
     noEnglishLine: "Nenhuma fala em inglês encontrada.",
     pickEnglishLine: "Escolher a fala em inglês",
     changeEnglishLine: "Trocar",
+    pickThisLine: "Escolher",
+    linePicked: "Escolhida",
     englishPicked: "Inglês, escolhido à mão",
     englishLineGone: "A fala em inglês escolhida não existe mais. Escolha outra.",
     searchEnglishLines: "Buscar nas falas deste NPC",

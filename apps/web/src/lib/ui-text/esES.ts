@@ -1333,6 +1333,8 @@ const esES: Dictionary = {
     noEnglishLine: "No se encontró ninguna línea en inglés.",
     pickEnglishLine: "Elegir la línea en inglés",
     changeEnglishLine: "Cambiar",
+    pickThisLine: "Elegir",
+    linePicked: "Elegida",
     englishPicked: "Inglés, elegido a mano",
     englishLineGone: "La línea en inglés elegida ya no existe. Elige otra.",
     searchEnglishLines: "Buscar en las líneas de este PNJ",

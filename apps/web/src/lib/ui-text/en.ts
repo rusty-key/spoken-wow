@@ -2575,6 +2575,8 @@ export const EN = {
     noEnglishLine: "No English line found.",
     pickEnglishLine: "Pick the English line",
     changeEnglishLine: "Change",
+    pickThisLine: "Pick",
+    linePicked: "Picked",
     englishPicked: "English, picked by hand",
     englishLineGone: "The English line picked here is gone. Pick another.",
     searchEnglishLines: "Search this NPC's lines",

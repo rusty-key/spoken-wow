@@ -1337,6 +1337,8 @@ const deDE: Dictionary = {
     noEnglishLine: "Keine englische Zeile gefunden.",
     pickEnglishLine: "Englische Zeile wählen",
     changeEnglishLine: "Ändern",
+    pickThisLine: "Wählen",
+    linePicked: "Gewählt",
     englishPicked: "Englisch, von Hand gewählt",
     englishLineGone: "Die gewählte englische Zeile gibt es nicht mehr. Wähl eine andere.",
     searchEnglishLines: "Zeilen dieses NPCs durchsuchen",

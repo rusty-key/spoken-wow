@@ -86,25 +86,35 @@ export default function EnglishLinePicker({
           ) : shown.length === 0 ? (
             <p>{t.noEnglishLines}</p>
           ) : (
-            <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto">
-              {shown.map((line) => (
-                <li key={line.lineId}>
-                  <button
-                    type="button"
-                    className="hover:bg-secondary w-full rounded-lg px-2 py-1.5 text-left text-sm"
-                    aria-current={line.lineId === picked ? "true" : undefined}
-                    disabled={disabled}
-                    onClick={() => void onPick(line.lineId).then((saved) => saved && setOpen(false))}
-                  >
-                    <span className="block whitespace-pre-line">
-                      <TokenText text={line.english} />
-                    </span>
-                    <span className="text-muted-foreground block text-xs whitespace-pre-line">
-                      {line.current === null ? t.notTranslatedYet : `${t.currentTranslation}: ${line.current}`}
-                    </span>
-                  </button>
-                </li>
-              ))}
+            <ul className="divide-border flex max-h-80 flex-col divide-y overflow-y-auto">
+              {shown.map((line) => {
+                const textId = `english-line-${contributionId}-${line.lineId}`;
+                return (
+                  <li key={line.lineId} className="flex items-start gap-3 px-2 py-2.5 text-sm">
+                    <div id={textId} className="min-w-0 flex-1">
+                      <span className="block whitespace-pre-line">
+                        <TokenText text={line.english} />
+                      </span>
+                      <span className="text-muted-foreground block text-xs whitespace-pre-line">
+                        {line.current === null ? t.notTranslatedYet : `${t.currentTranslation}: ${line.current}`}
+                      </span>
+                    </div>
+                    {line.lineId === picked ? (
+                      <span className="text-muted-foreground shrink-0 py-1.5">{t.linePicked}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="bs-btn shrink-0"
+                        aria-describedby={textId}
+                        disabled={disabled}
+                        onClick={() => void onPick(line.lineId).then((saved) => saved && setOpen(false))}
+                      >
+                        {t.pickThisLine}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </PopoverContent>

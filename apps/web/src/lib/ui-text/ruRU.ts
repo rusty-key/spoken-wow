@@ -1378,6 +1378,8 @@ const ruRU: Dictionary = {
     noEnglishLine: "Английская строка не найдена.",
     pickEnglishLine: "Выбрать английскую строку",
     changeEnglishLine: "Изменить",
+    pickThisLine: "Выбрать",
+    linePicked: "Выбрана",
     englishPicked: "Английский, выбран вручную",
     englishLineGone: "Выбранной английской строки больше нет. Выберите другую.",
     searchEnglishLines: "Поиск по строкам этого NPC",
