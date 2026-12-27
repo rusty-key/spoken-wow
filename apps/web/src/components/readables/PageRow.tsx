@@ -5,7 +5,7 @@ import { MadeByCell } from "@/components/MadeBy";
 import { RenameButton } from "@/components/RenameButton";
 import { Untranslated, UntranslatedMark } from "@/components/Untranslated";
 import FilterLink from "@/components/FilterLink";
-import { ChevronDownIcon, PlayIcon } from "lucide-react";
+import { ChevronDownIcon, PauseIcon, PlayIcon } from "lucide-react";
 
 import { RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
 import { useUiText } from "@/components/UiTextProvider";
@@ -30,6 +30,8 @@ export type RowState =
 type Props = {
   line: ResultLine;
   current: boolean;
+  /** This row's clip is sounding now, so its button pauses it. */
+  playing: boolean;
   /** Whether to draw the "Made by" cell: the search sent it, so the viewer works here. */
   showTakes: boolean;
   showMadeBy: boolean;
@@ -104,6 +106,7 @@ export function BookHeader({
 export function PageRow({
   line,
   current,
+  playing,
   showTakes,
   showMadeBy,
   showRecordings,
@@ -171,10 +174,14 @@ export function PageRow({
           disabled={!playable}
           onClick={() => onPlay(line)}
           title={playable ? `${line.file}.mp3` : undefined}
-          aria-label={fill(t.catalogue.row.actions.playForPage, { page: line.pageNumber, title: line.title })}
+          aria-label={
+            playing
+              ? fill(t.common.pause + " {subject}", { subject })
+              : fill(t.catalogue.row.actions.playForPage, { page: line.pageNumber, title: line.title })
+          }
           className="cat-play"
         >
-          <PlayIcon />
+          {playing ? <PauseIcon className="!ml-0" /> : <PlayIcon />}
         </button>
       </td>
 

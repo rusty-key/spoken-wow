@@ -168,3 +168,30 @@ test("a voice actor team's explorer shows recordings, with no take or voice colu
   expect(screen.queryByRole("button", { name: /^Choose which of/ })).toBeNull();
   expect(document.querySelectorAll("tbody tr:not(.cat-group) > td")).toHaveLength(document.querySelectorAll("thead th").length);
 });
+
+test("a second click on the row's button pauses the line, and a third resumes it", async () => {
+  vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(async function (this: HTMLMediaElement) {
+    this.dispatchEvent(new Event("play"));
+  });
+  const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (this: HTMLMediaElement) {
+    this.dispatchEvent(new Event("pause"));
+  });
+  explorer(null);
+  const user = userEvent.setup();
+
+  await playGoldshire();
+  const plays = vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length;
+  await user.click(await screen.findByRole("button", { name: "Pause Goldshire" }));
+  expect(pause).toHaveBeenCalledTimes(1);
+  expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(plays);
+
+  await user.click(await screen.findByRole("button", { name: "Play Goldshire" }));
+  await screen.findByRole("button", { name: "Pause Goldshire" });
+
+  // j on the last line replays it; it must not act as the button and pause.
+  await user.keyboard("j");
+  expect(pause).toHaveBeenCalledTimes(1);
+
+  document.querySelector("audio")!.dispatchEvent(new Event("error"));
+  await screen.findByRole("button", { name: "Play Goldshire" });
+});

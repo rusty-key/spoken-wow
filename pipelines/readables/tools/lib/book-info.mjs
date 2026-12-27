@@ -1,4 +1,4 @@
-// The rules places.mjs applies to what it reads, kept apart from the database so they can be
+// The rules book-info.mjs applies to what it reads, kept apart from the database so they can be
 // tested.
 
 import { namesOneBook } from "./owners.mjs";
@@ -17,7 +17,7 @@ export const NEVER_HAD = new Set([691, 692, 693, 694, 695]);
 
 // A readable nobody can have, which would keep every "found X of Y" out of reach: one of
 // NEVER_HAD (by book id), a test item, one the game retired, or one whose every page is the
-// server's "Missing Text", left where a beta item's words were never written. Books.lua, Places.lua
+// server's "Missing Text", left where a beta item's words were never written. Books.lua, BookInfo.lua
 // and the sound pack all leave these out.
 export function cannotBeHad(title, texts = [], bookId = null) {
   if (NEVER_HAD.has(bookId)) return true;
@@ -117,7 +117,7 @@ export function bookOwners(rows) {
   return owners;
 }
 
-// A readable's place, in Places.lua's shape, from where it stands or is had: `spots` are uiMapIDs,
+// A readable's place, in BookInfo.lua's shape, from where it stands or is had: `spots` are uiMapIDs,
 // and -map for a spawn inside a dungeon, which `entrance` gives the zone of. Had in more than
 // `wide` zones, it is "found across Azeroth" rather than listed under each.
 export function placeBook({ kind, type, event, spots }, entrance, wide) {
@@ -160,7 +160,7 @@ export function keptPlaces(books, known) {
   return { places, added, left };
 }
 
-export function placeLua(place) {
+export function infoLua(place) {
   const parts = [];
   if (place.kind) parts.push(`kind = "${place.kind}"`);
   parts.push(`type = "${place.type}"`);

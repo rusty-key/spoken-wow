@@ -96,9 +96,9 @@ test("English's pack carries no index: the addon's own is English", () => {
 
 const MINTED = "n0b8f4e2a-1c1d-4f7e-9a51-2a0c9d6c7e11";
 
-/** An empty placements file, as places.mjs writes one. */
+/** An empty book info file, as book-info.mjs writes one. */
 function placed() {
-  const path = join(mkdtempSync(join(tmpdir(), "readables-placements-")), "placements.json");
+  const path = join(mkdtempSync(join(tmpdir(), "readables-book-info-")), "book-info.json");
   writeFileSync(path, '{ "books": {} }\n');
   return path;
 }
@@ -194,11 +194,11 @@ test("a release's lookup lists its own team's live take of a page, and a build o
 
     const out = join(mkdtempSync(join(tmpdir(), "readables-lookup-")), "Sounds.lua");
     process.env.SPOKEN_RELEASE_TEAM = b.id;
-    await buildLookup({ lang, out, placements: placed() });
+    await buildLookup({ lang, out, bookInfo: placed() });
     assert.match(readFileSync(out, "utf8"), /Words of B\./);
     assert.doesNotMatch(readFileSync(out, "utf8"), /Words of A\./);
     delete process.env.SPOKEN_RELEASE_TEAM;
-    await buildLookup({ lang, out, placements: placed() });
+    await buildLookup({ lang, out, bookInfo: placed() });
     assert.match(readFileSync(out, "utf8"), /Words of A\./);
     assert.doesNotMatch(readFileSync(out, "utf8"), /Words of B\./);
   } finally {
@@ -231,7 +231,7 @@ test("a Retail team's lookup has Retail's words of a page both games have, a boo
     const out = join(mkdtempSync(join(tmpdir(), "readables-lookup-")), "Sounds.lua");
     const built = async (team) => {
       process.env.SPOKEN_RELEASE_TEAM = team.id;
-      await buildLookup({ lang, out, placements: placed() });
+      await buildLookup({ lang, out, bookInfo: placed() });
       return readFileSync(out, "utf8");
     };
     const retail = await built(teams.retail);
@@ -266,7 +266,7 @@ test("a voice actor team's lookup lists its recording of a page, with the page's
 
     const out = join(mkdtempSync(join(tmpdir(), "readables-lookup-")), "Sounds.lua");
     process.env.SPOKEN_RELEASE_TEAM = actors.id;
-    await buildLookup({ lang, out, placements: placed() });
+    await buildLookup({ lang, out, bookInfo: placed() });
     const lua = readFileSync(out, "utf8");
     assert.match(lua, new RegExp(`\\[${page}\\] = \\{ file = "${page}", len = 2\\.5, text = "Words today\\." \\}`));
   } finally {
@@ -296,14 +296,14 @@ test("a language's pack carries, as content, a book contributed in that language
 
     const out = join(mkdtempSync(join(tmpdir(), "readables-lookup-")), "Sounds.lua");
     process.env.SPOKEN_RELEASE_TEAM = team.id;
-    await buildLookup({ lang, out, placements: placed() });
+    await buildLookup({ lang, out, bookInfo: placed() });
     const lua = readFileSync(out, "utf8");
     const content = lua.slice(lua.indexOf("SpokenPackContent ="));
     assert.ok(content.includes(`addon = ADDON_NAME, language = "${lang}", section = "readables",`));
     assert.ok(content.includes(`["${book}"] = { title = "Informe Xq", pages = { "${pages[0]}", "${pages[1]}" } },`));
     assert.ok(content.includes(`["${pages[1]}"] = { book = "${book}", number = 2, text = "Página 2." },`));
-    await assert.rejects(buildLookup({ lang, out, placements: join(tmpdir(), "no-such-placements.json") }),
-      /make readables-places/);
+    await assert.rejects(buildLookup({ lang, out, bookInfo: join(tmpdir(), "no-such-book-info.json") }),
+      /make readables-book-info/);
   } finally {
     delete process.env.SPOKEN_RELEASE_TEAM;
     seed?.cleanup();

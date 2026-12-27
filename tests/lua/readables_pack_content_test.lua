@@ -28,7 +28,7 @@ _G.SpokenReadablesData = { version = 1, index = {}, loose = {},
     pages = { [CRATES] = { book = CRATES, number = 1, text = "Three crates." } },
     books = { [CRATES] = { title = "Crate List", pages = { CRATES } } },
     owners = { item = {}, object = {} } }
-_G.SpokenReadablesPlaces = { version = 1, books = { [CRATES] = { kind = "carried", type = "note", zones = { 1429 } } } }
+_G.SpokenReadablesBookInfo = { version = 1, books = { [CRATES] = { kind = "carried", type = "note", zones = { 1429 } } } }
 
 -- Mountaineer Gretchen's Report, contributed in Spanish alone, and a German letter: each pack's
 -- content as lookup.mjs writes it.
@@ -145,7 +145,7 @@ H.ReadText(nil)
 env = stub.LoadSpoken(SPOKEN)
 env.Addon:Enable()
 _G.SpokenReadablesData = { version = 1, index = {}, loose = {}, pages = {}, books = {} }
-_G.SpokenReadablesPlaces = nil
+_G.SpokenReadablesBookInfo = nil
 _G.SpokenPackContent = { { addon = "SpokenReadablesAudio_esMX", language = "esMX", section = "readables", data = {
     books = { [REPORT] = { title = "Informe del montaraz Gretchen", pages = { REPORT_1 } } },
     owners = { item = { [REPORT_ITEM] = REPORT } },
@@ -156,8 +156,8 @@ for _, file in ipairs({ "Locale/enUS", "Checksum", "Core", "Language", "Reader",
     assert(loadfile(READABLES .. file .. ".lua"))("Spoken_Readables", bare)
 end
 stub.FireEvent("ADDON_LOADED", "Spoken_Readables")
-Expect("a pack's places reach an addon that had none", SpokenReadablesPlaces and SpokenReadablesPlaces.books[REPORT]
-    and SpokenReadablesPlaces.books[REPORT].type, "scroll")
+Expect("a pack's places reach an addon that had none", SpokenReadablesBookInfo and SpokenReadablesBookInfo.books[REPORT]
+    and SpokenReadablesBookInfo.books[REPORT].type, "scroll")
 Expect("...and its owners", SpokenReadablesData.owners and SpokenReadablesData.owners.item[REPORT_ITEM], REPORT)
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end

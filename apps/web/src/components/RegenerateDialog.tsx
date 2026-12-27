@@ -19,10 +19,11 @@ function n(value: number): string {
   return value.toLocaleString();
 }
 
-const SKIP_REASONS: BatchSkip[] = ["no-voice", "untranslated", "invalid-chars", "shared-file"];
+const SKIP_REASONS: BatchSkip[] = ["no-voice", "voice-missing", "untranslated", "invalid-chars", "shared-file"];
 
 const SKIP_WORDS = {
   "no-voice": "noVoice",
+  "voice-missing": "voiceMissing",
   untranslated: "untranslated",
   "invalid-chars": "invalidChars",
   "shared-file": "sharedFile",
@@ -39,7 +40,7 @@ export type PendingBatch = {
   pinnedEstimate?: Estimate | null;
   /** The fetch failed, which the dialog says rather than waiting forever. */
   failed?: boolean;
-  /** Lines matched, and why some of them are not in `estimate`. Quests only. */
+  /** Lines matched, and why some of them are not in `estimate`. Quests, and barks without `matched`. */
   matched?: number;
   skipped?: Partial<Record<BatchSkip, number>>;
 };

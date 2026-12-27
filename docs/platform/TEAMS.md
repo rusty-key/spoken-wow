@@ -225,7 +225,7 @@ Per team (gains `team_id`, unique keys re-keyed to include it):
 
 - `take` and its live pointer `take_current_idx`, unique on `(team, source, lang, file)` where
   current; `recording`; `take_ack`.
-- `voice`, `voice_assignment`, `voice_clone`, `voice_sample`, `fish_reference`.
+- `voice`, `voice_assignment`, `voice_clone`, `voice_sample`, `fish_reference`, `voice_pin`.
 - `generation_setting_locale`, `pronunciation_lexicon_locale`, `lexicon_change`.
 - The text layer, `line_ignore`, `line_flag`, `line_issue` and `line_issue_line`, audio reports.
 - `regeneration_batch`, `regeneration_job`, `regeneration_pause`, `queue_dismissal`, `activity`.

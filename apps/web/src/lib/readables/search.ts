@@ -16,7 +16,7 @@ import { recordedMatches, type LiveRecording } from "@/lib/recordings/live";
 import { madeByFacets, madeByMatches, type MadeBy, type MadeByFacets } from "@/lib/takes/made-by";
 import type { OverrideView } from "@/lib/text-overrides/types";
 
-import { pageHashFor, type BookPage, type SearchContext, type Take } from "./catalogue";
+import { isAbsentLetter, pageHashFor, type BookPage, type SearchContext, type Take } from "./catalogue";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { type Field, type PageFilters, type OwnerKind, type State } from "./filters";
 
@@ -143,6 +143,11 @@ function matchesQuery(line: ResultLine, needle: string, field: Field): boolean {
 export function matching(lines: ResultLine[], filters: PageFilters = {}): ResultLine[] {
   let out = lines;
 
+  // A link to one page or book still opens a hidden letter, and one with audio or an open report
+  // stays listed so somebody can deal with it.
+  if (!filters.line && filters.bookId === undefined) {
+    out = out.filter((l) => l.take || l.reportsOpen > 0 || !isAbsentLetter(l));
+  }
   if (filters.q) {
     const needle = filters.q.trim();
     if (needle) out = out.filter((l) => matchesQuery(l, needle, filters.field ?? "any"));

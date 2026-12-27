@@ -643,6 +643,13 @@ includes an NPC's line that is nothing but a stage direction. A narrator line th
 partly to an NPC's voice (`_goblin-male-zany_`) stays, and so does an NPC's line with words beside
 its stage direction.
 
+**The voice-ready filter is for voicing everything that can be voiced now.** `?ready=1` (Only
+voice-ready lines) keeps the lines with speakable text whose every voice, the narrator's included,
+exists in the viewer's own generator, or in fish.audio for a voice they pinned there. No audio
+(`?state=missing`) alone also lists lines still waiting for a voice or a text fix. The two together,
+`?state=missing&ready=1`, are what a batch can voice today. Only somebody who may regenerate has the
+filter, and it reports an error when their voices cannot be read.
+
 **Only Era and Forever lines are shown by default.** Other clients send lines too: TBC
 Anniversary, the 1.12, 2.4.3 and 3.3.5a legacy clients, retail, and Wowhead's TBC pages. Those
 lines are accepted and kept, but the explorer, a queued batch and the Missing audio ranking
@@ -767,7 +774,8 @@ regenerated directly — one click, one answer. Anything larger goes through a q
 
 **A batch is rows in Postgres, not a loop in a tab.** Starting one posts the *filters* rather
 than a job list, and the server re-derives the same line set the search ran, so a
-forty-thousand-line batch is a small request. Closing the tab, reloading, losing the network
+forty-thousand-line batch is a small request. A line in a voice the collaborator's generator does
+not have in that language is left out, and the confirm dialog counts it as skipped. Closing the tab, reloading, losing the network
 or deploying mid-batch changes nothing: the jobs are still there, and whichever process holds
 the queue's Postgres advisory lock keeps draining them. That leader is one of the pm2 workers,
 elected rather than configured, and a `pm2 reload` is a handover — the outgoing leader
@@ -1592,6 +1600,10 @@ itself still writes only the words and the name. The model's file id becomes a r
 `apps/web/src/lib/npc/character-models.json`, and where the model is unknown the body is the
 sex alone, with the NPC's own race. Once suggested, the row reads as known and leaves the queue,
 whatever is decided.
+
+An NPC with no type gets its body suggested from a sighting alone (`quests/sightings.ts`). If it has
+no name either, the name the client showed waits on the suggestion (migration 0184), and the admin
+can correct or clear it. *Replace* or *Add as a body* saves it as the NPC's name in that language.
 
 The site admin decides on `/npcs` → Needs review, beside what the clients reported: model, sex,
 appearances, languages, builds and how often it was seen. The row warns where the model and the

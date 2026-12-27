@@ -13,7 +13,7 @@
  */
 import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
-import { Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { useState } from "react";
 
 import OverrideDialog from "@/components/OverrideDialog";
@@ -38,7 +38,9 @@ type Props = {
   onRegenerated: (version: number) => void;
   /** A rewrite was saved, so the panel and the row read the text that will be spoken next. */
   onRewritten: () => void;
-  /** Points the page's transport bar at this line and starts it. */
+  /** This line is sounding now, so its button pauses it. */
+  playing: boolean;
+  /** Points the page's transport bar at this line and starts it, or pauses it while it sounds. */
   onPlay: () => void;
 };
 
@@ -50,6 +52,7 @@ export default function ReportDetail({
   showNpcPage,
   onRegenerated,
   onRewritten,
+  playing,
   onPlay,
 }: Props) {
   const t = useUiText();
@@ -96,11 +99,11 @@ export default function ReportDetail({
           <Button
           size="icon-xs"
           variant="ghost"
-          title={t.reports.playThisLine}
-          aria-label={t.reports.playThisLine}
+          title={playing ? t.common.pause : t.reports.playThisLine}
+          aria-label={playing ? t.common.pause : t.reports.playThisLine}
           onClick={onPlay}
         >
-            <Play />
+            {playing ? <Pause /> : <Play />}
           </Button>
         )}
         <div>

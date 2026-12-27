@@ -10,7 +10,9 @@ import { lineStates } from "@/lib/contributions/known";
 import { closeDb } from "@/lib/db";
 import { asSystem } from "@/lib/teams/testing";
 
-import { getBodies, getResolution, upsertBody, upsertResolution } from "./store";
+import { recordSightings } from "@/lib/quests/sightings";
+
+import { getBodies, getResolution, nameIfUnnamed, upsertBody, upsertResolution } from "./store";
 import { listBodySuggestions } from "./suggestions";
 
 const ADMIN = "test-npc-suggestions";
@@ -18,6 +20,11 @@ const ADMIN = "test-npc-suggestions";
 vi.mock("@/lib/generation/authz", () => ({
   requireAdmin: async () => ({ lang: "enUS", session: { user: { id: ADMIN } }, denied: null }),
 }));
+
+vi.mock("./store", async (original) => {
+  const store = await original<typeof import("./store")>();
+  return { ...store, nameIfUnnamed: vi.fn(store.nameIfUnnamed) };
+});
 
 import { POST } from "@/app/api/npcs/suggestions/route";
 
@@ -192,6 +199,50 @@ describe("POST /api/npcs/suggestions", () => {
       race: "human", gender: "female", flavor: "warrior", provenance: "moderator", confirmed: true,
     });
     expect(await getBodies("classic", "creature", npcId)).toEqual([]);
+  });
+
+  describe("for an NPC with no name", () => {
+    const current = { race: null, gender: null };
+    const name = { name: "Thunderfist", lang: "enUS" };
+    const nameNow = async () => (await getResolution("classic", "creature", npcId))?.npcName;
+
+    beforeEach(async () => {
+      await asSystem.query(`delete from "entity_name" where "entityId" = $1`, [String(npcId)]);
+      await asSystem.query(`delete from "npc" where "npcId" = $1`, [npcId]);
+      await recordSightings("classic", [{
+        npcType: "creature", npcId, zones: [], locale: "enUS", name: "Thunderfsit", body: { race: "orc", gender: "male" },
+      }], "a");
+    });
+
+    it("keeps the name as the admin corrected it", async () => {
+      const [{ id }] = await mine();
+      expect(await decide({ id, action: "replace", flavor: "standard", current, name })).toBe(200);
+      expect(await nameNow()).toBe("Thunderfist");
+    });
+
+    it("still waits when the name fails to save, and approving again completes it", async () => {
+      const [{ id }] = await mine();
+      vi.mocked(nameIfUnnamed).mockRejectedValueOnce(new Error("connection lost"));
+      await expect(decide({ id, action: "replace", flavor: "standard", current, name })).rejects.toThrow("connection lost");
+      expect(await decide({ id, action: "replace", flavor: "standard", current, name })).toBe(200);
+      expect(await nameNow()).toBe("Thunderfist");
+    });
+
+    it("writes no name when it is cleared or the body rejected", async () => {
+      const [{ id }] = await mine();
+      expect(await decide({ id, action: "reject", name })).toBe(200);
+      expect(await nameNow()).toBeNull();
+      await asSystem.query(`update "npc_body_suggestion" set "status" = 'new' where "id" = $1`, [id]);
+      expect(await decide({ id, action: "replace", flavor: "standard", current, name: null })).toBe(200);
+      expect(await nameNow()).toBeNull();
+    });
+  });
+
+  it("leaves the name of an NPC that has one", async () => {
+    await accept(await upload());
+    const [{ id }] = await mine();
+    expect(await decide({ id, action: "replace", flavor: "warrior", name: { name: "Vandal", lang: "deDE" } })).toBe(200);
+    expect(await getResolution("classic", "creature", npcId, "deDE")).toMatchObject({ npcName: "Test Guard" });
   });
 
   it("keeps a rejected body rejected when it is seen again", async () => {

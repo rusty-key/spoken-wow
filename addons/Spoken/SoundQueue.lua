@@ -1048,8 +1048,9 @@ function SoundQueue:Add(clip, source, front)
     end
 
     -- A line kept as pieces has no file of its own: its first piece stands for it.
-    local pieces = not (clip.textOnly or source.textOnly) and PieceLengths(clip)
-    if source.testBeforeQueue and not self:IsMuted() then
+    local textOnly = clip.textOnly or source.textOnly
+    local pieces = not textOnly and PieceLengths(clip)
+    if source.testBeforeQueue and not textOnly and not self:IsMuted() then
         local first = pieces and 1 or nil
         local function Exists()
             return SoundUtils:TestSound(pieces and { path = PiecePath(clip, 1) } or clip, source:GetChannel())
@@ -1084,7 +1085,7 @@ function SoundQueue:Add(clip, source, front)
     clip.id = self.soundIdCounter
     clip.source = source
     -- A source of words alone makes every line of it one.
-    clip.textOnly = clip.textOnly or source.textOnly
+    clip.textOnly = textOnly
     if front then
         table.insert(self.sounds, front == true and 1 or math.min(front, #self.sounds + 1), clip)
     else

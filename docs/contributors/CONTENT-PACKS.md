@@ -51,7 +51,7 @@ keyed by the same ids Spoken's own data uses:
 | --- | --- | --- |
 | `dungeons` | `dungeons`, `worldBosses` | `SpokenDungeons` (`Spoken/Data/Dungeons.lua`) |
 | `bosses` | `maps`, `creatures`, `stories`, `cameraGroups`, `cameraNudges` | `SpokenBosses.maps`, `SpokenBossCreatures`, `SpokenBossStories`, `SpokenBossCameraGroups`, `SpokenBossCameraNudges` (`Spoken_Bosses/Data/`) |
-| `readables` | `index`, `loose`, `pages`, `books`, `owners`, `places` | `SpokenReadablesData.<kind>`, and `SpokenReadablesPlaces.books` for `places` (`Spoken_Readables/Data/`) |
+| `readables` | `index`, `loose`, `pages`, `books`, `owners`, `places` | `SpokenReadablesData.<kind>`, and `SpokenReadablesBookInfo.books` for `places` (`Spoken_Readables/Data/`) |
 | `places` | `zones`, `subzones` | Places' lore, keyed by language first: `zones = { enUS = { [uiMapID] = entry } }` |
 | `places` | `pictures` | Places' pictures, as `Spoken_Places/Data/Pictures.lua`, each with `folder`: the path of the pack's own picture folder |
 | `quests` | `quests` | The Quests tab: `SpokenQuestsCompendium.quests` (`Spoken_Quests/Data/Compendium.lua`), by quest id: its title, its `zones` or `sort`, `prev`, `dungeon` and the rest that file's header lists |

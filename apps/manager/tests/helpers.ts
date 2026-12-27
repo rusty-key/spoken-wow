@@ -6,13 +6,14 @@ import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import yazl from 'yazl'
 import { CHANNELS } from '../src/shared/api'
 import type { GameInstall, JobProgress, ReleaseInfo } from '../src/shared/types'
 import { describeFlavorFolder } from '../src/main/games'
 
 const made: string[] = []
+const restore: (() => void)[] = []
 
 export function tmpDir(prefix = 'spl-'): string {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)))
@@ -20,7 +21,18 @@ export function tmpDir(prefix = 'spl-'): string {
   return dir
 }
 
+/** Makes Linux's mount table hold these rows for one test: device, folder on that device, mount point. */
+export function mountTable(rows: [device: string, root: string, mountPoint: string][]): void {
+  const escape = (p: string): string => p.replace(/[\s\\]/g, (c) => `\\${c.charCodeAt(0).toString(8).padStart(3, '0')}`)
+  const text = rows.map(([device, root, at], i) => `${30 + i} 1 ${device} ${escape(root)} ${escape(at)} rw,relatime shared:1 - ext4 /dev/sda1 rw\n`).join('')
+  const read = fs.readFileSync
+  const spy = vi.spyOn(fs, 'readFileSync').mockImplementation(((file: fs.PathOrFileDescriptor, ...rest: []) =>
+    file === '/proc/self/mountinfo' ? text : read(file, ...rest)) as typeof fs.readFileSync)
+  restore.push(() => spy.mockRestore())
+}
+
 afterEach(() => {
+  while (restore.length > 0) restore.pop()!()
   while (made.length > 0) {
     const dir = made.pop()!
     try {

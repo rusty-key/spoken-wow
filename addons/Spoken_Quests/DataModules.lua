@@ -528,7 +528,7 @@ function DataModules:HasGossipFor(soundData)
     local function Voiced(lines)
         for text in pairs(lines or {}) do
             probe.text = text
-            if self:PrepareSound(probe) then
+            if self:FindSound(probe) then
                 return true
             end
         end
@@ -1175,6 +1175,19 @@ local function GreetingOfVoice(fileName)
     return hash
 end
 
+local function UseUnreadableNotice(soundData)
+    local notice = Spoken:UnreadableNotice(soundData.unitIsObjectOrItem and "written" or "spoken", "gossip",
+        soundData.name)
+    if not notice then
+        return false, "in a language this character does not know, and no pack has the notice"
+    end
+    soundData.fileName, soundData.filePath = notice.key, notice.path
+    soundData.length, soundData.pieces, soundData.textOnly = notice.length, notice.pieces, notice.textOnly
+    soundData.language, soundData.packText = notice.language, notice.text
+    soundData.module = notice.packFolder and { METADATA = { AddonName = notice.packFolder } } or nil
+    return true
+end
+
 ---@param soundData SoundData
 ---@return boolean found Whether the sound is found and can be played
 --- Whether a pack has the line, filling in its file, length and pack if so. When not, the second
@@ -1188,6 +1201,19 @@ function DataModules:PrepareSound(soundData)
         return false, "Mock Missing Voice Over is on (Spoken > Developer)"
     end
 
+    -- Before any lookup: an NPC with one line plays it whatever is on screen, and this character is
+    -- not to hear what it cannot read.
+    if Enums.SoundEvent:IsGossipEvent(soundData.event) and Spoken:IsUnreadable(soundData.text) then
+        return UseUnreadableNotice(soundData)
+    end
+    return self:FindSound(soundData)
+end
+
+--- PrepareSound for a line's own words, not read off the screen. HasGossipFor asks for every line of
+--- an NPC, and checking each for scrambling doubles its time.
+---@param soundData SoundData
+---@return boolean found
+function DataModules:FindSound(soundData)
     soundData.fileName = getFileNameForEvent[soundData.event](soundData)
 
     if soundData.fileName == nil then

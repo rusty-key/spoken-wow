@@ -242,6 +242,7 @@ export const S_EN = {
     foldersText: 'The manager installs into the AddOns folder of each game listed here.',
     audioOutside: 'Keep Voice Files Outside AddOns',
     audioOutsideText: 'Moves the sound files of voice packs to the game\'s Sound folder, so /reload stops freezing with many packs. After changing this or updating a pack, restart the game: /reload is not enough.',
+    audioOutsideLinked: (folder: string) => `${folder} is a link to another folder. Any other game that uses that folder will play no voices.`,
     audioOutsideRunning: 'World of Warcraft is running. Voices may stop playing until you restart it.',
     moveAnyway: 'Move Anyway',
     audioOutsideLeft: (folders: string) => `Still in AddOns, because the Manager did not install them: ${folders}. Install or repair them under Voice Packs to move them.`,
