@@ -187,17 +187,33 @@ describe("an English line of a type only Retail's team has a voice for", () => {
   const questId = 1_998_000_000 + Math.floor(Math.random() * 900_000);
   const moment = `q:${questId}:accept`;
   let team: string;
-  const asRetail = <T>(work: () => Promise<T>) => asTeam(BASE_LANG, team, work);
+
+  /** Has `reader` read the type in `name`, whose files are named by `family`. */
+  async function readIn(reader: string, name: string, family: string): Promise<void> {
+    await asSystem.query(`insert into "voice" ("teamId", "name", "race", "gender") values ($1, $2, $3, 'male')`, [reader, name, family]);
+    await asSystem.query(
+      `insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice") values ($1, $2, 'male', null, $3)`,
+      [reader, race, name],
+    );
+  }
+
+  async function accept(id: number, by: string, as = team): Promise<void> {
+    const outcome = await asTeam(BASE_LANG, as, () => resolveContribution("retail", id, "accepted", by));
+    expect(outcome).toMatchObject({ ok: true });
+  }
+
+  const greetings = () =>
+    systemRows(
+      `select distinct "lineId" from ${tableOf("retail", "quest_line_speaker")}
+        where "npcId" = any($1::int[]) and "lineId" like 'g:%'`,
+      [npcIds],
+    );
 
   beforeEach(async () => {
     team = (await newTeam("retail", "ai", BASE_LANG)).id;
     await asSystem.query(`insert into "race" ("key") values ($1)`, [race]);
     await asSystem.query(`insert into "gender" ("race", "gender") values ($1, 'male')`, [race]);
-    await asSystem.query(`insert into "voice" ("teamId", "name", "race", "gender") values ($1, $2, $3, 'male')`, [team, voice, race]);
-    await asSystem.query(
-      `insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice") values ($1, $2, 'male', null, $3)`,
-      [team, race, voice],
-    );
+    await readIn(team, voice, race);
     for (const npcId of npcIds) {
       await upsertResolution("retail", {
         npcKind: "creature", npcId, npcName: "Tester", race, gender: "male", flavor: null,
@@ -242,16 +258,15 @@ describe("an English line of a type only Retail's team has a voice for", () => {
     const user = await testUser("test-games");
     try {
       const id = await sent(npcIds[0], { quest: String(questId), event: "accept", title: "T" });
-      expect(await asRetail(() => resolveContribution("retail", id, "accepted", user.id))).toMatchObject({ ok: true });
+      await accept(id, user.id);
       expect(await speakers()).toEqual([{ npcId: npcIds[0], race, voice }]);
 
-      const added = await asRetail(() =>
+      const added = await asTeam(BASE_LANG, team, () =>
         addSpeaker("retail", BASE_LANG, { moment, npcType: "creature", npcId: npcIds[1], addedBy: user.id }),
       );
       expect(added).toMatchObject({ ok: true });
       expect(await speakers()).toEqual(npcIds.map((npcId) => ({ npcId, race, voice })));
     } finally {
-      await asSystem.query(`delete from ${tableOf("retail", "quest_line_speaker")} where "npcId" = $1`, [npcIds[1]]);
       await user.cleanup();
     }
   });
@@ -264,15 +279,9 @@ describe("an English line of a type only Retail's team has a voice for", () => {
     try {
       await asSystem.query(`update "team" set "createdAt" = '2000-01-01' where "id" = $1`, [older]);
       forgetTeams();
-      await asSystem.query(`insert into "voice" ("teamId", "name", "race", "gender") values ($1, $2, $3, 'male')`, [older, shared.voice, family]);
-      await asSystem.query(
-        `insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice") values ($1, $2, 'male', null, $3)`,
-        [older, race, shared.voice],
-      );
-      const greeting = await sent(npcIds[0], {});
-      expect(await asRetail(() => resolveContribution("retail", greeting, "accepted", user.id))).toMatchObject({ ok: true });
-      const quest = await sent(npcIds[0], { quest: String(questId), event: "accept", title: "T" });
-      expect(await asRetail(() => resolveContribution("retail", quest, "accepted", user.id))).toMatchObject({ ok: true });
+      await readIn(older, shared.voice, family);
+      await accept(await sent(npcIds[0], {}), user.id);
+      await accept(await sent(npcIds[0], { quest: String(questId), event: "accept", title: "T" }), user.id);
       const added = await inGame("retail", () =>
         addSpeaker("retail", lang, { moment, npcType: "creature", npcId: npcIds[1], addedBy: user.id }),
       );
@@ -280,16 +289,8 @@ describe("an English line of a type only Retail's team has a voice for", () => {
       expect(await speakers()).toEqual([npcIds[0], npcIds[0], npcIds[1]].map((npcId) => ({ npcId, ...shared })));
 
       // The other team's moderator lands on the same greeting.
-      const again = await sent(npcIds[1], {});
-      expect(
-        await asTeam(BASE_LANG, older, () => resolveContribution("retail", again, "accepted", user.id)),
-      ).toMatchObject({ ok: true });
-      const lines = await systemRows(
-        `select distinct "lineId" from ${tableOf("retail", "quest_line_speaker")}
-          where "npcId" = any($1::int[]) and "lineId" like 'g:%'`,
-        [npcIds],
-      );
-      expect(lines).toHaveLength(1);
+      await accept(await sent(npcIds[1], {}), user.id, older);
+      expect(await greetings()).toHaveLength(1);
     } finally {
       await dropTeam(older);
       await user.cleanup();
@@ -299,16 +300,9 @@ describe("an English line of a type only Retail's team has a voice for", () => {
   it("accepts its greeting, and finds it again for the same words", async () => {
     const user = await testUser("test-games");
     try {
-      const [first, second] = [await sent(npcIds[0], {}), await sent(npcIds[1], {})];
-      for (const id of [first, second]) {
-        expect(await asRetail(() => resolveContribution("retail", id, "accepted", user.id))).toMatchObject({ ok: true });
-      }
+      for (const npcId of npcIds) await accept(await sent(npcId, {}), user.id);
       expect(await speakers()).toEqual(npcIds.map((npcId) => ({ npcId, race, voice })));
-      const lines = await systemRows(
-        `select distinct "lineId" from ${tableOf("retail", "quest_line_speaker")} where "npcId" = any($1::int[])`,
-        [npcIds],
-      );
-      expect(lines).toHaveLength(1);
+      expect(await greetings()).toHaveLength(1);
     } finally {
       await user.cleanup();
     }

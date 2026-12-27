@@ -66,8 +66,8 @@ export async function loadRoster(lang: Lang): Promise<Roster> {
 
 /**
  * English's first team's roster, for answers every language shares (the npc table): whichever
- * English team the caller acts in, they get the same one. That team is Classic's, so it has no
- * voice for Retail's own races: a speaker's voice comes from loadSpeakerRosters.
+ * English team the caller acts in, they get the same one. It is Classic's, with no voice for
+ * Retail's own races.
  */
 export async function loadBaseRoster(): Promise<Roster> {
   return rosterOf(await baseTeam());
@@ -81,7 +81,9 @@ export async function loadBaseRoster(): Promise<Roster> {
 export async function loadSpeakerRosters(game: Game, lang: Lang): Promise<Roster[]> {
   if (game === DEFAULT_GAME) return [await loadBaseRoster()];
   const [oldest, acting] = await Promise.all([oldestEnglishTeam(game), teamOrEnglish(lang)]);
-  return Promise.all([...new Set([oldest ?? acting, acting])].map(rosterOf));
+  const first = await rosterOf(oldest ?? acting);
+  // In turn, since each read takes a connection and an accept already holds one.
+  return oldest && oldest !== acting ? [first, await rosterOf(acting)] : [first];
 }
 
 /**

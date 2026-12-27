@@ -49,8 +49,7 @@ type Mapping = {
   shared: Set<Lang>;
   teams: Map<TeamId, TeamRef>;
   kinds: Map<TeamId, TeamKind>;
-  /** When each team was made, in ms. */
-  founded: Map<TeamId, number>;
+  oldestEnglish: Map<Game, TeamId>;
 };
 
 let cached: { at: number; mapping: Promise<Mapping> } | null = null;
@@ -72,21 +71,22 @@ function mapping(): Promise<Mapping> {
     const plain = new Map<Lang, TeamId>();
     const teams = new Map<TeamId, TeamRef>();
     const kinds = new Map<TeamId, TeamKind>();
-    const founded = new Map<TeamId, number>();
     for (const row of rows) {
       teams.set(row.teamId, { id: row.teamId, slug: row.slug, name: row.name, game: row.game });
       kinds.set(row.teamId, row.kind);
-      founded.set(row.teamId, row.createdAt.getTime());
       langs.set(row.lang, [...(langs.get(row.lang) ?? []), row.teamId]);
       if (row.plain) plain.set(row.lang, row.teamId);
     }
+    const oldestEnglish = new Map<Game, TeamId>();
+    const byAge = rows.filter((row) => row.lang === BASE_LANG).sort((a, b) => +a.createdAt - +b.createdAt);
+    for (const row of byAge) if (!oldestEnglish.has(row.game)) oldestEnglish.set(row.game, row.teamId);
     // One with a single team of another game counts: an address naming no team is not that team's.
     const shared = new Set(
       [...langs]
         .filter(([, ids]) => ids.length > 1 || ids.some((id) => teams.get(id)?.game !== DEFAULT_GAME))
         .map(([lang]) => lang),
     );
-    return { langs, plain, shared, teams, kinds, founded };
+    return { langs, plain, shared, teams, kinds, oldestEnglish };
   });
   cached = { at: Date.now(), mapping: read };
   // A failed read must not be served for the next minute.
@@ -339,15 +339,9 @@ export async function baseTeam(): Promise<TeamId> {
   return team;
 }
 
-/**
- * The oldest English team of `game`, whoever is asking. By age, since a name can change and a new
- * team's can sort first.
- */
+/** Whoever is asking. By age, since a team can be renamed and a new one can sort first by name. */
 export async function oldestEnglishTeam(game: Game): Promise<TeamId | undefined> {
-  const { langs, teams, founded } = await mappingFor([BASE_LANG]);
-  return (langs.get(BASE_LANG) ?? [])
-    .filter((id) => teams.get(id)?.game === game)
-    .sort((a, b) => founded.get(a)! - founded.get(b)! || a.localeCompare(b))[0];
+  return (await mappingFor([BASE_LANG])).oldestEnglish.get(game);
 }
 
 /** How a per-team write is made, so the row takes its "teamId" from the column default. */

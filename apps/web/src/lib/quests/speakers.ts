@@ -49,7 +49,7 @@ export type Speaker = {
   voice: string;
 };
 
-/** The voice the first roster to read the type gives it, and the race and gender its files are named by. */
+/** From the first roster that reads the type. `family` is what the voice's files are named by. */
 export function namedVoice(
   rosters: readonly Roster[],
   type: { race: string | null; gender: string | null; flavor: string | null },
