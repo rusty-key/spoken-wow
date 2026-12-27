@@ -12,15 +12,16 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: async () => (session.user ? session : null) } } }));
 
 import { actingContribution } from "@/lib/contributions/acting";
-import { resolveContributions } from "@/lib/contributions/accept";
+import { resolveContribution, resolveContributions } from "@/lib/contributions/accept";
 import { checksum } from "@/lib/contributions/envelope";
 import { contributionPlace } from "@/lib/contributions/store";
 import { closeDb } from "@/lib/db";
 import type { Game } from "@/lib/game";
-import type { Lang } from "@/lib/lang";
+import { BASE_LANG, type Lang } from "@/lib/lang";
 import { upsertResolution } from "@/lib/npc/store";
 import { deleteLine } from "@/lib/lines/delete";
 import { clearIgnore, forgetIgnores, readIgnores, writeIgnore } from "@/lib/quests/ignores";
+import { addSpeaker } from "@/lib/quests/speakers";
 import { createReport, listReports, reportGame } from "@/lib/reports/store";
 import { readingGame } from "@/lib/reports/reading";
 import { tableOf } from "@/lib/tables";
@@ -40,13 +41,13 @@ let lang: Lang;
 let teams: Record<Game, string>;
 let slugs: Record<Game, string>;
 
-async function newTeam(game: Game, kind = "ai"): Promise<{ id: string; slug: string }> {
+async function newTeam(game: Game, kind = "ai", voices: Lang = lang): Promise<{ id: string; slug: string }> {
   const slug = `games-${game}-${randomUUID().slice(0, 8)}`;
   const [{ id }] = await systemRows<{ id: string }>(
     `insert into "team" ("slug", "name", "game", "kind") values ($1, $1, $2, $3) returning "id"`,
     [slug, game, kind],
   );
-  await asSystem.query(`insert into "team_language" ("teamId", "lang", "packName") values ($1, $2, 'slug')`, [id, lang]);
+  await asSystem.query(`insert into "team_language" ("teamId", "lang", "packName") values ($1, $2, 'slug')`, [id, voices]);
   forgetTeams();
   return { id, slug };
 }
@@ -174,6 +175,101 @@ describe("accepting", () => {
         await asSystem.query(`delete from ${tableOf(game, "entity_name")} where "entityId" in ($1, '1999991234')`, [String(questId)]);
         await asSystem.query(`delete from ${tableOf(game, "npc")} where "npcId" = 1999991234`);
       }
+      await user.cleanup();
+    }
+  });
+});
+
+describe("an English line of a type only Retail's team has a voice for", () => {
+  const race = `t${randomUUID().slice(0, 8)}`;
+  const voice = `${race}-male`;
+  const npcIds = [1999991235, 1999991236];
+  const questId = 1_998_000_000 + Math.floor(Math.random() * 900_000);
+  const moment = `q:${questId}:accept`;
+  let team: string;
+  const asRetail = <T>(work: () => Promise<T>) => asTeam(BASE_LANG, team, work);
+
+  beforeEach(async () => {
+    team = (await newTeam("retail", "ai", BASE_LANG)).id;
+    await asSystem.query(`insert into "race" ("key") values ($1)`, [race]);
+    await asSystem.query(`insert into "gender" ("race", "gender") values ($1, 'male')`, [race]);
+    await asSystem.query(`insert into "voice" ("teamId", "name", "race", "gender") values ($1, $2, $3, 'male')`, [team, voice, race]);
+    await asSystem.query(
+      `insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice") values ($1, $2, 'male', null, $3)`,
+      [team, race, voice],
+    );
+    for (const npcId of npcIds) {
+      await upsertResolution("retail", {
+        npcKind: "creature", npcId, npcName: "Tester", race, gender: "male", flavor: null,
+        provenance: "moderator", confirmed: true, doubtful: false, modelFileId: null, sex: null, creatureType: null,
+        build: null, note: null, resolvedBy: null,
+      });
+    }
+  });
+
+  afterEach(async () => {
+    const names = [String(questId), ...npcIds.map(String)];
+    await asSystem.query(
+      `with "gone" as (delete from ${tableOf("retail", "quest_line_speaker")} where "npcId" = any($1::int[]) returning "lineId")
+       delete from ${tableOf("retail", "quest_line")} where "lineId" in (select "lineId" from "gone")`,
+      [npcIds],
+    );
+    await asSystem.query(`delete from ${tableOf("retail", "npc")} where "npcId" = any($1::int[])`, [npcIds]);
+    await asSystem.query(`delete from ${tableOf("retail", "entity_name")} where "entityId" = any($1::text[])`, [names]);
+    await dropTeam(team);
+    await asSystem.query(`delete from "gender" where "race" = $1`, [race]);
+    await asSystem.query(`delete from "race" where "key" = $1`, [race]);
+  });
+
+  async function sent(npcId: number, meta: Record<string, string>): Promise<number> {
+    const [{ id }] = await systemRows<{ id: number }>(
+      `insert into ${tableOf("retail", "contribution")} ("source", "key", "locale", "build", "text", "meta", "raw", "dedup", "ip")
+       values ('quests', $1, 'enUS', $2, $3, $4, '', $1, $5) returning "id"`,
+      [`${npcId} ${JSON.stringify(meta)} ${mark}`, BUILDS.retail, `Void words ${mark}.`,
+       { npc: `${npcId} Tester`, kind: "creature", ...meta }, ip],
+    );
+    return id;
+  }
+
+  const speakers = () =>
+    systemRows<{ npcId: number; race: string; voice: string }>(
+      `select "npcId", "race", "voice" from ${tableOf("retail", "quest_line_speaker")}
+        where "npcId" = any($1::int[]) order by "npcId"`,
+      [npcIds],
+    );
+
+  it("accepts its quest, and lets an admin add another such speaker", async () => {
+    const user = await testUser("test-games");
+    try {
+      const id = await sent(npcIds[0], { quest: String(questId), event: "accept", title: "T" });
+      expect(await asRetail(() => resolveContribution("retail", id, "accepted", user.id))).toMatchObject({ ok: true });
+      expect(await speakers()).toEqual([{ npcId: npcIds[0], race, voice }]);
+
+      const added = await asRetail(() =>
+        addSpeaker("retail", BASE_LANG, { moment, npcType: "creature", npcId: npcIds[1], addedBy: user.id }),
+      );
+      expect(added).toMatchObject({ ok: true });
+      expect(await speakers()).toEqual(npcIds.map((npcId) => ({ npcId, race, voice })));
+    } finally {
+      await asSystem.query(`delete from ${tableOf("retail", "quest_line_speaker")} where "npcId" = $1`, [npcIds[1]]);
+      await user.cleanup();
+    }
+  });
+
+  it("accepts its greeting, and finds it again for the same words", async () => {
+    const user = await testUser("test-games");
+    try {
+      const [first, second] = [await sent(npcIds[0], {}), await sent(npcIds[1], {})];
+      for (const id of [first, second]) {
+        expect(await asRetail(() => resolveContribution("retail", id, "accepted", user.id))).toMatchObject({ ok: true });
+      }
+      expect(await speakers()).toEqual(npcIds.map((npcId) => ({ npcId, race, voice })));
+      const lines = await systemRows(
+        `select distinct "lineId" from ${tableOf("retail", "quest_line_speaker")} where "npcId" = any($1::int[])`,
+        [npcIds],
+      );
+      expect(lines).toHaveLength(1);
+    } finally {
       await user.cleanup();
     }
   });

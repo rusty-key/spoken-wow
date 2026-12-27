@@ -11,6 +11,7 @@ import type { PoolClient } from "pg";
 import { cache } from "react";
 
 import { queryIn, TEAM_ROWS, withTeam } from "@/lib/db";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import { baseTeam, teamOrEnglish, type TeamId } from "@/lib/teams/store";
 
@@ -64,11 +65,20 @@ export async function loadRoster(lang: Lang): Promise<Roster> {
 }
 
 /**
- * English's first team's roster, for answers every language shares (the npc table, a speaker's
- * voice): whichever English team the caller acts in, they get the same one.
+ * English's first team's roster, for answers every language shares (the npc table): whichever
+ * English team the caller acts in, they get the same one. That team is Classic's, so it has no
+ * voice for Retail's own races: a speaker's voice comes from loadSpeakerRoster.
  */
 export async function loadBaseRoster(): Promise<Roster> {
   return rosterOf(await baseTeam());
+}
+
+/**
+ * The roster that names the voice of a speaker every team of `game` shares. Retail has no base
+ * team, so there it is the acting team's, the one its pages show voices from.
+ */
+export async function loadSpeakerRoster(game: Game, lang: Lang): Promise<Roster> {
+  return game === DEFAULT_GAME ? loadBaseRoster() : loadRoster(lang);
 }
 
 /**
