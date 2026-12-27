@@ -57,9 +57,10 @@ import { packTimes } from "../../pipelines/lib/word-times.mjs";
 import { archiveOf, encodesOf, sourceOf } from "../lib/archives.mjs";
 import { pointerText } from "../lib/clip-pointer.mjs";
 import { archiveBase, eachParallel, fetchRetrying } from "../lib/download.mjs";
+import { cacheSuffix } from "../lib/encodings.mjs";
 import { cachedOgg, haveEncoders } from "../lib/ogg.mjs";
 import { recordedDir } from "./acted.mjs";
-import { packProfile, releaseClipsSql, releaseGame } from "../../pipelines/lib/release-team.mjs";
+import { clipKeySql, packProfile, releaseClipsSql, releaseGame, releaseTeamSql } from "../../pipelines/lib/release-team.mjs";
 import { PLAYER_WORDS_SQL, registerPlayerWordRows, writtenPlayerTokens } from "../../pipelines/lib/player-words.mjs";
 import { currentLines, currentTextFor, currentTextSql, namedBy, namedQuestsSql } from "./relevant.mjs";
 
@@ -108,7 +109,7 @@ const profile = packProfile(database, lang);
 function psql(sql) {
   return execFileSync(
     "psql",
-    [database, "-tA", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${profile}`, "-f", "-"],
+    [database, "-tA", "-v", "ON_ERROR_STOP=1", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${profile}`, "-f", "-"],
     { input: sql, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   )
     .split("\n")
@@ -140,7 +141,7 @@ const piecesColumns = pieces
   : `'', '', '', 'false'`;
 // Only a take is cut into pieces; a recording sharing its hash would otherwise take them.
 const piecesJoin = pieces
-  ? `left join "take_pieces" p on not t."recorded" and p."source" = :'source' and p."sha256" = t."sha256" and p."profile" = :'profile'`
+  ? `left join "take_pieces" p on not t."recorded" and p."source" = :'source' and p."sha256" = t."sha256" and p."profile" = enc."key"`
   : "";
 
 // A quests file carries its extension and the other two do not; the archive directory is the file
@@ -151,10 +152,11 @@ const listing = psql(`select t."file", coalesce(t."archiveFile", ''),
                              coalesce(t."shownText"::text, ''),
                              case when t."recorded" then ${inTeamBucket("recordings", `t."sha256"`)} else ${inTeamBucket("takes", `t."sha256"`)} end,
                              ${inTeamBucket("encodings", `e."encodedSha256"`)},
-                             t."version", ${piecesColumns}, t."recorded"
+                             t."version", ${piecesColumns}, t."recorded", enc."key"
                         from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
+                        ${clipKeySql({ clip: "t", source: `:'source'`, lang: `:'lang'`, team: releaseTeamSql(`:'lang'`), profile: `:'profile'` })}
                         left join "take_encoding" e
-                          on e."source" = :'source' and e."sha256" = t."sha256" and e."profile" = :'profile'
+                          on e."source" = :'source' and e."sha256" = t."sha256" and e."profile" = enc."key"
                         ${piecesJoin}
                        order by t."file"`);
 
@@ -163,7 +165,7 @@ const listing = psql(`select t."file", coalesce(t."archiveFile", ''),
 // never kept.
 const takes = listing.map((row) => {
   const [file, name, times, sha256, encodedSha256, bytes, durationSec, shownText, teamTake, teamEncoding, version,
-    pieceShas, pieceBytes, pieceLengths, teamPieces, recorded] = row.split("\t");
+    pieceShas, pieceBytes, pieceLengths, teamPieces, recorded, encodedAs] = row.split("\t");
   const stem = file.replace(/\.mp3$/, "");
   // Two or more: a take recorded "whole" has none, and ships as one file. So does a bark: the addon
   // plays it by its one path, and a folder there would be silence.
@@ -173,7 +175,7 @@ const takes = listing.map((row) => {
     ? sourceOf("recordings", sha256, name ? posix.join(recordedDir(section, lang, file), name) : "")
     : sourceOf("takes", sha256, name ? join(prefix, stem, name) : "");
   return {
-    file, stem, sha256, archived, times,
+    file, stem, sha256, archived, times, encodedAs,
     encodedSha256, bytes, durationSec, shownText: shownText ? JSON.parse(shownText) : null,
     teamTake: teamTake === "true", teamEncoding: teamEncoding === "true", version: Number(version),
     // Kept apart from the whole clip's: a team's bucket can hold pieces cut after it was encoded in ours.
@@ -432,7 +434,7 @@ const missing = [];
 const failed = [];
 await makeDirs(kept);
 // oggenc is single-threaded, so one per core.
-await eachParallel(kept, async ({ stem, archived, sha256 }) => {
+await eachParallel(kept, async ({ stem, archived, sha256, encodedAs }) => {
   const source = join(paths.archive, archived);
   if (!existsSync(source)) {
     missing.push(source);
@@ -444,7 +446,7 @@ await eachParallel(kept, async ({ stem, archived, sha256 }) => {
     return;
   }
   try {
-    await copyFile(await cachedOgg(source, encodes, sha256, profile), join(paths.out, `${stem}.ogg`), constants.COPYFILE_FICLONE);
+    await copyFile(await cachedOgg(source, encodes, sha256, encodedAs), join(paths.out, `${stem}.ogg`), constants.COPYFILE_FICLONE);
   } catch (error) {
     // Collected rather than thrown, so the other encoders finish and every bad master is named.
     failed.push(`${stem} (${sha256 || source}): ${error.message}`);
@@ -458,6 +460,9 @@ if (section === "quests") {
   await writeTakeText();
   // package-audio.sh encodes quests' clips, in the profile named here unless told another.
   await writeFile(join(paths.out, "encoding.txt"), `${profile}\n`);
+  // The clips it encodes with their voice's effects instead: file, cache suffix, encoding key.
+  const withEffects = kept.filter((take) => take.encodedAs !== profile);
+  await writeFile(join(paths.out, "voice-effects.tsv"), withEffects.map((take) => `${take.stem}.mp3\t${cacheSuffix(take.encodedAs)}\t${take.encodedAs}\n`).join(""));
 }
 
 console.log(`${section}: ${copied} clips in ${paths.out.slice(ROOT.length + 1)}`);
