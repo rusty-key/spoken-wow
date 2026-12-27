@@ -73,7 +73,7 @@ const casings = (word: string) => {
   return [word, lower, lower.charAt(0).toUpperCase() + lower.slice(1)];
 };
 
-/** A race includes its short word, so the two zhCN branches that both say 天裔 count as one race. */
+/** A race includes its short word, so two branches that both say 天裔 (koKR 스카이본) count as one race. */
 function readerOf(fields: Record<string, string>): Reader {
   const answered = (...keys: string[]) => keys.flatMap((key) => (fields[key] ? [fields[key]] : []));
   const race = answered("readerRace").flatMap(raceWordsOf);

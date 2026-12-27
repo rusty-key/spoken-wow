@@ -1355,9 +1355,11 @@ written. The review page reads such a word against the other rows of the same ke
 whatever their status (`lib/contributions/reader-copies.ts`): where a player of another race or
 class saw the same word in the same place, the word is the line's own, and the row is offered
 with it put back; where copies disagree, the row asks for a look. Gossip keys a whole NPC, so a
-row counts as a copy only where its text matches with the reader words as gaps. A zhCN client answers a race by its full name (`高阶会天裔`, `塑风者天裔`) where the
-game's own lines say the short one (`天裔`), so intake swaps that word too, for the languages
-whose client answer names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A quest whose text
+row counts as a copy only where its text matches with the reader words as gaps. A zhCN
+or koKR client answers the Skyborne by their full name (`高阶会天裔`, `塑风者天裔`;
+`고등 마법원 스카이본`, `바람구체자 스카이본`) where the game's own lines say the short one
+(`天裔`, `스카이본`), so intake swaps that word too, for the languages whose client answer
+names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A quest whose text
 names a class as a word of its own ("There's a priest out in the
 mountains") is marked from its row on the corrections tab, per language (`quest_class_word`,
 migration 0105). From then on that language's intake puts the word back wherever a `$c` (frFR's

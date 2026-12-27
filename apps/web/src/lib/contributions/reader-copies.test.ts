@@ -294,4 +294,24 @@ describe("judgeReaderWords", () => {
 
     expect(judgeReaderWords(warrior, [mage])?.text).toBe("$R，战士的训练场就在城门附近。");
   });
+
+  it("counts the two koKR branches that say 스카이본 as one race", () => {
+    // 전사 is the line's own; 스카이본 is the reader's race, which either branch's client shows.
+    const line = "스카이본이여, 전사의 훈련장은 성문 근처에 있소.";
+    const where = quest(9123, "accept");
+    const warrior = row(line, { race: "고등 마법원 스카이본", class: "전사", classID: "1" }, where);
+    const mage = row(line, { race: "바람구체자 스카이본", class: "마법사", classID: "8" }, where);
+
+    expect(judgeReaderWords(warrior, [mage])?.text).toBe("$R이여, 전사의 훈련장은 성문 근처에 있소.");
+  });
+
+  it("puts 스카이본 back where a reader of another race saw it too", () => {
+    const line = "스카이본의 유적을 조사하시오.";
+    const where = quest(9123, "accept");
+    const skyborne = row(line, { race: "고등 마법원 스카이본", class: "전사", classID: "1" }, where);
+    const orc = row(line, ORC_WARRIOR, where);
+    expect(skyborne.text).toBe("$R의 유적을 조사하시오.");
+
+    expect(judgeReaderWords(skyborne, [orc])?.text).toBe(line);
+  });
 });

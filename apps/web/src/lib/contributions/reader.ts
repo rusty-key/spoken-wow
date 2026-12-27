@@ -178,15 +178,18 @@ function strictClass(envelope: Envelope): boolean {
 }
 
 /**
- * The word Blizzard's own lines use for a race, where `UnitRace` answers the race's full name. A
- * zhCN client answers 高阶会天裔 or 塑风者天裔, the race and the branch of it the character took,
- * and the dialogue says 天裔; without this, that word stayed in the text and every player heard
- * it. Keyed on the client's own answer, so only the client that says the long name takes it. A
- * Map, not an object: `readerRace` is a public paste, and "constructor" would reach the prototype.
+ * The word Blizzard's own lines use for a race, where `UnitRace` answers the race's full name. For
+ * a Skyborne a client answers the race and the branch of it the character took (zhCN 高阶会天裔 or
+ * 塑风者天裔, koKR 고등 마법원 스카이본 or 바람구체자 스카이본), and the dialogue says 天裔 or
+ * 스카이본; without this, that word stays in the text and every player hears it. Keyed on the
+ * client's own answer, so only the client that says the long name takes it. A Map, not an object:
+ * `readerRace` is a public paste, and "constructor" would reach the prototype.
  */
 const RACE_WORDS = new Map<string, readonly string[]>([
   ["高阶会天裔", ["天裔"]],
   ["塑风者天裔", ["天裔"]],
+  ["고등 마법원 스카이본", ["스카이본"]],
+  ["바람구체자 스카이본", ["스카이본"]],
 ]);
 
 /**
