@@ -35,7 +35,10 @@ end
 local function Share(text)
     local words = Known()
     text = string.gsub(text, "\226\128\153", "'")
-    -- Chinese and Korean punctuation, which would join the words either side of it.
+    -- Punctuation past ASCII, which would join the words either side of it: Latin (U+0080-00BF),
+    -- general (U+2000-207F), Chinese (U+3000-303F) and full-width.
+    text = string.gsub(text, "\194[\128-\191]", " ")
+    text = string.gsub(text, "\226[\128\129][\128-\191]", " ")
     text = string.gsub(text, "\227\128[\128-\191]", " ")
     text = string.gsub(text, "\239\188[\128-\191]", " ")
     local count, found = 0, 0
@@ -92,6 +95,8 @@ function Unreadable:Notice(kind, source)
     local recording = readables and readables.Recording and readables:Recording(notice.page)
     if recording then
         recording.key, recording.text = key, L[notice.words]
+        -- A pack may hold no length for an imported take, and the queue cannot end a line without one.
+        recording.length = recording.length or WORDS_SECONDS
         return recording
     end
     if not Spoken:ShowsNarratorFor(source) then return nil end

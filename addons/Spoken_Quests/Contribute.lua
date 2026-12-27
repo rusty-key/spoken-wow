@@ -424,6 +424,7 @@ function Contribute:ReportContext(clip)
         fields[#fields + 1] = { "title", clip.title }
     end
     local text = type(clip.text) == "string" and clip.text ~= "" and clip.text or nil
+    if Spoken:IsUnreadable(text) then text = nil end
     if text then
         ReaderFields(fields, clip.questID)
     end

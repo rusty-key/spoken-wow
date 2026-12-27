@@ -32,6 +32,8 @@ Expect("...and the same page as its readers see it is not", Is(SKONK_READ), fals
 Expect("one with its words cut short, as in French", Is("Rakir thorj zila zilthuras az matheredor maz karkun, archim."), true)
 Expect("one written without spaces, as in Chinese", Is("Bwoyar Fus'obeahBwoyar  Fus'obeah   FidongSmadda  Fus'obeah  Mek"), true)
 Expect("one with hyphens", Is("Ok-hoga Ganrokh - Rugosh we mok Gimil"), true)
+Expect("one with dashes and an ellipsis", Is("Novas vohl—uden methrine—lars nuff… mod thor… ve veld"), true)
+Expect("one with quotes and hard spaces", Is("“Novas vohl” uden\194\160! «methrine» lars nuff\194\160?"), true)
 Expect("a real line of words that are on the lists too", Is("Do we have a deal?"), false)
 Expect("...of single letters", Is("I am so smart!  S-M-R-T!"), false)
 Expect("...in another language", Is("¿Vienes a recoger o a dejar algo?"), false)
@@ -54,7 +56,7 @@ local function LoadReadables(pages)
     end
     B:InitDB()
     -- Kept in Spoken's profile, so the last case's would carry over.
-    _G.SpokenReadablesSettings.autoplay = true
+    _G.SpokenReadablesSettings.autoplay, _G.SpokenReadablesSettings.stopOnClose = true, false
     B:SetupSource()
     dofile(READABLES .. "Data/Books.lua")
     local data = B:Data()
@@ -93,6 +95,27 @@ Expect("turning the page does not say it again", Spoken:GetQueueSize(), 0)
 stub.ClosePage(); B:OnTextClosed()
 Open(B, 2, SKONK)
 Expect("...opening the book again does", Spoken:GetQueueSize(), 1)
+
+B = LoadReadables(VOICED)
+Open(B, 1, "Skonk's list first page")
+Expect("a book started from a page it could read", (Spoken:GetCurrent() or {}).pageId, "nskonk-1")
+Open(B, 2, SKONK)
+Expect("...stops at one it cannot", (Spoken:GetCurrent() or {}).key, "unreadable:written")
+Expect("...with none of its pages to follow", B.following.nskonk, nil)
+
+B = LoadReadables(VOICED)
+Open(B, 2, SKONK)
+stub.ClosePage(); B:OnTextClosed()
+Expect("closing the book leaves the notice playing", Spoken:GetQueueSize(), 1)
+B = LoadReadables(VOICED)
+_G.SpokenReadablesSettings.stopOnClose = true
+Open(B, 2, SKONK)
+stub.ClosePage(); B:OnTextClosed()
+Expect("...but not with Stop When Book Closes on", Spoken:GetQueueSize(), 0)
+
+B = LoadReadables({ [WRITTEN_PAGE] = { file = "notice", len = 0 } })
+Open(B, 2, SKONK)
+Expect("a recording of no known length still ends", (Spoken:GetCurrent() or {}).length, 4)
 
 B = LoadReadables(VOICED)
 _G.SpokenReadablesSettings.autoplay = false
@@ -140,6 +163,9 @@ clip = Spoken:GetCurrent() or {}
 Expect("one who does not hears the notice", clip.path, [[Interface\AddOns\SpokenReadablesAudio\Sounds\said.ogg]])
 Expect("...with its words", (clip.present or {}).transcript, SAID)
 Expect("...and has nothing to send", VO.Contribute:Capture(), nil)
+local report = VO.Contribute:ReportContext(clip)
+Expect("a report of it names the NPC", report ~= nil and report:find("Baelann", 1, true) ~= nil, true)
+Expect("...and leaves the scrambled words out", report ~= nil and report:find("ealdor", 1, true), nil)
 
 VO = Boot()
 world.gossipText = BAELANN

@@ -75,14 +75,18 @@ function SpokenReadables:OnUnreadablePage(text)
 	self.lastPage = nil
 	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
 	local number = (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1
-	self:MarkBookFound(self:PlaceOf(self:OwnerPageOf(title, number, text)))
+	local book = self:PlaceOf(self:OwnerPageOf(title, number, text))
+	self:MarkBookFound(book)
+	-- An earlier page too short to tell started the book, which would read this page's real words.
+	if book then self:StopReading(book) end
 	if self.toldUnreadable or not SpokenReadablesSettings or SpokenReadablesSettings.autoplay == false then
 		return 0
 	end
 	self.toldUnreadable = true
 	self:Explain("not read: this character cannot read its language")
 	local clip = self:UnreadableClip()
-	return clip and self.source:Enqueue(clip) and 1 or 0
+	self.unreadableClip = clip and self.source:Enqueue(clip) and clip or nil
+	return self.unreadableClip and 1 or 0
 end
 
 --- A page became available. The addon's whole in-game entry point.
@@ -155,8 +159,11 @@ function SpokenReadables:OnTextClosed()
 	self.toldUnreadable = nil
 	-- An addon that hid them and never gave them back would leave every later book without Play.
 	self.buttonsHidden = nil
-	if book and SpokenReadablesSettings and SpokenReadablesSettings.stopOnClose then
-		self:StopReading(book)
+	local notice = self.unreadableClip
+	self.unreadableClip = nil
+	if SpokenReadablesSettings and SpokenReadablesSettings.stopOnClose then
+		if book then self:StopReading(book) end
+		if notice then self.source:Remove(notice) end
 	end
 end
 
