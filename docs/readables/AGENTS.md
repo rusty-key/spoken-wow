@@ -28,7 +28,9 @@ a page's place from `book_line`.
 
 A readables contribution names no page, so `apps/web/src/lib/contributions/book-match.ts` finds it:
 by the item or object it was read from, then the same words in any language, then the title and
-page number. Two candidates are never guessed between; a moderator picks. A page nothing in the
+page number. Two candidates are never guessed between; a moderator picks, and can move any waiting
+row to another book. How little a row's words overlap ours is no sign of a wrong book: the client's
+own translation shares few words with a literal one. A page nothing in the
 corpus has is minted on accept as `b:n{uuid}`, in a minted `n{uuid}` book when it starts one,
 and the import folds it into the real page if the world database turns out to have it
 (`pipelines/readables/tools/lib/absorb.mjs`).

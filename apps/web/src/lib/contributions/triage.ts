@@ -54,7 +54,7 @@ export type BookSummary = {
   /** The explorer page the match names, where it names one. */
   href: string | null;
   /** What an ambiguous match may be; empty for any other. */
-  candidates: (BookCandidate & { href: string | null })[];
+  candidates: readonly BookCandidate[];
 };
 
 export function bookFor(
@@ -72,7 +72,7 @@ export function bookFor(
     match,
     label: labelOf(match, describe),
     href: hrefOf && "lineId" in match ? hrefOf(match.lineId) : null,
-    candidates: candidates.map((candidate) => ({ ...candidate, href: hrefOf?.(candidate.lineId) ?? null })),
+    candidates,
   };
 }
 

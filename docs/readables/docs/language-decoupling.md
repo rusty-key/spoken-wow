@@ -133,8 +133,8 @@ Each result is one of these kinds:
 
 The "English book" cell on the New tab becomes a **Match** cell that says the result in words,
 such as "Translation · Nota de Wiley p.2" or "New book · Instrucciones del consejero Nazgrel
-p.1". The picker lists books by their title in any language, plus "New book", next to a page
-number. No row is refused for lacking an English page.
+p.1". The picker searches books by title or page text in any language, plus "New book", next to a
+page number. A correction has the same picker. No row is refused for lacking an English page.
 
 ## Accepting
 

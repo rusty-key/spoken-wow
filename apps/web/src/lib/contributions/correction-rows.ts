@@ -13,6 +13,7 @@ import type { Game } from "@/lib/game";
 import { explorerHref } from "@/lib/links";
 import { observedFrom } from "@/lib/npc/resolve";
 
+import { pageNumberOf } from "./book-match";
 import { classWordMarks, isMarked } from "./class-words";
 import { clientsOf, sentFrom } from "./client";
 import { readable } from "./compare";
@@ -85,6 +86,10 @@ export async function correctionRowsFor(
         closest: state.closest,
         quest: quest === "gossip" || quest === null ? null : { ...quest, classWord: isMarked(marks, row) },
         title: source === "readables" ? bookTitleOf(row.meta) : null,
+        book:
+          source === "readables"
+            ? { pageNumber: pageNumberOf(row.meta), answered: row.matchLineId !== null || row.matchBookId !== null || row.matchNewBook }
+            : null,
         clients,
         locale: row.locale,
         count: row.count,

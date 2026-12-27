@@ -27,6 +27,7 @@ import { CheckIcon, ChevronDownIcon, CircleAlertIcon, ClockIcon, SearchIcon, Wre
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 
+import BookPicker, { CandidateBook } from "@/components/BookPicker";
 import BulkKeepDialog from "@/components/BulkKeepDialog";
 import ClientSelect from "@/components/ClientSelect";
 import { SEARCH_IN_OPTIONS, STAGE_CHIP_OPTIONS } from "@/components/contribution-chips";
@@ -68,13 +69,12 @@ import {
   type StageFilter,
   type Show,
 } from "@/lib/contributions/query";
-import type { Contribution } from "@/lib/contributions/store";
+import type { BookAnswer, Contribution } from "@/lib/contributions/store";
 import type { LineCheck, Verdict } from "@/lib/contributions/checks";
 import { lineDropReasons } from "@/lib/contributions/reasons";
 import type { BookSummary, NpcSummary, QuestSummary } from "@/lib/contributions/triage";
 import type { Filter } from "@/lib/search";
 import { cn } from "@/lib/utils";
-import { wowheadEntityUrl } from "@/lib/wowhead";
 
 export type { NpcSummary };
 
@@ -141,28 +141,6 @@ const SORT_OPTIONS = [
 /** What a resolve may carry beside the status: the reviewer's edit on an accept, a reason on a reject. */
 type ResolveExtra = { text?: string; reason?: string };
 
-/** A book a row can be placed in. */
-export type BookChoice = { bookId: string; title: string; pages: number };
-
-/** The datalist the match form's book field offers, rendered once for the whole table. */
-const READABLES_LIST = "contribution-readables";
-/**
- * What the book field may say -> the book it names, or null for a new book. A title more than
- * one book has carries its book's id.
- */
-type BookLabels = ReadonlyMap<string, BookChoice | null>;
-
-function bookLabels(books: readonly BookChoice[], newBook: string): BookLabels {
-  const titles = new Map<string, number>([[newBook, 1]]);
-  for (const book of books) titles.set(book.title, (titles.get(book.title) ?? 0) + 1);
-  const labels = new Map<string, BookChoice | null>([[newBook, null]]);
-  for (const book of books) labels.set(titles.get(book.title)! > 1 ? `${book.title} · #${book.bookId}` : book.title, book);
-  return labels;
-}
-
-/** What a moderator says a readables row is, as api/contributions/page takes it; null clears it. */
-type MatchAnswer = { lineId: string } | { bookId: string; pageNumber: number } | { newBook: true } | null;
-
 const STATUS_KEYS: Record<ContributionStatus, "statusNew" | "statusAccepted" | "statusRejected"> = {
   new: "statusNew",
   accepted: "statusAccepted",
@@ -192,7 +170,6 @@ export default function ContributionTable({
   q,
   searchIn,
   existing,
-  books,
   roster: rosterData,
   canAnswerNpc,
   corrections,
@@ -225,8 +202,6 @@ export default function ContributionTable({
   searchIn: Filter;
   /** id -> corpus text, present only where the row's key resolves to something on file. */
   existing: Record<number, string>;
-  /** The books a row can be placed in. Empty when no row here needs it. */
-  books: BookChoice[];
   /** facets().roster -- what lets the speaker selects narrow to whatever type was just chosen, without a round trip. */
   roster: RosterData;
   /** Whether the viewer may set an NPC's race, gender and flavor; if not, they are shown only. */
@@ -245,10 +220,6 @@ export default function ContributionTable({
   const lang = useLang();
   const place = usePlace();
   const roster = useMemo(() => new Roster(rosterData), [rosterData]);
-  const labels = useMemo(
-    () => bookLabels(books, t.contributions.newBookChoice),
-    [books, t.contributions.newBookChoice],
-  );
 
   /**
    * What this session resolved, overlaid on the server's rows -- the same shape ReportTable
@@ -276,7 +247,7 @@ export default function ContributionTable({
    * there is one, is the route's own words; the page re-reads the row's match on success.
    */
   const matchPage = useCallback(
-    async (contributionId: number, answer: MatchAnswer) => {
+    async (contributionId: number, answer: BookAnswer): Promise<boolean> => {
       setMatchBusy(contributionId);
       const response = await fetch(withLang(place, "/api/contributions/page"), {
         method: "POST",
@@ -288,10 +259,11 @@ export default function ContributionTable({
       const body = (await response?.json().catch(() => null)) as { error?: unknown } | null;
       if (!response?.ok) {
         setRefusals(withRefusal(contributionId, t.contributions.failed, body?.error));
-        return;
+        return false;
       }
       setRefusals(withoutRefusal(contributionId));
       router.refresh();
+      return true;
     },
     [router],
   );
@@ -792,17 +764,6 @@ export default function ContributionTable({
           }}
         />
       ) : null}
-      <datalist id={READABLES_LIST}>
-        {[...labels].map(([label, choice]) => (
-          <option key={label} value={label}>
-            {choice
-              ? choice.pages === 1
-                ? t.contributions.onePage
-                : fill(t.contributions.pagesCount, { n: choice.pages })
-              : null}
-          </option>
-        ))}
-      </datalist>
       {rows.length > 0 && pages > 1 ? (
         <div className="mt-4 flex text-sm">
           <Pager page={page} pages={pages} total={matching.length} onGo={(to) => go({}, to)} />
@@ -819,7 +780,6 @@ export default function ContributionTable({
       <ReviewRow
         key={row.id}
         row={row}
-        books={labels}
         current={resolved[row.id] ?? row.status}
         npc={npc}
         bucket={now}
@@ -849,7 +809,6 @@ export default function ContributionTable({
  */
 const ReviewRow = memo(function ReviewRow({
   row,
-  books,
   current,
   npc,
   bucket,
@@ -870,7 +829,6 @@ const ReviewRow = memo(function ReviewRow({
   onMatchPage,
 }: {
   row: ContributionRow;
-  books: BookLabels;
   /** The row's status, with this session's own changes over the server's. */
   current: ContributionStatus;
   npc: NpcSummary | null;
@@ -896,7 +854,7 @@ const ReviewRow = memo(function ReviewRow({
   lang: Lang;
   onResolve: (id: number, next: ContributionStatus, extra?: ResolveExtra) => Promise<boolean>;
   npcActions: NpcActions;
-  onMatchPage: (id: number, answer: MatchAnswer) => Promise<void>;
+  onMatchPage: (id: number, answer: BookAnswer) => Promise<boolean>;
 }) {
   const when = useLocalDates();
   // A written page is one-way (accept.ts), so its match is no longer the moderator's to move.
@@ -1033,10 +991,10 @@ const ReviewRow = memo(function ReviewRow({
         ) : book ? (
           <MatchCell
             book={book}
-            books={books}
             busy={npcBusy}
             locked={pageWritten || locked}
-            onSave={(answer) => void onMatchPage(row.id, answer)}
+            contributionId={row.id}
+            onSave={(answer) => onMatchPage(row.id, answer)}
           />
         ) : (
           <span className="bs-who-name" title={row.key}>
@@ -1201,32 +1159,23 @@ function withoutRefusal(id: number): (current: Refusals) => Refusals {
 
 /**
  * A readables row's match: what the matcher (or a moderator) decided it is, linked where it names a
- * page, and the controls to say otherwise -- a book from the table's list and a page number, or
- * a new book. Clear drops a moderator's answer and lets the matcher decide again.
+ * page, and the controls to say otherwise.
  */
 function MatchCell({
+  contributionId,
   book,
-  books,
   busy,
   locked,
   onSave,
 }: {
+  contributionId: number;
   book: BookSummary;
-  books: BookLabels;
   busy: boolean;
   locked: boolean;
-  onSave: (answer: MatchAnswer) => void;
+  onSave: (answer: BookAnswer) => Promise<boolean>;
 }) {
   const t = useUiText();
-  const lang = useLang();
-  const place = usePlace();
-  const [choice, setChoice] = useState("");
-  const [pageNumber, setPageNumber] = useState(String(book.number ?? 1));
-  const picked = books.get(choice.trim());
-  const isNew = picked === null;
-  const valid = picked !== undefined && (isNew || (/^\d+$/.test(pageNumber.trim()) && Number(pageNumber.trim()) > 0));
   const shown = book.title ? `${book.title}${book.number ? ` p.${book.number}` : ""}` : null;
-  const moderated = "via" in book.match && book.match.via === "moderator";
 
   return (
     <div className="flex flex-col gap-1">
@@ -1248,33 +1197,13 @@ function MatchCell({
         <ul className="flex max-h-56 max-w-[14rem] flex-col gap-2 overflow-y-auto whitespace-normal">
           {book.candidates.map((candidate) => (
             <li key={candidate.key} className="border-l pl-2">
-              <div className="flex flex-wrap items-baseline gap-x-1">
-                {candidate.href ? (
-                  <a href={candidate.href} className="hover:underline">
-                    {candidate.label}
-                  </a>
-                ) : (
-                  <span>{candidate.label}</span>
-                )}
-                <span className="text-muted-foreground">#{candidate.bookId}</span>
-                {candidate.owner ? (
-                  <a
-                    href={wowheadEntityUrl(lang, candidate.owner.kind === "object" ? "gameobject" : "item", candidate.owner.id)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-muted-foreground hover:underline"
-                  >
-                    {candidate.owner.kind} {candidate.owner.id} wh↗
-                  </a>
-                ) : null}
-              </div>
-              {candidate.excerpt ? <p className="text-muted-foreground line-clamp-2">{candidate.excerpt}</p> : null}
+              <CandidateBook candidate={candidate} />
               {locked ? null : (
                 <LiteButton
                   variant="outline"
                   className="mt-0.5 h-6 px-2 text-xs"
                   disabled={busy}
-                  onClick={() => onSave(candidate.answer)}
+                  onClick={() => void onSave(candidate.answer)}
                 >
                   {t.contributions.thisOne}
                 </LiteButton>
@@ -1284,55 +1213,15 @@ function MatchCell({
         </ul>
       ) : null}
       {locked ? null : (
-        <form
-          className="flex flex-wrap items-center gap-1"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!valid) return;
-            onSave(picked ? { bookId: picked.bookId, pageNumber: Number(pageNumber.trim()) } : { newBook: true });
-          }}
-        >
-          <input
-            required
-            list={READABLES_LIST}
-            aria-label={t.contributions.book}
-            placeholder={t.contributions.book}
-            value={choice}
-            onChange={(event) => setChoice(event.target.value)}
-            className="h-7 w-40 rounded border bg-transparent px-1.5 text-xs"
-          />
-          <input
-            required={!isNew}
-            disabled={isNew}
-            inputMode="numeric"
-            pattern="\d+"
-            aria-label={t.contributions.page}
-            value={pageNumber}
-            onChange={(event) => setPageNumber(event.target.value)}
-            className="h-7 w-10 rounded border bg-transparent px-1.5 text-xs"
-          />
-          <LiteButton type="submit" variant="outline" className="h-7 px-2 text-xs" disabled={busy || !valid}>
-            {t.contributions.matchBook}
-          </LiteButton>
-          {book.match.kind !== "new-book" ? (
-            <LiteButton
-              variant="ghost"
-              className="h-7 px-1.5 text-xs"
-              disabled={busy}
-              title={t.contributions.newBook}
-              onClick={() => onSave({ newBook: true })}
-            >
-              {t.contributions.newBookShort}
-            </LiteButton>
-          ) : null}
-          {moderated ? (
-            <LiteButton variant="ghost" className="h-7 px-1.5 text-xs" disabled={busy} onClick={() => onSave(null)}>
-              {t.contributions.clearPick}
-            </LiteButton>
-          ) : null}
-        </form>
+        <BookPicker
+          contributionId={contributionId}
+          pageNumber={book.number ?? 1}
+          answered={"via" in book.match && book.match.via === "moderator"}
+          isNewBook={book.match.kind === "new-book"}
+          disabled={busy}
+          onPick={onSave}
+        />
       )}
     </div>
   );
 }
-

@@ -10,6 +10,7 @@
  * Computed against the corpus as it stands, never stored: once a new book's first page is
  * accepted, its other pages find it by title.
  */
+import { pageKeyOf } from "@readables-tools/lib/naming.mjs";
 import { isLetterCopy, namesOneBook } from "@readables-tools/lib/owners.mjs";
 import { normaliseText } from "@readables-tools/lib/text.mjs";
 
@@ -156,7 +157,8 @@ export function indexCorpus(pages: BookCorpusPage[]): BookCorpus {
   return { pages, byText, normalised, byTitle, byPlace, byOwner };
 }
 
-function pageNumberOf(meta: Record<string, string>): number {
+/** The page number the client showed, or 1 where it showed none. */
+export function pageNumberOf(meta: Record<string, string>): number {
   const number = Number(meta.number);
   return Number.isInteger(number) && number > 0 ? number : 1;
 }
@@ -185,6 +187,8 @@ export type BookCandidate = {
   bookId: string;
   /** The page shown for it: the row's own, or the book's first when the book has no such page. */
   lineId: string;
+  /** That page on the site, locale prefix not yet applied. */
+  href: string;
   excerpt: string | null;
   owner: { kind: "object" | "item"; id: number } | null;
 };
@@ -212,6 +216,7 @@ export function bookCandidates(
       label: `${titleIn(page, row.locale)} p.${isPage ? page.pageNumber : pageNumber}${own ? "" : " (new page)"}`,
       bookId: page.bookId,
       lineId: page.lineId,
+      href: `/readables/r/${pageKeyOf(page.lineId)}`,
       excerpt: text ? text.replace(/\s+/g, " ").trim().slice(0, EXCERPT_LENGTH) : null,
       owner: page.ownerKind && page.ownerIds.length > 0 ? { kind: page.ownerKind, id: page.ownerIds[0] } : null,
     }];

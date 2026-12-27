@@ -7,15 +7,18 @@ import CorrectionTable, { type CorrectionRow, type CorrectionSpeakers } from "./
 import { LangProvider } from "./LangProvider";
 import type { NpcSummary } from "@/lib/contributions/triage";
 
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+
 vi.mock("next/navigation", async (actual) => ({
   ...(await actual<typeof import("next/navigation")>()),
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh }),
 }));
 
 const fetchMock = vi.fn();
 
 beforeEach(() => {
   fetchMock.mockReset();
+  refresh.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(cleanup);
@@ -34,6 +37,7 @@ const row: CorrectionRow = {
   createdAt: "2026-11-24T05:54:00Z",
   status: "new",
   title: null,
+  book: null,
   after: "¿Cómo va la cacería de Tethis?",
   readerGender: null,
   body: null,
@@ -227,4 +231,64 @@ test("a search that finds nothing says to enter the speaker by hand", async () =
   fetchMock.mockResolvedValueOnce(Response.json({ matches: [] }));
   await user.type(screen.getByPlaceholderText("Find by name or id"), "Nobody");
   expect(await screen.findByText("Nothing by that name or id. Enter it below.")).toBeTruthy();
+});
+
+const bookRow: CorrectionRow = {
+  ...row,
+  wordings: [{ ...row.wordings[0], lineId: "b:1", before: "부관 블레이크 고드윈" }],
+  quest: null,
+  npc: null,
+  locale: "koKR",
+  title: "수도원 기록관 p.1",
+  book: { pageNumber: 1, answered: false },
+  after: "지휘관 프림웰 스키예",
+};
+const skye = {
+  key: "b:2", answer: { lineId: "b:2" }, label: "Archivists of the Monastery p.1", bookId: "2", lineId: "b:2",
+  href: "/readables/r/2", excerpt: "Commander Primwell Skye", owner: null,
+};
+
+async function openPicker(initial: CorrectionRow) {
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="koKR">
+      <CorrectionTable source="readables" initial={[initial]} />
+    </LangProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Another book" }));
+  return user;
+}
+
+test("a book correction can be placed in a book found by search", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ books: [skye], more: false })).mockResolvedValueOnce(Response.json({ ok: true }));
+  const user = await openPicker(bookRow);
+  await user.type(screen.getByRole("searchbox"), "skye");
+  await user.click(await screen.findByRole("button", { name: "This one" }));
+
+  expect(new URL(fetchMock.mock.calls[0][0], "https://x").searchParams.get("q")).toBe("skye");
+  expect(sent(1)).toEqual({ id: 7, lineId: "b:2" });
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+test("a book correction can start a new book, and a refusal is shown on the row", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ error: "its page is already written" }, { status: 409 }));
+  const user = await openPicker(bookRow);
+  expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "New book" }));
+
+  expect(sent(0)).toEqual({ id: 7, newBook: true });
+  expect(await screen.findByText("its page is already written")).toBeDefined();
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+test("a moderator's answer can be cleared", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
+  const user = await openPicker({ ...bookRow, book: { pageNumber: 1, answered: true } });
+  await user.click(screen.getByRole("button", { name: "Clear" }));
+  expect(sent(0)).toEqual({ id: 7, clear: true });
+});
+
+test("a quest correction has no book to change", () => {
+  render(<CorrectionTable source="quests" initial={[row]} />);
+  expect(screen.queryByRole("button", { name: "Another book" })).toBeNull();
 });

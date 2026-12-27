@@ -15,7 +15,7 @@ import { checkLine, type LineCheck, type Verdict } from "@/lib/contributions/che
 import { englishFor } from "@/lib/contributions/english";
 import { WAITING_KINDS, waitingReason, type WaitingKind, type WaitingReason } from "@/lib/contributions/query";
 import { auth } from "@/lib/auth";
-import { baseCatalogue, bookFacets } from "@/lib/readables/catalogue";
+import { baseCatalogue } from "@/lib/readables/catalogue";
 import { pageKeyOf } from "@/lib/readables/tools";
 import {
   bookCandidates,
@@ -460,10 +460,6 @@ export default async function Page({
   const shown = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const [existing, linedIds] = await Promise.all([existingTextFor(game, shown, bookMatches), linesInExplorer(game, shown)]);
   if (!reviewing) checks = await checksFor(shown, source === "places" ? existing : undefined);
-  // Every language's books, for placing a row in one -- only when this page shows a readables row.
-  const books = shown.some((row) => row.source === "readables")
-    ? (await bookFacets(lang)).map(({ bookId, title, pages }) => ({ bookId, title, pages }))
-    : [];
 
   // ContributionTable is a client component: whatever shape crosses in `initial` lands in the
   // RSC flight payload and is readable in devtools, so the full row -- name, email, raw, the
@@ -550,7 +546,6 @@ export default async function Page({
           q={q}
           searchIn={searchIn}
           existing={existing}
-          books={books}
           roster={roster.data}
           // What api/contributions/npc asks, so the speaker controls are offered only to
           // somebody it will answer. Who an NPC is decides its voice in every language, so it

@@ -5,8 +5,10 @@
  * reviewers may see, because client props are visible in the page payload.
  */
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 
+import BookPicker from "@/components/BookPicker";
 import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
@@ -18,6 +20,7 @@ import { genderSplit, hasClassSlot, readerSide, wordDiff, type DiffPart } from "
 import type { ContributionStatus } from "@/lib/contributions/contributions";
 import { otherGender, readingWord, sexWord, type ReaderGender } from "@/lib/contributions/gender";
 import type { QuestStage } from "@/lib/contributions/query";
+import type { BookAnswer } from "@/lib/contributions/store";
 // `import type`: triage.ts is server-only.
 import type { NpcSummary } from "@/lib/contributions/triage";
 import { langName, localeHref, withLang } from "@/lib/lang";
@@ -60,6 +63,8 @@ export type CorrectionRow = {
   status: ContributionStatus;
   /** A book page's title, with its number; null for a quest. */
   title: string | null;
+  /** The page number a book page was sent with, and whether a moderator said which page it is; null for a quest. */
+  book: { pageNumber: number; answered: boolean } | null;
   /** What the player's client showed. */
   after: string;
   /** The gender of the character it was shown to, where the addon said: the side of every `$G` it took. */
@@ -109,6 +114,7 @@ export default function CorrectionTable({
   speakers?: CorrectionSpeakers;
 }) {
   const when = useLocalDates();
+  const router = useRouter();
   const t = useUiText();
   const lang = useLang();
   const place = usePlace();
@@ -231,6 +237,17 @@ export default function CorrectionTable({
     [post, held],
   );
 
+  /** Says which page a book row is. The refreshed list then holds it only if it still corrects one. */
+  const matchPage = useCallback(
+    async (id: number, answer: BookAnswer): Promise<boolean> => {
+      const saved = await held(id, () => post("/api/contributions/page", id, answer ?? { clear: true }));
+      if (!saved) return false;
+      router.refresh();
+      return true;
+    },
+    [post, held, router],
+  );
+
   /** The player's text as it now stands, or as typed where the row is open for editing. */
   const savedOf = (row: CorrectionRow): string => texts[row.id] ?? row.after;
   const afterOf = (row: CorrectionRow): string => drafts[row.id] ?? savedOf(row);
@@ -299,6 +316,17 @@ export default function CorrectionTable({
                   {questLine ?? <span className="bs-who-sub">{row.title ?? wording.lineId}</span>}
                 </>
               )}
+              {row.book && current === "new" ? (
+                <div className="mt-1">
+                  <BookPicker
+                    contributionId={row.id}
+                    pageNumber={row.book.pageNumber}
+                    answered={row.book.answered}
+                    disabled={hold}
+                    onPick={(answer) => matchPage(row.id, answer)}
+                  />
+                </div>
+              ) : null}
             </div>
 
             <div className="min-w-0">

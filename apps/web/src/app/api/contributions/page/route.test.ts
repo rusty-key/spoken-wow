@@ -6,6 +6,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
+import { NextRequest } from "next/server";
 
 /** Every language the mocked viewer may edit; the route's gate asks about exactly one. */
 const editable = new Set<string>();
@@ -21,7 +22,7 @@ vi.mock("@/lib/generation/authz", () => ({
 const { recordActivity } = vi.hoisted(() => ({ recordActivity: vi.fn() }));
 vi.mock("@/lib/activity/store", () => ({ recordActivity }));
 
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 /** A bucket no other run shares, so a concurrent run's cleanup can't race this one's rows. */
 const ip = `test-${Math.random().toString(36).slice(2, 10)}`;
@@ -90,6 +91,32 @@ function post(body: unknown): Request {
     body: JSON.stringify(body),
   });
 }
+
+describe("GET /api/contributions/page", () => {
+  const get = (query: Record<string, string>) =>
+    GET(new NextRequest(`https://example.com/api/contributions/page?${new URLSearchParams(query)}`));
+
+  it("finds a book the row's language has no title for, at the page asked", async () => {
+    const id = await contribution();
+    editable.add("ptBR");
+    const { books } = await (await get({ id: String(id), q: "test tome", page: "2" })).json();
+    expect(books).toContainEqual(
+      expect.objectContaining({ bookId: String(base), lineId: `b:${base + 1}`, answer: { bookId: String(base), pageNumber: 2 } }),
+    );
+  });
+
+  it("answers only whoever may edit the row's language", async () => {
+    const id = await contribution();
+    editable.add("deDE");
+    expect((await get({ id: String(id), q: "test" })).status).toBe(403);
+  });
+
+  it("refuses a page number no book has", async () => {
+    const id = await contribution();
+    editable.add("ptBR");
+    expect((await get({ id: String(id), q: "test", page: "0" })).status).toBe(400);
+  });
+});
 
 describe("POST /api/contributions/page", () => {
   it("records a page by its lineId, in any language", async () => {
