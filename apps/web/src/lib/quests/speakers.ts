@@ -26,7 +26,7 @@ import type { NpcRowKind } from "@/lib/npc/npc";
 import { getResolution, type NpcResolution } from "@/lib/npc/store";
 import { tableOf } from "@/lib/tables";
 import type { Roster } from "@/lib/voices/roster";
-import { loadSpeakerRoster } from "@/lib/voices/roster-store";
+import { loadSpeakerRosters } from "@/lib/voices/roster-store";
 
 export const ORD_FLOOR = 1_000_000;
 
@@ -49,18 +49,29 @@ export type Speaker = {
   voice: string;
 };
 
+/** The voice the first roster to read the type gives it, and the race and gender its files are named by. */
+export function namedVoice(
+  rosters: readonly Roster[],
+  type: { race: string | null; gender: string | null; flavor: string | null },
+): { voice: string | null; family: { race: string; gender: string } | null } {
+  for (const roster of rosters) {
+    const voice = roster.voiceFor(type.race, type.gender, type.flavor);
+    if (voice) return { voice, family: roster.familyOf(voice) };
+  }
+  return { voice: null, family: null };
+}
+
 /**
  * The speaker an NPC's answer makes, or null when it has no type. With no voice for its type,
  * race and gender stay the NPC's own, which is what noVoice names.
  */
 export function speakerFromResolution(
   resolution: NpcResolution,
-  roster: Roster,
+  rosters: readonly Roster[],
   fallbackName: string | null = null,
 ): Speaker | null {
   if (!resolution.race) return null;
-  const voice = roster.voiceFor(resolution.race, resolution.gender, resolution.flavor);
-  const family = voice ? roster.familyOf(voice) : null;
+  const { voice, family } = namedVoice(rosters, resolution);
   return {
     npcId: resolution.npcId,
     npcName: resolution.npcName ?? fallbackName,
@@ -76,11 +87,11 @@ export function speakerFromResolution(
 export async function speakerOf(game: Game, lang: Lang, npcType: NpcRowKind, npcId: number): Promise<Speaker | null> {
   // `lang` is the caller's, not the speaker's: a speaker is added to a moment in whichever
   // languages it has, from the shared npc answer.
-  const [resolution, roster] = await Promise.all([
+  const [resolution, rosters] = await Promise.all([
     getResolution(game, npcType, npcId),
-    loadSpeakerRoster(game, lang),
+    loadSpeakerRosters(game, lang),
   ]);
-  return resolution ? speakerFromResolution(resolution, roster) : null;
+  return resolution ? speakerFromResolution(resolution, rosters) : null;
 }
 
 /** One writer per moment past this point, keyed by the moment's id. */

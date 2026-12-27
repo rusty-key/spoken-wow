@@ -13,7 +13,7 @@ import { cache } from "react";
 import { queryIn, TEAM_ROWS, withTeam } from "@/lib/db";
 import { DEFAULT_GAME, type Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
-import { baseTeam, teamOrEnglish, type TeamId } from "@/lib/teams/store";
+import { baseTeam, oldestEnglishTeam, teamOrEnglish, type TeamId } from "@/lib/teams/store";
 
 import { Roster, type Gender, type RosterData } from "./roster";
 
@@ -67,18 +67,21 @@ export async function loadRoster(lang: Lang): Promise<Roster> {
 /**
  * English's first team's roster, for answers every language shares (the npc table): whichever
  * English team the caller acts in, they get the same one. That team is Classic's, so it has no
- * voice for Retail's own races: a speaker's voice comes from loadSpeakerRoster.
+ * voice for Retail's own races: a speaker's voice comes from loadSpeakerRosters.
  */
 export async function loadBaseRoster(): Promise<Roster> {
   return rosterOf(await baseTeam());
 }
 
 /**
- * The roster that names the voice of a speaker every team of `game` shares. Retail has no base
- * team, so there it is the acting team's, the one its pages show voices from.
+ * The rosters that name the voice of a speaker every team of `game` shares, first match wins.
+ * Line ids are minted from that voice, so it must not depend on who accepts: Retail's is its
+ * oldest English team's, and the acting team's only for a type that team has no voice for.
  */
-export async function loadSpeakerRoster(game: Game, lang: Lang): Promise<Roster> {
-  return game === DEFAULT_GAME ? loadBaseRoster() : loadRoster(lang);
+export async function loadSpeakerRosters(game: Game, lang: Lang): Promise<Roster[]> {
+  if (game === DEFAULT_GAME) return [await loadBaseRoster()];
+  const [oldest, acting] = await Promise.all([oldestEnglishTeam(game), teamOrEnglish(lang)]);
+  return Promise.all([...new Set([oldest ?? acting, acting])].map(rosterOf));
 }
 
 /**

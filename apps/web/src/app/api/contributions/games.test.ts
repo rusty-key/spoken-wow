@@ -256,6 +256,46 @@ describe("an English line of a type only Retail's team has a voice for", () => {
     }
   });
 
+  it("names its speaker by the oldest English team, whichever team or language accepts", async () => {
+    const user = await testUser("test-games");
+    const older = (await newTeam("retail", "ai", BASE_LANG)).id;
+    const family = `${race}b`;
+    const shared = { race: family, voice: `${family}-male` };
+    try {
+      await asSystem.query(`update "team" set "createdAt" = '2000-01-01' where "id" = $1`, [older]);
+      forgetTeams();
+      await asSystem.query(`insert into "voice" ("teamId", "name", "race", "gender") values ($1, $2, $3, 'male')`, [older, shared.voice, family]);
+      await asSystem.query(
+        `insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice") values ($1, $2, 'male', null, $3)`,
+        [older, race, shared.voice],
+      );
+      const greeting = await sent(npcIds[0], {});
+      expect(await asRetail(() => resolveContribution("retail", greeting, "accepted", user.id))).toMatchObject({ ok: true });
+      const quest = await sent(npcIds[0], { quest: String(questId), event: "accept", title: "T" });
+      expect(await asRetail(() => resolveContribution("retail", quest, "accepted", user.id))).toMatchObject({ ok: true });
+      const added = await inGame("retail", () =>
+        addSpeaker("retail", lang, { moment, npcType: "creature", npcId: npcIds[1], addedBy: user.id }),
+      );
+      expect(added).toMatchObject({ ok: true });
+      expect(await speakers()).toEqual([npcIds[0], npcIds[0], npcIds[1]].map((npcId) => ({ npcId, ...shared })));
+
+      // The other team's moderator lands on the same greeting.
+      const again = await sent(npcIds[1], {});
+      expect(
+        await asTeam(BASE_LANG, older, () => resolveContribution("retail", again, "accepted", user.id)),
+      ).toMatchObject({ ok: true });
+      const lines = await systemRows(
+        `select distinct "lineId" from ${tableOf("retail", "quest_line_speaker")}
+          where "npcId" = any($1::int[]) and "lineId" like 'g:%'`,
+        [npcIds],
+      );
+      expect(lines).toHaveLength(1);
+    } finally {
+      await dropTeam(older);
+      await user.cleanup();
+    }
+  });
+
   it("accepts its greeting, and finds it again for the same words", async () => {
     const user = await testUser("test-games");
     try {

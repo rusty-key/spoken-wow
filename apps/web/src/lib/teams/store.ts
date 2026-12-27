@@ -49,6 +49,8 @@ type Mapping = {
   shared: Set<Lang>;
   teams: Map<TeamId, TeamRef>;
   kinds: Map<TeamId, TeamKind>;
+  /** When each team was made, in ms. */
+  founded: Map<TeamId, number>;
 };
 
 let cached: { at: number; mapping: Promise<Mapping> } | null = null;
@@ -61,8 +63,8 @@ export function forgetTeams(): void {
 function mapping(): Promise<Mapping> {
   listenInServer("spoken_team_language", forgetTeams);
   if (cached && Date.now() - cached.at < TTL_MS) return cached.mapping;
-  const read = query<{ lang: Lang; teamId: TeamId; plain: boolean; slug: string; name: string; kind: TeamKind; game: Game }>(
-    `select tl."lang", tl."teamId", tl."packName" = 'plain' as "plain", t."slug", t."name", t."kind", t."game"
+  const read = query<{ lang: Lang; teamId: TeamId; plain: boolean; slug: string; name: string; kind: TeamKind; game: Game; createdAt: Date }>(
+    `select tl."lang", tl."teamId", tl."packName" = 'plain' as "plain", t."slug", t."name", t."kind", t."game", t."createdAt"
        from "team_language" tl join "team" t on t."id" = tl."teamId"
       order by ${TEAM_ORDER}`,
   ).then((rows) => {
@@ -70,9 +72,11 @@ function mapping(): Promise<Mapping> {
     const plain = new Map<Lang, TeamId>();
     const teams = new Map<TeamId, TeamRef>();
     const kinds = new Map<TeamId, TeamKind>();
+    const founded = new Map<TeamId, number>();
     for (const row of rows) {
       teams.set(row.teamId, { id: row.teamId, slug: row.slug, name: row.name, game: row.game });
       kinds.set(row.teamId, row.kind);
+      founded.set(row.teamId, row.createdAt.getTime());
       langs.set(row.lang, [...(langs.get(row.lang) ?? []), row.teamId]);
       if (row.plain) plain.set(row.lang, row.teamId);
     }
@@ -82,7 +86,7 @@ function mapping(): Promise<Mapping> {
         .filter(([, ids]) => ids.length > 1 || ids.some((id) => teams.get(id)?.game !== DEFAULT_GAME))
         .map(([lang]) => lang),
     );
-    return { langs, plain, shared, teams, kinds };
+    return { langs, plain, shared, teams, kinds, founded };
   });
   cached = { at: Date.now(), mapping: read };
   // A failed read must not be served for the next minute.
@@ -333,6 +337,17 @@ export async function baseTeam(): Promise<TeamId> {
   const team = await plainTeamOf(BASE_LANG);
   if (!team) throw new NoTeamError(BASE_LANG);
   return team;
+}
+
+/**
+ * The oldest English team of `game`, whoever is asking. By age, since a name can change and a new
+ * team's can sort first.
+ */
+export async function oldestEnglishTeam(game: Game): Promise<TeamId | undefined> {
+  const { langs, teams, founded } = await mappingFor([BASE_LANG]);
+  return (langs.get(BASE_LANG) ?? [])
+    .filter((id) => teams.get(id)?.game === game)
+    .sort((a, b) => founded.get(a)! - founded.get(b)! || a.localeCompare(b))[0];
 }
 
 /** How a per-team write is made, so the row takes its "teamId" from the column default. */

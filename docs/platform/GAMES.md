@@ -33,8 +33,8 @@ text in tables of its own.
   Neither falls back to the other. A game with none says Spoken's own words, or refuses the line in a
   language Spoken has none for.
 - **A speaker's voice is named from its own game's roster**: English's first team's for Classic, and
-  the acting team's for Retail, whose races Classic's teams have no voices for
-  (`loadSpeakerRoster`).
+  the oldest English team's for Retail, whose races Classic's teams have no voices for. A Retail type
+  that team has no voice for is named from the team accepting the line (`loadSpeakerRosters`).
 - **A query says its game.** `lib/tables.ts` names a game's table (`tableOf(game, "quest_line")`).
   Nothing switches the connection's `search_path`: a query that forgot to say would read Classic
   without an error.
