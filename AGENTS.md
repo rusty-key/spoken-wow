@@ -52,11 +52,11 @@ make test          # all of it: Lua, web, Node scripts, quests pytest (venv at p
 make lint          # static checks: typecheck, addon XML, changelog, places validation, store pages, locale strings
 ```
 
-CI (`.github/workflows/ci.yaml`) runs five jobs, each only when the paths it reads changed:
-addons, quests pipeline, web checks, web tests (in three shards), and places pipeline. Between
-them they run the pieces of those commands, not the commands. `make lint` also checks the places
-language files (`build-languages.mjs --check`), which CI does not. CI also runs the Lua block-balance
-check (`make places-lint`), which `make lint` does not. Run both before pushing a change to either.
+CI (`.github/workflows/ci.yaml`) runs these jobs, each only when the paths it reads changed:
+addons, quests pipeline, web checks, web tests, and places pipeline. Between them they run the
+pieces of those commands, not the commands. `make lint` also checks the places language files
+(`build-languages.mjs --check`), which CI does not. CI also runs the Lua block-balance check
+(`make places-lint`), which `make lint` does not. Run both before pushing a change to either.
 
 Several web tests need a real, migrated Postgres, because the invariants they protect live in
 schema constraints. The CI `web-tests` job shows the setup.

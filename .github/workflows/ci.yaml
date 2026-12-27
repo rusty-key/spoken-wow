@@ -174,9 +174,11 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_PASSWORD: postgres
+        # Over TCP: the image first runs a socket-only server to set itself up, which a plain
+        # pg_isready reports as ready.
         options: >-
-          --health-cmd pg_isready --health-interval 10s
-          --health-timeout 5s --health-retries 5
+          --health-cmd "pg_isready -h localhost" --health-interval 1s
+          --health-timeout 5s --health-retries 30
         ports: ["5432:5432"]
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
@@ -211,7 +213,7 @@ jobs:
           DATABASE_ROLE: spoken_app
 
   places-pipeline:
-    name: Zones pipeline
+    name: Places pipeline
     needs: changes
     if: needs.changes.outputs.places == 'true'
     runs-on: ubuntu-latest
