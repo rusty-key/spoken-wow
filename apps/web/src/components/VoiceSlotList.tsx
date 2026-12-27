@@ -95,9 +95,8 @@ type Props = {
   /** This language's fish.audio references, by voice. */
   references: Record<string, ReferenceView>;
   setReferences: Dispatch<SetStateAction<Record<string, ReferenceView>>>;
-  /** The voices the viewer pinned to fish.audio: theirs alone. */
-  pins: ReadonlySet<string>;
-  setPins: Dispatch<SetStateAction<ReadonlySet<string>>>;
+  /** The viewer's own, not the team's. */
+  initialPins: string[];
   /** The directions per race and per voice, as the settings currently in force hold them. */
   raceTags: Record<string, string>;
   /**
@@ -124,8 +123,7 @@ export default function VoiceSlotList({
   seedSlots,
   references,
   setReferences,
-  pins,
-  setPins,
+  initialPins,
   raceTags,
   directs,
   editing,
@@ -136,6 +134,7 @@ export default function VoiceSlotList({
   const t = useUiText().voices.slots;
   const lang = useLang();
   const place = usePlace();
+  const [pins, setPins] = useState<ReadonlySet<string>>(() => new Set(initialPins));
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
   // Kept with the tab it was picked on: "No reference" means nothing on ElevenLabs.

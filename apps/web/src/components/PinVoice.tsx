@@ -34,7 +34,7 @@ export default function PinVoice({
   }
 
   return (
-    <div className="mt-3 grid gap-1 text-sm">
+    <div className="mt-3 grid gap-1">
       <div className="flex items-start gap-2">
         <Checkbox
           id={`${voice}-pinned`}

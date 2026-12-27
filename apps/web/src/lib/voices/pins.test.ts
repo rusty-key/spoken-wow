@@ -4,7 +4,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { asActor } from "@/lib/teams/acting";
-import { forgetTeams } from "@/lib/teams/store";
 import { addMember, asSystem, dropTeam, newTeamIn, randomLang, testUser } from "@/lib/teams/testing";
 
 import { pinnedVoices, savePin } from "./pins";
@@ -43,13 +42,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  for (const each of [team, otherTeam]) {
-    await asSystem.query(`delete from "fish_reference" where "teamId" = $1`, [each]);
-    await asSystem.query(`delete from "activity" where "teamId" = $1`, [each]);
-    await dropTeam(each);
-  }
+  for (const each of [team, otherTeam]) await dropTeam(each);
   for (const user of [u, v, outsider]) await user.cleanup();
-  forgetTeams();
 });
 
 afterAll(closeDb);

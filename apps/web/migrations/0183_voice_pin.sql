@@ -1,11 +1,10 @@
 -- The voices a collaborator always has spoken by fish.audio, whichever generator they chose.
 --
--- fish_reference."pinned" (0078) was one switch for the whole team, so one person's pin spent
--- everybody else's fish.audio credits too. A pin is now its owner's alone.
+-- One row per person: fish_reference."pinned" (0078) is the whole team's, so one person's pin
+-- spent everybody's fish.audio credits.
 --
--- Keyed to the reference: without one fish.audio has nothing to speak the voice from, so
--- removing it takes the pins with it. The update cascade is for move_team_lang, which moves a
--- language's references to another team.
+-- Keyed to the reference, without which fish.audio cannot speak the voice. The update cascade is
+-- for move_team_lang, which moves a language's references to another team.
 --
 -- Additive. The previous release still reads fish_reference."pinned", which is left as it was.
 create table "voice_pin" (
@@ -14,12 +13,10 @@ create table "voice_pin" (
   "lang"      text        not null,
   "voice"     text        not null,
   "createdAt" timestamptz not null default now(),
-  primary key ("teamId", "userId", "lang", "voice"),
+  primary key ("teamId", "lang", "voice", "userId"),
   foreign key ("teamId", "voice", "lang") references "fish_reference" ("teamId", "voice", "lang")
     on update cascade on delete cascade
 );
-
-create index "voice_pin_reference_idx" on "voice_pin" ("teamId", "voice", "lang");
 
 -- Each pin goes to whoever last set it. "updatedBy" is only the fallback: correcting the
 -- transcript or re-cutting the clip overwrites it.

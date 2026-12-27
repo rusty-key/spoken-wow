@@ -1,6 +1,6 @@
 /**
- * The generator a quest line is spoken by: fish.audio when the collaborator has pinned its
- * voice in the language (lib/voices/pins.ts), and their choice of generator otherwise.
+ * The generator a quest line is spoken by: fish.audio when the collaborator pinned its voice
+ * in the language, and their choice of generator otherwise.
  *
  * Keyed on the line's own voice, the NPC's, because that is what the file is named for: a
  * gossip file shared by many NPCs is one voice, so a pin on it has one answer. The narrator

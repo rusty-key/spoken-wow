@@ -1,14 +1,13 @@
 /**
- * The voices somebody always has spoken by fish.audio, in one language, whichever generator they
- * chose there. A pin is its owner's alone (voice_pin, migration 0183): it decides whose
- * fish.audio credits are spent, so one person's must never move another's lines.
+ * The voices somebody always has spoken by fish.audio in a language, whichever generator they
+ * chose. A pin spends its owner's fish.audio credits, so it must never move another's lines.
  */
 import "server-only";
 
 import type { Lang } from "@/lib/lang";
 import { queryAs, readAs } from "@/lib/teams/store";
 
-/** Not memoised: it is asked once per line or batch, and the app runs as two processes. */
+/** Not memoised: the app runs as two processes, and one would serve the other's old pins. */
 export async function pinnedVoices(lang: Lang, userId: string): Promise<Set<string>> {
   const rows = await readAs<{ voice: string }>(
     lang,
@@ -28,7 +27,7 @@ export async function savePin(voice: string, lang: Lang, userId: string, pinned:
     ]);
     return true;
   }
-  // Updates on conflict, so that a pin already there still counts as a row.
+  // Updates on conflict, so a pin already there still counts as a row.
   const { rowCount } = await queryAs(
     lang,
     `insert into "voice_pin" ("teamId", "userId", "lang", "voice")
