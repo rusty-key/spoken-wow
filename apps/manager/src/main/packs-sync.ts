@@ -325,6 +325,8 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
 
   const packs: { folder: string; files: { path: string; from: string }[] }[] = []
   let bytes = 0
+  /** A file that changes sides, which may be to another drive. */
+  let crossing: string | undefined
   for (const folder of input.folders) {
     throwIfAborted(ctx.signal)
     // A developer's link in a pack's place: it is not the manager's to move, and must not stop the others.
@@ -332,6 +334,7 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
     const local = [...(await packFiles(game, folder))]
     const placeOf = placesOf(game, folder, input.outside)
     if (local.length === 0 || (!leftovers.includes(folder) && local.every(([p, l]) => l.file === placeOf(p)))) continue
+    crossing ??= local.find(([p, l]) => l.file !== placeOf(p))?.[1].file
     packs.push({ folder, files: local.map(([p, l]) => ({ path: p, from: l.file })) })
     bytes += local.reduce((n, [, l]) => n + l.size, 0)
     total += local.length
@@ -344,10 +347,9 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
       // A drive without hard links (exFAT), or AddOns on another drive, gets a second copy of every clip until the old
       // one is removed. Only a clip that changes sides shows it: the other files stay on their drive.
       const to = input.outside ? staging.outside : staging.inside
-      const clip = packs.flatMap((p) => p.files.filter((f) => f.from !== placesOf(game, p.folder, input.outside)(f.path)))[0]
       const probe = path.join(to, 'probe')
       await fs.promises.mkdir(to, { recursive: true })
-      const links = await link((clip ?? packs[0]!.files[0]!).from, probe).then(() => true, () => false)
+      const links = await link(crossing ?? packs[0]!.files[0]!.from, probe).then(() => true, () => false)
       await fs.promises.rm(probe, { force: true })
       if (!links) await ensureFreeSpace(input.outside ? game.root : game.addOnsPath, bytes + MARGIN, formatBytes(bytes))
       report()
