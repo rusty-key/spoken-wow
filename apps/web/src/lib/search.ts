@@ -407,6 +407,18 @@ function order(a: CorpusLine, b: CorpusLine): number {
 }
 
 /**
+ * Which rows a `line` id names: its own, or every voice's (`{lineId}~{voice}`) where no NPC speaks
+ * it in the voice its file was made in. Players' packs and older links know only the plain id.
+ *
+ * Asked of the whole corpus: a plain row that another filter left out must not bring the other
+ * voices in for it.
+ */
+function lineLookup(corpus: Corpus, lineId: string): (line: CorpusLine) => boolean {
+  if (corpus.lines.some((line) => line.lineId === lineId)) return (line) => line.lineId === lineId;
+  return (line) => baseLineId(line.lineId) === lineId;
+}
+
+/**
  * Every line the filters admit, unpaged and in display order.
  *
  * Exported because regenerating "everything matching" acts on the whole set, not the page
@@ -498,7 +510,10 @@ export function matchingLines(
   if (noNarrator) lines = lines.filter((line) => !narratorOnly(line.voice, textOf(line)));
   // An id the corpus no longer carries matches nothing rather than everything, because a
   // report about a dropped line must not read as "here it is".
-  if (lineId) lines = lines.filter((line) => line.lineId === lineId);
+  if (lineId) {
+    const isLine = lineLookup(corpus, lineId);
+    lines = lines.filter(isLine);
+  }
   // Absent `dirty` means nobody asked, so nothing matches rather than everything - the
   // argument the line above makes, for the same reason.
   if (dirty) lines = lines.filter((line) => dirtyOf?.has(audioRelPath(line)) ?? false);

@@ -4,6 +4,7 @@
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
+import { asSystem } from "@/lib/teams/testing";
 
 import type { Submission } from "./contributions";
 import { hitFrom, installIdFrom, missingAudioRanking, recordMissingAudio } from "./missing-audio";
@@ -119,5 +120,71 @@ describe("missingAudioRanking", () => {
     ]);
     await recordMissingAudio("classic", installs[1]!, [{ lineId: "q:179:progress", packLang: lang, packVersion: "1.0.0" }]);
     expect((await missingAudioRanking(lang)).map((row) => row.lineId)).toEqual(["q:179:progress", lineA]);
+  });
+
+  describe("for a line spoken in more than one voice", () => {
+    const npcs = [quest, quest + 1];
+    const plainFile = `quests/${quest}-accept.mp3`;
+    const elderFile = `quests/${quest}-accept-tauren-male-elder.mp3`;
+
+    /** One speaker per flavor. The line's file was written in the warrior's voice. */
+    async function spokenBy(...flavors: string[]) {
+      await asSystem.query(
+        `insert into "quest_line"
+           ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "fileName", "text", "originalText", "generatable")
+         values ($1, 0, 'enUS', 1, true, 'extracted', 'accept', $2, $3, 'Kill six.', 'Kill six.', true)`,
+        [lineA, quest, `${quest}-accept`],
+      );
+      for (const [index, flavor] of flavors.entries()) {
+        await asSystem.query(
+          `insert into "quest_line_speaker" ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
+           values ($1, 0, 'enUS', $2, 'creature', $3, 'Test Speaker', 'tauren', 'male', 'warrior', 'tauren-male-warrior')`,
+          [lineA, 1_900_000_000 + index, npcs[index]],
+        );
+        await asSystem.query(
+          `insert into "npc" ("npcKind", "npcId", "race", "gender", "flavor", "provenance", "confirmed")
+           values ('creature', $1, 'tauren', 'male', $2, 'moderator', true)`,
+          [npcs[index], flavor],
+        );
+      }
+      await recordMissingAudio("classic", installs[0]!, [{ lineId: lineA, packLang: lang, packVersion: "1.0.0" }]);
+    }
+
+    async function take(file: string, lineId: string) {
+      await asSystem.query(
+        `insert into "take" ("teamId", "source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes")
+         values (team_of_lang($1), 'quests', $1, $2, $3, 1, true, 'generated', 100)`,
+        [lang, file, lineId],
+      );
+    }
+
+    const voiced = async () => (await missingAudioRanking(lang)).map((row) => [row.lineId, row.voiced]);
+
+    afterEach(async () => {
+      await asSystem.query(`delete from "take" where "file" = any($1::text[])`, [[plainFile, elderFile]]);
+      await asSystem.query(`delete from "quest_line_speaker" where "lineId" = $1`, [lineA]);
+      await asSystem.query(`delete from "npc" where "npcId" = any($1::int[])`, [npcs]);
+    });
+
+    it("counts the take of the only voice that speaks it", async () => {
+      await spokenBy("elder");
+      expect(await voiced()).toEqual([[lineA, false]]);
+      await take(elderFile, `${lineA}~tauren-male-elder`);
+      expect(await voiced()).toEqual([[lineA, true]]);
+    });
+
+    it("does not count a take in a voice nobody speaks it in any more", async () => {
+      await spokenBy("elder");
+      await take(plainFile, lineA);
+      expect(await voiced()).toEqual([[lineA, false]]);
+    });
+
+    it("is voiced only once every voice has a take", async () => {
+      await spokenBy("warrior", "elder");
+      await take(plainFile, lineA);
+      expect(await voiced()).toEqual([[lineA, false]]);
+      await take(elderFile, `${lineA}~tauren-male-elder`);
+      expect(await voiced()).toEqual([[lineA, true]]);
+    });
   });
 });

@@ -10,12 +10,14 @@
  *
  * Server-side only: it writes.
  */
+import { audioRelPath } from "@/lib/audio";
 import { db, queryIn } from "@/lib/db";
 import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { memoOn } from "@/lib/memo";
 import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
+import { liveQuestTakes } from "@/lib/quests/live-takes";
 import { matchingLines } from "@/lib/search";
 import { tableOf } from "@/lib/tables";
 import { gameOf, ownerOrAll } from "@/lib/teams/store";
@@ -78,7 +80,7 @@ export type MissingAudioRow = {
   packVersions: string[];
   /** The line's words, in the pack's language where the corpus has them, else English. */
   text: string | null;
-  /** A current take exists in that language: the players' packs are what is behind. */
+  /** Every voice of the line has a current take in that language: the players' packs are what is behind. */
   voiced: boolean;
 };
 
@@ -118,13 +120,49 @@ async function hiddenLines(packLang: string): Promise<string[]> {
   }
 }
 
+const filesKey = Symbol.for("spoken.quests-files-by-line");
+
+/** Each line's files, one per voice its NPCs speak it in, by the plain id players' packs send. */
+async function filesByLine(lang: Lang): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
+  const quests = await corpus(lang);
+  return memoOn(filesKey, quests.lines, () => {
+    const files = new Map<string, Set<string>>();
+    for (const line of quests.lines) {
+      const id = baseLineId(line.lineId);
+      const known = files.get(id);
+      if (known) known.add(audioRelPath(line));
+      else files.set(id, new Set([audioRelPath(line)]));
+    }
+    return files;
+  });
+}
+
+/**
+ * `voiced` by file, not by the take's lineId: a take in another voice carries `{lineId}~{voice}`,
+ * and one in a voice no NPC has any more stays live. A line the catalogue does not list, such as a
+ * book's, keeps what its takes say.
+ */
+async function voicedByFile(packLang: string, rows: MissingAudioRow[]): Promise<MissingAudioRow[]> {
+  if (rows.length === 0 || !(await knownLang(packLang))) return rows;
+  try {
+    const [files, { voiced }] = await Promise.all([filesByLine(packLang), liveQuestTakes(packLang)]);
+    return rows.map((row) => {
+      const own = files.get(row.lineId);
+      return own ? { ...row, voiced: [...own].every((file) => voiced.has(file)) } : row;
+    });
+  } catch (error) {
+    if (isCorpusEmpty(error)) return rows;
+    throw error;
+  }
+}
+
 /** The lines of one pack language, most players first, leaving out what the explorer hides by default. */
 export async function missingAudioRanking(packLang: string): Promise<MissingAudioRow[]> {
   const game = await gameOf(packLang as Lang);
   const hidden = await hiddenLines(packLang);
   // As the language's team, for the takes "voiced" reads. The hits are shared, so a language
   // nobody owns still lists them, all unvoiced.
-  return queryIn<MissingAudioRow>(
+  const rows = await queryIn<MissingAudioRow>(
     await ownerOrAll(packLang as Lang),
     `with ranked as (
        select "lineId", count(*)::int as "installs", max("lastSeen") as "lastSeen",
@@ -152,4 +190,5 @@ export async function missingAudioRanking(packLang: string): Promise<MissingAudi
       order by r."installs" desc, r."lastSeen" desc, r."lineId"`,
     [packLang, RANKING_LIMIT, BASE_LANG, hidden],
   );
+  return voicedByFile(packLang, rows);
 }

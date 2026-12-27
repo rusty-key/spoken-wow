@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { audioRelPath } from "./audio";
+import { variantFileName, variantLineId } from "./contributions/naming";
 import { npcKey } from "./corpus";
 import { spokenHash } from "./generation/spoken-hash";
 import { corpus as catalogue } from "./quests/catalogue";
@@ -652,6 +653,37 @@ describe("search by line id", () => {
     // What a report about a line the corpus has since dropped resolves to. The whole
     // corpus would be the wrong answer: it reads as "here it is" for something gone.
     expect(all({ line: "q:0:nonexistent" })).toEqual([]);
+  });
+
+  describe("of a line in other voices", () => {
+    const plain = corpus.lines.find((l) => l.source === "accept")!;
+    const inVoice = (voice: string) => ({
+      ...plain,
+      voice,
+      lineId: variantLineId(plain.lineId, voice),
+      fileName: variantFileName(plain.fileName, voice),
+    });
+    const [water, ogre] = [inVoice("elemental-water"), inVoice("ogre-male-standard")];
+    const ids = (lines: (typeof plain)[], options: Parameters<typeof matchingLines>[2], voiced = store) =>
+      matchingLines({ lines }, voiced, options).map((l) => l.lineId);
+
+    it("finds every voice's row by the plain id when no row carries it", () => {
+      expect(ids([water, ogre], { line: plain.lineId })).toEqual([water.lineId, ogre.lineId]);
+    });
+
+    it("finds only the plain row where there is one", () => {
+      expect(ids([plain, water], { line: plain.lineId })).toEqual([plain.lineId]);
+    });
+
+    it("shows no other voice when another filter leaves the plain row out", () => {
+      const voiced = new Set([audioRelPath(plain)]);
+      expect(ids([plain, water], { line: plain.lineId, state: "missing" }, voiced)).toEqual([]);
+    });
+
+    it("finds one voice's row by its own id, and none for a voice the line is not in", () => {
+      expect(ids([water, ogre], { line: water.lineId })).toEqual([water.lineId]);
+      expect(ids([water], { line: ogre.lineId })).toEqual([]);
+    });
   });
 });
 
