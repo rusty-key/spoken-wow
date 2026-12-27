@@ -314,8 +314,7 @@ function SpokenReadables:TitlePageOf(title, number, text)
 	return At(number) or At(number - 1) or At(number + 1)
 end
 
---- Whether a page of the open book was in a language this character does not know. By title, not until
---- ITEM_TEXT_CLOSED alone: a book opened over another may not close it first.
+--- By title, not until ITEM_TEXT_CLOSED alone: a book opened over another may not close it first.
 function SpokenReadables:ToldUnreadable()
 	local told = self.unreadable
 	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
@@ -325,7 +324,7 @@ end
 --- One page of a book tells for the rest: a later one can be too short to tell, and what opened it
 --- names the real words.
 function SpokenReadables:IsUnreadablePage(text)
-	return Spoken:IsUnreadable(text) or self:ToldUnreadable()
+	return self:ToldUnreadable() or Spoken:IsUnreadable(text)
 end
 
 --- The page id the client is showing, or nil. True beside it where the text is the corpus's

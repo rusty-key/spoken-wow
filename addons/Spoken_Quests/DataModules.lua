@@ -1176,13 +1176,12 @@ local function GreetingOfVoice(fileName)
 end
 
 local function UseUnreadableNotice(soundData)
-    local notice = Spoken:UnreadableNotice(soundData.unitIsObjectOrItem and "written" or "spoken", "gossip")
+    local notice = Spoken:UnreadableNotice(soundData.unitIsObjectOrItem and "written" or "spoken", "gossip",
+        soundData.name)
     if not notice then
         return false, "in a language this character does not know, and no pack has the notice"
     end
-    -- Per speaker: the queue would drop a second NPC's as the first one's again.
-    soundData.fileName = notice.key .. ":" .. tostring(soundData.unitGUID or soundData.name)
-    soundData.filePath = notice.path
+    soundData.fileName, soundData.filePath = notice.key, notice.path
     soundData.length, soundData.pieces, soundData.textOnly = notice.length, notice.pieces, notice.textOnly
     soundData.language, soundData.packText = notice.language, notice.text
     soundData.module = notice.packFolder and { METADATA = { AddonName = notice.packFolder } } or nil

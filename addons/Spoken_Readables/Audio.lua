@@ -369,12 +369,13 @@ function SpokenReadables:Recording(pageId)
 end
 
 function SpokenReadables:UnreadableClip()
-	local clip = Spoken:UnreadableNotice("written", "readables")
+	local title = (ItemTextGetItem and NotSecret(ItemTextGetItem())) or ""
+	local clip = Spoken:UnreadableNotice("written", "readables", title)
 	if not clip then
 		return nil
 	end
 	clip.present = {
-		header = (ItemTextGetItem and NotSecret(ItemTextGetItem())) or "",
+		header = title,
 		transcript = clip.text,
 		bullet = "book",
 		material = ItemTextGetMaterial and NotSecret(ItemTextGetMaterial()) or nil,

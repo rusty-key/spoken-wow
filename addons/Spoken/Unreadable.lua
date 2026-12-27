@@ -79,10 +79,11 @@ local WORDS_SECONDS = 4
 --- to hear or see.
 ---@param kind "written"|"spoken"
 ---@param source string
+---@param owner string|nil whose text it is: the queue drops a second notice of the same key
 ---@return table|nil notice { key, text, length, path?, pieces?, language?, packFolder?, voice?, textOnly? }
-function Unreadable:Notice(kind, source)
+function Unreadable:Notice(kind, source, owner)
     local notice = NOTICES[kind]
-    local key, readables = "unreadable:" .. kind, Sources:Get("readables")
+    local key, readables = "unreadable:" .. kind .. ":" .. tostring(owner), Sources:Get("readables")
     local recording = readables and readables.recording and readables.recording(notice.page)
     if recording then
         recording.key, recording.text = key, L[notice.words]
@@ -95,4 +96,4 @@ function Unreadable:Notice(kind, source)
 end
 
 function Spoken:IsUnreadable(text) return Unreadable:Is(text) end
-function Spoken:UnreadableNotice(kind, source) return Unreadable:Notice(kind, source) end
+function Spoken:UnreadableNotice(kind, source, owner) return Unreadable:Notice(kind, source, owner) end

@@ -741,6 +741,8 @@ local selectedGossipOption
 -- Set by picking any option, even one whose label could not be found, until the window closes:
 -- every page after the greeting was asked for.
 local gossipOptionPicked
+-- Whose notice that this character does not know their language was given in the window open.
+local toldUnreadable
 -- The gossip or greeting event whose window took a mute ahead, until the next window opens, it
 -- closes, or a read gives the NPC its voice back; and how often it has been read again for its text.
 local greetingMutedFor
@@ -2057,6 +2059,10 @@ function Addon:ShouldPlayGossip(guid, text, manual, followsOption)
         Debug:Note("gossip", "never", "greetings not read: NPC Greetings is set to never")
         return
     end
+    if toldUnreadable == npcKey and Spoken:IsUnreadable(text) then
+        Debug:Note("gossip", npcKey .. ":told", "line from %s not read: already said that this character does not know the language", npcKey)
+        return
+    end
     -- The once-per settings hold back the greeting an NPC opens with, not the pages after it.
     if followsOption then
         return true
@@ -2289,8 +2295,6 @@ local shownGossipTitle
 -- Which page that was. The direct event and the frame's OnShow can both deliver one page,
 -- and the second must not overwrite the label the first took.
 local shownGossipKey
--- Who has already said, in the window open, that this character does not know their language.
-local toldUnreadable
 
 --- A fresh gossip page: note which option led here and what the page offers next, whether or
 --- not it is read. With autoplay off it is not, and the next page's label would otherwise be
@@ -2333,10 +2337,7 @@ function Addon:GOSSIP_SHOW(event, manual)
         return
     end
 
-    -- The once-per settings let every page after the greeting through, each with the same notice.
-    local speaker = Spoken:IsUnreadable(gossipText) and (guid or targetName) or nil
-    local told = speaker and speaker == toldUnreadable and not manual
-    if told or not self:ShouldPlayGossip(guid, gossipText, manual, gossipOptionPicked) then
+    if not self:ShouldPlayGossip(guid, gossipText, manual, gossipOptionPicked) then
         GiveVoiceBack(event)
         return
     end
@@ -2355,7 +2356,9 @@ function Addon:GOSSIP_SHOW(event, manual)
             self:MarkGreetingHeard(guid, gossipText)
         end
     }
-    if Player:Enqueue(soundData, manual) and speaker then toldUnreadable = speaker end
+    if Player:Enqueue(soundData, manual) and Spoken:IsUnreadable(gossipText) then
+        toldUnreadable = guid or "unknown"
+    end
 end
 
 --- Stops a gossip or greeting line whose window closed, unless the player is still with its NPC.

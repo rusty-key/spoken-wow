@@ -51,6 +51,9 @@ end
 
 --- Said once for the book, however many pages are turned.
 function SpokenReadables:OnUnreadablePage(text)
+	if self:ToldUnreadable() then
+		return 0
+	end
 	local earlier = self:PlaceOf(self.lastPage)
 	self.lastPage = nil
 	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
@@ -58,19 +61,19 @@ function SpokenReadables:OnUnreadablePage(text)
 	local book = self:PlaceOf(self:OwnerPageOf(title, number, text))
 	self:MarkBookFound(book)
 	-- An earlier page too short to tell started the book, which would read this page's real words.
-	-- One played from the Compendium was asked for, and plays on.
+	-- A book played from the Compendium has no earlier page, and plays on.
 	if earlier and (not book or book == earlier) then self:StopReading(earlier) end
-	if self:ToldUnreadable() then
-		return 0
-	end
 	self.unreadable = { title = title }
 	if not SpokenReadablesSettings or SpokenReadablesSettings.autoplay == false then
 		return 0
 	end
 	self:Explain("not read: this character cannot read its language")
 	local clip = self:UnreadableClip()
-	self.unreadable.clip = clip and self.source:Enqueue(clip) and clip or nil
-	return self.unreadable.clip and 1 or 0
+	if not clip or not self.source:Enqueue(clip) then
+		return 0
+	end
+	self.unreadable.clip = clip
+	return 1
 end
 
 --- A readable from a quest completed before Spoken was installed may be long gone from the bags, and
