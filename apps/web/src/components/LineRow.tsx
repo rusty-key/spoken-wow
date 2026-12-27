@@ -12,7 +12,7 @@ import { fill } from "@/lib/site-text/format";
 import { RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
 import { useUiText } from "@/components/UiTextProvider";
 import type { UiText } from "@/lib/ui-text/en";
-import { ChevronDownIcon, MessageSquareIcon, MessageSquareQuoteIcon, PlayIcon } from "lucide-react";
+import { ChevronDownIcon, MessageSquareIcon, MessageSquareQuoteIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
 
 import ReportsBadge from "./ReportsBadge";
@@ -103,6 +103,8 @@ function SourceMark({ source, t }: { source: string; t: UiText["catalogue"]["row
 type Props = {
   line: ResultLine;
   current: boolean;
+  /** This row's clip is sounding now, so its button pauses it. */
+  playing: boolean;
   /** Whether to draw the "Made by" cell: the search sent it, so the viewer works here. */
   showTakes: boolean;
   showMadeBy: boolean;
@@ -218,6 +220,7 @@ export function newSpeaker(line: ResultLine, previous: ResultLine | undefined): 
 export default function LineRow({
   line,
   current,
+  playing,
   showTakes,
   showMadeBy,
   showRecordings,
@@ -350,10 +353,14 @@ export default function LineRow({
           disabled={!line.hasAudio}
           onClick={() => onPlay(line)}
           title={line.hasAudio ? `Play ${line.audioPath}` : undefined}
-          aria-label={fill(text.catalogue.columns.play + " {subject}", { subject })}
+          aria-label={
+            playing
+              ? fill(text.common.pause + " {subject}", { subject })
+              : fill(text.catalogue.columns.play + " {subject}", { subject })
+          }
           className="cat-play"
         >
-          <PlayIcon />
+          {playing ? <PauseIcon className="!ml-0" /> : <PlayIcon />}
         </button>
       </td>
 
