@@ -185,7 +185,9 @@ export function search(
 ): SearchResult {
   // A link to one page or book still opens it: a report or a contribution can name a hidden letter.
   const named = Boolean(filters.line) || filters.bookId !== undefined;
-  const listed = named ? pages : pages.filter((page) => !isAbsentLetter(page));
+  // Audio left behind and an open report are work somebody has to be able to find.
+  const wanted = (page: BookPage) => context.takes.has(page.id) || context.reports.has(page.id);
+  const listed = named ? pages : pages.filter((page) => !isAbsentLetter(page) || wanted(page));
   const all = listed.map((page) => decorate(page, context));
   const { counts, matched: unordered } = byState(matching(all, { ...filters, state: undefined }), filters.state);
   const matched = order(unordered);

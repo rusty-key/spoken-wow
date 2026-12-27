@@ -235,6 +235,17 @@ describe("a copied letter with no text in the language", () => {
     expect(ids([letter({ ownerKind: "item", ownerIds: [8383] })])).toEqual([]);
   });
 
+  it("stays listed where a real item owns it too", () => {
+    expect(ids([letter({ ownerKind: "item", ownerIds: [8383, 12345] })])).toEqual(["b:n1"]);
+  });
+
+  it("stays listed while it has audio or an open report", () => {
+    const voiced = context({ takes: new Map([["b:n1", take()]]) });
+    expect(search([letter()], voiced, { state: "stale" }).total).toBe(1);
+    const reported = context({ reports: new Map([["b:n1", 1]]) });
+    expect(search([letter()], reported, { reports: "open" }).total).toBe(1);
+  });
+
   it("still opens from a link to it", () => {
     expect(ids([page(), letter()], { line: "b:n1" })).toEqual(["b:n1"]);
     expect(ids([page(), letter()], { bookId: "n1" })).toEqual(["b:n1"]);

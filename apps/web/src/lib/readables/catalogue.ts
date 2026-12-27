@@ -486,7 +486,7 @@ async function pageIn(
 export function isAbsentLetter(page: Pick<BookPage, "missing" | "title" | "ownerKind" | "ownerIds">): boolean {
   if (!page.missing?.text || !isLetterCopyTitle(page.title)) return false;
   const { ownerKind } = page;
-  return !ownerKind || page.ownerIds.some((id) => !namesOneBook(ownerKind, id));
+  return !ownerKind || !page.ownerIds.some((id) => namesOneBook(ownerKind, id));
 }
 
 /** The book dropdown's options, derived from the corpus rather than hardcoded. */
