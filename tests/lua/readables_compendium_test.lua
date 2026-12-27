@@ -1541,7 +1541,7 @@ do
     B.ClipFor, B.HasAudio = clipFor, hasAudio
 end
 
--- The readables places.mjs leaves out (the Deprecated and TEST items, whose page is "Missing
+-- The readables book-info.mjs leaves out (the Deprecated and TEST items, whose page is "Missing
 -- Text") are neither listed nor counted, so every count can reach all.
 local placed = 0
 for _ in pairs(SpokenReadablesBookInfo.books) do placed = placed + 1 end
