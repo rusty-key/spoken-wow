@@ -161,14 +161,19 @@ local function PoolsOf(module, guid)
     return flavor and module.BarkPoolsByType[body .. "-" .. flavor] or nil
 end
 
+--- Nil in combat, when the distance is unknown: the client blocks the question about a friendly
+--- unit and reports the addon for asking, which pcall does not stop.
 local function Within(unit, check)
+    if InCombatLockdown and InCombatLockdown() then
+        return nil
+    end
     local ok, inside = pcall(CheckInteractDistance or error, unit, check)
-    return not ok or inside
+    return not ok or inside and true or false
 end
 
---- Nil for full volume.
+--- Nil for full volume, also at an unknown distance: the player was just at the NPC's window.
 local function LevelOf(module, unit)
-    if not unit or Within(unit, NEAR_CHECK) then
+    if not unit or Within(unit, NEAR_CHECK) ~= false then
         return nil
     end
     local wanted = Within(unit, MID_CHECK) and "mid" or "far"
@@ -283,7 +288,7 @@ local function Selected()
         return
     end
     -- The game's greeting fades out by about 45 yards, and the client tells an addon nothing past
-    -- 28: one selected from farther stays unsaid rather than heard across a city.
+    -- 28, or in combat: one selected from farther stays unsaid rather than heard across a city.
     if not Within("target", MID_CHECK) then
         return
     end
