@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { FLAVOR_FOLDER_LIST, SUPPORTED_FLAVORS, type Flavor, type GameInstall } from '../shared/types'
-import { canWriteQuick, foldsCase, samePath } from './guard'
+import { canWriteQuick, folderKey, foldsCase, samePath } from './guard'
 import { t } from './i18n'
 import { loadState, log, updateState } from './state'
 
@@ -409,22 +409,14 @@ export async function discoverUnixPaths(options: DiscoveryOptions = {}): Promise
 }
 
 /** The same folder reached twice (`/Volumes/Macintosh HD` is `/`) counts once: the first spelling stays. */
-async function dropSameFolders(list: string[], platform: NodeJS.Platform): Promise<string[]> {
+function dropSameFolders(list: string[], platform: NodeJS.Platform): string[] {
   const seen = new Set<string>()
-  const out: string[] = []
-  for (const p of list) {
-    let real = path.resolve(p)
-    try {
-      real = await fs.promises.realpath(p)
-    } catch {
-      // not there: keep the plain spelling
-    }
-    const key = foldsCase(platform) ? real.toLowerCase() : real
-    if (seen.has(key)) continue
+  return list.filter((p) => {
+    const key = folderKey(p, platform)
+    if (seen.has(key)) return false
     seen.add(key)
-    out.push(p)
-  }
-  return out
+    return true
+  })
 }
 
 /** Every folder worth looking in: Windows registry, Battle.net's list, default roots, each fixed drive; the macOS and Linux places on those systems. */

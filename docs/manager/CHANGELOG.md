@@ -2,6 +2,13 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
+## Unreleased
+
+- **Remove any game from the list** under Settings, Game Folders, including the ones the Manager found
+  by itself. *([rusty-key](https://github.com/rusty-key))*
+- **A game mounted in two places on Linux is listed and updated once.**
+  *([rusty-key](https://github.com/rusty-key))*
+
 ## 0.5.0 — 2026-12-26
 
 - **Stop /reload freezing with many voice packs:** turn on Keep Voice Files Outside AddOns under

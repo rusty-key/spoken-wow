@@ -21,7 +21,7 @@ import {
   parseTasklist,
   samePath
 } from '../src/main/guard'
-import { tmpDir, write } from './helpers'
+import { mountTable, tmpDir, write } from './helpers'
 
 describe('checkEntryPath', () => {
   const allowed = ['Spoken', 'Spoken_Places']
@@ -133,6 +133,38 @@ describe('folderKey', () => {
     expect(before).toBe(folderKey(path.join(dir, 'real', 'AddOns')))
     fs.mkdirSync(path.join(dir, 'real', 'AddOns'))
     expect(folderKey(path.join(dir, 'link', 'AddOns'))).toBe(before)
+  })
+
+  it('is one key for a folder and its bind mount on Linux, before and after the folder exists', () => {
+    const dir = tmpDir()
+    const real = path.join(dir, 'My Games', 'wow')
+    const mounted = path.join(dir, 'prefix', 'wow')
+    fs.mkdirSync(real, { recursive: true })
+    fs.mkdirSync(mounted, { recursive: true })
+    fs.mkdirSync(path.join(dir, 'prefix', 'wow2'))
+    mountTable([
+      ['0:30', '/', '/'],
+      ['8:1', '/', dir],
+      ['8:1', '/My Games/wow', mounted]
+    ])
+    const key = (...parts: string[]): string => folderKey(path.join(...parts), 'linux')
+    const before = key(mounted, 'AddOns')
+    expect(before).toBe(key(real, 'AddOns'))
+    fs.mkdirSync(path.join(real, 'AddOns'))
+    expect(key(real, 'AddOns')).toBe(before)
+    // A name that only starts like the mount point is another folder.
+    expect(key(dir, 'prefix', 'wow2')).not.toBe(key(real))
+  })
+
+  it('tells apart the same path on two disks', () => {
+    const dir = tmpDir()
+    for (const d of ['a', 'b']) fs.mkdirSync(path.join(dir, d, 'wow'), { recursive: true })
+    mountTable([
+      ['0:30', '/', '/'],
+      ['8:1', '/', path.join(dir, 'a')],
+      ['8:2', '/', path.join(dir, 'b')]
+    ])
+    expect(folderKey(path.join(dir, 'a', 'wow'), 'linux')).not.toBe(folderKey(path.join(dir, 'b', 'wow'), 'linux'))
   })
 })
 

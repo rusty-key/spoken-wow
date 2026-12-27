@@ -12,7 +12,7 @@ import { describeFlavorFolder, discoverUnixPaths, findCandidatePaths, parseProdu
 import { ManagerService } from '../src/main/service'
 import { computeStatuses } from '../src/main/status'
 import { FEED_URL, ManagerUpdater, MANUAL_UPDATE_URL, feedFileFor, parseFeedVersion, updateMode, type UpdaterLike } from '../src/main/updater'
-import { makeGame, startServer, tmpDir, toc, write, type TestServer } from './helpers'
+import { makeGame, mountTable, startServer, tmpDir, toc, write, type TestServer } from './helpers'
 
 const WOW = 'World of Warcraft'
 
@@ -148,6 +148,21 @@ describe('finding the game on Linux (Wine)', () => {
 })
 
 // ---------------------------------------------------------------- letter case in game folders
+
+describe('a game folder bind-mounted into a Wine prefix', () => {
+  it('is listed once', async () => {
+    const home = tmpDir()
+    const plain = mkdirs(home, 'Games', WOW)
+    const mounted = mkdirs(home, 'Games', 'battlenet', 'drive_c', 'Program Files (x86)', WOW)
+    for (const root of [plain, mounted]) mkdirs(root, '_forever_', 'Interface', 'AddOns')
+    mountTable([
+      ['8:1', '/', '/'],
+      ['8:1', plain, mounted]
+    ])
+    const games = await scanGames(tmpDir(), { platform: 'linux', discovery: { platform: 'linux', homedir: home, winePrefix: '' } })
+    expect(games.map((g) => g.root)).toEqual([path.join(plain, '_forever_')])
+  })
+})
 
 describe('names inside a game folder keep the case found on disk', () => {
   it('uses interface/addons as they are spelled, and Interface/AddOns when they are missing', async () => {
