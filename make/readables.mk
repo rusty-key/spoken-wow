@@ -52,7 +52,7 @@ export: ## book_line -> addons/Spoken_Readables/Data/Books.lua (needs DATABASE_U
 # DATABASE_URL. book-info.json holds the books BookInfo.lua leaves out, for their voice packs.
 # ARGS=--no-db needs DATABASE_URL alone: placed books keep their place, new ones get none yet.
 book-info: ## book_page + world DB + client maps -> Data/BookInfo.lua and pipelines/readables/book-info.json (needs DATABASE_URL; ARGS=--no-db without the world DB)
-	@node $(PIPELINE)/tools/places.mjs $(ARGS)
+	@node $(PIPELINE)/tools/book-info.mjs $(ARGS)
 
 lookup: ## take -> the pack's Data/Sounds.lua (LOCALE=xx: into build/readables/xx; needs DATABASE_URL)
 	@node $(PIPELINE)/tools/build-lookup.mjs --lang=$(or $(LOCALE),enUS)
