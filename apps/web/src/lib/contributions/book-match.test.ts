@@ -126,6 +126,18 @@ describe("matchBook", () => {
         .toEqual({ kind: "new-book", title: "Schlichter Brief", pageNumber: 1, via: "none" });
     });
 
+    it("is not matched by the letter's title when the client sent no item", () => {
+      expect(matchBook(row({ locale: "deDE", text: "Seid gegrüßt, $c!", meta: { book: "Schlichter Brief", number: "1" } }), letters))
+        .toEqual({ kind: "new-book", title: "Schlichter Brief", pageNumber: 1, via: "none" });
+    });
+
+    it("leaves a book of the same title alone when another item or object opened it", () => {
+      for (const opener of ["item", "object"]) {
+        expect(matchBook(row({ locale: "deDE", text: "Neue Worte", meta: { [opener]: "12", book: "Schlichter Brief", number: "1" } }), letters))
+          .toMatchObject({ kind: "correction", lineId: "b:nsfk", via: "title" });
+      }
+    });
+
     it("is not told apart from pages with the same words by the letter's title", () => {
       const twins = indexCorpus([
         page("b:x", "x", 1, { enUS: "Lok'tar, $N!" }, { deDE: "Schlichter Brief" }, ["item", 8383]),
