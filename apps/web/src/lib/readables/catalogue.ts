@@ -31,7 +31,7 @@ import {
   pageKeyOf,
   lineIdOfKey,
 } from "./tools";
-import { speakPlayerTokens } from "@/lib/player-words";
+import { playerWordsColumn, speakPlayerTokens } from "@/lib/player-words";
 import { layoutOf } from "@/lib/generation/layout";
 import type { TakeProvider } from "@/lib/generation/providers";
 import { madeByOf, type MadeBy } from "@/lib/takes/made-by";
@@ -188,7 +188,7 @@ function stampSql(game: Game, lang: Lang): { sql: string; params: unknown[] } {
            ${bookPageStamp(game)} || '|' ||
            ${nameStamp(game, ["item", "gameobject"])} || '|' ||
            -- voiced() speaks a team's tokens in its row's words, so they are part of a page.
-           coalesce((select "playerWords"::text from "language" where "code" = $1), ''))`,
+           coalesce((select ${playerWordsColumn(game)}::text from "language" where "code" = $1), ''))`,
     params: [lang],
   };
 }
@@ -202,9 +202,9 @@ function stampSql(game: Game, lang: Lang): { sql: string; params: unknown[] } {
  * page holding a $N down as `substitution`, which the word now speaks. isGeneratable is the
  * extract's rule, so asking it again changes nothing else.
  */
-function voiced(text: string, lang: Lang, title?: string) {
-  const said = speakPlayerTokens(text, lang);
-  const heading = title && speakPlayerTokens(title, lang);
+function voiced(game: Game, text: string, lang: Lang, title?: string) {
+  const said = speakPlayerTokens(text, lang, null, game);
+  const heading = title && speakPlayerTokens(title, lang, null, game);
   const spoken = heading ? spokenWithTitle(heading, said) : spokenText(said);
   const lines = heading ? spokenWithTitle(heading, said, spokenLines) : spokenLines(said);
   // Hashed as sent: the title's line break is the one newline spoken text keeps. Without a
@@ -331,7 +331,7 @@ async function build(game: Game, lang: Lang): Promise<BookPage[]> {
     return {
       ...base,
       text: row.text,
-      ...voiced(row.text, lang, spokenTitle(row.pageNumber, title)),
+      ...voiced(game, row.text, lang, spokenTitle(row.pageNumber, title)),
       ...(title === undefined && { missing: { text: false, title: true } }),
     };
   });
@@ -371,17 +371,17 @@ async function overlay(game: Game, lang: Lang, stamps: { stamp: string; override
   if (overrides.size === 0) return base;
   return base.map((page) => {
     const override = overrides.get(page.id);
-    const said = override && spokenOverride(page, override.text, lang);
+    const said = override && spokenOverride(game, page, override.text, lang);
     return said ? { ...page, ...said, override: viewOf(override, page.text) } : page;
   });
 }
 
-function spokenOverride(page: BookPage, text: string, lang: Lang): ReturnType<typeof voiced> | undefined {
+function spokenOverride(game: Game, page: BookPage, text: string, lang: Lang): ReturnType<typeof voiced> | undefined {
   // A page with no text of its own has nothing for an override to stand on.
   if (page.missing?.text) return undefined;
   // An English title standing in for the language's own is shown but never said.
   const title = page.missing?.title ? undefined : page.title;
-  return voiced(text, lang, spokenTitle(page.pageNumber, title));
+  return voiced(game, text, lang, spokenTitle(page.pageNumber, title));
 }
 
 /**
@@ -389,8 +389,9 @@ function spokenOverride(page: BookPage, text: string, lang: Lang): ReturnType<ty
  * then the line-kept one's. Empty where the overlay ignores the override.
  */
 export async function overrideSpokenHashes(lang: Lang, lineId: string, text: string): Promise<string[]> {
-  const page = (await baseCatalogue(lang)).find((p) => p.id === lineId);
-  const said = page && spokenOverride(page, text, lang);
+  const game = await gameOf(lang);
+  const page = (await gameCatalogue(game, lang)).find((p) => p.id === lineId);
+  const said = page && spokenOverride(game, page, text, lang);
   return said ? [...new Set([said.hash, said.hashLines])] : [];
 }
 

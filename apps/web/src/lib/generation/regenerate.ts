@@ -239,7 +239,7 @@ export async function regenerateLine(
         // `line.text`, not `source`: code cannot tell a rewrite's respellings from a real change of
         // wording, and a respelling must never reach the screen. Tokens as the voice said them, or
         // a subtitle names the player over a voice saying "adventurer".
-        shownText: speakQuestTokens(line.text, lang, line.playerGender),
+        shownText: speakQuestTokens(line.text, lang, line.playerGender, line.game),
       },
       // A clip ffprobe cannot read still commits, with no length: the pack build measures
       // what is missing.

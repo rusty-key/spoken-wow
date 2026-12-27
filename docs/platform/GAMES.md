@@ -28,6 +28,10 @@ text in tables of its own.
   an invite's for the game of the team it joins. Barks are Classic's, so only its maintainers edit
   them.
 - **TBC is Classic.** It adds to Classic's content, so it needs no tables of its own.
+- **Each game says its own player words**, what a recording says for `$N`, `$C` and `$R`: Classic's
+  are in `language."playerWords"`, Retail's in `language."retailPlayerWords"` (migration 0187).
+  Neither falls back to the other. A game with none says Spoken's own words, or refuses the line in a
+  language Spoken has none for.
 - **A query says its game.** `lib/tables.ts` names a game's table (`tableOf(game, "quest_line")`).
   Nothing switches the connection's `search_path`: a query that forgot to say would read Classic
   without an error.
@@ -233,5 +237,5 @@ a real one with the same words, as Classic's import does.
 id with other words becomes another wording (`:w{n}`), its takes move to the new id, and players
 download those lines again. Until then a line both games have is voiced twice.
 
-**Dropping.** Back up and drop the `retail` schema, then delete Retail's teams. Classic has nothing to
-clean up.
+**Dropping.** Back up and drop the `retail` schema and `language."retailPlayerWords"`, then delete Retail's
+teams. Classic has nothing to clean up.

@@ -21,6 +21,7 @@
  * the copy that counts.
  */
 
+import type { Game } from "./game";
 import { BASE_LANG, type Lang } from "./lang";
 import { CLIENT_ESCAPE, speakQuestTokens } from "./player-words";
 import { isModelVoice } from "./voices/voices";
@@ -68,6 +69,7 @@ type GatedLine = {
   skipReason: string | null;
   voice?: string;
   lang?: Lang;
+  game?: Game;
   playerGender?: "m" | "f" | null;
 };
 
@@ -82,7 +84,7 @@ export function unvoicedReason(line: GatedLine, effectiveText: string): Unvoiced
   if (line.voice !== undefined && isModelVoice(line.voice)) return "no-voice";
   // Judged on what would be sent: a translation's $N is spoken as its language's word
   // (player-words.ts), so it is not what stops the line.
-  const spoken = speakQuestTokens(effectiveText, line.lang ?? BASE_LANG, line.playerGender ?? null);
+  const spoken = speakQuestTokens(effectiveText, line.lang ?? BASE_LANG, line.playerGender ?? null, line.game);
   return hasInvalidChars(spoken) ? "invalid-chars" : null;
 }
 
@@ -96,6 +98,7 @@ export function skipReasonFor(
   text: string,
   lang: Lang = BASE_LANG,
   playerGender: "m" | "f" | null = null,
+  game?: Game,
 ): "invalid-chars" | null {
-  return hasInvalidChars(speakQuestTokens(text, lang, playerGender)) ? "invalid-chars" : null;
+  return hasInvalidChars(speakQuestTokens(text, lang, playerGender, game)) ? "invalid-chars" : null;
 }

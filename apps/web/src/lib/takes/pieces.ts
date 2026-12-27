@@ -256,7 +256,7 @@ async function currentQuestText(game: Game, lang: Lang, files: string[]): Promis
   const texts = new Map<string, string>();
   for (const { stem, text, playerGender } of rows) {
     const file = `${stem}.mp3`;
-    if (!texts.has(file)) texts.set(file, speakQuestTokens(text, lang, playerGender));
+    if (!texts.has(file)) texts.set(file, speakQuestTokens(text, lang, playerGender, game));
   }
   return texts;
 }

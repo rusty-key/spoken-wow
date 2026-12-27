@@ -3,10 +3,11 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useState } from "react";
 
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { DeclinedForms, Lang, PlayerForms, PlayerWords } from "@/lib/lang";
+import type { DeclinedForms, PlayerForms, PlayerWords } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { withLang } from "@/lib/lang";
 import { PLAYER_WORD_LIMIT } from "@/lib/player-words";
@@ -77,12 +78,10 @@ const emptyCase = (): CaseRow => ({ n: "", m: { name: "", race: "" }, f: { name:
 
 /** A language's player words, for its text maintainers: what every recording says for the reader. */
 export default function PlayerWordsEditor({
-  lang,
   initial,
   defaults,
   saved: hasRow,
 }: {
-  lang: Lang;
   initial: PlayerWords | null;
   /** Spoken's own words for the language, which Reset returns to. */
   defaults: PlayerWords | null;
@@ -91,6 +90,7 @@ export default function PlayerWordsEditor({
 }) {
   const t = useUiText().playerWords;
   const router = useRouter();
+  const place = usePlace();
   const [words, setWords] = useState<Draft>(() => draftOf(initial));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -113,7 +113,7 @@ export default function PlayerWordsEditor({
     setBusy(true);
     setError(null);
     const body = next && { m: formsOf(next, "m"), f: formsOf(next, "f"), quantity: next.quantity };
-    const result = await send(withLang({ lang, team: null }, "/api/languages/player-words"), "PUT", { words: body });
+    const result = await send(withLang(place, "/api/languages/player-words"), "PUT", { words: body });
     setBusy(false);
     if (!result.ok) return setError(result.error);
     if (!next) setWords(draftOf(defaults));

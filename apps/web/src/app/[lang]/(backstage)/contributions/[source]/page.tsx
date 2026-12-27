@@ -323,7 +323,7 @@ export default async function Page({
         const envelope = parseEnvelope(row.raw);
         const classQuest = envelope.ok ? classQuestOf(envelope.value) : null;
         const english = englishOf(row);
-        return [row.id, { ...checkLine({ text: row.text, english, locale: row.locale, readers, classQuest }), english }];
+        return [row.id, { ...checkLine({ text: row.text, english, locale: row.locale, readers, classQuest, game }), english }];
       }),
     );
   }

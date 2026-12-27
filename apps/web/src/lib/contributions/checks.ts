@@ -11,6 +11,7 @@
  * CLIENT-SAFE: no database, no server-only imports. The page computes it on the server and the
  * table renders what it found.
  */
+import type { Game } from "@/lib/game";
 import { BASE_LANG, clientLang } from "@/lib/lang";
 
 import type { ReaderJudgement } from "./reader-copies";
@@ -101,6 +102,7 @@ export function checkLine({
   locale,
   readers,
   classQuest,
+  game,
 }: {
   text: string | null;
   /** The English line this one translates, or null where none was found. */
@@ -109,6 +111,8 @@ export function checkLine({
   readers?: ReaderJudgement | null;
   /** The sender's class, where only that class can take the quest. */
   classQuest?: string | null;
+  /** The game it was sent from, whose player words it would be spoken in; absent means Classic. */
+  game?: Game;
 }): LineCheck {
   if (!sent?.trim()) return { verdict: "drop", findings: [{ tone: "drop", message: "No text was sent." }] };
   // Checked as it would be kept: with the words the copies show to be the line's own put back.
@@ -170,7 +174,7 @@ export function checkLine({
     }
   }
 
-  for (const hint of textHints(text, locale)) findings.push({ tone: "fix", message: sentence(hint) });
+  for (const hint of textHints(text, locale, game)) findings.push({ tone: "fix", message: sentence(hint) });
   // Beside the verdict rather than in it: the game's own `<딸꾹>` is no fault to fix, only a line
   // an override could voice better.
   const cues: Finding[] = cuesIn(text, clientLang(locale) ?? BASE_LANG).map((cue) => ({
