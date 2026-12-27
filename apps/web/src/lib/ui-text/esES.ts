@@ -2020,7 +2020,7 @@ const esES: Dictionary = {
     },
     reference: {
       addClipFirst: "Añade antes un clip.",
-      alwaysUse: "Decir siempre esta voz con fish.audio",
+      alwaysUse: "Decir siempre esta voz con fish.audio para mí",
       cut: "Cortar referencia",
       from: "Desde (s)",
       importSeed: "Importar los clips semilla de {voice}, combinados en una sola toma",
@@ -2029,7 +2029,7 @@ const esES: Dictionary = {
       clip: "Clip",
       importFailed: "la importación falló ({status})",
       noClipsNoSeed: "Todavía no hay clips ni clips semilla para esta voz. Sube alguno en la pestaña de ElevenLabs para cortar una referencia.",
-      pinNote: "Sus líneas van a fish.audio incluso para quien genera con ElevenLabs, con su propia clave y ajustes de fish.audio. Una línea narrada va con ella, así que el narrador también necesita una referencia.",
+      pinNote: "Solo afecta a lo que generas tú: sus líneas van a fish.audio aunque generes con ElevenLabs, con tu clave y tus ajustes de fish.audio. Una línea narrada va con ella, así que el narrador también necesita una referencia.",
       reCut: "Volver a cortar",
       requestFailed: "falló ({status})",
       saveTranscript: "Guardar la transcripción",

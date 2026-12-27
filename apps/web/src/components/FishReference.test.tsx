@@ -12,7 +12,6 @@ const cut: ReferenceView = {
   endSec: 20,
   transcript: "Hello there.",
   clipHash: "hash",
-  pinned: false,
 };
 const fetchMock = vi.fn();
 beforeEach(() => {

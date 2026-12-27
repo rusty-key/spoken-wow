@@ -10,6 +10,7 @@ import { Fragment, useEffect, useRef, useState, type Dispatch, type SetStateActi
 import { ChevronDown, Loader2, Pause, Pencil, Pin, Play, Search, Sparkles } from "lucide-react";
 
 import FishReference, { type ReferenceView } from "./FishReference";
+import PinVoice from "./PinVoice";
 import VoiceSamples from "./VoiceSamples";
 import AccountVoicePicker from "./voices/AccountVoicePicker";
 import { cloneVoice } from "./voices/PopulateDialog";
@@ -94,6 +95,9 @@ type Props = {
   /** This language's fish.audio references, by voice. */
   references: Record<string, ReferenceView>;
   setReferences: Dispatch<SetStateAction<Record<string, ReferenceView>>>;
+  /** The voices the viewer pinned to fish.audio: theirs alone. */
+  pins: ReadonlySet<string>;
+  setPins: Dispatch<SetStateAction<ReadonlySet<string>>>;
   /** The directions per race and per voice, as the settings currently in force hold them. */
   raceTags: Record<string, string>;
   /**
@@ -120,6 +124,8 @@ export default function VoiceSlotList({
   seedSlots,
   references,
   setReferences,
+  pins,
+  setPins,
   raceTags,
   directs,
   editing,
@@ -276,6 +282,15 @@ export default function VoiceSlotList({
     );
   }
 
+  function setPinned(voice: string, pinned: boolean) {
+    setPins((current) => {
+      const next = new Set(current);
+      if (pinned) next.add(voice);
+      else next.delete(voice);
+      return next;
+    });
+  }
+
   function status(slot: VoiceSlot): Status {
     if (tab === "voicestudio") {
       if (voiceStudioPresent?.has(slot.name)) return { tone: "good", label: "profile available" };
@@ -283,9 +298,8 @@ export default function VoiceSlotList({
       return { tone: "fix", label: "profile missing" };
     }
     if (tab === "fish") {
-      const reference = references[slot.name];
-      if (!reference) return { tone: "quiet", label: t.noReference };
-      return reference.pinned
+      if (!references[slot.name]) return { tone: "quiet", label: t.noReference };
+      return pins.has(slot.name)
         ? { tone: "info", label: t.pinned, pinned: true }
         : { tone: "info", label: t.referenceState };
     }
@@ -307,7 +321,7 @@ export default function VoiceSlotList({
     ],
     fish: [
       { key: "noref", label: t.noReference, tone: "quiet", test: (s) => !references[s.name] },
-      { key: "pinned", label: t.pinnedShort, tone: "info", test: (s) => Boolean(references[s.name]?.pinned) },
+      { key: "pinned", label: t.pinnedShort, tone: "info", test: (s) => pins.has(s.name) },
     ],
     voicestudio: [{ key: "missing", label: "profile missing", tone: "fix", test: (s) => status(s).tone === "fix" }],
   };
@@ -655,12 +669,21 @@ export default function VoiceSlotList({
                                           setSamples((current) => ({ ...current, [slot.name]: next }))
                                         }
                                         initial={references[slot.name] ?? null}
-                                        onChange={(next) =>
+                                        onChange={(next) => {
                                           setReferences((current) => {
                                             const { [slot.name]: _, ...rest } = current;
                                             return next ? { ...rest, [slot.name]: next } : rest;
-                                          })
-                                        }
+                                          });
+                                          // Removing the reference removed its pins with it.
+                                          if (!next) setPinned(slot.name, false);
+                                        }}
+                                      />
+                                    )}
+                                    {tab === "fish" && references[slot.name] && (
+                                      <PinVoice
+                                        voice={slot.name}
+                                        pinned={pins.has(slot.name)}
+                                        onChange={(next) => setPinned(slot.name, next)}
                                       />
                                     )}
                                   </div>
@@ -877,11 +900,6 @@ function ReferencePlayer({ voice, reference }: { voice: string; reference: Refer
         src={withLang(place, `/api/voices/${voice}/reference/audio?v=${reference.clipHash}`)}
         className="vo-reference"
       />
-      {reference.pinned && (
-        <p className="vo-note">
-          Pinned: every line of this voice is spoken by fish.audio, whichever generator is active.
-        </p>
-      )}
     </div>
   );
 }

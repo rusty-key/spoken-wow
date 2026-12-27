@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    plan = await planQuestsByFilters(body.filters, lang, provider);
+    plan = await planQuestsByFilters(body.filters, lang, provider, userId);
   } else {
     if (!Array.isArray(body.lineIds) || body.lineIds.some((id) => typeof id !== "string")) {
       return NextResponse.json(

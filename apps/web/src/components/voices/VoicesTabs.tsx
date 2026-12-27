@@ -65,6 +65,8 @@ type Props = {
   /** Slots with seed clips to import in this language. */
   seedSlots: string[];
   initialReferences: Record<string, ReferenceView>;
+  /** The voices the viewer pinned to fish.audio. */
+  initialPins: string[];
   raceTags: Record<string, string>;
   voiceStudio: Promise<VoiceStudioView | null>;
   manager: boolean;
@@ -108,6 +110,7 @@ export default function VoicesTabs(props: Props) {
   const [showSettings, setShowSettings] = useState(false);
   const [samples, setSamples] = useState(props.initialSamples);
   const [references, setReferences] = useState(props.initialReferences);
+  const [pins, setPins] = useState<ReadonlySet<string>>(() => new Set(props.initialPins));
   const settled = useSettled(props.account);
   const account: AccountView | null | undefined =
     settled &&
@@ -389,6 +392,8 @@ export default function VoicesTabs(props: Props) {
           seedSlots={props.seedSlots}
           references={references}
           setReferences={setReferences}
+          pins={pins}
+          setPins={setPins}
           raceTags={props.raceTags}
           directs={props.directs}
           editing={editing}
