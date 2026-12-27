@@ -10,7 +10,7 @@ import { setUiLanguage } from '../src/renderer/src/strings'
 
 afterEach(() => setUiLanguage('enUS'))
 
-const OFF: AudioOutside = { on: false, wanted: null, blocked: null, left: [] }
+const OFF: AudioOutside = { on: false, wanted: null, blocked: null, linked: null, left: [] }
 const ES = productById('quests-audio-esES')!
 
 const progress = (over: Partial<JobProgress>): JobProgress => ({ jobId: 'j', gameId: 'g1', lane: 'g1', productId: ES.id, action: 'install', phase: 'installing', received: 0, total: 0, bytesPerSecond: 0, ...over })
@@ -23,7 +23,7 @@ function stateWith(jobs: JobProgress[], products: Product[] = [ES, productById('
 type ViewProps = Parameters<typeof AudioOutsideView>[0]
 function draw(props: Partial<ViewProps>): string {
   const none = (): void => undefined
-  return renderToStaticMarkup(createElement(AudioOutsideView, { now: OFF, asked: null, confirming: false, job: undefined, waiting: '', error: '', onChange: none, onMove: none, onDismiss: none, onCancel: none, ...props }))
+  return renderToStaticMarkup(createElement(AudioOutsideView, { now: OFF, asked: null, confirming: null, job: undefined, waiting: '', error: '', onChange: none, onMove: none, onDismiss: none, onCancel: none, ...props }))
 }
 const checked = (html: string): boolean => /<input[^>]* checked=""/.test(html)
 const disabled = (html: string): boolean => /<input[^>]* disabled=""/.test(html)
@@ -57,6 +57,17 @@ describe('the switch', () => {
     expect(disabled(html)).toBe(true)
     expect(html).toContain('Needs Spoken 3.17.0')
     expect(disabled(draw({}))).toBe(false)
+  })
+
+  it('asks once, with every reason to stop', () => {
+    const linked = { ...OFF, linked: 'Interface' }
+    const both = draw({ now: linked, asked: true, confirming: { linked: true, running: true } })
+    expect(both).toContain('Interface is a link to another folder')
+    expect(both).toContain('World of Warcraft is running')
+    expect(both.split('>Move Anyway</button>')).toHaveLength(2)
+    expect(draw({ now: linked, asked: true, confirming: { linked: true, running: false } })).not.toContain('is running')
+    expect(draw({ asked: true, confirming: { linked: false, running: true } })).not.toContain('is a link')
+    expect(draw({ now: linked })).not.toContain('Move Anyway')
   })
 
   it('keeps the message of a finished move, and shows a failure once', () => {

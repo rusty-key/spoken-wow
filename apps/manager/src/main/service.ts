@@ -15,7 +15,7 @@ import { cleanContributorTmp, cleanLeftovers, clearDownloads } from './cleanup'
 import { ContributorService, NO_SECRET_BOX, withUserAgent } from './contributor'
 import type { SecretBox } from './contributor-store'
 import { addGame, notSupportedMessage, removeGame, scanGames } from './games'
-import { allowedFolders, folderKey, isGameRunning, isLinked } from './guard'
+import { allowedFolders, folderKey, isGameRunning, isLinked, isLinkedCheckout, linkedCheckoutMessage } from './guard'
 import { fetchReleases } from './github'
 import { t, setMainLanguage } from './i18n'
 import { installProduct, recoverInterrupted, uninstallProduct, type FsOps, type JobContext } from './install'
@@ -748,6 +748,7 @@ export class ManagerService {
       on,
       wanted: this.moves.get(gameId)?.on ?? null,
       blocked: on ? null : await this.outsideBlocked(game),
+      linked: await this.linkedAddOns(game),
       left: on ? await foldersWithAudioInAddOns(game, this.voiceFolders()) : []
     }
   }
@@ -757,12 +758,15 @@ export class ManagerService {
     return [...new Set(voices.flatMap(allowedFolders))]
   }
 
+  private async linkedAddOns(game: GameInstall): Promise<string | null> {
+    for (const dir of [game.addOnsPath, path.dirname(game.addOnsPath)]) if (await isLinked(dir)) return path.basename(dir)
+    return null
+  }
+
   /** In plain words; null when nothing stops it. */
   private async outsideBlocked(game: GameInstall): Promise<string | null> {
     if (!isSupportedFlavor(game.flavor)) return notSupportedMessage(game.flavorFolder)
-    for (const dir of [game.addOnsPath, path.dirname(game.addOnsPath)]) {
-      if (await isLinked(dir)) return t('service.outsideLinked', { folder: path.basename(dir) })
-    }
+    if (await isLinkedCheckout(game.addOnsPath)) return linkedCheckoutMessage()
     // Another game reading the same AddOns folder would look for the clips in its own Sound folder, and play none.
     const folder = folderKey(game.addOnsPath)
     const other = this.games.find((g) => g.id !== game.id && folderKey(g.addOnsPath) === folder)

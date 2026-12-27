@@ -25,13 +25,19 @@ export function waitText(state: State, waiting: JobProgress): string {
   return running.phase === 'downloading' && percent !== null ? S.jobs.waitDownload(name, percent) : S.jobs.waitInstall(name)
 }
 
+/** Why a move needs the player's word first. */
+interface Reasons {
+  linked: boolean
+  running: boolean
+}
+
 export function AudioOutsideSwitch({ game }: { game: GameInstall }): ReactNode {
   const { state, actions } = useStore()
   const [now, setNow] = useState<AudioOutside | null>(null)
   const [error, setError] = useState('')
   /** The position clicked, until the main process has taken it. */
   const [asked, setAsked] = useState<boolean | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, setConfirming] = useState<Reasons | null>(null)
   const newest = useRef(0)
   /** Only the newest answer counts: an older one can arrive after it and would move the box back. */
   const load = useCallback(async (): Promise<void> => {
@@ -48,7 +54,7 @@ export function AudioOutsideSwitch({ game }: { game: GameInstall }): ReactNode {
   if (!now) return null
 
   const move = async (on: boolean): Promise<void> => {
-    setConfirming(false)
+    setConfirming(null)
     try {
       await api().setAudioOutside(game.id, on)
       await load()
@@ -63,7 +69,9 @@ export function AudioOutsideSwitch({ game }: { game: GameInstall }): ReactNode {
     const running = await api()
       .gameRunning(game.id)
       .catch(() => false)
-    if (running) setConfirming(true)
+    // Turning it off is safe for a game that shares the folder: the clips come back to where it looks.
+    const linked = on && now.linked !== null
+    if (linked || running) setConfirming({ linked, running })
     else await move(on)
   }
   return (
@@ -77,7 +85,7 @@ export function AudioOutsideSwitch({ game }: { game: GameInstall }): ReactNode {
       onChange={(on) => void change(on)}
       onMove={() => asked !== null && void move(asked)}
       onDismiss={() => {
-        setConfirming(false)
+        setConfirming(null)
         setAsked(null)
       }}
       onCancel={() => job && actions.cancel(job.jobId)}
@@ -88,8 +96,8 @@ export function AudioOutsideSwitch({ game }: { game: GameInstall }): ReactNode {
 interface ViewProps {
   now: AudioOutside
   asked: boolean | null
-  /** The game runs, and the player has not yet said to move anyway. */
-  confirming: boolean
+  /** Set until the player says to move anyway. */
+  confirming: Reasons | null
   job: JobProgress | undefined
   waiting: string
   error: string
@@ -112,7 +120,7 @@ export function AudioOutsideView({ now, asked, confirming, job, waiting, error, 
         label={S.settings.audioOutside}
         text={S.settings.audioOutsideText}
       />
-      {confirming && <MoveWhileRunning onMove={onMove} onCancel={onDismiss} />}
+      {confirming && <ConfirmMove linked={confirming.linked ? now.linked : null} running={confirming.running} onMove={onMove} onCancel={onDismiss} />}
       {busy && job.phase === 'queued' && (
         <div className="audio-outside-wait">
           <span className="muted">{waiting}</span>
@@ -138,10 +146,11 @@ export function AudioOutsideView({ now, asked, confirming, job, waiting, error, 
   )
 }
 
-function MoveWhileRunning({ onMove, onCancel }: { onMove: () => void; onCancel: () => void }): ReactNode {
+function ConfirmMove({ linked, running, onMove, onCancel }: { linked: string | null; running: boolean; onMove: () => void; onCancel: () => void }): ReactNode {
   return (
     <div className="confirm" role="alertdialog" aria-label={S.settings.audioOutside}>
-      <p>{S.settings.audioOutsideRunning}</p>
+      {linked && <p>{S.settings.audioOutsideLinked(linked)}</p>}
+      {running && <p>{S.settings.audioOutsideRunning}</p>}
       <div className="confirm-actions">
         <button type="button" className="btn" onClick={onMove}>
           {S.settings.moveAnyway}

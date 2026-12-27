@@ -118,8 +118,10 @@ through. The rest of each pack stays in `AddOns`. It is off until you turn it on
   or moving, and puts the files back. If the Manager quits or crashes first, the move starts again at
   the next start, without asking again.
 - The switch needs Spoken 3.17.0 or newer, the first that plays from there. It is greyed out, with the
-  reason below it, until then, and also when the `AddOns` folder cannot be written to, when `AddOns` or
-  `Interface` is a link, or when two games share one `AddOns` folder.
+  reason below it, until then, and also when the `AddOns` folder cannot be written to, when it
+  is linked to a development checkout, or when two listed games share one `AddOns` folder.
+- When `AddOns` or `Interface` is a link, the Manager asks before turning it on: a game it does not list
+  may use that folder too, and would play no voices.
 - Only packs the Manager installed from the Voice Packs page's channel move. Community packs, packs
   another addon manager installed, and an older version installed from its zip stay in `AddOns`. The
   switch names those of the channel's packs that stayed; Install or Repair moves them.

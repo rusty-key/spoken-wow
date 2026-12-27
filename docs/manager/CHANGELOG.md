@@ -6,6 +6,9 @@ Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
 - **Remove any game from the list** under Settings, Game Folders, including the ones the Manager found
   by itself. *([rusty-key](https://github.com/rusty-key))*
+- **Keep Voice Files Outside AddOns works when your AddOns or Interface folder is a link.** The Manager
+  asks first, because other games that use the folder would play no voices.
+  *([rusty-key](https://github.com/rusty-key))*
 - **A game mounted in two places on Linux is listed and updated once.**
   *([rusty-key](https://github.com/rusty-key))*
 

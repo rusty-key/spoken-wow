@@ -185,7 +185,7 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
     missing.push([sha, size])
   }
   const total = missing.reduce((n, [, size]) => n + size, 0)
-  await ensureFreeSpace(game.addOnsPath, total + MARGIN, `${product.title} (${formatBytes(total)})`)
+  await ensureFreeSpace(blobs, total + MARGIN, `${product.title} (${formatBytes(total)})`)
 
   let received = 0
   let lastSent = 0
@@ -341,12 +341,15 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
   try {
     await dropStaging(game, ctx.jobId)
     if (packs.length > 0) {
-      // A drive without hard links (exFAT) gets a second copy of every clip until the old one is removed.
-      const probe = path.join(staging.inside, 'probe')
-      await fs.promises.mkdir(staging.inside, { recursive: true })
-      const links = await link(packs[0]!.files[0]!.from, probe).then(() => true, () => false)
+      // A drive without hard links (exFAT), or AddOns on another drive, gets a second copy of every clip until the old
+      // one is removed. Only a clip that changes sides shows it: the other files stay on their drive.
+      const to = input.outside ? staging.outside : staging.inside
+      const clip = packs.flatMap((p) => p.files.filter((f) => f.from !== placesOf(game, p.folder, input.outside)(f.path)))[0]
+      const probe = path.join(to, 'probe')
+      await fs.promises.mkdir(to, { recursive: true })
+      const links = await link((clip ?? packs[0]!.files[0]!).from, probe).then(() => true, () => false)
       await fs.promises.rm(probe, { force: true })
-      if (!links) await ensureFreeSpace(game.root, bytes + MARGIN, formatBytes(bytes))
+      if (!links) await ensureFreeSpace(input.outside ? game.root : game.addOnsPath, bytes + MARGIN, formatBytes(bytes))
       report()
       const onStaged = (): void => {
         staged++

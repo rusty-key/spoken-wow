@@ -351,12 +351,11 @@ export function createMockApi(): ManagerApi {
   let cleared = false
   const audioOutside = new Set<string>()
   const moves = new Map<string, boolean>()
-  // ?outside=old,missing,linked,shared,readonly: why the voice files switch is not available. ?movefail=1: a move fails half way.
+  // ?outside=old,missing,shared,readonly: why the voice files switch is not available. ?outside=linked: it asks first. ?movefail=1: a move fails half way.
   const outsideParam = q.get('outside')
   const BLOCKED: Record<string, string> = {
     old: 'Needs Spoken 3.17.0 or newer. This game has 3.16.0.',
     missing: 'Needs Spoken 3.17.0 or newer. It is not installed on this game.',
-    linked: 'The AddOns folder is a link to another folder, which other games may use too.',
     shared: 'WoW: Classic Era uses the same AddOns folder, and would play no voices.',
     readonly: 'The manager cannot write to the AddOns folder.'
   }
@@ -555,7 +554,7 @@ export function createMockApi(): ManagerApi {
       const on = audioOutside.has(gameId)
       const have = installs[gameId]?.spoken?.version
       const blocked = outsideParam ? BLOCKED[outsideParam] ?? null : have ? null : BLOCKED.missing!
-      return { on, wanted: moves.get(gameId) ?? null, blocked: on ? null : blocked, left: [] }
+      return { on, wanted: moves.get(gameId) ?? null, blocked: on ? null : blocked, linked: outsideParam === 'linked' ? 'Interface' : null, left: [] }
     },
     async setAudioOutside(gameId, on) {
       const total = 48_213
