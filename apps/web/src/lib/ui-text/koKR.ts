@@ -2018,7 +2018,7 @@ const koKR: Dictionary = {
     },
     reference: {
       addClipFirst: "클립을 먼저 추가하세요.",
-      alwaysUse: "이 목소리는 항상 fish.audio로 말하기",
+      alwaysUse: "내가 생성할 때 이 목소리는 항상 fish.audio로 말하기",
       cut: "참조 자르기",
       from: "시작 (초)",
       importSeed: "{voice}의 시드 클립을 가져와 테이크 하나로 합치기",
@@ -2027,7 +2027,7 @@ const koKR: Dictionary = {
       clip: "클립",
       importFailed: "가져오기 실패 ({status})",
       noClipsNoSeed: "아직 클립이 없고 이 목소리의 시드 클립도 없습니다. ElevenLabs 탭에서 몇 개를 업로드해야 참조를 자를 수 있습니다.",
-      pinNote: "이 목소리의 대사는 ElevenLabs로 생성하는 사람에게도 fish.audio로 가며, 각자의 fish.audio 키와 설정을 씁니다. 나레이션 대사도 함께 가므로 나레이터에게도 참조가 필요합니다.",
+      pinNote: "내가 생성하는 대사에만 적용됩니다. ElevenLabs로 생성하는 중에도 이 목소리의 대사는 내 fish.audio 키와 설정으로 fish.audio가 읽습니다. 나레이션 대사도 함께 가므로 나레이터에게도 참조가 필요합니다.",
       reCut: "다시 자르기",
       requestFailed: "실패 ({status})",
       saveTranscript: "대본 저장",

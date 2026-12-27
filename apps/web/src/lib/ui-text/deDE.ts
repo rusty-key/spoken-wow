@@ -2023,7 +2023,7 @@ const deDE: Dictionary = {
     },
     reference: {
       addClipFirst: "Füg zuerst eine Probe hinzu.",
-      alwaysUse: "Diese Stimme immer mit fish.audio sprechen",
+      alwaysUse: "Diese Stimme für mich immer mit fish.audio sprechen",
       cut: "Referenz schneiden",
       from: "Von (s)",
       importSeed: "Die Seed-Proben für {voice} importieren, zu einem Take zusammengeführt",
@@ -2032,7 +2032,7 @@ const deDE: Dictionary = {
       clip: "Clip",
       importFailed: "Import fehlgeschlagen ({status})",
       noClipsNoSeed: "Noch keine Clips und keine Seed-Clips für diese Stimme. Lade im ElevenLabs-Tab welche hoch, um eine Referenz daraus zu schneiden.",
-      pinNote: "Ihre Zeilen gehen an fish.audio, auch für jemanden, der mit ElevenLabs erzeugt, über dessen eigenen fish.audio-Schlüssel und dessen Einstellungen. Eine erzählte Zeile geht mit, also braucht auch die Erzählerstimme eine Referenz.",
+      pinNote: "Gilt nur für dich: Was du in dieser Stimme erzeugst, geht an fish.audio, auch wenn du mit ElevenLabs erzeugst, über deinen fish.audio-Schlüssel und deine Einstellungen. Eine erzählte Zeile geht mit, also braucht auch die Erzählerstimme eine Referenz.",
       reCut: "Neu schneiden",
       requestFailed: "fehlgeschlagen ({status})",
       saveTranscript: "Transkript speichern",

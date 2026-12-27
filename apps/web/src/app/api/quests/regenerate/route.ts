@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   const { speaker, denied: noKey } = await requireSpeaker(
     session.user.id,
     lang,
-    await pinnedProvider(body.lineId, lang),
+    await pinnedProvider(body.lineId, lang, session.user.id),
   );
   if (noKey) return noKey;
 
