@@ -1,6 +1,6 @@
 # Games
 
-Design, 2026-12-25. Every step is built except Retail's text itself, which is still to be imported.
+Design, 2026-12-25. Every step is built.
 
 ## Why
 
@@ -204,6 +204,26 @@ its speakers; `--force` takes it.
 Nothing crosses between games. Retail's import refuses a file that does not say
 `"game": "retail"` and any line from a client below 10, and Classic's refuses a file that says it or
 that holds a line from Retail's.
+
+### Places, bosses and books
+
+```sh
+node pipelines/places/tools/import-retail.mjs retail-lore.json.gz      # places, instances, bosses
+node pipelines/readables/tools/import-retail.mjs retail-books.json.gz
+```
+
+Each file says `"game": "retail"`, as the quests' does, and `DATABASE_URL` names the database.
+
+- `places`: `kind` (`zone` or `subzone`), `mapID`, `key`, `name`, `full`, `source`.
+- `instances`: `map`, `kind` (`dungeon` or `world`), `name`, `zone`, `storyMap`, `storyKey`, `position`.
+- `bosses`: `id` (its encounter), `map`, `key`, `position`, `name`, `encounterIds`, `displayId`, `text`,
+  `source`. One with no encounter has a null `id` and gets a negative one from its map and key.
+- `entries` and `minted`: the pages the readables extract writes; `minted` holds those with no page id
+  in the client's tables.
+
+Import a later file the same way: the same words change nothing, new words become a new version, and
+an edit made on the site stands. What a file leaves out stays as it is. A minted page is not folded into
+a real one with the same words, as Classic's import does.
 
 ## Later
 
