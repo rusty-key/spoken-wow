@@ -7,7 +7,7 @@ import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { DeclinedForms, Lang, PlayerForms, PlayerWords } from "@/lib/lang";
+import type { DeclinedForms, PlayerForms, PlayerWords } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { withLang } from "@/lib/lang";
 import { PLAYER_WORD_LIMIT } from "@/lib/player-words";
@@ -78,12 +78,10 @@ const emptyCase = (): CaseRow => ({ n: "", m: { name: "", race: "" }, f: { name:
 
 /** A language's player words, for its text maintainers: what every recording says for the reader. */
 export default function PlayerWordsEditor({
-  lang,
   initial,
   defaults,
   saved: hasRow,
 }: {
-  lang: Lang;
   initial: PlayerWords | null;
   /** Spoken's own words for the language, which Reset returns to. */
   defaults: PlayerWords | null;

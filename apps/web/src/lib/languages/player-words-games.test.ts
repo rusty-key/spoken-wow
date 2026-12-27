@@ -1,4 +1,4 @@
-/** One game's player words are not the other's. Needs DATABASE_URL and migrations through 0186. */
+/** One game's player words are not the other's. Needs DATABASE_URL and migrations through 0187. */
 import { afterAll, afterEach, beforeEach, expect, it } from "vitest";
 
 import { closeDb } from "@/lib/db";
@@ -9,8 +9,7 @@ import { playerWordsOf } from "@/lib/player-words";
 import { corpusAround } from "@/lib/quests/catalogue";
 import { tableOf } from "@/lib/tables";
 import { asTeam } from "@/lib/teams/acting";
-import { forgetTeams } from "@/lib/teams/store";
-import { asSystem, dropLang, dropTeam, newTeamIn, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
+import { asSystem, dropLang, dropTeam, newTeamIn, setTeamGame, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
 import { isVoiceable } from "@/lib/text-gate";
 
 import { forgetLanguages, loadLanguages } from "./catalogue";
@@ -28,18 +27,13 @@ beforeEach(async () => {
   user = await testUser("player-words-games");
   classic = await newTeamIn(lang, false, "words-classic");
   retail = await newTeamIn(lang, false, "words-retail");
-  await asSystem.query(`update "team" set "game" = 'retail' where "id" = $1`, [retail]);
-  forgetTeams();
+  await setTeamGame(retail, "retail");
 });
 
 afterEach(async () => {
-  for (const team of [classic, retail]) {
-    await asSystem.query(`delete from "activity" where "teamId" = $1`, [team]);
-    await dropTeam(team);
-  }
+  for (const team of [classic, retail]) await dropTeam(team);
   await dropLang(lang);
   await user.cleanup();
-  forgetTeams();
   forgetLanguages();
   await loadLanguages();
 });

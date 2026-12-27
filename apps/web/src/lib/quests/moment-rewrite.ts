@@ -67,12 +67,12 @@ function draftsFor(game: Game, lang: Lang, rows: readonly MomentRow[], text: str
 
 /** What a voice maintainer's dialog saves when the text branches on `$G`. The files it changed. */
 export async function rewriteMoment(
+  game: Game,
   lang: Lang,
   rows: readonly MomentRow[],
   variant: number,
   rewrite: { text: string; userId: string },
 ): Promise<string[]> {
-  const game = await gameOf(lang);
   const { split, drafts } = draftsFor(game, lang, rows, rewrite.text);
   if (!split) {
     for (const draft of drafts) await writeOverride(lang, draft.file, draft.lineId, draft.text, rewrite.userId);

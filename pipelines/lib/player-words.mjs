@@ -109,10 +109,9 @@ const ESCAPE_PIPE = String.raw`(?<!\|)\|`;
  */
 export const CLIENT_ESCAPE = new RegExp(String.raw`${ESCAPE_PIPE}[\dA-Za-z]`);
 
-/** The `language` column holding each game's words: one game's maintainers never change the other's. */
+/** A column a game, so one game's maintainers never change the other's words. */
 const WORDS_COLUMNS = { classic: "playerWords", retail: "retailPlayerWords" };
 
-/** The column of `game`'s words, quoted for SQL. */
 export function playerWordsColumn(game) {
   if (!Object.hasOwn(WORDS_COLUMNS, game)) throw new Error(`${game} is not a game`);
   return `"${WORDS_COLUMNS[game]}"`;

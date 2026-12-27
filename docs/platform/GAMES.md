@@ -27,7 +27,7 @@ text in tables of its own.
   admins of its teams appoint them.
 - **TBC is Classic.** It adds to Classic's content, so it needs no tables of its own.
 - **Each game says its own player words**, what a recording says for `$N`, `$C` and `$R`: Classic's
-  are in `language."playerWords"`, Retail's in `language."retailPlayerWords"` (migration 0186).
+  are in `language."playerWords"`, Retail's in `language."retailPlayerWords"` (migration 0187).
   Neither falls back to the other. A game with none says Spoken's own words, or refuses the line in a
   language Spoken has none for.
 - **A query says its game.** `lib/tables.ts` names a game's table (`tableOf(game, "quest_line")`).

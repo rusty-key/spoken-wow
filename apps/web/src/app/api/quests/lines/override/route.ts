@@ -31,9 +31,10 @@ export async function PUT(request: Request) {
   const { session, lang, denied } = await requireOverride(request);
   if (denied) return denied;
 
+  const game = await gameOf(lang);
   let draft;
   try {
-    draft = validateRewrite(await request.json(), lang, await gameOf(lang));
+    draft = validateRewrite(await request.json(), lang, game);
   } catch (error) {
     // A validation failure is the caller's fault and a JSON parse failure is too, so both are
     // 400 - but only OverrideError text is safe to hand back verbatim.
@@ -60,7 +61,7 @@ export async function PUT(request: Request) {
       const rows = await momentLines(lang, line.lineId, variant);
       // The file is the corpus's, so its moment has lines unless they moved since it was indexed.
       if (rows.length === 0) return Response.json({ error: "unknown line" }, { status: 404 });
-      const files = await rewriteMoment(lang, rows, variant, { text: draft.text, userId: session.user.id });
+      const files = await rewriteMoment(game, lang, rows, variant, { text: draft.text, userId: session.user.id });
       return Response.json({ files });
     } catch (error) {
       if (error instanceof OverrideError) return Response.json({ error: error.message }, { status: 400 });

@@ -27,7 +27,7 @@ async function savedFrom(path: string) {
   address.path = path;
   render(
     <LangProvider lang="deDE">
-      <PlayerWordsEditor lang="deDE" initial={{ m: forms, f: forms }} defaults={null} saved={false} />
+      <PlayerWordsEditor initial={{ m: forms, f: forms }} defaults={null} saved={false} />
     </LangProvider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Save" }));

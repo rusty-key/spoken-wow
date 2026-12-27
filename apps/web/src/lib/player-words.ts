@@ -47,7 +47,6 @@ export const isBuiltinPlayerWords = words.isBuiltinPlayerWords as (lang: string,
 
 export const builtinPlayerWordsOf = words.builtinPlayerWordsOf as (lang: string) => PlayerWords | null;
 
-/** The `language` column holding the game's words, quoted for SQL. */
 export const playerWordsColumn = words.playerWordsColumn as (game: Game) => string;
 
 export const playerWordsOf = words.playerWordsOf as (lang: string, game?: Game) => PlayerWords | null;

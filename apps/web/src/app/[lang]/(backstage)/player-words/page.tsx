@@ -41,7 +41,6 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
           </p>
         )}
         <PlayerWordsEditor
-          lang={lang}
           initial={playerWordsOf(lang, game)}
           defaults={defaults}
           saved={hasRegisteredPlayerWords(lang, game)}
