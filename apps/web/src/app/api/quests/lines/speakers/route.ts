@@ -76,7 +76,7 @@ export async function POST(request: Request) {
   if (!npc) return Response.json({ error: "unknown npc" }, { status: 400 });
   if (body.replaces !== undefined) return replace(moment, npc, body.replaces, lang, session.user.id);
 
-  const outcome = await addSpeaker(await gameOf(lang), { moment, ...npc, addedBy: session.user.id });
+  const outcome = await addSpeaker(await gameOf(lang), lang, { moment, ...npc, addedBy: session.user.id });
   if (!outcome.ok) return refused(outcome);
 
   await recordActivity({
@@ -126,7 +126,7 @@ async function replace(
   const from = old && typeof old === "object" ? npcOf(old.npcType, old.npcId) : null;
   if (!from) return Response.json({ error: "unknown npc to replace" }, { status: 400 });
 
-  const outcome = await replaceSpeaker(await gameOf(lang), { moment, from, to: npc, by: actorId });
+  const outcome = await replaceSpeaker(await gameOf(lang), lang, { moment, from, to: npc, by: actorId });
   if (!outcome.ok) return refused(outcome);
 
   await recordActivity({
