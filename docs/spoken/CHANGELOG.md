@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Opening a quest's options with a controller from its Play button in the quest log no longer blocks the
+  controller,** on WoW Forever. *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.17.0 — 2026-12-26
 
 - **Lower CPU use during combat, boss kills and world map use,** across Spoken and its Quests

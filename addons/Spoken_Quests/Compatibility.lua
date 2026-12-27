@@ -134,7 +134,7 @@ do
                 button:Hide()
                 return
             end
-            if button.questID ~= questID then
+            if QuestOverlayUI:BoundQuest(button) ~= questID then
                 QuestOverlayUI:BindPlayButton(button, questID, title, "the Era objective tracker's Play button")
             end
             button:Show()
@@ -571,7 +571,7 @@ do
             buttons[block] = button
         end
         Place(block, button)
-        if button.questID ~= questID then button.soundData = nil end
+        if QuestOverlayUI:BoundQuest(button) ~= questID then button.soundData = nil end
         QuestOverlayUI:BindPlayButton(button, questID, C_QuestLog.GetTitleForQuestID(questID) or "",
             "the objective tracker's Play button")
         button:Show()
