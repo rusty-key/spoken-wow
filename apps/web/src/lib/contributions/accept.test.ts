@@ -1579,6 +1579,23 @@ describe("resolveContribution: a readables contribution, in any language", () =>
     expect(listed?.missing).toBeUndefined();
   });
 
+  it("mints one book under the id a moderator gave, for each page marked with it", async () => {
+    const owner = { kind: "item", id: base + 7 } as const;
+    // The client's own id opens another book already, which is why the row matched there.
+    const meta = { book: `Aparte ${base}`, object: String(base) };
+    const first = await readablesRow({ locale: "esES", text: `Aparte uno ${base}.`, meta: { ...meta, number: "1" } });
+    const second = await readablesRow({ locale: "esES", text: `Aparte dos ${base}.`, meta: { ...meta, number: "2" } });
+    for (const id of [first, second]) {
+      await setContributionMatch("classic", id, { newBook: true, owner }, RESOLVER);
+    }
+    expect(await resolveContribution("classic", first, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", second, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    const pages = await pagesTitled(`Aparte ${base}`, "esES");
+    expect(pages.map((p) => p.pageNumber)).toEqual([1, 2]);
+    expect(new Set(pages.map((p) => p.bookId)).size).toBe(1);
+    expect(await ownersOf(pages[0].lineId)).toEqual({ ownerKind: "item", ownerIds: [base + 7] });
+  });
+
   it("keeps every language's title when a correction gives an ownerless page its first owner", async () => {
     await seedPage(`b:${base + 30}`, String(base + 30), 1, null, [
       ["deDE", `Staubiges Buch ${base}`, `Staub ${base}.`],

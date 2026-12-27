@@ -2502,6 +2502,11 @@ export const EN = {
     noTextSent: "(no text sent)",
     matchBook: "Match",
     newBookShort: "New book",
+    noBookId: "no id",
+    bookId: "Item or object id",
+    bookIdKind: "Kind of id",
+    startNewBook: "Start a new book",
+    newBookHow: "The item or object that opens the book. Leave it empty if you don't know it.",
     clearPick: "Clear",
     groups: {
       clean: {
@@ -2535,7 +2540,6 @@ export const EN = {
     bucket: "Bucket",
     readyCount: "Ready ({n})",
     blockedCount: "Needs a speaker ({n})",
-    newBookChoice: "New book",
     copy: "Copy",
     copied: "Copied",
     failed: "That didn't go through, try again.",

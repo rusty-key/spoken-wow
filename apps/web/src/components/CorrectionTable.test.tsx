@@ -245,6 +245,8 @@ const pageRow: CorrectionRow = {
     match: { kind: "correction", lineId: "b:n2", current: "The city was broken", via: "moderator" },
     label: "Correction · Translated Tale p.4",
     href: "/readables/r/n2",
+    sentOwners: [{ kind: "item", id: 270312 }],
+    matchedOwners: [{ kind: "item", id: 272124 }],
     candidates: [
       {
         key: "verse",
@@ -275,6 +277,49 @@ test("a page's correction can be moved to another book of its title", async () =
   expect(sent(0)).toEqual({ id: 7, bookId: "verse", pageNumber: 4 });
   expect(refreshMock).toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "This one" })).toBeNull();
+});
+
+test("a page's correction links the ids of both books to Wowhead", () => {
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[pageRow, { ...pageRow, id: 8, book: { ...pageRow.book!, sentOwners: [] } }]} />
+    </LangProvider>,
+  );
+  expect(screen.getAllByRole("link", { name: "item #272124" })[0].getAttribute("href")).toBe("https://www.wowhead.com/forever/mx/item=272124");
+  expect(screen.getAllByRole("link", { name: "item #270312" })).toHaveLength(1);
+  expect(screen.getAllByText("no id")).toHaveLength(1);
+});
+
+test("a page's correction can start a new book, under the client's id or another", async () => {
+  fetchMock.mockImplementation(async () => Response.json({ ok: true }));
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[pageRow]} />
+    </LangProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Wrong book?" }));
+  await user.click(screen.getByRole("button", { name: "New book" }));
+  const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Item or object id" });
+  expect(field.value).toBe("270312");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Kind of id" }), "object");
+  await user.clear(field);
+  await user.type(field, "175084");
+  expect(screen.getByRole("link", { name: "object #175084" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Start a new book" }));
+  expect(sent(0)).toEqual({ id: 7, newBook: true, owner: { kind: "object", id: 175084 } });
+});
+
+test("a new book is not offered the id that opens the book being left", async () => {
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[{ ...pageRow, book: { ...pageRow.book!, matchedOwners: pageRow.book!.sentOwners } }]} />
+    </LangProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Wrong book?" }));
+  await user.click(screen.getByRole("button", { name: "New book" }));
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Item or object id" }).value).toBe("");
 });
 
 test("a refused move says why and keeps the choices open", async () => {

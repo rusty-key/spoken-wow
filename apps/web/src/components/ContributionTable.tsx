@@ -222,10 +222,7 @@ export default function ContributionTable({
   const lang = useLang();
   const place = usePlace();
   const roster = useMemo(() => new Roster(rosterData), [rosterData]);
-  const labels = useMemo(
-    () => bookLabels(books, t.contributions.newBookChoice),
-    [books, t.contributions.newBookChoice],
-  );
+  const labels = useMemo(() => bookLabels(books), [books]);
 
   /**
    * What this session resolved, overlaid on the server's rows -- the same shape ReportTable

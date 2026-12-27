@@ -1257,6 +1257,11 @@ const zhCN: Dictionary = {
     noTextSent: "（未发送文本）",
     matchBook: "匹配",
     newBookShort: "新书",
+    noBookId: "无 ID",
+    bookId: "物品或物体 ID",
+    bookIdKind: "ID 类型",
+    startNewBook: "新建一本书",
+    newBookHow: "打开这本书的物品或物体。不知道可留空。",
     clearPick: "清除",
     groups: {
       clean: {
@@ -1332,7 +1337,6 @@ const zhCN: Dictionary = {
     linesLede: "玩家游戏客户端发来的台词。逐条与原文对照，再决定采纳还是丢弃。采纳的台词会在之后的配音流程中配音。",
     linesWaitingOnAdmin: "等待管理员处理的台词",
     linesYouDecide: "由你决定的台词会出现在这里。",
-    newBookChoice: "新书",
     newLinesArrive: "玩家发来新台词时，这里就会出现。",
     nextArrow: "下一步 →",
     noClientAfter: " 还没有客户端在运行。它的文本写在每页台词自己的页面上。",

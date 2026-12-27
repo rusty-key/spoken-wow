@@ -1255,6 +1255,11 @@ const frFR: Dictionary = {
     noTextSent: "(aucun texte envoyé)",
     matchBook: "Associer",
     newBookShort: "Nouveau livre",
+    noBookId: "aucun id",
+    bookId: "Id de l’objet",
+    bookIdKind: "Type d’id",
+    startNewBook: "Ouvrir un nouveau livre",
+    newBookHow: "L’objet d’inventaire (item) ou du monde (object) qui ouvre le livre. Laissez vide si vous ne le connaissez pas.",
     clearPick: "Retirer",
     groups: {
       clean: {
@@ -1330,7 +1335,6 @@ const frFR: Dictionary = {
     linesLede: "Répliques envoyées par les clients de jeu des joueurs. Comparez chacune à l'original, puis conservez-la ou écartez-la. Les répliques conservées sont doublées lors d'une génération ultérieure.",
     linesWaitingOnAdmin: "Répliques en attente d'un administrateur",
     linesYouDecide: "Les répliques que vous décidez apparaissent ici.",
-    newBookChoice: "Nouveau livre",
     newLinesArrive: "De nouvelles répliques arrivent dès que les joueurs en envoient.",
     nextArrow: "Suivant →",
     noClientAfter: ". Son texte est écrit sur la page propre à chaque réplique.",

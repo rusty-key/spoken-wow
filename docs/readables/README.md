@@ -98,7 +98,7 @@ A player's client sends a page with its words, its title and page number, and th
 it was read from, but no page id. The site matches it the way a person would: by the owner first,
 then the same words in any language, then the title and page number in the row's language
 (`apps/web/src/lib/contributions/book-match.ts`). Where two pages remain, nothing is guessed and a
-moderator picks one.
+moderator picks one, or starts a new book and names the item or object that opens it.
 
 Accepting a row for a page nothing in the corpus has mints it: `b:n{uuid}`, in the matched book or
 in a new `n{uuid}` book. A minted page is voiced, reported and shipped in packs like any other. If
