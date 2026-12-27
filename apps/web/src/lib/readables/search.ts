@@ -143,6 +143,11 @@ function matchesQuery(line: ResultLine, needle: string, field: Field): boolean {
 export function matching(lines: ResultLine[], filters: PageFilters = {}): ResultLine[] {
   let out = lines;
 
+  // A link to one page or book still opens a hidden letter, and one with audio or an open report
+  // stays listed so somebody can deal with it.
+  if (!filters.line && filters.bookId === undefined) {
+    out = out.filter((l) => l.take || l.reportsOpen > 0 || !isAbsentLetter(l));
+  }
   if (filters.q) {
     const needle = filters.q.trim();
     if (needle) out = out.filter((l) => matchesQuery(l, needle, filters.field ?? "any"));
@@ -183,12 +188,7 @@ export function search(
   offset = 0,
   limit = PAGE_SIZE,
 ): SearchResult {
-  // A link to one page or book still opens it: a report or a contribution can name a hidden letter.
-  const named = Boolean(filters.line) || filters.bookId !== undefined;
-  // Audio left behind and an open report are work somebody has to be able to find.
-  const wanted = (page: BookPage) => context.takes.has(page.id) || context.reports.has(page.id);
-  const listed = named ? pages : pages.filter((page) => !isAbsentLetter(page) || wanted(page));
-  const all = listed.map((page) => decorate(page, context));
+  const all = pages.map((page) => decorate(page, context));
   const { counts, matched: unordered } = byState(matching(all, { ...filters, state: undefined }), filters.state);
   const matched = order(unordered);
 

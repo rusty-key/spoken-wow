@@ -25,8 +25,7 @@ const LETTER_COPY_TITLES = {
 };
 
 /**
- * Whether a title is the letter copy's in any language. A page with no text in the language being
- * read is titled in another one.
+ * In any language, because a page with no text in the language being read shows another's title.
  *
  * @param {string} title
  * @returns {boolean}

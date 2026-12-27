@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { LETTER_COPY_ITEM } from "@readables-tools/lib/owners.mjs";
+
 import { EMPTY_CONTEXT, type BookPage, type SearchContext, type Take } from "./catalogue";
 import { matching, decorate, search, stateOf } from "./search";
 import { activeFilterCount, filterParams, filtersFromParams } from "./filters";
@@ -232,11 +234,11 @@ describe("a copied letter with no text in the language", () => {
   });
 
   it("is not listed where the letter item owns it", () => {
-    expect(ids([letter({ ownerKind: "item", ownerIds: [8383] })])).toEqual([]);
+    expect(ids([letter({ ownerKind: "item", ownerIds: [LETTER_COPY_ITEM] })])).toEqual([]);
   });
 
   it("stays listed where a real item owns it too", () => {
-    expect(ids([letter({ ownerKind: "item", ownerIds: [8383, 12345] })])).toEqual(["b:n1"]);
+    expect(ids([letter({ ownerKind: "item", ownerIds: [LETTER_COPY_ITEM, 12345] })])).toEqual(["b:n1"]);
   });
 
   it("stays listed while it has audio or an open report", () => {

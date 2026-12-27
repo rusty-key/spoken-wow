@@ -480,21 +480,25 @@ async function pageIn(
 }
 
 /**
- * Whether a page is a player's copied letter this language has no text for. Every letter is titled
- * Plain Letter, so nothing pairs one with its translation, and its row would stay empty for good.
+ * A player's copied letter with no text in this language. Every letter is titled Plain Letter, so
+ * nothing pairs one with its translation, and its row would stay empty for good.
  */
-export function isAbsentLetter(page: Pick<BookPage, "missing" | "title" | "ownerKind" | "ownerIds">): boolean {
-  if (!page.missing?.text || !isLetterCopyTitle(page.title)) return false;
-  const { ownerKind } = page;
-  return !ownerKind || !page.ownerIds.some((id) => namesOneBook(ownerKind, id));
+export function isAbsentLetter({
+  missing,
+  title,
+  ownerKind,
+  ownerIds,
+}: Pick<BookPage, "missing" | "title" | "ownerKind" | "ownerIds">): boolean {
+  const ownedByBook = ownerKind !== null && ownerIds.some((id) => namesOneBook(ownerKind, id));
+  return Boolean(missing?.text) && isLetterCopyTitle(title) && !ownedByBook;
 }
 
 /** The book dropdown's options, derived from the corpus rather than hardcoded. */
 export type BookFacet = { bookId: string; title: string; pages: number; ownerKind: OwnerKind | null };
 
 /**
- * The books the explorer lists. Placing a contribution offers bookFacets instead, because a
- * reviewer who recognises a letter can still put its translation in the right one.
+ * The book dropdown without absent letters. Placing a contribution needs them, because a reviewer
+ * who recognises a letter can put its translation in the right one.
  */
 export async function listedBookFacets(lang: Lang = BASE_LANG): Promise<BookFacet[]> {
   return facetsOf((await baseCatalogue(lang)).filter((page) => !isAbsentLetter(page)));
