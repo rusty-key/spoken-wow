@@ -1428,7 +1428,6 @@ export const EN = {
       current: "Voiced as",
       seenAs: "Seen as",
       reportedName: "Reported name ({lang})",
-      missingName: "Name ({lang}), none reported",
       lines: "Lines: {n}",
       add: "Add as a body",
       addTitle: "Voice every line this NPC speaks once more, as this body",

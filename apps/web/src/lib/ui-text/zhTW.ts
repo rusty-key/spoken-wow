@@ -2554,7 +2554,6 @@ const zhTW: Dictionary = {
       current: "目前配音",
       seenAs: "所見外觀",
       reportedName: "回報的名字（{lang}）",
-      missingName: "名字（{lang}），無人回報",
       lines: "{n} 句台詞",
       add: "新增為身體",
       addTitle: "用這個身體為此 NPC 的每句台詞再配一次音",

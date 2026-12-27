@@ -2562,7 +2562,6 @@ const koKR: Dictionary = {
       current: "현재 음성",
       seenAs: "목격된 모습",
       reportedName: "보고된 이름 ({lang})",
-      missingName: "이름 ({lang}), 보고된 이름 없음",
       lines: "대사 {n}개",
       add: "몸으로 추가",
       addTitle: "이 NPC의 모든 대사를 이 몸으로도 한 번 더 음성화합니다",

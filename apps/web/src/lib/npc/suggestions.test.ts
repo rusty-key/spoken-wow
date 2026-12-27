@@ -12,7 +12,7 @@ import { asSystem } from "@/lib/teams/testing";
 
 import { recordSightings } from "@/lib/quests/sightings";
 
-import { getBodies, getResolution, upsertBody, upsertResolution } from "./store";
+import { getBodies, getResolution, nameIfUnnamed, upsertBody, upsertResolution } from "./store";
 import { listBodySuggestions } from "./suggestions";
 
 const ADMIN = "test-npc-suggestions";
@@ -20,6 +20,11 @@ const ADMIN = "test-npc-suggestions";
 vi.mock("@/lib/generation/authz", () => ({
   requireAdmin: async () => ({ lang: "enUS", session: { user: { id: ADMIN } }, denied: null }),
 }));
+
+vi.mock("./store", async (original) => {
+  const store = await original<typeof import("./store")>();
+  return { ...store, nameIfUnnamed: vi.fn(store.nameIfUnnamed) };
+});
 
 import { POST } from "@/app/api/npcs/suggestions/route";
 
@@ -211,6 +216,14 @@ describe("POST /api/npcs/suggestions", () => {
 
     it("keeps the name as the admin corrected it", async () => {
       const [{ id }] = await mine();
+      expect(await decide({ id, action: "replace", flavor: "standard", current, name })).toBe(200);
+      expect(await nameNow()).toBe("Thunderfist");
+    });
+
+    it("still waits when the name fails to save, and approving again completes it", async () => {
+      const [{ id }] = await mine();
+      vi.mocked(nameIfUnnamed).mockRejectedValueOnce(new Error("connection lost"));
+      await expect(decide({ id, action: "replace", flavor: "standard", current, name })).rejects.toThrow("connection lost");
       expect(await decide({ id, action: "replace", flavor: "standard", current, name })).toBe(200);
       expect(await nameNow()).toBe("Thunderfist");
     });

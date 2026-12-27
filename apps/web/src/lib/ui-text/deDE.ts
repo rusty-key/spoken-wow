@@ -2567,7 +2567,6 @@ const deDE: Dictionary = {
       current: "Vertont als",
       seenAs: "Gesehen als",
       reportedName: "Gemeldeter Name ({lang})",
-      missingName: "Name ({lang}), keiner gemeldet",
       lines: "{n} Zeilen",
       add: "Als Körper hinzufügen",
       addTitle: "Jede Zeile dieses NSCs zusätzlich mit diesem Körper vertonen",

@@ -195,7 +195,7 @@ export type BodyDecision =
       action: "add" | "replace";
       flavor: string | null;
       current: { race: string | null; gender: string | null };
-      /** As the admin read or corrected it. Kept only for an NPC that has no name. */
+      /** Saved only for an NPC that has no name. */
       name: SuggestedName | null;
     }
   | { action: "reject" };
@@ -218,20 +218,16 @@ export async function decideBody(id: number, decision: BodyDecision, userId: str
     const found = rows[0];
     const npc = found && (await getResolution(game, found.npcKind, found.npcId));
     if (!found || !npc) return { ok: false, reason: "not-found" } as const;
-    let npcName = npc.npcName;
     if (decision.action !== "reject") {
       const refused = await approve(game, found, npc, decision, userId);
       if (refused) return { ok: false, reason: refused } as const;
-      if (!npcName && decision.name) {
-        npcName = decision.name.name;
-        await nameIfUnnamed(game, found.npcKind, found.npcId, npcName, decision.name.lang);
-      }
     }
     await client.query(
       `update ${tableOf(game, "npc_body_suggestion")} set "status" = $2, "resolvedBy" = $3, "updatedAt" = now() where "id" = $1`,
       [id, decision.action === "reject" ? "rejected" : "accepted", userId],
     );
-    return { ok: true, found, npcName } as const;
+    const named = decision.action === "reject" ? null : decision.name;
+    return { ok: true, found, npcName: npc.npcName ?? named?.name ?? null } as const;
   });
   if (!outcome.ok) return outcome;
 
@@ -254,18 +250,20 @@ async function approve(
   game: Game,
   { npcKind, npcId, race, sex }: SuggestionRow,
   npc: NpcResolution,
-  { action, flavor, current }: Exclude<BodyDecision, { action: "reject" }>,
+  { action, flavor, current, name }: Exclude<BodyDecision, { action: "reject" }>,
   userId: string,
 ): Promise<ApproveRefusal | null> {
   const bodies = await getBodies(game, npcKind, npcId);
   if (npc.race !== current.race || npc.gender !== current.gender || isVoicedAs(npc, bodies, { race, sex })) return "changed";
+  if (action === "add" && !canHaveBodies(npc)) return "no-body";
+  // The one answer of a split NPC voices none of its bodies.
+  if (action === "replace" && bodies.length >= 2) return "split";
+  // Before the body: once the NPC has a type it stops waiting, and a failed name could not be retried.
+  if (!npc.npcName && name) await nameIfUnnamed(game, npcKind, npcId, name.name, name.lang);
   if (action === "add") {
-    if (!canHaveBodies(npc)) return "no-body";
     await addBody(game, npc, { race, sex, flavor, doubtful: false }, userId, bodies);
     return null;
   }
-  // The one answer of a split NPC voices none of its bodies.
-  if (bodies.length >= 2) return "split";
   await upsertResolution(game, {
     ...npc, npcName: null, race, gender: SEX_GENDER[sex], flavor, provenance: "moderator", confirmed: true,
     doubtful: false, resolvedBy: userId,

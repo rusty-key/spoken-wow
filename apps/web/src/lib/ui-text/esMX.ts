@@ -2564,7 +2564,6 @@ const esMX: Dictionary = {
       current: "Con voz de",
       seenAs: "Visto como",
       reportedName: "Nombre recibido ({lang})",
-      missingName: "Nombre ({lang}), ninguno recibido",
       lines: "{n} líneas",
       add: "Agregar como cuerpo",
       addTitle: "Dar voz a cada línea de este PNJ una vez más, con este cuerpo",

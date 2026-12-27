@@ -2565,7 +2565,6 @@ const ruRU: Dictionary = {
       current: "Озвучен как",
       seenAs: "Замечен как",
       reportedName: "Присланное имя ({lang})",
-      missingName: "Имя ({lang}), не прислано",
       lines: "Реплик: {n}",
       add: "Добавить как тело",
       addTitle: "Озвучить каждую реплику этого NPC ещё раз, с этим телом",

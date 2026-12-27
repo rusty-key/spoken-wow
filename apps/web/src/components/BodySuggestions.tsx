@@ -65,7 +65,7 @@ function Row({
     setRefusal(null);
     const answer = await send(withLang(place, "/api/npcs/suggestions"), "POST", {
       id: row.id, action, flavor, current: row.current,
-      name: !row.npcName && name.trim() ? { name: name.trim(), lang: nameLang } : null,
+      name: name.trim() ? { name: name.trim(), lang: nameLang } : null,
     });
     setBusy(false);
     if (!answer.ok) return setRefusal(answer.body?.error ?? words.failed);
@@ -88,7 +88,7 @@ function Row({
         <span className="bs-who-sub">#{row.npcId} · {fill(t.lines, { n: row.lines })}</span>
         {row.npcName ? null : (
           <label className="mt-2 block">
-            <span className="bs-label">{fill(row.suggestedName ? t.reportedName : t.missingName, { lang: langName(nameLang) })}</span>
+            <span className="bs-label">{fill(row.suggestedName ? t.reportedName : words.nameIn, { lang: langName(nameLang) })}</span>
             <Input value={name} maxLength={200} disabled={busy || decided !== null} onChange={(e) => setName(e.target.value)} />
           </label>
         )}

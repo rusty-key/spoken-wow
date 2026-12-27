@@ -2516,7 +2516,6 @@ const zhCN: Dictionary = {
       current: "当前配音",
       seenAs: "所见外观",
       reportedName: "上报的名字（{lang}）",
-      missingName: "名字（{lang}），无人上报",
       lines: "{n} 条台词",
       add: "添加为身体",
       addTitle: "用这个身体为该 NPC 的每条台词再配一次音",
