@@ -213,6 +213,25 @@ def test_a_line_kept_as_pieces_has_each_piece_sped_up_and_their_lengths_scaled(t
     assert out.split("\n")[0] == "1.75 1.13"
 
 
+@needs_luajit
+def test_a_lines_race_and_class_variants_are_sped_up_with_it(tmp_path):
+    store = _store(tmp_path, "quests/5-accept.ogg")
+    folder = os.path.join(store, "quests", "5-accept")
+    os.makedirs(folder)
+    shutil.copy(os.path.join(store, "quests", "5-accept.ogg"), os.path.join(folder, "01-r2c1.ogg"))
+    row = "\np\t1\t4\t1\t1.5\t3\t6\t1\t4\t5\nv\tr2c1\t77\t6\t0.5\torc \"8,\t1\twarrior"
+    (tmp_path / "store" / "variants.json").write_text(json.dumps({"quests/5-accept": row}))
+    source_dir = build_module(CORPUS, store, str(tmp_path / "dist"), "SpokenQuestsAudio_enUS", version="2.5.0")["moduleDir"]
+
+    plan, built = speed_up(tmp_path, source_dir)
+
+    assert os.listdir(built / "generated" / "sounds" / "quests" / "5-accept") == ["01-r2c1.ogg"]
+    out = load_quests(built, plan.folder, tmp_path / "after.lua",
+                      f'print(registered["{plan.folder}"].SoundVariantsByFileName["5-accept"])\n')
+    assert out.split("\n")[:3] == [
+        "", "p\t1\t4\t1\t0.75\t1.5\t6\t1\t2\t2.5", "v\tr2c1\t77\t3\t0.25\torc \"8,\t0.5\twarrior"]
+
+
 def test_a_sounds_tables_piece_lengths_are_scaled_with_its_times():
     source = 'local pack = { rows = { [1] = { file = "1", len = 6, times = "0 3", pieces = "4 2" } } }'
     scaled, count = speed_pack.scale_values(source, 2.0, speed_pack.field_value("len"),

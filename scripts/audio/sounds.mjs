@@ -39,6 +39,10 @@
 // them. Only a Spoken that plays pieces finds such a line, which MIN_SPOKEN (scripts/lib/packs.mjs)
 // holds the packs to. SPOKEN_PIECES=0 ships every line whole, as one file.
 //
+// A quests line whose race and class variants were approved (/back/infill) ships cut around those words
+// too, with the variants beside its pieces: <stem>/03-r5.ogg. What they say goes in the store's
+// variants.json. A line with none approved ships as it always did.
+//
 // SPOKEN_SELECTED_TAKES=<file> writes there, once the folder is made, the takes it holds, as
 // { <take file>: { version, sha256 } }: what a staged release built from, which its review plays
 // (scripts/manager/release.mjs --stage).
@@ -56,10 +60,11 @@ import { writePieceLengths } from "../../pipelines/lib/pieces.mjs";
 import { packTimes } from "../../pipelines/lib/word-times.mjs";
 import { archiveOf, encodesOf, sourceOf } from "../lib/archives.mjs";
 import { pointerText } from "../lib/clip-pointer.mjs";
+import { DECIDED_VARIANTS_SQL, packVariants, variantFile } from "../lib/infill.mjs";
 import { archiveBase, eachParallel, fetchRetrying } from "../lib/download.mjs";
 import { cachedOgg, haveEncoders } from "../lib/ogg.mjs";
 import { recordedDir } from "./acted.mjs";
-import { packProfile, releaseClipsSql, releaseGame } from "../../pipelines/lib/release-team.mjs";
+import { packProfile, releaseClipsSql, releaseGame, releaseTeamSql } from "../../pipelines/lib/release-team.mjs";
 import { PLAYER_WORDS_SQL, registerPlayerWordRows, writtenPlayerTokens } from "../../pipelines/lib/player-words.mjs";
 import { currentLines, currentTextFor, currentTextSql, namedBy, namedQuestsSql } from "./relevant.mjs";
 
@@ -208,6 +213,40 @@ function bossesShipped() {
                                where not b."retired"`));
   return (stem) => files.has(stem);
 }
+// The lines cut around their race and class words, by take file. A variant reported or
+// being made again ships until someone decides.
+function infilled() {
+  if (section !== "quests" || !pieces || psql(`select to_regclass('infill_encoding') is not null`)[0] !== "t") return new Map();
+  const rows = psql(`
+    select json_build_object('file', p."file", 'sha256', p."sha256", 'joined', p."joined",
+             'shas', c."encodedSha256s", 'bytes', c."bytes", 'lengths', c."lengthsSec",
+             'inTeamBucket', bool_or(${inTeamBucket("encodings", `any(c."encodedSha256s" || e."encodedSha256")`)}::boolean),
+             'waiting', count(*) filter (where c."id" is null or e."id" is null),
+             'variants', json_agg(json_build_object('id', v."id"::text, 'piece', (p."phrases" -> v."phrase" ->> 'piece')::int,
+                 'race', v."race", 'class', v."class", 'spans', v."spans",
+                 'sha', e."encodedSha256", 'bytes', e."bytes", 'length', e."lengthSec") order by v."phrase", v."id")
+               filter (where e."id" is not null))
+      from (${DECIDED_VARIANTS_SQL}) v
+      join "infill_plan" p on p."id" = v."planId" and p."lang" = :'lang' and p."teamId" = ${releaseTeamSql(`:'lang'`)}
+      left join "infill_pieces" c on c."planId" = p."id" and c."profile" = :'profile'
+      left join "infill_encoding" e on e."variantId" = v."id" and e."profile" = :'profile'
+     where v."state" = 'approved'
+     group by p."id", c."id"`).map((row) => JSON.parse(row));
+  const waiting = rows.reduce((sum, row) => sum + row.waiting, 0);
+  // Not an error: the site encodes them in the background, and their lines say what they always did.
+  if (waiting) console.warn(`  ${waiting} approved race and class variants left out: the site has not encoded them yet`);
+  return new Map(rows.filter((row) => row.shas && row.variants).map((row) => [`${row.file} ${row.sha256}`, row]));
+}
+const around = infilled();
+for (const take of takes) {
+  const cut = around.get(`${take.file} ${take.sha256}`);
+  if (!cut) continue;
+  take.pieces = cut.shas.length ? cut.shas.map((sha, i) => ({ sha, bytes: cut.bytes[i], length: cut.lengths[i] })) : null;
+  take.variants = cut.variants;
+  take.joined = cut.joined;
+  take.teamPieces = cut.inTeamBucket;
+}
+
 const relevant =
   section === "quests" ? namedBy(psql(namedQuestsSql(game)))
     : section === "places" ? await placesShipped()
@@ -340,11 +379,10 @@ async function writeEncodingPointers(pointed) {
   }
   if (gone.size) console.warn(`  ${gone.size} live takes left out: their team deleted the Ogg from its bucket, e.g. ${[...gone][0]}`);
   // A team-kept piece its team deleted ships its line whole, as it was before it was cut.
-  const whole = new Set();
-  await eachParallel(pointed.filter((take) => take.pieces && take.teamPieces && !gone.has(take.file)), async (take) => {
-    for (const { sha } of take.pieces) {
+  await eachParallel(pointed.filter((take) => take.teamPieces && !gone.has(take.file)), async (take) => {
+    for (const { sha } of [...(take.pieces ?? []), ...(take.variants ?? [])]) {
       const res = await fetchRetrying(`${archiveBase(process.env.SPOKEN_ARCHIVE_URL)}encodings/${sha}`, (u) => fetch(u, { method: "HEAD" }));
-      if (res.status === 404) return void whole.add(take.file);
+      if (res.status === 404) return void (take.pieces = take.variants = null);
       if (!res.ok) unreachable.push(`${take.file}: HTTP ${res.status}`);
     }
   });
@@ -353,11 +391,12 @@ async function writeEncodingPointers(pointed) {
     process.exit(1);
   }
   const shipped = pointed.filter((take) => !gone.has(take.file));
-  const cut = shipped.filter((take) => take.pieces && !whole.has(take.file));
+  const cut = shipped.filter((take) => take.pieces);
+  const varied = shipped.filter((take) => take.variants);
   let done = 0;
   await eachParallel(shipped, async (take) => {
     const { stem, encodedSha256, bytes } = take;
-    if (take.pieces && !whole.has(take.file)) {
+    if (take.pieces) {
       await mkdir(join(paths.out, stem), { recursive: true });
       for (const [i, piece] of take.pieces.entries()) {
         const name = `${String(i + 1).padStart(2, "0")}.ogg`;
@@ -365,6 +404,12 @@ async function writeEncodingPointers(pointed) {
       }
     } else {
       await writeFile(join(paths.out, `${stem}.ogg`), pointerText(encodedSha256, bytes, "encodings"));
+    }
+    if (take.variants) {
+      await mkdir(join(paths.out, stem), { recursive: true });
+      for (const variant of take.variants) {
+        await writeFile(join(paths.out, stem, `${variantFile(variant.piece, variant)}.ogg`), pointerText(variant.sha, variant.bytes, "encodings"));
+      }
     }
     if (++done % 5000 === 0) console.log(`  ${done}/${shipped.length} pointers`);
   });
@@ -376,6 +421,11 @@ async function writeEncodingPointers(pointed) {
   if (pieces && section === "quests") {
     const lengths = Object.fromEntries(cut.map(({ stem, pieces: split }) => [stem, packTimes(split.map((p) => p.length))]));
     await writeFile(join(paths.out, "pieces.json"), `${JSON.stringify(lengths)}\n`);
+    if (varied.length) {
+      const rows = Object.fromEntries(varied.map(({ stem, joined, variants }) => [stem, packVariants(joined, variants)]));
+      await writeFile(join(paths.out, "variants.json"), `${JSON.stringify(rows)}\n`);
+      console.log(`  ${varied.length} lines say the player's race or class`);
+    }
   } else if (pieces) {
     await writePieceLengths(section, lang, Object.fromEntries(cut.map(({ stem, pieces: split }) => [stem, split.map((p) => p.length)])));
   }

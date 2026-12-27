@@ -219,8 +219,9 @@ export function findPack(section, lang, pack, packs = loadPacks()) {
 // The oldest Spoken whose lookups each section's packs are built for. Bumped by hand only when a
 // section's lookup format changes; scripts/manager/ refuses to publish past the latest release.
 // Every section's packs ship lines as sentence pieces: a Spoken before
-// 3.15.0 cannot find such a line, and plays it silent.
-export const MIN_SPOKEN = { quests: "3.15.0", places: "3.15.0", readables: "3.15.0", bosses: "3.15.0" };
+// 3.15.0 cannot find such a line, and plays it silent. Quests packs also cut a line around the
+// player's race and class: before 3.17.0 each part counts as a sentence, so a paused line resumes inside one.
+export const MIN_SPOKEN = { quests: "3.17.0", places: "3.15.0", readables: "3.15.0", bosses: "3.15.0" };
 
 // The oldest Spoken that keeps a team's pack (<Pack>_<lang>_<slug>) apart from its language's plain
 // one, as a voice of its own: an older one loads both as one language, and they fight over priority.
