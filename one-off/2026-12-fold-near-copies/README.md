@@ -1,6 +1,6 @@
 # 2026-12: seven copies of books fold into the book they copy
 
-**Not run yet.** See `../README.md`.
+**Run on 2026-12-27.** Not to be run again. See `../README.md`.
 
 ## What it does
 
@@ -35,3 +35,8 @@ The pages were read side by side first: each number holds the same page in both 
 
 On a copy of production from before the two letters were accepted: five of the seven books folded, 14
 pages, with all 21310 texts and 36755 takes kept.
+
+## Result
+
+On production, 620 books became 614, with all 21361 texts and 36793 takes kept. 15 pages folded.
+The copy of Katherine's Plain Letter was skipped: it was gone before the script ran.
