@@ -30,7 +30,7 @@ for kind, icon in pairs({
 }) do TYPE_ICONS[kind] = [[Interface\Icons\]] .. icon end
 
 local function BookType(book)
-	local places = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books
+	local places = _G.SpokenReadablesBookInfo and SpokenReadablesBookInfo.books
 	local place = book and places and places[book]
 	return place and place.type
 end
@@ -99,7 +99,7 @@ function SpokenReadables:PageMaterial(pageId)
 	return self:KindMaterial(pageId)
 end
 
--- What a readable can be (Data/Places.lua's `type`), in the order the Compendium lists them,
+-- What a readable can be (Data/BookInfo.lua's `type`), in the order the Compendium lists them,
 -- and the keys of its names: `one` of it, over its line in the queue, and `all`, the Compendium's.
 SpokenReadables.TYPES = { "book", "journal", "letter", "note", "scroll", "tablet", "plaque", "grave", "exhibit",
 	"picture", "other" }

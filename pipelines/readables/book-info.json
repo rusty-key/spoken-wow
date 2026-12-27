@@ -1,5 +1,5 @@
 {
-  "generated": "by pipelines/readables/tools/places.mjs; regenerate with: make readables-places",
+  "generated": "by pipelines/readables/tools/book-info.mjs; regenerate with: make readables-book-info",
   "books": {
     "15": {"kind":"carried","type":"letter","zones":[1429]},
     "16": {"kind":"carried","type":"letter","zones":[1436]},

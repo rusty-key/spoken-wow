@@ -167,7 +167,7 @@ test("a pack's content holds its books as Books.lua writes them, under the pack'
   assert.ok(books.includes('\t\t["nbook"] = { title = "Informe del montaraz Gretchen", pages = { "npage1", "npage2" } },'));
 });
 
-test("a pack's book is placed as places.mjs placed it, else where its origin is not known", () => {
+test("a pack's book is placed as book-info.mjs placed it, else where its origin is not known", () => {
   const placed = packContentLua("esMX", GRETCHEN, new Map([["nbook", { kind: "carried", type: "letter", zones: [1426] }]])).join("\n");
   assert.match(placed, /\t\tplaces = \{\n\t\t\t\["nbook"\] = \{ kind = "carried", type = "letter", zones = \{ 1426 \} \},/);
   const unplaced = packContentLua("esMX", GRETCHEN, new Map()).join("\n");

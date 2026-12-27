@@ -1,5 +1,5 @@
 // book_page + a TrinityCore world DB + the client's map tables + the quests corpus ->
-// addons/Spoken_Readables/Data/Places.lua and pipelines/readables/placements.json.
+// addons/Spoken_Readables/Data/BookInfo.lua and pipelines/readables/book-info.json.
 //
 // Where each readable is, for Azeroth's Compendium: those standing in the world (a plaque, a
 // book on a shelf) in the zones their objects are spawned in, and those carried (a letter, a
@@ -8,7 +8,7 @@
 // A readable given in more than WIDE zones (a rogue's pickpocketed letter, the Librams) is
 // not listed under each: it is "found across Azeroth".
 //
-// And what each is (typeOf, in lib/places.mjs): a book, a journal, a letter, a gravestone, a
+// And what each is (typeOf, in lib/book-info.mjs): a book, a journal, a letter, a gravestone, a
 // picture with no words, by its title, its words and its item's icon.
 //
 // The world DB is TrinityCore's schema, as the Forever repack ships it, not the vmangos dump
@@ -23,13 +23,13 @@
 // (Spoken's Data/Dungeons.lua names them).
 //
 // The books are the corpus's, from Postgres, in any language: a minted book or one with no English
-// page is placed from the item or object a player read it from. Places.lua holds the books
-// Books.lua has, those with an English page; placements.json holds every book's place, for the
+// page is placed from the item or object a player read it from. BookInfo.lua holds the books
+// Books.lua has, those with an English page; book-info.json holds every book's place, for the
 // voice pack of a book with none.
 //
 // Committed, as Books.lua is: the addon builds on a clone with no database.
 //
-// --no-db needs Postgres alone: every book placements.json has keeps its place, and a book a player
+// --no-db needs Postgres alone: every book book-info.json has keeps its place, and a book a player
 // has contributed since is listed under the origin not known until a run with the world DB.
 
 import { execFileSync } from "node:child_process";
@@ -49,10 +49,10 @@ import { booksOf, compareIds, luaTableId } from "./lib/lua.mjs";
 import {
   bookOwners, cannotBeHad, foreverQuests, isTemplateCopy, keptPlaces, placeBook, provingQuests,
   typeOf, unplacedPlace,
-} from "./lib/places.mjs";
-import { readPlacements } from "./lib/placements.mjs";
+} from "./lib/book-info.mjs";
+import { readBookInfo } from "./lib/book-info-json.mjs";
 import { spokenText } from "./lib/text.mjs";
-import { writePlaces } from "./lib/write-places.mjs";
+import { writeBookInfo } from "./lib/write-book-info.mjs";
 
 await loadEnv("readables");
 
@@ -157,8 +157,8 @@ const books = booksOf(rows.map((row) => ({ ...row, pageId: luaTableId(row.pageId
 const textsOf = (book) => book.rows.map((row) => row.text);
 
 if (process.argv.includes("--no-db")) {
-  const { places, added, left } = keptPlaces(books, await readPlacements());
-  await writePlaces(books, places);
+  const { places, added, left } = keptPlaces(books, await readBookInfo());
+  await writeBookInfo(books, places);
   console.log(`${places.size} readables: ${added.length} new, their origin not known until a run with the world DB; ` +
     `${left.length} with no place left out${left.length ? `: ${left.join(", ")}` : ""}`);
   process.exit(0);
@@ -219,7 +219,7 @@ const corpusLines = JSON.parse(gunzipSync(await readFile(CORPUS)).toString("utf8
 const FOREVER_QUESTS = foreverQuests(corpusLines, await table("QuestV2"));
 const notForever = new Set();
 
-// ---------------------------------------------------------------- what each is (lib/places.mjs)
+// ---------------------------------------------------------------- what each is (lib/book-info.mjs)
 
 const iconPath = new Map((await table("ManifestInterfaceData")).map((r) => [Number(r.ID), (r.FilePath + r.FileName).toLowerCase()]));
 const itemIcon = new Map((await table("Item")).map((r) => [Number(r.ID), iconPath.get(Number(r.IconFileDataID)) ?? ""]));
@@ -457,7 +457,7 @@ try {
 
 // ---------------------------------------------------------------- the file
 
-const placements = new Map();
+const bookInfo = new Map();
 const counts = { world: 0, carried: 0, wide: 0, event: 0, unplaced: 0, nowhere: 0, gone: 0, quests: 0, types: {}, inDungeon: 0, dungeons: new Map() };
 for (const [id, book] of [...books].sort((a, b) => compareIds(a[0], b[0]))) {
   if (cannotBeHad(book.title, textsOf(book), id)) { counts.gone++; continue; }
@@ -485,10 +485,10 @@ for (const [id, book] of [...books].sort((a, b) => compareIds(a[0], b[0]))) {
     counts.inDungeon++;
     for (const d of place.dungeons) counts.dungeons.set(d, (counts.dungeons.get(d) ?? 0) + 1);
   }
-  placements.set(id, place);
+  bookInfo.set(id, place);
 }
 
-await writePlaces(books, placements);
+await writeBookInfo(books, bookInfo);
 console.log(`${counts.world} in the world, ${counts.carried} carried (${counts.wide} across Azeroth, ${counts.event} at events), ` +
   `${counts.unplaced} read by players from nowhere known, ${counts.nowhere} with no place, ${counts.gone} that cannot be had, ` +
   `${counts.quests} found by a completed quest`);

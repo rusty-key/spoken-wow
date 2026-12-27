@@ -32,7 +32,7 @@ import { releaseClipsSql, releaseGame } from "../../../lib/release-team.mjs";
 import { packTimes } from "../../../lib/word-times.mjs";
 import { corpusSql } from "./corpus.mjs";
 import { bookIdsIn, canBeHad, compareIds, indexLua, luaId, luaTableId, packContentLua, pageIndex, quote } from "./lua.mjs";
-import { PLACEMENTS, readPlacements } from "./placements.mjs";
+import { BOOK_INFO, readBookInfo } from "./book-info-json.mjs";
 import { PLAYER_WORDS_SQL, registerPlayerWordRows } from "../../../lib/player-words.mjs";
 import { shownPage } from "./text.mjs";
 
@@ -184,9 +184,9 @@ export function packLua(lang, clips, entries = null, content = []) {
  * @param options.lang which language's takes, defaulting to English
  * @param options.out an explicit path, for tests
  * @param options.booksLua the addon's Books.lua, whose books the pack's content leaves out
- * @param options.placements the placements file places.mjs writes
+ * @param options.bookInfo the file book-info.mjs writes
  */
-export async function buildLookup({ lang = LANG, out = lookupPath(lang), booksLua = BOOKS_LUA, placements = PLACEMENTS } = {}) {
+export async function buildLookup({ lang = LANG, out = lookupPath(lang), booksLua = BOOKS_LUA, bookInfo = BOOK_INFO } = {}) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set -- the takes live in Postgres");
 
@@ -269,7 +269,7 @@ export async function buildLookup({ lang = LANG, out = lookupPath(lang), booksLu
 
     const corpus = await pool.query(corpusSql((name) => tableOf(game, name)), [lang]);
     const own = contentRows(corpus.rows, bookIdsIn(await readFile(booksLua, "utf8")), game);
-    const content = own.length > 0 ? packContentLua(lang, own, await readPlacements(placements), game) : [];
+    const content = own.length > 0 ? packContentLua(lang, own, await readBookInfo(bookInfo), game) : [];
 
     await mkdir(dirname(out), { recursive: true });
     // A page the release shipped as sentence pieces (scripts/audio/sounds.mjs), its folder beside the table's.

@@ -345,7 +345,7 @@ Readables tab (`UI/Readables.lua`, key `readables`) lists
 every book, letter, note, scroll, tablet, plaque, gravestone, exhibit and picture Spoken Readables
 reads, found or not, with the words of each on the right, on the spellbook's parchment, to read
 and to listen to wherever you are. Which readables exist and where they are comes from
-`Data/Places.lua` (`pipelines/readables/tools/places.mjs`); what this character has found, from
+`Data/BookInfo.lua` (`pipelines/readables/tools/book-info.mjs`); what this character has found, from
 `SpokenReadablesCharacter` (`Core.lua`); the words, from `Data/Books.lua`. In a Text Language other
 than English (Spoken's setting; the client's on Auto), a page is in that language where a voice pack
 in it has the page's words, else a text pack (`docs/contributors/TEXT-PACKS.md`), else where the
@@ -357,13 +357,13 @@ else English, never the client's or the recording's language where those differ
 (`SpokenReadables:CaptionText`). A readable with no English page is in `Data/Books.lua` in no
 language: the voice pack of its language brings it as content, which Spoken adds where that language
 is the Text Language (see Packs below), and the tab then lists it like any other. `make
-readables-places` reads the books from `book_page` (`DATABASE_URL`), in any language, the repack's
+readables-book-info` reads the books from `book_page` (`DATABASE_URL`), in any language, the repack's
 world DB (`PLACES_MYSQL_*`) and its map files (`PLACES_MAPS`, the repack's `data/maps` folder; it
 stops without them). A minted book is placed from the item or object a player read it from, and one
-nothing places is listed under the origin not known. Without the repack, `make readables-places
-ARGS=--no-db` needs only `DATABASE_URL`: every book keeps the place `placements.json` has, and a new
-minted book is under the origin not known until the next run with the repack. `Data/Places.lua` holds the books with an English
-page; `pipelines/readables/placements.json` holds every book's place, for the packs. A quest places a readable only when the quests corpus or the
+nothing places is listed under the origin not known. Without the repack, `make readables-book-info
+ARGS=--no-db` needs only `DATABASE_URL`: every book keeps the place `book-info.json` has, and a new
+minted book is under the origin not known until the next run with the repack. `Data/BookInfo.lua` holds the books with an English
+page; `pipelines/readables/book-info.json` holds every book's place, for the packs. A quest places a readable only when the quests corpus or the
 client's QuestV2 has it: the repack also carries Cataclysm's quest rows.
 
 **The list.** A banner for each continent, Kalimdor and the Eastern Kingdoms, each opening and
@@ -377,13 +377,13 @@ continents come Other Lands' banner (zones on no continent) and Battlegrounds'; 
 the seasonal events, for the readables had in more than eight zones (Across Azeroth) and for those
 whose origin is not known. Holidays and Events holds a line for each event (Feast of Winter Veil,
 Harvest Festival, Stranglethorn Fishing Extravaganza, Scourge Invasion; `event` in
-`Data/Places.lua`, `EVENTS` in `Readables.lua`), each with a line per kind inside; a readable whose
+`Data/BookInfo.lua`, `EVENTS` in `Readables.lua`), each with a line per kind inside; a readable whose
 event the data does not name is listed under its kind alone. A banner shows only for a continent or
 a kind; everything else is a line. A readable is listed in every zone it is had in: a lore book
 shelved in Stormwind and in Scholomance is under both zones, because a player looking through
 either place expects to find it there. Inside a zone it is listed once: under the city where it
 is also in the zone around it, under the dungeon's line where it is had only from inside a
-dungeon whose entrance is in that zone (`dungeons` in `Data/Places.lua`, the instance maps of
+dungeon whose entrance is in that zone (`dungeons` in `Data/BookInfo.lua`, the instance maps of
 Spoken's `Data/Dungeons.lua`). A continent's banner counts each readable once, so its count can
 be less than the sum of its zones'.
 
@@ -394,7 +394,7 @@ default) or By Type, and the window's Unlock Unfound Readables, which makes ever
 here. Without it a readable not found yet is greyed with a padlock, and its page says to open it in
 the world. Carrying a readable's item in the bags finds it too, unopened, so a quest note handed
 in unread is not locked for good; it is not marked heard. Opening the tab also finds the readables of
-completed quests that cannot be done without them (`quests` in `Data/Places.lua`: the quest hands it
+completed quests that cannot be done without them (`quests` in `Data/BookInfo.lua`: the quest hands it
 over, asks for it, or always rewards or mails it), which covers quests done before Spoken was
 installed. A reward picked from several is left out, because the client does not say which one was
 taken. A readable that is an item shows that item's icon,
@@ -527,7 +527,7 @@ pack's language, as it reads `index`, and places them from a pack in the client'
 Language. Every pack, English's included, also carries the books the committed `Data/Books.lua`
 does not have as content (`SpokenPackContent`, `docs/contributors/CONTENT-PACKS.md`): their titles,
 pages and owners, written by the code that writes `Data/Books.lua`, and their places from
-`placements.json`, or the origin not known for a book it does not name yet. Without the file the
-build stops and asks for `make readables-places`. Spoken adds the content only where the pack's
+`book-info.json`, or the origin not known for a book it does not name yet. Without the file the
+build stops and asks for `make readables-book-info`. Spoken adds the content only where the pack's
 language is the Text Language, and never over a book the addon has. A new page of a book the
 addon has stays out of it, and reaches the reader through the pack's `books`.

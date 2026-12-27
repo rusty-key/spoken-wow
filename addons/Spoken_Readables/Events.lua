@@ -50,7 +50,7 @@ end
 --- the quest cannot be done again.
 function SpokenReadables:FindQuestReadables()
 	local completed = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
-	local places = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books
+	local places = _G.SpokenReadablesBookInfo and SpokenReadablesBookInfo.books
 	if not completed or not places then return end
 	local books = {}
 	for book, place in pairs(places) do
@@ -190,8 +190,8 @@ frame:SetScript("OnEvent", function(_, name, payload, second)
 			if Spoken and Spoken.ApplyContent then
 				-- A kind with no table here is refused for the session, packs' books and all.
 				local data = _G.SpokenReadablesData or { version = 1 }
-				local places = _G.SpokenReadablesPlaces or { version = 1 }
-				_G.SpokenReadablesData, _G.SpokenReadablesPlaces = data, places
+				local places = _G.SpokenReadablesBookInfo or { version = 1 }
+				_G.SpokenReadablesData, _G.SpokenReadablesBookInfo = data, places
 				for _, kind in ipairs({ "index", "loose", "pages", "books", "owners" }) do
 					data[kind] = data[kind] or {}
 				end
