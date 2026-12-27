@@ -26,7 +26,7 @@ vi.mock("@/lib/grants/store", async (importOriginal) => ({
 const rewritten = vi.hoisted(() => [] as { lang: string; text: string }[]);
 vi.mock("@/lib/quests/moment-rewrite", () => ({
   momentLines: async (_lang: string, lineId: string) => [{ lineId, playerGender: null }],
-  rewriteMoment: async (lang: string, _rows: unknown, _variant: number, rewrite: { text: string }) => {
+  rewriteMoment: async (_game: string, lang: string, _rows: unknown, _variant: number, rewrite: { text: string }) => {
     rewritten.push({ lang, text: rewrite.text });
     return ["quests/m-test-route-override.mp3", "quests/f-test-route-override.mp3"];
   },
