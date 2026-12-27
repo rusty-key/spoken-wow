@@ -11,7 +11,7 @@ import { DEFAULT_GAME } from "../../../lib/games.mjs";
 import { compareIds, luaId, luaTableId, quote } from "../../../lib/lua-text.mjs";
 import { pageChecksum } from "./naming.mjs";
 import { namesOneBook } from "./owners.mjs";
-import { cannotBeHad, placeLua, unplacedPlace } from "./places.mjs";
+import { cannotBeHad, infoLua, unplacedPlace } from "./book-info.mjs";
 import { spokenText } from "./text.mjs";
 
 export { compareIds, luaId, luaTableId, quote };
@@ -132,7 +132,7 @@ export function indexLua({ index, loose }, prefix = "") {
 }
 
 /**
- * The corpus rows of the books someone can have (places.mjs cannotBeHad): a retired, test or
+ * The corpus rows of the books someone can have (book-info.mjs cannotBeHad): a retired, test or
  * never-given book is no page the reader can be shown.
  */
 export function canBeHad(entries, game = DEFAULT_GAME) {
@@ -223,16 +223,16 @@ export function booksLua(entries) {
 
 /**
  * A voice pack's content (docs/contributors/CONTENT-PACKS.md): the books of `entries`, in the
- * shapes Books.lua and Places.lua give them, which Spoken adds where the pack's language is the
+ * shapes Books.lua and BookInfo.lua give them, which Spoken adds where the pack's language is the
  * Text Language. Empty where none of them can be had.
  *
  * @param lang the pack's language
  * @param entries corpus rows as booksLua takes them, in that language
- * @param placements book id -> its place as places.mjs wrote it; a book it has not placed yet is
+ * @param bookInfo book id -> its place as book-info.mjs wrote it; a book it has not placed yet is
  *   listed where its origin is not known
  * @param game the pack's game, as canBeHad takes it
  */
-export function packContentLua(lang, entries, placements, game = DEFAULT_GAME) {
+export function packContentLua(lang, entries, bookInfo, game = DEFAULT_GAME) {
   const sorted = sortedRows(entries, game);
   if (sorted.length === 0) return [];
   const books = booksOf(sorted);
@@ -247,8 +247,8 @@ export function packContentLua(lang, entries, placements, game = DEFAULT_GAME) {
   ];
   for (const bookId of [...books.keys()].sort(compareIds)) {
     const book = books.get(bookId);
-    const place = placements.get(bookId) ?? unplacedPlace({ title: book.title, texts: book.rows.map((row) => spokenText(row.text ?? "")) });
-    lines.push(`\t\t\t[${luaId(bookId)}] = ${placeLua(place)},`);
+    const place = bookInfo.get(bookId) ?? unplacedPlace({ title: book.title, texts: book.rows.map((row) => spokenText(row.text ?? "")) });
+    lines.push(`\t\t\t[${luaId(bookId)}] = ${infoLua(place)},`);
   }
   lines.push("\t\t},", "\t},", "})");
   return lines;

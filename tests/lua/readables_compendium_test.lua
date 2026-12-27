@@ -2,7 +2,7 @@
 -- zone it is in under its continent's banner and a line for what it is, or by what it is
 -- alone, found or not; a readable's page with
 -- where it comes from; the search, Found Only and Unlock Unfound Readables; and the tabs once the
--- places are there too. Against the shipped data (Data/Books.lua, Data/Places.lua). Run with
+-- places are there too. Against the shipped data (Data/Books.lua, Data/BookInfo.lua). Run with
 -- `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
@@ -69,7 +69,7 @@ SpokenReadablesSettings.compendiumFoundOnly = false
 -- The tests below are about the unfiltered list, so Found Only stays off.
 B:SetupSource()
 dofile(READABLES .. "Data/Books.lua")
-dofile(READABLES .. "Data/Places.lua")
+dofile(READABLES .. "Data/BookInfo.lua")
 local L = B.L
 
 -- Compendium ordering must keep numeric and minted IDs comparable when titles collide.
@@ -82,23 +82,23 @@ SpokenReadablesData.books[990010] = { title = "Mixed ID Title", pages = { 990010
 SpokenReadablesData.books[MIXED_BOOK] = {
     title = "Mixed ID Title", pages = { "n00000000-0000-4000-8000-000000000002" }
 }
-SpokenReadablesPlaces.books[990010] = { kind = "carried", type = "note" }
-SpokenReadablesPlaces.books[MIXED_BOOK] = { kind = "carried", type = "note" }
+SpokenReadablesBookInfo.books[990010] = { kind = "carried", type = "note" }
+SpokenReadablesBookInfo.books[MIXED_BOOK] = { kind = "carried", type = "note" }
 -- One readable whose event the data does not name, as an older export left every one.
-SpokenReadablesPlaces.books[2878].event = true
+SpokenReadablesBookInfo.books[2878].event = true
 
 -- A note on the isle, and one in Warsong Gulch: the shipped data has neither.
 local ISLE_NOTE, GULCH_NOTE = 990001, 990002
 for id, place in pairs({ [ISLE_NOTE] = { "Isle Tide Tables", 9001 }, [GULCH_NOTE] = { "Gulch Orders", 1460 } }) do
     SpokenReadablesData.pages[id] = { book = id, number = 1, text = "Words of " .. place[1] .. "." }
     SpokenReadablesData.books[id] = { title = place[1], pages = { id } }
-    SpokenReadablesPlaces.books[id] = { kind = "world", type = "note", zones = { place[2] } }
+    SpokenReadablesBookInfo.books[id] = { kind = "world", type = "note", zones = { place[2] } }
 end
 -- A note of no known origin: the shipped data places every readable.
 local STRAY_NOTE = 990007
 SpokenReadablesData.pages[STRAY_NOTE] = { book = STRAY_NOTE, number = 1, text = "Words of a stray note." }
 SpokenReadablesData.books[STRAY_NOTE] = { title = "Stray Note", pages = { STRAY_NOTE } }
-SpokenReadablesPlaces.books[STRAY_NOTE] = { kind = "carried", type = "note" }
+SpokenReadablesBookInfo.books[STRAY_NOTE] = { kind = "carried", type = "note" }
 -- Cragmoor's two dungeons and Fenwatch's one, a readable inside each, a plaque outside in Cragmoor,
 -- and an epitaph had inside Fenwatch's dungeon and outside in Cragmoor.
 SpokenDungeons.dungeons[9101] = { zone = 9004, "Hollow Vault", deDE = "Hohles Gewölbe" }
@@ -113,7 +113,7 @@ for id, place in pairs({
 }) do
     SpokenReadablesData.pages[id] = { book = id, number = 1, text = "Words of " .. place[1] .. "." }
     SpokenReadablesData.books[id] = { title = place[1], pages = { id } }
-    SpokenReadablesPlaces.books[id] = { kind = "world", type = place[2], zones = place[3], dungeons = place[4] }
+    SpokenReadablesBookInfo.books[id] = { kind = "world", type = place[2], zones = place[3], dungeons = place[4] }
 end
 
 -- Kurdran Wildhammer and Alleria Windrunner stand in Stormwind; A Dusty Unsent Letter is carried
@@ -227,7 +227,7 @@ end
 do
     local function FirstKindIn(mapID)
         for _, type in ipairs(B.TYPES) do
-            for _, place in pairs(SpokenReadablesPlaces.books) do
+            for _, place in pairs(SpokenReadablesBookInfo.books) do
                 if place.type == type and not place.event and not place.wide then
                     for _, zone in ipairs(place.zones or {}) do
                         if zone == mapID then return L[B.TYPE_NAMES[type].all] end
@@ -1544,7 +1544,7 @@ end
 -- The readables places.mjs leaves out (the Deprecated and TEST items, whose page is "Missing
 -- Text") are neither listed nor counted, so every count can reach all.
 local placed = 0
-for _ in pairs(SpokenReadablesPlaces.books) do placed = placed + 1 end
+for _ in pairs(SpokenReadablesBookInfo.books) do placed = placed + 1 end
 
 _, choices = Menu()
 choices[5].func()
@@ -1721,7 +1721,7 @@ do
     _G.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return id == 990100 end }
     for _, id in ipairs({ LEDGER, RUNE, SIGNPOST }) do
         SpokenReadablesCharacter.found[id] = nil
-        SpokenReadablesPlaces.books[id].quests = { id == SIGNPOST and 990101 or 990100 }
+        SpokenReadablesBookInfo.books[id].quests = { id == SIGNPOST and 990101 or 990100 }
     end
     window:Show()
     _G.SpokenCompendium:Select("places")

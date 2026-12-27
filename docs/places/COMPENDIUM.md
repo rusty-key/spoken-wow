@@ -125,7 +125,7 @@ tab lists it in The Barrens.
 `pipelines/lib/dungeons.json` is the source, with three parts: `dungeons`, `instances` (instance maps
 that are no dungeon, such as the PvP halls) and `battlegrounds`. Three readers use it: the Quests
 exporter (`pipelines/quests/tools/export_compendium.py`), the Readables exporter
-(`pipelines/readables/tools/places.mjs`) and `pipelines/lib/dungeons.mjs`, which writes
+(`pipelines/readables/tools/book-info.mjs`) and `pipelines/lib/dungeons.mjs`, which writes
 `addons/Spoken/Data/Dungeons.lua` with each name in every client language from the client's Map table.
 
 ```sh
