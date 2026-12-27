@@ -93,9 +93,31 @@ Expect("...nor to be played", B:PageOnScreen(), nil)
 B.source:Remove(Spoken:GetCurrent())
 Open(B, 1, SKONK .. " Uden.")
 Expect("turning the page does not say it again", Spoken:GetQueueSize(), 0)
+for number = 3, 8 do Open(B, number, SKONK .. string.rep(" Uden.", number)) end
+Expect("...however many there are", Spoken:GetQueueSize(), 0)
+Open(B, 1, "Novas vohl uden.")
+Expect("a later page too short to tell is not read either", Spoken:GetQueueSize(), 0)
+Expect("...nor offered to be played", B:PageOnScreen(), nil)
+Expect("...nor to be sent", B:CaptureContribution(), nil)
 stub.ClosePage(); B:OnTextClosed()
 Open(B, 2, SKONK)
 Expect("...opening the book again does", Spoken:GetQueueSize(), 1)
+
+B = LoadReadables(VOICED)
+Open(B, 2, SKONK)
+B.source:Remove(Spoken:GetCurrent())
+stub.ShowPage({ title = "Another Letter", number = 1, text = SKONK })
+B:OnTextReady()
+Expect("another book opened over it has its own notice", Spoken:GetQueueSize(), 1)
+B.source:Remove(Spoken:GetCurrent())
+Open(B, 2, SKONK_READ)
+Expect("...and one that can be read is read", (Spoken:GetCurrent() or {}).pageId, "nskonk-2")
+
+B = LoadReadables(VOICED)
+B:PlayFrom("nskonk-1", nil, true)
+Expect("a book played from the Compendium", (Spoken:GetCurrent() or {}).pageId, "nskonk-1")
+Open(B, 2, SKONK)
+Expect("...plays on when its scrambled copy is opened", (Spoken:GetCurrent() or {}).pageId, "nskonk-1")
 
 B = LoadReadables(VOICED)
 Open(B, 1, "Skonk's list first page")
@@ -122,6 +144,8 @@ B = LoadReadables(VOICED)
 _G.SpokenReadablesSettings.autoplay = false
 Open(B, 2, SKONK)
 Expect("with Read Automatically off nothing is said", Spoken:GetQueueSize(), 0)
+Open(B, 1, "Novas vohl uden.")
+Expect("...and a short page has no Play either", B:PageOnScreen(), nil)
 
 B = LoadReadables({ ["nskonk-2"] = VOICED["nskonk-2"] })
 Open(B, 2, SKONK)
@@ -169,6 +193,28 @@ Expect("...and has nothing to send", VO.Contribute:Capture(), nil)
 local report = VO.Contribute:ReportContext(clip)
 Expect("a report of it names the NPC", report ~= nil and report:find("Baelann", 1, true) ~= nil, true)
 Expect("...and leaves the scrambled words out", report ~= nil and report:find("ealdor", 1, true), nil)
+
+VO = Boot({ [SPOKEN_PAGE] = { path = [[Interface\AddOns\SpokenReadablesAudio\Sounds\said.ogg]], length = 2 } })
+local function Queued() return #VO.Player:Queued() end
+world.gossipText = BAELANN
+VO.Addon:GOSSIP_SHOW()
+local first = Spoken:GetCurrent()
+world.npcName = "Syriel Nightrain"; world.npcGUID = "Creature-0-0-0-0-254345-0"
+VO.Addon:GOSSIP_SHOW()
+Expect("a second NPC has a notice of its own", Queued(), 2)
+Expect("...which is not the first one's", VO.Player:Queued()[2].key ~= first.key, true)
+for _, line in ipairs({ unpack(VO.Player:Queued()) }) do VO.Player:Remove(line) end
+C_GossipInfo.SelectOption(1)
+world.gossipText = BAELANN .. " Uden."
+VO.Addon:GOSSIP_SHOW()
+Expect("the pages after it do not say it again", Queued(), 0)
+VO.Addon:GOSSIP_SHOW("GOSSIP_SHOW", true)
+Expect("...unless asked with Play", Queued(), 1)
+VO.Player:Remove(VO.Player:Queued()[1])
+VO.Addon:GOSSIP_CLOSED()
+world.gossipText = BAELANN .. " Lars."
+VO.Addon:GOSSIP_SHOW()
+Expect("...or the window is opened again", Queued(), 1)
 
 VO = Boot()
 world.gossipText = BAELANN

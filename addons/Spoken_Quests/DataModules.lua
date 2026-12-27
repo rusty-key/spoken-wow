@@ -1180,7 +1180,9 @@ local function UseUnreadableNotice(soundData)
     if not notice then
         return false, "in a language this character does not know, and no pack has the notice"
     end
-    soundData.fileName, soundData.filePath = notice.key, notice.path
+    -- Per speaker: the queue would drop a second NPC's as the first one's again.
+    soundData.fileName = notice.key .. ":" .. tostring(soundData.unitGUID or soundData.name)
+    soundData.filePath = notice.path
     soundData.length, soundData.pieces, soundData.textOnly = notice.length, notice.pieces, notice.textOnly
     soundData.language, soundData.packText = notice.language, notice.text
     soundData.module = notice.packFolder and { METADATA = { AddonName = notice.packFolder } } or nil

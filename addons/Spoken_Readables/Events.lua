@@ -51,21 +51,26 @@ end
 
 --- Said once for the book, however many pages are turned.
 function SpokenReadables:OnUnreadablePage(text)
+	local earlier = self:PlaceOf(self.lastPage)
 	self.lastPage = nil
 	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
 	local number = (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1
 	local book = self:PlaceOf(self:OwnerPageOf(title, number, text))
 	self:MarkBookFound(book)
 	-- An earlier page too short to tell started the book, which would read this page's real words.
-	if book then self:StopReading(book) end
-	if self.toldUnreadable or not SpokenReadablesSettings or SpokenReadablesSettings.autoplay == false then
+	-- One played from the Compendium was asked for, and plays on.
+	if earlier and (not book or book == earlier) then self:StopReading(earlier) end
+	if self:ToldUnreadable() then
 		return 0
 	end
-	self.toldUnreadable = true
+	self.unreadable = { title = title }
+	if not SpokenReadablesSettings or SpokenReadablesSettings.autoplay == false then
+		return 0
+	end
 	self:Explain("not read: this character cannot read its language")
 	local clip = self:UnreadableClip()
-	self.unreadableClip = clip and self.source:Enqueue(clip) and clip or nil
-	return self.unreadableClip and 1 or 0
+	self.unreadable.clip = clip and self.source:Enqueue(clip) and clip or nil
+	return self.unreadable.clip and 1 or 0
 end
 
 --- A readable from a quest completed before Spoken was installed may be long gone from the bags, and
@@ -95,7 +100,7 @@ function SpokenReadables:OnTextReady()
 	end
 
 	local text = ItemTextGetText and NotSecret(ItemTextGetText())
-	if not self:IsMail() and Spoken:IsUnreadable(text) then
+	if not self:IsMail() and self:IsUnreadablePage(text) then
 		return self:OnUnreadablePage(text)
 	end
 
@@ -155,11 +160,10 @@ end
 function SpokenReadables:OnTextClosed()
 	local book = self:PlaceOf(self.lastPage)
 	self.lastPage = nil
-	self.toldUnreadable = nil
 	-- An addon that hid them and never gave them back would leave every later book without Play.
 	self.buttonsHidden = nil
-	local notice = self.unreadableClip
-	self.unreadableClip = nil
+	local notice = self.unreadable and self.unreadable.clip
+	self.unreadable = nil
 	if SpokenReadablesSettings and SpokenReadablesSettings.stopOnClose then
 		if book then self:StopReading(book) end
 		if notice then self.source:Remove(notice) end
