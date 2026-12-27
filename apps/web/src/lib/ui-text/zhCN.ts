@@ -196,6 +196,7 @@ const zhCN: Dictionary = {
     pageOf: "第 {page} 页，共 {count} 页",
     empty: "没有台词符合这次搜索。",
     emptyFilters: "没有内容符合这些筛选条件。",
+    voicesUnread: "无法读取你的声线，因此无法按声线就绪筛选。请在个人资料中检查生成器的密钥，或关闭此筛选。",
     showingOne: "只显示一条台词：",
     showEverything: "显示全部",
     markedHere: "本页有 {n} 处发音变动",
@@ -266,6 +267,7 @@ const zhCN: Dictionary = {
         dirty: "发音",
         narration: "旁白",
         noNarrator: "仅旁白台词",
+        voiceReady: "声线就绪",
         ignored: "已忽略",
       },
       values: {
@@ -295,6 +297,9 @@ const zhCN: Dictionary = {
         pronunciationMoved: "发音有变动",
         hasNarration: "含旁白",
         noNarrator: "隐藏仅由旁白朗读的台词",
+        voiceReady: "仅声线就绪的台词",
+        voiceReadyHint:
+          "台词所需的声线在你的生成器中都已存在，现在就可以配音。单独使用“{missing}”时，还会列出仍缺少声线或需要修正文本的台词。",
         onlyIgnored: "仅已忽略的台词",
         kind: "种类",
         length: "长度",

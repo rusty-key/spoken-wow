@@ -204,6 +204,7 @@ const frFR: Dictionary = {
     pageOf: "Page {page} sur {count}",
     empty: "Aucune réplique ne correspond à cette recherche.",
     emptyFilters: "Rien ne correspond à ces filtres.",
+    voicesUnread: "Vos voix n'ont pas pu être lues, le filtre des voix prêtes ne peut donc pas répondre. Vérifiez la clé de votre générateur dans votre profil ou désactivez le filtre.",
     showingOne: "Une seule réplique affichée :",
     showEverything: "Tout afficher",
     /** Les marques de prononciation de cette page, et le moyen de les effacer d'un clic. */
@@ -276,6 +277,7 @@ const frFR: Dictionary = {
         dirty: "Prononciation",
         narration: "Narration",
         noNarrator: "Lignes du narrateur seul",
+        voiceReady: "Voix prête",
         ignored: "Ignorée",
       },
       /** Les valeurs qu'affiche une pastille, là où ce sont des mots et non un nom du corpus. */
@@ -307,6 +309,9 @@ const frFR: Dictionary = {
         pronunciationMoved: "Prononciation déplacée",
         hasNarration: "Avec narration",
         noNarrator: "Masquer les lignes du narrateur seul",
+        voiceReady: "Seulement les lignes dont la voix est prête",
+        voiceReadyHint:
+          "Toutes les voix nécessaires à la ligne existent dans votre générateur : vous pouvez la générer maintenant. « {missing} » seul affiche aussi les lignes qui attendent encore une voix ou une correction du texte.",
         onlyIgnored: "Uniquement les répliques ignorées",
         kind: "Type",
         length: "Longueur",

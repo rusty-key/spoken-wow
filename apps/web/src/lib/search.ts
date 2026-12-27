@@ -63,6 +63,12 @@ export type LineFilters = {
    */
   noNarrator?: boolean;
   /**
+   * Only lines the viewer's own generator can voice now: speakable text, and every voice it
+   * needs exists. `state: "missing"` alone also holds the lines still waiting for either.
+   * Needs `hasVoices` in the context; without it nothing matches.
+   */
+  voiceReady?: boolean;
+  /**
    * Which clients' lines (lib/quests/line-client.ts), in the Contributions pages' bins: Era +
    * Forever when absent, the clients the site voices. A lookup by `line` finds a line whatever
    * its client, so a report or a contribution's link still reaches it.
@@ -193,6 +199,8 @@ export type SearchContext = {
   broadcast?: Map<string, Exclude<BroadcastStatus, "none">>;
   /** Absent means nobody asked, or the database could not be reached. */
   levels?: Map<number, number>;
+  /** Whether the viewer's generator has every voice a text needs. Absent means nobody asked. */
+  hasVoices?: (text: string, voice: string) => boolean;
   /** npcKey -> the zones players vouch an NPC stands in (lib/quests/sightings.ts), asked for by a zone filter. */
   sightings?: ReadonlyMap<string, readonly number[]>;
 };
@@ -429,6 +437,7 @@ export function matchingLines(
     client = DEFAULT_CLIENT_FILTER,
     narration = false,
     noNarrator = false,
+    voiceReady = false,
     line: lineId,
     overridden,
     dirty = false,
@@ -456,6 +465,7 @@ export function matchingLines(
     broadcast: broadcastOf,
     levels,
     sightings,
+    hasVoices,
   }: SearchContext = NO_CONTEXT,
 ): CorpusLine[] {
   const query = q.trim();
@@ -496,6 +506,12 @@ export function matchingLines(
   const textOf = (line: CorpusLine) => overrideOf(overrides, audioRelPath(line))?.text ?? line.text;
   if (narration) lines = lines.filter((line) => hasNarration(textOf(line)));
   if (noNarrator) lines = lines.filter((line) => !narratorOnly(line.voice, textOf(line)));
+  if (voiceReady) {
+    lines = lines.filter((line) => {
+      const text = textOf(line);
+      return isVoiceable(line, text) && (hasVoices?.(text, line.voice) ?? false);
+    });
+  }
   // An id the corpus no longer carries matches nothing rather than everything, because a
   // report about a dropped line must not read as "here it is".
   if (lineId) lines = lines.filter((line) => line.lineId === lineId);

@@ -323,18 +323,34 @@ export function FilterChecks({
 
 export function FilterToggle({
   label,
+  hint,
   checked,
   onChange,
 }: {
   label: string;
+  /** What the filter means, where its label alone could be taken for another filter's. */
+  hint?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
+  const hintId = useId();
   return (
-    <label className="cat-check">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      {label}
-    </label>
+    <div>
+      <label className="cat-check">
+        <input
+          type="checkbox"
+          checked={checked}
+          aria-describedby={hint ? hintId : undefined}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        {label}
+      </label>
+      {hint ? (
+        <p id={hintId} className="cat-fieldset-desc">
+          {hint}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

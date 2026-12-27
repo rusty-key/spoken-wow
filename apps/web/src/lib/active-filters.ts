@@ -32,6 +32,7 @@ export function activeFilterCount(filters: LineFilters): number {
     filters.zone,
     filters.narration || undefined,
     filters.noNarrator || undefined,
+    filters.voiceReady || undefined,
     filters.line,
     filters.overridden || undefined,
     filters.ignored || undefined,
