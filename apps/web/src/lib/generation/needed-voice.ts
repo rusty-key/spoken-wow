@@ -3,8 +3,13 @@ import type { Layout } from "./layout";
 import { slotsOf } from "./narration";
 import { SHAPE } from "./speakers/shape";
 
-/** Read off the shaped text: a layout can turn what the raw text gives the narrator into the NPC's cue. */
+/**
+ * Read off the shaped text: a layout can turn what the raw text gives the narrator into the NPC's
+ * cue. Player tokens stay as written.
+ */
 function slotsIn(layout: Layout, text: string, voice: string): string[] {
+  // Only a bracket or a marker changes who speaks. Shaping every line of a search is slow.
+  if (!/[<_]/.test(text)) return text.trim() ? [voice] : [];
   return slotsOf(SHAPE[layout](text, undefined), voice);
 }
 

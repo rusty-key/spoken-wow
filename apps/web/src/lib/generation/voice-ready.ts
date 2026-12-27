@@ -36,64 +36,10 @@ export async function pinnedReferences(userId: string, lang: Lang, preference: P
   return { voices, references: new Set(references.ids.keys()), noApiKey: !fishKey };
 }
 
-/** @param provider the one a batch is queued on, when it is already fixed. */
-export async function voicesFor(userId: string, lang: Lang, provider?: Provider): Promise<HasVoices> {
-  const preference = await readPreference(userId, lang);
-  const chosen = provider ?? preference.provider;
-  const [key, pinned] = await Promise.all([
-    readApiKey(userId, chosen).catch(() => null),
-    chosen === "fish" ? null : pinnedReferences(userId, lang, preference),
-  ]);
-
-  let own = new Set<string>();
-  if (key) {
-    own = await rosterOf(chosen, key, preference, userId, lang);
-  } else if (!pinned || pinned.noApiKey) {
-    throw new VoicesUnread("your voices could not be read: no key is set for your generator");
-  }
-
-  const fish = pinned && !pinned.noApiKey ? pinned.references : new Set<string>();
-  return (text, voice) => {
-    const isPinned = pinned?.voices.has(voice);
-    const roster = isPinned ? fish : own;
-    const layout = layoutOf(isPinned ? "fish" : chosen, preference.fish.model);
-    return hasEveryVoice(text, voice, layout, (slot) => roster.has(slot));
-  };
-}
-
-/** The voices of `userId`'s own generator, or null when they cannot be read. */
-export async function knownRoster(userId: string, lang: Lang, provider?: Provider): Promise<ReadonlySet<string> | null> {
-  const preference = await readPreference(userId, lang);
-  const chosen = provider ?? preference.provider;
-  const key = await readApiKey(userId, chosen).catch(() => null);
+/** Null without a key. Throws VoicesUnread when the voices cannot be read. */
+async function ownRoster(userId: string, lang: Lang, provider: Provider, preference: Preference): Promise<ReadonlySet<string> | null> {
+  const key = await readApiKey(userId, provider).catch(() => null);
   if (!key) return null;
-  return rosterOf(chosen, key, preference, userId, lang).catch((error) => {
-    if (error instanceof VoicesUnread) return null;
-    throw error;
-  });
-}
-
-/**
- * Whether a line can only fail in a batch, for want of a voice. Unlike `voicesFor`, a generator
- * that cannot be read misses nothing, so its lines stay and queueing names the missing key.
- */
-export async function missingVoiceFor(userId: string, lang: Lang, provider?: Provider): Promise<(text: string, voice: string) => boolean> {
-  const preference = await readPreference(userId, lang);
-  const chosen = provider ?? preference.provider;
-  const [own, pinned] = await Promise.all([
-    knownRoster(userId, lang, chosen),
-    chosen === "fish" ? null : pinnedReferences(userId, lang, preference),
-  ]);
-  const fish = pinned && !pinned.noApiKey ? pinned.references : null;
-  return (text, voice) => {
-    const isPinned = pinned?.voices.has(voice);
-    const roster = isPinned ? fish : own;
-    const layout = layoutOf(isPinned ? "fish" : chosen, preference.fish.model);
-    return roster !== null && absentVoice(text, voice, layout, (slot) => roster.has(slot)) !== undefined;
-  };
-}
-
-async function rosterOf(provider: Provider, key: string, preference: Preference, userId: string, lang: Lang) {
   let read;
   try {
     read = await speakerFrom(provider, key, preference, userId).voices(lang);
@@ -102,4 +48,54 @@ async function rosterOf(provider: Provider, key: string, preference: Preference,
   }
   if (read.error && read.ids.size === 0) throw new VoicesUnread(`your voices could not be read: ${read.error}`);
   return new Set(read.ids.keys());
+}
+
+const ownRosterOrNull: typeof ownRoster = (...args) =>
+  ownRoster(...args).catch((error) => {
+    if (error instanceof VoicesUnread) return null;
+    throw error;
+  });
+
+/** Who speaks a line in `voice`: the voices that generator has, null when unknown, and its layout. */
+async function generatorsOf(userId: string, lang: Lang, provider: Provider | undefined, readOwn: typeof ownRoster) {
+  const preference = await readPreference(userId, lang);
+  const chosen = provider ?? preference.provider;
+  const [own, pinned] = await Promise.all([
+    readOwn(userId, lang, chosen, preference),
+    chosen === "fish" ? null : pinnedReferences(userId, lang, preference),
+  ]);
+  const fish = pinned && !pinned.noApiKey ? pinned.references : null;
+  const generatorOf = (voice: string) => {
+    const isPinned = pinned?.voices.has(voice);
+    return { roster: isPinned ? fish : own, layout: layoutOf(isPinned ? "fish" : chosen, preference.fish.model) };
+  };
+  return { noKey: !own && !fish, generatorOf };
+}
+
+/** @param provider the one a batch is queued on, when it is already fixed. */
+export async function voicesFor(userId: string, lang: Lang, provider?: Provider): Promise<HasVoices> {
+  const { noKey, generatorOf } = await generatorsOf(userId, lang, provider, ownRoster);
+  if (noKey) throw new VoicesUnread("your voices could not be read: no key is set for your generator");
+  return (text, voice) => {
+    const { roster, layout } = generatorOf(voice);
+    return roster !== null && hasEveryVoice(text, voice, layout, (slot) => roster.has(slot));
+  };
+}
+
+/** The voices of `userId`'s own generator, or null when they cannot be read. */
+export async function knownRoster(userId: string, lang: Lang, provider?: Provider): Promise<ReadonlySet<string> | null> {
+  const preference = await readPreference(userId, lang);
+  return ownRosterOrNull(userId, lang, provider ?? preference.provider, preference);
+}
+
+/**
+ * Whether a line can only fail in a batch, for want of a voice. Unlike `voicesFor`, a generator
+ * that cannot be read misses nothing, so its lines stay and queueing names the missing key.
+ */
+export async function missingVoiceFor(userId: string, lang: Lang, provider?: Provider): Promise<(text: string, voice: string) => boolean> {
+  const { generatorOf } = await generatorsOf(userId, lang, provider, ownRosterOrNull);
+  return (text, voice) => {
+    const { roster, layout } = generatorOf(voice);
+    return roster !== null && absentVoice(text, voice, layout, (slot) => roster.has(slot)) !== undefined;
+  };
 }

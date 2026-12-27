@@ -47,7 +47,6 @@ export async function GET(request: NextRequest) {
       filters = { ...filters, voiceReady: false };
     }
   }
-  const viewer = await currentSession();
   const [catalogue, { voiced, context }, recordings, broadcast, missingVoice] = await Promise.all([
     corpus(lang),
     searchContext(needsStale(filters), needsDirty(filters), lang, seesMadeBy, needsLevels(filters)),
@@ -56,7 +55,8 @@ export async function GET(request: NextRequest) {
     // the filter then matches on nothing -- recordedMatches without the recordings.
     filters.recorded ? recordingsFor("quests", lang) : undefined,
     filters.broadcast ? gameOf(lang).then(broadcastStatuses) : undefined,
-    viewer ? missingVoiceFor(viewer.user.id, lang) : undefined,
+    // The voice-ready filter has already left out every line this would.
+    filters.voiceReady ? undefined : currentSession().then((viewer) => viewer ? missingVoiceFor(viewer.user.id, lang) : undefined),
   ]);
   if (!recordings) filters = { ...filters, recorded: undefined };
   const lines = matchingLines(catalogue, voiced, filters, { ...context, recordings, broadcast, hasVoices });

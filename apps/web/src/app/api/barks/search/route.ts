@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   }
 
   // Every matching id, for "voice everything this filter matches". Only barks the viewer's
-  // generator has a voice for: the queue drops the rest, so a quote that counted them would promise takes nobody gets.
+  // generator has a voice for: the queue drops the rest, so quoting them would promise too many.
   if (params.get("ids") === "1") {
     const written = search(entries, context, filters, 0, Number.MAX_SAFE_INTEGER).lines.filter((line) => line.written);
     const viewer = await currentSession();

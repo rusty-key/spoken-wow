@@ -190,7 +190,8 @@ export async function planQuestsByFilters(
     parsed.recorded ? recordingsFor("quests", lang) : undefined,
     parsed.broadcast ? gameOf(lang).then(broadcastStatuses) : undefined,
     pinnedFor(lang, provider, userId),
-    missingVoiceFor(userId, lang, provider),
+    // The voice-ready filter has already left out every line this would.
+    parsed.voiceReady ? undefined : missingVoiceFor(userId, lang, provider),
     parsed.voiceReady ? voicesFor(userId, lang, provider) : undefined,
   ]);
   if (!recordings) parsed = { ...parsed, recorded: undefined };
