@@ -501,7 +501,7 @@ the addon matches those words against a table to find the line's file. A client 
 locale shows them in its language, so a language's pack also carries that language's
 gossip tables under `generated/<lang>/`, loaded only on a client in it (`tts_cli/locale_text.py`).
 They are keyed on `quest_line.localeText` — the line as the world database, and so the client,
-has it, not a correction made on the site — and `package-audio` exports it first
+has it, not an edit made on the site — and `package-audio` exports it first
 (`make export-locale-text LOCALE=esMX`, into `build/quests/esMX/`). Only the Gossip pack
 carries them, once per language; English's packs are built as before. A language with no imported text (`make import-locale LOCALE=esMX`) still builds, with
 a warning, and its gossip is matched against the English text.
@@ -538,6 +538,12 @@ except that each side holds its own reader's words. On a moment already split, a
 `$G` overrides both sides and an accepted correction writes both (`apps/web/src/lib/quests/moment-rewrite.ts`). The site decides the shape: `extract` leaves out a dump
 line the site split and gives its speakers to both sides (`split_here` in
 `tts_cli/corpus_db.py`).
+
+Accepting a translation's correction writes the player's text as both what the line speaks
+(`text`) and what the client shows (`localeText`), so another copy of it is on file and intake
+drops it. **Edit** changes `text` alone: the game still shows its own words. A line whose
+`localeText` is behind its `text`, because an editor typed the game's new words, catches up when a
+correction with those words is accepted.
 
 Accepting a translation's correction refuses one with fewer player tokens than a line it would
 overwrite (`correction.ts` `droppedTokens`): a `$N`, `$C` or `$R` the client filled in and intake

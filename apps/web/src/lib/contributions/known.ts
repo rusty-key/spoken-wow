@@ -293,13 +293,13 @@ export type ContributionTab = "contributions" | "corrections";
 /**
  * Which tab of /contributions a stored row is listed on, or null for none.
  *
- * A "changed" row is a correction, accepted or not: accepting one rewrites what the line
- * speaks (correction.ts), never the printed text it is compared on, so an accepted correction
- * still differs and is still listed there. A "known" row still waiting on triage is on neither
- * -- it is one intake would now drop, kept only because it was stored first or the corpus
- * caught up since (scripts/drop-known-contributions.mts clears them). Any other accepted row
- * stays where it was accepted from, whatever the corpus says now: an accepted line is usually
- * known precisely because accepting it wrote it.
+ * A "changed" row is a correction, accepted or not: accepting an English one rewrites what the
+ * line speaks (correction.ts), not the printed text it is compared on, so it still differs and
+ * is still listed there. In another language, and for a page, it becomes known. A "known" row still
+ * waiting on triage is on neither -- it is one intake would now drop, kept only because it was
+ * stored first or the corpus caught up since (scripts/drop-known-contributions.mts clears them).
+ * Any other accepted row stays where it was accepted from, whatever the corpus says now: an
+ * accepted line is usually known precisely because accepting it wrote it.
  */
 export function tabOf(status: ContributionStatus, state: LineState): ContributionTab | null {
   if (state.kind === "changed") return "corrections";

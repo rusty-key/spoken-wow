@@ -4,10 +4,10 @@
  *
  * Not resolve's accept: that writes a line that is missing (accept.ts), and this line is not. It
  * writes a new version of the original text, in any language, and marks the contribution
- * accepted. A team's override stays above it, flagged as drifted. The printed text the
- * correction was compared on (originalText, localeText) is left as the extract had it: it is
- * what names the file and what the addon matches on. The row stays on the corrections tab,
- * accepted (known.ts's tabOf).
+ * accepted. A team's override stays above it, flagged as drifted. In a translation the text is
+ * also what the client shows (localeText), so the row is then known, and tabOf (known.ts) lists it
+ * with the accepted contributions. English's printed text (originalText) stays, except where the
+ * correction splits the line: it is what names the file. Such a row stays on the corrections tab.
  *
  * Both writes say where the text came from: the activity log names the contribution, and the
  * version carries it in its note.
@@ -18,14 +18,13 @@
  * either language: saveQuestText splits a translation, and correctEnglish an English line.
  *
  * A book page is written as an editor's save of that language's text (a new 'edited' version).
- * Unlike a quest line, its text is what the row is compared on, so once accepted the row is
- * known, and tabOf lists it with the accepted contributions.
+ * Its text is what the row is compared on, so once accepted the row is known too.
  *
  * Not one transaction with the status flip: the two writers own theirs, and both are
  * idempotent -- the same text again spends no version and logs nothing -- so an accept that
- * fails after the text is written is simply sent again. A book page so written already reads
- * as known; its current version carrying this contribution's note is what lets the resend
- * flip the status alone.
+ * fails after the text is written is simply sent again. Text so written already reads as known;
+ * its current version carrying this contribution's note is what lets the resend flip the status
+ * alone.
  *
  * A correction that is not a fix but another wording of the moment -- another giver's, or the
  * same NPC's to another player -- is accepted with acceptAsWording, which writes beside the
@@ -110,8 +109,8 @@ export async function acceptCorrection(
   }
 
   const [state] = against ? [against] : await lineStates(game, [contribution]);
-  if (state.kind === "known" && contribution.source === "readables" && contribution.status !== "accepted"
-      && (await bookCorrectionWritten(game, id, lang))) {
+  if (state.kind === "known" && contribution.status !== "accepted"
+      && (await correctionWritten(game, contribution.source, state.lineId, id, lang))) {
     return markAccepted(game, contribution, lang, userId);
   }
   if (state.kind !== "changed") {
@@ -260,13 +259,20 @@ export async function editCorrectionText(
 }
 
 /**
- * Whether this contribution's correction is already the page's current text in its language:
+ * Whether this contribution's correction is already the line's current text in its language:
  * the text was saved and the status flip after it failed, so the row now reads as known.
  */
-async function bookCorrectionWritten(game: Game, id: number, lang: string): Promise<boolean> {
+async function correctionWritten(
+  game: Game,
+  source: "quests" | "readables",
+  lineId: string,
+  id: number,
+  lang: Lang,
+): Promise<boolean> {
   const { rowCount } = await db().query(
-    `select 1 from ${tableOf(game, "book_line")} where "note" = $1 and "lang" = $2 and "isCurrent"`,
-    [correctionNote(id), lang],
+    `select 1 from ${tableOf(game, source === "readables" ? "book_line" : "quest_line")}
+      where "lineId" = $1 and "note" = $2 and "lang" = $3 and "isCurrent"`,
+    [lineId, correctionNote(id), lang],
   );
   return (rowCount ?? 0) > 0;
 }

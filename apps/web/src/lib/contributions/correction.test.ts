@@ -163,11 +163,41 @@ describe("acceptCorrection", () => {
         where "lineId" = $1 and "lang" = 'deDE' and "isCurrent"`,
       [lineId],
     );
-    expect(rows).toEqual([{ version: 2, text: "Guten Tag, $N.", localeText: "Hallo, $N.", note: correctionNote(id) }]);
+    expect(rows).toEqual([{ version: 2, text: "Guten Tag, $N.", localeText: "Guten Tag, $N.", note: correctionNote(id) }]);
+
+    // The client's text is the line's own now, so the next copy of it is nothing to triage.
+    const [state] = await lineStates("classic", [{ source: "quests", locale: "deDE", text: "Guten Tag, $N.", meta: { quest: String(quest), event: "accept" } }]);
+    expect(state).toEqual({ kind: "known", lineId, variant: 0 });
+  });
+
+  it("takes the client's text for a line an editor had already given the same words", async () => {
+    const stale = `"lineId" = $1 and "lang" = 'deDE' and "isCurrent"`;
+    await asSystem.query(`update "quest_line" set "localeText" = 'Hallo, $N.' where ${stale}`, [lineId]);
+    const id = await contribution("deDE", "Guten Tag, $N.");
+    expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
+
+    const { rows } = await asSystem.query(`select "text", "localeText" from "quest_line" where ${stale}`, [lineId]);
+    expect(rows).toEqual([{ text: "Guten Tag, $N.", localeText: "Guten Tag, $N." }]);
+  });
+
+  it("accepts a translation's correction whose text was written before its status was", async () => {
+    const id = await contribution("deDE", "Guten Tag, $N.");
+    const other = await contribution("deDE", "Guten Tag, $N.");
+    const { rows: before } = await asSystem.query<{ note: string }>(
+      `update "quest_line" l set "note" = $2 from "quest_line" o
+        where l."id" = o."id" and l."lineId" = $1 and l."lang" = 'deDE' and l."isCurrent" returning o."note"`,
+      [lineId, correctionNote(id)],
+    );
+    try {
+      expect(await acceptCorrection("classic", other, ACCEPTER)).toMatchObject({ ok: false, reason: "not-a-correction" });
+      expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true, contribution: { status: "accepted" } });
+    } finally {
+      await asSystem.query(`update "quest_line" set "note" = $2 where "lineId" = $1 and "lang" = 'deDE' and "isCurrent"`, [lineId, before[0].note]);
+    }
   });
 
   it("refuses a translation's correction that lost a token, the client's one reader's word", async () => {
-    const id = await contribution("deDE", "Guten Tag, Krieger.");
+    const id = await contribution("deDE", "Seid gegrüßt, Krieger.");
     const outcome = await acceptCorrection("classic", id, ACCEPTER);
     expect(outcome).toMatchObject({ ok: false, reason: "malformed", message: expect.stringContaining("$N") });
 
