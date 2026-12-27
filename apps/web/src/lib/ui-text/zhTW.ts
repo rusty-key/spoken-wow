@@ -1421,6 +1421,8 @@ const zhTW: Dictionary = {
     keepBothMore: "都保留…",
     editText: "編輯文字",
     cancelEdit: "取消編輯",
+    wrongBook: "不是這本書？",
+    wrongBookHow: "如果玩家的文字不屬於此頁，請指定它來自哪本書的哪一頁",
     openPage: "開啟該頁",
     openLine: "開啟該台詞",
     oursNow: "我們目前的",

@@ -1431,6 +1431,8 @@ const deDE: Dictionary = {
     keepBothMore: "Beides behalten…",
     editText: "Text bearbeiten",
     cancelEdit: "Bearbeiten abbrechen",
+    wrongBook: "Falsches Buch?",
+    wrongBookHow: "Angeben, aus welchem Buch und von welcher Seite der Text des Spielers stammt, wenn nicht von dieser",
     openPage: "Die Seite öffnen",
     openLine: "Die Zeile öffnen",
     oursNow: "Unserer jetzt",

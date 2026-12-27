@@ -2873,6 +2873,8 @@ export const EN = {
     keepBothMore: "Keep both…",
     editText: "Edit text",
     cancelEdit: "Cancel edit",
+    wrongBook: "Wrong book?",
+    wrongBookHow: "Say which book and page the player's text is from, where it is not this one",
     openPage: "Open the page",
     openLine: "Open the line",
     oursNow: "Ours now",

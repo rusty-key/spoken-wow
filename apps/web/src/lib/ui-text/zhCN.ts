@@ -1384,6 +1384,8 @@ const zhCN: Dictionary = {
     keepBothMore: "都保留…",
     editText: "编辑文本",
     cancelEdit: "取消编辑",
+    wrongBook: "不是这本书？",
+    wrongBookHow: "如果玩家的文本不属于此页，请指定它来自哪本书的哪一页",
     openPage: "打开该页",
     openLine: "打开该台词",
     oursNow: "我们当前的",

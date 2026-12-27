@@ -1428,6 +1428,8 @@ const ptBR: Dictionary = {
     keepBothMore: "Manter os dois…",
     editText: "Editar texto",
     cancelEdit: "Cancelar edição",
+    wrongBook: "Livro errado?",
+    wrongBookHow: "Diga de qual livro e página é o texto do jogador, se não for desta",
     openPage: "Abrir a página",
     openLine: "Abrir a fala",
     oursNow: "O nosso agora",

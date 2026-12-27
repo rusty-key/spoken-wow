@@ -1428,6 +1428,8 @@ const ruRU: Dictionary = {
     keepBothMore: "Сохранить оба…",
     editText: "Изменить текст",
     cancelEdit: "Отменить изменение",
+    wrongBook: "Не та книга?",
+    wrongBookHow: "Укажите, из какой книги и с какой страницы текст игрока, если не с этой",
     openPage: "Открыть страницу",
     openLine: "Открыть строку",
     oursNow: "Наш сейчас",

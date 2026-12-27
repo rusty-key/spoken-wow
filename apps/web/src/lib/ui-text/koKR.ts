@@ -1427,6 +1427,8 @@ const koKR: Dictionary = {
     keepBothMore: "둘 다 보관…",
     editText: "텍스트 편집",
     cancelEdit: "편집 취소",
+    wrongBook: "다른 책인가요?",
+    wrongBookHow: "플레이어의 텍스트가 이 페이지의 것이 아니라면 어느 책의 몇 페이지인지 지정하세요",
     openPage: "페이지 열기",
     openLine: "대사 열기",
     oursNow: "현재 우리 것",

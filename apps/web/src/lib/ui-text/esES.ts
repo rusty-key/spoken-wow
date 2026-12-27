@@ -1427,6 +1427,8 @@ const esES: Dictionary = {
     keepBothMore: "Conservar ambas…",
     editText: "Editar texto",
     cancelEdit: "Cancelar edición",
+    wrongBook: "¿Otro libro?",
+    wrongBookHow: "Indica de qué libro y página es el texto del jugador, si no es de esta",
     openPage: "Abrir la página",
     openLine: "Abrir la línea",
     oursNow: "La nuestra ahora",

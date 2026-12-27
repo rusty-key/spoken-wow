@@ -1427,6 +1427,8 @@ const frFR: Dictionary = {
     keepBothMore: "Garder les deux…",
     editText: "Modifier le texte",
     cancelEdit: "Annuler la modification",
+    wrongBook: "Mauvais livre ?",
+    wrongBookHow: "Indiquer de quel livre et de quelle page vient le texte du joueur, si ce n’est pas celle-ci",
     openPage: "Ouvrir la page",
     openLine: "Ouvrir la réplique",
     oursNow: "Le nôtre",
