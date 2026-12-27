@@ -5,6 +5,7 @@
 // id is inlined: checked here to be a uuid, so the text inlined is never anything else.
 import { execFileSync } from "node:child_process";
 
+import { encodingKeySql } from "../../scripts/lib/encodings.mjs";
 import { DEFAULT_GAME, isGame } from "./games.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,6 +47,16 @@ export async function releaseGame(query, env = process.env) {
  */
 export function releaseClipsSql(sourceExpr, langExpr, env = process.env) {
   return `live_clip(${sourceExpr}, ${langExpr}, ${releaseTeamSql(langExpr, env)})`;
+}
+
+/**
+ * SQL to join after live_clip's rows `clip` of `team`'s: "enc"."key" is what the clip is encoded as
+ * (encodings.mjs encodingKeySql), a recording always in the plain `profile`. Every argument is SQL.
+ */
+export function clipKeySql({ clip, source, lang, team, profile }) {
+  return `left join "take" keyed on not ${clip}."recorded" and keyed."teamId" = ${team} and keyed."source" = ${source}
+            and keyed."lang" = ${lang} and keyed."file" = ${clip}."file" and keyed."isCurrent"
+          cross join lateral (select ${encodingKeySql(profile, "keyed")} as "key") enc`;
 }
 
 /**

@@ -444,6 +444,29 @@ export async function listContributions(
   return rows;
 }
 
+/** One language's rows in id order, after `after`: a cursor new rows never shift. */
+export async function contributionPage(
+  game: Game,
+  locale: string,
+  { status, source, after, limit }: { status: ContributionStatus | null; source: EnvelopeSource | null; after: number; limit: number },
+): Promise<Contribution[]> {
+  const { rows } = await db().query<Contribution>(
+    `select ${COLUMNS} from ${tableOf(game, "contribution")}
+      where "locale" = $1 and "id" > $2::bigint and ($3::text is null or "status" = $3) and ($4::text is null or "source" = $4)
+      order by "id" limit $5`,
+    [locale, after, status, source, limit],
+  );
+  return rows;
+}
+
+export async function contributionsIn(game: Game, locale: string, ids: readonly number[]): Promise<Contribution[]> {
+  const { rows } = await db().query<Contribution>(
+    `select ${COLUMNS} from ${tableOf(game, "contribution")} where "locale" = $1 and "id" = any($2::bigint[])`,
+    [locale, ids],
+  );
+  return rows;
+}
+
 export async function setContributionStatus(
   game: Game,
   id: number,

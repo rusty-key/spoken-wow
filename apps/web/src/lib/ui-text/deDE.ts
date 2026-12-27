@@ -1902,6 +1902,8 @@ const deDE: Dictionary = {
     raiseAbove: "Höher als {version}",
     raiseEveryZip: "Bei jedem neuen Zip erhöhen",
     reviewedBy: "Ein Admin prüft es, bevor Spieler es aus dem Spoken Manager installieren können.",
+    game: "Spiel",
+    gameHint: "Classic umfasst Forever, Classic Era und Anniversary. Das Spiel ändert sich nie.",
     sectionWord: "Bereich",
     sendForReview: "Zur Prüfung senden",
     size: "Größe in Bytes",

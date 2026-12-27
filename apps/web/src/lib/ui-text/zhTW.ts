@@ -1889,6 +1889,8 @@ const zhTW: Dictionary = {
     raiseAbove: "高於 {version}",
     raiseEveryZip: "每次新的 zip 都提高版本號",
     reviewedBy: "管理員審核過後，玩家才能從 Spoken Manager 安裝。",
+    game: "遊戲",
+    gameHint: "Classic 包括 Forever、Classic Era 和 Anniversary。遊戲選定後不能更改。",
     sectionWord: "分類",
     sendForReview: "送出審核",
     size: "大小（位元組）",

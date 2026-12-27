@@ -11,7 +11,7 @@
 import { createAccessControl } from "better-auth/plugins/access";
 import { adminAc, defaultStatements } from "better-auth/plugins/admin/access";
 
-import { allLangs, type Lang } from "@/lib/lang";
+import { allLangs, BASE_LANG, type Lang } from "@/lib/lang";
 
 const statement = {
   ...defaultStatements,
@@ -161,6 +161,14 @@ export function can(viewer: Viewer | null, capability: Capability, lang: Lang): 
           capability !== "text" &&
           !(grant.teamKind === "va" && AI_CAPABILITIES.includes(capability)))),
   );
+}
+
+/**
+ * Whether somebody may ignore a line in `lang`: in English an ignore holds in every language,
+ * which only whoever configures generation decides.
+ */
+export function mayIgnore(viewer: Viewer | null, lang: Lang): boolean {
+  return lang === BASE_LANG ? canConfigureGeneration(viewer?.role) : can(viewer, "ignore", lang);
 }
 
 /**

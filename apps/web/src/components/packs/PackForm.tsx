@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SECTIONS, validateFields, validateNewPack, type Section } from "@/lib/community/rules";
 import type { Pack } from "@/lib/community/store";
+import { GAME_LABELS, GAMES } from "@/lib/game";
 import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ const EMPTY = {
   id: "",
   lang: "",
   section: "",
+  game: "",
   title: "",
   author: "",
   description: "",
@@ -49,6 +51,7 @@ function draftOf(pack: Pack | null): Draft {
     id: pack.id,
     lang: pack.lang,
     section: pack.section,
+    game: pack.game,
     title: from?.title ?? "",
     author: from?.author ?? "",
     description: from?.description ?? "",
@@ -92,7 +95,7 @@ export default function PackForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    const { id: _id, lang: _lang, section: _section, ...fields } = draft;
+    const { id: _id, lang: _lang, section: _section, game: _game, ...fields } = draft;
     const body = pack ? fields : draft;
     const checked = pack ? validateFields(body) : validateNewPack(body);
     if (!checked.ok) {
@@ -146,7 +149,7 @@ export default function PackForm({
           <DialogTitle>{pack ? t.newVersion : t.newPack}</DialogTitle>
           <DialogDescription>
             {pack
-              ? `${pack.id} · ${pack.lang} · ${pack.section}. ${t.reviewedBy}`
+              ? `${pack.id} · ${pack.lang} · ${pack.section} · ${GAME_LABELS[pack.game]}. ${t.reviewedBy}`
               : t.reviewedBy}
           </DialogDescription>
         </DialogHeader>
@@ -177,6 +180,25 @@ export default function PackForm({
                   </SelectContent>
                 </Select>,
               )}
+              <div className="sm:col-span-3">
+                {field(
+                  "game",
+                  t.game,
+                  <Select value={draft.game} onValueChange={set("game")} disabled={busy}>
+                    <SelectTrigger id="pack-game" aria-invalid={Boolean(errors.game)} className="w-full sm:w-48">
+                      <SelectValue placeholder={t.choose} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {GAMES.map((game) => (
+                        <SelectItem key={game} value={game}>
+                          {GAME_LABELS[game]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>,
+                  <p>{t.gameHint}</p>,
+                )}
+              </div>
             </div>
           )}
 

@@ -1872,6 +1872,8 @@ export const EN = {
     tocMiddle: "names its language with",
     sizeWindowsLine: "Windows:",
     macLinuxLine: "macOS or Linux:",
+    game: "Game",
+    gameHint: "Classic covers Forever, Classic Era and Anniversary. It never changes.",
     sectionWord: "Section",
     zipLayout: "A GitHub release asset. The zip holds one folder,",
     zipLayoutInside: "inside, and nothing else beside it.",

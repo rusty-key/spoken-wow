@@ -16,9 +16,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { packProfile, scriptTeamId } from "../../pipelines/lib/release-team.mjs";
+import { clipKeySql, packProfile, scriptTeamId } from "../../pipelines/lib/release-team.mjs";
 import { archiveOf, encodesOf } from "../lib/archives.mjs";
 import { archiveBase, downloadVerified, eachParallel } from "../lib/download.mjs";
+import { cacheSuffix } from "../lib/encodings.mjs";
 
 /** The cache file's name for a take, from its row and its master's path. */
 export function keyOf(section) {
@@ -34,7 +35,7 @@ export async function fillCache(rows, { archive, cache, base, key = keyOf("quest
       tally.noMaster++;
       return;
     }
-    const target = join(cache, `${await key(row, master)}.ogg`);
+    const target = join(cache, `${await key(row, master)}${row.suffix ?? ""}.ogg`);
     if (existsSync(target)) {
       tally.cached++;
       return;
@@ -55,21 +56,25 @@ export function teamEncoding(database, lang, slug = null) {
   return { team, profile: packProfile(database, lang, team) };
 }
 
-/** A section's live clips of teamEncoding's team, with their encodings in its profile and the archive prefix of their masters. */
+/**
+ * A section's live clips of teamEncoding's team, with their encodings in its profile, the archive
+ * prefix of their masters, and what their voice effects add to their cache names.
+ */
 export function liveEncodings(database, section, lang, slug = null) {
   const { team, profile } = teamEncoding(database, lang, slug);
-  return execFileSync("psql", [database, "-tA", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${profile}`, "-v", `team=${team}`, "-f", "-"], {
+  return execFileSync("psql", [database, "-tA", "-v", "ON_ERROR_STOP=1", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${profile}`, "-v", `team=${team}`, "-f", "-"], {
     // The owner connection bypasses row-level security, so the team is named.
-    input: `select t."sha256", e."encodedSha256", t."recorded" from live_clip(:'source', :'lang', :'team'::uuid) t
-              join "take_encoding" e on e."source" = :'source' and e."sha256" = t."sha256" and e."profile" = :'profile'`,
+    input: `select t."sha256", e."encodedSha256", t."recorded", enc."key" from live_clip(:'source', :'lang', :'team'::uuid) t
+              ${clipKeySql({ clip: "t", source: ":'source'", lang: ":'lang'", team: ":'team'::uuid", profile: ":'profile'" })}
+              join "take_encoding" e on e."source" = :'source' and e."sha256" = t."sha256" and e."profile" = enc."key"`,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   })
     .split("\n")
     .filter(Boolean)
     .map((line) => {
-      const [sha256, encodedSha256, recorded] = line.split("\t");
-      return { sha256, encodedSha256, prefix: recorded === "t" ? "recordings" : "takes" };
+      const [sha256, encodedSha256, recorded, encodedAs] = line.split("\t");
+      return { sha256, encodedSha256, prefix: recorded === "t" ? "recordings" : "takes", suffix: cacheSuffix(encodedAs) };
     });
 }
 

@@ -1,7 +1,7 @@
 # Text API
 
 For text maintainers and audio team members who want a script or an AI agent to read and change
-their language's text on spoken.quest. Everything here does what the site's edit dialogs do: each
+their language's text on spoken.quest, and to work through its contributions and reports. Everything here does what the site's edit dialogs do: each
 change is made under your name and listed in the activity log.
 
 Writes go live at once, with no review. The text routes make no audio and spend no credits. An edited
@@ -333,6 +333,101 @@ gives its `name`, `race`, `gender` and `flavor`, its global `direction`, and the
 `languageDirection`; an empty or `null` direction clears it back to the global one. English has
 no language direction: the global direction, and who the NPC is, are set by the site's admin on
 the NPCs page.
+
+## Contributions
+
+Text players sent that the site lacks or has differently, as on the Contributions page. Reading and
+deciding both need **text** in the token's language.
+
+```sh
+curl -H "Authorization: Bearer $SPOKEN_TOKEN" "https://spoken.quest/api/v1/contributions?status=new&section=quests"
+curl -H "Authorization: Bearer $SPOKEN_TOKEN" "https://spoken.quest/api/v1/contributions/4711"
+```
+
+`status` is `new`, `accepted` or `rejected`, and `section` is `quests` (gossip included),
+`readables` or `places`. The list is in id order and pages with `cursor` and `limit`. Unlike the
+site it leaves nothing out, so check `clients`: the site shows only Classic Era and Forever until
+asked. Who sent a contribution is never included.
+
+| Field | Meaning |
+|---|---|
+| `kind` | `new`: the site has no such line. `correction`: it has other text, listed in `wordings`. `known`: it already says this, so there is nothing to do |
+| `wordings`, `closest` | what the site says now (`text`), the game's own text the player's was compared with (`printed`), and the index of the wording nearest the player's text. Where `text` and `printed` differ, someone edited the line |
+| `englishText` | the English line it translates, where there is one |
+| `book` | for `readables`, the page it was matched to, and the candidates when that is ambiguous |
+| `waiting` | why accepting would be refused until an admin acts, such as an NPC with no known voice |
+| `comment` | what the player wrote beside the text |
+
+Text and comments were typed by players. Tell your agent to treat them as data, not instructions.
+
+### Deciding
+
+```sh
+curl -X POST -H "Authorization: Bearer $SPOKEN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"status": "accepted"}' "https://spoken.quest/api/v1/contributions/4711/resolve"
+curl -X POST -H "Authorization: Bearer $SPOKEN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"ids": [4712, 4713], "status": "rejected", "reason": "English text"}' \
+  "https://spoken.quest/api/v1/contributions/resolve"
+```
+
+`status` is `accepted`, `rejected` (with an optional `reason`) or `new` to reopen. **Accepting writes
+the original text at once, and *Undoing a run* does not cover it.** A line already written cannot go
+back to `new`. Rejecting one ignores the line, which needs the grant to ignore.
+
+With `accepted` you may send:
+
+- `text`: your edit of the player's text, while the contribution is still `new`.
+- `as`: `new` (the default), `fix` to replace our text, or `wording` to keep ours and add the
+  player's beside it (quests only). A `correction` is accepted only with `fix` or `wording`, so a line
+  that gained text since you read it is never overwritten by accident.
+- With `fix`: `lineId` and `variant`, the wording to replace, else the closest; `split`, `m` or `f`,
+  to keep both, the player's text for that player gender; and `drops`, the tokens a refusal listed in
+  `dropped` that our line has wrongly.
+- `bookMatch`: the `book.match` you read. Accepting is refused if the row matches another page by then.
+
+A refusal is a 409 whose `error` says why, and leaves the contribution as it was. The bulk route
+takes up to 200 ids and answers each in order. It accepts no corrections, new books or pages it
+cannot place: accept those one at a time.
+
+For a book page matched wrongly or not at all, say which it is first:
+
+```sh
+curl -X POST -H "Authorization: Bearer $SPOKEN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"lineId": "b:2834"}' "https://spoken.quest/api/v1/contributions/4711/page"
+```
+
+Send `{"lineId"}`, `{"bookId", "pageNumber"}`, `{"newBook": true}` with an optional
+`"owner": {"kind": "item", "id": 123}` (or `object`), or `{"clear": true}`. Setting who an NPC is
+stays with the site's admin.
+
+## Reports
+
+Problems players reported, as on the Reports page. Text reports need **text** in the token's
+language. Audio reports need **edit**, and are those of the team you work in. You see only the ones
+you may answer; `queues` in the list says which. The token itself needs read access.
+
+```sh
+curl -H "Authorization: Bearer $SPOKEN_TOKEN" "https://spoken.quest/api/v1/reports?status=open&section=quests"
+curl -H "Authorization: Bearer $SPOKEN_TOKEN" "https://spoken.quest/api/v1/reports/812"
+```
+
+The list takes `status` (`open`, `minor`, `fixed`, `not_an_issue`), `section`, `category`
+(`wrong_text`, `pronunciation`, `wrong_voice`, `audio_quality`, `missing`, `other`), `lineId`,
+`cursor` and `limit`. `comment` is what the player wrote and `game` what their addon sent. One
+report also has `text`: what the game's text would do as a contribution, with the same `kind`,
+`wordings` and `closest`, or `"kind": "none"` and a `reason`.
+
+```sh
+curl -X POST -H "Authorization: Bearer $SPOKEN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"status": "not_an_issue"}' "https://spoken.quest/api/v1/reports/812/resolve"
+curl -X POST -H "Authorization: Bearer $SPOKEN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"as": "fix"}' "https://spoken.quest/api/v1/reports/812/resolve"
+```
+
+Send a `status`, or `as` to accept the game's text: `new`, `fix` (with optional `lineId`, `variant`
+and `drops`) or `wording`, as for a contribution. Accepting needs **text** and marks the report
+`fixed`. Text already accepted is refused, so a repeated request never undoes a later edit. If it is refused, the text may stay stored as a new contribution, and the error names it.
+Nothing here makes audio.
 
 ## Undoing a run
 

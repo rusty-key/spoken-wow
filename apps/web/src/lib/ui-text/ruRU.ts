@@ -1900,6 +1900,8 @@ const ruRU: Dictionary = {
     raiseAbove: "Выше {version}",
     raiseEveryZip: "Повышайте его для каждого нового zip",
     reviewedBy: "Админ проверит его, прежде чем игроки смогут поставить его из Spoken Manager.",
+    game: "Игра",
+    gameHint: "Classic включает Forever, Classic Era и Anniversary. Игру потом не изменить.",
     sectionWord: "Раздел",
     sendForReview: "Отправить на проверку",
     size: "Размер в байтах",

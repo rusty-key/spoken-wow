@@ -35,7 +35,7 @@ import { gameOf } from "@/lib/teams/store";
 
 import { withLocalCopy } from "./bytes";
 import { CUTS, NOISE_DB, SNAP_PAUSE, chooseCuts, chooseTimedCuts, parseSilences, snapToPauses } from "./cuts";
-import { filterArgs, inputFormat } from "../../../../../scripts/lib/encodings.mjs";
+import { encodingKeySql, filterArgs, inputFormat } from "../../../../../scripts/lib/encodings.mjs";
 import { ENCODERS, PROFILE, encodeOggFrom, oggDurationSec, profileOf, type Encoders } from "./encode";
 
 const run = promisify(execFile);
@@ -265,7 +265,7 @@ async function currentQuestText(game: Game, lang: Lang, files: string[]): Promis
  * Every live take of `team`'s in a language with no pieces recorded, cut, newest first, at most
  * 500 and for at most `budgetMs`. A take whose cut fails stays without a row, so its hash is added
  * to `failed` and a call given the same set passes over it: a caller that goes on while a call cut
- * some reaches every take once. In the team's profile, or in `profile`, as encodeMissingForPack.
+ * some reaches every take once. Encoded as encodeMissingForPack encodes the whole clip.
  */
 export async function cutMissingForPack(
   source: Source,
@@ -285,16 +285,18 @@ export async function cutMissingForPack(
     version: number;
     shownText: string | null;
     wordTimes: number[] | null;
+    key: string;
   }>(
     ALL_TEAMS,
-    `select "sha256", "file", "version", "shownText", "wordTimes" from (
-       select distinct on (t."sha256") t."sha256", t."file", t."version", t."shownText", t."wordTimes", t."createdAt"
+    `select "sha256", "file", "version", "shownText", "wordTimes", "key" from (
+       select distinct on (t."sha256", enc."key") enc."key", t."sha256", t."file", t."version", t."shownText", t."wordTimes", t."createdAt"
          from "take" t
+         cross join lateral (select ${encodingKeySql("$3::text", "t")} as "key") enc
          left join "take_pieces" p
-           on p."source" = t."source" and p."sha256" = t."sha256" and p."profile" = $3
+           on p."source" = t."source" and p."sha256" = t."sha256" and p."profile" = enc."key"
         where t."source" = $1 and t."lang" = $2 and t."isCurrent" and t."sha256" is not null
           and t."teamId" = $4 and p."id" is null and not (t."sha256" = any($5::text[]))
-        order by t."sha256", t."createdAt" desc
+        order by t."sha256", enc."key", t."createdAt" desc
      ) live
      order by "createdAt" desc
      limit 500`,
@@ -310,10 +312,10 @@ export async function cutMissingForPack(
   // Each take mostly waits on the bucket, the database and the encoder, so `jobs` of them overlap.
   const worker = async () => {
     for (let next = queue.shift(); next && Date.now() < until; next = queue.shift()) {
-      const { sha256, ...take } = next;
+      const { sha256, key, ...take } = next;
       counts.tried++;
       // As the team: where the language has several, nobody else finds where its take is kept.
-      const cut = await asTeam(lang, team, () => cutFromArchive(source, sha256, profile, { lang, ...take }));
+      const cut = await asTeam(lang, team, () => cutFromArchive(source, sha256, key, { lang, ...take }));
       if (cut) counts.cut++;
       else failed.add(sha256);
       onTake?.(cut);
