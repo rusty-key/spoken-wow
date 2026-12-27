@@ -224,12 +224,10 @@ function QuestOverlayUI:StateOf(questID)
     return Spoken:PlayState(clip), clip
 end
 
--- The quest each button that stops and replays stands for. Never a `questID` on the button: with the
--- controller's cursor on it, the game's quest log reads that field and opens the quest's menu in tainted
--- code, and the controller is then blocked from SetPreferredGamepadInteractTarget until a /reload.
+-- Button to quest ID. Not `button.questID`: the game's quest log reads that off the button under the
+-- controller's cursor, and a value an addon wrote taints the menu it opens and the controller's bindings.
 local boundQuests = setmetatable({}, { __mode = "k" })
 
---- The quest a button that stops and replays stands for, or nil before it is bound.
 function QuestOverlayUI:BoundQuest(button)
     return boundQuests[button]
 end
@@ -271,7 +269,7 @@ function QuestOverlayUI:AddStopReplay(playButton, questID)
     playButton:SetScript("OnClick", function(button, mouse, down)
         -- Looked up each click, never the copy kept when the button was bound: a line that has since
         -- finished is no longer in the queue, and holding on to it left the button dead.
-        local state, clip = QuestOverlayUI:StateOf(boundQuests[button])
+        local state, clip = QuestOverlayUI:StateOf(questID)
         if state == "stop" or state == "replay" then
             SpokenLayout.Sound("U_CHAT_SCROLL_BUTTON")
             Spoken:TogglePause()

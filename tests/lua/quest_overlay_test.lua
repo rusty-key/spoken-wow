@@ -94,7 +94,7 @@ Expect("a quest with no line has one too", buttons[96130] ~= nil, true)
 Expect("...greyed out rather than absent", buttons[96130] and buttons[96130]:IsEnabled(), false)
 
 -- With the controller's cursor on a button in the list, the client's OpenQuestOptions reads its questID
--- and opens the quest's menu. Read off an addon's button, it taints that menu and the controller's bindings.
+-- and opens the quest's menu, tainted if an addon wrote the field.
 for _, button in pairs(buttons) do
     Expect("a button in the list has no questID for the client to read", rawget(button, "questID"), nil)
 end
