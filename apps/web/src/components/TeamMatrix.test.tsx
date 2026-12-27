@@ -157,6 +157,7 @@ test("a site owner sees each person's team when the language has two, a language
     capability: "edit" as const,
     grantedAt: "2026-11-01T10:00:00.000Z",
     teamSlug,
+    game: null,
   });
   const grants = [row("ana", "first-team"), row("bo", "second-team")];
   const view = (viewer: Viewer, rows = grants) =>

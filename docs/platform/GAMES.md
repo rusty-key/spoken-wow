@@ -24,7 +24,9 @@ text in tables of its own.
 - **A Retail team joins a language that already has a Classic team.** The language's own pages are
   Classic's, so without one they would have nothing to show.
 - **Each game's text has its own maintainers.** Retail's are in `retail.language_grant`, and the
-  admins of its teams appoint them.
+  admins of its teams appoint them. A grant of `text` is for the game of the page it is given on,
+  an invite's for the game of the team it joins. Barks are Classic's, so only its maintainers edit
+  them.
 - **TBC is Classic.** It adds to Classic's content, so it needs no tables of its own.
 - **A query says its game.** `lib/tables.ts` names a game's table (`tableOf(game, "quest_line")`).
   Nothing switches the connection's `search_path`: a query that forgot to say would read Classic

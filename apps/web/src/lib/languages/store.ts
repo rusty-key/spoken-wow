@@ -17,7 +17,7 @@ import type { ClientBase } from "pg";
 
 import { recordActivity } from "@/lib/activity/store";
 import { inTransaction, query } from "@/lib/db";
-import { DEFAULT_GAME } from "@/lib/game";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { BASE_LANG, BUILTIN, allLangs, derivedTags, isLang, type Lang, type PlayerWords } from "@/lib/lang";
 import { loadLanguages } from "@/lib/languages/catalogue";
 import { isBuiltinPlayerWords, samePlayerWords } from "@/lib/player-words";
@@ -46,10 +46,10 @@ export async function isEnabled(lang: Lang): Promise<boolean> {
 
 /**
  * Whether a language's team admins appoint its text maintainers. False for a language with no row.
- * Always for Retail's text, which its teams bring with them.
+ * Always for Retail's text, which its teams bring with them. `game` is the one the reader is in unless given.
  */
-export async function textByTeam(lang: string): Promise<boolean> {
-  if ((await gameOf(lang as Lang)) !== DEFAULT_GAME) return true;
+export async function textByTeam(lang: string, game?: Game): Promise<boolean> {
+  if ((game ?? (await gameOf(lang as Lang))) !== DEFAULT_GAME) return true;
   const rows = await query<{ textByTeam: boolean }>(`select "textByTeam" from "language" where "code" = $1`, [lang]);
   return rows[0]?.textByTeam === true;
 }
