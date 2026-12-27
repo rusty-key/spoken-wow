@@ -382,6 +382,31 @@ describe("textToDialogue", () => {
     expect(url).toBe("https://stub.invalid/v1/text-to-dialogue/with-timestamps");
   });
 
+  it("logs the body exactly as sent, without the key", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => audioResponse());
+    try {
+      await textToDialogue(
+        {
+          inputs: [
+            { text: "Go away.", voiceId: "npc" },
+            { text: "She sighs.", voiceId: "narrator" },
+          ],
+          modelId: "eleven_v4",
+          stability: 0.5,
+        },
+        { ...OPTIONS, fetchImpl: fetchImpl as unknown as typeof globalThis.fetch },
+      );
+      const lines = log.mock.calls.map(([line]) => String(line));
+      expect(lines).toEqual([
+        `[elevenlabs] POST /v1/text-to-dialogue/with-timestamps ${fetchImpl.mock.calls[0][1].body}`,
+      ]);
+      expect(lines[0]).not.toContain(OPTIONS.apiKey);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("refuses to send more than the endpoint accepts, without calling it", async () => {
     let called = false;
     const result = await textToDialogue(
