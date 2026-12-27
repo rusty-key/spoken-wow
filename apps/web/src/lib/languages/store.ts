@@ -20,7 +20,7 @@ import { inTransaction, query } from "@/lib/db";
 import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG, BUILTIN, allLangs, derivedTags, isLang, type Lang, type PlayerWords } from "@/lib/lang";
 import { loadLanguages } from "@/lib/languages/catalogue";
-import { isBuiltinPlayerWords, samePlayerWords } from "@/lib/player-words";
+import { isBuiltinPlayerWords, playerWordsColumn, samePlayerWords } from "@/lib/player-words";
 import { foundLangTeam, gameOf } from "@/lib/teams/store";
 
 export type LanguageState = { code: Lang; enabled: boolean };
@@ -110,19 +110,20 @@ function wordsSummary(words: PlayerWords | null): string | null {
 }
 
 /**
- * Sets a language's validated player words, or clears them with null; logged only when they
+ * Sets a language's validated player words in the game the caller acts in, or clears them with null; logged only when they
  * change. Words equal to Spoken's own clear the row too, so later changes to those still reach
  * the language. Every take whose text holds a token goes stale against the new words.
  */
 export async function setPlayerWords(lang: Lang, given: PlayerWords | null, userId: string): Promise<void> {
   const words = given && isBuiltinPlayerWords(lang, given) ? null : given;
+  const column = playerWordsColumn(await gameOf(lang));
   const before = await inTransaction(async (client) => {
     const { rows } = await client.query<{ before: PlayerWords | null }>(
-      `with "before" as (select "playerWords" from "language" where "code" = $1 for update)
+      `with "before" as (select ${column} as "words" from "language" where "code" = $1 for update)
        update "language"
-          set "playerWords" = $2::jsonb, "updatedAt" = now(), "updatedBy" = $3
+          set ${column} = $2::jsonb, "updatedAt" = now(), "updatedBy" = $3
         where "code" = $1
-       returning (select "playerWords" from "before") as "before"`,
+       returning (select "words" from "before") as "before"`,
       [lang, words === null ? null : JSON.stringify(words), userId],
     );
     if (!rows[0]) throw new Error(`${lang} has no row in the language table`);

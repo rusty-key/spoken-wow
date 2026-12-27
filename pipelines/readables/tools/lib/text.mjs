@@ -138,8 +138,8 @@ export function spokenLines(text) {
 const drawn = (text) => normaliseText(text).replace(NAME_PLACEHOLDER, " ").replace(ENTITY, (_, name) => ENTITIES[name]);
 
 /** Paragraphs kept, because spokenText's single flowing line reads badly on screen. */
-export function shownPage(text, lang) {
-  return drawn(speakPlayerTokens(text, lang));
+export function shownPage(text, lang, game) {
+  return drawn(speakPlayerTokens(text, lang, null, game));
 }
 
 /** shownPage with its player tokens left for the addon to fill: no recording says these words. */

@@ -516,7 +516,7 @@ async function insertLine(
   lang: Lang,
 ): Promise<void> {
   const english = lang === BASE_LANG;
-  const skipReason = english ? null : skipReasonFor(template, lang, row.playerGender);
+  const skipReason = english ? null : skipReasonFor(template, lang, row.playerGender, game);
   await client.query(
     `insert into ${tableOf(game, "quest_line")}
        ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
@@ -852,7 +852,7 @@ async function acceptBookContribution(
     return { ok: false, reason: "changed", message: "This page changed since you looked -- open it again." };
   }
   const note = noteFor(contribution.id);
-  const { generatable, skipReason } = isGeneratable(speakPlayerTokens(text, lang));
+  const { generatable, skipReason } = isGeneratable(speakPlayerTokens(text, lang, null, game));
   const words = { lang, title, text, generatable, skipReason, userId, note };
 
   let lineId: string;

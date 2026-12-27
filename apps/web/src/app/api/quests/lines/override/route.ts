@@ -21,6 +21,7 @@ import { momentLines, rewriteMoment } from "@/lib/quests/moment-rewrite";
 import { OverrideError, validateRewrite } from "@/lib/quests/override";
 import { clearOverride, writeOverride } from "@/lib/quests/overrides";
 import { QuestTextConflict } from "@/lib/quests/text";
+import { gameOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export async function PUT(request: Request) {
 
   let draft;
   try {
-    draft = validateRewrite(await request.json(), lang);
+    draft = validateRewrite(await request.json(), lang, await gameOf(lang));
   } catch (error) {
     // A validation failure is the caller's fault and a JSON parse failure is too, so both are
     // 400 - but only OverrideError text is safe to hand back verbatim.

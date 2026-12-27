@@ -20,7 +20,7 @@ const DEADLINE_MS = 45_000;
 export class InfillError extends Error {}
 
 function placed({ line, shown }: InfillTake): Placeholder[] {
-  const placeholders = placeholdersOf(line.originalText, shown, line.playerGender);
+  const placeholders = placeholdersOf(line.originalText, shown, line.playerGender, line.game);
   if (!placeholders) throw new InfillError("This take says other words than the line does now, so the word to replace cannot be placed.");
   return placeholders;
 }

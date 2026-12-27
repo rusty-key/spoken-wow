@@ -60,7 +60,7 @@ import { archiveBase, eachParallel, fetchRetrying } from "../lib/download.mjs";
 import { cachedOgg, haveEncoders } from "../lib/ogg.mjs";
 import { recordedDir } from "./acted.mjs";
 import { packProfile, releaseClipsSql, releaseGame } from "../../pipelines/lib/release-team.mjs";
-import { PLAYER_WORDS_SQL, registerPlayerWordRows, writtenPlayerTokens } from "../../pipelines/lib/player-words.mjs";
+import { playerWordsSql, registerPlayerWordRows, writtenPlayerTokens } from "../../pipelines/lib/player-words.mjs";
 import { currentLines, currentTextFor, currentTextSql, namedBy, namedQuestsSql } from "./relevant.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -253,12 +253,12 @@ async function writeWordTimes() {
 
 async function writeTakeText() {
   // A team's language keeps its words in the database, and the site spoke the take's text with them.
-  registerPlayerWordRows(psql(PLAYER_WORDS_SQL).map((row) => row.split("\t")));
+  registerPlayerWordRows(psql(playerWordsSql(game)).map((row) => row.split("\t")), game);
   const rows = psql(currentTextSql(game)).map((row) => {
     const [stem, text, playerGender] = row.split("\t");
     return { stem, text: JSON.parse(text), playerGender };
   });
-  const textOf = currentTextFor(rows, lang);
+  const textOf = currentTextFor(rows, lang, game);
   const texts = {};
   for (const take of live) {
     const text = take.shownText ?? textOf(take.stem);
