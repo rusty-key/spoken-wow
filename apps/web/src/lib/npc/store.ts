@@ -241,7 +241,7 @@ export async function renameNpc(kind: NpcRowKind, npcId: number, name: string, e
  * An NPC's name as a contribution gave it, where its language has no name yet.
  * As 'contributed', so the extract's own name, when it comes, promotes over it.
  */
-async function nameIfUnnamed(game: Game, kind: NpcRowKind, npcId: number, name: string, lang: Lang): Promise<void> {
+export async function nameIfUnnamed(game: Game, kind: NpcRowKind, npcId: number, name: string, lang: Lang): Promise<void> {
   await db().query(
     `insert into ${tableOf(game, "entity_name")} ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name")
      select $1, $2, $4, 1, true, 'contributed', $3

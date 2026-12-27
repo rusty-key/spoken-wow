@@ -1593,6 +1593,10 @@ itself still writes only the words and the name. The model's file id becomes a r
 sex alone, with the NPC's own race. Once suggested, the row reads as known and leaves the queue,
 whatever is decided.
 
+An NPC with no type gets its body suggested from a sighting alone (`quests/sightings.ts`). If it has
+no name either, the name the client showed waits on the suggestion (migration 0184), and the admin
+can correct or clear it. *Replace* or *Add as a body* saves it as the NPC's name in that language.
+
 The site admin decides on `/npcs` → Needs review, beside what the clients reported: model, sex,
 appearances, languages, builds and how often it was seen. The row warns where the model and the
 reported sex disagree. *Add as a body* splits the NPC, its present answer becoming its own

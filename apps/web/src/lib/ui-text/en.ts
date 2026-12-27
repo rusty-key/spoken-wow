@@ -1427,6 +1427,7 @@ export const EN = {
       nothing: "No body waits for review.",
       current: "Voiced as",
       seenAs: "Seen as",
+      reportedName: "Reported name ({lang})",
       lines: "Lines: {n}",
       add: "Add as a body",
       addTitle: "Voice every line this NPC speaks once more, as this body",

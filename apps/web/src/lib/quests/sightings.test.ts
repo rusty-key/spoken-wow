@@ -21,6 +21,7 @@ const sighting = (npcId: number, zones: number[], body: { race: string; gender: 
 
 afterEach(async () => {
   await db().query(`delete from "npc_sighting" where "npcId" in ($1, $2)`, [thork, post]);
+  await db().query(`delete from "entity_name" where "kind" = 'creature' and "entityId" = $1`, [String(thork)]);
   await db().query(`delete from "npc" where "npcKind" = 'creature' and "npcId" in ($1, $2)`, [thork, post]);
 });
 
@@ -71,6 +72,29 @@ describe("an NPC met with its body", () => {
     expect((await listBodySuggestions("classic")).filter((row) => row.npcId === thork)).toMatchObject([
       { race: "orc", gender: "female", current: { race: null, gender: null, flavor: null }, evidence: [] },
     ]);
+  });
+
+  const named = (name: string, locale: string, body: { race: string; gender: string } | null = null) =>
+    ({ ...sighting(thork, [1411], body), name, locale });
+  const suggestedName = async () =>
+    (await listBodySuggestions("classic")).find((row) => row.npcId === thork)?.suggestedName;
+
+  it("has its name suggested, in English once an English client sends it", async () => {
+    await recordSightings("classic", [named("Donnerfaust", "deDE", { race: "orc", gender: "male" })], "a");
+    expect(await suggestedName()).toEqual({ name: "Donnerfaust", lang: "deDE" });
+    await recordSightings("classic", [named("Thunderfist", "enGB")], "b");
+    expect(await suggestedName()).toEqual({ name: "Thunderfist", lang: "enUS" });
+    await recordSightings("classic", [named("Vandal", "enUS")], "c");
+    expect(await suggestedName()).toEqual({ name: "Thunderfist", lang: "enUS" });
+    const { rows } = await db().query(`select 1 from "entity_name" where "entityId" = $1`, [String(thork)]);
+    expect(rows).toEqual([]);
+  });
+
+  it("names a suggestion that was already waiting without one", async () => {
+    await recordSightings("classic", [sighting(thork, [1411], { race: "orc", gender: "male" })], "a");
+    expect(await suggestedName()).toBeNull();
+    await recordSightings("classic", [named("Thunderfist", "enUS", { race: "orc", gender: "male" })], "b");
+    expect(await suggestedName()).toEqual({ name: "Thunderfist", lang: "enUS" });
   });
 
   it("suggests nothing for an NPC that has a body, nor a body Spoken has no type for", async () => {

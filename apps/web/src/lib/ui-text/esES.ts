@@ -2563,6 +2563,7 @@ const esES: Dictionary = {
       nothing: "Ningún cuerpo espera revisión.",
       current: "Con voz de",
       seenAs: "Visto como",
+      reportedName: "Nombre recibido ({lang})",
       lines: "{n} líneas",
       add: "Añadir como cuerpo",
       addTitle: "Dar voz a cada línea de este PNJ una vez más, con este cuerpo",

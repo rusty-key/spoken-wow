@@ -12,6 +12,7 @@ import "server-only";
 import type { Sighting } from "@/lib/contributions/sighting";
 import { query } from "@/lib/db";
 import type { Game } from "@/lib/game";
+import { BASE_LANG, clientLang } from "@/lib/lang";
 import { sexOf } from "@/lib/npc/npc";
 import { zoneSeed } from "@/lib/places/tools";
 import { tableOf } from "@/lib/tables";
@@ -82,6 +83,7 @@ export async function recordSightings(
         bodied.map((s) => sexOf(s.body!.gender))],
     );
   }
+  await suggestNames(game, sightings);
   if (zones.length === 0) return 0;
   const rows = await query<{ npcId: number }>(
     `insert into ${tableOf(game, "npc_sighting")} ("npcType", "npcId", "uiMapID", "uploader")
@@ -91,6 +93,30 @@ export async function recordSightings(
     [types, ids, zones, uploader],
   );
   return rows.length;
+}
+
+/**
+ * Puts the name a client showed on the waiting suggestions of an NPC with no name. The first one
+ * sent stays, except that an English one replaces another language's.
+ */
+async function suggestNames(game: Game, sightings: readonly Sighting[]): Promise<void> {
+  const named = sightings.flatMap(({ npcType, npcId, name, locale }) => {
+    const lang = locale ? clientLang(locale) : null;
+    return npcType === "creature" && name && lang ? [{ npcId, name, lang }] : [];
+  });
+  if (named.length === 0) return;
+  await query(
+    `update ${tableOf(game, "npc_body_suggestion")} b
+        set "name" = s."name", "nameLang" = s."lang", "updatedAt" = now()
+       from (select distinct on (i) i as "npcId", n as "name", l as "lang"
+               from unnest($1::int[], $2::text[], $3::text[]) as t (i, n, l)
+              order by i, l <> '${BASE_LANG}') s
+      where b."npcKind" = 'creature' and b."npcId" = s."npcId" and b."status" = 'new'
+        and (b."name" is null or (b."nameLang" <> '${BASE_LANG}' and s."lang" = '${BASE_LANG}'))
+        and not exists (select 1 from ${tableOf(game, "entity_name")} e
+                         where e."kind" = 'creature' and e."entityId" = b."npcId"::text and e."isCurrent")`,
+    [named.map((s) => s.npcId), named.map((s) => s.name), named.map((s) => s.lang)],
+  );
 }
 
 // Read by every zone search and, through the facets, every search: a sighting vouched for a minute

@@ -2553,6 +2553,7 @@ const zhTW: Dictionary = {
       nothing: "沒有等待審核的身體。",
       current: "目前配音",
       seenAs: "所見外觀",
+      reportedName: "回報的名字（{lang}）",
       lines: "{n} 句台詞",
       add: "新增為身體",
       addTitle: "用這個身體為此 NPC 的每句台詞再配一次音",
