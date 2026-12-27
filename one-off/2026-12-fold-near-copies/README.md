@@ -1,11 +1,11 @@
-# 2026-12: six near copies of books fold into the book they copy
+# 2026-12: seven copies of books fold into the book they copy
 
 **Not run yet.** See `../README.md`.
 
 ## What it does
 
-An English text that differs from ours by a word was accepted as a book of its own. `folds.json`
-lists the six, each with the book it copies. `fold.mjs` moves the copy's texts, takes, reports and
+An English text that is ours, or differs by a word, was accepted as a book of its own. `folds.json`
+lists the seven, each with the book it copies. `fold.mjs` moves the copy's texts, takes, reports and
 contributions to that book's pages, and the old ids stay as aliases, so packs already shipped
 still play. It is the script of `../2026-12-fold-translated-books/`, with another list.
 
@@ -17,6 +17,10 @@ still play. It is the script of `../2026-12-fold-translated-books/`, with anothe
 | Plain Letter from Winter | "Greatfather Winter" | says "Great-father" |
 | The Rebellion in Eldre'Thalas, Part 1 | the whole book | is page 1 with one more full stop |
 | Encrypted Letter | the item's own page, 2432 | is the same page with two typos fixed, which 2432 takes over |
+| Vine-Wrapped Scroll | the English book | holds the other languages' pages, and English page 2 again |
+
+The English texts of the first two copies were deleted on the site on 2026-12-27; their other
+languages are still in the copy, which English then lists as a book with no text.
 
 The pages were read side by side first: each number holds the same page in both books.
 
@@ -29,5 +33,5 @@ The pages were read side by side first: each number holds the same page in both 
 
 ## Rehearsal
 
-On a copy of production from before the two letters were accepted: four of the six books folded, 12
+On a copy of production from before the two letters were accepted: five of the seven books folded, 14
 pages, with all 21310 texts and 36755 takes kept.
