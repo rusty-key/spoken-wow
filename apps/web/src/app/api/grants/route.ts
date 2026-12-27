@@ -10,7 +10,8 @@
 import { headers } from "next/headers";
 
 import { auth } from "@/lib/auth";
-import { addGrants, OtherTeamError, refusedGrant, removeGrant, userByEmail, viewerOf } from "@/lib/grants/store";
+import { addGrants, listGrants, OtherTeamError, refusedGrant, removeGrant, userByEmail, viewerOf } from "@/lib/grants/store";
+import { isGame } from "@/lib/game";
 import { deletingResponse } from "@/lib/teams/deleting";
 import { listingFor, notAllowed } from "@/lib/invites/listing";
 import {
@@ -36,6 +37,16 @@ async function viewer(): Promise<{ viewer: Viewer; userId: string } | null> {
   return session && seen ? { viewer: seen, userId: session.user.id } : null;
 }
 
+/** A request of the Users page, which belongs to no team: it names its game and shows every team's grants. */
+const ofSite = (request: Request) => new URL(request.url).searchParams.get("site") === "1";
+
+const wrongGame = () => Response.json({ error: "game is not one the site voices" }, { status: 400 });
+
+/** What a save answers: the grants its own page lists. */
+async function saved(who: { viewer: Viewer; userId: string }, site: boolean, extra: Record<string, unknown> = {}) {
+  return site ? Response.json({ grants: await listGrants(), invites: [], ...extra }) : listingFor(who.viewer, who.userId, extra);
+}
+
 export async function GET() {
   const who = await viewer();
   return who ? listingFor(who.viewer, who.userId) : notAllowed();
@@ -44,11 +55,14 @@ export async function GET() {
 export async function PUT(request: Request) {
   const who = await viewer();
   if (!who) return notAllowed();
+  const site = ofSite(request);
+  if (site && !isAdmin(who.viewer.role)) return notAllowed();
 
   const body = (await request.json().catch(() => ({}))) as {
     email?: unknown;
     lang?: unknown;
     capabilities?: unknown;
+    game?: unknown;
   };
   const { email, capabilities } = body;
   const lang = await knownLang(body.lang);
@@ -61,6 +75,8 @@ export async function PUT(request: Request) {
   ) {
     return Response.json({ error: "expected { email, lang, capabilities: [...] }" }, { status: 400 });
   }
+  const named = site ? body.game : undefined;
+  if (named !== undefined && !isGame(named)) return wrongGame();
   const address = normalEmail(email);
   if (!address) return Response.json({ error: `${email} is not an email address` }, { status: 400 });
   // By email, not by id: a language admin cannot list the users, and an address is what
@@ -80,8 +96,8 @@ export async function PUT(request: Request) {
     try {
       await addGrants(user.id, lang, capabilities, who.userId, {
         team,
-        // The page shows its own game's text maintainers, wherever the person works.
-        textGame: await gameOf(lang),
+        // A team's page shows its own game's text maintainers, wherever the person works.
+        textGame: named ?? (await gameOf(lang)),
         within: (client) => revokeOpenFor(client, lang, address, user.id, capabilities, who.userId),
       });
     } catch (error) {
@@ -90,7 +106,7 @@ export async function PUT(request: Request) {
       if (deleting) return deleting;
       throw error;
     }
-    return listingFor(who.viewer, who.userId, { invited: false });
+    return saved(who, site, { invited: false });
   }
 
   // Nobody has registered as it: invite the address instead, into the inviter's team. A site
@@ -118,12 +134,14 @@ export async function PUT(request: Request) {
     }
     throw error;
   }
-  return listingFor(who.viewer, who.userId, { invited: true });
+  return saved(who, site, { invited: true });
 }
 
 export async function DELETE(request: Request) {
   const who = await viewer();
   if (!who) return notAllowed();
+  const site = ofSite(request);
+  if (site && !isAdmin(who.viewer.role)) return notAllowed();
 
   const params = new URL(request.url).searchParams;
   const userId = params.get("userId");
@@ -132,6 +150,8 @@ export async function DELETE(request: Request) {
   if (!userId || !lang || !isCapability(capability)) {
     return Response.json({ error: "userId, lang and capability are required" }, { status: 400 });
   }
+  const named = site ? (params.get("game") ?? undefined) : undefined;
+  if (named !== undefined && !isGame(named)) return wrongGame();
   // A site owner works on the target's team, not the one they act in.
   const theirTeam = isAdmin(who.viewer.role) ? await teamIn(userId, lang) : undefined;
   const kind = theirTeam ? await teamKindOf(theirTeam) : (await actingTeamRow(lang))?.kind;
@@ -146,6 +166,6 @@ export async function DELETE(request: Request) {
       ? [undefined, undefined]
       : await Promise.all([teamIn(who.userId, lang), teamIn(userId, lang)]);
   if (team && theirs && theirs !== team) return notAllowed();
-  await removeGrant(userId, lang, capability, who.userId, team ?? undefined);
-  return listingFor(who.viewer, who.userId);
+  await removeGrant(userId, lang, capability, who.userId, team ?? undefined, named);
+  return saved(who, site);
 }

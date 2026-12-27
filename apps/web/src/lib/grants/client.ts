@@ -1,6 +1,7 @@
+import type { Game } from "@/lib/game";
 import type { GrantRow } from "@/lib/grants/store";
 import type { InviteRow } from "@/lib/invites/store";
-import { withLang, type Place } from "@/lib/lang";
+import { withLang, type Lang, type Place } from "@/lib/lang";
 
 /** What every /api/grants and /api/invites write answers; `invited` only to a PUT. */
 export type Listing = { grants: GrantRow[]; invites: InviteRow[]; invited?: boolean };
@@ -32,6 +33,19 @@ export const giveGrants = (place: Place, email: string, capabilities: readonly s
 
 export const takeGrant = (place: Place, userId: string, capability: string) =>
   sendGrants("DELETE", withLang(place, `/api/grants?${new URLSearchParams({ userId, lang: place.lang, capability })}`));
+
+/**
+ * The Users page's own: it belongs to no team, so it names the game a `text` grant is of, and is
+ * answered with every grant on the site.
+ */
+export const giveSiteGrants = (lang: Lang, email: string, capabilities: readonly string[], game: Game | null) =>
+  sendGrants("PUT", "/api/grants?site=1", { email, lang, capabilities, ...(game && { game }) });
+
+export const takeSiteGrant = (lang: Lang, userId: string, capability: string, game: Game | null) =>
+  sendGrants(
+    "DELETE",
+    `/api/grants?${new URLSearchParams({ site: "1", userId, lang, capability, ...(game && { game }) })}`,
+  );
 
 export const listGrants = (place: Place) => sendGrants("GET", withLang(place, "/api/grants"));
 

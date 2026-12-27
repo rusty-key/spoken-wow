@@ -100,6 +100,8 @@ export type GrantRow = {
   grantedAt: string;
   /** The team the grant is in; null for `text`, which is the language's, not a team's. */
   teamSlug: string | null;
+  /** The game a `text` grant is of; null for a team's. */
+  game: Game | null;
 };
 
 const GRANTS = `(
@@ -155,11 +157,11 @@ export async function listTeamGrants(
 
 async function selectGrants(where: string, params: unknown[]): Promise<GrantRow[]> {
   const rows = await query<Omit<GrantRow, "grantedAt"> & { grantedAt: Date }>(
-    `select g."userId", u."email", u."name", g."lang", g."capability", g."grantedAt", t."slug" as "teamSlug"
+    `select g."userId", u."email", u."name", g."lang", g."capability", g."grantedAt", t."slug" as "teamSlug", g."game"
        from ${GRANTS} g join "user" u on u."id" = g."userId"
        left join "team" t on t."id" = g."teamId"
       where ${where}
-      order by g."lang", u."email", g."capability"`,
+      order by g."lang", u."email", g."capability", g."game"`,
     params,
   );
   return rows.map((row) => ({ ...row, grantedAt: row.grantedAt.toISOString() }));
@@ -292,8 +294,9 @@ export async function removeGrant(
   capability: Capability,
   removedBy: string,
   team?: TeamId,
+  textGame?: Game,
 ): Promise<void> {
-  const removed = await deleteGrant(userId, lang, capability, team);
+  const removed = await deleteGrant(userId, lang, capability, team, textGame);
   if (!removed) return;
   await recordActivity({
     kind: "grant.removed",
@@ -306,7 +309,8 @@ export async function removeGrant(
 }
 
 /**
- * With `team`, a team capability is removed only from that team. Null when there was nothing to
+ * With `team`, a team capability is removed only from that team. `text` is removed from
+ * `textGame`, else from the team's game, else from the reader's. Null when there was nothing to
  * remove; else the team the removed row was in, none for `text`.
  */
 async function deleteGrant(
@@ -314,10 +318,12 @@ async function deleteGrant(
   lang: Lang,
   capability: Capability,
   team?: TeamId,
+  textGame?: Game,
 ): Promise<{ team?: TeamId } | null> {
   if (capability === "text") {
+    const game = textGame ?? (team ? await gameOfTeam(team) : await gameOf(lang));
     const rows = await query(
-      `delete from ${tableOf(team ? await gameOfTeam(team) : await gameOf(lang), "language_grant")} where "userId" = $1 and "lang" = $2 returning 1`,
+      `delete from ${tableOf(game, "language_grant")} where "userId" = $1 and "lang" = $2 returning 1`,
       [userId, lang],
     );
     return rows.length > 0 ? {} : null;
