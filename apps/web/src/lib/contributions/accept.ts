@@ -590,9 +590,8 @@ async function acceptQuestMoment(
 ): Promise<ResolveRefusal | null> {
   const { event } = contribution.meta;
   const identity = lineIdentityFor(contribution.meta, contribution.text ?? "", "", "");
-  if (!identity || !contribution.text) {
-    return { ok: false, reason: "malformed", message: `unknown quest event "${event}"` };
-  }
+  if (!contribution.text) return { ok: false, reason: "malformed", message: "contribution has no text to voice" };
+  if (!identity) return { ok: false, reason: "malformed", message: `unknown quest event "${event}"` };
   const text = contribution.text;
   const lang = contribution.locale as Lang;
 

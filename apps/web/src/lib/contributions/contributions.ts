@@ -7,6 +7,8 @@
  * browser bundle. The hashing that submissionFrom needs lives in submission.ts for exactly
  * that reason.
  */
+import { normaliseText } from "@readables-tools/lib/text.mjs";
+
 import type { Envelope, EnvelopeSource } from "./envelope";
 
 export const STATUSES = ["new", "accepted", "rejected"] as const;
@@ -114,10 +116,10 @@ function withText(envelope: Envelope, key: string): EnvelopeCheck {
     if (envelope.text != null) {
       return { ok: false, message: "This carries text, but a places paste from the addon never does." };
     }
-  } else if (!envelope.text?.trim()) {
+  } else if (!normaliseText(envelope.text)) {
     // For quests and readables the text is the entire payload, so one without it is a report, not
-    // a contribution. Whitespace counts as none: the addon fences a lone space, which
-    // normalises to an empty row.
+    // a contribution. Asked of the stored form, or a lone space or a page that is
+    // only a picture becomes an empty row nobody can accept.
     return { ok: false, message: "This has no text, which for quests and readables is the whole point of the paste." };
   }
   return { ok: true, key };
