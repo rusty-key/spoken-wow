@@ -205,3 +205,44 @@ describe("dirty", () => {
     expect(decorate(page({ spoken }), context({ dirt: dirt() })).dirty).toBe(false);
   });
 });
+
+describe("a copied letter with no text in the language", () => {
+  const letter = (over: Partial<BookPage> = {}) =>
+    page({
+      id: "b:n1",
+      pageId: null,
+      bookId: "n1",
+      title: "Schlichter Brief",
+      ownerKind: null,
+      ownerIds: [],
+      text: "",
+      spoken: "",
+      generatable: false,
+      skipReason: "untranslated",
+      missing: { text: true, title: true },
+      ...over,
+    });
+  const ids = (pages: BookPage[], filters = {}) => search(pages, context(), filters).lines.map((l) => l.id);
+
+  it("is not listed or counted", () => {
+    const result = search([page(), letter()], context());
+    expect(result.lines.map((l) => l.id)).toEqual(["b:10"]);
+    expect(result.total).toBe(1);
+    expect(ids([letter()], { state: "untranslated" })).toEqual([]);
+  });
+
+  it("is not listed where the letter item owns it", () => {
+    expect(ids([letter({ ownerKind: "item", ownerIds: [8383] })])).toEqual([]);
+  });
+
+  it("still opens from a link to it", () => {
+    expect(ids([page(), letter()], { line: "b:n1" })).toEqual(["b:n1"]);
+    expect(ids([page(), letter()], { bookId: "n1" })).toEqual(["b:n1"]);
+  });
+
+  it("leaves letters with text and other untranslated books listed", () => {
+    expect(ids([letter({ text: "Hallo.", missing: undefined })])).toEqual(["b:n1"]);
+    expect(ids([letter({ title: "Notice" })])).toEqual(["b:n1"]);
+    expect(ids([letter({ ownerKind: "object", ownerIds: [179547] })])).toEqual(["b:n1"]);
+  });
+});

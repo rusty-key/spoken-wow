@@ -17,6 +17,8 @@ import { memoByLang, memoByTeamLang } from "@/lib/memo";
 import { bookPageStamp, nameStamp, versionStamp } from "@/lib/stamp";
 import { loadDirtyContext, NO_DIRT, type DirtyContext } from "@/lib/generation/dirty";
 
+import { isLetterCopyTitle, namesOneBook } from "@readables-tools/lib/owners.mjs";
+
 import { ownerEntityKind, type OwnerKind } from "./filters";
 import {
   spokenText,
@@ -477,11 +479,32 @@ async function pageIn(
   return (await pages()).find((page) => page.id === lineId);
 }
 
+/**
+ * Whether a page is a player's copied letter this language has no text for. Every letter is titled
+ * Plain Letter, so nothing pairs one with its translation, and its row would stay empty for good.
+ */
+export function isAbsentLetter(page: Pick<BookPage, "missing" | "title" | "ownerKind" | "ownerIds">): boolean {
+  if (!page.missing?.text || !isLetterCopyTitle(page.title)) return false;
+  const { ownerKind } = page;
+  return !ownerKind || page.ownerIds.some((id) => !namesOneBook(ownerKind, id));
+}
+
 /** The book dropdown's options, derived from the corpus rather than hardcoded. */
 export type BookFacet = { bookId: string; title: string; pages: number; ownerKind: OwnerKind | null };
 
+/**
+ * The books the explorer lists. Placing a contribution offers bookFacets instead, because a
+ * reviewer who recognises a letter can still put its translation in the right one.
+ */
+export async function listedBookFacets(lang: Lang = BASE_LANG): Promise<BookFacet[]> {
+  return facetsOf((await baseCatalogue(lang)).filter((page) => !isAbsentLetter(page)));
+}
+
 export async function bookFacets(lang: Lang = BASE_LANG): Promise<BookFacet[]> {
-  const pages = await baseCatalogue(lang);
+  return facetsOf(await baseCatalogue(lang));
+}
+
+function facetsOf(pages: BookPage[]): BookFacet[] {
   const books = new Map<string, BookFacet>();
 
   for (const page of pages) {

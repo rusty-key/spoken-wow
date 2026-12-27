@@ -25,6 +25,17 @@ const LETTER_COPY_TITLES = {
 };
 
 /**
+ * Whether a title is the letter copy's in any language. A page with no text in the language being
+ * read is titled in another one.
+ *
+ * @param {string} title
+ * @returns {boolean}
+ */
+export function isLetterCopyTitle(title) {
+  return Object.values(LETTER_COPY_TITLES).includes(title.trim());
+}
+
+/**
  * Whether an owner names one book, as every owner but the letter copy does.
  *
  * @param {"object" | "item"} kind

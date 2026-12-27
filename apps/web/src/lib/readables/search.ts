@@ -16,7 +16,7 @@ import { recordedMatches, type LiveRecording } from "@/lib/recordings/live";
 import { madeByFacets, madeByMatches, type MadeBy, type MadeByFacets } from "@/lib/takes/made-by";
 import type { OverrideView } from "@/lib/text-overrides/types";
 
-import { pageHashFor, type BookPage, type SearchContext, type Take } from "./catalogue";
+import { isAbsentLetter, pageHashFor, type BookPage, type SearchContext, type Take } from "./catalogue";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { type Field, type PageFilters, type OwnerKind, type State } from "./filters";
 
@@ -183,7 +183,10 @@ export function search(
   offset = 0,
   limit = PAGE_SIZE,
 ): SearchResult {
-  const all = pages.map((page) => decorate(page, context));
+  // A link to one page or book still opens it: a report or a contribution can name a hidden letter.
+  const named = Boolean(filters.line) || filters.bookId !== undefined;
+  const listed = named ? pages : pages.filter((page) => !isAbsentLetter(page));
+  const all = listed.map((page) => decorate(page, context));
   const { counts, matched: unordered } = byState(matching(all, { ...filters, state: undefined }), filters.state);
   const matched = order(unordered);
 
