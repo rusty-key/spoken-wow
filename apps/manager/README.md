@@ -54,6 +54,9 @@ If your game is somewhere else, press "Add Game Folder" and choose it. You can c
 folder, one of its `_forever_`, `_classic_era_`, `_anniversary_` or `_retail_` folders, or the
 `Interface/AddOns` folder. PTR and beta folders are not supported.
 
+To take a game off the list, press Remove under Settings > Game Folders. The Manager stops updating it
+and deletes nothing from it. "Add Game Folder" brings it back.
+
 ## Voice packs
 
 The Voice Packs page lists every language that has a release, today's twelve first and then any

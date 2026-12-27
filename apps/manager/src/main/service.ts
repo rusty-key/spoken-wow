@@ -212,13 +212,16 @@ export class ManagerService {
     if (res.error || res.games.length === 0) return { error: res.error ?? 'That folder could not be added.' }
     await this.scan()
     const first = res.games[0]!
-    return { game: this.games.find((g) => g.id === first.id) ?? first }
+    // The folder may be listed already under another path, and so another id.
+    const folder = folderKey(first.root)
+    return { game: this.games.find((g) => folderKey(g.root) === folder) ?? first }
   }
 
   removeGame(gameId: string): GameInstall[] {
     const g = this.requireGame(gameId)
     removeGame(this.opts.dataPath, g)
     this.games = this.games.filter((x) => x.id !== gameId)
+    for (const id of this.jobs.installsOf(gameId)) this.cancel(id)
     if (this.settings.lastGameId === gameId) this.setSettings({ lastGameId: '' })
     this.opts.send(CHANNELS.gamesChanged, this.games)
     return this.games

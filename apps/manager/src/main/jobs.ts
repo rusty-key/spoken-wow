@@ -84,6 +84,12 @@ export class JobManager {
     return true
   }
 
+  /** Leaves out removing an addon and publishing a pack: the player asked for those, so they finish. */
+  installsOf(gameId: string): string[] {
+    const installs = ['install', 'repair', 'move']
+    return [...this.jobs.values()].filter((j) => j.spec.gameId === gameId && installs.includes(j.spec.action)).map((j) => j.id)
+  }
+
   /** Stops every job (queued ones are dropped, running ones roll back) and resolves when all have ended. */
   async cancelAll(): Promise<void> {
     for (const id of this.active()) this.cancel(id)
