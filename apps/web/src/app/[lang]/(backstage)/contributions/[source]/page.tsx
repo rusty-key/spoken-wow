@@ -22,9 +22,8 @@ import {
   bulkAcceptable,
   loadBookCorpus,
   matchBook,
-  titleIn,
+  pageDescriber,
   type BookCandidate,
-  type BookCorpusPage,
   type BookMatchResult,
 } from "@/lib/contributions/book-match";
 import { buildFilterOf, buildOptions, clientsOf, gameClientFilter, matchesBuild, matchesClient, sentFrom } from "@/lib/contributions/client";
@@ -134,21 +133,11 @@ async function bookMatchesFor(game: Game, contributions: Contribution[]) {
   }
   const corpus = await loadBookCorpus(game);
   const matches = new Map(readables.map((row) => [row.id, matchBook(row, corpus)]));
-  const byLine = new Map(corpus.pages.map((p) => [p.lineId, p]));
-  const firstOf = new Map<string, BookCorpusPage>();
-  for (const p of corpus.pages) {
-    const first = firstOf.get(p.bookId);
-    if (!first || p.pageNumber < first.pageNumber) firstOf.set(p.bookId, p);
-  }
-  const describe = (lang: string) => (id: string) => {
-    if (id.startsWith("book:")) return titleIn(firstOf.get(id.slice(5)), lang);
-    const page = byLine.get(id);
-    return page ? `${titleIn(page, lang)} p.${page.pageNumber}` : id;
-  };
+  const describe = pageDescriber(corpus);
   // The English page a row was matched to, for the review page's side-by-side and checks.
   const englishOf = (match: BookMatchResult | undefined): string | null => {
     const lineId = match && "lineId" in match ? match.lineId : null;
-    return (lineId && byLine.get(lineId)?.texts.get(BASE_LANG)) || null;
+    return (lineId && corpus.byLine.get(lineId)?.texts.get(BASE_LANG)) || null;
   };
   return { matches, describe, candidatesOf: (row: Contribution, match: BookMatchResult) => bookCandidates(match, corpus, row), englishOf };
 }
@@ -370,9 +359,10 @@ export default async function Page({
   const canAnswerNpc = isAdmin(session.user.role);
 
   const build = buildFilterOf(rawBuild);
+  const pageHref = (lineId: string) => localeHref(place, `/readables/r/${pageKeyOf(lineId)}`);
   // Lines the corpus has, sent back with other words: a group of their own on the same page.
   const anyBuildCorrections =
-    source === "quests" || source === "readables" ? await correctionRowsFor(game, { listed, states, source, client, stage, minSent, q, searchIn }) : [];
+    source === "quests" || source === "readables" ? await correctionRowsFor(game, { listed, states, source, client, stage, minSent, q, searchIn, pageHref }) : [];
   const corrections = anyBuildCorrections.filter((row) => matchesBuild(row.clients, build));
   // Only the admin can answer a correction's speaker, so only their page reads it.
   const questCorrections = canAnswerNpc && show !== "lines" ? corrections.filter((row) => row.quest) : [];
@@ -460,8 +450,8 @@ export default async function Page({
   const shown = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const [existing, linedIds] = await Promise.all([existingTextFor(game, shown, bookMatches), linesInExplorer(game, shown)]);
   if (!reviewing) checks = await checksFor(shown, source === "places" ? existing : undefined);
-  // Every language's books, for placing a row in one -- only when this page shows a readables row.
-  const books = shown.some((row) => row.source === "readables")
+  // Every language's books, for placing a row in one -- only when this page shows a readables row or correction.
+  const books = shown.some((row) => row.source === "readables") || (source === "readables" && corrections.length > 0)
     ? (await bookFacets(lang)).map(({ bookId, title, pages }) => ({ bookId, title, pages }))
     : [];
 
@@ -490,7 +480,7 @@ export default async function Page({
             row,
             bookMatches.get(row.id)!,
             describe(row.locale),
-            (lineId) => localeHref(place, `/readables/r/${pageKeyOf(lineId)}`),
+            pageHref,
             candidatesOf(row, bookMatches.get(row.id)!),
           )
         : null,
@@ -572,6 +562,7 @@ export default async function Page({
                   <CorrectionTable
                     source={source}
                     initial={corrections}
+                    books={books}
                     speakers={
                       questCorrections.length > 0
                         ? { roster: roster.data, npcs: Object.fromEntries(questCorrections.flatMap(({ id }) => (npcs[id] ? [[id, npcs[id]]] : []))) }

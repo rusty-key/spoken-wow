@@ -223,6 +223,7 @@ export const EN = {
     pageOf: "Page {page} of {count}",
     empty: "No lines match this search.",
     emptyFilters: "Nothing matches these filters.",
+    voicesUnread: "Your voices could not be read, so the voice-ready filter has no answer. Check your generator's key in your profile, or turn the filter off.",
     showingOne: "Showing one line:",
     showEverything: "Show everything",
     /** This page's pronunciation marks, and the way to clear them in one click. */
@@ -295,6 +296,7 @@ export const EN = {
         dirty: "Pronunciation",
         narration: "Narration",
         noNarrator: "Narrator-only lines",
+        voiceReady: "Voice ready",
         ignored: "Ignored",
       },
       /** The values a pill shows, where they are words rather than a corpus name. */
@@ -326,6 +328,9 @@ export const EN = {
         pronunciationMoved: "Pronunciation moved",
         hasNarration: "Has narration",
         noNarrator: "Hide narrator-only lines",
+        voiceReady: "Only voice-ready lines",
+        voiceReadyHint:
+          "Every voice the line needs exists in your generator, so you can voice it now. “{missing}” on its own also lists lines that still need a voice or a text fix.",
         onlyIgnored: "Only ignored lines",
         kind: "Kind",
         length: "Length",
@@ -1428,6 +1433,7 @@ export const EN = {
       nothing: "No body waits for review.",
       current: "Voiced as",
       seenAs: "Seen as",
+      reportedName: "Reported name ({lang})",
       lines: "Lines: {n}",
       add: "Add as a body",
       addTitle: "Voice every line this NPC speaks once more, as this body",
@@ -2874,6 +2880,9 @@ export const EN = {
     keepBothMore: "Keep both…",
     editText: "Edit text",
     cancelEdit: "Cancel edit",
+    wrongBook: "Wrong book?",
+    wrongBookHow: "Say which book and page the player's text is from, where it is not this one",
+    wrongBookEditing: "Cancel the edit first: moving the row would lose it. You can edit the text again under New lines",
     openPage: "Open the page",
     openLine: "Open the line",
     oursNow: "Ours now",

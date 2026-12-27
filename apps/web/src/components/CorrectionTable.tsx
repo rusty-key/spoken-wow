@@ -5,8 +5,10 @@
  * reviewers may see, because client props are visible in the page payload.
  */
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 
+import { BookList, bookLabels, MatchCell, type BookChoice, type MatchAnswer } from "@/components/BookMatch";
 import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
@@ -19,7 +21,7 @@ import type { ContributionStatus } from "@/lib/contributions/contributions";
 import { otherGender, readingWord, sexWord, type ReaderGender } from "@/lib/contributions/gender";
 import type { QuestStage } from "@/lib/contributions/query";
 // `import type`: triage.ts is server-only.
-import type { NpcSummary } from "@/lib/contributions/triage";
+import type { BookSummary, NpcSummary } from "@/lib/contributions/triage";
 import { langName, localeHref, withLang } from "@/lib/lang";
 import { cn } from "@/lib/utils";
 import DropReasons from "@/components/backstage/DropReasons";
@@ -60,6 +62,8 @@ export type CorrectionRow = {
   status: ContributionStatus;
   /** A book page's title, with its number; null for a quest. */
   title: string | null;
+  /** The book page it was matched to, with the other books it may be; null for a quest. */
+  book: BookSummary | null;
   /** What the player's client showed. */
   after: string;
   /** The gender of the character it was shown to, where the addon said: the side of every `$G` it took. */
@@ -92,6 +96,9 @@ export type CorrectionSpeakers = {
   npcs: Record<number, NpcSummary>;
 };
 
+const BOOK_LIST = "correction-readables";
+const NO_BOOKS: BookChoice[] = [];
+
 const NO_ROSTER: RosterData = { races: [], flavors: [], voices: [], assignments: [] };
 
 /** How many corrections render at first, and how many more each "Show more" adds. */
@@ -100,11 +107,14 @@ const CORRECTIONS_SHOWN = 25;
 export default function CorrectionTable({
   source,
   initial,
+  books = NO_BOOKS,
   speakers,
 }: {
   source: CorrectionSource;
   /** The rows the contributions page's own tabs and filters picked. */
   initial: CorrectionRow[];
+  /** The books a readables row can be placed in instead. */
+  books?: BookChoice[];
   /** Absent for anyone but the global admin, who sees only the name the client sent. */
   speakers?: CorrectionSpeakers;
 }) {
@@ -112,6 +122,8 @@ export default function CorrectionTable({
   const t = useUiText();
   const lang = useLang();
   const place = usePlace();
+  const router = useRouter();
+  const labels = useMemo(() => bookLabels(books, t.contributions.newBookChoice), [books, t.contributions.newBookChoice]);
   /**
    * Statuses changed here, with the server's status they were changed from: once a refresh brings
    * another status for the row (another tab reopened it), the server's wins.
@@ -123,6 +135,7 @@ export default function CorrectionTable({
   const [droppingId, setDroppingId] = useState<number | null>(null);
   /** The row whose Keep both choices are open. */
   const [keepingId, setKeepingId] = useState<number | null>(null);
+  const [placingId, setPlacingId] = useState<number | null>(null);
   const [reasonsOf, setReasonsOf] = useState<Record<number, string>>({});
   /** A long backlog renders a page at a time: every row diffs both texts. */
   const [limit, setLimit] = useState(CORRECTIONS_SHOWN);
@@ -214,6 +227,18 @@ export default function CorrectionTable({
       return ok;
     },
     [send, held],
+  );
+
+  /** The page re-reads the row's match, which may take the row off this list. */
+  const matchPage = useCallback(
+    async (id: number, answer: MatchAnswer) => {
+      await held(id, async () => {
+        if (!(await post("/api/contributions/page", id, answer ?? { clear: true }))) return;
+        setPlacingId((open) => (open === id ? null : open));
+        router.refresh();
+      });
+    },
+    [post, held, router],
   );
 
   const markClassWord = useCallback(
@@ -421,6 +446,18 @@ export default function CorrectionTable({
                   >
                     {editing ? t.corrections.cancelEdit : t.corrections.editText}
                   </button>
+                  {row.book ? (
+                    <button
+                      type="button"
+                      className="bs-btn bs-btn-text"
+                      disabled={hold}
+                      aria-expanded={placingId === row.id}
+                      title={t.corrections.wrongBookHow}
+                      onClick={() => setPlacingId((open) => (open === row.id ? null : row.id))}
+                    >
+                      {t.corrections.wrongBook}
+                    </button>
+                  ) : null}
                   <DropReasons
                     reasons={correctionDropReasons(langName(lang))}
                     open={dropping}
@@ -475,6 +512,19 @@ export default function CorrectionTable({
                 {source === "readables" ? t.corrections.openPage : t.corrections.openLine}
               </Link>
             </div>
+            {row.book && placingId === row.id && current === "new" ? (
+              <div className="bs-aside">
+                <p className="bs-label">{editing ? t.corrections.wrongBookEditing : t.corrections.wrongBookHow}</p>
+                <MatchCell
+                  book={row.book}
+                  books={labels}
+                  listId={BOOK_LIST}
+                  busy={hold || editing}
+                  locked={false}
+                  onSave={(answer) => void matchPage(row.id, answer)}
+                />
+              </div>
+            ) : null}
             {row.body ? (
               <div className="bs-aside">
                 <p className="bs-label">{t.corrections.saidWrong}</p>
@@ -507,6 +557,7 @@ export default function CorrectionTable({
           </div>
         );
       })}
+      {placingId !== null ? <BookList id={BOOK_LIST} books={labels} /> : null}
       {initial.length > limit ? (
         <div className="px-4 py-3">
           <button type="button" className="bs-btn bs-btn-text" onClick={() => setLimit((shown) => shown + CORRECTIONS_SHOWN)}>

@@ -4,9 +4,10 @@ import { useMemo, useState } from "react";
 
 import { usePlace } from "@/components/LangProvider";
 import SearchSelect from "@/components/SearchSelect";
+import { Input } from "@/components/ui/input";
 import { useUiText } from "@/components/UiTextProvider";
 import { flavorOptionsFor } from "@/lib/contributions/speaker";
-import { localeHref, withLang } from "@/lib/lang";
+import { BASE_LANG, langName, localeHref, withLang } from "@/lib/lang";
 import { npcPageHref } from "@/lib/links";
 import type { BodyEvidence, BodySuggestion } from "@/lib/npc/suggestions";
 import { bodyName, SEX_GENDER } from "@/lib/npc/npc";
@@ -54,6 +55,8 @@ function Row({
   const words = useUiText().npc;
   const t = words.review;
   const [flavor, setFlavor] = useState(row.flavor);
+  const [name, setName] = useState(row.suggestedName?.name ?? "");
+  const nameLang = row.suggestedName?.lang ?? BASE_LANG;
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -62,6 +65,7 @@ function Row({
     setRefusal(null);
     const answer = await send(withLang(place, "/api/npcs/suggestions"), "POST", {
       id: row.id, action, flavor, current: row.current,
+      name: name.trim() ? { name: name.trim(), lang: nameLang } : null,
     });
     setBusy(false);
     if (!answer.ok) return setRefusal(answer.body?.error ?? words.failed);
@@ -82,6 +86,12 @@ function Row({
           </a>
         </div>
         <span className="bs-who-sub">#{row.npcId} · {fill(t.lines, { n: row.lines })}</span>
+        {row.npcName ? null : (
+          <label className="mt-2 block">
+            <span className="bs-label">{fill(row.suggestedName ? t.reportedName : words.nameIn, { lang: langName(nameLang) })}</span>
+            <Input value={name} maxLength={200} disabled={busy || decided !== null} onChange={(e) => setName(e.target.value)} />
+          </label>
+        )}
       </div>
 
       <div className="min-w-0">

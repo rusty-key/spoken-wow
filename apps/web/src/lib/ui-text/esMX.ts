@@ -204,6 +204,7 @@ const esMX: Dictionary = {
     pageOf: "Página {page} de {count}",
     empty: "Ninguna línea coincide con esta búsqueda.",
     emptyFilters: "Nada coincide con estos filtros.",
+    voicesUnread: "No se pudieron leer tus voces, así que no se puede filtrar por voz lista. Revisa la clave de tu generador en tu perfil o quita el filtro.",
     showingOne: "Mostrando una sola línea:",
     showEverything: "Mostrar todo",
     /** Las marcas de pronunciación de esta página y la forma de quitarlas de una vez. */
@@ -276,6 +277,7 @@ const esMX: Dictionary = {
         dirty: "Pronunciación",
         narration: "Narración",
         noNarrator: "Líneas solo del narrador",
+        voiceReady: "Voz lista",
         ignored: "Ignorado",
       },
       /** Lo que muestra una etiqueta cuando el valor es una palabra y no un nombre del corpus. */
@@ -307,6 +309,9 @@ const esMX: Dictionary = {
         pronunciationMoved: "Pronunciación movida",
         hasNarration: "Con narración",
         noNarrator: "Ocultar líneas solo del narrador",
+        voiceReady: "Solo líneas con la voz lista",
+        voiceReadyHint:
+          "Todas las voces que necesita la línea existen en tu generador, así que puedes generarla ahora. “{missing}” por sí solo también muestra líneas a las que aún les falta una voz o corregir el texto.",
         onlyIgnored: "Solo líneas ignoradas",
         kind: "Tipo",
         length: "Longitud",
@@ -1428,6 +1433,9 @@ const esMX: Dictionary = {
     keepBothMore: "Conservar ambas…",
     editText: "Editar texto",
     cancelEdit: "Cancelar edición",
+    wrongBook: "¿Otro libro?",
+    wrongBookHow: "Indica de qué libro y página es el texto del jugador, si no es de esta",
+    wrongBookEditing: "Cancela antes la edición: se perdería al mover la fila. Puedes volver a editar el texto en las líneas nuevas",
     openPage: "Abrir la página",
     openLine: "Abrir la línea",
     oursNow: "La nuestra ahora",
@@ -2564,6 +2572,7 @@ const esMX: Dictionary = {
       nothing: "Ningún cuerpo espera revisión.",
       current: "Con voz de",
       seenAs: "Visto como",
+      reportedName: "Nombre recibido ({lang})",
       lines: "{n} líneas",
       add: "Agregar como cuerpo",
       addTitle: "Dar voz a cada línea de este PNJ una vez más, con este cuerpo",

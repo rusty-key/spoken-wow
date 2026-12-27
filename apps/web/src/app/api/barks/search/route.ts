@@ -6,9 +6,10 @@ import { backstageDenied, featureDenied } from "@/lib/backstage";
 import { barkContext, voicedCatalogue } from "@/lib/barks/catalogue";
 import { filtersFromParams } from "@/lib/barks/filters";
 import { search } from "@/lib/barks/search";
-import { rosterOf, viewerSpender } from "@/lib/generation/speakable";
+import { knownRoster } from "@/lib/generation/voice-ready";
 import { langParam, worksHere } from "@/lib/lang-server";
 import { PAGE_SIZE } from "@/lib/page-size";
+import { currentSession } from "@/lib/session";
 import { refuseUnseenTeam } from "@/lib/teams/viewing";
 
 export const dynamic = "force-dynamic";
@@ -40,8 +41,8 @@ export async function GET(request: Request) {
   // generator has a voice for: the queue drops the rest, so a quote that counted them would promise takes nobody gets.
   if (params.get("ids") === "1") {
     const written = search(entries, context, filters, 0, Number.MAX_SAFE_INTEGER).lines.filter((line) => line.written);
-    const spender = await viewerSpender(lang);
-    const roster = spender && (await rosterOf(spender, lang));
+    const viewer = await currentSession();
+    const roster = viewer && (await knownRoster(viewer.user.id, lang));
     const voiceOf = new Map(entries.map((entry) => [entry.id, entry.voice]));
     const speakable = roster ? written.filter((line) => roster.has(voiceOf.get(line.id) ?? "")) : written;
     return Response.json({

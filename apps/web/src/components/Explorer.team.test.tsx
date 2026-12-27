@@ -234,3 +234,13 @@ test("English offers the override alone, since its original is not edited here",
   expect(named(/^Override the text/)).toHaveLength(1);
   expect(named(/^Edit the text/)).toHaveLength(0);
 });
+
+test("voices that cannot be read are said, not shown as an empty list", async () => {
+  fetchMock.mockImplementation(async (url: string) =>
+    url.startsWith("/api/quests/search")
+      ? new Response(JSON.stringify({ error: "no", code: "voices_unread" }), { status: 409 })
+      : new Response("{}", { status: 404 }),
+  );
+  explorer(null);
+  expect((await screen.findByRole("alert")).textContent).toContain("Your voices could not be read");
+});

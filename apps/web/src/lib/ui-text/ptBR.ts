@@ -204,6 +204,7 @@ const ptBR: Dictionary = {
     pageOf: "Página {page} de {count}",
     empty: "Nenhuma fala corresponde a esta busca.",
     emptyFilters: "Nada corresponde a estes filtros.",
+    voicesUnread: "Não foi possível ler suas vozes, então o filtro de voz pronta não tem resposta. Confira a chave do seu gerador no perfil ou desative o filtro.",
     showingOne: "Mostrando uma fala:",
     showEverything: "Mostrar tudo",
     /** As marcas de pronúncia desta página, e como limpá-las em um clique. */
@@ -276,6 +277,7 @@ const ptBR: Dictionary = {
         dirty: "Pronúncia",
         narration: "Narração",
         noNarrator: "Falas só do narrador",
+        voiceReady: "Voz pronta",
         ignored: "Ignorado",
       },
       /** Os valores que uma pílula mostra, quando são palavras e não um nome do corpus. */
@@ -307,6 +309,9 @@ const ptBR: Dictionary = {
         pronunciationMoved: "Pronúncia movida",
         hasNarration: "Tem narração",
         noNarrator: "Ocultar falas só do narrador",
+        voiceReady: "Só falas com a voz pronta",
+        voiceReadyHint:
+          "Todas as vozes de que a fala precisa existem no seu gerador, então você já pode gerá-la. “{missing}” sozinho também mostra falas que ainda precisam de uma voz ou de correção no texto.",
         onlyIgnored: "Só falas ignoradas",
         kind: "Tipo",
         length: "Duração",
@@ -1429,6 +1434,9 @@ const ptBR: Dictionary = {
     keepBothMore: "Manter os dois…",
     editText: "Editar texto",
     cancelEdit: "Cancelar edição",
+    wrongBook: "Livro errado?",
+    wrongBookHow: "Diga de qual livro e página é o texto do jogador, se não for desta",
+    wrongBookEditing: "Cancele a edição primeiro: ela se perderia ao mover a linha. Você pode editar o texto de novo nas linhas novas",
     openPage: "Abrir a página",
     openLine: "Abrir a fala",
     oursNow: "O nosso agora",
@@ -2564,6 +2572,7 @@ const ptBR: Dictionary = {
       nothing: "Nenhum corpo aguarda revisão.",
       current: "Com voz de",
       seenAs: "Visto como",
+      reportedName: "Nome informado ({lang})",
       lines: "{n} falas",
       add: "Adicionar como corpo",
       addTitle: "Dar voz a cada fala deste PNJ mais uma vez, com este corpo",

@@ -16,10 +16,8 @@ vi.mock("@/lib/barks/catalogue", () => ({
   voicedCatalogue: async () => [bark(1, "orc-male"), bark(2, "gnome-male"), bark(3, null)],
   barkContext: async () => ({ takes: new Map(), reports: new Map(), dirty: new Set() }),
 }));
-vi.mock("@/lib/generation/speakable", () => ({
-  viewerSpender: async () => ({ userId: "u", provider: "fish" }),
-  rosterOf: async () => roster.voices,
-}));
+vi.mock("@/lib/session", () => ({ currentSession: async () => ({ user: { id: "u" } }) }));
+vi.mock("@/lib/generation/voice-ready", () => ({ knownRoster: async () => roster.voices }));
 
 import { GET } from "./route";
 

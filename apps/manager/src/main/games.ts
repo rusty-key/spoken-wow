@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { FLAVOR_FOLDER_LIST, SUPPORTED_FLAVORS, type Flavor, type GameInstall } from '../shared/types'
-import { canWriteQuick, foldsCase, samePath } from './guard'
+import { canWriteQuick, folderKey, foldsCase, samePath } from './guard'
 import { t } from './i18n'
 import { loadState, log, updateState } from './state'
 
@@ -408,25 +408,6 @@ export async function discoverUnixPaths(options: DiscoveryOptions = {}): Promise
   return out
 }
 
-/** The same folder reached twice (`/Volumes/Macintosh HD` is `/`) counts once: the first spelling stays. */
-async function dropSameFolders(list: string[], platform: NodeJS.Platform): Promise<string[]> {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const p of list) {
-    let real = path.resolve(p)
-    try {
-      real = await fs.promises.realpath(p)
-    } catch {
-      // not there: keep the plain spelling
-    }
-    const key = foldsCase(platform) ? real.toLowerCase() : real
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push(p)
-  }
-  return out
-}
-
 /** Every folder worth looking in: Windows registry, Battle.net's list, default roots, each fixed drive; the macOS and Linux places on those systems. */
 export async function findCandidatePaths(options: DiscoveryOptions = {}): Promise<string[]> {
   const platform = options.platform ?? process.platform
@@ -447,14 +428,13 @@ export async function findCandidatePaths(options: DiscoveryOptions = {}): Promis
     out.push(...(await discoverUnixPaths({ ...options, platform })))
   }
   const seen = new Set<string>()
-  const unique = out.filter((p) => {
+  return out.filter((p) => {
     const abs = path.resolve(p)
     const k = foldsCase(platform) ? abs.toLowerCase() : abs
     if (seen.has(k)) return false
     seen.add(k)
     return true
   })
-  return platform === 'win32' ? unique : dropSameFolders(unique, platform)
 }
 
 // ---------------------------------------------------------------- the list
@@ -488,16 +468,22 @@ export async function scanGames(dataPath: string, options: ScanOptions = {}): Pr
       st.manualGames = keep
     })
   }
-  const hidden = new Set(state.hiddenGames)
-  const found = new Map<string, GameInstall>()
+  const auto: GameInstall[] = []
   const candidates = options.autoPaths ?? (await findCandidatePaths({ ...options.discovery, platform }))
-  for (const p of candidates) {
-    const { games } = await resolveGamePath(p, 'auto', platform)
-    for (const g of games) if (!hidden.has(g.id) && !found.has(g.id)) found.set(g.id, g)
-  }
-  for (const p of state.manualGames) {
-    const { games } = await resolveGamePath(p, 'manual', platform)
-    for (const g of games) if (!found.has(g.id)) found.set(g.id, g)
+  for (const p of candidates) auto.push(...(await resolveGamePath(p, 'auto', platform)).games)
+  const manual: { from: string; games: GameInstall[] }[] = []
+  for (const from of state.manualGames) manual.push({ from, games: (await resolveGamePath(from, 'manual', platform)).games })
+
+  // Read again: the player may have pressed Remove during the search.
+  state = loadState(dataPath)
+  const keyOf = (g: GameInstall): string => folderKey(g.root, platform)
+  const hidden = new Set(auto.filter((g) => state.hiddenGames.includes(g.id)).map(keyOf))
+  const saved = manual.filter((m) => state.manualGames.includes(m.from)).flatMap((m) => m.games)
+  const found = new Map<string, GameInstall>()
+  for (const g of [...auto, ...saved]) {
+    const key = keyOf(g)
+    if (found.has(key) || (g.source === 'auto' && hidden.has(key))) continue
+    found.set(key, g)
   }
   const list = [...found.values()]
   log(`Scan found ${list.length} game install${list.length === 1 ? '' : 's'}.`)
@@ -523,8 +509,10 @@ export async function addGame(
 
 /** Takes an install off the list: a manual one is forgotten, an auto-found one is hidden. */
 export function removeGame(dataPath: string, game: GameInstall, platform: NodeJS.Platform = process.platform): void {
+  const folder = folderKey(game.root, platform)
   updateState(dataPath, (s) => {
-    s.manualGames = s.manualGames.filter((m) => !samePath(m, game.root, platform))
+    // By folder, not by path: another path to it would bring the game back at the next scan.
+    s.manualGames = s.manualGames.filter((m) => folderKey(m, platform) !== folder)
     if (game.source === 'auto' && !s.hiddenGames.includes(game.id)) s.hiddenGames.push(game.id)
   })
 }

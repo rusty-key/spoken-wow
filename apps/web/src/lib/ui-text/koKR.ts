@@ -204,6 +204,7 @@ const koKR: Dictionary = {
     pageOf: "전체 {count}페이지 중 {page}페이지",
     empty: "이 검색과 맞는 대사가 없습니다.",
     emptyFilters: "이 필터와 맞는 것이 없습니다.",
+    voicesUnread: "목소리를 읽을 수 없어 목소리 준비 필터를 적용할 수 없습니다. 프로필에서 생성기 키를 확인하거나 필터를 끄세요.",
     showingOne: "대사 1개 표시 중:",
     showEverything: "전체 보기",
     /** 이 페이지에서 발음 표시가 붙은 대사 수와, 한 번에 지우는 방법입니다. */
@@ -276,6 +277,7 @@ const koKR: Dictionary = {
         dirty: "발음",
         narration: "내레이션",
         noNarrator: "내레이터 전용 대사",
+        voiceReady: "목소리 준비됨",
         ignored: "무시됨",
       },
       /** 알약이 보여 주는 값으로, 코퍼스 이름이 아니라 단어인 경우입니다. */
@@ -307,6 +309,9 @@ const koKR: Dictionary = {
         pronunciationMoved: "발음 이동됨",
         hasNarration: "내레이션 있음",
         noNarrator: "내레이터 전용 대사 숨기기",
+        voiceReady: "목소리가 준비된 대사만",
+        voiceReadyHint:
+          "대사에 필요한 모든 목소리가 내 생성기에 있어 지금 바로 음성을 만들 수 있습니다. “{missing}”만 선택하면 아직 목소리나 텍스트 수정이 필요한 대사도 표시됩니다.",
         onlyIgnored: "무시된 대사만",
         kind: "종류",
         length: "길이",
@@ -1428,6 +1433,9 @@ const koKR: Dictionary = {
     keepBothMore: "둘 다 보관…",
     editText: "텍스트 편집",
     cancelEdit: "편집 취소",
+    wrongBook: "다른 책인가요?",
+    wrongBookHow: "플레이어의 텍스트가 이 페이지의 것이 아니라면 어느 책의 몇 페이지인지 지정하세요",
+    wrongBookEditing: "먼저 편집을 취소하세요. 옮기면 편집 내용이 사라집니다. 새 대사 목록에서 다시 편집할 수 있습니다",
     openPage: "페이지 열기",
     openLine: "대사 열기",
     oursNow: "현재 우리 것",
@@ -2562,6 +2570,7 @@ const koKR: Dictionary = {
       nothing: "검토를 기다리는 몸이 없습니다.",
       current: "현재 음성",
       seenAs: "목격된 모습",
+      reportedName: "보고된 이름 ({lang})",
       lines: "대사 {n}개",
       add: "몸으로 추가",
       addTitle: "이 NPC의 모든 대사를 이 몸으로도 한 번 더 음성화합니다",

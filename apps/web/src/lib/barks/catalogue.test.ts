@@ -84,7 +84,7 @@ describe("planCatalogue on barks", () => {
        values ($1, 'orc', 'female', 'standard', 'greeting', 'enUS', 1, true, 'extracted', 'Hi.')`,
       [FILE + 2]);
     const id = `n:${FILE + 2}:orc-female-standard`;
-    const plan = await planCatalogue("quests", [id, "n:1:nobody-male"], "enUS", { userId: "nobody", provider: "fish" });
+    const plan = await planCatalogue("quests", [id, "n:1:nobody-male"], "enUS", "fish", "nobody");
     expect(plan.jobs.map((job) => job.lineId)).toEqual([id]);
     expect(plan.jobs[0].file).toMatch(new RegExp(`^barks/n${FILE + 2}-.+\\.mp3$`));
     expect(plan.unknown).toEqual(["n:1:nobody-male"]);

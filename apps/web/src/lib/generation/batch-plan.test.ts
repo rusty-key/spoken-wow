@@ -28,12 +28,6 @@ const catalogues = vi.hoisted(() => ({
   filtersGate: null as Promise<void> | null,
 }));
 
-const rosters = vi.hoisted(() => ({
-  keys: {} as Record<string, string>,
-  voices: {} as Record<string, string[]>,
-  error: null as string | null,
-}));
-
 const searchContext = vi.hoisted(() =>
   vi.fn(async (..._args: unknown[]) => ({
     voiced: new Set<string>(),
@@ -58,12 +52,13 @@ vi.mock("@/lib/places/catalogue", () => ({ catalogue: async () => catalogues.pla
 vi.mock("@/lib/readables/catalogue", () => ({ catalogue: async () => catalogues.books }));
 vi.mock("@/lib/bosses/catalogue", () => ({ catalogue: async () => catalogues.bosses }));
 vi.mock("@/lib/voices/pins", () => ({ pinnedVoices: async (_lang: string, userId: string) => catalogues.pins.get(userId) ?? new Set<string>() }));
-vi.mock("./preference", () => ({ readPreference: async () => ({}) }));
-vi.mock("@/lib/api-key", () => ({ readApiKey: async (_user: string, provider: string) => rosters.keys[provider] ?? null }));
-vi.mock("./speakers/for", () => ({
-  speakerFrom: (provider: string) => ({
-    voices: async () => ({ ids: new Map(rosters.voices[provider]?.map((voice) => [voice, "id"])), error: rosters.error }),
-  }),
+
+const voicesFor = vi.hoisted(() => vi.fn());
+const missingVoiceFor = vi.hoisted(() => vi.fn());
+vi.mock("./voice-ready", () => ({
+  voicesFor,
+  missingVoiceFor,
+  knownRoster: async () => new Set(["orc-male"]),
 }));
 
 vi.mock("./queue", () => ({ createBatch: mocks.createBatch, enqueue: mocks.enqueue }));
@@ -109,10 +104,7 @@ beforeEach(() => {
   catalogues.ignores = new Map();
   catalogues.realFilters = false;
   catalogues.filtersGate = null;
-  catalogues.pins = new Map();
-  rosters.keys = { elevenlabs: "k", fish: "k" };
-  rosters.voices = { elevenlabs: ["orc-male"], fish: [] };
-  rosters.error = null;
+  missingVoiceFor.mockResolvedValue(() => false);
   mocks.requireApiKey.mockResolvedValue({ key: "k", denied: null });
 });
 
@@ -224,8 +216,6 @@ describe("estimatePlan", () => {
   });
 });
 
-const SPENDER = { userId: "u", provider: "elevenlabs" } as const;
-
 const quest = (lineId: string, extra: Record<string, unknown> = {}) =>
   ({
     lineId,
@@ -254,7 +244,8 @@ describe("planQuestsByItems", () => {
     const result = await planQuestsByItems(
       [{ id: "q:5:accept", variant: 0 }, { id: "q:6:accept", variant: 0 }],
       "enUS",
-      SPENDER,
+      "elevenlabs",
+      "u",
     );
     expect(result.jobs).toHaveLength(1);
     expect(result.matched).toBe(2);
@@ -263,7 +254,7 @@ describe("planQuestsByItems", () => {
 
   it("does not hide a line of a client the default view leaves out", async () => {
     catalogues.corpusLines = [quest("q:5:accept", { clients: ["anniversary"] })];
-    const result = await planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", SPENDER);
+    const result = await planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", "elevenlabs", "u");
     expect(result.jobs).toHaveLength(1);
     expect(result.dropped).toEqual({});
   });
@@ -276,7 +267,7 @@ describe("planQuestsByItems", () => {
 
     let release = () => {};
     catalogues.filtersGate = new Promise<void>((resolve) => (release = resolve));
-    const planned = planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", SPENDER);
+    const planned = planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", "elevenlabs", "u");
     await vi.waitFor(() => expect(searchContext).toHaveBeenCalledWith(false, false, "enUS", true, false));
     release();
     expect((await planned).jobs).toHaveLength(1);
@@ -284,7 +275,7 @@ describe("planQuestsByItems", () => {
 
   it("plans a progress line as a job, like any other line", async () => {
     catalogues.corpusLines = [quest("q:5:progress", { source: "progress" })];
-    const result = await planQuestsByItems([{ id: "q:5:progress", variant: 0 }], "enUS", SPENDER);
+    const result = await planQuestsByItems([{ id: "q:5:progress", variant: 0 }], "enUS", "elevenlabs", "u");
     expect(result.jobs).toHaveLength(1);
     expect(result.dropped).toEqual({});
   });
@@ -295,11 +286,9 @@ describe("a pinned voice", () => {
     const line = quest("q:5:accept");
     catalogues.corpusLines = [line];
     catalogues.pins = new Map([["pinner", new Set([line.voice])]]);
-    rosters.voices.fish = [line.voice];
     const providers = async (userId: string) => {
-      const spender = { ...SPENDER, userId };
-      const items = await planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", spender);
-      const filtered = await planQuestsByFilters("", "enUS", spender);
+      const items = await planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", "elevenlabs", userId);
+      const filtered = await planQuestsByFilters("", "enUS", "elevenlabs", userId);
       return [...items.jobs, ...filtered.jobs].map((job) => job.provider);
     };
     expect(await providers("pinner")).toEqual(["fish", "fish"]);
@@ -310,7 +299,7 @@ describe("a pinned voice", () => {
 describe("planQuestsByFilters", () => {
   it("reads the pronunciation context for dirty=1, without which no line matches", async () => {
     catalogues.realFilters = true;
-    await planQuestsByFilters("dirty=1", "enUS", SPENDER);
+    await planQuestsByFilters("dirty=1", "enUS", "elevenlabs", "u");
     expect(searchContext).toHaveBeenCalledWith(false, true, "enUS", true, false);
   });
 
@@ -327,68 +316,48 @@ describe("planQuestsByFilters", () => {
         ...(asked ? { dirty: new Set([audioRelPath(dirty)]) } : {}),
       },
     }));
-    const result = await planQuestsByFilters("dirty=1", "enUS", SPENDER);
+    const result = await planQuestsByFilters("dirty=1", "enUS", "elevenlabs", "u");
     expect(result.jobs.map((one) => one.file)).toEqual([audioRelPath(dirty)]);
+  });
+
+  it("ready=1 queues only the lines whose voices exist on the batch's provider", async () => {
+    const ready = quest("q:5:accept");
+    catalogues.corpusLines = [ready, { ...quest("q:6:accept"), voice: "nobody-made" }];
+    catalogues.realFilters = true;
+    voicesFor.mockResolvedValue((_text: string, voice: string) => voice !== "nobody-made");
+    const result = await planQuestsByFilters("state=missing&ready=1", "enUS", "voicestudio", "u");
+    expect(voicesFor).toHaveBeenCalledWith("u", "enUS", "voicestudio");
+    expect(result.jobs.map((one) => one.lineId)).toEqual(["q:5:accept"]);
   });
 
   it("does not read it otherwise", async () => {
     catalogues.realFilters = true;
-    await planQuestsByFilters("q=hello", "enUS", SPENDER);
+    await planQuestsByFilters("q=hello", "enUS", "elevenlabs", "u");
     expect(searchContext).toHaveBeenCalledWith(false, false, "enUS", true, false);
   });
 });
 
 describe("a voice the generator does not have", () => {
-  const planned = async () => {
-    const byFilters = await planQuestsByFilters("", "enUS", SPENDER);
-    const items = catalogues.corpusLines.map((one) => ({ id: (one as CorpusLine).lineId, variant: 0 }));
-    const byItems = await planQuestsByItems(items, "enUS", SPENDER);
-    expect(byItems.jobs).toEqual(byFilters.jobs);
-    return byFilters;
-  };
-
   it("drops the line, which could only fail", async () => {
     catalogues.corpusLines = [quest("q:5:accept"), quest("q:6:accept", { voice: "gnome-male" })];
-    const result = await planned();
-    expect(result.jobs.map((one) => one.lineId)).toEqual(["q:5:accept"]);
+    missingVoiceFor.mockResolvedValue((_text: string, voice: string) => voice === "gnome-male");
+    const items = [{ id: "q:5:accept", variant: 0 }, { id: "q:6:accept", variant: 0 }];
+    for (const result of [
+      await planQuestsByFilters("", "enUS", "elevenlabs", "u"),
+      await planQuestsByItems(items, "enUS", "elevenlabs", "u"),
+    ]) {
+      expect(result.jobs.map((one) => one.lineId)).toEqual(["q:5:accept"]);
+      expect(result.dropped).toEqual({ "voice-missing": 1 });
+    }
+    expect(missingVoiceFor).toHaveBeenCalledWith("u", "enUS", "elevenlabs");
+  });
+
+  it("drops a bark too", async () => {
+    const bark = (id: string, voice: string) => ({ id, voice, file: `barks/${id}.mp3`, text: "Hail.", type: voice, kind: "greeting" });
+    catalogues.barks = [bark("n:1:orc-male", "orc-male"), bark("n:2:gnome-male", "gnome-male")];
+    const result = await planCatalogue("quests", ["n:1:orc-male", "n:2:gnome-male"], "enUS", "elevenlabs", "u");
+    expect(result.jobs.map((one) => one.lineId)).toEqual(["n:1:orc-male"]);
     expect(result.dropped).toEqual({ "voice-missing": 1 });
-  });
-
-  it("drops a line whose narrator or marked voice is the missing one", async () => {
-    catalogues.corpusLines = [
-      quest("q:5:accept", { text: "<He spits.> Aye." }),
-      quest("q:6:accept", { text: "Aye. _gnome-male_ No!" }),
-    ];
-    expect((await planned()).dropped).toEqual({ "voice-missing": 2 });
-  });
-
-  it("keeps a line its own voice reads none of", async () => {
-    rosters.voices.elevenlabs = ["narrator-male"];
-    catalogues.corpusLines = [quest("q:5:accept", { text: "<The box hums.>" })];
-    expect((await planned()).jobs).toHaveLength(1);
-  });
-
-  it("asks fish.audio about a pinned voice", async () => {
-    catalogues.pins = new Map([[SPENDER.userId, new Set(["gnome-male", "orc-male"])]]);
-    rosters.voices.fish = ["gnome-male"];
-    catalogues.corpusLines = [quest("q:5:accept"), quest("q:6:accept", { voice: "gnome-male" })];
-    const result = await planned();
-    expect(result.jobs).toMatchObject([{ lineId: "q:6:accept", provider: "fish" }]);
-    expect(result.dropped).toEqual({ "voice-missing": 1 });
-  });
-
-  it("drops nothing when the voices could not be read", async () => {
-    rosters.voices.elevenlabs = [];
-    rosters.error = "ElevenLabs is down";
-    catalogues.corpusLines = [quest("q:5:accept")];
-    expect((await planned()).jobs).toHaveLength(1);
-  });
-
-  it("drops nothing with no key to ask with", async () => {
-    rosters.keys = {};
-    rosters.voices.elevenlabs = [];
-    catalogues.corpusLines = [quest("q:5:accept")];
-    expect((await planned()).jobs).toHaveLength(1);
   });
 });
 
@@ -398,24 +367,16 @@ describe("planCatalogue", () => {
       { id: "z:1", file: "places/1.mp3", spoken: "text", zoneName: "Z", short: "s", full: "f" },
       { id: "z:2", file: "places/2.mp3", spoken: "  ", zoneName: "Z", short: "s", full: "f" },
     ];
-    const result = await planCatalogue("places", ["z:1", "z:2", "z:9", "z:9"], "enUS", SPENDER);
+    const result = await planCatalogue("places", ["z:1", "z:2", "z:9", "z:9"], "enUS", "elevenlabs", "u");
     expect(result.jobs.map((job) => job.lineId)).toEqual(["z:1"]);
     expect(result).toMatchObject({ matched: 2, dropped: { "no-text": 1 }, unknown: ["z:9"] });
-  });
-
-  it("drops a bark in a voice the generator does not have", async () => {
-    const bark = (id: string, voice: string) => ({ id, voice, file: `barks/${id}.mp3`, text: "Hail.", type: voice, kind: "greeting" });
-    catalogues.barks = [bark("n:1:orc-male", "orc-male"), bark("n:2:gnome-male", "gnome-male")];
-    const result = await planCatalogue("quests", ["n:1:orc-male", "n:2:gnome-male"], "enUS", SPENDER);
-    expect(result.jobs.map((job) => job.lineId)).toEqual(["n:1:orc-male"]);
-    expect(result.dropped).toEqual({ "voice-missing": 1 });
   });
 
   it("drops an ungeneratable readable as not-generatable", async () => {
     catalogues.books = [
       { id: "b:1", file: "r/1.mp3", spoken: "text", title: "T", pageCount: 1, pageNumber: 1, generatable: false },
     ];
-    const result = await planCatalogue("readables", ["b:1"], "enUS", SPENDER);
+    const result = await planCatalogue("readables", ["b:1"], "enUS", "elevenlabs", "u");
     expect(result).toMatchObject({ matched: 1, dropped: { "not-generatable": 1 }, unknown: [] });
     expect(result.jobs).toEqual([]);
   });
