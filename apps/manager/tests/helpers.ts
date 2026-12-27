@@ -21,11 +21,6 @@ export function tmpDir(prefix = 'spl-'): string {
   return dir
 }
 
-/** A Windows path in the shape Linux paths have, `/C:/Users/me`; a POSIX path is unchanged. */
-function linuxPath(p: string): string {
-  return process.platform === 'win32' ? p.replace(/^[A-Za-z]:/, '/$&').replaceAll('\\', '/') : p
-}
-
 /** The real path of `p`, or of its nearest existing parent with the rest added. */
 function realOrPlanned(p: string, real: (p: string) => string): string {
   try {
@@ -38,6 +33,10 @@ function realOrPlanned(p: string, real: (p: string) => string): string {
 
 /** Makes Linux's mount table hold these rows for one test: device, folder on that device, mount point. */
 export function mountTable(rows: [device: string, root: string, mountPoint: string][]): void {
+  // Linux's rules read `C:\a\b` as one name, so on Windows a path becomes `/C:/a/b`. It is the real path, as in Linux's
+  // own table: the temp folder may come as a short name (`RUNNER~1`), which the manager's real paths never have.
+  const native = fs.realpathSync.native
+  const linuxPath = (p: string): string => (/^[A-Za-z]:/.test(p) ? `/${realOrPlanned(p, native).replaceAll('\\', '/')}` : p)
   const escape = (p: string): string => p.replace(/[\s\\]/g, (c) => `\\${c.charCodeAt(0).toString(8).padStart(3, '0')}`)
   const text = rows.map(([device, root, at], i) => `${30 + i} 1 ${device} ${escape(linuxPath(root))} ${escape(linuxPath(at))} rw,relatime shared:1 - ext4 /dev/sda1 rw\n`).join('')
   const read = fs.readFileSync
@@ -45,10 +44,8 @@ export function mountTable(rows: [device: string, root: string, mountPoint: stri
     file === '/proc/self/mountinfo' ? text : read(file, ...rest)) as typeof fs.readFileSync)
   restore.push(() => spy.mockRestore())
   if (process.platform !== 'win32') return
-  // Linux's rules read `C:\a\b` as one name, so no folder would be inside a mount. Missing folders are resolved here
-  // too: the manager would add their names with a backslash.
-  const native = fs.realpathSync.native
-  const realSpy = vi.spyOn(fs.realpathSync, 'native').mockImplementation(((p: string) => linuxPath(realOrPlanned(p, native))) as typeof native)
+  // Missing folders are resolved here too: the manager would add their names with a backslash.
+  const realSpy = vi.spyOn(fs.realpathSync, 'native').mockImplementation(linuxPath as typeof native)
   restore.push(() => realSpy.mockRestore())
 }
 
