@@ -231,7 +231,7 @@ describe('moving installed packs', () => {
     } finally {
       statfs.mockRestore()
     }
-    expect(asked).toEqual([on ? game.root : game.addOnsPath])
+    expect(asked.map(inSound)).toEqual([on])
     expect(inside(game)).toEqual(on ? v1.files : LUA)
     expect(outside(game)).toEqual(on ? {} : CLIPS)
   })

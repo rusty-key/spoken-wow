@@ -27,7 +27,8 @@ export function waitText(state: State, waiting: JobProgress): string {
 
 /** Why a move needs the player's word first. */
 interface Reasons {
-  linked: boolean
+  /** The name of the linked folder. */
+  linked: string | null
   running: boolean
 }
 
@@ -70,7 +71,7 @@ export function AudioOutsideSwitch({ game }: { game: GameInstall }): ReactNode {
       .gameRunning(game.id)
       .catch(() => false)
     // Turning it off is safe for a game that shares the folder: the clips come back to where it looks.
-    const linked = on && now.linked !== null
+    const linked = on ? now.linked : null
     if (linked || running) setConfirming({ linked, running })
     else await move(on)
   }
@@ -96,7 +97,6 @@ export function AudioOutsideSwitch({ game }: { game: GameInstall }): ReactNode {
 interface ViewProps {
   now: AudioOutside
   asked: boolean | null
-  /** Set until the player says to move anyway. */
   confirming: Reasons | null
   job: JobProgress | undefined
   waiting: string
@@ -120,7 +120,7 @@ export function AudioOutsideView({ now, asked, confirming, job, waiting, error, 
         label={S.settings.audioOutside}
         text={S.settings.audioOutsideText}
       />
-      {confirming && <ConfirmMove linked={confirming.linked ? now.linked : null} running={confirming.running} onMove={onMove} onCancel={onDismiss} />}
+      {confirming && <ConfirmMove {...confirming} onMove={onMove} onCancel={onDismiss} />}
       {busy && job.phase === 'queued' && (
         <div className="audio-outside-wait">
           <span className="muted">{waiting}</span>
@@ -146,7 +146,7 @@ export function AudioOutsideView({ now, asked, confirming, job, waiting, error, 
   )
 }
 
-function ConfirmMove({ linked, running, onMove, onCancel }: { linked: string | null; running: boolean; onMove: () => void; onCancel: () => void }): ReactNode {
+function ConfirmMove({ linked, running, onMove, onCancel }: Reasons & { onMove: () => void; onCancel: () => void }): ReactNode {
   return (
     <div className="confirm" role="alertdialog" aria-label={S.settings.audioOutside}>
       {linked && <p>{S.settings.audioOutsideLinked(linked)}</p>}

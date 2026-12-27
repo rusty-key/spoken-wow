@@ -325,7 +325,7 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
 
   const packs: { folder: string; files: { path: string; from: string }[] }[] = []
   let bytes = 0
-  /** A file that changes sides, which may be to another drive. */
+  /** The hard link probe needs a file that changes sides: the others stay on their drive, where a link can work. */
   let crossing: string | undefined
   for (const folder of input.folders) {
     throwIfAborted(ctx.signal)
@@ -333,8 +333,9 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
     if (await isLinked(path.join(game.addOnsPath, folder))) continue
     const local = [...(await packFiles(game, folder))]
     const placeOf = placesOf(game, folder, input.outside)
-    if (local.length === 0 || (!leftovers.includes(folder) && local.every(([p, l]) => l.file === placeOf(p)))) continue
-    crossing ??= local.find(([p, l]) => l.file !== placeOf(p))?.[1].file
+    const moving = local.find(([p, l]) => l.file !== placeOf(p))
+    if (local.length === 0 || (!moving && !leftovers.includes(folder))) continue
+    crossing ??= moving?.[1].file
     packs.push({ folder, files: local.map(([p, l]) => ({ path: p, from: l.file })) })
     bytes += local.reduce((n, [, l]) => n + l.size, 0)
     total += local.length
@@ -344,14 +345,13 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
   try {
     await dropStaging(game, ctx.jobId)
     if (packs.length > 0) {
-      // A drive without hard links (exFAT), or AddOns on another drive, gets a second copy of every clip until the old
-      // one is removed. Only a clip that changes sides shows it: the other files stay on their drive.
+      // Without hard links (exFAT, or AddOns on another drive) every clip exists twice until the old one is removed.
       const to = input.outside ? staging.outside : staging.inside
       const probe = path.join(to, 'probe')
       await fs.promises.mkdir(to, { recursive: true })
       const links = await link(crossing ?? packs[0]!.files[0]!.from, probe).then(() => true, () => false)
       await fs.promises.rm(probe, { force: true })
-      if (!links) await ensureFreeSpace(input.outside ? game.root : game.addOnsPath, bytes + MARGIN, formatBytes(bytes))
+      if (!links) await ensureFreeSpace(to, bytes + MARGIN, formatBytes(bytes))
       report()
       const onStaged = (): void => {
         staged++

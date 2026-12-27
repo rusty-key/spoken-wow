@@ -296,7 +296,7 @@ export interface AudioOutside {
   wanted: boolean | null
   /** Why it cannot be turned on, in plain words; null when it can, and while it is on, since it can always go off. */
   blocked: string | null
-  /** The name of the AddOns or Interface folder when it is a link, so a game the manager does not list may use it too; else null. */
+  /** The name of the AddOns or Interface folder when it is a link: a game the manager does not list may use it too. */
   linked: string | null
   /** With it on, the pack folders whose sound files are still in AddOns: only packs the manager installed move. */
   left: string[]

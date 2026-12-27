@@ -60,14 +60,13 @@ describe('the switch', () => {
   })
 
   it('asks once, with every reason to stop', () => {
-    const linked = { ...OFF, linked: 'Interface' }
-    const both = draw({ now: linked, asked: true, confirming: { linked: true, running: true } })
+    const both = draw({ asked: true, confirming: { linked: 'Interface', running: true } })
     expect(both).toContain('Interface is a link to another folder')
     expect(both).toContain('World of Warcraft is running')
     expect(both.split('>Move Anyway</button>')).toHaveLength(2)
-    expect(draw({ now: linked, asked: true, confirming: { linked: true, running: false } })).not.toContain('is running')
-    expect(draw({ asked: true, confirming: { linked: false, running: true } })).not.toContain('is a link')
-    expect(draw({ now: linked })).not.toContain('Move Anyway')
+    expect(draw({ asked: true, confirming: { linked: 'Interface', running: false } })).not.toContain('is running')
+    expect(draw({ asked: true, confirming: { linked: null, running: true } })).not.toContain('is a link')
+    expect(draw({ now: { ...OFF, linked: 'Interface' } })).not.toContain('Move Anyway')
   })
 
   it('keeps the message of a finished move, and shows a failure once', () => {
