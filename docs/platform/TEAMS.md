@@ -225,7 +225,7 @@ Per team (gains `team_id`, unique keys re-keyed to include it):
 
 - `take` and its live pointer `take_current_idx`, unique on `(team, source, lang, file)` where
   current; `recording`; `take_ack`.
-- `voice`, `voice_assignment`, `voice_clone`, `voice_sample`, `fish_reference`.
+- `voice`, `voice_assignment`, `voice_clone`, `voice_sample`, `fish_reference`, `voice_pin`.
 - `generation_setting_locale`, `pronunciation_lexicon_locale`, `lexicon_change`.
 - The text layer, `line_ignore`, `line_flag`, `line_issue` and `line_issue_line`, audio reports.
 - `regeneration_batch`, `regeneration_job`, `regeneration_pause`, `queue_dismissal`, `activity`.
@@ -395,6 +395,27 @@ psql "$DATABASE_URL" -c "update team set \"packProfile\" = 'ogg-q0-44k-soft' whe
 
 Takes committed between the backfill and the switch are encoded by the next release's press, as any
 take without an encoding is.
+
+#### Voice effects
+
+`voice_effect` (migration 0166, edited on Back's Voice effects tab) holds a language's settings
+string per race, race and gender, or voice slot. A take whose `voice` matches a key is encoded
+through those effects before its team's profile, the most specific key winning. Its encoding and its
+pieces are recorded under the profile with the effects after it
+(`ogg-q0-44k+lowshelf=120:-1.5`, `encodingKeySql` in `scripts/lib/encodings.mjs`), so a take with no
+effects keeps the encoding it had. Two kinds of take get none: an imported clip, which ships as its
+team made it, and a line a narrator shares with the voice, since both are in one file.
+
+A changed setting re-encodes that voice's live takes, and players download those clips once more. A
+release stops on any that are left, and its press encodes for 30 seconds only, so encode them after
+the change, with the environment above. Without `--team` and `--profile` each team's takes are
+encoded in its own profile:
+
+```sh
+cd apps/web
+npx tsx --conditions=react-server scripts/encode-takes.mts --jobs=12 quests
+npx tsx --conditions=react-server scripts/cut-pieces.mts --jobs=12 quests
+```
 
 Every pack carries `Developers.lua`, the characters the game tags "Spoken Developer". A member
 of an official team adds their characters under *My characters* on their profile, and a team admin

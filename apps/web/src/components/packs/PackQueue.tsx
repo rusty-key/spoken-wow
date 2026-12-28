@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/toast";
 import { decideSubmission } from "@/lib/community/admin-client";
 import type { PackFields } from "@/lib/community/rules";
 import type { Pack, Submission } from "@/lib/community/store";
+import { GAME_LABELS } from "@/lib/game";
 import { cn } from "@/lib/utils";
 
 import { nameOf, TEXTAREA } from "./common";
@@ -129,6 +130,7 @@ function QueueItem({ submission, names }: { submission: Pending; names: Record<s
         <span className="text-muted-foreground font-mono text-xs">{pack.id}</span>
         <Badge variant="outline">{pack.lang}</Badge>
         <span className="text-muted-foreground text-xs">{pack.section}</span>
+        <span className="text-muted-foreground text-xs">{GAME_LABELS[pack.game]}</span>
         <span className="ml-auto text-xs">
           {live ? (
             <span className="text-muted-foreground">

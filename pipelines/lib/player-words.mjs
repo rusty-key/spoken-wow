@@ -11,8 +11,8 @@
  * the words themselves are a native speaker's call, and changing one reaches every line at once
  * (and marks its takes stale, which is what they then are).
  *
- * The languages a game client runs in keep default words here. A language's row
- * (`language."playerWords"`), which its text maintainers edit on the site, wins over them, and
+ * The languages a game client runs in keep default words here. A language's row, which each
+ * game's text maintainers edit on the site for their own (WORDS_COLUMNS), wins over them, and
  * is a team's language's only words; it must be registered before the text is spoken.
  *
  * ruRU wraps a token in the client's declension escape, `|3-6($c)`: the client prints the class
@@ -31,7 +31,7 @@
  *
  * CLIENT-SAFE: the explorer asks the text gate, and the gate asks this.
  */
-
+import { DEFAULT_GAME } from "./games.mjs";
 
 /**
  * `name` stands for $N and $C, `race` for $R, lowercase as they read mid-sentence.
@@ -109,18 +109,27 @@ const ESCAPE_PIPE = String.raw`(?<!\|)\|`;
  */
 export const CLIENT_ESCAPE = new RegExp(String.raw`${ESCAPE_PIPE}[\dA-Za-z]`);
 
-// The words in each language's row, by code, built-ins included. On globalThis because the site
-// loads this module once per bundle layer.
+/** A column a game, so one game's maintainers never change the other's words. */
+const WORDS_COLUMNS = { classic: "playerWords", retail: "retailPlayerWords" };
+
+export function playerWordsColumn(game) {
+  if (!Object.hasOwn(WORDS_COLUMNS, game)) throw new Error(`${game} is not a game`);
+  return `"${WORDS_COLUMNS[game]}"`;
+}
+
+// The words in each language's row, by game and code, built-ins included. On globalThis because
+// the site loads this module once per bundle layer.
 const registeredKey = Symbol.for("spoken.playerWords");
-const registered = (globalThis[registeredKey] ??= { byLang: new Map() });
+const registered = (globalThis[registeredKey] ??= { byGame: new Map() });
+const registeredWords = (lang, game) => registered.byGame.get(game)?.get(lang);
 
 /** Whether Spoken has default words for `lang`, which a row's words replace. */
 export function hasBuiltinPlayerWords(lang) {
   return Object.hasOwn(WORDS, lang);
 }
 
-export function hasRegisteredPlayerWords(lang) {
-  return registered.byLang.has(lang);
+export function hasRegisteredPlayerWords(lang, game = DEFAULT_GAME) {
+  return registeredWords(lang, game) !== undefined;
 }
 
 export function builtinPlayerWordsOf(lang) {
@@ -138,26 +147,28 @@ export function samePlayerWords(a, b) {
   return JSON.stringify(validPlayerWords(a)) === JSON.stringify(validPlayerWords(b));
 }
 
-export function playerWordsOf(lang) {
-  return registered.byLang.get(lang) ?? builtinPlayerWordsOf(lang);
+/** What `game`'s recordings in `lang` say, Classic's where no game is named. */
+export function playerWordsOf(lang, game = DEFAULT_GAME) {
+  return registeredWords(lang, game) ?? builtinPlayerWordsOf(lang);
 }
 
-/** Replaces every registered language's words: `entries` is [code, words] pairs, words as stored. */
-export function registerPlayerWords(entries) {
+/** Replaces every registered language's words in `game`: `entries` is [code, words] pairs, words as stored. */
+export function registerPlayerWords(entries, game = DEFAULT_GAME) {
   const byLang = new Map();
   for (const [lang, words] of entries) {
     const valid = validPlayerWords(words);
     if (valid) byLang.set(lang, valid);
   }
-  registered.byLang = byLang;
+  registered.byGame.set(game, byLang);
 }
 
-/** The database's words as `code, JSON text` rows, for a build outside the site to register. */
-export const PLAYER_WORDS_SQL = `select "code", "playerWords"::text from "language" where "playerWords" is not null`;
+/** The database's words of `game` as `code, JSON text` rows, for a build outside the site to register. */
+export const playerWordsSql = (game) =>
+  `select "code", ${playerWordsColumn(game)}::text from "language" where ${playerWordsColumn(game)} is not null`;
 
-/** Registers PLAYER_WORDS_SQL's rows, as [code, JSON text] pairs. */
-export function registerPlayerWordRows(rows) {
-  registerPlayerWords(rows.map(([code, json]) => [code, JSON.parse(json)]));
+/** Registers playerWordsSql's rows, as [code, JSON text] pairs. */
+export function registerPlayerWordRows(rows, game = DEFAULT_GAME) {
+  registerPlayerWords(rows.map(([code, json]) => [code, JSON.parse(json)]), game);
 }
 
 export const WORD_LIMIT = 40;
@@ -338,11 +349,11 @@ function writtenTokens(text) {
  * gate refuses ("$Nama") is not one. Correction acceptance compares these to find what a client
  * filled in for one reader; a language with no words counts its branches only.
  */
-export function playerTokenCounts(text, lang) {
+export function playerTokenCounts(text, lang, game = DEFAULT_GAME) {
   const sides = playerGenderSides(text);
   const spoken = (side, gender) => {
     const written = writtenTokens(sides[side]);
-    const left = writtenTokens(speakPlayerTokens(text, lang, gender));
+    const left = writtenTokens(speakPlayerTokens(text, lang, gender, game));
     return { N: written.N - left.N, C: written.C - left.C, R: written.R - left.R };
   };
   return { G: text.match(ANY_GENDER)?.length ?? 0, m: spoken(0, "m"), f: spoken(1, "f") };
@@ -365,13 +376,13 @@ export function writtenPlayerTokens(text) {
  * The text as it is spoken in `lang`, by a reader of `playerGender` where the line has one. A book
  * page's; a quest line's is speakQuestTokens'.
  */
-export function speakPlayerTokens(text, lang, playerGender = null) {
-  return speak(text, lang, playerGender, false);
+export function speakPlayerTokens(text, lang, playerGender = null, game = DEFAULT_GAME) {
+  return speak(text, lang, playerGender, game, false);
 }
 
 /** speakPlayerTokens for a quest line, whose English capitalises as the token is written and says a glued one. */
-export function speakQuestTokens(text, lang, playerGender = null) {
-  return speak(text, lang, playerGender, TOKEN_CASE.has(lang));
+export function speakQuestTokens(text, lang, playerGender = null, game = DEFAULT_GAME) {
+  return speak(text, lang, playerGender, game, TOKEN_CASE.has(lang));
 }
 
 // The client prints `|n` as a line break, and `|cAARRGGBB…|r` as the same words in a colour.
@@ -397,9 +408,9 @@ function speakPlurals(text, lang) {
   });
 }
 
-function speak(text, lang, playerGender, byToken) {
+function speak(text, lang, playerGender, game, byToken) {
   text = speakPlurals(text.replace(LINE_BREAK, "\n").replace(COLOUR, "$1"), lang);
-  const forms = playerWordsOf(lang);
+  const forms = playerWordsOf(lang, game);
   if (!forms) return text;
   text = speakQuantities(text, lang, forms);
   const reader = playerGender === "f" ? "f" : "m";

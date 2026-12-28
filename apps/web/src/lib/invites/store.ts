@@ -18,7 +18,7 @@ import { capabilityLabel, isAdmin, isCapability, type Capability } from "@/lib/p
 import { hashSecret as hashOf, mintSecret as newToken } from "@/lib/secret-token";
 import { SITE } from "@/lib/site";
 import { teamIn } from "@/lib/teams/acting";
-import { teamKindOf, type TeamId } from "@/lib/teams/store";
+import { gameOfTeam, teamKindOf, type TeamId } from "@/lib/teams/store";
 
 export const INVITE_DAYS = 14;
 export const INVITES_PER_DAY = 20;
@@ -414,16 +414,20 @@ export async function acceptInvite(
   const { lang, capabilities } = invite;
   const inviterName = invite.invitedByName;
   const viewer = await viewerById(invite.invitedById);
-  const refused = (await knownLang(lang)) ? await refusedGrant(viewer, capabilities, lang, await teamKindOf(invite.teamId)) : capabilities[0];
+  const game = await gameOfTeam(invite.teamId);
+  const refused = (await knownLang(lang)) ? await refusedGrant(viewer, capabilities, lang, await teamKindOf(invite.teamId), game) : capabilities[0];
   if (refused) return { ok: false, reason: "inviter-cannot-grant", inviterName, capability: refused };
 
   // `text` joins no team, so only the team capabilities can meet another team.
   const team = invite.teamId;
   const joins = capabilities.some((capability) => capability !== "text");
   // An admin who has left the invite's team grants into it no more; a site owner grants into any.
-  if (joins && !isAdmin(viewer?.role) && (await teamIn(invite.invitedById, lang)) !== team) {
-    const capability = capabilities.find((one) => one !== "text");
-    return { ok: false, reason: "inviter-cannot-grant", inviterName, capability };
+  // `text` needs only a team of the same game, whose text it is.
+  if (!isAdmin(viewer?.role)) {
+    const now = await teamIn(invite.invitedById, lang);
+    const sameGame = now !== null && (await gameOfTeam(now)) === game;
+    const lost = capabilities.find((one) => (one === "text" ? !sameGame : now !== team));
+    if (lost) return { ok: false, reason: "inviter-cannot-grant", inviterName, capability: lost };
   }
   const theirs = joins ? await teamIn(user.id, lang) : null;
   if (theirs && theirs !== team) return { ok: false, reason: "other-team", lang };

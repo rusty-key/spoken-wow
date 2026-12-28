@@ -3,6 +3,7 @@
  * TypeScript loader. CLIENT-SAFE: the explorer asks the text gate, and the gate asks this.
  */
 import * as words from "../../../../pipelines/lib/player-words.mjs";
+import type { Game } from "./game";
 import type { Lang, PlayerWords } from "./lang";
 
 export const branchesOnPlayerGender = words.branchesOnPlayerGender as (text: string) => boolean;
@@ -13,12 +14,15 @@ type ReaderTokens = Record<"N" | "C" | "R", number>;
 export const playerTokenCounts = words.playerTokenCounts as (
   text: string,
   lang: Lang,
+  game?: Game,
 ) => { G: number; m: ReaderTokens; f: ReaderTokens };
 
+/** In `game`'s words for the language; absent means Classic's. */
 export const speakPlayerTokens = words.speakPlayerTokens as (
   text: string,
   lang: Lang,
   playerGender?: "m" | "f" | null,
+  game?: Game,
 ) => string;
 
 export const speakQuestTokens = words.speakQuestTokens as typeof speakPlayerTokens;
@@ -31,7 +35,7 @@ export const PLAYER_WORD_LIMIT = words.WORD_LIMIT as number;
 /** Whether Spoken has default words for `lang`, which a row's words replace. */
 export const hasBuiltinPlayerWords = words.hasBuiltinPlayerWords as (lang: string) => boolean;
 
-export const hasRegisteredPlayerWords = words.hasRegisteredPlayerWords as (lang: string) => boolean;
+export const hasRegisteredPlayerWords = words.hasRegisteredPlayerWords as (lang: string, game?: Game) => boolean;
 
 export const DECLENSION = words.DECLENSION as RegExp;
 
@@ -43,7 +47,9 @@ export const isBuiltinPlayerWords = words.isBuiltinPlayerWords as (lang: string,
 
 export const builtinPlayerWordsOf = words.builtinPlayerWordsOf as (lang: string) => PlayerWords | null;
 
-export const playerWordsOf = words.playerWordsOf as (lang: string) => PlayerWords | null;
+export const playerWordsColumn = words.playerWordsColumn as (game: Game) => string;
+
+export const playerWordsOf = words.playerWordsOf as (lang: string, game?: Game) => PlayerWords | null;
 
 /** koKR's particles that take one form after a consonant and another after a vowel, as [after a consonant, after a vowel]. */
 export const PARTICLE_PAIRS = words.PARTICLE_PAIRS as readonly (readonly string[])[];

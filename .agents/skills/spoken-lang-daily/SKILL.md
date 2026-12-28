@@ -99,8 +99,9 @@ Gossip lives in the quest rows: `/contributions/gossip` redirects to `quests`. F
 the rows with `quest === "gossip"` from `contributionRows("quests", …)`. Never query gossip on its
 own, or every row counts twice. Corrections are all on one page; `corrections()` does not page.
 
-The Text API (`/api/v1`) only knows texts (read, PATCH, undo). Contributions, corrections, audio
-state and the queue are not in it, so this round runs through the browser with the session cookie.
+The Text API (`/api/v1`) also reads and resolves contributions, corrections and reports, but it does
+not know the voicing queue or audio state, so this round runs through the browser with the session
+cookie.
 
 `client=all` is deliberate: all clients, not only the page's default filter. `blocked` means "Needs
 a speaker": the site refuses to accept until someone sets the NPC speaker. Only count these and name

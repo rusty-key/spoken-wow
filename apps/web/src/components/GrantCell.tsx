@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useUiText } from "@/components/UiTextProvider";
+import { GAME_LABELS, GAMES } from "@/lib/game";
 import type { GrantRow } from "@/lib/grants/store";
 import { allLangs, isLang, langName, type Lang } from "@/lib/lang";
 import { CAPABILITIES, type Capability } from "@/lib/permissions";
@@ -27,6 +28,21 @@ export const CAPABILITY_COLOURS: Record<Capability, string> = {
   admin: "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300",
 };
 
+/** `text` is one game's; every other capability is a team's, its game null. */
+export type GrantChoice = Pick<GrantRow, "capability" | "game">;
+
+const CHOICES: readonly GrantChoice[] = CAPABILITIES.flatMap((capability): GrantChoice[] =>
+  capability === "text" ? GAMES.map((game) => ({ capability, game })) : [{ capability, game: null }],
+);
+
+const keyOf = ({ capability, game }: GrantChoice) => (game ? `${capability}:${game}` : capability);
+
+function useChoiceLabel() {
+  const { capabilities } = useUiText().dashboard;
+  return ({ capability, game }: GrantChoice) =>
+    game ? `${capabilities[capability]} (${GAME_LABELS[game]})` : capabilities[capability];
+}
+
 /**
  * One person's languages for the site admin's user list: what they hold in each, every
  * capability removable, and a way to add another.
@@ -39,37 +55,39 @@ export default function GrantCell({
 }: {
   grants: readonly GrantRow[];
   busy: boolean;
-  onGrant: (lang: Lang, capabilities: Capability[]) => Promise<boolean>;
-  onRevoke: (lang: Lang, capability: Capability) => void;
+  onGrant: (lang: Lang, choices: GrantChoice[]) => Promise<boolean>;
+  onRevoke: (lang: Lang, choice: GrantChoice) => void;
 }) {
-  const t = useUiText();
-  const words = t.teams;
-  const label = (capability: Capability) => t.dashboard.capabilities[capability];
+  const words = useUiText().teams;
+  const label = useChoiceLabel();
   // Which popover is open: "new" for any language, or the language whose "+" was clicked.
   const [open, setOpen] = useState<"new" | Lang | null>(null);
-  const byLang = new Map<Lang, Capability[]>();
+  const byLang = new Map<Lang, GrantChoice[]>();
   for (const grant of grants) {
     if (!isLang(grant.lang)) continue;
     const held = byLang.get(grant.lang);
-    if (held) held.push(grant.capability);
-    else byLang.set(grant.lang, [grant.capability]);
+    if (held) held.push(grant);
+    else byLang.set(grant.lang, [grant]);
   }
-  const offer = (lang: Lang) => CAPABILITIES.filter((cap) => !byLang.get(lang)?.includes(cap));
+  const offer = (lang: Lang) => {
+    const held = new Set(byLang.get(lang)?.map(keyOf));
+    return CHOICES.filter((choice) => !held.has(keyOf(choice)));
+  };
 
   return (
     <div className="flex flex-col items-start gap-1">
-      {[...byLang].map(([lang, capabilities]) => (
+      {[...byLang].map(([lang, choices]) => (
         <div key={lang} className="flex flex-wrap items-center gap-1">
           <span className="text-muted-foreground min-w-24 text-xs">{langName(lang)}</span>
-          {capabilities.map((capability) => (
-            <Badge key={capability} variant="outline" className={cn(CAPABILITY_COLOURS[capability], "pr-0.5")}>
-              {label(capability)}
+          {choices.map((choice) => (
+            <Badge key={keyOf(choice)} variant="outline" className={cn(CAPABILITY_COLOURS[choice.capability], "pr-0.5")}>
+              {label(choice)}
               <button
                 type="button"
                 disabled={busy}
-                aria-label={fill(words.removeIn, { capability: label(capability), name: langName(lang) })}
+                aria-label={fill(words.removeIn, { capability: label(choice), name: langName(lang) })}
                 className="rounded-full px-1 opacity-60 hover:opacity-100 disabled:opacity-30"
-                onClick={() => onRevoke(lang, capability)}
+                onClick={() => onRevoke(lang, choice)}
               >
                 ×
               </button>
@@ -94,8 +112,8 @@ export default function GrantCell({
                 offer={offer}
                 lang={lang}
                 busy={busy}
-                onPick={(lang, capabilities) =>
-                  void onGrant(lang, capabilities).then((ok) => {
+                onPick={(lang, choices) =>
+                  void onGrant(lang, choices).then((ok) => {
                     if (ok) setOpen(null);
                   })
                 }
@@ -118,8 +136,8 @@ export default function GrantCell({
           <GrantPicker
             offer={offer}
             busy={busy}
-            onPick={(lang, capabilities) =>
-              void onGrant(lang, capabilities).then((ok) => {
+            onPick={(lang, choices) =>
+              void onGrant(lang, choices).then((ok) => {
                 if (ok) setOpen(null);
               })
             }
@@ -166,22 +184,22 @@ function GrantPicker({
   busy,
   onPick,
 }: {
-  offer: (lang: Lang) => readonly Capability[];
+  offer: (lang: Lang) => readonly GrantChoice[];
   lang?: Lang;
   busy: boolean;
-  onPick: (lang: Lang, capabilities: Capability[]) => void;
+  onPick: (lang: Lang, choices: GrantChoice[]) => void;
 }) {
-  const t = useUiText();
-  const words = t.teams;
+  const words = useUiText().teams;
+  const label = useChoiceLabel();
   const langs = allLangs().filter((code) => offer(code).length > 0);
   const [lang, setLang] = useState(fixed ?? langs[0]);
-  const [picked, setPicked] = useState<ReadonlySet<Capability>>(new Set());
+  const [picked, setPicked] = useState<ReadonlySet<GrantChoice>>(new Set());
   const offered = lang ? offer(lang) : [];
 
-  const toggle = (capability: Capability) =>
+  const toggle = (choice: GrantChoice) =>
     setPicked((current) => {
       const next = new Set(current);
-      if (!next.delete(capability)) next.add(capability);
+      if (!next.delete(choice)) next.add(choice);
       return next;
     });
 
@@ -190,8 +208,8 @@ function GrantPicker({
       className="flex flex-wrap items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        // In CAPABILITIES' order, whatever order they were ticked in.
-        if (lang && picked.size) onPick(lang, offered.filter((cap) => picked.has(cap)));
+        // In CHOICES' order, whatever order they were ticked in.
+        if (lang && picked.size) onPick(lang, offered.filter((choice) => picked.has(choice)));
       }}
     >
       {fixed ? null : (
@@ -215,17 +233,17 @@ function GrantPicker({
         </Select>
       )}
       <div role="group" aria-label={words.capabilities} className="flex flex-wrap gap-1">
-        {offered.map((cap) => (
+        {offered.map((choice) => (
           <Button
-            key={cap}
+            key={keyOf(choice)}
             type="button"
             size="sm"
             variant="outline"
-            aria-pressed={picked.has(cap)}
-            className={cn(picked.has(cap) ? CAPABILITY_COLOURS[cap] : "text-muted-foreground")}
-            onClick={() => toggle(cap)}
+            aria-pressed={picked.has(choice)}
+            className={cn(picked.has(choice) ? CAPABILITY_COLOURS[choice.capability] : "text-muted-foreground")}
+            onClick={() => toggle(choice)}
           >
-            {t.dashboard.capabilities[cap]}
+            {label(choice)}
           </Button>
         ))}
       </div>

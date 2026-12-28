@@ -151,7 +151,7 @@ export async function saveBookText(args: {
     // Whether the page can be voiced is not structure: it is a property of this language's
     // text, judged again on every save, with its $N spoken as this language's word
     // (player-words.ts) as the catalogue speaks it.
-    const { generatable, skipReason } = isGeneratable(speakPlayerTokens(text, lang));
+    const { generatable, skipReason } = isGeneratable(speakPlayerTokens(text, lang, null, game));
     const { rows: inserted } = await client.query<Row>(
       `insert into ${tableOf(game, "book_line")}
          ("lineId", "lang", "version", "isCurrent", "origin", "pageId", "bookId",

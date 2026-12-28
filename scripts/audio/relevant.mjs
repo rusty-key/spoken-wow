@@ -61,10 +61,10 @@ export function currentLines(rows) {
   return byStem;
 }
 
-export function currentTextFor(rows, lang) {
+export function currentTextFor(rows, lang, game) {
   const byStem = currentLines(rows);
   return (stem) => {
     const line = byStem.get(namedFile(stem, (file) => byStem.has(file)));
-    return line && speakQuestTokens(line.text, lang, line.playerGender);
+    return line && speakQuestTokens(line.text, lang, line.playerGender, game);
   };
 }

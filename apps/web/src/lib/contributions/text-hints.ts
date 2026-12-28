@@ -9,6 +9,7 @@
  * CLIENT-SAFE: ContributionTable renders these.
  */
 import { MANNER, SOUND } from "@/lib/generation/narration";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, clientLang } from "@/lib/lang";
 import { CLIENT_ESCAPE, DECLENSION, speakQuestTokens } from "@/lib/player-words";
 import { withoutDirections } from "@/lib/text-gate";
@@ -30,11 +31,11 @@ const GAP = /[ \u00a0][.,]/;
 // empty branch.
 const DOUBLE_SPACE = /(?<=[^\s.!?…:])(?<![.!?…]["'“”»])[ \u00a0]{2,}\S/;
 
-export function textHints(text: string, locale: string): string[] {
+export function textHints(text: string, locale: string, game?: Game): string[] {
   const lang = clientLang(locale) ?? BASE_LANG;
   // Spoken as the gate will speak the accepted line: English is stored as the extract writes it,
   // which turns $B into a line break.
-  const spoken = speakQuestTokens(lang === BASE_LANG ? writtenFromTemplate(text) : text, lang);
+  const spoken = speakQuestTokens(lang === BASE_LANG ? writtenFromTemplate(text) : text, lang, null, game);
   const judged = withoutDirections(spoken);
   const hints = new Set<string>();
   for (const token of judged.match(LEFTOVER) ?? []) hints.add(`unspoken token ${token} — won't be voiced`);

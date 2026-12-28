@@ -1,7 +1,8 @@
 /** Against a real Postgres: a bark's versions, and the writes that change them. */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { asSystem } from "@/lib/teams/testing";
+import { asTeam } from "@/lib/teams/acting";
+import { asSystem, dropTeam, newTeamIn, setTeamGame } from "@/lib/teams/testing";
 
 import { parseBarkLineId } from "@/lib/contributions/naming";
 
@@ -72,5 +73,24 @@ describe("restoreBark", () => {
     await extracted("Mok'ra.");
     await saveBark({ lang: "enUS", lineId: ID, text: "Changed.", editedBy: USER });
     expect((await restoreBark(ID, 1, "enUS", USER)).text).toBe("Mok'ra.");
+  });
+});
+
+describe("somebody acting in a Retail team", () => {
+  it("reads, edits and restores none of Classic's barks", async () => {
+    const retail = await newTeamIn("enUS", false, "barks-retail");
+    try {
+      await setTeamGame(retail, "retail");
+      await extracted("Hail.");
+      await asTeam("enUS", retail, async () => {
+        expect(await barkHistory(ID, "enUS")).toEqual([]);
+        await expect(saveBark({ lang: "enUS", lineId: ID, text: "Lok'tar.", editedBy: USER })).rejects.toBeInstanceOf(BarkMissing);
+        await expect(restoreBark(ID, 1, "enUS", USER)).rejects.toBeInstanceOf(BarkMissing);
+      });
+      const { rows } = await asSystem.query(`select "version", "text" from "npc_bark" where "gameFile" = $1`, [FILE]);
+      expect(rows).toEqual([{ version: 1, text: "Hail." }]);
+    } finally {
+      await dropTeam(retail);
+    }
   });
 });

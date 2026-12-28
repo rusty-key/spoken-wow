@@ -43,7 +43,7 @@ function replacedIn(shown: string, placeholders: readonly Placeholder[], times: 
 export async function measureTake(take: InfillTake, sentences: readonly number[]): Promise<Measure> {
   const { line, shown, wordTimes: times } = take;
   const blocked = (reason: string): Measure => ({ durationSec: 0, blocked: reason });
-  const placeholders = placeholdersOf(line.originalText, shown, line.playerGender);
+  const placeholders = placeholdersOf(line.originalText, shown, line.playerGender, line.game);
   if (!placeholders) return blocked("The take says other words than the line does now.");
   if (!times) return blocked("The take has no word times.");
   const audio = await lineTake(line, BASE_LANG, take.version);
@@ -118,7 +118,7 @@ export async function makeVariant(
 ): Promise<{ ok: true; made: Made } | { ok: false; failure: Failure }> {
   const stopped = (reason: string) => ({ ok: false as const, failure: failure("bad-request", reason) });
   const { line, shown, wordTimes: times } = take;
-  const placeholders = placeholdersOf(line.originalText, shown, line.playerGender);
+  const placeholders = placeholdersOf(line.originalText, shown, line.playerGender, line.game);
   const inPhrase = placeholders && phrase.placeholders.map((i) => placeholders[i]);
   const own = inPhrase && (reader.class && !reader.race ? classAlone(inPhrase) : inPhrase);
   const audio = await lineTake(line, BASE_LANG, take.version);

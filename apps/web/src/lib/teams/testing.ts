@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 
-import { GAMES } from "@/lib/game";
+import { GAMES, type Game } from "@/lib/game";
 import { tableOf } from "@/lib/tables";
 
 import { DELETED_FROM } from "./delete";
@@ -222,6 +222,12 @@ export async function newTeamIn(lang: string, plain: boolean, name = "test", kin
   ]);
   forgetTeams();
   return row.id;
+}
+
+/** Moves a team that has made nothing yet to `game`; newTeamIn's is Classic's. */
+export async function setTeamGame(team: TeamId, game: Game): Promise<void> {
+  await asSystem.query(`update "team" set "game" = $2 where "id" = $1`, [team, game]);
+  forgetTeams();
 }
 
 /** The team with plain packs in `lang`. */

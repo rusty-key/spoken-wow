@@ -25,6 +25,16 @@ const LETTER_COPY_TITLES = {
 };
 
 /**
+ * In any language, because a page with no text in the language being read shows another's title.
+ *
+ * @param {string} title
+ * @returns {boolean}
+ */
+export function isLetterCopyTitle(title) {
+  return Object.values(LETTER_COPY_TITLES).includes(title.trim());
+}
+
+/**
  * Whether an owner names one book, as every owner but the letter copy does.
  *
  * @param {"object" | "item"} kind

@@ -52,6 +52,7 @@ describe("counting what is in force", () => {
 
   it("counts leaving out narrator lines, which narrows", () => {
     expect(activeFilterCount({ noNarrator: true })).toBe(1);
+    expect(activeFilterCount({ voiceReady: true })).toBe(1);
     expect(activeFilterCount({ noNarrator: false })).toBe(0);
   });
 

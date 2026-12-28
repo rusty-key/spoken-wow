@@ -200,7 +200,7 @@ Z:ShowLoreFor(1411, nil)
 Shown()
 Expect("a zone whose continent has no story is under Other Lands, opened to show it", RowFor("Durotar").selected, true)
 showAll = false
-stub.OpenDropdown(window.filterMenu)[1].func()
+stub.PickDropdown(window.filterMenu, Z.L.LORE_DISCOVERED_ONLY)
 Shown()
 Expect("...hidden by Discovered Only, Other Lands is chosen in its place",
     tostring((RowFor("Durotar"))) .. "|" .. page.title.text, "nil|" .. L.OTHER_LANDS)

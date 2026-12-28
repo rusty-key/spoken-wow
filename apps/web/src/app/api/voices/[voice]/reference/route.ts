@@ -1,6 +1,6 @@
 /**
  * One voice slot's fish.audio reference, in one language: cut it, correct its transcript,
- * pin the slot to fish.audio, or remove it.
+ * or remove it.
  *
  * Cutting transcribes the clip with fish.audio, and that is spent from the cutter's own
  * fish.audio key -- the rule every other paid action here follows. It costs a fraction of a
@@ -16,7 +16,6 @@ import {
   deleteReference,
   readReference,
   rejectWindow,
-  savePinned,
   saveReference,
   saveTranscript,
 } from "@/lib/voices/references";
@@ -83,22 +82,13 @@ export async function POST(request: Request, context: Context) {
   }
 }
 
-/** A corrected transcript, or the pin. The audio stays as cut. */
+/** A corrected transcript. The audio stays as cut. */
 export async function PATCH(request: Request, context: Context) {
   const { voice } = await context.params;
   const checked = await requireVoiceManager(request, voice);
   if (checked.denied) return checked.denied;
 
-  const body = (await request.json().catch(() => ({}))) as { transcript?: unknown; pinned?: unknown };
-  if (body.pinned !== undefined) {
-    if (typeof body.pinned !== "boolean") {
-      return Response.json({ error: "pinned is true or false" }, { status: 400 });
-    }
-    const reference = await savePinned(voice, checked.lang, body.pinned, checked.session.user.id);
-    if (!reference) return Response.json({ error: "no reference to pin" }, { status: 404 });
-    return Response.json({ reference });
-  }
-
+  const body = (await request.json().catch(() => ({}))) as { transcript?: unknown };
   const transcript = typeof body.transcript === "string" ? body.transcript : "";
   if (!transcript.trim()) return Response.json({ error: "a transcript cannot be empty" }, { status: 400 });
 

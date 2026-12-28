@@ -185,6 +185,13 @@ describe("absorb", () => {
     expect(page?.id).toBe(REAL);
   });
 
+  it("still finds a page by its key when the page it folded into folds as well", async () => {
+    await asSystem.query(`insert into "book_page" ("lineId", "bookId", "pageNumber") values ($1, $1, 1)`, [MINTED_THREE]);
+    await inTx((client) => absorb(client, { from: MINTED_THREE, to: MINTED }));
+    await fold();
+    expect((await pageById("classic", MINTED_THREE.slice(2), "esES"))?.id).toBe(REAL);
+  });
+
   it("moves an answer naming the minted book to the real page's book once the minted book is empty", async () => {
     const id = await bookAnswer();
     await fold();

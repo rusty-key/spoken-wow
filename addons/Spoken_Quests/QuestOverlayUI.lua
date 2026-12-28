@@ -224,9 +224,17 @@ function QuestOverlayUI:StateOf(questID)
     return Spoken:PlayState(clip), clip
 end
 
+-- Button to quest ID. Not `button.questID`: the game's quest log reads that off the button under the
+-- controller's cursor, and a value an addon wrote taints the menu it opens and the controller's bindings.
+local boundQuests = setmetatable({}, { __mode = "k" })
+
+function QuestOverlayUI:BoundQuest(button)
+    return boundQuests[button]
+end
+
 --- A button's `setPlayState`, for one that stops and replays: its glyph is what the queue says its quest is doing.
 function QuestOverlayUI.FollowQueue(button)
-    local state = QuestOverlayUI:StateOf(button.questID)
+    local state = QuestOverlayUI:StateOf(boundQuests[button])
     if button.SetState then
         button:SetState(state)
     else
@@ -239,13 +247,11 @@ function QuestOverlayUI:ShowPlayTip(button)
     SpokenCompendium.PlayTooltip(button, button.state)
 end
 
--- Every button that stops and replays, to follow the queue.
-local stoppable = setmetatable({}, { __mode = "k" })
 local listening
 
 --- Stopped or replayed from the subtitle or the windows, every such button's glyph follows.
 function QuestOverlayUI:RefreshStates()
-    for button in pairs(stoppable) do
+    for button in pairs(boundQuests) do
         if button:IsShown() then self:SetPlayButtonState(button) end
     end
 end
@@ -254,8 +260,7 @@ end
 --- Stop or Replay this quest's line while it is the head, Play it where it waits behind a stopped
 --- one, queue it otherwise. Bound after `BindPlayButton`, which it wraps.
 function QuestOverlayUI:AddStopReplay(playButton, questID)
-    playButton.questID = questID
-    stoppable[playButton] = true
+    boundQuests[playButton] = questID
     if not listening and Spoken and Spoken.RegisterCallback then
         listening = true
         Spoken:RegisterCallback("AUDIO_CHANGED", function() QuestOverlayUI:RefreshStates() end)
@@ -264,7 +269,7 @@ function QuestOverlayUI:AddStopReplay(playButton, questID)
     playButton:SetScript("OnClick", function(button, mouse, down)
         -- Looked up each click, never the copy kept when the button was bound: a line that has since
         -- finished is no longer in the queue, and holding on to it left the button dead.
-        local state, clip = QuestOverlayUI:StateOf(button.questID)
+        local state, clip = QuestOverlayUI:StateOf(questID)
         if state == "stop" or state == "replay" then
             SpokenLayout.Sound("U_CHAT_SCROLL_BUTTON")
             Spoken:TogglePause()

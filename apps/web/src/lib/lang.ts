@@ -25,8 +25,10 @@ export type LanguageInfo = {
   /** The code the speech provider takes as language_code. */
   provider: string;
   client: boolean;
-  /** What its row says $N, $C and $R are spoken as, over a built-in's own. */
+  /** What its row says $N, $C and $R are spoken as in Classic, over a built-in's own. */
   playerWords?: PlayerWords | null;
+  /** The same in Retail, whose text maintainers are others. */
+  retailPlayerWords?: PlayerWords | null;
   /** UTF-8 bytes per character at worst, for fish.audio's list price; null for the script's default. */
   bytesPerCharacter?: number | null;
 };
@@ -95,8 +97,9 @@ const registry: Registry = ((globalThis as RegistryHolder)[registryKey] ??= { ex
 /** Replaces the languages beyond the built-in ones. Of a built-in's code in the list, only its player words count. */
 export function registerLanguages(list: readonly LanguageInfo[]): void {
   registry.extras = new Map(list.filter((info) => !builtinByCode.has(info.code)).map((info) => [info.code, info]));
-  registry.worded = list.filter((info) => builtinByCode.has(info.code) && info.playerWords);
-  registerPlayerWords(list.map((info) => [info.code, info.playerWords ?? null]));
+  registry.worded = list.filter((info) => builtinByCode.has(info.code) && (info.playerWords || info.retailPlayerWords));
+  registerPlayerWords(list.map((info) => [info.code, info.playerWords ?? null]), "classic");
+  registerPlayerWords(list.map((info) => [info.code, info.retailPlayerWords ?? null]), "retail");
   registry.langs = undefined;
   registry.extrasList = undefined;
 }

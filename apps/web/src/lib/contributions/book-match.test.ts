@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bookCandidates, bookMatchOf, indexCorpus, matchBook, type BookCorpus, type BookMatchInput } from "./book-match";
+import { bookCandidates, bookMatchOf, indexCorpus, matchBook, matchedOwners, sameTitledBooks, type BookCorpus, type BookMatchInput } from "./book-match";
 
 function page(lineId: string, bookId: string, pageNumber: number, texts: Record<string, string>, titles: Record<string, string>, owner?: [ "object" | "item", number ]) {
   return {
@@ -26,7 +26,8 @@ const corpus: BookCorpus = indexCorpus([
   ]);
 
 function row(over: Partial<BookMatchInput>): BookMatchInput {
-  return { locale: "esES", text: null, meta: {}, matchLineId: null, matchBookId: null, matchPageNumber: null, matchNewBook: false, ...over };
+  return { locale: "esES", text: null, meta: {}, matchLineId: null, matchBookId: null, matchPageNumber: null, matchNewBook: false,
+    matchOwnerKind: null, matchOwnerId: null, ...over };
 }
 
 describe("bookCandidates", () => {
@@ -54,6 +55,58 @@ describe("bookCandidates", () => {
 
   it("leaves out a candidate the corpus no longer has", () => {
     expect(bookCandidates({ kind: "ambiguous", candidates: ["b:12345", "12345"] }, corpus, row({}))).toEqual([]);
+  });
+});
+
+describe("matchedOwners", () => {
+  it("lists every id that opens the book, whichever page has it, the client's own first", () => {
+    const book = indexCorpus([
+      page("b:1", "1", 1, { enUS: "One" }, {}, ["object", 5]),
+      page("b:2", "1", 2, { enUS: "Two" }, {}),
+      page("b:3", "1", 3, { enUS: "Three" }, {}, ["item", 6]),
+    ]);
+    const match = { kind: "correction", lineId: "b:2", current: "Two", via: "title" } as const;
+    expect(matchedOwners(match, book, row({}))).toEqual([{ kind: "object", id: 5 }, { kind: "item", id: 6 }]);
+    expect(matchedOwners(match, book, row({ meta: { item: "6" } }))).toEqual([{ kind: "item", id: 6 }, { kind: "object", id: 5 }]);
+  });
+
+  it("is the moderator's id for a new book", () => {
+    const match = { kind: "new-book", title: "", pageNumber: 1, via: "moderator" } as const;
+    expect(matchedOwners(match, corpus, row({ matchNewBook: true, matchOwnerKind: "item", matchOwnerId: 77 }))).toEqual([{ kind: "item", id: 77 }]);
+  });
+});
+
+describe("sameTitledBooks", () => {
+  // Two books of one title: 272124's notes, and 270312's verse, whose page 4 has no English yet.
+  const title = { enUS: "Translated Tale" };
+  const tales = indexCorpus([
+    page("b:n1", "notes", 3, { enUS: "When the <rock> broke" }, title, ["item", 272124]),
+    page("b:n2", "notes", 4, { enUS: "The city was broken, and the clever <plot?>" }, title),
+    page("b:v1", "verse", 1, { esES: "Un dios despierto" }, { esES: "Historia traducida" }, ["item", 270312]),
+    page("b:v2", "verse", 3, { enUS: "When the stone shattered" }, title),
+    page("b:v3", "verse", 4, { esES: "El plan hecho añicos" }, { esES: "Historia traducida" }),
+  ]);
+  const verse = row({ locale: "enUS", text: "A plan asunder", meta: { book: "Translated Tale", number: "4" }, matchBookId: "notes", matchPageNumber: 4 });
+
+  it("offers the other book of a correction's title, named and owned though that page is neither", () => {
+    const match = matchBook(verse, tales);
+    expect(match).toMatchObject({ kind: "correction", lineId: "b:n2" });
+    const found = sameTitledBooks(match, tales, verse);
+    expect(found).toEqual([
+      expect.objectContaining({
+        answer: { bookId: "verse", pageNumber: 4 },
+        label: "Translated Tale p.4",
+        excerpt: "El plan hecho añicos",
+        owner: { kind: "item", id: 270312 },
+      }),
+    ]);
+    // Taking the offer fills the empty page and leaves the other book's words alone.
+    expect(matchBook({ ...verse, matchBookId: "verse" }, tales)).toMatchObject({ kind: "translation", lineId: "b:v3" });
+  });
+
+  it("offers nothing where no other book has the title", () => {
+    const only = row({ text: "Otra nota", meta: { book: "Nota de Wiley", number: "1" } });
+    expect(sameTitledBooks(matchBook(only, corpus), corpus, only)).toEqual([]);
   });
 });
 
@@ -93,6 +146,25 @@ describe("matchBook", () => {
       .toMatchObject({ kind: "translation", lineId: "b:39", via: "owner" });
   });
 
+  it("tells two books of one title apart by the object that was read", () => {
+    const tomes = indexCorpus([
+      page("b:500", "500", 1, { enUS: "Dust one." }, { enUS: "A Dusty Tome", esES: "Tomo" }, ["object", 21]),
+      page("b:600", "600", 1, { enUS: "Dust two." }, { enUS: "A Dusty Tome", esES: "Tomo" }, ["object", 22]),
+    ]);
+    const meta = { book: "Tomo", number: "1" };
+    expect(matchBook(row({ text: "Polvo", meta }), tomes)).toEqual({ kind: "ambiguous", candidates: ["500", "600"] });
+    expect(matchBook(row({ text: "Polvo", meta: { ...meta, object: "22" } }), tomes))
+      .toEqual({ kind: "translation", lineId: "b:600", via: "owner" });
+  });
+
+  it("places a page by its words within the owner's book where the server's number is off", () => {
+    const meta = { item: "1", number: "1" };
+    expect(matchBook(row({ text: "They have a vast network", meta }), corpus))
+      .toEqual({ kind: "translation", lineId: "b:39", via: "owner" });
+    expect(matchBook(row({ locale: "enUS", text: "They have a vast network", meta }), corpus))
+      .toEqual({ kind: "known", lineId: "b:39", via: "owner" });
+  });
+
   it("takes a moderator's answer over every guess", () => {
     expect(matchBook(row({ text: "Mantorrecio: Hay que tener osadía", matchLineId: "b:39" }), corpus))
       .toMatchObject({ kind: "translation", lineId: "b:39", via: "moderator" });
@@ -100,6 +172,13 @@ describe("matchBook", () => {
       .toEqual({ kind: "new-page", bookId: "500", pageNumber: 4, via: "moderator" });
     expect(matchBook(row({ text: "x", meta: { book: "Nota de Wiley", number: "1" }, matchNewBook: true }), corpus))
       .toEqual({ kind: "new-book", title: "Nota de Wiley", pageNumber: 1, via: "moderator" });
+  });
+
+  it("puts a new book's page in the book once another of its pages has made it", () => {
+    const marked = row({ text: "x", meta: { number: "2" }, matchNewBook: true, matchOwnerKind: "item", matchOwnerId: 77 });
+    expect(matchBook(marked, corpus)).toMatchObject({ kind: "new-book", via: "moderator" });
+    const made = indexCorpus([...corpus.pages, page("b:n1", "n1", 1, { enUS: "One" }, { enUS: "Made" }, ["item", 77])]);
+    expect(matchBook(marked, made)).toEqual({ kind: "new-page", bookId: "n1", pageNumber: 2, via: "moderator" });
   });
 
   it("calls two pages with the same words in any language ambiguous", () => {

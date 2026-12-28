@@ -155,7 +155,7 @@ Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoke
 
 ## Places are only read once
 
-Places reads each zone and area once per character by default. To hear them again, set **Read Each Place** under When to Read on the **Places** page to **Once a Day**, **Once a Week** or **Once a Month**. **Forget Visited Places** (`/spp forget`) clears this character's list.
+By default, Places reads a zone or area only when your character discovers it. To hear places you explored before installing Spoken, set **Read Each Place** under When to Read on the **Places** page to **Once**. To hear them again and again, choose **Once a Day**, **Once a Week** or **Once a Month**. **Forget Visited Places** (`/spp forget`) clears this character's list, and **Forget This Zone** only the zone you are in, so with **Once** each place is read again.
 
 ## What are the slash commands?
 

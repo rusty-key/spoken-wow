@@ -8,7 +8,7 @@ import { createReadStream } from "node:fs";
 import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { filterArgs, PLAIN } from "./encodings.mjs";
+import { cacheSuffix, filterArgs, PLAIN } from "./encodings.mjs";
 
 export function run(child, what) {
   return new Promise((done, fail) => {
@@ -17,7 +17,7 @@ export function run(child, what) {
   });
 }
 
-/** `from` (any format ffmpeg reads) encoded in `profile` into `to`. */
+/** `from` (any format ffmpeg reads) encoded as `profile`, an encoding key (./encodings.mjs), into `to`. */
 export async function encodeOgg(from, to, profile = PLAIN) {
   await encodeWith(from, to, { filter: await filterArgs(profile, ["-i", from]) });
 }
@@ -58,10 +58,11 @@ const encoding = new Map();
 /**
  * `master` encoded in `profile`, from `cache` when it was encoded before. Keyed by the master's
  * SHA-256 (the take's own hash when the caller has it), so a re-cut line misses rather than reusing
- * a stale encode; `cache` is the profile's own folder (archives.mjs encodesOf). Returns the cached file.
+ * a stale encode; `cache` is the profile's own folder (archives.mjs encodesOf), where a clip with
+ * voice effects has its own name. Returns the cached file.
  */
 export async function cachedOgg(master, cache, sha256 = null, profile = PLAIN) {
-  const cached = join(cache, `${sha256 || (await sha256Of(master))}.ogg`);
+  const cached = join(cache, `${sha256 || (await sha256Of(master))}${cacheSuffix(profile)}.ogg`);
   // Two live takes can share a master, and so a cache entry: the second waits for the first's encode.
   if (!encoding.has(cached)) {
     encoding.set(cached, stat(cached).catch(() => encodeOgg(master, cached, profile)).finally(() => encoding.delete(cached)));
