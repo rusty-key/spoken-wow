@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Unlock Unfound Readables and Unlock Unstarted Quests now show everything in the Compendium,** even
+  with Found Only or Started Only on. *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.18.0 — 2026-12-28
 
 - **Spoken no longer warns about missing voice packs at login if you only have Places, Readables or

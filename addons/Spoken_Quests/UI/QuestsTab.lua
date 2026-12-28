@@ -122,8 +122,14 @@ local function Unlocked()
     return Global().UnlockUnfound == true
 end
 
-local function OnlyFound()
+local function FoundChosen()
     return Global().FoundOnly ~= false
+end
+
+-- Started Only is on by default: applied while everything is unlocked, it would hide what the
+-- player just unlocked, and the switch would seem to do nothing.
+local function OnlyFound()
+    return FoundChosen() and not Unlocked()
 end
 
 local function OnlyUnfound()
@@ -1697,7 +1703,7 @@ local function Build(panel)
         search = L.QUESTS_SEARCH,
         none = L.QUESTS_NONE,
         only = L.QUESTS_FOUND_ONLY,
-        onlyGet = OnlyFound,
+        onlyGet = FoundChosen,
         onlySet = function(on) Global().FoundOnly = on end,
         unfound = L.QUESTS_UNFOUND_ONLY,
         unfoundGet = OnlyUnfound,

@@ -724,6 +724,13 @@ Expect("Found Only leaves out what is not found", Has(list, "Ranger Captain Alle
 Expect("...Other Lands' and Battlegrounds' banners too, holding nothing found",
     Has(list, L.GROUP_LANDS) or Has(list, L.GROUP_BATTLEGROUNDS), false)
 Expect("...and keeps what is", Has(list, "Westfall") and Has(list, "Elwynn Forest"), true)
+SpokenCompendium:Tab("readables").unlock.set(true)
+list = Shown()
+Expect("Unlock Unfound Readables lists every one at once, despite Found Only",
+    Has(list, L.GROUP_UNKNOWN) and Has(list, L.GROUP_LANDS) and Has(list, L.GROUP_BATTLEGROUNDS), true)
+Expect("...Found Only still shown chosen in the menu", stub.OpenDropdown(panel.filterMenu)[2].checked, true)
+SpokenCompendium:Tab("readables").unlock.set(false)
+Expect("...and switched off, Found Only leaves them out again", Has(Shown(), L.GROUP_UNKNOWN), false)
 SpokenReadablesSettings.compendiumFoundOnly = false
 
 -- Opening one in the world finds it, and the tab open meanwhile says so at once.

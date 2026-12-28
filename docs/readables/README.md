@@ -405,7 +405,7 @@ everything under it, a title lists itself under its place. The filter menu has o
 default) and Unfound Only, which leave out what has nothing found or nothing left
 to find; Voiced Only, which leaves out what has nothing voiced and takes it from the counts; By Zone (the
 default) or By Type, and the window's Unlock Unfound Readables, which makes every one readable
-here. Without it a readable not found yet is greyed with a padlock, and its page says to open it in
+here and lists them all even with Found Only on. Without it a readable not found yet is greyed with a padlock, and its page says to open it in
 the world. Carrying a readable's item in the bags finds it too, unopened, so a quest note handed
 in unread is not locked for good; it is not marked heard. Opening the tab also finds the readables of
 completed quests that cannot be done without them (`quests` in `Data/BookInfo.lua`: the quest hands it

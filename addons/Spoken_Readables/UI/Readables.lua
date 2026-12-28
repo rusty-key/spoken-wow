@@ -230,8 +230,14 @@ local function Unlocked()
 	return SpokenReadablesSettings and SpokenReadablesSettings.unlockUnfound == true
 end
 
-local function OnlyFound()
+local function FoundChosen()
 	return SpokenReadablesSettings and SpokenReadablesSettings.compendiumFoundOnly == true
+end
+
+-- Found Only is on by default: applied while everything is unlocked, it would hide what the player
+-- just unlocked, and the switch would seem to do nothing.
+local function OnlyFound()
+	return FoundChosen() and not Unlocked()
 end
 
 local function OnlyUnfound()
@@ -1150,7 +1156,7 @@ local function Build(panel)
 		search = L.READABLES_SEARCH,
 		none = L.READABLES_NONE,
 		only = L.READABLES_FOUND_ONLY,
-		onlyGet = OnlyFound,
+		onlyGet = FoundChosen,
 		onlySet = function(on) if SpokenReadablesSettings then SpokenReadablesSettings.compendiumFoundOnly = on end end,
 		unfound = L.READABLES_UNFOUND_ONLY,
 		unfoundGet = OnlyUnfound,

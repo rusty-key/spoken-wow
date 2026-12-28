@@ -586,6 +586,15 @@ Tab:Refresh()
 list = Shown()
 Expect("Started Only leaves out what is not started", Has(list, "Wolves Across the Border") or Has(list, "Mage"), false)
 Expect("...and keeps what is", Has(list, "Kobold Candles"), true)
+Expect("...a continent with nothing started left out", Has(list, "Kalimdor"), false)
+C:Tab("quests").unlock.set(true)
+list = Shown()
+Expect("Unlock Unstarted Quests lists every quest at once, despite Started Only",
+    Has(list, "Wolves Across the Border") and Has(list, "Kalimdor"), true)
+Expect("...the unstarted one open to read", RowFor("Wolves Across the Border").row.locked, false)
+Expect("...Started Only still shown chosen in the menu", stub.OpenDropdown(panel.filterMenu)[2].checked, true)
+C:Tab("quests").unlock.set(false)
+Expect("...and switched off, Started Only leaves it out again", Has(Shown(), "Wolves Across the Border"), false)
 VO.Addon.db.global.Compendium.FoundOnly = false
 
 -- Unstarted Only: the quests started or completed left out, and what holds nothing else.
@@ -1564,7 +1573,7 @@ Expect("...but there once Unlock Unstarted Quests is switched on, the window sti
     and giver.questID, WOLVES)
 VO.Addon.db.global.Compendium.FoundOnly = true
 stub.FireEvent("QUEST_DETAIL")
-Expect("...and with Started Only on too: the page opens though the list leaves the quest's row out",
+Expect("...and with Started Only on too",
     giver:IsShown() and giver.questID, WOLVES)
 VO.Addon.db.global.Compendium.FoundOnly = false
 C:Tab("quests").unlock.set(false)
