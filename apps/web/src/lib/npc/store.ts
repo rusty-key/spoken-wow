@@ -194,10 +194,9 @@ export async function listLanguageDirections(lang: Lang): Promise<Map<string, st
   );
 }
 
-/** Each NPC's direction as `lang` voices it: the language's own, else the global one. */
+/** Each NPC's direction as the reading team voices `lang`: its own, else the global one. */
 export async function directionsIn(lang: Lang): Promise<Map<string, string>> {
   const game = await gameOf(lang);
-  if (lang === BASE_LANG) return listDirections(game);
   const [global, own] = await Promise.all([listDirections(game), listLanguageDirections(lang)]);
   return new Map([...global, ...own]);
 }

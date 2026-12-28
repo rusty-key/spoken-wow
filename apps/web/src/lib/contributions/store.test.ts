@@ -207,6 +207,54 @@ describe("createContribution", () => {
     expect(row.meta.npc).toBe("12345 X");
     expect(row.raw).toBe("first");
   });
+
+  describe("a readables page sent again", () => {
+    const page = (meta: Record<string, string>, raw: string) => submission({ source: "readables", meta, raw });
+
+    it.each(["object", "item"])("fills in the %s a first copy did not name", async (opener) => {
+      await createContribution("classic", page({ book: "Plaque", number: "1" }, "first"));
+      await createContribution("classic", page({ book: "Plaque", number: "1", [opener]: "175761" }, "second"));
+      const [row] = ours(await listContributions("classic", "new"));
+      expect(row.count).toBe(2);
+      expect(row.meta).toEqual({ book: "Plaque", number: "1", [opener]: "175761" });
+      expect(row.raw).toBe("second");
+    });
+
+    it.each(["object", "item"])("keeps the %s a first copy named", async (opener) => {
+      await createContribution("classic", page({ [opener]: "1" }, "first"));
+      await createContribution("classic", page({ object: "2" }, "second"));
+      const [row] = ours(await listContributions("classic", "new"));
+      expect(row.meta).toEqual({ [opener]: "1" });
+      expect(row.raw).toBe("first");
+    });
+
+    it.each([{ book: "Tome", number: "1" }, { book: "Plaque", number: "2" }])(
+      "leaves the first copy alone when the second is of another place: %o", async (place) => {
+        await createContribution("classic", page({ book: "Plaque", number: "1" }, "first"));
+        await createContribution("classic", page({ ...place, object: "222" }, "second"));
+        const [row] = ours(await listContributions("classic", "new"));
+        expect(row.count).toBe(2);
+        expect(row.meta).toEqual({ book: "Plaque", number: "1" });
+        expect(row.raw).toBe("first");
+      });
+
+    it("leaves a page already decided as it was", async () => {
+      await createContribution("classic", page({ book: "Plaque" }, "first"));
+      const [{ id }] = ours(await listContributions("classic", "new"));
+      await asSystem.query(`update "contribution" set "status" = 'accepted' where "id" = $1`, [id]);
+      await createContribution("classic", page({ book: "Plaque", object: "175761" }, "second"));
+      const [row] = ours(await listContributions("classic", "accepted"));
+      expect(row.meta).toEqual({ book: "Plaque" });
+      expect(row.raw).toBe("first");
+    });
+
+    it("keeps what opened it when an older addon sends it without", async () => {
+      await createContribution("classic", page({ object: "175761" }, "first"));
+      await createContribution("classic", page({ book: "Plaque" }, "second"));
+      const [row] = ours(await listContributions("classic", "new"));
+      expect(row.meta).toEqual({ object: "175761" });
+    });
+  });
 });
 
 describe("fillContributionNpcs", () => {
