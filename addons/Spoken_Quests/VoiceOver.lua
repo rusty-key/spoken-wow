@@ -463,6 +463,11 @@ function Addon:ShowMissingDataModulePopup()
     if DataModules:HasRegisteredModules() then
         return
     end
+    -- A player who installed only another part's voices chose to have no quest pack. An installed
+    -- quest pack that did not register is still a fault, whatever else is installed.
+    if not DataModules:HasPresentModules() and Spoken and Spoken.NoVoicePacks and not Spoken:NoVoicePacks() then
+        return
+    end
 
     local loadDetails = {}
     for _, module in DataModules:GetPresentModules() do
@@ -706,6 +711,8 @@ local defaults = {
             -- What NPCs say in chat after this player accepts or turns in a quest
             -- (Followup.lua). Autoplay off silences these too: they read themselves.
             FollowupLines = true,
+            -- On, a World Chatter line plays once a session, whoever says it.
+            ChatterOncePerSession = false,
             -- Off, the progress page does not read itself; its Play button and /spq read still play it.
             ProgressText = true,
             -- Follow the client, and fall back on English. Every pack that exists today

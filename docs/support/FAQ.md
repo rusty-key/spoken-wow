@@ -99,7 +99,10 @@ The search box at the top of the game's Options only searches Blizzard's own set
 
 ## I get "No usable voice packs were loaded"
 
-That message comes from Spoken Quests: it found no quest voice pack. Install the quest packs for your faction (or **All**) and restart the game. `/spq diagnostics` prints which packs it detected and why one did not load.
+That message is about quest voice packs. What to do depends on what you want to hear:
+
+- You want quests read aloud: install the quest packs for your faction (or **All**) and restart the game. If they are already installed, `/spq diagnostics` prints which packs were detected and why one did not load.
+- You only want **Places**, **Readables** or **Bosses**: nothing is wrong, and you do not need a quest pack. Up to Spoken 3.17.1 the message shows at every login without a quest pack, even though your other packs work. Close it, or turn off Spoken Quests in the game's AddOns list if you do not want quests or gossip. Versions after 3.17.1 do not show it when another voice pack is installed, unless a quest pack is installed and did not load.
 
 ## Spoken says "Spoken is stopped, so new lines wait"
 
@@ -155,7 +158,7 @@ Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoke
 
 ## Places are only read once
 
-Places reads each zone and area once per character by default. To hear them again, set **Read Each Place** under When to Read on the **Places** page to **Once a Day**, **Once a Week** or **Once a Month**. **Forget Visited Places** (`/spp forget`) clears this character's list.
+By default, Places reads a zone or area only when your character discovers it. To hear places you explored before installing Spoken, set **Read Each Place** under When to Read on the **Places** page to **Once**. To hear them again and again, choose **Once a Day**, **Once a Week** or **Once a Month**. **Forget Visited Places** (`/spp forget`) clears this character's list, and **Forget This Zone** only the zone you are in, so with **Once** each place is read again.
 
 ## What are the slash commands?
 

@@ -117,6 +117,12 @@ function Spoken:ShowsNarratorFor(key)
         and true or false
 end
 
+--- Ask after PLAYER_ENTERING_WORLD has run: some modules register on it, and their packs are not
+--- counted before.
+function Spoken:NoVoicePacks()
+    return Options:NoVoicePacks()
+end
+
 function Spoken:GetSource(key)
     return Sources:Get(key)
 end
@@ -1047,6 +1053,19 @@ end
 --- module keeps the order it always read its languages in, and where it is chosen, puts it first.
 function Spoken:TextLanguage()
     return Texts:Reading()
+end
+
+--- Whether words in `code` are worth building at load: it is the language this session reads, or one
+--- it may still turn out to read (OpenTextLanguages).
+function Spoken:KeepsText(code)
+    return Texts:Keeps(code)
+end
+
+--- On WoW Forever the character can be unknown until login, and its Text Language with it. Until then,
+--- the codes it may be, a set to read only, and TextLanguage's answer can change. Nil once it is
+--- settled, which is before a module's settings are bound again (BindModuleSettings).
+function Spoken:OpenTextLanguages()
+    return Texts:Open()
 end
 
 --- The Text Language as stored: a code, or nil for Auto.

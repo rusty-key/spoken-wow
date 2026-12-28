@@ -972,11 +972,11 @@ once per stretch of speech, as before. It applies only on a file that no other N
 without the same direction: a gossip line shared with every other human man stays theirs. Setting one marks the NPC's takes **text changed**, like any change to what is
 sent.
 
-That direction is global and the admin's. Whoever configures a language other than English
-sees `/npcs` read-only there, with one more column: the NPC's direction in that language,
-which replaces the global one in that language only and outdates only its takes (migration
-0131, `npc_direction_locale`). It is the team's, like its race directions, and moves with the
-language. Clearing it falls back to the global one; there is no way to have none in one
+That direction is global and the admin's. Every maintainer of a language, English included,
+reads `/npcs` there. Whoever configures the language sets one more column: the NPC's direction in
+that language, which replaces the global one for their team only and outdates only its takes
+(migration 0131, `npc_direction_locale`). It is the team's, like its race directions, and moves
+with the language. Other maintainers see that column once their team has set a direction. Clearing it falls back to the global one; there is no way to have none in one
 language while the global one stands.
 
 Expanding one shows the clips it would be cloned from: upload, play back, delete, and
@@ -1947,7 +1947,10 @@ its audio ships in the Gossip pack, having no quest to side with. The broadcast 
 `DataModules:ResolveSoundFile` like any other file, so a pack that has the file plays it and one that has not is
 silent (`chatter-no-recording` in the debug log). A line is played as low priority, as gossip is: only when
 nothing else is being read, and a quest line arriving drops it. At most three lines wait behind the one
-speaking (`queueLimit`). The same line from the same NPC does not play again for two minutes. A muted NPC or line does not play
+speaking (`queueLimit`). The same line from the same NPC does not play again for two minutes. **Play Each Line Once per Session** on World
+Chatter's page (`Audio.ChatterOncePerSession`, off by default) plays each line once until a reload or relog, told by
+its words, so another NPC saying them does not repeat it. Only a line spoken to its end counts: one skipped, dropped
+from the queue or run silent while Spoken is muted plays when next said. A muted NPC or line does not play
 (`docs/gossip/README.md`, Muted NPCs and Lines); `/spq chatter` still replays it. The narrator never shows these lines (`noNarrator` on the source): the game's chat
 bubble already shows the words, so only the voice is added. `ChatBubble.lua` lights the word being read in that
 bubble's own text, as the captions light it (Spoken:GetCaption and Spoken:WordMarks do the matching): it finds
@@ -2105,9 +2108,9 @@ after where it is on its page; zone and group counts include it, and a page's co
 are in progress. The list follows the log while it is open (`QUEST_LOG_UPDATE`,
 `QUEST_ACCEPTED`, `QUEST_REMOVED`, drawn again once a burst is over and only when the log's
 quests changed). The rest are locked unless Unlock Unstarted Quests is on, which Spoken's page
-shows in its Compendium section. The filter menu holds Started Only, on until it is turned off (`FoundOnly` unset reads as on; the setting is the account's), and Voiced Only, which leaves
+shows in its Compendium section. The filter menu offers one choice of All, Started Only and Unstarted Only, then Voiced Only as a checkbox. Started Only is on until it is turned off (`FoundOnly` unset reads as on; the setting is the account's). Unstarted Only (`UnfoundOnly`) leaves out started quests and what holds no other. Voiced Only leaves
 out the quests no voice pack has the offer, the progress or the hand-in of, with any line or banner left with nothing, and counts
-only what it lists. That switch and both filters are kept in
+only what it lists. That switch and the filters are kept in
 `SpokenQuestsSettings.global.Compendium`.
 
 The list is the Compendium's banners and lines. Its top level is a banner for each continent, holding a line

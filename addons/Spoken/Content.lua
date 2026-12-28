@@ -147,7 +147,8 @@ end
 --- and as each addon loads.
 function Content:TakePacks()
     local entries = _G.SpokenPackContent
-    if type(entries) ~= "table" then return end
+    -- An entry is gone through once, and only the words in the session's language are taken.
+    if type(entries) ~= "table" or Texts:Open() then return end
     local grew = {}
     for section, target in pairs(targets) do
         for i = target.seen + 1, #entries do

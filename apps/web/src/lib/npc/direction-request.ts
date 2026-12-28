@@ -7,8 +7,6 @@ import type { Lang } from "@/lib/lang";
 import { INT32_MAX } from "@/lib/npc/npc";
 import { getResolution, NPC_ROW_KINDS, resolutionKey, setLanguageDirection, type NpcResolution, type NpcRowKind } from "@/lib/npc/store";
 
-export const NO_LANGUAGE_DIRECTION = "English uses the global direction";
-
 export type DirectionRequest = { npc: NpcResolution; npcKind: NpcRowKind; npcId: number; direction: string | null };
 
 /** The NPC on file and its direction, bracketed, or the response refusing them. */

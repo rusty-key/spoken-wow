@@ -211,6 +211,11 @@ function DataModules:HasRegisteredModules()
     return next(self.registeredModules) ~= nil
 end
 
+--- Whether a quest pack is installed and switched on, loaded or not.
+function DataModules:HasPresentModules()
+    return next(self.presentModules) ~= nil
+end
+
 function DataModules:GetModule(name)
     return self.registeredModules[name]
 end
@@ -346,7 +351,7 @@ function DataModules:EnumerateAddons(loadModules)
     -- one is offered only updates to what they installed. Before the pack was split there was
     -- a single entry and "you do not have it" was the whole question, but now four of the five
     -- are absent from any sensible install, and advertising those is nagging.
-    local hasAnyPack = next(self.presentModules) ~= nil
+    local hasAnyPack = self:HasPresentModules()
 
     for order, module in self:GetAvailableModules() do
         local min = module.RelevantAboveVersion

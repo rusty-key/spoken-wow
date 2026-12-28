@@ -12,6 +12,7 @@ local defaults = {
 	-- Every boss openable, met or not (on Spoken's page); and the list leaving out those not met.
 	unlockUnfound = false,
 	compendiumFoundOnly = true,
+	compendiumUnfoundOnly = false,
 }
 
 --- The settings and what this character has met. The settings are how the tab behaves, and the

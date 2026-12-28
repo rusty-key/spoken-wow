@@ -146,6 +146,25 @@ describe("matchBook", () => {
       .toMatchObject({ kind: "translation", lineId: "b:39", via: "owner" });
   });
 
+  it("tells two books of one title apart by the object that was read", () => {
+    const tomes = indexCorpus([
+      page("b:500", "500", 1, { enUS: "Dust one." }, { enUS: "A Dusty Tome", esES: "Tomo" }, ["object", 21]),
+      page("b:600", "600", 1, { enUS: "Dust two." }, { enUS: "A Dusty Tome", esES: "Tomo" }, ["object", 22]),
+    ]);
+    const meta = { book: "Tomo", number: "1" };
+    expect(matchBook(row({ text: "Polvo", meta }), tomes)).toEqual({ kind: "ambiguous", candidates: ["500", "600"] });
+    expect(matchBook(row({ text: "Polvo", meta: { ...meta, object: "22" } }), tomes))
+      .toEqual({ kind: "translation", lineId: "b:600", via: "owner" });
+  });
+
+  it("places a page by its words within the owner's book where the server's number is off", () => {
+    const meta = { item: "1", number: "1" };
+    expect(matchBook(row({ text: "They have a vast network", meta }), corpus))
+      .toEqual({ kind: "translation", lineId: "b:39", via: "owner" });
+    expect(matchBook(row({ locale: "enUS", text: "They have a vast network", meta }), corpus))
+      .toEqual({ kind: "known", lineId: "b:39", via: "owner" });
+  });
+
   it("takes a moderator's answer over every guess", () => {
     expect(matchBook(row({ text: "Mantorrecio: Hay que tener osadía", matchLineId: "b:39" }), corpus))
       .toMatchObject({ kind: "translation", lineId: "b:39", via: "moderator" });
