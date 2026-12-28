@@ -81,8 +81,12 @@ function SpokenReadables:OnTextBegin()
 	-- hook ran. Keep this alongside the older bag-use candidate, without duplicating it.
 	local guid = UnitGUID and UnitGUID("npc")
 	local itemID = self:ItemIDOfGUID(guid)
-	if itemID then
+	-- By the GUID, not the id: Era names the letter but gives no item id for it.
+	local shown = NotSecret(guid)
+	if type(shown) == "string" and string.find(shown, "^Item%-") then
 		self.unitNamesItems = true
+	end
+	if itemID then
 		local already = false
 		for _, opener in ipairs(fresh) do
 			if opener.kind == "item" and opener.id == itemID then

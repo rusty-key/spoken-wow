@@ -122,6 +122,17 @@ Expect("...whose object is gone", Sent("object"), nil)
 B:OnOpenerClosed()
 _G.C_Item = savedCItem
 
+-- Era's unit names a letter by a GUID its client gives no item id for.
+B.unitNamesItems = nil
+_G.C_Item = { GetItemIDByGUID = function() return nil end }
+Open(LETTER)
+B:OnOpenerClosed()
+B:NoteOpener("item", 9542)
+Open(PLAQUE)
+Expect("a plaque just after a letter is sent, though the letter's id is unknown", Sent("object"), "175761")
+B:OnOpenerClosed()
+B.unitNamesItems, _G.C_Item = nil, savedCItem
+
 -- A report can name a page that is not the one open, which another object opened.
 Open(PLAQUE)
 Expect("a report on another page than the open one names no object", B:ReportContext(1231):match("\nobject="), nil)
