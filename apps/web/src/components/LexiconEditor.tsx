@@ -1,38 +1,46 @@
 "use client";
 
-import { useLang, usePlace } from "@/components/LangProvider";
-import { useUiText } from "@/components/UiTextProvider";
-import { fill } from "@/lib/site-text/format";
-import { withLang, type Lang } from "@/lib/lang";
-import { Check, Loader2, Pencil, RefreshCw, Search, Trash2, Undo2 } from "lucide-react";
+import { Loader2, Pencil, RefreshCw, Search, StickyNote, Trash2, Undo2, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 
+import { useLang, usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Toaster, useToast } from "@/components/ui/toast";
+import { useUiText } from "@/components/UiTextProvider";
+import { useSettled } from "@/components/useSettled";
 import type { EffectiveLexicon } from "@/lib/generation/dictionary";
 import { fishUse, type FishUse } from "@/lib/generation/fish-lexicon";
-import { PREVIEW_MODES, type PreviewMode } from "@/lib/generation/preview-modes";
-import type { CacheState } from "@/lib/generation/preview";
-import { Toaster, useToast } from "@/components/ui/toast";
-import { useSettled } from "@/components/useSettled";
-import { readablesHref, questsHref, placesHref } from "@/lib/links";
 import {
   honoursPhonemes,
   kindOf,
-  LexiconError,
   PHONEME_MODELS,
-  validateLexicon,
+  sameEntry,
   type LexiconEntry,
 } from "@/lib/generation/lexicon";
+import type { CacheState } from "@/lib/generation/preview";
+import { PREVIEW_MODES, type PreviewMode } from "@/lib/generation/preview-modes";
+import { BASE_LANG, localeHref, withLang } from "@/lib/lang";
+import { placesHref, questsHref, readablesHref } from "@/lib/links";
+import { fill } from "@/lib/site-text/format";
+import { cn } from "@/lib/utils";
 
-type Saved = EffectiveLexicon & { syncError?: string | null };
+type Synced = Omit<EffectiveLexicon, "entries"> & { syncError?: string | null };
 
 const PHONEME_MODEL_LIST = new Intl.ListFormat("en", { type: "conjunction" }).format(PHONEME_MODELS);
-
-
 
 const EMPTY_CACHE: CacheState = { word: false, sentence: false };
 
@@ -46,16 +54,18 @@ type CacheRead = { cache: Record<string, CacheState>; error: string | null };
  * outside the border, and these fields sit edge to edge inside a bordered list, so the first
  * and last one's ring was drawn under its neighbour and read as a half-missing outline.
  *
- * The placeholder is fainter than the default because this page is skimmed for what is still
- * missing: at full muted-foreground weight, "silent G" in an empty note is hard to tell from
- * a note that says silent G.
+ * The placeholder is italic because "silent G" in an empty note is otherwise hard to tell from a
+ * note that says silent G.
  */
 const FIELD =
-  "h-7 text-sm placeholder:text-muted-foreground/45 focus-visible:ring-0 focus-visible:border-ring";
+  "h-7 text-sm placeholder:italic focus-visible:ring-0 focus-visible:border-ring";
 
 type OkFilter = "all" | "yes" | "no";
 
 const OK_FILTERS: OkFilter[] = ["all", "yes", "no"];
+
+/** How long after the last save the upload waits, so a run of quick edits is one upload. */
+const UPLOAD_DELAY_MS = 1500;
 
 /**
  * Where this name is spoken, in each explorer.
@@ -84,27 +94,26 @@ const BLANK: LexiconEntry = {
   confidence: "check",
 };
 
-/**
- * Which input the form should show.
- *
- * Read from which key is PRESENT rather than from which is non-empty, so a half-typed
- * respelling does not flip the form back to IPA between keystrokes.
- */
-function formKind(entry: LexiconEntry): "ipa" | "alias" {
-  return entry.ipa !== undefined ? "ipa" : "alias";
-}
+/** An entry on the page. The id is the page's own: a name can be edited, so it cannot be the key. */
+type Item = {
+  id: number;
+  /** The entry as the database holds it, null until a new one is saved. */
+  stored: LexiconEntry | null;
+  /** The name a new entry opens with. */
+  seed?: string;
+  /** Removed from the database, and still standing in the list so it can be put back. */
+  removed?: boolean;
+};
 
-function key(entry: LexiconEntry): string {
-  return entry.grapheme.toLowerCase();
-}
+/** Why a save did not land, or null when it did. */
+type SaveError = string | null;
 
-// `base` so Aku'mai and Aku'Mai sort together rather than by code point, and `numeric` for
-// the day a name ends in a digit. A new entry's grapheme is empty, which collates first -
-// which is where it should be, since it is the one being typed.
+type Save = (id: number, before: LexiconEntry | null, after: LexiconEntry | null) => Promise<SaveError>;
+
 const COLLATOR = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
-function same(a: LexiconEntry[], b: LexiconEntry[]): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+function soundOf(entry: LexiconEntry): string {
+  return entry.alias ? `“${entry.alias}”` : `/${entry.ipa}/`;
 }
 
 type PreviewMeta = {
@@ -117,101 +126,162 @@ type PreviewMeta = {
   credits: number | null;
 };
 
+type Play = (id: number, entry: LexiconEntry, mode: PreviewMode, force?: boolean) => Promise<void>;
+
 /**
  * Rendering one entry and playing it.
  *
- * Owned here rather than by each row so that only one preview is ever audible: starting a
- * second stops the first, because two pronunciations played over each other is worse than
- * useless for the one thing this is for. Only the pressed button is disabled, though -
- * waiting on a render is no reason the rest of the table should go dead.
- *
- * What it costs is reported by toast rather than in the row. A line of text under the row
- * would push everything below it down, moving the next button just as someone reaches for
- * it, and a preview served from cache has nothing to say at all - it just plays.
+ * Owned here rather than by each row so that only one preview is ever audible. What it costs is
+ * reported by toast: a line of text in the row would move the next button just as someone
+ * reaches for it.
  */
 function usePreview(onCached: (grapheme: string, mode: PreviewMode) => void) {
-  const [busy, setBusy] = useState<{ index: number; mode: PreviewMode } | null>(null);
+  const t = useUiText().lexicon;
+  const place = usePlace();
+  const toast = useToast();
+  const [busy, setBusy] = useState<{ id: number; mode: PreviewMode } | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const url = useRef<string | null>(null);
-  const toast = useToast();
 
-  function release() {
+  const release = useCallback(() => {
     audio.current?.pause();
     // Object URLs are not garbage collected while the document lives, so a page left open
     // through fifty previews would hold fifty mp3s in memory.
     if (url.current) URL.revokeObjectURL(url.current);
     url.current = null;
-  }
+  }, []);
 
-  useEffect(() => release, []);
+  useEffect(() => release, [release]);
 
-  async function play(entry: LexiconEntry, mode: PreviewMode, index: number, force = false) {
-    release();
-    setBusy({ index, mode });
-    try {
-      const response = await fetch("/api/generation/lexicon/preview", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entry, mode, force }),
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        toast({
-          tone: "error",
-          title: `Could not preview ${entry.grapheme}`,
-          detail: body.error ?? `request failed (${response.status})`,
+  const play = useCallback<Play>(
+    async (id, entry, mode, force = false) => {
+      release();
+      setBusy({ id, mode });
+      const failed = (detail: string) =>
+        toast({ tone: "error", title: fill(t.previewFailed, { name: entry.grapheme }), detail });
+      try {
+        const response = await fetch(withLang(place, "/api/generation/lexicon/preview"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ entry, mode, force }),
         });
-        return;
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}));
+          failed(body.error ?? fill(t.requestFailed, { status: response.status }));
+          return;
+        }
+
+        const header = response.headers.get("X-Preview");
+        const meta = header ? (JSON.parse(decodeURIComponent(header)) as PreviewMeta) : null;
+
+        // Silence on a cache hit is the point: nothing was spent, so there is nothing to say.
+        if (meta && !meta.cached) {
+          toast({
+            tone: "info",
+            title: `${meta.characters} characters${
+              meta.credits === null ? "" : `, ${meta.credits} credits`
+            }`,
+            detail:
+              meta.mode === "word"
+                ? fill(t.onItsOwn, { name: entry.grapheme })
+                : meta.source
+                  ? `${meta.source.npcName}: “${meta.sentence}”`
+                  : t.invented,
+          });
+        }
+        if (meta) onCached(entry.grapheme, meta.mode);
+
+        url.current = URL.createObjectURL(await response.blob());
+        audio.current = new Audio(url.current);
+        await audio.current.play();
+      } catch (caught) {
+        failed(caught instanceof Error ? caught.message : String(caught));
+      } finally {
+        setBusy(null);
       }
-
-      const header = response.headers.get("X-Preview");
-      const meta = header ? (JSON.parse(decodeURIComponent(header)) as PreviewMeta) : null;
-
-      // Silence on a cache hit is the point: nothing was spent, so there is nothing to say.
-      if (meta && !meta.cached) {
-        toast({
-          tone: "info",
-          title: `${meta.characters} characters${
-            meta.credits === null ? "" : `, ${meta.credits} credits`
-          }`,
-          detail:
-            meta.mode === "word"
-              ? `${entry.grapheme}, on its own`
-              : meta.source
-                ? `${meta.source.npcName}: “${meta.sentence}”`
-                : `No corpus line is short enough, so this is an invented sentence.`,
-        });
-      }
-      if (meta) onCached(entry.grapheme, meta.mode);
-
-      url.current = URL.createObjectURL(await response.blob());
-      audio.current = new Audio(url.current);
-      await audio.current.play();
-    } catch (caught) {
-      toast({
-        tone: "error",
-        title: `Could not preview ${entry.grapheme}`,
-        detail: caught instanceof Error ? caught.message : String(caught),
-      });
-    } finally {
-      setBusy(null);
-    }
-  }
+    },
+    [onCached, place, release, t, toast],
+  );
 
   return { play, busy };
+}
+
+type UploadState = "idle" | "uploading" | "done";
+
+/**
+ * Uploads the lexicon a moment after the last save, so nobody has to remember to.
+ *
+ * One upload at a time: ElevenLabs is sent the whole lexicon, and two at once would race. A save
+ * made while one runs is carried by another after it, whose result is the one that counts.
+ */
+function useUpload(initial: Synced) {
+  const place = usePlace();
+  const t = useUiText().lexicon;
+  const [synced, setSynced] = useState<Synced>(initial);
+  const [state, setState] = useState<UploadState>("idle");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const running = useRef(false);
+  const waiting = useRef(false);
+  const url = withLang(place, "/api/generation/lexicon");
+
+  const upload = useCallback(async () => {
+    if (timer.current) clearTimeout(timer.current);
+    if (running.current) {
+      waiting.current = true;
+      return;
+    }
+    running.current = true;
+    setState("uploading");
+    do {
+      waiting.current = false;
+      let result: Partial<Synced> & { sync: Synced["sync"] };
+      try {
+        const response = await fetch(url, { method: "POST" });
+        const body = await response.json();
+        result = response.ok
+          ? body
+          : { sync: "pending", syncError: body.error ?? fill(t.requestFailed, { status: response.status }) };
+      } catch (caught) {
+        result = { sync: "pending", syncError: caught instanceof Error ? caught.message : String(caught) };
+      }
+      if (!waiting.current) setSynced((current) => ({ ...current, ...result }));
+    } while (waiting.current);
+    running.current = false;
+    setState("done");
+  }, [t, url]);
+
+  /** A save landed: upload it once the saves stop coming. */
+  const saved = useCallback(() => {
+    waiting.current = true;
+    setState("uploading");
+    if (timer.current) clearTimeout(timer.current);
+    if (!running.current) timer.current = setTimeout(() => void upload(), UPLOAD_DELAY_MS);
+  }, [upload]);
+
+  // Leaving inside the delay would strand the save un-uploaded, so it is sent on the way out.
+  useEffect(() => {
+    const flush = () => {
+      if (!waiting.current || running.current) return;
+      waiting.current = false;
+      if (timer.current) clearTimeout(timer.current);
+      void fetch(url, { method: "POST", keepalive: true }).catch(() => {});
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [url]);
+
+  return { synced, state, upload, saved };
 }
 
 /**
  * The pronunciation lexicon, and the one place it can be corrected without a deploy.
  *
- * Admin-only, on its own page rather than beside the generation settings: 134 entries is a
- * list you search, and a name is fixed in response to hearing it rather than while setting
- * up a batch.
- *
- * Rows are read-only until one is opened. A page of 134 simultaneously editable rows is
- * both slower and harder to review - an accidental keystroke in a field nobody meant to
- * touch would ship as a mispronunciation, and the diff against the committed file is what
- * makes that visible.
+ * Every change saves itself: Save on an open row, the OK box, Remove and Undo each store that one
+ * entry. Rows are read-only until opened, because their text is selected and copied, and a stray
+ * keystroke would ship as a mispronunciation.
  */
 export default function LexiconEditor(props: {
   initial: EffectiveLexicon;
@@ -243,27 +313,24 @@ function Editor({
   initialCache: Promise<CacheRead> | null;
 }) {
   const t = useUiText().lexicon;
-  const lang = useLang();
   const place = usePlace();
-  const [saved, setSaved] = useState<Saved>(initial);
-  const [draft, setDraft] = useState<LexiconEntry[]>(initial.entries);
-  // Identified by position, not by grapheme. A grapheme is editable, so keying the open row
-  // on its value would close the form the moment the first character of a name was changed.
-  const [editing, setEditing] = useState<number | null>(null);
-  // The name the open row sorted under when it was opened. Rows are ordered by grapheme, so
-  // without this an open form would move on every keystroke of the name being typed - out
-  // from under the cursor, and past whichever rows the new spelling had overtaken.
-  const [pinned, setPinned] = useState("");
+  const [items, setItems] = useState<Item[]>(() =>
+    initial.entries.map((stored, id) => ({ id, stored })),
+  );
+  const nextId = useRef(initial.entries.length);
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  /**
+   * Rows that keep their place whatever their entry now says, under the name they sorted by when
+   * they were touched. Without it a row leaves the moment it is saved: a new name jumps to its
+   * letter, and one marked OK drops out of the Not OK list. Let go when the filter changes.
+   */
+  const [held, setHeld] = useState<ReadonlyMap<number, string>>(new Map());
   const [query, setQuery] = useState("");
-  // Which side of the OK column to show. "no" is the working view - the entries nobody has
-  // confirmed yet are the ones still to be listened to.
+  const needle = useDeferredValue(query.trim().toLowerCase());
   const [ok, setOk] = useState<OkFilter>("all");
-  // The last removal, held so it can be put back. A removed entry is otherwise unrecoverable
-  // until a save - the draft is the only copy of an edit, and a mis-clicked remove would take
-  // the pronunciation with it.
-  const [removed, setRemoved] = useState<{ entry: LexiconEntry; index: number } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(0);
+  const uploads = useUpload(initial);
+
   // What the server found, plus what has been rendered since, so a re-roll button lights up
   // the moment the take it would replace exists - even while the server's answer is pending.
   const read = useSettled(initialCache);
@@ -281,114 +348,144 @@ function Editor({
     }
     return merged;
   }, [read, rendered]);
-  const preview = usePreview((grapheme, mode) =>
-    setRendered((current) => ({
-      ...current,
-      [grapheme]: { ...(current[grapheme] ?? EMPTY_CACHE), [mode]: true },
-    })),
+  const onCached = useCallback(
+    (grapheme: string, mode: PreviewMode) =>
+      setRendered((current) => ({
+        ...current,
+        [grapheme]: { ...(current[grapheme] ?? EMPTY_CACHE), [mode]: true },
+      })),
+    [],
+  );
+  const preview = usePreview(onCached);
+
+  const hold = useCallback((id: number, name: string) => {
+    setHeld((current) => (current.has(id) ? current : new Map(current).set(id, name)));
+  }, []);
+
+  const openRow = useCallback(
+    (id: number, name: string) => {
+      hold(id, name);
+      setOpen((current) => new Set(current).add(id));
+    },
+    [hold],
   );
 
-  const dirty = !same(draft, saved.entries);
+  const closeRow = useCallback((id: number) => {
+    setOpen((current) => new Set([...current].filter((other) => other !== id)));
+  }, []);
 
-  const shown = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return draft
-      .map((entry, index) => ({ entry, index }))
-      .filter(({ entry }) => {
-        const confirmed = entry.confidence === "high";
-        if (ok === "yes" && !confirmed) return false;
-        if (ok === "no" && confirmed) return false;
-        if (!needle) return true;
-        return [entry.grapheme, entry.ipa ?? entry.alias ?? "", entry.note ?? ""]
-          .join(" ")
-          .toLowerCase()
-          .includes(needle);
-      })
-      // Alphabetical, and note this sorts the VIEW rather than the draft: `index` is the
-      // position in the draft array and stays with its entry, so editing and removal keep
-      // pointing at the right one. Sorting the draft itself would also rewrite the stored
-      // order on every save, turning a one-word fix into a 134-entry diff.
-      .sort((a, b) => COLLATOR.compare(sortName(a), sortName(b)));
+  const drop = useCallback(
+    (id: number) => {
+      setItems((current) => current.filter((item) => item.id !== id));
+      closeRow(id);
+    },
+    [closeRow],
+  );
 
-    function sortName({ entry, index }: { entry: LexiconEntry; index: number }): string {
-      return index === editing ? pinned : entry.grapheme;
-    }
-  }, [draft, query, ok, editing, pinned]);
+  // One save at a time. The lexicon is one row in the database, so saves sent together would
+  // collide there and some would be refused.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const uploadSaved = uploads.saved;
+  const save = useCallback<Save>(
+    (id, before, after) => {
+      const send = async (): Promise<SaveError> => {
+        try {
+          const response = await fetch(withLang(place, "/api/generation/lexicon"), {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ before, after }),
+          });
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            if (response.status === 409 && "stored" in body && before) {
+              const stored = body.stored as LexiconEntry | null;
+              setItems((current) => current.map((item) => (item.id === id ? { ...item, stored } : item)));
+              return stored
+                ? fill(t.changedElsewhere, { name: before.grapheme, sound: soundOf(stored) })
+                : fill(t.removedElsewhere, { name: before.grapheme });
+            }
+            return body.error ?? fill(t.requestFailed, { status: response.status });
+          }
+          setItems((current) =>
+            current.map((item) => {
+              if (item.id !== id) return item;
+              return after ? { id, stored: body.entry as LexiconEntry } : { ...item, removed: true };
+            }),
+          );
+          if (body.sync !== "synced") uploadSaved();
+          return null;
+        } catch (caught) {
+          return caught instanceof Error ? caught.message : String(caught);
+        }
+      };
+      if (before) hold(id, before.grapheme);
+      setSaving((n) => n + 1);
+      const result = queue.current.then(send).finally(() => setSaving((n) => n - 1));
+      queue.current = result;
+      return result;
+    },
+    [hold, place, t, uploadSaved],
+  );
 
-  /**
-   * The rows to draw: what the filter shows, with the last removal still standing in place.
-   *
-   * The gap an entry left is where someone looks for it, so the undo is a row of the same
-   * height where the row was, rather than a message under the table that moves everything
-   * between here and there. It ignores the filter and the search box - a tombstone that
-   * matched neither would vanish along with the offer to bring the entry back.
-   */
+  const unsaved = useRef(new Set<number>());
+  const onUnsaved = useCallback((id: number, changed: boolean) => {
+    if (changed) unsaved.current.add(id);
+    else unsaved.current.delete(id);
+  }, []);
+  const savingNow = useRef(0);
+  savingNow.current = saving;
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (unsaved.current.size || savingNow.current) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+
   const rows = useMemo(() => {
-    const entries = shown.map((row) => ({ kind: "entry" as const, ...row }));
-    if (!removed) return entries;
+    const matches = ({ id, stored }: Item) => {
+      if (held.has(id)) return true;
+      if (!stored) return false;
+      const confirmed = stored.confidence === "high";
+      if (ok === "yes" && !confirmed) return false;
+      if (ok === "no" && confirmed) return false;
+      return [stored.grapheme, stored.ipa ?? stored.alias ?? "", stored.note ?? ""]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle);
+    };
+    const name = (item: Item) => held.get(item.id) ?? item.stored?.grapheme ?? "";
+    return items
+      .filter(matches)
+      .sort((a, b) => COLLATOR.compare(name(a), name(b)) || b.id - a.id);
+  }, [items, held, needle, ok]);
 
-    const at = entries.findIndex(
-      (row) => COLLATOR.compare(row.entry.grapheme, removed.entry.grapheme) > 0,
-    );
-    const tombstone = { kind: "tombstone" as const, entry: removed.entry, index: -1 };
-    return at === -1
-      ? [...entries, tombstone]
-      : [...entries.slice(0, at), tombstone, ...entries.slice(at)];
-  }, [shown, removed]);
+  const entries = useMemo(
+    () => items.flatMap((item) => (item.stored && !item.removed ? [item.stored] : [])),
+    [items],
+  );
+  const checks = entries.filter((entry) => entry.confidence === "check").length;
+  const shown = rows.filter((item) => item.stored && !item.removed).length;
 
-  const checks = draft.filter((entry) => entry.confidence === "check").length;
-
-  function patch(target: number, change: Partial<LexiconEntry>) {
-    setDraft((current) =>
-      current.map((entry, index) => (index === target ? { ...entry, ...change } : entry)),
-    );
-  }
-
-  function openRow(index: number, entry: LexiconEntry) {
-    setEditing(index);
-    setPinned(entry.grapheme);
-  }
-
-  function remove(target: number) {
-    setRemoved({ entry: draft[target], index: target });
-    setDraft((current) => current.filter((_, index) => index !== target));
-    setEditing(null);
-  }
-
-  // Back where it was, not appended: the stored order is what the saved document keeps, so
-  // restoring to the end would turn an undone mistake into a diff across the whole file.
-  function undo() {
-    if (!removed) return;
-    setDraft((current) => [
-      ...current.slice(0, removed.index),
-      removed.entry,
-      ...current.slice(removed.index),
-    ]);
-    setRemoved(null);
+  /** Open rows stay, or typing in the filter would throw away what is typed in them. */
+  function letGo() {
+    setHeld((current) => new Map([...current].filter(([id]) => open.has(id))));
+    setItems((current) => (current.some((item) => item.removed) ? current.filter((item) => !item.removed) : current));
   }
 
   function add(grapheme = "") {
-    const entry = { ...BLANK, grapheme };
-    // Prepended and opened, so a new entry is never added below the fold of a filtered list
-    // where it would look as though nothing happened.
-    setDraft((current) => [entry, ...current]);
-    // Pinned to the name it was opened with, so a new entry stays where it started while it
-    // is being typed instead of sliding away as the name takes shape.
-    openRow(0, entry);
+    const id = nextId.current++;
+    letGo();
+    setItems((current) => [...current, { id, stored: null, seed: grapheme }]);
+    // Held under no name, which sorts first: a new entry stays at the top, saved or not.
+    openRow(id, "");
     setQuery("");
     setOk("all");
-    // Prepending shifts every index by one, and `removed.index` is a position in the draft:
-    // an undo taken afterwards would put the entry back one place from where it left.
-    setRemoved(null);
   }
 
   /**
-   * Arrive with a name already in the box.
-   *
-   * /issues links here with ?grapheme=Kel'Theril, so "this name is mispronounced" and "here
-   * is how to say it" are one click apart rather than a name to retype. Only ever on the
-   * first render for a given name: re-running it would reopen a row someone had closed, and
-   * re-adding one they had deliberately removed.
+   * Arrive with a name already in the box: /issues links here with ?grapheme=Kel'Theril. Once
+   * per name, or it would reopen a row someone had closed.
    */
   const requested = useSearchParams().get("grapheme");
   const seeded = useRef<string | null>(null);
@@ -396,67 +493,24 @@ function Editor({
     if (!requested || seeded.current === requested) return;
     seeded.current = requested;
 
-    // An entry may already exist for it - the finding was loaded before the lexicon grew, or
-    // someone followed the link twice. Open that rather than adding a duplicate the validator
-    // would reject on save.
-    const existing = draft.findIndex(
-      (entry) => entry.grapheme.toLowerCase() === requested.toLowerCase(),
+    const existing = items.find(
+      ({ stored }) => stored?.grapheme.toLowerCase() === requested.toLowerCase(),
     );
-    if (existing >= 0) openRow(existing, draft[existing]);
+    if (existing) openRow(existing.id, existing.stored!.grapheme);
     else add(requested);
-    // draft is deliberately not a dependency: this runs once per requested name, and reacting
-    // to every edit of the draft is exactly what the guard above exists to prevent.
+    // Runs once per requested name; reacting to every edit is what the guard exists to prevent.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requested]);
-
-  async function send(method: "PUT" | "POST" | "DELETE") {
-    // Checked here as well as on the server so a malformed draft is a message next to the
-    // field rather than a round trip: the server's copy is the one that counts, but it is
-    // not the one that can point at the entry.
-    if (method === "PUT") {
-      try {
-        validateLexicon(draft);
-      } catch (caught) {
-        setError(caught instanceof LexiconError ? caught.message : String(caught));
-        return;
-      }
-    }
-
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch(withLang(place, "/api/generation/lexicon"), {
-        method,
-        headers: method === "PUT" ? { "Content-Type": "application/json" } : undefined,
-        body: method === "PUT" ? JSON.stringify(draft) : undefined,
-      });
-      const body = await response.json();
-      if (!response.ok) {
-        setError(body.error ?? `request failed (${response.status})`);
-        return;
-      }
-      const next = body as Saved;
-      setSaved(next);
-      setDraft(next.entries);
-      setEditing(null);
-      // The removal is in force now, and an undo against a draft it no longer indexes would
-      // put the entry back in the wrong place.
-      setRemoved(null);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="space-y-4">
       <SyncBanner
-        saved={saved}
+        synced={uploads.synced}
+        entries={entries.length}
         modelId={modelId}
-        phonemes={draft.filter((entry) => kindOf(entry) === "ipa").length}
-        busy={busy}
-        onRetry={() => void send("POST")}
+        phonemes={entries.filter((entry) => kindOf(entry) === "ipa").length}
+        busy={uploads.state === "uploading"}
+        onRetry={() => void uploads.upload()}
       />
 
       {reading && (
@@ -471,10 +525,14 @@ function Editor({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Sticky, so adding a name and seeing that it saved never needs a scroll. */}
+      <div className="bg-background sticky top-(--nav-h,0px) z-10 flex flex-wrap items-center gap-2 py-2">
         <Input
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            letGo();
+          }}
           placeholder={t.filter}
           className="max-w-xs"
           aria-label={t.filterLabel}
@@ -486,105 +544,105 @@ function Editor({
               size="sm"
               variant={ok === value ? "secondary" : "ghost"}
               aria-pressed={ok === value}
-              onClick={() => setOk(value)}
+              onClick={() => {
+                setOk(value);
+                letGo();
+              }}
             >
               {t.okFilters[value]}
               {value === "no" && ` · ${checks}`}
             </Button>
           ))}
         </div>
-        <Button size="sm" variant="ghost" onClick={() => add()}>
+        <Button size="sm" onClick={() => add()}>
           {t.addName}
         </Button>
+        <SaveStatus saving={saving > 0} upload={uploads.state} sync={uploads.synced.sync} />
         <span className="text-muted-foreground ml-auto text-xs tabular-nums">
-          {shown.length === draft.length
-            ? fill(t.entryCount, { n: draft.length })
-            : fill(t.shownOf, { shown: shown.length, all: draft.length })}
+          {shown === entries.length
+            ? fill(t.entryCount, { n: entries.length })
+            : fill(t.shownOf, { shown, all: entries.length })}
         </span>
       </div>
 
-      <div className="divide-y rounded-md border">
-        {/* Column names, aligned to the widths the rows below use. Not a <table>, because the
-            fields a row edits in place are inputs, and an input inside a table cell inherits
-            the column width it needs to escape. */}
+      <div className="rounded-md border">
+        {/* Hidden where rows wrap onto a second line, since nothing lines up under it there. */}
         <div
           aria-hidden
-          className="text-muted-foreground bg-muted/40 flex items-center gap-3 px-3 py-1.5 text-[10.5px] font-semibold tracking-wider uppercase"
+          className="text-muted-foreground bg-muted/40 hidden items-center gap-3 border-b px-3 py-1.5 text-xs font-medium lg:flex"
         >
-          {/* Matches the checkbox's own width, so the columns below line up under their names. */}
           <span className="w-4 shrink-0" title={t.confirmed}>
             {t.okFilters.yes}
           </span>
-          <span className="flex flex-1 gap-3 overflow-hidden">
-            <span className="w-40 shrink-0">{t.written}</span>
-            <span className="w-52 shrink-0">{t.sound}</span>
-            <span className="truncate">{t.note}</span>
-          </span>
-          <span className="shrink-0">{t.actions}</span>
+          <span className="w-40 shrink-0">{t.written}</span>
+          <span className="w-52 shrink-0">{t.sound}</span>
         </div>
 
         {rows.length === 0 && (
-          <p className="text-muted-foreground px-4 py-8 text-center text-sm">
-            {t.nothingMatches}
-          </p>
+          <p className="text-muted-foreground px-4 py-8 text-center text-sm">{t.nothingMatches}</p>
         )}
 
-        {rows.map(({ kind, entry, index }) =>
-          kind === "tombstone" ? (
-            <Tombstone
-              key="tombstone"
-              entry={entry}
-              onUndo={undo}
-              onDismiss={() => setRemoved(null)}
-            />
-          ) : (
-            <Row
-              key={index}
-              entry={entry}
-              index={index}
-              lang={lang}
-              editing={editing === index}
-              cached={cache[entry.grapheme] ?? EMPTY_CACHE}
-              preview={preview}
-              onChange={(change) => patch(index, change)}
-              onOpen={() => openRow(index, entry)}
-              onClose={() => setEditing(null)}
-              onRemove={() => remove(index)}
-              onConfirm={(confirmed) => patch(index, { confidence: confirmed ? "high" : "check" })}
-            />
-          ),
-        )}
+        <ul className="divide-y">
+          {rows.map((item) =>
+            item.removed && item.stored ? (
+              <Tombstone key={item.id} id={item.id} entry={item.stored} save={save} onDismiss={drop} />
+            ) : (
+              <Row
+                key={item.id}
+                item={item}
+                open={open.has(item.id)}
+                cached={(item.stored && cache[item.stored.grapheme]) || EMPTY_CACHE}
+                rendering={preview.busy?.id === item.id ? preview.busy.mode : null}
+                play={preview.play}
+                save={save}
+                onOpen={openRow}
+                onClose={closeRow}
+                onDrop={drop}
+                onUnsaved={onUnsaved}
+              />
+            ),
+          )}
+        </ul>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm"
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={!dirty || busy} onClick={() => void send("PUT")}>
-          {busy ? t.saving : t.saveAndUpload}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={!dirty || busy}
-          onClick={() => {
-            setDraft(saved.entries);
-            setEditing(null);
-            setRemoved(null);
-          }}
-        >
-          {t.discard}
-        </Button>
-      </div>
-
-      <p className="text-muted-foreground text-xs">{t.savingLede}</p>
+      <p className="text-muted-foreground max-w-prose text-xs">{t.savingLede}</p>
     </div>
+  );
+}
+
+/** Where the last change has got to. A failed upload is SyncBanner's to explain and retry. */
+function SaveStatus({
+  saving,
+  upload,
+  sync,
+}: {
+  saving: boolean;
+  upload: UploadState;
+  sync: Synced["sync"];
+}) {
+  const t = useUiText().lexicon;
+  const busy = saving || upload === "uploading";
+  const failed = !busy && upload === "done" && sync !== "synced";
+  const text = saving
+    ? t.saving
+    : upload === "uploading"
+      ? t.uploadingNow
+      : failed
+        ? t.pendingBefore
+        : upload === "done"
+          ? t.savedAndUploaded
+          : "";
+  return (
+    <span
+      role="status"
+      className={cn(
+        "flex items-center gap-1.5 text-xs",
+        failed ? "text-destructive" : "text-muted-foreground",
+      )}
+    >
+      {busy && <Loader2 className="size-3 animate-spin" aria-hidden />}
+      {text}
+    </span>
   );
 }
 
@@ -595,14 +653,10 @@ function Editor({
  * pronunciations that no generation will use — never uploaded, upload failed, or a model
  * that ignores phoneme rules — and each of them needs a different sentence.
  */
-function SyncBanner({
-  saved,
-  modelId,
-  phonemes,
-  busy,
-  onRetry,
-}: {
-  saved: Saved;
+function SyncBanner(props: {
+  synced: Synced;
+  /** How many entries are stored. */
+  entries: number;
   modelId: string;
   /** How many entries are IPA, and so depend on the model honouring phoneme rules. */
   phonemes: number;
@@ -610,20 +664,36 @@ function SyncBanner({
   onRetry: () => void;
 }) {
   const t = useUiText().lexicon;
-  // Counted rather than stated as a blanket warning: on a model without phoneme support the
-  // respelled entries still work, so "nothing on this page reaches the audio" would be false
-  // and would send someone hunting for a problem in the wrong place.
-  if (!honoursPhonemes(modelId) && phonemes > 0) {
-    return (
-      <Banner tone="warn">
-        <span>
-          {t.ignoresPhonemesBefore} <code>{modelId}</code>
-          {fill(t.ignoresPhonemesAfter, { models: PHONEME_MODEL_LIST, n: phonemes })}
-        </span>
-      </Banner>
-    );
-  }
+  const { modelId, phonemes } = props;
+  return (
+    <>
+      {/* Counted rather than stated as a blanket warning: on a model without phoneme support the
+          respelled entries still work. */}
+      {!honoursPhonemes(modelId) && phonemes > 0 && (
+        <Banner tone="warn">
+          <span>
+            {t.ignoresPhonemesBefore} <code>{modelId}</code>
+            {fill(t.ignoresPhonemesAfter, { models: PHONEME_MODEL_LIST, n: phonemes })}
+          </span>
+        </Banner>
+      )}
+      <UploadBanner {...props} />
+    </>
+  );
+}
 
+function UploadBanner({
+  synced: saved,
+  entries,
+  busy,
+  onRetry,
+}: {
+  synced: Synced;
+  entries: number;
+  busy: boolean;
+  onRetry: () => void;
+}) {
+  const t = useUiText().lexicon;
   if (!saved.seeded) {
     return (
       <Banner tone="error">
@@ -638,12 +708,10 @@ function SyncBanner({
     return (
       <Banner tone="warn">
         <span>
-          {t.neverUploadedBefore} {saved.entries.length} {t.neverUploadedAfter}
+          {t.neverUploadedBefore} {entries} {t.neverUploadedAfter}
         </span>
-        {/* A seeded lexicon arrives saved but never uploaded, and Save stays disabled until
-            something is edited - so without this the only way to put a seed in force would
-            be a throwaway edit. */}
-        {saved.entries.length > 0 && (
+        {/* A seeded lexicon arrives saved but never uploaded, and only a change uploads by itself. */}
+        {entries > 0 && (
           <Button size="sm" variant="outline" disabled={busy} onClick={onRetry}>
             {busy ? t.uploadingNow : t.upload}
           </Button>
@@ -715,304 +783,461 @@ function Banner({ tone, children }: { tone: "warn" | "error"; children: React.Re
   );
 }
 
-/**
- * Where an entry was, until it is put back or the save makes the removal real.
- *
- * Built to the height of a row rather than to its own: the list is scanned by position, and a
- * shorter placeholder would slide every row below it up the moment something was removed and
- * back down the moment it was restored.
- */
-function Tombstone({
+/** Where an entry was, as tall as the row it replaces so that nothing below it moves. */
+const Tombstone = memo(function Tombstone({
+  id,
   entry,
-  onUndo,
+  save,
   onDismiss,
 }: {
+  id: number;
   entry: LexiconEntry;
-  onUndo: () => void;
-  onDismiss: () => void;
+  save: Save;
+  onDismiss: (id: number) => void;
 }) {
   const t = useUiText().lexicon;
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+
+  async function undo() {
+    setBusy(true);
+    const error = await save(id, null, entry);
+    setBusy(false);
+    if (error) {
+      toast({ tone: "error", title: fill(t.saveFailed, { name: entry.grapheme }), detail: error });
+    }
+  }
+
   return (
-    <div
-      role="status"
-      className="bg-destructive/5 text-muted-foreground flex h-10 items-center gap-3 px-3 text-sm"
-    >
-      <span className="truncate">
-        {fill(t.removed, { name: entry.grapheme || t.newEntryName })}
+    <li className="bg-destructive/5 text-muted-foreground flex min-h-10 items-center gap-3 px-3 text-sm">
+      <span role="status" className="truncate">
+        {fill(t.removed, { name: entry.grapheme })}
       </span>
       <div className="ml-auto flex shrink-0 items-center gap-1">
-        <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={onUndo}>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void undo()}>
           <Undo2 className="size-3" aria-hidden /> {t.undo}
         </Button>
-        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onDismiss}>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDismiss(id)}>
           {t.dismiss}
         </Button>
       </div>
-    </div>
+    </li>
+  );
+});
+
+type RowProps = {
+  item: Item;
+  open: boolean;
+  cached: CacheState;
+  /** The preview of this row being rendered, if one is. */
+  rendering: PreviewMode | null;
+  play: Play;
+  save: Save;
+  onOpen: (id: number, name: string) => void;
+  onClose: (id: number) => void;
+  onDrop: (id: number) => void;
+  onUnsaved: (id: number, changed: boolean) => void;
+};
+
+const ROW = "flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 lg:flex-nowrap";
+
+/**
+ * One entry, read or being edited.
+ *
+ * Memoised with every callback stable: Italian's lexicon has 2,000 rows, and drawing them all
+ * again on a keystroke in one is a visible stutter.
+ */
+const Row = memo(function Row(props: RowProps) {
+  const { item, open } = props;
+  const pencil = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    // Closing removes the focused field, which would send a keyboard back to the top of the page.
+    if (wasOpen.current && !open && document.activeElement === document.body) {
+      pencil.current?.focus({ preventScroll: true });
+    }
+    wasOpen.current = open;
+  }, [open]);
+
+  if (open || !item.stored) return <OpenRow {...props} />;
+  return <ReadRow {...props} entry={item.stored} pencil={pencil} />;
+});
+
+function ReadRow({
+  item: { id },
+  entry,
+  pencil,
+  cached,
+  rendering,
+  play,
+  save,
+  onOpen,
+}: RowProps & { entry: LexiconEntry; pencil: React.RefObject<HTMLButtonElement | null> }) {
+  const t = useUiText().lexicon;
+  const lang = useLang();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+
+  async function confirm(confirmed: boolean) {
+    setBusy(true);
+    const error = await save(id, entry, { ...entry, confidence: confirmed ? "high" : "check" });
+    setBusy(false);
+    if (error) {
+      toast({ tone: "error", title: fill(t.saveFailed, { name: entry.grapheme }), detail: error });
+    }
+  }
+
+  const editLabel = fill(t.editFor, { name: entry.grapheme });
+  const noteLabel = fill(t.noteFor, { name: entry.grapheme });
+
+  return (
+    <li className={cn(ROW, "hover:bg-muted/50")}>
+      <Checkbox
+        checked={entry.confidence === "high"}
+        disabled={busy}
+        onCheckedChange={(value) => void confirm(value === true)}
+        aria-label={fill(t.confirmedFor, { name: entry.grapheme })}
+        className="shrink-0"
+      />
+      <span className="w-32 shrink-0 truncate text-sm font-medium sm:w-40" title={entry.grapheme}>
+        {entry.grapheme}
+      </span>
+      <span
+        className="text-primary-ink min-w-0 flex-1 truncate text-sm lg:w-52 lg:flex-none"
+        title={soundOf(entry)}
+      >
+        {soundOf(entry)}
+      </span>
+      <Previews id={id} entry={entry} cached={cached} rendering={rendering} play={play} />
+      <FishBadge use={fishUse(entry, lang)} />
+
+      <div className="ml-auto flex shrink-0 items-center gap-0.5">
+        {entry.note && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                className="text-muted-foreground"
+                title={entry.note}
+                aria-label={noteLabel}
+              >
+                <StickyNote aria-hidden />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="text-sm" aria-label={noteLabel}>
+              {entry.note}
+            </PopoverContent>
+          </Popover>
+        )}
+        <Button
+          ref={pencil}
+          size="icon-xs"
+          variant="ghost"
+          className="text-muted-foreground"
+          title={editLabel}
+          aria-label={editLabel}
+          onClick={() => onOpen(id, entry.grapheme)}
+        >
+          <Pencil aria-hidden />
+        </Button>
+        <Lookups name={entry.grapheme} />
+      </div>
+    </li>
   );
 }
 
 /**
- * One entry: confirm it, hear it, re-roll it, or edit it in place.
+ * An entry being edited, in fields as wide as the text they replace.
  *
- * Editing swaps the three text cells for inputs of the same widths rather than expanding the
- * row into a form. The row keeps its height and its buttons, so the loop this page exists for
- * - hear it, change it, hear it again - never has a form opening and closing across it.
- *
- * It is entered from the pencil, not from clicking the row. The cells hold text a reviewer
- * selects and copies, and a whole row that turns into inputs when brushed is a row that
- * cannot be read.
+ * What is typed stays here until Save, so a half-typed name is never stored and several rows
+ * can be open at once.
  */
-function Row({
-  entry,
-  index,
-  lang,
-  editing,
+function OpenRow({
+  item: { id, stored, seed },
   cached,
-  preview,
-  onChange,
-  onOpen,
+  rendering,
+  play,
+  save,
   onClose,
-  onRemove,
-  onConfirm,
-}: {
-  entry: LexiconEntry;
-  index: number;
-  lang: Lang;
-  editing: boolean;
-  cached: CacheState;
-  preview: ReturnType<typeof usePreview>;
-  onChange: (change: Partial<LexiconEntry>) => void;
-  onOpen: () => void;
-  onClose: () => void;
-  onRemove: () => void;
-  onConfirm: (confirmed: boolean) => void;
-}) {
+  onDrop,
+  onUnsaved,
+}: RowProps) {
   const t = useUiText().lexicon;
-  const playable = Boolean(entry.grapheme.trim() && (entry.ipa ?? entry.alias ?? "").trim());
-  const ipa = formKind(entry) === "ipa";
-  const removeLabel = fill(t.removeFor, { name: entry.grapheme || t.thisEntry });
+  const [draft, setDraft] = useState<LexiconEntry>(() => stored ?? { ...BLANK, grapheme: seed ?? "" });
+  const [opened] = useState(draft);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<SaveError>(null);
+  const changed = !sameEntry(draft, opened);
+  useEffect(() => {
+    onUnsaved(id, changed);
+    return () => onUnsaved(id, false);
+  }, [id, changed, onUnsaved]);
+
+  // Read from which key is present rather than which is non-empty, so clearing the field does
+  // not flip it to the other notation.
+  const ipa = draft.ipa !== undefined;
+  const name = draft.grapheme || t.thisEntry;
+  const change = (part: Partial<LexiconEntry>) => setDraft((current) => ({ ...current, ...part }));
+
+  async function send(after: LexiconEntry | null) {
+    setBusy(true);
+    setError(null);
+    const failed = await save(id, stored, after);
+    setBusy(false);
+    if (failed) setError(failed);
+    else onClose(id);
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!busy) void send(draft);
+  }
+
+  function cancel() {
+    if (stored) onClose(id);
+    else onDrop(id);
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    // Escape while composing Korean or Chinese closes the input method, not the row.
+    if (event.key !== "Escape" || event.nativeEvent.isComposing || busy) return;
+    cancel();
+  }
+
+  const removeLabel = fill(t.removeFor, { name });
+  // A preview rendered before the sound was edited is not a preview of what is in the field.
+  const cachedNow = stored && sameSound(stored, draft) ? cached : EMPTY_CACHE;
 
   return (
-    <div
-      className={cn(
-        "flex items-center gap-3 px-3 py-1.5",
-        editing ? "bg-muted/30" : "hover:bg-muted/50",
-      )}
-    >
-      <Checkbox
-        checked={entry.confidence === "high"}
-        onCheckedChange={(value) => onConfirm(value === true)}
-        aria-label={fill(t.confirmedFor, { name: entry.grapheme || t.thisEntry })}
-        className="shrink-0"
-      />
-
-      {editing ? (
-        // No overflow-hidden, unlike the row at rest: the fields are fixed widths and a
-        // flex-1, so nothing here overflows, and a clip would cut the focus outline off at
-        // the first and last field.
-        <div className="flex flex-1 items-center gap-3">
-          <Input
-            value={entry.grapheme}
-            onChange={(event) => onChange({ grapheme: event.target.value })}
-            placeholder={t.writtenPlaceholder}
-            aria-label={t.written}
-            title={t.writtenHint}
-            className={cn("w-40 shrink-0", FIELD)}
-            autoFocus
-          />
-          <div className="flex w-52 shrink-0 items-center gap-1">
-            {/* The slashes are decoration inside the field, not content: IPA is written
-                between them everywhere else, and the validator rejects a rule that actually
-                contains one. Rendering them here says which notation is in force without
-                putting a character in the value. */}
-            {ipa ? (
-              <div className="border-input focus-within:border-ring dark:bg-input/30 flex h-7 flex-1 items-center gap-0.5 rounded-lg border px-2 text-sm">
-                <span aria-hidden className="text-muted-foreground/60 select-none">
-                  /
-                </span>
-                <input
-                  value={entry.ipa ?? ""}
-                  onChange={(event) => onChange({ ipa: event.target.value })}
-                  placeholder={t.ipaPlaceholder}
-                  aria-label={t.ipa}
-                  className="placeholder:text-muted-foreground/45 w-full min-w-0 flex-1 bg-transparent outline-none"
-                />
-                <span aria-hidden className="text-muted-foreground/60 select-none">
-                  /
-                </span>
-              </div>
-            ) : (
-              <Input
-                value={entry.alias ?? ""}
-                onChange={(event) => onChange({ alias: event.target.value })}
-                placeholder={t.respellingPlaceholder}
-                aria-label={t.respelling}
-                title={t.respellingHint}
-                className={cn("flex-1", FIELD)}
+    <li className="bg-muted/30">
+      <form className={ROW} onSubmit={submit} onKeyDown={onKeyDown}>
+        <Checkbox
+          checked={draft.confidence === "high"}
+          onCheckedChange={(value) => change({ confidence: value === true ? "high" : "check" })}
+          aria-label={fill(t.confirmedFor, { name })}
+          className="shrink-0"
+        />
+        <Input
+          value={draft.grapheme}
+          onChange={(event) => change({ grapheme: event.target.value })}
+          placeholder={t.writtenPlaceholder}
+          aria-label={t.written}
+          title={t.writtenHint}
+          className={cn("w-32 shrink-0 scroll-mt-32 sm:w-40", FIELD)}
+          autoFocus={!opened.grapheme}
+        />
+        <div className="flex min-w-0 flex-1 items-center gap-1 lg:w-52 lg:flex-none">
+          {/* The slashes are decoration inside the field, not content: the validator rejects a
+              rule that contains one. */}
+          {ipa ? (
+            <div className="border-input focus-within:border-ring dark:bg-input/30 flex h-7 min-w-0 flex-1 items-center gap-0.5 rounded-lg border px-2 text-sm">
+              <span aria-hidden className="text-muted-foreground select-none">
+                /
+              </span>
+              <input
+                value={draft.ipa ?? ""}
+                onChange={(event) => change({ ipa: event.target.value })}
+                placeholder={t.ipaPlaceholder}
+                aria-label={t.ipa}
+                className="placeholder:text-muted-foreground w-full min-w-0 flex-1 scroll-mt-32 bg-transparent outline-none placeholder:italic"
+                autoFocus={Boolean(opened.grapheme)}
               />
-            )}
-            {/* Switching clears the other field rather than keeping it, because an entry
-                holding both is one ElevenLabs would resolve arbitrarily. */}
-            <Button
-              size="icon"
-              variant={ipa ? "secondary" : "ghost"}
-              aria-pressed={ipa}
-              className="size-7 shrink-0 text-sm"
-              title={
-                ipa ? fill(t.writeIpaOnly, { models: PHONEME_MODEL_LIST }) : t.switchToRespelling
-              }
-              aria-label={ipa ? t.switchRespelling : t.switchIpa}
-              onClick={() =>
-                onChange(ipa ? { ipa: undefined, alias: "" } : { alias: undefined, ipa: "" })
-              }
-            >
-              {/* Struck through while off, so the button says which notation is in force on
-                  its own - an unpressed ghost button and a pressed one are a shade apart, and
-                  a shade is not enough to tell IPA from a respelling at a glance. */}
-              <span className={cn(!ipa && "line-through decoration-2")}>ʒ</span>
-            </Button>
-          </div>
-          <Input
-            value={entry.note ?? ""}
-            onChange={(event) => onChange({ note: event.target.value })}
-            placeholder={t.notePlaceholder}
-            aria-label={t.note}
-            title={t.noteHint}
-            className={cn("flex-1", FIELD)}
-          />
-        </div>
-      ) : (
-        <div className="flex flex-1 items-baseline gap-3 overflow-hidden">
-          <span className="w-40 shrink-0 truncate text-sm font-medium">
-            {entry.grapheme || <span className="text-muted-foreground">{t.newEntry}</span>}
-          </span>
-          <span className="text-primary-ink w-52 shrink-0 truncate text-sm">
-            {entry.alias ? `“${entry.alias}”` : `/${entry.ipa}/`}
-          </span>
-          <FishBadge use={fishUse(entry, lang)} />
-          <span className="truncate text-xs">{entry.note}</span>
-        </div>
-      )}
-
-      <div className="flex shrink-0 items-center gap-0.5">
-        {/* Only while open, so the one irreversible control on the page is never a
-            mis-click away from a row somebody is only reading. */}
-        {editing && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="text-destructive size-6"
-            title={removeLabel}
-            aria-label={removeLabel}
-            onClick={onRemove}
-          >
-            <Trash2 className="size-3" aria-hidden />
-          </Button>
-        )}
-
-        <Button
-          size="icon"
-          variant="ghost"
-          className={cn("size-6", editing ? "text-primary-ink" : "text-muted-foreground")}
-          title={editing ? t.doneEditing : fill(t.editFor, { name: entry.grapheme || t.thisEntry })}
-          aria-label={editing ? t.doneEditing : fill(t.editFor, { name: entry.grapheme || t.thisEntry })}
-          onClick={editing ? onClose : onOpen}
-        >
-          {editing ? (
-            <Check className="size-3" aria-hidden />
+              <span aria-hidden className="text-muted-foreground select-none">
+                /
+              </span>
+            </div>
           ) : (
-            <Pencil className="size-3" aria-hidden />
+            <Input
+              value={draft.alias ?? ""}
+              onChange={(event) => change({ alias: event.target.value })}
+              placeholder={t.respellingPlaceholder}
+              aria-label={t.respelling}
+              title={t.respellingHint}
+              className={cn("min-w-0 flex-1 scroll-mt-32", FIELD)}
+              autoFocus={Boolean(opened.grapheme)}
+            />
           )}
+          {/* Switching clears the other field rather than keeping it, because an entry holding
+              both is one ElevenLabs would resolve arbitrarily. */}
+          <Button
+            type="button"
+            size="icon-sm"
+            variant={ipa ? "secondary" : "ghost"}
+            aria-pressed={ipa}
+            title={ipa ? fill(t.writeIpaOnly, { models: PHONEME_MODEL_LIST }) : t.switchToRespelling}
+            aria-label={ipa ? t.switchRespelling : t.switchIpa}
+            onClick={() =>
+              change(ipa ? { ipa: undefined, alias: "" } : { alias: undefined, ipa: "" })
+            }
+          >
+            {/* Struck through while off: a pressed and an unpressed button are only a shade
+                apart, which does not tell IPA from a respelling at a glance. */}
+            <span className={cn(!ipa && "line-through decoration-2")}>ʒ</span>
+          </Button>
+        </div>
+        <Previews id={id} entry={draft} cached={cachedNow} rendering={rendering} play={play} />
+        <Input
+          value={draft.note ?? ""}
+          onChange={(event) => change({ note: event.target.value || undefined })}
+          placeholder={t.notePlaceholder}
+          aria-label={t.note}
+          title={t.noteHint}
+          className={cn("min-w-32 flex-1", FIELD)}
+        />
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {stored && (
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              className="text-destructive"
+              title={removeLabel}
+              aria-label={removeLabel}
+              disabled={busy}
+              onClick={() => void send(null)}
+            >
+              <Trash2 aria-hidden />
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            title={t.cancel}
+            aria-label={t.cancel}
+            disabled={busy}
+            onClick={cancel}
+          >
+            <X aria-hidden />
+          </Button>
+          <Button type="submit" size="xs" disabled={busy}>
+            {t.save}
+          </Button>
+          <Lookups name={draft.grapheme} />
+        </div>
+      </form>
+      {error && (
+        <p role="alert" className="text-destructive px-3 pb-2 text-sm">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function sameSound(a: LexiconEntry, b: LexiconEntry): boolean {
+  return a.grapheme === b.grapheme && a.ipa === b.ipa && a.alias === b.alias;
+}
+
+/** Links to the lines that say a name, in each explorer. */
+function Lookups({ name }: { name: string }) {
+  const t = useUiText().lexicon;
+  const place = usePlace();
+  return SECTIONS.map(({ letter, what, href }) => {
+    // The letter, not three identical glasses: which corpus each one searches is the only
+    // thing that tells them apart.
+    const glyph = (
+      <>
+        <Search className="size-3" aria-hidden />
+        <span className="text-xs leading-none font-semibold">{letter}</span>
+      </>
+    );
+
+    // Split rather than one Button with `disabled`, because `disabled` on a Button rendering
+    // `asChild` styles an anchor without disabling it.
+    if (!name.trim()) {
+      return (
+        <Button
+          key={letter}
+          type="button"
+          size="xs"
+          variant="ghost"
+          className="gap-0.5 px-1"
+          disabled
+          title={t.nameItFirst}
+        >
+          {glyph}
         </Button>
+      );
+    }
+    const label = fill(t.findThatSay, { what: t[what], name });
+    return (
+      <Button
+        key={letter}
+        asChild
+        size="xs"
+        variant="ghost"
+        className="text-muted-foreground gap-0.5 px-1"
+        title={label}
+      >
+        {/* A new tab: another row may be open with something typed in it. */}
+        <a href={localeHref(place, href(name))} target="_blank" rel="noreferrer" aria-label={label}>
+          {glyph}
+        </a>
+      </Button>
+    );
+  });
+}
 
-        {/* A new tab, deliberately. The editor holds an unsaved draft - navigating away in
-            this one would discard every edit made since the last save, which is a steep
-            price for looking something up.
+/**
+ * Hear an entry, or pay for a fresh take of it. English only: the preview sentences are
+ * English's, and the route refuses every other language.
+ */
+function Previews({
+  id,
+  entry,
+  cached,
+  rendering,
+  play,
+}: {
+  id: number;
+  entry: LexiconEntry;
+  cached: CacheState;
+  rendering: PreviewMode | null;
+  play: Play;
+}) {
+  const t = useUiText().lexicon;
+  if (useLang() !== BASE_LANG) return null;
+  const playable = Boolean(entry.grapheme.trim() && (entry.ipa ?? entry.alias ?? "").trim());
 
-            Split rather than one Button with `disabled`, because `disabled` on a Button
-            rendering `asChild` styles an anchor without disabling it: the link would still
-            be clickable, and would open the explorer searching for nothing. */}
-        {SECTIONS.map(({ letter, what, href }) => {
-          // The letter, not three identical glasses: the three sit side by side, and which
-          // corpus each one searches is the only thing that tells them apart.
-          const glyph = (
-            <>
-              <Search className="size-3" aria-hidden />
-              <span className="text-[10px] leading-none font-semibold">{letter}</span>
-            </>
-          );
-          const label = fill(t.findThatSay, { what: t[what], name: entry.grapheme });
-
-          return entry.grapheme.trim() ? (
+  return (
+    <div className="flex shrink-0 items-center">
+      {PREVIEW_MODES.map((mode) => {
+        const busy = rendering === mode;
+        const onDisk = cached[mode];
+        return (
+          <span key={mode} className="flex items-center">
             <Button
-              key={letter}
-              asChild
-              size="icon"
+              type="button"
+              size="sm"
               variant="ghost"
-              className="text-muted-foreground h-6 w-auto gap-0.5 px-1"
-              title={label}
+              className="px-2 text-xs"
+              disabled={!playable || busy}
+              title={onDisk ? t.alreadyRendered : mode === "word" ? t.hearAlone : t.hearInLine}
+              onClick={() => void play(id, entry, mode)}
             >
-              <a href={href(entry.grapheme)} target="_blank" rel="noreferrer" aria-label={label}>
-                {glyph}
-              </a>
+              {/* The label stays put while a render is in flight: an ellipsis would resize the
+                  button and move the one beside it. The spinner to the right says it works. */}
+              {t.modes[mode]}
             </Button>
-          ) : (
+            {/* Greyed until there is something to replace: re-rolling a take that does not
+                exist is just rendering it, which the button to the left already does. */}
             <Button
-              key={letter}
-              size="icon"
+              type="button"
+              size="icon-xs"
               variant="ghost"
-              className="text-muted-foreground/30 h-6 w-auto gap-0.5 px-1"
-              disabled
-              title={t.nameItFirst}
+              aria-label={fill(t.rerollFor, { mode: t.modes[mode], name: entry.grapheme })}
+              title={onDisk ? t.rerollHint : t.nothingCached}
+              className="text-muted-foreground"
+              disabled={!playable || !onDisk || busy}
+              onClick={() => void play(id, entry, mode, true)}
             >
-              {glyph}
+              <RefreshCw className={cn(busy && "animate-spin")} aria-hidden />
             </Button>
-          );
-        })}
-
-        {PREVIEW_MODES.map((mode) => {
-          // Only the pressed button waits. Disabling the whole table while one render is in
-          // flight punishes everyone for a request that concerns one row.
-          const rendering = preview.busy?.index === index && preview.busy.mode === mode;
-          const onDisk = cached[mode];
-
-          return (
-            <span key={mode} className="flex items-center">
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2 text-xs"
-                disabled={!playable || rendering}
-                title={onDisk ? t.alreadyRendered : mode === "word" ? t.hearAlone : t.hearInLine}
-                onClick={() => void preview.play(entry, mode, index)}
-              >
-                {/* The label stays put while a render is in flight. Swapping it for an
-                    ellipsis resized the button, moving the one beside it under a cursor
-                    already on the way to it. The spinner to the right says it is working. */}
-                {t.modes[mode]}
-              </Button>
-
-              {/* Greyed until there is something to replace: re-rolling a take that does not
-                  exist is just rendering it, which the button to the left already does. */}
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={fill(t.rerollFor, { mode: t.modes[mode], name: entry.grapheme })}
-                title={onDisk ? t.rerollHint : t.nothingCached}
-                className={cn(
-                  "size-6",
-                  onDisk || rendering ? "text-muted-foreground" : "text-muted-foreground/30",
-                )}
-                disabled={!playable || !onDisk || rendering}
-                onClick={() => void preview.play(entry, mode, index, true)}
-              >
-                <RefreshCw className={cn("size-3", rendering && "animate-spin")} aria-hidden />
-              </Button>
-            </span>
-          );
-        })}
-      </div>
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -1034,7 +1259,7 @@ function FishBadge({ use }: { use: FishUse }) {
     <span
       title={title}
       className={cn(
-        "w-24 shrink-0 text-[11px]",
+        "text-[11px]",
         use === "unused" ? "text-amber-500" : "text-muted-foreground",
       )}
     >

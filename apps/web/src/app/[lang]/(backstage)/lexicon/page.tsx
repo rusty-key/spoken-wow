@@ -15,7 +15,7 @@ import { generationRoster } from "@/lib/generation/status";
 import { can } from "@/lib/permissions";
 import { aiAllowedIn } from "@/lib/teams/kind";
 import { readGenerationSettings, speakingConfig } from "@/lib/generation/preference";
-import { Contained, Wide } from "@/components/Width";
+import { Contained } from "@/components/Width";
 
 export const metadata: Metadata = { title: "Pronunciation · Spoken" };
 
@@ -71,10 +71,8 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
       <Contained>
         <h1 className="text-xl font-semibold">{t.title}</h1>
         <p className="text-muted-foreground mt-1 mb-5 text-sm">{t.lede}</p>
-      </Contained>
-      <Wide>
         <LexiconEditor initial={lexicon} modelId={config.modelId} initialCache={cached} />
-      </Wide>
+      </Contained>
     </main>
   );
 }

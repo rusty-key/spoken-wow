@@ -10,10 +10,22 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Lang } from "@/lib/lang";
+
+import type { LexiconEntry } from "./lexicon";
+
 const { closeDb } = await import("@/lib/db");
 const { asSystem, dropTeam, newTeamIn } = await import("@/lib/teams/testing");
 const { asTeam } = await import("@/lib/teams/acting");
-const { dictionaryFor, readLexicon, resync, sync, writeLexicon } = await import("./dictionary");
+const { dictionaryFor, editLexicon, readLexicon, resync, sync } = await import("./dictionary");
+
+/** Replace the whole lexicon in one save. */
+const writeLexicon = (
+  entries: LexiconEntry[],
+  by: string,
+  options?: Parameters<typeof editLexicon>[3],
+  lang: Lang = "enUS",
+) => editLexicon(lang, () => ({ entries, result: null }), by, options);
 
 const ENTRIES = [
   {

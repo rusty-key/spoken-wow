@@ -3,17 +3,23 @@
  *
  * The same boundary as the generation settings, and for the same reason: GET is
  * `regenerate`, because someone about to spend characters is entitled to know how the
- * names in their line will be said, and PUT/DELETE are `configure`, because a phoneme rule
+ * names in their line will be said, and PATCH/POST are `configure`, because a phoneme rule
  * applies to everything anyone generates afterwards.
  *
- * PUT answers 200 even when the upload to ElevenLabs failed. The save itself succeeded, the
- * stored entries are what the page should now show, and reporting that as an error would
- * invite an admin to retype an edit that is already safely in Postgres. `syncError` and the
- * `pending` state carry the bad news instead, and POST retries just the upload.
+ * PATCH stores one entry and POST uploads the whole lexicon. Apart, because every upload sends
+ * every rule: someone confirming twenty names in a row needs twenty saves and one upload. Until
+ * the POST the lexicon reads as `pending`, so an editor closed in between leaves a page that
+ * says so and offers the upload.
  */
 import { requireApiKey, requireIn } from "@/lib/generation/authz";
-import { readLexicon, resync, writeLexicon } from "@/lib/generation/dictionary";
-import { LexiconError, validateLexicon } from "@/lib/generation/lexicon";
+import { editLexicon, LexiconConflict, readLexicon, resync } from "@/lib/generation/dictionary";
+import {
+  EntryChanged,
+  LexiconError,
+  replaceEntry,
+  validateEntry,
+  type LexiconEntry,
+} from "@/lib/generation/lexicon";
 
 export const dynamic = "force-dynamic";
 
@@ -25,37 +31,49 @@ export async function GET(request: Request) {
   return Response.json(await readLexicon(lang));
 }
 
-export async function PUT(request: Request) {
+/**
+ * Replace, add or remove one entry: `{ before, after }`, either of them null.
+ *
+ * 409 when the entry is no longer `before`, with what is stored now, so the editor can show it.
+ */
+export async function PATCH(request: Request) {
   const { session, lang, denied } = await requireIn(request, "configure");
   if (denied) return denied;
 
-  // The upload spends nothing, but it is a write to the admin's own ElevenLabs account and
-  // there is no server key to make it with. Refusing before the save keeps the two in step:
-  // a lexicon stored here that no dictionary anywhere reflects is the state `pending` exists
-  // to report, not one to create on purpose.
-  const { key, denied: noKey } = await requireApiKey(session.user.id);
+  // Refused before the save: without a key the entry could be stored but never uploaded, and
+  // the page would show pronunciations no line is spoken with.
+  const { denied: noKey } = await requireApiKey(session.user.id);
   if (noKey) return noKey;
 
-  let entries;
   try {
-    entries = validateLexicon(await request.json());
+    const { before, after } = await readEdit(request);
+    const { lexicon } = await editLexicon(
+      lang,
+      (current) => ({ entries: replaceEntry(current, before, after), result: null }),
+      session.user.id,
+    );
+    return Response.json({ entry: after, sync: lexicon.sync });
   } catch (error) {
-    // A validation failure is the caller's fault and a JSON parse failure is too, so both are
-    // 400 - but only LexiconError text is safe to hand back verbatim.
-    const message = error instanceof LexiconError ? error.message : "invalid lexicon body";
-    return Response.json({ error: message }, { status: 400 });
+    if (error instanceof LexiconError) return Response.json({ error: error.message }, { status: 400 });
+    if (error instanceof EntryChanged) {
+      return Response.json({ error: error.message, stored: error.stored }, { status: 409 });
+    }
+    if (error instanceof LexiconConflict) return Response.json({ error: error.message }, { status: 409 });
+    throw error;
   }
-
-  const { lexicon, syncError } = await writeLexicon(
-    entries,
-    session.user.id,
-    { apiKey: key },
-    lang,
-  );
-  return Response.json({ ...lexicon, syncError });
 }
 
-/** Retry the upload for a lexicon already saved. */
+async function readEdit(
+  request: Request,
+): Promise<{ before: LexiconEntry | null; after: LexiconEntry | null }> {
+  const body = (await request.json().catch(() => null)) as { before?: unknown; after?: unknown } | null;
+  const before = body?.before ? validateEntry(body.before) : null;
+  const after = body?.after ? validateEntry(body.after) : null;
+  if (!before && !after) throw new LexiconError("send the entry before, after, or both");
+  return { before, after };
+}
+
+/** Upload the lexicon as it is stored. */
 export async function POST(request: Request) {
   const { session, lang, denied } = await requireIn(request, "configure");
   if (denied) return denied;
