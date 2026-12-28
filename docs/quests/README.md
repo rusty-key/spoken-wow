@@ -1430,8 +1430,11 @@ keeping it writes that line's translation, `localeText` included, with no new li
 
 If the picked line already has a translation, the row shows it and Keep becomes **Replace
 translation**. The page sends which version it showed, so a translation changed since is not replaced;
-a bulk keep never replaces one. The old text stays in the line's history. A picked line that is gone
-by then, or that the NPC no longer speaks, is refused rather than written as a new line.
+a bulk keep never replaces one. A text with fewer player tokens than the translation, or one plain
+line over a male and a female one, is refused until the reviewer confirms it, as a correction is
+(`dropped-tokens.ts`). The old text stays in the line's history, and while the replacement is live the
+row cannot be reopened or dropped: put the old text back in the explorer first. A picked line that is
+gone by then, or that the NPC no longer speaks, is refused rather than written as a new line.
 
 What a match writes depends on what the line has. If it already has a row in the language,
 the NPC becomes one more speaker, unless it already is one. If it only has English, the
