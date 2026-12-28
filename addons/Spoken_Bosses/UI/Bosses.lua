@@ -142,16 +142,19 @@ function Bosses:IsRevealed(map, key)
 	return Found(map, key) or Unlocked()
 end
 
-local function OnlyFound()
-	return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumFoundOnly == true and not Unlocked()
+local function FoundChosen()
+	return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumFoundOnly == true
 end
 
--- Unfound Only: the bosses met are left out, and what holds no other.
+local function OnlyFound()
+	return FoundChosen() and not Unlocked()
+end
+
 local function OnlyUnfound()
 	return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumUnfoundOnly == true
 end
 
--- Whether Found Only and Unfound Only keep what holds `found` bosses met of `total`.
+-- Whether the filters keep what holds `found` bosses met of `total`.
 local function Listed(found, total)
 	return not (OnlyFound() and found == 0) and not (OnlyUnfound() and found == total)
 end
@@ -664,8 +667,7 @@ local function Build(panel)
 		search = L.BOSSES_SEARCH,
 		none = L.BOSSES_NONE,
 		only = L.BOSSES_FOUND_ONLY,
-		onlyGet = OnlyFound,
-		onlyChosen = function() return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumFoundOnly == true end,
+		onlyGet = FoundChosen,
 		onlySet = function(on) if SpokenBossesSettings then SpokenBossesSettings.compendiumFoundOnly = on end end,
 		unfound = L.BOSSES_UNFOUND_ONLY,
 		unfoundGet = OnlyUnfound,

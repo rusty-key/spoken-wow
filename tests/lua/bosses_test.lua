@@ -475,15 +475,15 @@ tab.unlock.set(false)
 ---------------------------------------------------------------- Unfound Only
 do
     local opts, menu = Bosses.list.opts, Bosses.bosses.filterMenu
-    local function Pick(i) stub.OpenDropdown(menu)[i].func() end
+    local function Pick(text) stub.PickDropdown(menu, text) end
     local function Saved()
         return tostring(SpokenBossesSettings.compendiumFoundOnly) .. "|" .. tostring(SpokenBossesSettings.compendiumUnfoundOnly)
     end
     local count = RowFor("Deadmines").count.text
     Expect("the filter menu holds Found Only, then Unfound Only", opts.only .. "|" .. opts.unfound, "Found Only|Unfound Only")
-    Pick(2)
+    Pick("Found Only")
     Expect("(Found Only on)", Saved(), "true|false")
-    Pick(3)
+    Pick("Unfound Only")
     Expect("Unfound Only turns Found Only off", Saved(), "false|true")
     if not Has(Shown(), second) then Click("Deadmines") end
     Expect("...it leaves out the boss met", Has(Shown(), "Edwin VanCleef"), false)
@@ -501,11 +501,11 @@ do
     Expect("...with every boss met, no banner is left", Shown(), "")
     Bosses.IsBossFound = isFound
     tab.unlock.set(true)
-    Pick(2)
+    Pick("Found Only")
     Expect("Found Only is shown chosen though Unlock Unfound Bosses lists every one", Saved() .. "|"
         .. tostring(stub.OpenDropdown(menu)[2].checked) .. "|" .. tostring(Has(Shown(), second)), "true|false|true|true")
     tab.unlock.set(false)
-    Pick(1)
+    Pick("All")
     Expect("...and All takes the filter off", Saved(), "false|false")
 end
 

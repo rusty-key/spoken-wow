@@ -1061,7 +1061,7 @@ List.__index = List
 
 --- The list down a tab's left: a search box, the filter menu beside it, and an inset of rows under
 --- them running to the window's foot. opts = { search = text, none = text, only = text, onlyGet(),
---- onlyChosen(), onlySet(on), unfound = text, unfoundGet(), unfoundSet(on),
+--- onlySet(on), unfound = text, unfoundGet(), unfoundSet(on),
 --- checks = { { label, get(), set(on) }... }, arrange = { values, describe(value), get(), set(value) },
 --- build() -> items,
 --- isSelected(item), onClick(item), onSearch(), onHidden(), addScrollBar(scroll, child, inset),
@@ -1073,8 +1073,8 @@ List.__index = List
 --- what it showed. The search does not call it: what it hides comes back when it is cleared. The filter
 --- menu is the spellbook's, the arrow beside its search box, in sections: one choice of All, `only`
 --- (Started Only, Discovered Only, Found Only) and `unfound`, its opposite; any other checks as
---- checkboxes; and where the tab can arrange its tree more than one way, those ways. onlyChosen is what
---- the menu shows where the tab's Unlock switch keeps `only` from taking effect (onlyGet).
+--- checkboxes; and where the tab can arrange its tree more than one way, those ways. onlyGet is
+--- the player's choice, also where the tab's Unlock switch lists everything despite it.
 --- An item is { label, count, total, open, locked, missing }
 --- and one of:
 --- - style = "banner": across the list, for a continent, a section or a type: its plus or minus,
@@ -1177,10 +1177,10 @@ function C.NewList(panel, opts)
 		if was and not Listed() and opts.onHidden then opts.onHidden() end
 		Rescroll()
 	end
-	-- One choice, not two switches: both filters on would leave out every row.
+	-- Both filters on would leave out every row, so the menu sets them as one choice.
 	local function Choice()
 		if opts.unfoundGet() then return "unfound" end
-		return (opts.onlyChosen or opts.onlyGet)() and "only" or "all"
+		return opts.onlyGet() and "only" or "all"
 	end
 	local function Choose(value)
 		opts.onlySet(value == "only")
@@ -1191,7 +1191,6 @@ function C.NewList(panel, opts)
 		opts.arrange.set(value)
 		Changed()
 	end
-	-- What the menu holds, in sections with a divider between them.
 	local sections = {}
 	local function Radios(values, describe, get, set)
 		local section = {}
@@ -1645,9 +1644,9 @@ end
 --- Build the items again and draw them. Returns the items.
 function List:Render()
 	local items = self.opts.build()
-	local onlyFound = self.opts.onlyGet and self.opts.onlyGet()
 	local unlock = self.panel.tab and self.panel.tab.unlock
 	local unlocked = unlock and unlock.get and unlock.get()
+	local onlyFound = not unlocked and self.opts.onlyGet and self.opts.onlyGet()
 	local y = Pixels(self.child, LIST_TOP, 0)
 	local underBanner = false
 	for i, item in ipairs(items) do
@@ -2381,36 +2380,34 @@ do
 			frame:Hide()
 			if same then return true end
 		end
-		local entries, starts = {}, {}
-		for _, section in ipairs(list.filterSections) do
-			if #entries > 0 then starts[#entries + 1] = true end
-			for _, entry in ipairs(section) do table.insert(entries, entry) end
-		end
-		local y, widest, drawn = -INSET.top, MIN_WIDTH, 0
-		for i, entry in ipairs(entries) do
-			if starts[i] then
-				drawn = drawn + 1
-				local divider = Divider(frame, drawn)
+		local sections = list.filterSections
+		local y, widest, shown = -INSET.top, MIN_WIDTH, 0
+		for i, section in ipairs(sections) do
+			if i > 1 then
+				local divider = Divider(frame, i - 1)
 				divider:ClearAllPoints()
 				divider:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET.left, y)
 				divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -INSET.right, y)
 				divider:Show()
 				y = y - DIVIDER
 			end
-			local row = FilterRow(frame, i)
-			row.entry = entry
-			row.label:SetText(entry.label)
-			PaintRow(row)
-			row:ClearAllPoints()
-			row:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET.left, y)
-			row:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -INSET.right, y)
-			row:Show()
-			local width = (row.mark:GetWidth() or 16) + 7 + (row.label:GetStringWidth() or 0) + 20
-			if width > widest then widest = width end
-			y = y - ROW
+			for _, entry in ipairs(section) do
+				shown = shown + 1
+				local row = FilterRow(frame, shown)
+				row.entry = entry
+				row.label:SetText(entry.label)
+				PaintRow(row)
+				row:ClearAllPoints()
+				row:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET.left, y)
+				row:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -INSET.right, y)
+				row:Show()
+				local width = (row.mark:GetWidth() or 16) + 7 + (row.label:GetStringWidth() or 0) + 20
+				if width > widest then widest = width end
+				y = y - ROW
+			end
 		end
-		for i = drawn + 1, #frame.dividers do frame.dividers[i]:Hide() end
-		for i = #entries + 1, #frame.rows do
+		for i = #sections, #frame.dividers do frame.dividers[i]:Hide() end
+		for i = shown + 1, #frame.rows do
 			frame.rows[i]:Hide()
 			frame.rows[i].entry = nil
 		end

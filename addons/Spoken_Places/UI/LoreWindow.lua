@@ -345,16 +345,18 @@ end
 
 -- Discovered Only, in the filter menu: the places not found are left out of the list unless
 -- Unlock Undiscovered Places is on, since that setting means the player wants the complete list.
-local function OnlyFound()
-	return not SpokenPlaces:ShowsUndiscovered() and SpokenPlaces:Get("loreDiscoveredOnly") == true
+local function FoundChosen()
+	return SpokenPlaces:Get("loreDiscoveredOnly") == true
 end
 
--- Undiscovered Only, its opposite: the places found are left out, and what holds nothing else.
+local function OnlyFound()
+	return FoundChosen() and not SpokenPlaces:ShowsUndiscovered()
+end
+
 local function OnlyUnfound()
 	return SpokenPlaces:Get("loreUndiscoveredOnly") == true
 end
 
--- Whether Discovered Only and Undiscovered Only keep a place.
 local function Kept(isFound)
 	return not (OnlyFound() and not isFound) and not (OnlyUnfound() and isFound)
 end
@@ -375,35 +377,28 @@ local function Voiced(mapID, key)
 	return voiced[at]
 end
 
-local function AnyVoiced(mapID)
-	if Voiced(mapID) then return true end
+-- Whether `test(mapID, key)` holds for a zone, its areas, dungeons or cities.
+local function AnyPlace(mapID, test)
+	if test(mapID) then return true end
 	for _, area in ipairs(Areas(mapID)) do
-		if Voiced(area.mapID, area.key) then return true end
+		if test(area.mapID, area.key) then return true end
 	end
 	for _, dungeon in ipairs(DungeonsIn(mapID)) do
-		if Voiced(dungeon.mapID, dungeon.key) then return true end
+		if test(dungeon.mapID, dungeon.key) then return true end
 	end
 	for _, city in ipairs(CitiesIn(mapID)) do
-		if AnyVoiced(city) then return true end
+		if AnyPlace(city, test) then return true end
 	end
 	return false
 end
 
--- Whether a zone still has something to find, itself included, of what Voiced Only lists.
-local function AnyUnfound(mapID)
-	local function Left(at, key) return not Found(at, key) and (not OnlyVoiced() or Voiced(at, key)) end
-	if Left(mapID) then return true end
-	for _, area in ipairs(Areas(mapID)) do
-		if Left(area.mapID, area.key) then return true end
-	end
-	for _, dungeon in ipairs(DungeonsIn(mapID)) do
-		if Left(dungeon.mapID, dungeon.key) then return true end
-	end
-	for _, city in ipairs(CitiesIn(mapID)) do
-		if AnyUnfound(city) then return true end
-	end
-	return false
+local function AnyVoiced(mapID) return AnyPlace(mapID, Voiced) end
+
+local function LeftToFind(mapID, key)
+	return not Found(mapID, key) and (not OnlyVoiced() or Voiced(mapID, key))
 end
+
+local function AnyUnfound(mapID) return AnyPlace(mapID, LeftToFind) end
 
 local function Missing(mapID)
 	local entry = SpokenPlaces:GetLore(mapID)
@@ -549,17 +544,17 @@ end
 
 -- What a banner counts: the places its zones' lines count, found out of all, of the lines Discovered
 -- Only and Voiced Only list; Undiscovered Only takes none out, or finishing a zone would lower the
--- count. Also how many lines it lists, and whether any of its zones is found,
+-- count. Also whether it lists any line, and whether any of its zones is found,
 -- listed or not, without which Discovered Only leaves it out.
 local function BannerCount(zones)
-	local found, total, listed, anyFound = 0, 0, 0, false
+	local found, total, listed, anyFound = 0, 0, false, false
 	for _, mapID in ipairs(zones) do
 		local isFound = not NothingFound(mapID)
 		anyFound = anyFound or isFound
 		if not (OnlyFound() and not isFound) and not (OnlyVoiced() and not AnyVoiced(mapID)) then
 			local f, t = Places(mapID)
 			found, total = found + f, total + t
-			if not OnlyUnfound() or AnyUnfound(mapID) then listed = listed + 1 end
+			listed = listed or not OnlyUnfound() or AnyUnfound(mapID)
 		end
 	end
 	return found, total, listed, anyFound
@@ -599,7 +594,7 @@ local function BuildRowList()
 				end
 			end)
 		end
-		local holds = not (OnlyVoiced() or OnlyUnfound()) or listed > 0
+		local holds = not (OnlyVoiced() or OnlyUnfound()) or listed
 		if (not searching or Matches(name) or #zones > 0) and not (unfound and OnlyFound()) and holds then
 			local open = searching and #zones > 0 or (not searching and continentOpen[continent])
 			table.insert(list, { style = "banner", kind = "continent", mapID = continent, label = name,
@@ -622,7 +617,7 @@ local function BuildRowList()
 				end
 			end)
 		end
-		local holds = not (OnlyVoiced() or OnlyUnfound()) or listed > 0
+		local holds = not (OnlyVoiced() or OnlyUnfound()) or listed
 		if #members > 0 and (not searching or Matches(label) or #zones > 0) and not (not anyFound and OnlyFound())
 			and holds then
 			local open = searching and #zones > 0 or (not searching and groupOpen[group.key])
@@ -878,8 +873,8 @@ function SpokenPlaces:RefreshLoreWindow(scrollToSelection)
 		scrollToSelection = true
 	end
 	local items = list:Render()
-	-- Where the player stands is found, so Undiscovered Only seldom lists it: the nearest line that
-	-- it does list is chosen, else its first banner, not a page for no row.
+	-- Undiscovered Only seldom lists where the player stands, which is found: a listed line is
+	-- chosen instead, or the page would be for no row.
 	if landing and selection and OnlyUnfound() and filter == "" and not Shows(selection) then
 		local first = items[1]
 		selection = NearestShown(selection) or first and { mapID = first.mapID, group = first.group } or selection
@@ -903,8 +898,7 @@ local function BuildPanel(p)
 		search = L.LORE_SEARCH,
 		none = L.LORE_SEARCH_NONE,
 		only = L.LORE_DISCOVERED_ONLY,
-		onlyGet = OnlyFound,
-		onlyChosen = function() return SpokenPlaces:Get("loreDiscoveredOnly") == true end,
+		onlyGet = FoundChosen,
 		onlySet = function(on) SpokenPlaces:Set("loreDiscoveredOnly", on) end,
 		unfound = L.LORE_UNDISCOVERED_ONLY,
 		unfoundGet = OnlyUnfound,

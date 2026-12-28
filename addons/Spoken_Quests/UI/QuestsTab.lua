@@ -126,7 +126,6 @@ local function OnlyFound()
     return Global().FoundOnly ~= false
 end
 
--- Unstarted Only, the opposite: started quests are left out, and what holds nothing else.
 local function OnlyUnfound()
     return Global().UnfoundOnly == true
 end

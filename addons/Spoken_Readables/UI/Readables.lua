@@ -234,12 +234,11 @@ local function OnlyFound()
 	return SpokenReadablesSettings and SpokenReadablesSettings.compendiumFoundOnly == true
 end
 
--- Unfound Only, the opposite: the readables found are left out, and what holds nothing else.
 local function OnlyUnfound()
 	return SpokenReadablesSettings ~= nil and SpokenReadablesSettings.compendiumUnfoundOnly == true
 end
 
--- Whether Found Only or Unfound Only leaves out what holds `found` of `total` found.
+-- Whether the filters leave out what holds `found` of `total` found.
 local function Unlisted(found, total)
 	return (OnlyFound() and found == 0) or (OnlyUnfound() and found == total)
 end

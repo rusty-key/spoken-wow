@@ -996,12 +996,12 @@ do
     -- With Voiced Only, a city no pack reads does not keep its zone.
     local audio = Z.HasAudio
     Z.HasAudio = function(_, mapID, key) return mapID == 1411 and key ~= nil end
-    stub.OpenDropdown(window.filterMenu)[5].func()
+    stub.PickDropdown(window.filterMenu, Z.L.LORE_VOICED_ONLY)
     Expect("...and with Voiced Only, only what is both voiced and not found", Shown(), "")
     found["1411/sen'jin village"] = nil
     Z:RefreshLoreWindow()
     Expect("...listed with the zone that holds it", Shown(), "Kalimdor|Durotar|Sen'jin Village")
-    stub.OpenDropdown(window.filterMenu)[5].func()
+    stub.PickDropdown(window.filterMenu, Z.L.LORE_VOICED_ONLY)
     Z.HasAudio = audio
     found = before
     showAll = true
