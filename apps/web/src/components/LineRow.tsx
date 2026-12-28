@@ -17,6 +17,7 @@ import { useState } from "react";
 
 import ReportsBadge from "./ReportsBadge";
 import TakeSelector from "./TakeSelector";
+import { bareDirection } from "@/lib/generation/narration";
 import { targetForLine } from "@/lib/reports/line-target";
 import { cn, endsSelection } from "@/lib/utils";
 import type { LineState } from "./Explorer";
@@ -166,6 +167,7 @@ export function SpeakerHeader({
   line,
   columns,
   onRename,
+  showDirection,
   showNpcPage,
   onNarrowToNpc,
   npcHref,
@@ -173,6 +175,8 @@ export function SpeakerHeader({
   line: ResultLine;
   columns: number;
   onRename: ((line: ResultLine, what: "npc" | "quest") => void) | null;
+  /** Off for a voice actor team, whose lines no model is directed on. */
+  showDirection: boolean;
   /** Whether the NPC's id links to its row on /npcs, which only an admin can open. */
   showNpcPage: boolean;
   onNarrowToNpc: (line: ResultLine) => void;
@@ -180,7 +184,8 @@ export function SpeakerHeader({
 }) {
   const lang = useLang();
   const place = usePlace();
-  const t = useUiText().catalogue.row;
+  const text = useUiText();
+  const t = text.catalogue.row;
   return (
     <tr className="cat-group">
       <th colSpan={columns} scope="colgroup">
@@ -207,6 +212,11 @@ export function SpeakerHeader({
             </>
           )}
         </span>
+        {showDirection && line.npcDirection && (
+          <span className="cat-group-direction" title={text.npc.directionAdd}>
+            {text.npc.columnDirection}: [{bareDirection(line.npcDirection)}]
+          </span>
+        )}
       </th>
     </tr>
   );
