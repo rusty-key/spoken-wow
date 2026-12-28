@@ -295,7 +295,7 @@ local function Widget(kind, name)
     function w:GetLeft() return 0 end
     function w:GetRight() return self.width end
     function w:SetAlpha(v) self.alpha = v end
-    function w:GetAlpha() return self.alpha end
+    function w:GetAlpha() return self.alpha or 1 end
     -- Drawn as one image, and parts that take no alpha from their parent.
     function w:SetIsFrameBuffer(v) self.frameBuffer = v and true or false end
     function w:IsFrameBuffer() return self.frameBuffer or false end
@@ -368,7 +368,11 @@ local function Widget(kind, name)
     function w:Enable() self.enabled = true end
     function w:Disable() self.enabled = false end
     function w:IsEnabled() return self.enabled ~= false end
-    function w:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
+    -- As the client: an alpha given with the colour replaces the one SetAlpha set.
+    function w:SetTextColor(r, g, b, a)
+        self.textColor = { r, g, b, a }
+        if a then self.alpha = a end
+    end
     function w:GetTextColor()
         local color = self.textColor or { 1, 1, 1, 1 }
         return color[1], color[2], color[3], color[4] or 1

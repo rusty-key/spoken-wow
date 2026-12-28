@@ -18,6 +18,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   settings page. *([rusty-key](https://github.com/rusty-key))*
 - **Spoken no longer warns about missing voice packs at login if you only have Places, Readables or
   Bosses packs.** *([rusty-key](https://github.com/rusty-key))*
+- **"(Stopped)" no longer shows over the subtitle's title while a line plays** with an addon that
+  recolors it, such as DaylightUI Skins. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.17.1 — 2026-12-27
 

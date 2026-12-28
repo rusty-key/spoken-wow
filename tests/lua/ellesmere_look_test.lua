@@ -168,8 +168,8 @@ local eject = env.Actions.EjectButton(UIParent)
 Expect("...and Eject keeps its glyph when squared", eject.squared
     and table.concat(Dressed(eui, "Button", eject).kept, ","), "glyph")
 Expect("...its portrait flat: no gold ring, no art behind it, cut round in a 1 px edge",
-    tostring(M.portrait.squared) .. " " .. M.ring:GetAlpha() .. " " .. M.portrait.background:GetAlpha() .. " "
-    .. tostring(M.portrait.round) .. " " .. tostring(M.viewport.squareMask), "true 0 0 true false")
+    tostring(M.portrait.squared) .. " " .. tostring(M.ring:IsShown()) .. " " .. M.portrait.background:GetAlpha() .. " "
+    .. tostring(M.portrait.round) .. " " .. tostring(M.viewport.squareMask), "true false 0 true false")
 env.Face.SetBadge(M.portrait, "quest-accept")
 Expect("...no badge at its corner, its glyphs being round, nor the socket for one",
     tostring(M.badge:IsShown()) .. " " .. tostring(M.badgeBackground:IsShown()), "false false")
