@@ -10,6 +10,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   set Read Each Place to Once under Places, When to Read. *([rusty-key](https://github.com/rusty-key))*
 - **Forget only the zone you are in,** with Forget This Zone under Places, Reading History. Its stories read
   again with Read Each Place on Once. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken's keys can be set to mouse buttons and the mouse wheel,** under Keys in Spoken's settings.
+  *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.17.1 — 2026-12-27
 
