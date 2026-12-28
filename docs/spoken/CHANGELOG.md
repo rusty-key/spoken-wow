@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **"(Stopped)" no longer shows over the subtitle's title while a line plays** with an addon that
+  recolors it, such as DaylightUI Skins. *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.17.1 — 2026-12-27
 
 - **Selecting a friendly NPC in combat no longer causes an error.** *([rusty-key](https://github.com/rusty-key))*

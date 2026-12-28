@@ -324,7 +324,7 @@ function Subtitle:Build()
     self.pausedLabel:SetShadowColor(0, 0, 0, 1)
     self.pausedLabel:SetShadowOffset(1, -1)
     self.pausedLabel:SetText(format("(%s)", L.SUBTITLE_STOPPED))
-    self.pausedLabel:SetAlpha(0)
+    self.pausedLabel:Hide()
     self.pausedAlpha = 0
     self:BuildPicture()
 
@@ -446,12 +446,27 @@ function Subtitle:RowWidth(paused)
     return start + (paused and dot + (self.pausedLabel:GetStringWidth() or 0) or 0) + more
 end
 
+--- The label and Stopped, one fading out as the other fades in. Hidden once faded, not only clear:
+--- an addon that recolours the text gives it its alpha back.
+function Subtitle:PaintStopped()
+    local named, stopped = self:NameShown(), self.pausedAlpha
+    -- With no label the dot is Stopped's, fading with it.
+    local dot = self.labelText and 1 or stopped
+    self.dot:SetAlpha(dot)
+    self.dot:SetShown(named and dot > 0)
+    self.label:SetAlpha(1 - stopped)
+    self.label:SetShown(named and stopped < 1)
+    self.pausedLabel:SetAlpha(stopped)
+    self.pausedLabel:SetShown(stopped > 0)
+end
+
 function Subtitle:PlaceRow(left)
     left = math.floor(left + .5)
     local textY = -TOP_PAD - math.floor((self:RowHeight() - (self.title:GetStringHeight() or 0)) / 2)
     local named, pictured = self:NameShown(), Pictured()
     self.picture:SetShown(pictured and named)
-    for _, part in ipairs({ self.title, self.dot, self.label }) do part:SetShown(named) end
+    self.title:SetShown(named)
+    self:PaintStopped()
     self.picture:ClearAllPoints()
     self.picture:SetPoint("TOPLEFT", self.frame, "TOP", left, -TOP_PAD)
     self.title:ClearAllPoints()
@@ -724,8 +739,7 @@ function Subtitle:Prepare(clip, text)
     for _, text in ipairs({ self.title, self.label, self.measure }) do Addon:ClipFont(text, clip) end
     self.title:SetText(title)
     self.label:SetText(label or "")
-    -- With no label the dot is Stopped's, fading with it.
-    self.dot:SetAlpha(label and 1 or self.pausedAlpha or 0)
+    self:PaintStopped()
     self:ConfigurePicture(clip)
     -- A clip with no usable length still pages and types at a reading pace.
     local duration = tonumber(clip.length)
@@ -1177,9 +1191,7 @@ function Subtitle:Animate(elapsed)
         local step = elapsed / PAUSED_FADE
         self.pausedAlpha = wantPaused > self.pausedAlpha and math.min(1, self.pausedAlpha + step)
             or math.max(0, self.pausedAlpha - step)
-        self.pausedLabel:SetAlpha(self.pausedAlpha)
-        self.label:SetAlpha(1 - self.pausedAlpha)
-        if not self.labelText then self.dot:SetAlpha(self.pausedAlpha) end
+        self:PaintStopped()
     end
     if self.rowWant and self.rowLeft and self.rowLeft ~= self.rowWant then
         local k = math.min(1, elapsed * SIZE_EASE)
