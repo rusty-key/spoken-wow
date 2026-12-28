@@ -13,17 +13,35 @@ import "server-only";
 
 import { db } from "@/lib/db";
 import type { Game } from "@/lib/game";
+import { BASE_LANG } from "@/lib/lang";
 import { isSex } from "@/lib/npc/npc";
+import { branchesOnPlayerGender } from "@/lib/player-words";
 import { tableOf } from "@/lib/tables";
 
 import type { Submission } from "./contributions";
-import type { ReaderGender } from "./gender";
+import { sideOf, type ReaderGender } from "./gender";
 import type { LineState } from "./known";
+import { dedupOf } from "./submission";
 
 /** UnitSex("player") as the addon sends it, as quest_line's playerGender writes it. */
 export function readerGenderOf(meta: Record<string, string>): ReaderGender | null {
   const sex = Number(meta.readerSex);
   return isSex(sex) ? (sex === 2 ? "m" : "f") : null;
+}
+
+/**
+ * The dedup a submission is stored under, given its state. A correction to one side of a split
+ * moment is filed by its reader's gender: accepting it fixes that side alone, so the same text from
+ * the other gender is another correction, not another copy of a row already accepted.
+ */
+export function dedupFor(
+  { source, key, locale, text, meta }: Pick<Submission, "source" | "key" | "locale" | "text" | "meta">,
+  state: LineState,
+): string {
+  const lines = state.kind === "changed" ? state.wordings : state.kind === "known" ? [state] : [];
+  const oneSide =
+    locale !== BASE_LANG && !branchesOnPlayerGender(text ?? "") && lines.some((line) => sideOf(line.lineId) !== null);
+  return dedupOf(source, key, locale, text, (oneSide && readerGenderOf(meta)) || undefined);
 }
 
 /**

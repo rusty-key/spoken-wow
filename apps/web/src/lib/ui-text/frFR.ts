@@ -1444,6 +1444,7 @@ const frFR: Dictionary = {
     openLine: "Ouvrir la réplique",
     oursNow: "Le nôtre",
     pickWording: "Le nôtre · choisissez la formulation qu'il modifie",
+    pickSide: "Le nôtre · genre du joueur inconnu : choisissez la version qu'il modifie",
     classWordKept: "Mot de classe conservé pour cette quête · annuler",
     classWordOwn: "$c est le mot propre de cette quête",
     stopPuttingBack: "Ne plus remettre le mot de classe de cette quête dans les contributions",

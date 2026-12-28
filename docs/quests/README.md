@@ -539,6 +539,15 @@ except that each side holds its own reader's words. On a moment already split, a
 line the site split and gives its speakers to both sides (`split_here` in
 `tts_cli/corpus_db.py`).
 
+Where a translation's moment is split, a contribution is compared with its reader's side alone, and
+a correction is written to that side: a male player's text is never called known for matching `:f`,
+nor saved there. An older addon does not say the reader's gender. Its text is known if either side
+has it, and otherwise the corrections tab lists both sides and refuses Accept until the moderator
+picks one (`gender.ts` `needsSide`). A text with a `$G` needs no pick and replaces both sides. A
+correction to one side is also stored once per reader's gender (`readers.ts` `dedupFor`), because
+accepting the male copy leaves the female side as it was, and the same text from a female player
+must come up for review rather than count on the accepted row.
+
 Accepting a translation's correction refuses one with fewer player tokens than a line it would
 overwrite (`correction.ts` `droppedTokens`): a `$N`, `$C` or `$R` the client filled in and intake
 did not put back, or a `$G` the client resolved. It compares the text that would be written, a

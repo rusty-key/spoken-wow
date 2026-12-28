@@ -50,7 +50,7 @@ import { tableOf } from "@/lib/tables";
 
 import { writeWording } from "./accept";
 import { genderSplit, readable } from "./compare";
-import type { ReaderGender } from "./gender";
+import { needsSide, type ReaderGender } from "./gender";
 import { MAX_BYTES } from "./envelope";
 import { lineStates, type CorpusText, type LineState } from "./known";
 import { baseLineId, momentOf } from "./naming";
@@ -73,10 +73,11 @@ export type CorrectionOutcome =
 export type WordingPick = Pick<CorpusText, "lineId" | "variant">;
 
 /**
- * `pick` is the wording the correction fixes, where the moderator chose one; otherwise it is
- * the one closest to the player's text. `against` is the moment's wordings when the caller
- * compared on something other than the printed text: a report's text is compared on what the
- * line speaks (reports/contribute.ts).
+ * `pick` is the wording the correction fixes, where the moderator chose one; otherwise it is the
+ * one closest to the player's text. A translation's split wording takes the reader's side, and
+ * is refused without a `pick` where nobody knows the reader's gender. `against` is the moment's
+ * wordings when the caller compared on something other than the printed text: a report's text is
+ * compared on what the line speaks (reports/contribute.ts).
  *
  * `split` keeps both instead, one per player gender: the player's text for `split`, the line's
  * current text for the other, as one `$G` template (compare.ts genderSplit), which splits the
@@ -129,6 +130,14 @@ export async function acceptCorrection(
       ok: false,
       reason: "not-a-correction",
       message: "That is not a wording this moment has any more -- reload to see its wordings.",
+    };
+  }
+
+  if (!pick && needsSide(state.wordings, state.closest, contribution.text)) {
+    return {
+      ok: false,
+      reason: "malformed",
+      message: "This line has a side for each player gender, and the addon did not say which one the player saw. Pick the side it changes.",
     };
   }
 

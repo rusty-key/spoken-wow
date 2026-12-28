@@ -17,6 +17,7 @@ import { clientLang } from "@/lib/lang";
 
 import { checkEnvelope, type Submission } from "./contributions";
 import { formatEnvelope, type Envelope } from "./envelope";
+import type { ReaderGender } from "./gender";
 import { detemplated, nameless } from "./reader";
 
 /** `raw` is the envelope as the site keeps it: written back out without the reader's name (reader.ts). */
@@ -42,7 +43,10 @@ export function submissionFrom(given: Envelope, description?: string | null): Su
   return { source: envelope.source, key: check.key, locale, build, text, meta, raw: formatEnvelope(envelope), dedup };
 }
 
-/** What makes two pastes one row: the same text under the same key and language. */
-export function dedupOf(source: string, key: string, locale: string, text: string | null): string {
-  return createHash("sha256").update([source, key, locale, text ?? ""].join("\u0000")).digest("hex");
+/**
+ * What makes two pastes one row: the same text under the same key and language, and from the same
+ * reader's gender where each has a line of their own.
+ */
+export function dedupOf(source: string, key: string, locale: string, text: string | null, reader?: ReaderGender): string {
+  return createHash("sha256").update([source, key, locale, text ?? "", ...(reader ? [reader] : [])].join("\u0000")).digest("hex");
 }

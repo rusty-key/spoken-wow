@@ -98,6 +98,41 @@ test("the offer sends the text as typed, where it changed while the accept was i
   expect(sent(1).text).toBe(`${row.after} AB`);
 });
 
+const sides: CorrectionRow = {
+  ...row,
+  wordings: (["f", "m"] as const).map((side) => ({
+    ...row.wordings[0],
+    lineId: `q:197:progress:${side}`,
+    before: side === "f" ? "Hola, cazadora." : "Hola, cazador.",
+    split: true,
+  })),
+  after: "Saludos, cazadora.",
+};
+
+test("a text whose reader is unknown waits for the side it changes", async () => {
+  const user = userEvent.setup();
+  render(<CorrectionTable source="quests" initial={[sides]} />);
+  const replace = () => screen.getByRole<HTMLButtonElement>("button", { name: "Replace ours" });
+  expect(replace().disabled).toBe(true);
+  expect(screen.getByText("male")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Hola, cazadora." }));
+  expect(replace().disabled).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Hola, cazador." }));
+  fetchMock.mockResolvedValueOnce(Response.json({ contribution: { text: sides.after } }));
+  await user.click(replace());
+  expect(sent(0)).toMatchObject({ id: 7, lineId: "q:197:progress:m", variant: 0 });
+});
+
+test("a $G text needs no side, and a known reader's side is named", () => {
+  render(<CorrectionTable source="quests" initial={[{ ...sides, after: "Saludos, $gcazador:cazadora;." }]} />);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Replace ours" }).disabled).toBe(false);
+  cleanup();
+  render(<CorrectionTable source="quests" initial={[{ ...sides, wordings: [sides.wordings[1]], readerGender: "m" }]} />);
+  expect(screen.getByText(/Ours now · male/)).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Replace ours" }).disabled).toBe(false);
+});
+
 test("any other refusal offers nothing", async () => {
   fetchMock.mockResolvedValueOnce(Response.json({ error: "Reload first." }, { status: 409 }));
   const user = userEvent.setup();

@@ -203,7 +203,10 @@ exactly once.
 
 A correction **overwrites** the corpus text (`before`) with what the player's client showed
 (`after`). Judge each one. A `lineId` ending in `:m` or `:f` is a gender variant; otherwise the line
-is for both genders.
+is for both genders. A row with `sides` is for one player gender and the site does not know which:
+its `:m` and `:f` lines are both there. Work out from `after` which one the player saw and pass it to
+`acceptCorrection`. If the text does not tell, leave the row open and put it in the report. An
+`after` with a `$g` needs no side: it replaces both.
 
 Each correction lands in one pot: **accept** (fix, overwrites), **accept as wording** (variant,
 `acceptWording`, the corpus line stays) or **reject**.
@@ -244,6 +247,7 @@ it is a variant, not a fix.
 
 ```js
 await __spoken.acceptCorrection(id)   // fix: { ok:true } or { ok:false, error }
+await __spoken.acceptCorrection(id, row.sides[0])   // fix of the side the player saw
 await __spoken.acceptWording(id)      // variant
 await __spoken.reject([ids])          // in one go
 ```
@@ -392,8 +396,8 @@ Release due: <sections with "Release …" on the dashboard and line counts, else
 For you: <only what the maintainer or an admin alone can do: press release, speakers, clones>
 ```
 
-Contributions or corrections left with `status: "new"` that do not wait for a speaker are a bug of
-the run: name them in the report with id and reason.
+Contributions or corrections left with `status: "new"` that wait neither for a speaker nor
+for the player's gender (step 5, `sides`) are a bug of the run: name them in the report with id and reason.
 
 ## 8. Discord: update and dev log
 

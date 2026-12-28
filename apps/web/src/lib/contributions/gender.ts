@@ -2,6 +2,7 @@
  * A player's gender as the corrections tab weighs it: the reader a client showed a line to, and
  * the side of a `$G` each text is. Node-free, for the tab's client component.
  */
+import { branchesOnPlayerGender } from "@/lib/player-words";
 import { fill } from "@/lib/site-text/format";
 import type { UiText } from "@/lib/ui-text/en";
 
@@ -14,6 +15,28 @@ export function otherGender(gender: ReaderGender): ReaderGender {
 
 export function isReaderGender(value: unknown): value is ReaderGender {
   return value === "m" || value === "f";
+}
+
+/** The player gender a line is for, by its id's `:m`/`:f` suffix; null for a line every player hears. */
+export function sideOf(lineId: string): ReaderGender | null {
+  const suffix = /:([mf])$/.exec(lineId)?.[1];
+  return isReaderGender(suffix) ? suffix : null;
+}
+
+/**
+ * Whether only a moderator can say which side of a split wording `text` replaces. known.ts lists
+ * both sides only where the reader's gender is unknown, and a `$G` text replaces both.
+ */
+export function needsSide(
+  wordings: readonly { lineId: string; variant: number }[],
+  index: number,
+  text: string,
+): boolean {
+  const { lineId, variant } = wordings[index];
+  const side = sideOf(lineId);
+  if (!side || branchesOnPlayerGender(text)) return false;
+  const other = `${lineId.slice(0, -1)}${otherGender(side)}`;
+  return wordings.some((line) => line.lineId === other && line.variant === variant);
 }
 
 export function sexWord(t: UiText, gender: ReaderGender): string {
