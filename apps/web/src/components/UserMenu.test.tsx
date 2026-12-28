@@ -3,11 +3,13 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { GrantsProvider } from "@/components/GrantsProvider";
 import { LangProvider } from "@/components/LangProvider";
 
 import UserMenu from "./UserMenu";
 
 const address = vi.hoisted(() => ({ path: "/enUS/quests" }));
+const viewer = vi.hoisted(() => ({ role: "admin", grants: [] as { lang: string; capability: string }[] }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -15,7 +17,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/auth-client", () => ({
-  useSession: () => ({ data: { user: { id: "owner", email: "owner@example.invalid", role: "admin" } }, isPending: false }),
+  useSession: () => ({ data: { user: { id: "owner", email: "owner@example.invalid", role: viewer.role } }, isPending: false }),
   signOut: async () => {},
 }));
 
@@ -25,12 +27,14 @@ const teams = [
 ];
 
 beforeEach(() => {
+  viewer.role = "admin";
+  viewer.grants = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) =>
       url === "/api/languages"
         ? Response.json({ languages: [{ code: "enUS", name: "English", enabled: true, teams }] })
-        : Response.json({ grants: [] }),
+        : Response.json({ grants: viewer.grants }),
     ),
   );
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -41,7 +45,9 @@ async function menuLinks(path: string): Promise<string[]> {
   address.path = path;
   render(
     <LangProvider lang="enUS">
-      <UserMenu />
+      <GrantsProvider>
+        <UserMenu />
+      </GrantsProvider>
     </LangProvider>,
   );
   // The kind arrives with the languages, which the switcher shows once they are in.
@@ -62,4 +68,19 @@ test("a site owner in a voice actor team is offered no AI page", async () => {
   expect(links).not.toContain("Pronunciation");
   expect(links).not.toContain("NPCs");
   expect(links).toContain("Reports");
+});
+
+test("any English maintainer is offered the NPCs", async () => {
+  viewer.role = "member";
+  viewer.grants = [{ lang: "enUS", capability: "edit" }];
+  await menuLinks("/enUS/quests");
+  await waitFor(() => expect(screen.getAllByRole("link").map((link) => link.textContent)).toContain("NPCs"));
+});
+
+test("a maintainer of another language is not offered this one's NPCs", async () => {
+  viewer.role = "member";
+  viewer.grants = [{ lang: "deDE", capability: "admin" }];
+  await menuLinks("/enUS/quests");
+  await waitFor(() => expect(screen.getAllByRole("link").map((link) => link.textContent)).toContain("Admin"));
+  expect(screen.getAllByRole("link").map((link) => link.textContent)).not.toContain("NPCs");
 });

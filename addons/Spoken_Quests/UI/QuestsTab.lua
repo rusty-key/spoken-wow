@@ -126,7 +126,11 @@ local function OnlyFound()
     return Global().FoundOnly ~= false
 end
 
--- Voiced Only, after Started Only in the filter menu: the quests no installed voice pack has a part
+local function OnlyUnfound()
+    return Global().UnfoundOnly == true
+end
+
+-- Voiced Only, after them in the filter menu: the quests no installed voice pack has a part
 -- of are left out, and with them any line or banner left with nothing.
 local function OnlyVoiced()
     return Global().VoicedOnly == true
@@ -508,9 +512,9 @@ local function Tally(set)
 end
 
 -- Whether a line or banner counting `found` of `total` is left out: Started Only with none
--- started, or Voiced Only with none voiced.
+-- started, Unstarted Only with all started, or Voiced Only with none voiced.
 local function Unlisted(found, total)
-    return (OnlyFound() and found == 0) or (OnlyVoiced() and total == 0)
+    return (OnlyFound() and found == 0) or (OnlyUnfound() and found == total) or (OnlyVoiced() and total == 0)
 end
 
 -- The gossip window's mark for a quest under way, before the title of one in progress.
@@ -631,7 +635,8 @@ end
 
 local function Shows(id)
     local english = Quests()[id] and Quests()[id][1]
-    return not (OnlyFound() and not Found(id)) and not (OnlyVoiced() and not AnyVoiced(id))
+    return not (OnlyFound() and not Found(id)) and not (OnlyUnfound() and Found(id))
+        and not (OnlyVoiced() and not AnyVoiced(id))
         and (not Filtering() or Matches(Title(id)) or Matches(english))
 end
 
@@ -1694,6 +1699,9 @@ local function Build(panel)
         only = L.QUESTS_FOUND_ONLY,
         onlyGet = OnlyFound,
         onlySet = function(on) Global().FoundOnly = on end,
+        unfound = L.QUESTS_UNFOUND_ONLY,
+        unfoundGet = OnlyUnfound,
+        unfoundSet = function(on) Global().UnfoundOnly = on end,
         checks = { { label = L.QUESTS_VOICED_ONLY, get = OnlyVoiced, set = function(on) Global().VoicedOnly = on end } },
         build = BuildRows,
         isSelected = IsSelected,
