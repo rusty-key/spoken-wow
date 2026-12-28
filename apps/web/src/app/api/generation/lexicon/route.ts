@@ -7,10 +7,9 @@
  * applies to everything anyone generates afterwards.
  *
  * PATCH stores one entry and POST uploads the whole lexicon. Apart, because every upload sends
- * every rule: someone confirming twenty names in a row needs twenty saves and one upload. Until
- * the POST the lexicon reads as `pending`, so an editor closed in between leaves a page that
- * says so and offers the upload.
+ * every rule, so a run of edits should cost one. In between, the lexicon reads as `pending`.
  */
+import { bad, bodyOf, objectOf } from "@/lib/api-body";
 import { requireApiKey, requireIn } from "@/lib/generation/authz";
 import { editLexicon, LexiconConflict, readLexicon, resync } from "@/lib/generation/dictionary";
 import {
@@ -57,7 +56,7 @@ export async function PATCH(request: Request) {
       return Response.json({ entry: after, sync: lexicon.sync });
     });
   } catch (error) {
-    if (error instanceof LexiconError) return Response.json({ error: error.message }, { status: 400 });
+    if (error instanceof LexiconError) return bad(error.message);
     if (error instanceof EntryChanged) {
       return Response.json({ error: error.message, stored: error.stored }, { status: 409 });
     }
@@ -69,14 +68,13 @@ export async function PATCH(request: Request) {
 async function readEdit(
   request: Request,
 ): Promise<{ before: LexiconEntry | null; after: LexiconEntry | null }> {
-  const body = (await request.json().catch(() => null)) as { before?: unknown; after?: unknown } | null;
+  const body = objectOf(await bodyOf(request));
   const before = body?.before ? validateEntry(body.before) : null;
   const after = body?.after ? validateEntry(body.after) : null;
   if (!before && !after) throw new LexiconError("send the entry before, after, or both");
   return { before, after };
 }
 
-/** Upload the lexicon as it is stored. */
 export async function POST(request: Request) {
   const { session, lang, denied } = await requireIn(request, "configure");
   if (denied) return denied;
@@ -86,6 +84,7 @@ export async function POST(request: Request) {
 
   return refusingNoTeam(async () => {
     const syncError = await resync({ apiKey: key }, lang);
-    return Response.json({ ...(await readLexicon(lang)), syncError });
+    const { entries: _, ...state } = await readLexicon(lang);
+    return Response.json({ ...state, syncError });
   });
 }

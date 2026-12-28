@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Pencil, RefreshCw, Search, StickyNote, Trash2, Undo2, X } from "lucide-react";
+import { Loader2, Pencil, RefreshCw, Search, Trash2, Undo2, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import {
   memo,
@@ -18,12 +18,11 @@ import { useLang, usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Toaster, useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
 import { useSettled } from "@/components/useSettled";
 import type { EffectiveLexicon } from "@/lib/generation/dictionary";
-import { fishUse, type FishUse } from "@/lib/generation/fish-lexicon";
+import { fishUse } from "@/lib/generation/fish-lexicon";
 import {
   honoursPhonemes,
   kindOf,
@@ -54,8 +53,7 @@ type CacheRead = { cache: Record<string, CacheState>; error: string | null };
  * outside the border, and these fields sit edge to edge inside a bordered list, so the first
  * and last one's ring was drawn under its neighbour and read as a half-missing outline.
  *
- * The placeholder is italic because "silent G" in an empty note is otherwise hard to tell from a
- * note that says silent G.
+ * The placeholder is italic because an example name in an empty field otherwise reads as a value.
  */
 const FIELD =
   "h-7 text-sm placeholder:italic focus-visible:ring-0 focus-visible:border-ring";
@@ -97,7 +95,7 @@ const BLANK: LexiconEntry = {
 /** An entry on the page. The id is the page's own: a name can be edited, so it cannot be the key. */
 type Item = {
   id: number;
-  /** The entry as the database holds it, null until a new one is saved. */
+  /** Null until a new entry is saved. */
   stored: LexiconEntry | null;
   /** The name a new entry opens with. */
   seed?: string;
@@ -114,6 +112,10 @@ const COLLATOR = new Intl.Collator(undefined, { sensitivity: "base", numeric: tr
 
 function soundOf(entry: LexiconEntry): string {
   return entry.alias ? `“${entry.alias}”` : `/${entry.ipa}/`;
+}
+
+function messageOf(caught: unknown): string {
+  return caught instanceof Error ? caught.message : String(caught);
 }
 
 type PreviewMeta = {
@@ -174,7 +176,6 @@ function usePreview(onCached: (grapheme: string, mode: PreviewMode) => void) {
         const header = response.headers.get("X-Preview");
         const meta = header ? (JSON.parse(decodeURIComponent(header)) as PreviewMeta) : null;
 
-        // Silence on a cache hit is the point: nothing was spent, so there is nothing to say.
         if (meta && !meta.cached) {
           toast({
             tone: "info",
@@ -195,7 +196,7 @@ function usePreview(onCached: (grapheme: string, mode: PreviewMode) => void) {
         audio.current = new Audio(url.current);
         await audio.current.play();
       } catch (caught) {
-        failed(caught instanceof Error ? caught.message : String(caught));
+        failed(messageOf(caught));
       } finally {
         setBusy(null);
       }
@@ -209,8 +210,6 @@ function usePreview(onCached: (grapheme: string, mode: PreviewMode) => void) {
 type UploadState = "idle" | "uploading" | "done";
 
 /**
- * Uploads the lexicon a moment after the last save, so nobody has to remember to.
- *
  * One upload at a time: ElevenLabs is sent the whole lexicon, and two at once would race. A save
  * made while one runs is carried by another after it, whose result is the one that counts.
  */
@@ -242,7 +241,7 @@ function useUpload(initial: Synced) {
           ? body
           : { sync: "pending", syncError: body.error ?? fill(t.requestFailed, { status: response.status }) };
       } catch (caught) {
-        result = { sync: "pending", syncError: caught instanceof Error ? caught.message : String(caught) };
+        result = { sync: "pending", syncError: messageOf(caught) };
       }
       if (!waiting.current) setSynced((current) => ({ ...current, ...result }));
     } while (waiting.current);
@@ -250,13 +249,20 @@ function useUpload(initial: Synced) {
     setState("done");
   }, [t, url]);
 
-  /** A save landed: upload it once the saves stop coming. */
-  const saved = useCallback(() => {
-    waiting.current = true;
-    setState("uploading");
-    if (timer.current) clearTimeout(timer.current);
-    if (!running.current) timer.current = setTimeout(() => void upload(), UPLOAD_DELAY_MS);
-  }, [upload]);
+  /** A save landed: upload it once the saves stop coming, unless it changed no rule. */
+  const saved = useCallback(
+    (sync: Synced["sync"]) => {
+      if (sync === "synced") {
+        if (!running.current && !waiting.current) setState("done");
+        return;
+      }
+      waiting.current = true;
+      setState("uploading");
+      if (timer.current) clearTimeout(timer.current);
+      if (!running.current) timer.current = setTimeout(() => void upload(), UPLOAD_DELAY_MS);
+    },
+    [upload],
+  );
 
   // Leaving inside the delay would strand the save un-uploaded, so it is sent on the way out.
   useEffect(() => {
@@ -280,8 +286,8 @@ function useUpload(initial: Synced) {
  * The pronunciation lexicon, and the one place it can be corrected without a deploy.
  *
  * Every change saves itself: Save on an open row, the OK box, Remove and Undo each store that one
- * entry. Rows are read-only until opened, because their text is selected and copied, and a stray
- * keystroke would ship as a mispronunciation.
+ * entry. Rows are read-only until opened, because a stray keystroke would ship as a
+ * mispronunciation.
  */
 export default function LexiconEditor(props: {
   initial: EffectiveLexicon;
@@ -313,6 +319,7 @@ function Editor({
   initialCache: Promise<CacheRead> | null;
 }) {
   const t = useUiText().lexicon;
+  const lang = useLang();
   const place = usePlace();
   const [items, setItems] = useState<Item[]>(() =>
     initial.entries.map((stored, id) => ({ id, stored })),
@@ -412,10 +419,10 @@ function Editor({
               return after ? { id, stored: body.entry as LexiconEntry } : { ...item, removed: true };
             }),
           );
-          if (body.sync !== "synced") uploadSaved();
+          uploadSaved(body.sync);
           return null;
         } catch (caught) {
-          return caught instanceof Error ? caught.message : String(caught);
+          return messageOf(caught);
         }
       };
       if (before) hold(id, before.grapheme);
@@ -432,15 +439,13 @@ function Editor({
     if (changed) unsaved.current.add(id);
     else unsaved.current.delete(id);
   }, []);
-  const savingNow = useRef(0);
-  savingNow.current = saving;
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (unsaved.current.size || savingNow.current) event.preventDefault();
+      if (unsaved.current.size || saving) event.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, []);
+  }, [saving]);
 
   const rows = useMemo(() => {
     const matches = ({ id, stored }: Item) => {
@@ -449,7 +454,7 @@ function Editor({
       const confirmed = stored.confidence === "high";
       if (ok === "yes" && !confirmed) return false;
       if (ok === "no" && confirmed) return false;
-      return [stored.grapheme, stored.ipa ?? stored.alias ?? "", stored.note ?? ""]
+      return [stored.grapheme, stored.ipa ?? stored.alias ?? ""]
         .join(" ")
         .toLowerCase()
         .includes(needle);
@@ -464,12 +469,22 @@ function Editor({
     () => items.flatMap((item) => (item.stored && !item.removed ? [item.stored] : [])),
     [items],
   );
-  const checks = entries.filter((entry) => entry.confidence === "check").length;
-  const shown = rows.filter((item) => item.stored && !item.removed).length;
+  const checks = useMemo(() => entries.filter((entry) => entry.confidence === "check").length, [entries]);
+  const phonemes = useMemo(() => entries.filter((entry) => kindOf(entry) === "ipa").length, [entries]);
+  const fishSkips = useMemo(
+    () => entries.filter((entry) => fishUse(entry, lang) === "unused").length,
+    [entries, lang],
+  );
+  const shown = useMemo(() => rows.filter((item) => item.stored && !item.removed).length, [rows]);
 
   /** Open rows stay, or typing in the filter would throw away what is typed in them. */
   function letGo() {
-    setHeld((current) => new Map([...current].filter(([id]) => open.has(id))));
+    // The same map when nothing goes: a new one re-sorts the list ahead of the deferred filter.
+    setHeld((current) =>
+      [...current.keys()].every((id) => open.has(id))
+        ? current
+        : new Map([...current].filter(([id]) => open.has(id))),
+    );
     setItems((current) => (current.some((item) => item.removed) ? current.filter((item) => !item.removed) : current));
   }
 
@@ -498,20 +513,22 @@ function Editor({
     );
     if (existing) openRow(existing.id, existing.stored!.grapheme);
     else add(requested);
-    // Runs once per requested name; reacting to every edit is what the guard exists to prevent.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requested]);
 
   return (
     <div className="space-y-4">
+      <PhonemeWarning modelId={modelId} phonemes={phonemes} />
       <SyncBanner
         synced={uploads.synced}
         entries={entries.length}
-        modelId={modelId}
-        phonemes={entries.filter((entry) => kindOf(entry) === "ipa").length}
         busy={uploads.state === "uploading"}
         onRetry={() => void uploads.upload()}
       />
+
+      {fishSkips > 0 && (
+        <p className="text-muted-foreground text-xs">{fill(t.fishSkips, { n: fishSkips })}</p>
+      )}
 
       {reading && (
         <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -582,27 +599,18 @@ function Editor({
           <p className="text-muted-foreground px-4 py-8 text-center text-sm">{t.nothingMatches}</p>
         )}
 
-        <ul className="divide-y">
-          {rows.map((item) =>
-            item.removed && item.stored ? (
-              <Tombstone key={item.id} id={item.id} entry={item.stored} save={save} onDismiss={drop} />
-            ) : (
-              <Row
-                key={item.id}
-                item={item}
-                open={open.has(item.id)}
-                cached={(item.stored && cache[item.stored.grapheme]) || EMPTY_CACHE}
-                rendering={preview.busy?.id === item.id ? preview.busy.mode : null}
-                play={preview.play}
-                save={save}
-                onOpen={openRow}
-                onClose={closeRow}
-                onDrop={drop}
-                onUnsaved={onUnsaved}
-              />
-            ),
-          )}
-        </ul>
+        <Rows
+          rows={rows}
+          open={open}
+          cache={cache}
+          previewing={preview.busy}
+          play={preview.play}
+          save={save}
+          onOpen={openRow}
+          onClose={closeRow}
+          onDrop={drop}
+          onUnsaved={onUnsaved}
+        />
       </div>
 
       <p className="text-muted-foreground max-w-prose text-xs">{t.savingLede}</p>
@@ -610,7 +618,6 @@ function Editor({
   );
 }
 
-/** Where the last change has got to. A failed upload is SyncBanner's to explain and retry. */
 function SaveStatus({
   saving,
   upload,
@@ -623,15 +630,10 @@ function SaveStatus({
   const t = useUiText().lexicon;
   const busy = saving || upload === "uploading";
   const failed = !busy && upload === "done" && sync !== "synced";
-  const text = saving
-    ? t.saving
-    : upload === "uploading"
-      ? t.uploadingNow
-      : failed
-        ? t.pendingBefore
-        : upload === "done"
-          ? t.savedAndUploaded
-          : "";
+  let text = "";
+  if (saving) text = t.saving;
+  else if (busy) text = t.uploadingNow;
+  else if (upload === "done") text = failed ? t.pendingBefore : t.savedAndUploaded;
   return (
     <span
       role="status"
@@ -647,42 +649,23 @@ function SaveStatus({
 }
 
 /**
- * Whether the entries on this page are the ones ElevenLabs is actually applying.
- *
- * Its own component because there are three independent ways this page can be showing
- * pronunciations that no generation will use — never uploaded, upload failed, or a model
- * that ignores phoneme rules — and each of them needs a different sentence.
+ * Counted rather than stated as a blanket warning: on a model without phoneme support the
+ * respelled entries still work.
  */
-function SyncBanner(props: {
-  synced: Synced;
-  /** How many entries are stored. */
-  entries: number;
-  modelId: string;
-  /** How many entries are IPA, and so depend on the model honouring phoneme rules. */
-  phonemes: number;
-  busy: boolean;
-  onRetry: () => void;
-}) {
+function PhonemeWarning({ modelId, phonemes }: { modelId: string; phonemes: number }) {
   const t = useUiText().lexicon;
-  const { modelId, phonemes } = props;
+  if (honoursPhonemes(modelId) || phonemes === 0) return null;
   return (
-    <>
-      {/* Counted rather than stated as a blanket warning: on a model without phoneme support the
-          respelled entries still work. */}
-      {!honoursPhonemes(modelId) && phonemes > 0 && (
-        <Banner tone="warn">
-          <span>
-            {t.ignoresPhonemesBefore} <code>{modelId}</code>
-            {fill(t.ignoresPhonemesAfter, { models: PHONEME_MODEL_LIST, n: phonemes })}
-          </span>
-        </Banner>
-      )}
-      <UploadBanner {...props} />
-    </>
+    <Banner tone="warn">
+      <span>
+        {t.ignoresPhonemesBefore} <code>{modelId}</code>
+        {fill(t.ignoresPhonemesAfter, { models: PHONEME_MODEL_LIST, n: phonemes })}
+      </span>
+    </Banner>
   );
 }
 
-function UploadBanner({
+function SyncBanner({
   synced: saved,
   entries,
   busy,
@@ -756,12 +739,13 @@ function UploadBanner({
   }
 
   return (
-    <p className="text-muted-foreground text-xs">
+    <p
+      className="text-muted-foreground text-xs"
+      title={`${t.dictionaryWord} ${saved.locator?.dictionaryId} · ${t.versionWord} ${saved.locator?.versionId}`}
+    >
       {fill(t.inForceSince, {
         when: saved.syncedAt ? new Date(saved.syncedAt).toLocaleString() : "—",
-      })}{" "}
-      · {t.dictionaryWord} <code>{saved.locator?.dictionaryId}</code> · {t.versionWord}{" "}
-      <code>{saved.locator?.versionId}</code>
+      })}
       {saved.rulesKept !== null && <> · {fill(t.rules, { n: saved.rulesKept })}</>}
     </p>
   );
@@ -783,6 +767,24 @@ function Banner({ tone, children }: { tone: "warn" | "error"; children: React.Re
   );
 }
 
+/** A save made with one click, whose failure has no form to show in and so goes to a toast. */
+function useQuickSave(save: Save) {
+  const t = useUiText().lexicon;
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+
+  async function run(id: number, before: LexiconEntry | null, after: LexiconEntry) {
+    setBusy(true);
+    const error = await save(id, before, after);
+    setBusy(false);
+    if (error) {
+      toast({ tone: "error", title: fill(t.saveFailed, { name: after.grapheme }), detail: error });
+    }
+  }
+
+  return { busy, run };
+}
+
 /** Where an entry was, as tall as the row it replaces so that nothing below it moves. */
 const Tombstone = memo(function Tombstone({
   id,
@@ -796,17 +798,7 @@ const Tombstone = memo(function Tombstone({
   onDismiss: (id: number) => void;
 }) {
   const t = useUiText().lexicon;
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-
-  async function undo() {
-    setBusy(true);
-    const error = await save(id, null, entry);
-    setBusy(false);
-    if (error) {
-      toast({ tone: "error", title: fill(t.saveFailed, { name: entry.grapheme }), detail: error });
-    }
-  }
+  const { busy, run } = useQuickSave(save);
 
   return (
     <li className="bg-destructive/5 text-muted-foreground flex min-h-10 items-center gap-3 px-3 text-sm">
@@ -814,7 +806,7 @@ const Tombstone = memo(function Tombstone({
         {fill(t.removed, { name: entry.grapheme })}
       </span>
       <div className="ml-auto flex shrink-0 items-center gap-1">
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void undo()}>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(id, null, entry)}>
           <Undo2 className="size-3" aria-hidden /> {t.undo}
         </Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDismiss(id)}>
@@ -825,12 +817,7 @@ const Tombstone = memo(function Tombstone({
   );
 });
 
-type RowProps = {
-  item: Item;
-  open: boolean;
-  cached: CacheState;
-  /** The preview of this row being rendered, if one is. */
-  rendering: PreviewMode | null;
+type RowActions = {
   play: Play;
   save: Save;
   onOpen: (id: number, name: string) => void;
@@ -839,11 +826,55 @@ type RowProps = {
   onUnsaved: (id: number, changed: boolean) => void;
 };
 
+type RowProps = RowActions & {
+  item: Item;
+  open: boolean;
+  cached: CacheState;
+  rendering: PreviewMode | null;
+};
+
+/** Apart from Editor so that typing in the filter does not walk the whole list twice. */
+const Rows = memo(function Rows({
+  rows,
+  open,
+  cache,
+  previewing,
+  ...actions
+}: RowActions & {
+  rows: Item[];
+  open: ReadonlySet<number>;
+  cache: Record<string, CacheState>;
+  previewing: { id: number; mode: PreviewMode } | null;
+}) {
+  return (
+    <ul className="divide-y">
+      {rows.map((item) =>
+        item.removed && item.stored ? (
+          <Tombstone
+            key={item.id}
+            id={item.id}
+            entry={item.stored}
+            save={actions.save}
+            onDismiss={actions.onDrop}
+          />
+        ) : (
+          <Row
+            key={item.id}
+            item={item}
+            open={open.has(item.id)}
+            cached={(item.stored && cache[item.stored.grapheme]) || EMPTY_CACHE}
+            rendering={previewing?.id === item.id ? previewing.mode : null}
+            {...actions}
+          />
+        ),
+      )}
+    </ul>
+  );
+});
+
 const ROW = "flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 lg:flex-nowrap";
 
 /**
- * One entry, read or being edited.
- *
  * Memoised with every callback stable: Italian's lexicon has 2,000 rows, and drawing them all
  * again on a keystroke in one is a visible stutter.
  */
@@ -874,62 +905,35 @@ function ReadRow({
   onOpen,
 }: RowProps & { entry: LexiconEntry; pencil: React.RefObject<HTMLButtonElement | null> }) {
   const t = useUiText().lexicon;
-  const lang = useLang();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-
-  async function confirm(confirmed: boolean) {
-    setBusy(true);
-    const error = await save(id, entry, { ...entry, confidence: confirmed ? "high" : "check" });
-    setBusy(false);
-    if (error) {
-      toast({ tone: "error", title: fill(t.saveFailed, { name: entry.grapheme }), detail: error });
-    }
-  }
+  const { busy, run } = useQuickSave(save);
 
   const editLabel = fill(t.editFor, { name: entry.grapheme });
-  const noteLabel = fill(t.noteFor, { name: entry.grapheme });
 
   return (
     <li className={cn(ROW, "hover:bg-muted/50")}>
       <Checkbox
         checked={entry.confidence === "high"}
         disabled={busy}
-        onCheckedChange={(value) => void confirm(value === true)}
+        onCheckedChange={(value) =>
+          void run(id, entry, { ...entry, confidence: value === true ? "high" : "check" })
+        }
         aria-label={fill(t.confirmedFor, { name: entry.grapheme })}
         className="shrink-0"
       />
       <span className="w-32 shrink-0 truncate text-sm font-medium sm:w-40" title={entry.grapheme}>
         {entry.grapheme}
       </span>
-      <span
-        className="text-primary-ink min-w-0 flex-1 truncate text-sm lg:w-52 lg:flex-none"
-        title={soundOf(entry)}
+      <button
+        type="button"
+        className="text-primary-ink focus-visible:ring-ring/50 min-w-0 flex-1 cursor-pointer truncate rounded-sm text-left text-sm outline-none hover:underline focus-visible:ring-3 lg:w-52 lg:flex-none"
+        title={editLabel}
+        onClick={() => onOpen(id, entry.grapheme)}
       >
         {soundOf(entry)}
-      </span>
+      </button>
       <Previews id={id} entry={entry} cached={cached} rendering={rendering} play={play} />
-      <FishBadge use={fishUse(entry, lang)} />
 
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
-        {entry.note && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                className="text-muted-foreground"
-                title={entry.note}
-                aria-label={noteLabel}
-              >
-                <StickyNote aria-hidden />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="text-sm" aria-label={noteLabel}>
-              {entry.note}
-            </PopoverContent>
-          </Popover>
-        )}
         <Button
           ref={pencil}
           size="icon-xs"
@@ -948,8 +952,6 @@ function ReadRow({
 }
 
 /**
- * An entry being edited, in fields as wide as the text they replace.
- *
  * What is typed stays here until Save, so a half-typed name is never stored and several rows
  * can be open at once.
  */
@@ -1077,14 +1079,6 @@ function OpenRow({
           </Button>
         </div>
         <Previews id={id} entry={draft} cached={cachedNow} rendering={rendering} play={play} />
-        <Input
-          value={draft.note ?? ""}
-          onChange={(event) => change({ note: event.target.value || undefined })}
-          placeholder={t.notePlaceholder}
-          aria-label={t.note}
-          title={t.noteHint}
-          className={cn("min-w-32 flex-1", FIELD)}
-        />
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {stored && (
             <Button
@@ -1130,7 +1124,6 @@ function sameSound(a: LexiconEntry, b: LexiconEntry): boolean {
   return a.grapheme === b.grapheme && a.ipa === b.ipa && a.alias === b.alias;
 }
 
-/** Links to the lines that say a name, in each explorer. */
 function Lookups({ name }: { name: string }) {
   const t = useUiText().lexicon;
   const place = usePlace();
@@ -1218,7 +1211,7 @@ function Previews({
               onClick={() => void play(id, entry, mode)}
             >
               {/* The label stays put while a render is in flight: an ellipsis would resize the
-                  button and move the one beside it. The spinner to the right says it works. */}
+                  button and move the one beside it. */}
               {t.modes[mode]}
             </Button>
             {/* Greyed until there is something to replace: re-rolling a take that does not
@@ -1239,31 +1232,5 @@ function Previews({
         );
       })}
     </div>
-  );
-}
-
-/**
- * What fish.audio makes of an entry, which is not always what ElevenLabs does: it reads no
- * IPA outside English, so another language's IPA entries do nothing there until they are
- * given a respelling. Said per row, because the page is otherwise entirely about ElevenLabs.
- */
-function FishBadge({ use }: { use: FishUse }) {
-  const t = useUiText().lexicon;
-  const text = { phoneme: t.fishPhoneme, respelling: t.fishRespelling, unused: t.fishUnused }[use];
-  const title = {
-    phoneme: t.fishPhonemeTitle,
-    respelling: t.fishRespellingTitle,
-    unused: t.fishUnusedTitle,
-  }[use];
-  return (
-    <span
-      title={title}
-      className={cn(
-        "text-[11px]",
-        use === "unused" ? "text-amber-500" : "text-muted-foreground",
-      )}
-    >
-      {text}
-    </span>
   );
 }

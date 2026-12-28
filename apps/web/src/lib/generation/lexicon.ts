@@ -294,7 +294,10 @@ export function replaceEntry(
   if (before && (at < 0 || !sameEntry(current[at], before))) {
     throw new EntryChanged(before.grapheme, current[at] ?? null);
   }
-  if (!after) return validateLexicon(current.filter((_, index) => index !== at));
+  if (!after) {
+    if (current.length === 1) throw new LexiconError("the last entry cannot be removed");
+    return current.filter((_, index) => index !== at);
+  }
 
   const taken = current.find(
     (entry, index) => index !== at && ruleKey(entry.grapheme) === ruleKey(after.grapheme),

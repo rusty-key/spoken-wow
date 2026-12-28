@@ -431,11 +431,12 @@ async function afterSave(
   lang: Lang,
 ): Promise<{ lexicon: EffectiveLexicon; syncError: string | null }> {
   // Without a key the save stays pending, and the corpus scan rulesFor makes is skipped.
-  const syncError = options.apiKey ? await sync(team, entries, options, lang) : NO_KEY_TO_SYNC;
+  const uploadError = options.apiKey ? await sync(team, entries, options, lang) : NO_KEY_TO_SYNC;
   const lexicon = await readLexicon(lang);
+  const syncError = !options.apiKey && lexicon.sync === "synced" ? null : uploadError;
 
   // The diff is the only record of what a rule was before the save overwrote it, and it is what
-  // marks takes made with the old rule for a redo (lib/generation/dirty).
+  // marks takes made with the old rule for a redo.
   //
   // After the sync, so the row can carry the version that shipped it - and unconditionally,
   // because a change whose upload failed still happened. A logging failure must not turn a
@@ -474,6 +475,7 @@ export class LexiconConflict extends Error {
 async function storeIf(
   team: TeamId,
   lang: Lang,
+  before: LexiconEntry[],
   entries: LexiconEntry[],
   updatedBy: string,
   digest: string | null,
@@ -482,12 +484,29 @@ async function storeIf(
     return (await insertRow(team, lang, entries, updatedBy)).rowCount === 1;
   }
   const at = rowOf(lang);
-  const { rowCount } = await withTeam(team, (client) => client.query(
-    `update ${at.table} set "entries" = $2, "updatedAt" = now(), "updatedBy" = $3
-      where ${at.where} and md5("entries"::text) = $4`,
-    [lang, JSON.stringify(entries), updatedBy, digest],
-  ));
-  return rowCount === 1;
+  const json = JSON.stringify(entries);
+  // A confirmation or a note changes no rule, so what is uploaded still holds: its digest moves
+  // to the new entries, here and for every account's copy, instead of uploading the same rules.
+  const sameRules = JSON.stringify(toRules(before)) === JSON.stringify(toRules(entries));
+  return withTeam(team, async (client) => {
+    const { rowCount } = await client.query(
+      `update ${at.table}
+          set "entries" = $2, "updatedAt" = now(), "updatedBy" = $3,
+              "syncedDigest" = case when $5 and "syncedDigest" = $4 then md5(($2::jsonb)::text)
+                                    else "syncedDigest" end
+        where ${at.where} and md5("entries"::text) = $4`,
+      [lang, json, updatedBy, digest, sameRules],
+    );
+    if (rowCount !== 1) return false;
+    if (sameRules) {
+      await client.query(
+        `update "team_lexicon_dictionary" set "syncedDigest" = md5(($3::jsonb)::text)
+          where "teamId" = $1 and "lang" = $2 and "syncedDigest" = $4`,
+        [team, lang, json, digest],
+      );
+    }
+    return true;
+  });
 }
 
 const EDIT_ATTEMPTS = 3;
@@ -523,7 +542,7 @@ export async function editLexicon<T>(
     const before = row?.entries ?? [];
     const { entries, result } = edit(before);
     if (entries === before) return { lexicon: effective(row, await pinned(lang, team)), syncError: null, result };
-    if (await storeIf(team, lang, entries, updatedBy, digest)) {
+    if (await storeIf(team, lang, before, entries, updatedBy, digest)) {
       return { ...(await afterSave(team, before, entries, updatedBy, options, lang)), result };
     }
   }

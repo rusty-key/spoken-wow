@@ -35,7 +35,7 @@ const patch = (before: unknown, after: unknown) =>
 const stored = async () => (await readLexicon(LANG)).entries;
 
 beforeEach(async () => {
-  const { rows } = await asSystem.query(`select "teamId", "entries" from "pronunciation_lexicon_locale" where "lang" = $1`, [LANG]);
+  const { rows } = await asSystem.query(`select * from "pronunciation_lexicon_locale" where "lang" = $1`, [LANG]);
   const { id, cleanup } = await testUser("test-lexicon-save");
   user.id = id;
   await asSystem.query(`delete from "pronunciation_lexicon_locale" where "lang" = $1`, [LANG]);
@@ -44,9 +44,11 @@ beforeEach(async () => {
     await asSystem.query(`delete from "pronunciation_lexicon_locale" where "lang" = $1`, [LANG]);
     await asSystem.query(`delete from "lexicon_change" where "changedBy" = $1`, [id]);
     for (const row of rows) {
+      const columns = Object.keys(row);
       await asSystem.query(
-        `insert into "pronunciation_lexicon_locale" ("teamId", "lang", "entries") values ($1, $2, $3)`,
-        [row.teamId, LANG, JSON.stringify(row.entries)],
+        `insert into "pronunciation_lexicon_locale" (${columns.map((c) => `"${c}"`).join(", ")})
+         values (${columns.map((_, i) => `$${i + 1}`).join(", ")})`,
+        columns.map((c) => (c === "entries" ? JSON.stringify(row[c]) : row[c])),
       );
     }
     await cleanup();
@@ -76,4 +78,15 @@ it("adds, removes, and answers 400 to a duplicate or an empty edit", async () =>
   expect(await stored()).toEqual([B, added]);
   expect((await patch(null, { ...B, grapheme: "THRALL" })).status).toBe(400);
   expect((await patch(null, null)).status).toBe(400);
+});
+
+it("stays in force when only a confirmation or a note changes, and goes pending when a rule does", async () => {
+  await asSystem.query(
+    `update "pronunciation_lexicon_locale"
+        set "dictionaryId" = 'd', "versionId" = 'v', "syncedDigest" = md5("entries"::text) where "lang" = $1`,
+    [LANG],
+  );
+  const confirmed = { ...B, confidence: "high", note: "heard it" };
+  expect(await (await patch(B, confirmed)).json()).toMatchObject({ sync: "synced" });
+  expect(await (await patch(confirmed, { ...confirmed, alias: "throll" })).json()).toMatchObject({ sync: "pending" });
 });

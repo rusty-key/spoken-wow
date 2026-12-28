@@ -78,6 +78,15 @@ test("an entry marked OK stays in the Not OK list until the filter changes", asy
   expect(rows()).toHaveLength(1);
 });
 
+test("clicking a sound opens it, and Enter saves the change and keeps a stored note", async () => {
+  show();
+  await userEvent.click(button("“ah-koo-my”"));
+  const field = screen.getByRole("textbox", { name: "Respelling" });
+  expect(document.activeElement).toBe(field);
+  await userEvent.type(field, "e{Enter}");
+  await waitFor(() => expect(calls[0]?.body?.after).toEqual({ ...ENTRIES[0], alias: "ah-koo-mye" }));
+});
+
 test("a save over someone else's change keeps what was typed and says what is there now", async () => {
   show();
   const theirs = { ...ENTRIES[1], alias: "throll" };

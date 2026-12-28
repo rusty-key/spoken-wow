@@ -20,7 +20,6 @@ const { asTeam } = await import("@/lib/teams/acting");
 const { NoTeamError } = await import("@/lib/teams/store");
 const { dictionaryFor, editLexicon, readLexicon, resync, sync } = await import("./dictionary");
 
-/** Replace the whole lexicon in one save. */
 const writeLexicon = (
   entries: LexiconEntry[],
   by: string,

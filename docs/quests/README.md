@@ -825,8 +825,8 @@ with its silent G, Kel'Thuzad, Cairne, and the 131 others it starts with. They a
 uploaded to ElevenLabs as a pronunciation dictionary, and every later request is pinned to that
 exact version.
 
-Every entry is one row, edited in place: the pencil turns its cells into fields of the same
-width, and the checkbox in the OK column records that somebody has listened. The All / OK /
+Every entry is one row, edited in place: the pencil, or a click on the sound, turns its cells
+into fields of the same width, Enter saves, and the checkbox in the OK column records that somebody has listened. The All / OK /
 Not OK filter is how you find the ones still to be checked. A row you add or change keeps its
 place until the filter changes.
 
