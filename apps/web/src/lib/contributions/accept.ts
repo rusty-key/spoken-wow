@@ -357,6 +357,20 @@ export async function contributedLine(game: Game, contributionId: number, client
 }
 
 /**
+ * Whether the text a contribution wrote over the picked line's translation is that line's current
+ * one. Putting another version back in the explorer undoes the replacement.
+ */
+async function replacementIsLive(game: Game, { id, matchLineId, locale }: Contribution, client: PoolClient): Promise<boolean> {
+  if (matchLineId === null) return false;
+  const { rowCount } = await client.query(
+    `select 1 from ${tableOf(game, "quest_line")}
+      where "lang" = $1 and "isCurrent" and "note" = $2 and ${answersQuestMomentSql(`"lineId"`, "$3")}`,
+    [locale, correctionNote(id), matchLineId],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
+/**
  * Whether an accepted quests contribution's line is already in the explorer, one way or
  * another: its own speaker row was written, or the tables already had the line (and, for
  * gossip, this NPC speaking it) before it was accepted. What decides whether "Add to explorer"
@@ -1138,6 +1152,17 @@ export async function resolveContribution(
       contribution.source === "readables"
         ? await contributedPageExists(game, id, client)
         : await contributedLineExists(game, id, client);
+    // Refused rather than ignored as below: the line had a text before this row, which ignoring
+    // would silence and reopening would leave overwritten.
+    const replaced = contribution.source === "quests" && !written && (await replacementIsLive(game, contribution, client));
+    if (replaced && status !== "accepted") {
+      await client.query("rollback");
+      return {
+        ok: false,
+        reason: "one-way",
+        message: "This text replaced the line's translation; put the old one back in the explorer first.",
+      };
+    }
 
     // A written row never goes back to new: audio may already exist for its line. Rejecting a
     // written quests row ignores what it wrote instead, which keeps the rows and takes, so
@@ -1166,7 +1191,7 @@ export async function resolveContribution(
         await client.query("rollback");
         return refused;
       }
-    } else if (status === "accepted" && contribution.source === "quests" && !written) {
+    } else if (status === "accepted" && contribution.source === "quests" && !written && !replaced) {
       const refused = contribution.meta.quest && contribution.meta.event
         ? await acceptQuestMoment(game, client, contribution, userId)
         : await acceptGossip(game, client, contribution, userId, corpusLines, pick);

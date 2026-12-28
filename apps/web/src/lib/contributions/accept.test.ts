@@ -18,11 +18,13 @@ import { asSystem, dropTeam, newTeamIn, systemRows } from "@/lib/teams/testing";
 import { BASE_LANG } from "@/lib/lang";
 import { upsertResolution } from "@/lib/npc/store";
 import { corpus, lineIndex } from "@/lib/quests/catalogue";
+import { restoreQuestText } from "@/lib/quests/text";
 import { matchingLines, NO_CONTEXT } from "@/lib/search";
 import { isVoiceable } from "@/lib/text-gate";
 
 import { acceptCorrection } from "./correction";
 import { lineIsInExplorer, momentHasSpeaker, resolveContribution, resolveContributions, type SeenPick } from "./accept";
+import type { ContributionStatus } from "./contributions";
 import { englishLinesFor, pickedLines } from "./english-line";
 import { LETTER_COPY_ITEM } from "@readables-tools/lib/owners.mjs";
 import {
@@ -1405,6 +1407,31 @@ describe("resolveContribution: a greeting whose English line a reviewer picked",
     await translation(own, 1, false);
     expect(await keep(await picked(own), { lineId: own, replaces: null })).toMatchObject({ ok: true });
     expect((await translated(own)).map((row) => [row.version, row.text, row.isCurrent])).toEqual([[1, OLD, false], [2, SENT, true]]);
+  });
+
+  it("refuses to reopen or drop a replacement until the explorer undoes it", async () => {
+    await translation(own);
+    const id = await picked(own);
+    const { stamp } = (await pickedLines("classic", [await rowOf(id)])).get(id)!;
+    expect(await keep(id, { lineId: own, replaces: stamp })).toMatchObject({ ok: true });
+    const to = (status: ContributionStatus) => resolveContribution("classic", id, status, RESOLVER, undefined, true);
+    expect(await to("new")).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await to("rejected")).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await to("accepted")).toMatchObject({ ok: true });
+    expect((await translated(own)).map((row) => row.version)).toEqual([1, 2]);
+
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await to("new")).toMatchObject({ ok: true });
+    expect((await translated(own)).find((row) => row.isCurrent)?.text).toBe(OLD);
+  });
+
+  it("refuses to reopen or drop a text written over a translation that was taken back", async () => {
+    await translation(own, 1, false);
+    const id = await picked(own);
+    expect(await keep(id, { lineId: own, replaces: null })).toMatchObject({ ok: true });
+    for (const status of ["new", "rejected"] as const) {
+      expect(await resolveContribution("classic", id, status, RESOLVER, undefined, true)).toMatchObject({ ok: false, reason: "one-way" });
+    }
   });
 
   it("refuses another NPC's line, and one gone since it was picked, minting nothing", async () => {
