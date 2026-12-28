@@ -82,6 +82,7 @@ function SpokenReadables:OnTextBegin()
 	local guid = UnitGUID and UnitGUID("npc")
 	local itemID = self:ItemIDOfGUID(guid)
 	if itemID then
+		self.unitNamesItems = true
 		local already = false
 		for _, opener in ipairs(fresh) do
 			if opener.kind == "item" and opener.id == itemID then
@@ -95,6 +96,15 @@ function SpokenReadables:OnTextBegin()
 	end
 	local entry = self:ObjectEntryOf(guid)
 	if entry then
+		-- A client whose unit has named an item moves it with every text that opens, so the object is
+		-- no leftover. A used item is: its own text can open before the bag hook runs.
+		if self.unitNamesItems then
+			for i = #fresh, 1, -1 do
+				if fresh[i].kind == "item" then
+					table.remove(fresh, i)
+				end
+			end
+		end
 		table.insert(fresh, 1, { kind = "object", id = entry, at = now, certain = true })
 	end
 	self.openers = nil

@@ -104,6 +104,24 @@ Open(PLAQUE)
 Expect("an item used just before an object opened is not sent", Sent("item"), nil)
 Expect("...and neither is the object", Sent("object"), nil)
 
+-- Forever's unit names a letter too, so there it follows each text that opens. The bag hook still
+-- holds the letter after it was read, as seen in game with a plaque clicked straight after.
+local LETTER = "Item-6945-0-400000014F2FE749"
+_G.C_Item = { GetItemIDByGUID = function(guid) return guid == LETTER and 9576 or nil end }
+Open(LETTER)
+Expect("a letter is sent as the item", Sent("item"), "9576")
+B:OnOpenerClosed()
+B:NoteOpener("item", 9576)
+Open(PLAQUE)
+Expect("a plaque opened just after a letter is sent, where the unit names letters", Sent("object"), "175761")
+Expect("...without the letter", Sent("item"), nil)
+B:OnOpenerClosed()
+Open(LETTER)
+Expect("...and the letter after it is sent without the plaque", Sent("item"), "9576")
+Expect("...whose object is gone", Sent("object"), nil)
+B:OnOpenerClosed()
+_G.C_Item = savedCItem
+
 -- A report can name a page that is not the one open, which another object opened.
 Open(PLAQUE)
 Expect("a report on another page than the open one names no object", B:ReportContext(1231):match("\nobject="), nil)
