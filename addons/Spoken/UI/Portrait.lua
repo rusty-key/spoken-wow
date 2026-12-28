@@ -100,6 +100,7 @@ local function CreateModelFrame(portrait)
     model:HookScript("OnHide", function(self)
         self:ClearModel()
         self.oldCreatureID = nil
+        self.unitGUID = nil
         self.animation = nil
         self.animDuration = nil
         self.animtimer = nil
@@ -110,6 +111,9 @@ local function CreateModelFrame(portrait)
             self:SetCreature(self.oldCreatureID)
             if not self:GetModelFileID() then return end
         end
+        -- A unit's model comes in a moment after SetUnit; talking before that would leave it still
+        -- for the length of one animation.
+        if self.unitGUID and not self:GetModelFileID() then return end
         Portrait:FrameHead(self)
         if self.animation and not self.animDuration then
             self.animDuration = Portrait:GetModelAnimationDuration(self:GetModelFileID(), self.animation)
@@ -170,6 +174,28 @@ Renderers["texture"] = {
     Release = function(texture) texture:Hide() end,
 }
 
+local function Start(model, spec)
+    Portrait:FrameHead(model)
+    model:SetModelScale(2)
+    model.animation = spec.animation or 60
+    model.animDuration = nil
+    model.animtimer = nil
+end
+
+-- Whether `model` already shows this speaker, whom it keeps after they are gone.
+local function Holds(model, guid)
+    return guid ~= nil and model.unitGUID == guid and model:GetModelFileID() ~= nil
+end
+
+--- Whether only the creature's id is left to draw the speaker from. The client picks any of the
+--- creature's looks for an id, so a guard met as a woman may come back as a man.
+function Portrait:LooksAtRandom(portrait, clip)
+    local spec = clip and clip.present and clip.present.portrait
+    if not spec or spec.displayID then return false end
+    local guid, unit = StaticPortrait:Speaker(clip)
+    return guid ~= nil and not unit and not (portrait.model and Holds(portrait.model, guid))
+end
+
 Renderers["model"] = {
     Acquire = function(portrait, clip)
         portrait.model = portrait.model or CreateModelFrame(portrait)
@@ -180,25 +206,32 @@ Renderers["model"] = {
     Update = function(model, clip, spec)
         local creatureID = spec.creatureID
         if not creatureID then return false end
-        if creatureID ~= model.oldCreatureID then
+        local guid, unit = StaticPortrait:Speaker(clip)
+        local drawn = Holds(model, guid) or (unit ~= nil and model.unitGUID == guid)
+        if unit and not drawn then
+            model:ClearModel()
+            model:SetUnit(unit)
+            Start(model, spec)
+            -- No id for OnUpdate to load again while the unit's model is on its way.
+            model.oldCreatureID = nil
+            model.unitGUID = guid
+            drawn = true
+        elseif not drawn and creatureID ~= model.oldCreatureID then
             model:ClearModel()
             if spec.displayID then
                 model:SetDisplayInfo(spec.displayID)
             else
                 model:SetCreature(creatureID)
             end
-            Portrait:FrameHead(model)
-            model:SetModelScale(2)
-            model.animation = spec.animation or 60
-            model.animDuration = nil
-            model.animtimer = nil
+            Start(model, spec)
             model.oldCreatureID = creatureID
+            model.unitGUID = nil
         elseif model.wasPaused and SoundQueue:IsPlaying() then
             model.animation = spec.animation or 60
             model.animDuration = nil
         end
         -- A model the client could not load draws nothing; say so, and the fallback shows.
-        return model:GetModelFileID() ~= nil
+        return drawn or model:GetModelFileID() ~= nil
     end,
     Release = function(model)
         model:Hide()

@@ -4,9 +4,9 @@ faces on the Quests tab.
     py -I pipelines/quests/tools/export_quest_faces.py     (the repack's MySQL running, as for `make compendium`)
 
 The client answers "what does this creature look like" with a stand-in until it has cached the creature,
-so the tab ships each one's model from `creature_template_model` and draws its face from that. Where the
-repack has none, the model is the one Forever's server told players' clients (Efficient Games' creature
-details, at export_compendium's pinned commit). A creature
+so the tab ships each one's model and draws its face from that: the model Forever's server told
+players' clients (Efficient Games' creature details, at export_compendium's pinned commit), and the
+repack's `creature_template_model` where no player has met the creature. A creature
 with more than one model (one for each sex, or a random pick) is left out: which the player meets is the
 client's to say, so its face waits for the client. So is a model the client's own tables lack
 (CreatureDisplayInfo, and its CreatureModelData): the repack carries displays of later expansions, which
@@ -68,6 +68,13 @@ def live_models(eg_sets):
     return out
 
 
+def known_models(ids, repack, live):
+    """{creature: its displays}: what Forever's server told players, else the repack's, whose model
+    can be another version's."""
+    return {creature: live.get(creature) or repack[creature] for creature in ids
+            if creature in live or creature in repack}
+
+
 def main():
     corpus = json.load(gzip.open(ec.CORPUS, "rt", encoding="utf-8"))
     ids = speakers(corpus["lines"], ec.left_out(corpus, ec.ignored_line_ids(ec.IGNORED)))
@@ -86,9 +93,7 @@ def main():
         for creature, display in cursor.fetchall():
             models.setdefault(creature, set()).add(display)
     live = live_models(ec.eg_datasets("creature_details.enUS"))
-    for creature in ids:
-        if creature not in models and creature in live:
-            models[creature] = live[creature]
+    models = known_models(ids, models, live)
     shown = drawable(client_table("CreatureDisplayInfo"), client_table("CreatureModelData"))
     chosen = faces(models, shown)
 

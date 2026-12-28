@@ -23,6 +23,17 @@ local function Identity(clip)
     return spec, guid, spec.creatureID
 end
 local CreatureID = Spoken.CreatureID
+
+--- The GUID of `clip`'s speaker, and a unit the client can draw them from while one is about.
+function StaticPortrait:Speaker(clip)
+    local _, guid = Identity(clip)
+    if not guid then return end
+    for _, unit in ipairs(UNITS) do
+        if NotSecret(UnitGUID(unit)) == guid and NotSecret(UnitIsVisible(unit)) then return guid, unit end
+    end
+    return guid
+end
+
 function StaticPortrait:InQueue(entry)
     for _, clip in ipairs(SoundQueue.sounds) do
         local spec, guid, creature = Identity(clip)
