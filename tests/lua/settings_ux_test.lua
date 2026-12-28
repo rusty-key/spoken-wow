@@ -354,18 +354,16 @@ do
 end
 
 ---------------------------------------------------------------- /sp is the game's /summonpet too
--- The client's own strings and handler. OPie sends a macro's command under its shortest alias,
--- so "/summonpet Ashmaw Cub" in a ring reaches the client as "/sp Ashmaw Cub".
+-- OPie sends a macro's command under its shortest alias, so "/summonpet Ashmaw Cub" in a ring
+-- reaches the client as "/sp Ashmaw Cub".
 do
-    local names = { "/summonpet", "/summonpet", "/sp", "/sp" }
-    for i, name in ipairs(names) do _G["SLASH_SUMMON_BATTLE_PET" .. i] = name end
     local GUID = "BattlePet-0-000012345678"
-    local summoned, said = {}, {}
+    local summoned, said
     _G.C_PetJournal = {
         FindPetIDByName = function(name) if name == "Ashmaw Cub" then return 1155, GUID end end,
         SummonPetByGUID = function(pet) table.insert(summoned, pet) end,
     }
-    -- [mod] is the only condition here, and no modifier is held.
+    -- No modifier is held, so [mod] never matches; any other condition does.
     _G.SecureCmdOptionParse = function(msg)
         if msg:sub(1, 5) == "[mod]" then return nil end
         return (msg:gsub("^%[[^%]]*%]%s*", "")), nil
@@ -377,24 +375,14 @@ do
             _G.C_PetJournal.SummonPetByGUID(petID or pet)
         end
     end
-    local shortest = names[1]
-    for _, name in ipairs(names) do if #name < #shortest then shortest = name end end
-    -- The client reads commands into one table by their text, and an addon's come last.
-    local commands = {}
-    for _, key in ipairs({ "SUMMON_BATTLE_PET", "SPOKEN" }) do
-        local i = 1
-        while _G["SLASH_" .. key .. i] do
-            commands[_G["SLASH_" .. key .. i]] = SlashCmdList[key]
-            i = i + 1
-        end
-    end
     local function Run(msg)
         summoned, said = {}, {}
-        commands[shortest](msg)
+        SlashCmdList.SPOKEN(msg)
     end
     local print_ = env.print
     env.print = function(text) table.insert(said, text) end
 
+    Expect("Spoken takes the game's /sp", _G.SLASH_SPOKEN2, "/sp")
     Run("Ashmaw Cub")
     Expect("OPie's /summonpet by name summons the pet", summoned[1], GUID)
     Expect("...and Spoken prints nothing", #said, 0)
@@ -415,7 +403,6 @@ do
 
     env.print = print_
     _G.C_PetJournal, _G.SecureCmdOptionParse = nil, nil
-    for i = 1, #names do _G["SLASH_SUMMON_BATTLE_PET" .. i] = nil end
 end
 
 ---------------------------------------------------------------- collected lines
