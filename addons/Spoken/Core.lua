@@ -761,6 +761,19 @@ local function RegisterSlashCommand()
         print("|cff66bbffSpoken|r")
         for _, line in ipairs(lines) do print("  " .. line[1] .. ": " .. line[2]) end
     end
+    -- /sp is also the game's short form of /summonpet, which stops working once Spoken takes it.
+    -- OPie sends macro commands in their short form, so its "/summonpet Name" arrives here too.
+    local function SummonedPet(input)
+        local summon = SlashCmdList.SUMMON_BATTLE_PET
+        if not (summon and C_PetJournal and C_PetJournal.FindPetIDByName and SecureCmdOptionParse) then return false end
+        local pet = SecureCmdOptionParse(input)
+        -- nil: a macro's conditions were not met, which is no reason to list Spoken's commands.
+        if pet and not string.find(pet, "^%s*BattlePet%-") and not C_PetJournal.FindPetIDByName(strtrim(pet)) then
+            return false
+        end
+        summon(input)
+        return true
+    end
     SlashCmdList.SPOKEN = function(input)
         local command = strlower(strtrim(input or ""))
         local _, _, verb, rest = string.find(command, "^(%S*)%s*(.-)$")
@@ -827,7 +840,7 @@ local function RegisterSlashCommand()
             Options:ShowDiagnostics()
         elseif command == "history" then
             History:Show()
-        else
+        elseif not SummonedPet(input) then
             Help()
         end
     end
