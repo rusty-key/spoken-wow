@@ -656,7 +656,8 @@ lines are accepted and kept, but the explorer, a queued batch and the Missing au
 (`/missing-audio` and its dashboard tile) leave them out unless the client filter asks for
 them. The filter takes the Contributions pages' bins (`?client=low-effort`, `?client=anniversary`,
 `?client=all`; absent is `focus`, Era + Forever). A lookup by `?line=` finds a line whatever its
-client.
+client. It matches that exact id; `&voices=1`, which the Missing audio links carry, finds the line in
+every voice (`{lineId}~{voice}`).
 
 **A line can be in several clients,** and shows under each. No range of ids says which: Forever's
 quests are both below and above TBC's. What the Classic extract has is in Era and Forever. A quest

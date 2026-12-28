@@ -116,6 +116,14 @@ export function explorerHref(source: Source, lineId: string): string {
 }
 
 /**
+ * The quests explorer, narrowed to a line in every voice its NPCs speak it in. For the plain ids
+ * players' packs send: the row without audio may be listed only as `{lineId}~{voice}`.
+ */
+export function everyVoiceHref(lineId: string): string {
+  return `${explorerHref("quests", lineId)}&voices=1`;
+}
+
+/**
  * An explorer, narrowed to everything a report's address covers.
  *
  * The middle case between explorerHref and reportHref. A report carries no lineId when the

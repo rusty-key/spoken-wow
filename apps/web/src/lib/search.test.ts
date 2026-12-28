@@ -685,22 +685,22 @@ describe("search by line id", () => {
     const ids = (lines: (typeof plain)[], options: Parameters<typeof matchingLines>[2], voiced = store) =>
       matchingLines({ lines }, voiced, options).map((l) => l.lineId);
 
-    it("finds every voice's row by the plain id when no row carries it", () => {
-      expect(ids([water, ogre], { line: plain.lineId })).toEqual([water.lineId, ogre.lineId]);
-    });
-
-    it("finds only the plain row where there is one", () => {
+    // A report on a line that is gone must not play another NPC's voice.
+    it("finds only the row carrying the id", () => {
       expect(ids([plain, water], { line: plain.lineId })).toEqual([plain.lineId]);
-    });
-
-    it("shows no other voice when another filter leaves the plain row out", () => {
-      const voiced = new Set([audioRelPath(plain)]);
-      expect(ids([plain, water], { line: plain.lineId, state: "missing" }, voiced)).toEqual([]);
-    });
-
-    it("finds one voice's row by its own id, and none for a voice the line is not in", () => {
       expect(ids([water, ogre], { line: water.lineId })).toEqual([water.lineId]);
-      expect(ids([water], { line: ogre.lineId })).toEqual([]);
+      expect(ids([water, ogre], { line: plain.lineId })).toEqual([]);
+    });
+
+    it("finds every voice's row when asked for every voice", () => {
+      expect(ids([water, ogre], { line: plain.lineId, everyVoice: true })).toEqual([water.lineId, ogre.lineId]);
+      expect(ids([plain, water], { line: plain.lineId, everyVoice: true })).toEqual([plain.lineId, water.lineId]);
+      expect(ids([plain, water], { line: water.lineId, everyVoice: true })).toEqual([plain.lineId, water.lineId]);
+    });
+
+    it("keeps the other filters when asked for every voice", () => {
+      const voiced = new Set([audioRelPath(plain)]);
+      expect(ids([plain, water], { line: plain.lineId, everyVoice: true, state: "missing" }, voiced)).toEqual([water.lineId]);
     });
   });
 });
