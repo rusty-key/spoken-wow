@@ -117,8 +117,8 @@ function Spoken:ShowsNarratorFor(key)
         and true or false
 end
 
---- Whether no part of Spoken has a voice pack. Every part has joined a second after
---- PLAYER_ENTERING_WORLD; asked sooner, one still to join is not counted.
+--- Ask after PLAYER_ENTERING_WORLD has run: some modules register on it, and their packs are not
+--- counted before.
 function Spoken:NoVoicePacks()
     return Options:NoVoicePacks()
 end

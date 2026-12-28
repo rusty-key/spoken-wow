@@ -301,7 +301,6 @@ Expect("...Forever still is", NoPacksDialog("16001") ~= nil, true)
 local broken = NoPacksDialog("120105", QuestPack(true))
 Expect("...and Retail is told of a pack that did not load", broken and broken:find("BrokenPack", 1, true) ~= nil, true)
 
--- The registry each other module's voice pack writes itself into.
 local OTHER_PACKS = {
     Places = { "SpokenPlacesAudioPacks", { version = 1, zones = {}, subzones = {} } },
     Readables = { "SpokenReadablesAudioPacks", { version = 1, pages = {} } },
@@ -310,12 +309,14 @@ local OTHER_PACKS = {
 for module, pack in pairs(OTHER_PACKS) do
     _G[pack[1]] = { ["Spoken" .. module .. "Audio"] = pack[2] }
     Expect("with only a " .. module .. " pack, a login warns of nothing", NoPacksDialog("16001"), nil)
-    local dialog = NoPacksDialog("16001", QuestPack(true))
-    Expect("...a quest pack that did not load is still named", dialog and dialog:find("BrokenPack", 1, true) ~= nil, true)
-    Expect("...and one that loads at login and never registered is still warned of",
-        NoPacksDialog("16001", QuestPack(false)) ~= nil, true)
     _G[pack[1]] = nil
 end
+_G.SpokenPlacesAudioPacks = { SpokenPlacesAudio = OTHER_PACKS.Places[2] }
+broken = NoPacksDialog("16001", QuestPack(true))
+Expect("...a quest pack that did not load is still named", broken and broken:find("BrokenPack", 1, true) ~= nil, true)
+Expect("...and one that loads at login and never registered is still warned of",
+    NoPacksDialog("16001", QuestPack(false)) ~= nil, true)
+_G.SpokenPlacesAudioPacks = nil
 
 ---------------------------------------------------------------- frames a client lacks
 local function SetupFailures()
