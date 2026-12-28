@@ -2,22 +2,22 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
-## Unreleased
+## 3.18.0 — 2026-12-28
 
-- **The Compendium can list only what you have not found yet:** choose Unstarted Only, Undiscovered Only
-  or Unfound Only in the menu beside the search box. *([rusty-key](https://github.com/rusty-key))*
-- **On new installs, Places reads a place only when you discover it.** To hear places you explored earlier,
-  set Read Each Place to Once under Places, When to Read. *([rusty-key](https://github.com/rusty-key))*
-- **On WoW Forever, Spoken shows your Text Language even when the game is slow to load your
-  character's name.** *([rusty-key](https://github.com/rusty-key))*
-- **Forget only the zone you are in,** with Forget This Zone under Places, Reading History. Its stories read
-  again with Read Each Place on Once. *([rusty-key](https://github.com/rusty-key))*
-- **Spoken's keys can be set to mouse buttons and the mouse wheel,** under Keys in Spoken's settings.
-  *([rusty-key](https://github.com/rusty-key))*
-- **World Chatter can play each line only once per session:** turn on Play Each Line Once per Session on its
-  settings page. *([rusty-key](https://github.com/rusty-key))*
 - **Spoken no longer warns about missing voice packs at login if you only have Places, Readables or
   Bosses packs.** *([rusty-key](https://github.com/rusty-key))*
+- **On WoW Forever, Spoken shows your Text Language even when the game is slow to load your
+  character's name.** *([rusty-key](https://github.com/rusty-key))*
+- **On new installs, Places reads a place only when you discover it.** To hear places you explored earlier,
+  set Read Each Place to Once under Places, When to Read. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium can list only what you have not found yet:** choose Unstarted Only, Undiscovered Only
+  or Unfound Only in the menu beside the search box. *([rusty-key](https://github.com/rusty-key))*
+- **World Chatter can play each line only once per session:** turn on Play Each Line Once per Session on its
+  settings page. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken's keys can be set to mouse buttons and the mouse wheel,** under Keys in Spoken's settings.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Forget only the zone you are in,** with Forget This Zone under Places, Reading History. Its stories read
+  again with Read Each Place on Once. *([rusty-key](https://github.com/rusty-key))*
 - **"(Stopped)" no longer shows over the subtitle's title while a line plays** with an addon that
   recolors it, such as DaylightUI Skins. *([rusty-key](https://github.com/rusty-key))*
 
