@@ -127,7 +127,7 @@ describe("missingAudioRanking", () => {
     const plainFile = `quests/${quest}-accept.mp3`;
     const elderFile = `quests/${quest}-accept-tauren-male-elder.mp3`;
 
-    /** One speaker per flavor. The line's file was written in the warrior's voice. */
+    /** The line's file was written in the warrior's voice. */
     async function spokenBy(...flavors: string[]) {
       await asSystem.query(
         `insert into "quest_line"

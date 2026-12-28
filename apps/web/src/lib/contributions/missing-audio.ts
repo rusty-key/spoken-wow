@@ -80,7 +80,7 @@ export type MissingAudioRow = {
   packVersions: string[];
   /** The line's words, in the pack's language where the corpus has them, else English. */
   text: string | null;
-  /** Every voice of the line that can be generated has a current take in that language: the players' packs are what is behind. */
+  /** Every voice that can be generated has a current take: the players' packs are what is behind. */
   voiced: boolean;
 };
 
@@ -123,9 +123,8 @@ async function hiddenLines(packLang: string): Promise<string[]> {
 const filesKey = Symbol.for("spoken.quests-files-by-line");
 
 /**
- * Each line's files, one per voice its NPCs speak it in, by the plain id players' packs send. A
- * speaker with no assigned voice counts only where no other can be voiced: nothing can generate
- * its file, so the line would read as not voiced for good.
+ * Keyed by the plain id players' packs send. Nothing can generate a file for a speaker with no
+ * assigned voice, so it counts only where no other speaker can be voiced.
  */
 async function filesByLine(lang: Lang): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
   const quests = await corpus(lang);
@@ -146,9 +145,8 @@ async function filesByLine(lang: Lang): Promise<ReadonlyMap<string, ReadonlySet<
 }
 
 /**
- * `voiced` by file, not by the take's lineId: a take in another voice carries `{lineId}~{voice}`,
- * and one in a voice no NPC has any more stays live. A line the catalogue does not list, such as a
- * book's, keeps what its takes say.
+ * By file, not the take's lineId: a take in another voice carries `{lineId}~{voice}`, and one in a
+ * voice no NPC has any more stays live. The catalogue lists no books, so theirs keep the lineId answer.
  */
 async function voicedByFile(packLang: string, rows: MissingAudioRow[]): Promise<MissingAudioRow[]> {
   if (rows.length === 0 || !(await knownLang(packLang))) return rows;

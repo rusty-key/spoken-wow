@@ -115,10 +115,7 @@ export function explorerHref(source: Source, lineId: string): string {
   return `/${source}?${new URLSearchParams({ line: lineId })}`;
 }
 
-/**
- * The quests explorer, narrowed to a line in every voice its NPCs speak it in. For the plain ids
- * players' packs send: the row without audio may be listed only as `{lineId}~{voice}`.
- */
+/** For the plain ids players' packs send: the row without audio may be listed only as `{lineId}~{voice}`. */
 export function everyVoiceHref(lineId: string): string {
   return `${explorerHref("quests", lineId)}&voices=1`;
 }
