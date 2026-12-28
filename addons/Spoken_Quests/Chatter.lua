@@ -6,7 +6,8 @@ setfenv(1, VoiceOver)
 Chatter = {
     -- [speaker .. ":" .. line id] = when it last started.
     heard = {},
-    -- [the words] = true once spoken to the end. Never saved: a session ends at a reload or relog.
+    -- [the words] = true once spoken to the end. Not by line id: the same words can have one id per
+    -- speaker. Never saved: a session ends at a reload or relog.
     sessionHeard = {},
 }
 
@@ -15,6 +16,10 @@ local REPEAT_SECONDS = 120
 -- The creature entries by lower-case name, built when first needed. Forever sends no GUID with NPC
 -- chat, which leaves the name the event gives as the only evidence of who spoke.
 local speakersByName
+
+local function WordsKey(message)
+    return string.lower(Followup.Normalize(message))
+end
 
 local function SpeakersNamed(name)
     if not speakersByName then
@@ -30,16 +35,11 @@ local function SpeakersNamed(name)
             table.sort(ids)
         end
     end
-    return speakersByName[string.lower(Followup.Normalize(name))]
+    return speakersByName[WordsKey(name)]
 end
 
 function Chatter:IsEnabled()
     return Addon and Addon.db and Addon:IsPartOn("chatter") or false
-end
-
--- By the words, not the line id: the same words can have one id per speaker.
-local function WordsKey(message)
-    return string.lower(Followup.Normalize(message))
 end
 
 --- Heard to its end this session, or waiting or speaking now: a pack of mobs shouts one line
@@ -49,7 +49,7 @@ function Chatter:IsHeardThisSession(message)
     if self.sessionHeard[key] then
         return true
     end
-    for _, clip in ipairs(Spoken:GetQueue()) do
+    for _, clip in ipairs(Player:Queued()) do
         if clip.event == Enums.SoundEvent.NPCChatter and WordsKey(clip.text) == key then
             return true
         end

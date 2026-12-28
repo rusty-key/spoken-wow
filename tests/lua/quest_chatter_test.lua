@@ -34,6 +34,7 @@ local FIXTURE = {
     [LONE] = {
         name = "Lone Test",
         { id = 110, text = "Only line." },
+        { id = 112, text = "Said once in this test." },
         { id = 111, text = "I sense evil brewing. . . ." },
     },
     [TWIN_A] = { name = "Twin Guard", { id = 130, text = "Halt!" } },
@@ -47,9 +48,9 @@ local FIXTURE = {
 local PACK = {
     folder = "TestPack",
     module = {
-        FollowupLookup = { [SPEAKER] = { [101] = "chat-101", [102] = "chat-102" }, [LONE] = { [110] = "chat-110", [111] = "chat-111" },
+        FollowupLookup = { [SPEAKER] = { [101] = "chat-101", [102] = "chat-102" }, [LONE] = { [110] = "chat-110", [111] = "chat-111", [112] = "chat-112" },
             [SCRIPTED] = { [120] = "chat-120" }, [TWIN_B] = { [131] = "chat-131" } },
-        SoundLengthLookupByFileName = { ["chat-101"] = 2, ["chat-102"] = 2, ["chat-110"] = 2, ["chat-111"] = 2, ["chat-120"] = 2,
+        SoundLengthLookupByFileName = { ["chat-101"] = 2, ["chat-102"] = 2, ["chat-110"] = 2, ["chat-111"] = 2, ["chat-112"] = 2, ["chat-120"] = 2,
             ["chat-131"] = 2 },
         GetSoundPath = function(_, fileName)
             return FOLLOWUP_DIR .. fileName .. ".ogg"
@@ -85,8 +86,10 @@ end
 
 VO, Spoken = Boot()
 
+local function Forget() for i = #queued, 1, -1 do queued[i] = nil end end
+
 local function Reset()
-    for i = #queued, 1, -1 do queued[i] = nil end
+    Forget()
     Spoken:StopAll()
     VO.Chatter.heard, VO.Chatter.sessionHeard = {}, {}
     stub.SetLocale("enUS")
@@ -165,7 +168,7 @@ Expect("...nor on a client in another language", Keys(), "")
 ---------------------------------------------------------------- not repeated
 Reset()
 Say("I sense evil brewing. . . .", SPEAKER_GUID)
-Spoken:StopAll(); for i = #queued, 1, -1 do queued[i] = nil end
+Spoken:StopAll(); Forget()
 stub.Advance(60)
 Say("I sense evil brewing. . . .", SPEAKER_GUID)
 Expect("the same line again within two minutes does not replay", Keys(), "")
@@ -186,7 +189,19 @@ Expect("...so when a quest line has dropped it, it plays when said again", Keys(
 ---------------------------------------------------------------- once per session
 local EVIL = "I sense evil brewing. . . ."
 local audio = VO.Addon.db.profile.Audio
-local function Forget() for i = #queued, 1, -1 do queued[i] = nil end end
+-- Heard to its end, and past the two minutes in which nothing repeats.
+local function HearEvil()
+    Say(EVIL, SPEAKER_GUID)
+    stub.Advance(121)
+    Forget()
+end
+local function Saved(value)
+    if type(value) ~= "table" then return tostring(value) end
+    local parts = {}
+    for key, inner in pairs(value) do table.insert(parts, tostring(key) .. "=" .. Saved(inner)) end
+    table.sort(parts)
+    return "{" .. table.concat(parts, ",") .. "}"
+end
 
 Reset()
 Expect("a line repeats unless the player says otherwise", audio.ChatterOncePerSession, false)
@@ -228,9 +243,7 @@ Say(EVIL, SPEAKER_GUID)
 Expect("nor was one dropped from the queue before it started", Keys(), "chat-101")
 
 Reset()
-Say(EVIL, SPEAKER_GUID)
-stub.Advance(121)
-Forget()
+HearEvil()
 VO.Chatter:OnChat("CHAT_MSG_MONSTER_SAY", EVIL, "Madame Test", SPEAKER_GUID, true)
 Expect("/spq chatter replays a line already heard", Keys(), "chat-101")
 stub.Advance(5)
@@ -247,13 +260,20 @@ Say(EVIL, SPEAKER_GUID)
 Expect("a line that ran silent while Spoken was muted was not heard", Keys(), "chat-101")
 
 Reset()
-Say(EVIL, SPEAKER_GUID)
-stub.Advance(121)
-Forget()
+HearEvil()
 VO.Addon:SetLineMutedKey("f101", "words", true)
 VO.Addon:SetLineMutedKey("f101", nil, false)
 Say(EVIL, SPEAKER_GUID)
 Expect("muting and unmuting a line does not make it unheard", Keys(), "")
+
+Reset()
+local before = Saved(_G.SpokenQuestsSettings)
+-- A line not heard above: one saved then would already be in `before`.
+Say("Said once in this test.", LONE_GUID, "Lone Test")
+stub.Advance(3)
+Expect("a line is heard to its end", VO.Chatter.sessionHeard["said once in this test."], true)
+Expect("what was heard is never saved, so a reload forgets it", Saved(_G.SpokenQuestsSettings), before)
+Expect("...from settings that were there to look at", before:find("ChatterOncePerSession", 1, true) ~= nil, true)
 audio.ChatterOncePerSession = false
 
 -- A busy hub talks all the time: the lines waiting behind the one speaking are few.
@@ -349,7 +369,7 @@ H.Quiet(function() muteLine:GetScript("OnClick")(muteLine) end)
 Expect("...which stops it", Spoken:GetCurrent(), nil)
 Expect("...and offers to unmute it", HistoryButton(VO.L.HISTORY_UNMUTE_LINE) ~= nil, true)
 stub.Advance(121)
-for i = #queued, 1, -1 do queued[i] = nil end
+Forget()
 Say("I sense evil brewing. . . .", SPEAKER_GUID)
 Expect("a muted line stays silent", Keys(), "")
 Say("Welcome, Tester!", SPEAKER_GUID)
@@ -460,15 +480,6 @@ _G.UnitGUID, _G.UnitSex, _G.UnitIsUnit, _G.UnitIsDead, _G.UnitTokenFromGUID = un
 world.unitSex = 2
 PACK.module.FollowupLookupByNPCSex = nil
 _G.DEFAULT_CHAT_FRAME.AddMessage = addMessage
-
--- A reload runs the files again, and what was heard was never saved.
-VO.Chatter.sessionHeard = { ["only line."] = true }
-VO.Chatter.frame:SetScript("OnEvent", nil) -- the client drops the old frames; the stub keeps them
-VO, Spoken = Boot()
-VO.Addon.db.profile.Audio.ChatterOncePerSession = true
-for i = #queued, 1, -1 do queued[i] = nil end
-Say("Only line.", LONE_GUID, "Lone Test")
-Expect("after a reload every line plays again", Keys(), "chat-110")
 
 -- On a non-English client nothing NPCs say can be matched.
 local deVO = Boot("deDE")
