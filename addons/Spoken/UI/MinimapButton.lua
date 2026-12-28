@@ -421,8 +421,9 @@ function Minimap:Setup()
             local head = SoundQueue:GetCurrentSound()
             if head and head.present then
                 -- Nothing is over the world's own story, and an empty line would show.
-                if head.present.header then tooltip:AddLine(head.present.header, 1, 0.82, 0) end
-                tooltip:AddLine(head.present.label or "", 0.8, 0.8, 0.8)
+                local name = Actions.NameRow(head)
+                if name ~= "" then tooltip:AddLine(name, 1, 0.82, 0) end
+                tooltip:AddLine(Actions.Label(head), 0.8, 0.8, 0.8)
             end
             tooltip:AddLine("v" .. AddonVersion, 0.7, 0.7, 0.7)
             tooltip:AddLine(L.MENU_LEFT, 0.7, 0.7, 0.7)

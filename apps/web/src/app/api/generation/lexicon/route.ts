@@ -14,6 +14,7 @@
 import { requireApiKey, requireIn } from "@/lib/generation/authz";
 import { readLexicon, resync, writeLexicon } from "@/lib/generation/dictionary";
 import { LexiconError, validateLexicon } from "@/lib/generation/lexicon";
+import { refusingNoTeam } from "@/lib/teams/no-team";
 
 export const dynamic = "force-dynamic";
 
@@ -46,13 +47,10 @@ export async function PUT(request: Request) {
     return Response.json({ error: message }, { status: 400 });
   }
 
-  const { lexicon, syncError } = await writeLexicon(
-    entries,
-    session.user.id,
-    { apiKey: key },
-    lang,
-  );
-  return Response.json({ ...lexicon, syncError });
+  return refusingNoTeam(async () => {
+    const { lexicon, syncError } = await writeLexicon(entries, session.user.id, { apiKey: key }, lang);
+    return Response.json({ ...lexicon, syncError });
+  });
 }
 
 /** Retry the upload for a lexicon already saved. */
@@ -63,6 +61,8 @@ export async function POST(request: Request) {
   const { key, denied: noKey } = await requireApiKey(session.user.id);
   if (noKey) return noKey;
 
-  const syncError = await resync({ apiKey: key }, lang);
-  return Response.json({ ...(await readLexicon(lang)), syncError });
+  return refusingNoTeam(async () => {
+    const syncError = await resync({ apiKey: key }, lang);
+    return Response.json({ ...(await readLexicon(lang)), syncError });
+  });
 }
