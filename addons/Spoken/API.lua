@@ -1062,8 +1062,8 @@ function Spoken:KeepsText(code)
 end
 
 --- On WoW Forever the character can be unknown until login, and its Text Language with it. Until then,
---- the codes it may be, and TextLanguage's answer can change; nil once it is settled, which is before
---- a module's settings are bound again (BindModuleSettings).
+--- the codes it may be, a set to read only, and TextLanguage's answer can change. Nil once it is
+--- settled, which is before a module's settings are bound again (BindModuleSettings).
 function Spoken:OpenTextLanguages()
     return Texts:Open()
 end

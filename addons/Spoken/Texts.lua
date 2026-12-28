@@ -72,13 +72,8 @@ function Texts:Keeps(code)
     return code == self:Reading()
 end
 
---- The languages the session may still settle on, by code, or nil once it has.
 function Texts:Open()
-    if not open then return nil end
-    local list = {}
-    for code in pairs(open) do table.insert(list, code) end
-    table.sort(list)
-    return list
+    return open
 end
 
 --- `into` with `from` laid over it, table by table, so two packs (or two files of one) can each
@@ -157,52 +152,51 @@ function Texts:Section(code, section)
     return registered[code] and registered[code][section]
 end
 
---- Load the text packs of the language the player reads. At Spoken's own load, after its
---- settings and before its modules, so a module finds the words there as its own files run.
---- The Text Language was the Places page's: a profile whose Places settings still hold a choice,
---- and whose Spoken ones have none, takes it before the session's language is fixed, so the first
---- login after the update reads it everywhere. Places drops its copy as it loads
+--- The Text Language a saved profile reads, unchecked, or nil. It was the Places page's: a profile
+--- with none of its own takes its Places settings' choice, or the one from before those were in profiles.
+local function ProfileChoice(profile)
+    local language, modules = profile.Language, profile.Modules
+    if type(language) == "table" and language.Text ~= nil then return language.Text end
+    local places = type(modules) == "table" and modules.Places
+    if type(places) ~= "table" then
+        local legacy = Addon.db.global.ModulesLegacy
+        places = type(legacy) == "table" and legacy.Places
+    end
+    return type(places) == "table" and places.language or nil
+end
+
+--- Store a choice still in the Places settings as the profile's own, before the session's language is
+--- fixed, so the first login after the update reads it everywhere. Places drops its copy as it loads
 --- (SpokenPlaces:MoveLanguageToSpoken), and moves one this cannot see, from before its settings
 --- were kept in Spoken's profile.
 function Texts:TakePlacesChoice()
-    local db = Addon.db
-    local language = db and db.profile.Language
-    if not language or language.Text ~= nil then return end
-    local places = type(db.profile.Modules) == "table" and db.profile.Modules.Places
-    if type(places) ~= "table" then
-        places = type(db.global.ModulesLegacy) == "table" and db.global.ModulesLegacy.Places
-    end
-    local pref = type(places) == "table" and places.language
-    if Languages:IsCode(pref) then language.Text = pref end
+    local profile = Addon.db and Addon.db.profile
+    if not (profile and profile.Language) then return end
+    local choice = ProfileChoice(profile)
+    if Languages:IsCode(choice) then profile.Language.Text = choice end
 end
 
---- Every language a saved profile reads, and the client's, as a set.
+-- ProfileChoice({}) is what a character with no profile yet would read.
 local function SavedLanguages()
-    local db, found = Addon.db, { [Languages:Client()] = true }
+    local found = { [Languages:Client()] = true }
     local function Add(code)
         if Languages:IsCode(code) then found[code] = true end
     end
-    local function AddPlaces(modules)
-        local places = type(modules) == "table" and modules.Places
-        if type(places) == "table" then Add(places.language) end
-    end
-    AddPlaces(db.global.ModulesLegacy)
-    for _, profile in pairs(db.sv.profiles or {}) do
-        if type(profile.Language) == "table" then Add(profile.Language.Text) end
-        AddPlaces(profile.Modules)
-    end
+    Add(ProfileChoice({}))
+    for _, profile in pairs(Addon.db.sv.profiles or {}) do Add(ProfileChoice(profile)) end
     return found
 end
 
+--- Load the text packs of the language the player reads. At Spoken's own load, after its
+--- settings and before its modules, so a module finds the words there as its own files run.
 function Texts:Load()
     self:TakePlacesChoice()
     self.loaded, self.chosen = self:Language()
     open = Addon:WaitsForName() and SavedLanguages() or nil
-    for _, code in ipairs(self:Open() or { self.loaded }) do Languages:LoadPacks(code, "texts", "texts") end
+    for code in pairs(open or { [self.loaded] = true }) do Languages:LoadPacks(code, "texts", "texts") end
 end
 
---- The character is known, and its profile the current one: read the language that profile says, and
---- drop the words kept for the others.
+--- Fix the session's language once the current profile is the character's own.
 function Texts:Settle()
     if not open then return end
     self:TakePlacesChoice()

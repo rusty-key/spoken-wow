@@ -283,6 +283,14 @@ SpokenSettings.profiles["Razzl Dazzl"] = { Modules = { Places = { language = "es
 Play("Razzl", "Dazzl", nil, { nameAtLoad = "Unknown", untilLogin = true, modules = Modules })
 Expect("a choice still on the Places page is read too", (_G.Spoken:TextLanguage()), "esES")
 
+SeedLanguages()
+SpokenSettings.profiles["Razzl Dazzl"], SpokenSettings.global.ModulesLegacy = {}, nil
+SpokenSettings.profiles["Unknown Dazzl"] = { Language = { Text = "deDE" } }
+_G.SpokenPlacesSettings = { language = "esES" }
+Play("Razzl", "Dazzl", nil, { nameAtLoad = "Unknown", untilLogin = true, modules = Modules })
+Expect("a choice only Places' own old settings hold leaves the stories loaded", places:GetLore(MAP) and places:GetLore(MAP).full, LORE.deDE)
+Expect("...and asks for a reload", #printed, 1)
+
 SeedOld("6948")
 SpokenSettings.global = { ModulesLegacy = { Places = { voiceEnabled = false } } }
 Play("Razzl", "Dazzl", nil, { guidAtLogin = true, modules = Modules })

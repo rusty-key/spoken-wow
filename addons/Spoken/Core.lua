@@ -429,7 +429,6 @@ function Addon:BindModule(name, atLogin)
     return true
 end
 
---- `atLogin` as for BindModule.
 function Addon:RebindModules(atLogin)
     for name in pairs(self.boundModules or {}) do self:BindModule(name, atLogin) end
 end
