@@ -650,8 +650,7 @@ local function MatchShown(text, entries)
     return best and best.value or nil
 end
 
---- The texts a speaker's line on screen is looked for among, mapped to their files: those in the
---- client's own language, or the rest where it has none.
+--- A speaker's texts in the client's own language, or the rest where it has none, mapped to their files.
 ---@return table<string, string> texts
 ---@return boolean inClientLocale
 local function SpeakerTexts(table, npc)
@@ -665,8 +664,8 @@ end
 --- Whether a pack holds the audio of any of this speaker's gossip lines, whatever the text on
 --- screen. Asked the moment a gossip dialog opens, before its text can be trusted, to decide
 --- whether to silence the NPC's greeting for a line that is coming. The addon's own text names
---- every NPC's lines, so it counts only where a pack has the file. Asked by file, not by text: an NPC with
---- many lines and no voice would have each text scored against all the others, which freezes the game.
+--- every NPC's lines, so it counts only where a pack has the file. Asked by file: matching each
+--- text against all the others freezes the game at an NPC with many lines and no voice.
 ---@param soundData { unitGUID: string?, name: string?, unitIsObjectOrItem: boolean? }
 ---@return boolean
 function DataModules:HasGossipFor(soundData)
@@ -680,7 +679,8 @@ function DataModules:HasGossipFor(soundData)
     for _, file in pairs((SpeakerTexts(table, npc))) do
         if not asked[file] then
             asked[file] = true
-            if self:FindLine(probe, file) then
+            probe.fileName = file
+            if self:FindLine(probe) then
                 return true
             end
         end
@@ -1217,18 +1217,17 @@ function DataModules:PrepareSound(soundData)
     if soundData.fileName == nil then
         return false, "no file name for it (no quest ID, or a text no pack's wording or greeting matches)"
     end
-    return self:FindLine(soundData, soundData.fileName)
+    return self:FindLine(soundData)
 end
 
 --- PrepareSound for a line whose file is known, without matching its text.
----@param soundData SoundData
----@param line string The line's own file
+---@param soundData SoundData Its fileName the line's own file
 ---@return boolean found
-function DataModules:FindLine(soundData, line)
+function DataModules:FindLine(soundData)
     -- A quest given by NPCs of different voices is a file per voice: this giver's own first,
     -- then the line's, in each language before the next, so a voice no pack in the player's
     -- language has yet plays the line in that language rather than the voice in another.
-    soundData.fileName = line
+    local line = soundData.fileName
     -- The line's own file, before a giver's voice or the player's sex names another: what its id is
     -- read from (LineIds).
     soundData.lineFile = line
