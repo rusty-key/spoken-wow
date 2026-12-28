@@ -819,11 +819,9 @@ play.scripts.OnClick(play, "RightButton")
 Expect("a right click clears it", bound.W, nil)
 Expect("...and the field says so", play.message, L.OPT_KEY_NONE)
 do
-    -- Mouse buttons and the wheel come as clicks and scrolls, never as keys, and to whichever of
-    -- the row and its field is under the cursor.
-    local alt, shift = false, false
-    function _G.IsAltKeyDown() return alt end
-    function _G.IsShiftKeyDown() return shift end
+    -- The client sends these as clicks and scrolls, never as keys, to whichever of the row and
+    -- its field is under the cursor.
+    _G.IsAltKeyDown, _G.IsShiftKeyDown = _G.IsControlKeyDown, _G.IsControlKeyDown
     play:PressMouse("Button4")
     Expect("a side button on a field not listening does nothing", not play.listening and bound.BUTTON4, nil)
     for _, case in ipairs({ { "MiddleButton", "BUTTON3" }, { "Button4", "BUTTON4" }, { "Button5", "BUTTON5" },
@@ -835,9 +833,9 @@ do
     end
     local row = play.layoutHit
     row:PressMouse("LeftButton")
-    alt, ctrl, shift = true, true, true
+    ctrl = true
     row:PressMouse("Button4")
-    alt, ctrl, shift = false, false, false
+    ctrl = false
     Expect("...over the row too, its modifiers in the game's order", bound["ALT-CTRL-SHIFT-BUTTON4"], "SPOKEN_PLAYPAUSE")
     Expect("the wheel scrolls the page while no key is awaited", play:TurnWheel(1) or row:TurnWheel(1), false)
     play:PressMouse("LeftButton")

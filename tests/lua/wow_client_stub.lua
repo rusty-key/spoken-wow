@@ -213,17 +213,17 @@ local function Widget(kind, name)
     function w:EnableMouse(v) self.mouseEnabled = v and true or false end
     function w:EnableMouseWheel(v) self.wheelEnabled = v and true or false end
     function w:RegisterForClicks(...) self.clicks = { ... } end
-    -- A press and release over the widget. The client fires OnClick only for the clicks a button
-    -- registered, the left button's release where it registered none.
+    -- The client fires OnClick only for the clicks a button registered, the left button's release
+    -- where it registered none.
     function w:PressMouse(button)
         for _, click in ipairs(self.clicks or { "LeftButtonUp" }) do
             if click == "AnyUp" or click == button .. "Up" then
-                if self.scripts.OnClick then self.scripts.OnClick(self, button, false) end
+                self:Click(button)
                 return
             end
         end
     end
-    -- A notch of the wheel over the widget; false where it goes on to what is behind.
+    -- False where the wheel goes on to the frame behind.
     function w:TurnWheel(delta)
         if not (self.wheelEnabled and self.scripts.OnMouseWheel) then return false end
         self.scripts.OnMouseWheel(self, delta)
@@ -407,10 +407,11 @@ local function Widget(kind, name)
     function w:GetModelFileID() return self.creature and 119940 or nil end
     function w:GetOwner() return self.owner end
     function w:SetOwner(o) self.owner = o end
-    function w:Click()
+    function w:Click(button)
+        button = button or "LeftButton"
         local fn = self.enabled ~= false and self.scripts.OnClick
-        if fn then fn(self, "LeftButton") end
-        for _, h in ipairs(self.hooks.OnClick or {}) do h(self, "LeftButton") end
+        if fn then fn(self, button) end
+        for _, h in ipairs(self.hooks.OnClick or {}) do h(self, button) end
     end
     setmetatable(w, { __index = function(_, k)
         -- A method this client does not have stays missing. Everything else a real widget
