@@ -90,8 +90,11 @@ end
 local function SetupGiver()
     local frame = _G.QuestFrame
     if giver or type(frame) ~= "table" then return end
-    giver = QuestsTab:NewOpenButton(SpokenLayout.LastStops(frame))
+    giver = QuestsTab:NewOpenButton(frame)
     if not giver then return end
+    -- The controller UI's cursor starts on the window's top left button, this one over any reward,
+    -- and A there accepts or completes the quest instead of pressing it.
+    SpokenLayout.NoStop(giver)
     giver:SetFrameLevel(frame:GetFrameLevel() + 10)
     QuestsTab.giverButton = giver
     local function Refresh() QuestsTab:RefreshGiverButton() end

@@ -724,23 +724,6 @@ local function Target(frame, button)
 end
 Layout.Target = Target
 
-local lastStops = setmetatable({}, { __mode = "k" })
-
---- The parent for a button of Spoken's on the game's `window`. The first d-pad press there puts the
---- controller UI's cursor on the top left button, and one parented to the window, up in its title
---- strip, would win over the quest rewards below. The game looks through scroll frames last, in
---- child order (SmartNavigation.lua, FindTopLeftButton), so in one of its own the button stays a
---- stop and the rewards come first.
-function Layout.LastStops(window)
-    local holder = lastStops[window]
-    if not holder then
-        holder = CreateFrame("ScrollFrame", nil, window)
-        holder:SetAllPoints(window)
-        lastStops[window] = holder
-    end
-    return holder
-end
-
 -- What combat refused, run once it ends. A page is built once, so a row skipped in combat
 -- would keep the game's stops for the session.
 local afterCombat, afterCombatFrame = {}, nil
