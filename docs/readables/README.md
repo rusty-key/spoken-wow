@@ -97,8 +97,8 @@ A page needs no English row, so a page only a Spanish client has shown exists in
 A player's client sends a page with its words, its title and page number, and the item or object
 it was read from, but no page id. The addon sends an object only where the `npc` unit names it,
 never one only hovered or targeted, because accepting the page saves the id on its book. A later
-copy fills in the id a waiting page lacks. The site matches it the way a person would: by the owner first,
-then the same words in any language, then the title and page number in the row's language
+copy with the same title and page number fills in the id a waiting page lacks. The site matches it
+the way a person would: by the owner first, and in its book by the words before the number, then the same words in any language, then the title and page number in the row's language
 (`apps/web/src/lib/contributions/book-match.ts`). Where two pages remain, nothing is guessed and a
 moderator picks one, or starts a new book and names the item or object that opens it.
 

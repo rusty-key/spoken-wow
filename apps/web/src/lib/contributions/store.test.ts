@@ -228,6 +228,26 @@ describe("createContribution", () => {
       expect(row.raw).toBe("first");
     });
 
+    it.each([{ book: "Tome", number: "1" }, { book: "Plaque", number: "2" }])(
+      "leaves the first copy alone when the second is of another place: %o", async (place) => {
+        await createContribution("classic", page({ book: "Plaque", number: "1" }, "first"));
+        await createContribution("classic", page({ ...place, object: "222" }, "second"));
+        const [row] = ours(await listContributions("classic", "new"));
+        expect(row.count).toBe(2);
+        expect(row.meta).toEqual({ book: "Plaque", number: "1" });
+        expect(row.raw).toBe("first");
+      });
+
+    it("leaves a page already decided as it was", async () => {
+      await createContribution("classic", page({ book: "Plaque" }, "first"));
+      const [{ id }] = ours(await listContributions("classic", "new"));
+      await asSystem.query(`update "contribution" set "status" = 'accepted' where "id" = $1`, [id]);
+      await createContribution("classic", page({ book: "Plaque", object: "175761" }, "second"));
+      const [row] = ours(await listContributions("classic", "accepted"));
+      expect(row.meta).toEqual({ book: "Plaque" });
+      expect(row.raw).toBe("first");
+    });
+
     it("keeps what opened it when an older addon sends it without", async () => {
       await createContribution("classic", page({ object: "175761" }, "first"));
       await createContribution("classic", page({ book: "Plaque" }, "second"));

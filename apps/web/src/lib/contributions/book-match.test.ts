@@ -157,6 +157,14 @@ describe("matchBook", () => {
       .toEqual({ kind: "translation", lineId: "b:600", via: "owner" });
   });
 
+  it("places a page by its words within the owner's book where the server's number is off", () => {
+    const meta = { item: "1", number: "1" };
+    expect(matchBook(row({ text: "They have a vast network", meta }), corpus))
+      .toEqual({ kind: "translation", lineId: "b:39", via: "owner" });
+    expect(matchBook(row({ locale: "enUS", text: "They have a vast network", meta }), corpus))
+      .toEqual({ kind: "known", lineId: "b:39", via: "owner" });
+  });
+
   it("takes a moderator's answer over every guess", () => {
     expect(matchBook(row({ text: "Mantorrecio: Hay que tener osadía", matchLineId: "b:39" }), corpus))
       .toMatchObject({ kind: "translation", lineId: "b:39", via: "moderator" });

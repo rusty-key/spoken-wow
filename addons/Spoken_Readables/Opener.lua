@@ -118,6 +118,11 @@ function SpokenReadables:SetupOpeners()
 	local container = _G.C_Container
 	if container and container.UseContainerItem and container.GetContainerItemID then
 		hooksecurefunc(container, "UseContainerItem", function(bag, slot)
+			-- Food or a potion used just before a plaque is clicked would hide what was clicked.
+			local info = container.GetContainerItemInfo and container.GetContainerItemInfo(bag, slot)
+			if info and NotSecret(info.isReadable) == false then
+				return
+			end
 			self:NoteOpener("item", container.GetContainerItemID(bag, slot))
 		end)
 	end
