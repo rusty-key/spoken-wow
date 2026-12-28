@@ -81,6 +81,11 @@ L.OPT_FORGET_PLACES_DONE = "La liste des lieux entendus par ce personnage est ef
 L.OPT_FORGET_PLACES_SHARED_DONE = "La liste des lieux écoutés de ce compte est effacée."
 L.OPT_FORGET_PLACES_CONFIRM = "Vous oublierez %d lieux."
 L.OPT_FORGET_PLACES_CONFIRM_ONE = "Vous oublierez 1 lieu."
+L.OPT_FORGET_ZONE = "Oublier cette zone"
+L.OPT_FORGET_ZONE_CONFIRM = "%s : vous oublierez %d lieux."
+L.OPT_FORGET_ZONE_CONFIRM_ONE = "%s : vous oublierez 1 lieu."
+L.OPT_FORGET_ZONE_DONE = "%s : les lieux entendus ici sont oubliés."
+L.REASON_ZONE = "Rendez-vous dans une zone pour utiliser ceci."
 L.OPT_FORGET = "Oublier"
 
 -- Fix a problem

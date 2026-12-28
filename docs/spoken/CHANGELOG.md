@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Forget the places of the zone you are in,** so its stories read again: Forget This Zone, under Reading
+  History in Places' settings. *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.17.1 — 2026-12-27
 
 - **Selecting a friendly NPC in combat no longer causes an error.** *([rusty-key](https://github.com/rusty-key))*

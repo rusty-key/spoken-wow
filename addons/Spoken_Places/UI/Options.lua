@@ -217,8 +217,30 @@ function SpokenPlaces:SetupOptions()
 		end)
 	end)
 	layout:OnRefresh(function() forget:SetText(("%s (%d)"):format(L.OPT_FORGET_PLACES, Heard())) end)
-	layout:Requires(forget, voiced, L.REASON_VOICE)
-	layout:Requires(forget, discovering, L.REASON_DISCOVERY)
+	local function Zone() return SpokenPlaces:CurrentZone() end
+	local forgetZone = layout:Button(L.OPT_FORGET_ZONE, 200, function()
+		-- Kept for the answer: the player may ride into another zone while the question is up.
+		local zone = Zone()
+		if not zone then return end
+		local name, heard = SpokenPlaces:GetMapName(zone) or tostring(zone), SpokenPlaces:HeardCount(zone)
+		local question = heard == 1 and L.OPT_FORGET_ZONE_CONFIRM_ONE or L.OPT_FORGET_ZONE_CONFIRM
+		SpokenLayout.Confirm(question:format(name, heard), L.OPT_FORGET, W.CANCEL, function()
+			SpokenPlaces:ForgetZoneHistory(zone)
+			SpokenPlaces:Print(L.OPT_FORGET_ZONE_DONE, name)
+			layout:Refresh()
+		end)
+	end)
+	layout:OnRefresh(function()
+		local zone = Zone()
+		forgetZone:SetText(zone and ("%s (%d)"):format(L.OPT_FORGET_ZONE, SpokenPlaces:HeardCount(zone))
+			or L.OPT_FORGET_ZONE)
+	end)
+	for _, row in ipairs({ forget, forgetZone }) do
+		layout:Requires(row, voiced, L.REASON_VOICE)
+		layout:Requires(row, discovering, L.REASON_DISCOVERY)
+	end
+	layout:Requires(forgetZone, function() return Zone() ~= nil end, L.REASON_ZONE)
+	SpokenPlaces:OnZoneChanged(function() if content:IsVisible() then refresh() end end)
 
 	-- The page's Defaults, as Spoken's has.
 	layout:Defaults(function()

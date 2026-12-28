@@ -342,12 +342,19 @@ function SpokenPlaces:MarkHeard(mapID, areaKey)
 	self:RememberHistory("readAt", key, Now())
 end
 
-function SpokenPlaces:HeardCount()
+--- How many places are heard, in `zone` alone when it is given.
+function SpokenPlaces:HeardCount(zone)
 	local count = 0
-	for _ in pairs(HeardSet()) do
-		count = count + 1
+	for entry in pairs(HeardSet()) do
+		if not zone or self:IsHeardIn(entry, zone) then count = count + 1 end
 	end
 	return count
+end
+
+--- The zone the player is in, or nil where there is none: at sea, or inside a dungeon.
+function SpokenPlaces:CurrentZone()
+	local _, mapID = self:GetLoreWithFallback(self:GetPlayerMapID())
+	return IsAutoplayableMap(mapID) and mapID or nil
 end
 
 --------------------------------------------------------------------------------
@@ -572,6 +579,12 @@ end
 -- character, and lets a player hear the lot again.
 function SpokenPlaces:ForgetAutoplayHistory()
 	self:ForgetHeardHistory()
+end
+
+function SpokenPlaces:ForgetZoneHistory(zone)
+	self:ForgetHeardIn(zone)
+	-- The greeting reads a starting zone's valley, so it is forgotten with that zone only.
+	if STARTING_AREAS[zone] then CharDB().greeted = nil end
 end
 
 --------------------------------------------------------------------------------

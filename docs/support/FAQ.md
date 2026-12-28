@@ -155,7 +155,7 @@ Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoke
 
 ## Places are only read once
 
-Places reads each zone and area once per character by default. To hear them again, set **Read Each Place** under When to Read on the **Places** page to **Once a Day**, **Once a Week** or **Once a Month**. **Forget Visited Places** (`/spp forget`) clears this character's list.
+Places reads each zone and area once per character by default. To hear them again, set **Read Each Place** under When to Read on the **Places** page to **Once a Day**, **Once a Week** or **Once a Month**. **Forget Visited Places** (`/spp forget`) clears this character's list, and **Forget This Zone** clears only the zone you are in.
 
 ## What are the slash commands?
 

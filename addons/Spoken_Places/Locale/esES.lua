@@ -86,6 +86,11 @@ L.OPT_FORGET_PLACES_DONE = "Se ha borrado la lista de lugares oídos de este per
 L.OPT_FORGET_PLACES_SHARED_DONE = "Se ha borrado la lista de lugares escuchados de esta cuenta."
 L.OPT_FORGET_PLACES_CONFIRM = "Olvidarás %d lugares."
 L.OPT_FORGET_PLACES_CONFIRM_ONE = "Olvidarás 1 lugar."
+L.OPT_FORGET_ZONE = "Olvidar esta zona"
+L.OPT_FORGET_ZONE_CONFIRM = "%s: olvidarás %d lugares."
+L.OPT_FORGET_ZONE_CONFIRM_ONE = "%s: olvidarás 1 lugar."
+L.OPT_FORGET_ZONE_DONE = "%s: se han olvidado los lugares oídos aquí."
+L.REASON_ZONE = "Ve a una zona para usar esto."
 L.OPT_FORGET = "Olvidar"
 
 -- Fixing a problem
