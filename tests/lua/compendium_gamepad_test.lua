@@ -38,7 +38,7 @@ _G.MenuUtil = _G.MenuUtil or {}
 local C = _G.SpokenCompendium
 
 -- A tab as the parts lay theirs out: a list of a few rows, the first chosen, and a page beside it.
-local chosen, onlyOn, unfoundOn = "first", false, false
+local chosen, onlyOn, unfoundOn, voicedOn = "first", false, false, false
 local list, page
 C:Register("quests", { label = "Quests", order = 1, build = function(panel)
     list = C.NewList(panel, {
@@ -51,6 +51,7 @@ C:Register("quests", { label = "Quests", order = 1, build = function(panel)
         onClick = function(item) chosen = item.key end,
         only = "Started Only", onlyGet = function() return onlyOn end, onlySet = function(on) onlyOn = on end,
         unfound = "Unstarted Only", unfoundGet = function() return unfoundOn end, unfoundSet = function(on) unfoundOn = on end,
+        checks = { { label = "Voiced Only", get = function() return voicedOn end, set = function(on) voicedOn = on end } },
         addScrollBar = function(scroll, child, inset) return SpokenTextView.AddScrollBar(scroll, child, inset) end,
     })
     page = C.NewPage(C.PageHolder(panel, list), "Spoken_Quests")
@@ -226,22 +227,28 @@ Expect("Menu opens the controller's own filter, not the game's menu, which never
     #presses, 0)
 Expect("...shown", pad ~= nil and pad:IsShown(), true)
 Expect("...as a popup, so the cursor moves into it", Called("popup shown filter"), true)
-Expect("...a row for each switch", pad.rows[1].label:GetText(), "Started Only")
-Expect("...unticked as the switch is", pad.rows[1].tick:IsShown(), false)
+local function Rows()
+    local out = {}
+    for _, row in ipairs(pad.rows) do
+        if row.entry then table.insert(out, (row.tick:IsShown() and "*" or "") .. row.label:GetText()) end
+    end
+    return table.concat(out, "|")
+end
+Expect("...a row for each choice, All ticked with no filter on, then the switch", Rows(), "*All|Started Only|Unstarted Only|Voiced Only")
+Expect("...a divider between the choice and the switch", #pad.dividers .. " " .. tostring(pad.dividers[1]:IsShown()), "1 true")
 Expect("B closes it as it closes the game's menus", type(rawget(pad, "SmartNavigationCloseHandler")), "function")
 calls = {}
 pad:FocusGamepad()
-Expect("the cursor starts on its first row", Called("target other Started Only"), true)
-pad.rows[1]:Click()
-Expect("A on a row flips its switch", onlyOn, true)
-Expect("...with the checkbox's sound", played[#played], 856)
-Expect("...and ticks the row", pad.rows[1].tick:IsShown(), true)
+Expect("the cursor starts on its first row", Called("target other All"), true)
 pad.rows[2]:Click()
-Expect("A on its opposite, the row below, flips both", pad.rows[2].label:GetText() .. "|" .. tostring(onlyOn) .. "|"
-    .. tostring(unfoundOn), "Unstarted Only|false|true")
-Expect("...and repaints both rows", tostring(pad.rows[1].tick:IsShown()) .. "|" .. tostring(pad.rows[2].tick:IsShown()), "false|true")
-pad.rows[1]:Click()
-Expect("...and back", tostring(onlyOn) .. "|" .. tostring(unfoundOn), "true|false")
+Expect("A on a row chooses it", onlyOn, true)
+Expect("...with the checkbox's sound", played[#played], 856)
+Expect("...and moves the tick to it", Rows(), "All|*Started Only|Unstarted Only|Voiced Only")
+pad.rows[3]:Click()
+pad.rows[4]:Click()
+Expect("A on its opposite takes its place, the switch ticked apart from it", Rows() .. "|" .. tostring(onlyOn),
+    "All|Started Only|*Unstarted Only|*Voiced Only|false")
+pad.rows[4]:Click()
 calls = {}
 Expect("...saying it did", pad:SmartNavigationCloseHandler(), true)
 Run(pad, "OnHide")

@@ -665,6 +665,7 @@ local function Build(panel)
 		none = L.BOSSES_NONE,
 		only = L.BOSSES_FOUND_ONLY,
 		onlyGet = OnlyFound,
+		onlyChosen = function() return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumFoundOnly == true end,
 		onlySet = function(on) if SpokenBossesSettings then SpokenBossesSettings.compendiumFoundOnly = on end end,
 		unfound = L.BOSSES_UNFOUND_ONLY,
 		unfoundGet = OnlyUnfound,

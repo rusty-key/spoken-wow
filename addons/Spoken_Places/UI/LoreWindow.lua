@@ -547,18 +547,19 @@ local function ZoneRows(mapID, nest, whole)
 	return rows
 end
 
--- What a banner counts: the places its zones' lines count, found out of all, of the lines the
--- filters list. Also how many lines it lists, and whether any of its zones is found,
+-- What a banner counts: the places its zones' lines count, found out of all, of the lines Discovered
+-- Only and Voiced Only list; Undiscovered Only takes none out, or finishing a zone would lower the
+-- count. Also how many lines it lists, and whether any of its zones is found,
 -- listed or not, without which Discovered Only leaves it out.
 local function BannerCount(zones)
 	local found, total, listed, anyFound = 0, 0, 0, false
 	for _, mapID in ipairs(zones) do
 		local isFound = not NothingFound(mapID)
 		anyFound = anyFound or isFound
-		if not (OnlyFound() and not isFound) and not (OnlyUnfound() and not AnyUnfound(mapID))
-			and not (OnlyVoiced() and not AnyVoiced(mapID)) then
+		if not (OnlyFound() and not isFound) and not (OnlyVoiced() and not AnyVoiced(mapID)) then
 			local f, t = Places(mapID)
-			found, total, listed = found + f, total + t, listed + 1
+			found, total = found + f, total + t
+			if not OnlyUnfound() or AnyUnfound(mapID) then listed = listed + 1 end
 		end
 	end
 	return found, total, listed, anyFound
@@ -903,6 +904,7 @@ local function BuildPanel(p)
 		none = L.LORE_SEARCH_NONE,
 		only = L.LORE_DISCOVERED_ONLY,
 		onlyGet = OnlyFound,
+		onlyChosen = function() return SpokenPlaces:Get("loreDiscoveredOnly") == true end,
 		onlySet = function(on) SpokenPlaces:Set("loreDiscoveredOnly", on) end,
 		unfound = L.LORE_UNDISCOVERED_ONLY,
 		unfoundGet = OnlyUnfound,

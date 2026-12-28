@@ -145,7 +145,7 @@ for _, child in ipairs({ page.body.child:GetChildren() }) do
     if child.moment then partPlays = partPlays + 1 end
 end
 Expect("the parts' Play buttons are made with the page, before any quest is shown", partPlays, 3)
-local function StartedOnlyTicked() return stub.OpenDropdown(panel.filterMenu)[1].checked and true or false end
+local function StartedOnlyTicked() return stub.OpenDropdown(panel.filterMenu)[2].checked and true or false end
 Expect("Started Only is on for a profile that never set it", StartedOnlyTicked(), true)
 Expect("Unlock Unstarted Quests is off for a profile that never set it", VO.Addon.db.global.Compendium.UnlockUnfound == true, false)
 VO.Addon.db.global.Compendium.FoundOnly = false
@@ -594,14 +594,15 @@ do
     local function Pick(i) stub.OpenDropdown(panel.filterMenu)[i].func() end
     local function Ticks()
         local menu = stub.OpenDropdown(panel.filterMenu)
-        return tostring(menu[1].checked and true or false) .. "|" .. tostring(menu[2].checked and true or false)
+        return tostring(menu[1].checked) .. "|" .. tostring(menu[2].checked) .. "|" .. tostring(menu[3].checked)
     end
     Tab:Refresh()
     local all = RowFor("Elwynn Forest").count.text
-    Pick(1)
-    Expect("(Started Only on)", Ticks(), "true|false")
+    Expect("All is the one chosen with no filter on", Ticks(), "true|false|false")
     Pick(2)
-    Expect("Unstarted Only turns Started Only off", Ticks(), "false|true")
+    Expect("Started Only chosen in its place", Ticks(), "false|true|false")
+    Pick(3)
+    Expect("Unstarted Only chosen in its place", Ticks(), "false|false|true")
     Expect("...and both are remembered", tostring(saved.FoundOnly) .. "|" .. tostring(saved.UnfoundOnly), "false|true")
     list = Shown()
     Expect("...it leaves out what is completed", Has(list, "Kobold Candles") or Has(list, "Kobold Camp Cleanup"), false)
@@ -624,7 +625,7 @@ do
     Tab:Refresh()
     Expect("...a zone with every quest completed is left out", Has(Shown(), "Westfall"), false)
     stub.world.playerMapID = 1436
-    Pick(2); Pick(2)
+    Pick(1); Pick(3)
     Tab:Open()
     Expect("...and the tab does not choose it for a player standing there", page.title.text ~= "Westfall", true)
     completed[next(westfall)] = nil
@@ -637,9 +638,7 @@ do
         tostring(RowFor("Wolves Across the Border").row.locked) .. "|" .. tostring(Has(Shown(), "Kobold Candles")), "false|false")
     saved.UnlockUnfound = nil
     Pick(1)
-    Expect("Started Only turns Unstarted Only off", Ticks(), "true|false")
-    Pick(1)
-    Expect("...and turned off, neither is on", Ticks(), "false|false")
+    Expect("All takes the filter off", Ticks() .. "|" .. tostring(saved.UnfoundOnly), "true|false|false|false")
     stub.world.playerMapID = 9998
     Tab:Refresh()
 end
@@ -1291,13 +1290,13 @@ ClickChain("Lost Necklace")
 -- Cleanup and Lost Necklace.
 local function Menu()
     local entries = {}
-    for _, info in ipairs(stub.OpenDropdown(panel.filterMenu)) do table.insert(entries, info.text) end
+    for _, info in ipairs(stub.OpenDropdown(panel.filterMenu)) do table.insert(entries, info.isSeparator and "--" or info.text) end
     return table.concat(entries, "|"), stub.OpenDropdown(panel.filterMenu)
 end
-Expect("the filter menu holds Started Only, Unstarted Only, then Voiced Only", (Menu()),
-    L.QUESTS_FOUND_ONLY .. "|" .. L.QUESTS_UNFOUND_ONLY .. "|" .. L.QUESTS_VOICED_ONLY)
+Expect("the filter menu holds All, Started Only and Unstarted Only, then Voiced Only under a divider", (Menu()),
+    "All|" .. L.QUESTS_FOUND_ONLY .. "|" .. L.QUESTS_UNFOUND_ONLY .. "|--|" .. L.QUESTS_VOICED_ONLY)
 local _, choices = Menu()
-choices[3].func()
+choices[5].func()
 list = Shown()
 Expect("Voiced Only leaves out the quests no pack has", Has(list, "Kobold Candles"), false)
 Expect("...and keeps those it has, in what holds them", Has(list, "Kobold Camp Cleanup") and Has(list, "Elwynn Forest")
@@ -1309,7 +1308,7 @@ Expect("...each card counting only the quests it lists", RowFor("Elwynn Forest")
 Expect("...and each banner", RowFor("Eastern Kingdoms").count.text, "1/2")
 Expect("...and is remembered", VO.Addon.db.global.Compendium.VoicedOnly, true)
 do
-    choices[2].func()
+    choices[3].func()
     list = Shown()
     Expect("...with Unstarted Only too, only what is both voiced and not started", tostring(Has(list, "Kobold Camp Cleanup"))
         .. "|" .. tostring(ChainRow("Lost Necklace") ~= nil), "false|true")
@@ -1318,7 +1317,7 @@ do
     Expect("...and a search finds nothing that is started", Shown(), "")
     box:SetText("")
     box.hooks.OnTextChanged[1](box)
-    stub.OpenDropdown(panel.filterMenu)[2].func()
+    stub.OpenDropdown(panel.filterMenu)[1].func()
 end
 do
     -- Every quest under every banner is asked whether a pack voices it: once, not on each refresh or
@@ -1346,7 +1345,7 @@ Expect("...on its page, the list keeping the filter and leaving its row out", pa
     .. tostring(VO.Addon.db.global.Compendium.VoicedOnly) .. "|" .. tostring(Has(Shown(), "Kobold Candles")),
     "Kobold Candles|true|false")
 _, choices = Menu()
-choices[3].func()
+choices[5].func()
 Expect("...off, everything again", Has(Shown(), "Kobold Candles") and Has(Shown(), "Westfall") and Tab:Has(CANDLES), true)
 -- A quest a pack voices only in its progress counts as voiced.
 do
@@ -1359,10 +1358,10 @@ do
     VO.Language.ResolutionOrder = function() return { "enUS", "progress-test" } end
     Tab:Refresh()
     _, choices = Menu()
-    choices[3].func()
+    choices[5].func()
     Expect("a quest a pack voices only in its progress is listed by Voiced Only", Has(Shown(), "Kobold Candles"), true)
     _, choices = Menu()
-    choices[3].func()
+    choices[5].func()
     local shift = _G.IsShiftKeyDown
     _G.IsShiftKeyDown = function() return true end
     Spoken:StopAll()
@@ -1386,10 +1385,10 @@ do
     Click("Classes")
     local chosen = RowFor("Classes").selected
     _, choices = Menu()
-    choices[3].func()
+    choices[5].func()
     Expect("a filter leaving out the chosen row tells the tab, once", chosen and hidden, 1)
     _, choices = Menu()
-    choices[3].func()
+    choices[5].func()
     Expect("...and one that leaves it in does not", hidden, 1)
     listObject.opts.onHidden = onHidden
     if RowFor("Classes").row.open ~= wasOpen then Click("Classes") end
@@ -1398,7 +1397,7 @@ end
 local WOLVES = 33 -- Wolves Across the Border, in Elwynn Forest, not started
 Tab:Open(WOLVES)
 _, choices = Menu()
-choices[1].func()
+choices[2].func()
 Expect("Started Only leaving out the quest chosen, its zone is chosen, which the list still shows", page.title.text,
     "Elwynn Forest")
 _, choices = Menu()
@@ -1408,17 +1407,17 @@ choices[1].func()
 stub.world.playerMapID = 1436
 Click("Classes")
 _, choices = Menu()
-choices[3].func()
+choices[5].func()
 Expect("landing, never on a zone Voiced Only leaves out: on its continent", page.title.text, "Eastern Kingdoms")
 _, choices = Menu()
-choices[3].func()
+choices[5].func()
 Tab:Open()
 Expect("...on the zone itself with the filter off", page.title.text, "Westfall")
 _, choices = Menu()
-choices[3].func()
+choices[5].func()
 Expect("...and a filter leaving out the zone landed on lands again, on its continent", page.title.text, "Eastern Kingdoms")
 _, choices = Menu()
-choices[3].func()
+choices[5].func()
 stub.world.playerMapID = nil
 if RowFor("Classes").row.open then Click("Classes") end
 

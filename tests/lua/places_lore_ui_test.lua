@@ -944,8 +944,10 @@ showAll = false
 
 -- Discovered Only, in the filter menu beside the search box, leaves the places not found out of it
 -- when Unlock Undiscovered Places is off.
-local function Only() return stub.OpenDropdown(window.filterMenu)[1] end
-Expect("the filter menu holds Discovered Only, a checkbox", Only().text == Z.L.LORE_DISCOVERED_ONLY and Only().isNotRadio, true)
+local function Only() return stub.OpenDropdown(window.filterMenu)[2] end
+local function All() return stub.OpenDropdown(window.filterMenu)[1] end
+Expect("the filter menu holds All, then Discovered Only, one choice", All().text .. "|" .. Only().text .. "|" .. tostring(Only().isNotRadio),
+    "All|" .. Z.L.LORE_DISCOVERED_ONLY .. "|nil")
 Expect("...which is off here, the mock's settings having no default", Only().checked and true or false, false)
 Expect("...and nothing is left under the list", window.discoveredOnly, nil)
 -- A viewport shorter than the three lines left, so the list has somewhere to scroll.
@@ -957,21 +959,21 @@ Expect("...the list on the chosen place, still listed, not at the top", page.tit
 listBar.frame:SetHeight(120)
 Expect("...and is remembered", Z:Get("loreDiscoveredOnly"), true)
 Expect("...and ticked in the menu", Only().checked, true)
-Only().func()
+All().func()
 Expect("...off, they are listed again", Shown(), "Eastern Kingdoms|Dun Morogh|Kalimdor|Durotar|Orgrimmar|Sen'jin Village|Valley of Trials")
 Expect("...greyed out", Greyed() .. " / " .. Locked(), "Dun Morogh|Orgrimmar / Sen'jin Village")
 RowFor("Orgrimmar").scripts.OnClick(RowFor("Orgrimmar"))
 Only().func()
 Expect("...on with a place chosen it leaves out, what holds it is chosen, as on Quests",
     page.title.text .. "|" .. tostring(RowFor("Durotar").selected), "Durotar|true")
-Only().func()
+All().func()
 RowFor("Orgrimmar").scripts.OnClick(RowFor("Orgrimmar"))
 Z:ShowLoreFor(1411, nil)
 
 -- Undiscovered Only, its opposite: what is found is left out, and a zone with nothing left to find.
 do
     local before = found
-    local function Unfound() return stub.OpenDropdown(window.filterMenu)[2] end
+    local function Unfound() return stub.OpenDropdown(window.filterMenu)[3] end
     local function Ticks() return tostring(Only().checked) .. "|" .. tostring(Unfound().checked) end
     Only().func()
     Expect("the filter menu holds Undiscovered Only after Discovered Only", Unfound().text, Z.L.LORE_UNDISCOVERED_ONLY)
@@ -984,7 +986,7 @@ do
     found = { ["1411"] = true, ["1411/valley of trials"] = true, ["1411/sen'jin village"] = true, ["1454"] = true }
     Z:RefreshLoreWindow()
     Expect("...a zone with everything found is left out, and its continent with it", Shown(), "Eastern Kingdoms|Dun Morogh")
-    Unfound().func()
+    All().func()
     Z:ShowLoreFor(1411, nil)
     Unfound().func()
     Expect("...where it was chosen, the first banner listed is chosen instead", page.title.text, "Eastern Kingdoms")
@@ -994,18 +996,21 @@ do
     -- With Voiced Only, a city no pack reads does not keep its zone.
     local audio = Z.HasAudio
     Z.HasAudio = function(_, mapID, key) return mapID == 1411 and key ~= nil end
-    stub.OpenDropdown(window.filterMenu)[3].func()
+    stub.OpenDropdown(window.filterMenu)[5].func()
     Expect("...and with Voiced Only, only what is both voiced and not found", Shown(), "")
     found["1411/sen'jin village"] = nil
     Z:RefreshLoreWindow()
     Expect("...listed with the zone that holds it", Shown(), "Kalimdor|Durotar|Sen'jin Village")
-    stub.OpenDropdown(window.filterMenu)[3].func()
+    stub.OpenDropdown(window.filterMenu)[5].func()
     Z.HasAudio = audio
     found = before
-    Only().func()
-    Expect("Discovered Only turns Undiscovered Only off", Ticks(), "true|false")
-    Only().func()
-    Expect("...and turned off, neither is on", Ticks(), "false|false")
+    showAll = true
+    Unfound().func(); Only().func()
+    Expect("Discovered Only is shown chosen though Unlock Undiscovered Places lists everything", Ticks() .. "|"
+        .. tostring(RowFor("Dun Morogh") ~= nil), "true|false|true")
+    showAll = false
+    All().func()
+    Expect("...and All takes the filter off", Ticks(), "false|false")
     Z:ShowLoreFor(1411, nil)
     Shown()
 end
@@ -1014,7 +1019,7 @@ end
 -- zone stays while an area in it has a recording.
 local hasAudio = Z.HasAudio
 Z.HasAudio = function(_, mapID, key) return mapID == 1411 and key == "valley of trials" end
-local function Voiced() return stub.OpenDropdown(window.filterMenu)[3] end
+local function Voiced() return stub.OpenDropdown(window.filterMenu)[5] end
 Expect("the filter menu holds Voiced Only after Undiscovered Only", Voiced().text == Z.L.LORE_VOICED_ONLY and Voiced().isNotRadio, true)
 Voiced().func()
 Expect("...on, only what has a recording is listed, with the zone that holds it", Shown(), "Kalimdor|Durotar|Valley of Trials")

@@ -1061,8 +1061,9 @@ List.__index = List
 
 --- The list down a tab's left: a search box, the filter menu beside it, and an inset of rows under
 --- them running to the window's foot. opts = { search = text, none = text, only = text, onlyGet(),
---- onlySet(on), unfound = text, unfoundGet(), unfoundSet(on), checks = { { label, get(), set(on) }... },
---- arrange = { values, describe(value), get(), set(value) }, build() -> items,
+--- onlyChosen(), onlySet(on), unfound = text, unfoundGet(), unfoundSet(on),
+--- checks = { { label, get(), set(on) }... }, arrange = { values, describe(value), get(), set(value) },
+--- build() -> items,
 --- isSelected(item), onClick(item), onSearch(), onHidden(), addScrollBar(scroll, child, inset),
 --- hint(item) -> a line of help under an open row's name in its tooltip, or nil }.
 --- While the tab's Unlock switch (its `unlock.get`) is on, nothing is greyed for having none found,
@@ -1070,10 +1071,11 @@ List.__index = List
 --- onHidden is called when a switch in the filter menu leaves the chosen row out of the list, after
 --- the list is drawn again; the tab chooses what to show in its place. Without it the page keeps
 --- what it showed. The search does not call it: what it hides comes back when it is cleared. The filter
---- menu is the spellbook's, the arrow beside its search box: the tab's only switch (Started Only,
---- Discovered Only, Found Only), its opposite (`unfound`: Unstarted Only, Undiscovered Only, Unfound
---- Only), each turning the other off, and any other checks as checkboxes, and where the tab can
---- arrange its tree more than one way, those ways under a divider. An item is { label, count, total, open, locked, missing }
+--- menu is the spellbook's, the arrow beside its search box, in sections: one choice of All, `only`
+--- (Started Only, Discovered Only, Found Only) and `unfound`, its opposite; any other checks as
+--- checkboxes; and where the tab can arrange its tree more than one way, those ways. onlyChosen is what
+--- the menu shows where the tab's Unlock switch keeps `only` from taking effect (onlyGet).
+--- An item is { label, count, total, open, locked, missing }
 --- and one of:
 --- - style = "banner": across the list, for a continent, a section or a type: its plus or minus,
 ---   the name, count/total.
@@ -1175,36 +1177,43 @@ function C.NewList(panel, opts)
 		if was and not Listed() and opts.onHidden then opts.onHidden() end
 		Rescroll()
 	end
-	local function OnlyOn() return opts.onlyGet ~= nil and opts.onlyGet() and true or false end
-	-- Both on would leave out every row, so turning one on turns the other off.
-	local function SetOnly(on)
-		if opts.onlySet then opts.onlySet(on) end
-		if on and opts.unfoundSet then opts.unfoundSet(false) end
-		Changed()
+	-- One choice, not two switches: both filters on would leave out every row.
+	local function Choice()
+		if opts.unfoundGet() then return "unfound" end
+		return (opts.onlyChosen or opts.onlyGet)() and "only" or "all"
 	end
-	local function SetUnfound(on)
-		opts.unfoundSet(on)
-		if on and opts.onlySet then opts.onlySet(false) end
+	local function Choose(value)
+		opts.onlySet(value == "only")
+		opts.unfoundSet(value == "unfound")
 		Changed()
 	end
 	local function Arrange(value)
 		opts.arrange.set(value)
 		Changed()
 	end
-	list.setOnly, list.chooseArrange = SetOnly, Arrange
-	-- Every checkbox the menu holds, the only switch first.
-	local boxes = {}
+	-- What the menu holds, in sections with a divider between them.
+	local sections = {}
+	local function Radios(values, describe, get, set)
+		local section = {}
+		for _, value in ipairs(values) do
+			table.insert(section, { label = describe(value), radio = true, value = value,
+				get = function() return get() == value end, set = function() set(value) end })
+		end
+		table.insert(sections, section)
+	end
 	if opts.only then
-		table.insert(boxes, { label = opts.only, get = OnlyOn, set = SetOnly, paired = opts.unfound ~= nil })
+		local labels = { all = SpokenEnv.L.COMPENDIUM_FILTER_ALL, only = opts.only, unfound = opts.unfound }
+		Radios({ "all", "only", "unfound" }, function(value) return labels[value] end, Choice, Choose)
 	end
-	if opts.unfound then
-		table.insert(boxes, { label = opts.unfound, get = function() return opts.unfoundGet() and true or false end,
-			set = SetUnfound, paired = true })
+	if opts.checks then
+		local section = {}
+		for _, check in ipairs(opts.checks) do
+			table.insert(section, { label = check.label, get = function() return check.get() and true or false end,
+				set = function() check.set(not check.get()); Changed() end })
+		end
+		table.insert(sections, section)
 	end
-	for _, check in ipairs(opts.checks or {}) do
-		table.insert(boxes, { label = check.label, get = function() return check.get() and true or false end,
-			set = function(on) check.set(on); Changed() end })
-	end
+	if opts.arrange then Radios(opts.arrange.values, opts.arrange.describe, opts.arrange.get, Arrange) end
 	if filtered then
 		local button
 		if MenuUtil then
@@ -1212,14 +1221,14 @@ function C.NewList(panel, opts)
 			if okMenu and made and made.SetupMenu then
 				button = made
 				button:SetupMenu(function(_, root)
-					for _, box in ipairs(boxes) do
-						root:CreateCheckbox(box.label, box.get, function() box.set(not box.get()) end)
-					end
-					if opts.arrange then
-						if #boxes > 0 then root:CreateDivider() end
-						for _, value in ipairs(opts.arrange.values) do
-							root:CreateRadio(opts.arrange.describe(value), function() return opts.arrange.get() == value end,
-								function() Arrange(value) end, value)
+					for i, section in ipairs(sections) do
+						if i > 1 then root:CreateDivider() end
+						for _, entry in ipairs(section) do
+							if entry.radio then
+								root:CreateRadio(entry.label, entry.get, entry.set, entry.value)
+							else
+								root:CreateCheckbox(entry.label, entry.get, entry.set)
+							end
 						end
 					end
 				end)
@@ -1231,21 +1240,12 @@ function C.NewList(panel, opts)
 			C.filterMenus = (C.filterMenus or 0) + 1
 			local menu = CreateFrame("Frame", NAME .. "Filter" .. C.filterMenus, panel, "UIDropDownMenuTemplate")
 			UIDropDownMenu_Initialize(menu, function(_, level)
-				for _, box in ipairs(boxes) do
-					local info = UIDropDownMenu_CreateInfo()
-					-- This menu repaints only the row clicked: kept open, it would show both of a pair ticked.
-					info.text, info.isNotRadio, info.keepShownOnClick = box.label, true, not box.paired
-					info.checked = box.get()
-					info.func = function() box.set(not box.get()) end
-					UIDropDownMenu_AddButton(info, level)
-				end
-				if opts.arrange then
-					if #boxes > 0 and UIDropDownMenu_AddSeparator then UIDropDownMenu_AddSeparator(level) end
-					for _, value in ipairs(opts.arrange.values) do
+				for i, section in ipairs(sections) do
+					if i > 1 and UIDropDownMenu_AddSeparator then UIDropDownMenu_AddSeparator(level) end
+					for _, entry in ipairs(section) do
 						local info = UIDropDownMenu_CreateInfo()
-						info.text = opts.arrange.describe(value)
-						info.checked = opts.arrange.get() == value
-						info.func = function() Arrange(value) end
+						info.text, info.checked, info.func = entry.label, entry.get(), entry.set
+						if not entry.radio then info.isNotRadio, info.keepShownOnClick = true, true end
 						UIDropDownMenu_AddButton(info, level)
 					end
 				end
@@ -1269,22 +1269,7 @@ function C.NewList(panel, opts)
 				if Pad.OpenFilter(list) then return end
 				if down then down(self, ...) end
 			end)
-			-- What the menu holds, for the controller's own (Pad.OpenFilter): its checkboxes, then
-			-- the orders to choose one of.
-			list.filterEntries = function()
-				local entries = {}
-				for _, box in ipairs(boxes) do
-					table.insert(entries, { label = box.label, get = box.get, set = function() box.set(not box.get()) end })
-				end
-				if opts.arrange then
-					for _, value in ipairs(opts.arrange.values) do
-						table.insert(entries, { label = opts.arrange.describe(value), radio = true,
-							get = function() return opts.arrange.get() == value end,
-							set = function() Arrange(value) end })
-					end
-				end
-				return entries
-			end
+			list.filterSections = sections
 			button.OnSmartNavClick = function() Pad.Filter(list) end
 		end
 	end
@@ -2267,9 +2252,7 @@ do
 		end
 		back:SetPoint("TOPLEFT", -BG_X, BG_Y)
 		back:SetPoint("BOTTOMRIGHT", BG_X, -BG_Y)
-		frame.divider = frame:CreateTexture(nil, "ARTWORK")
-		frame.divider:SetTexture([[Interface\Common\UI-TooltipDivider-Transparent]])
-		frame.divider:SetHeight(DIVIDER)
+		frame.dividers = {}
 		frame.rows = {}
 		frame:Hide()
 		if UISpecialFrames then table.insert(UISpecialFrames, NAME .. "FilterPad") end
@@ -2369,6 +2352,17 @@ do
 		return row
 	end
 
+	local function Divider(frame, index)
+		local divider = frame.dividers[index]
+		if not divider then
+			divider = frame:CreateTexture(nil, "ARTWORK")
+			divider:SetTexture([[Interface\Common\UI-TooltipDivider-Transparent]])
+			divider:SetHeight(DIVIDER)
+			frame.dividers[index] = divider
+		end
+		return divider
+	end
+
 	-- Anchored to the window's filter arrow but shown under UIParent, it would outlive the window.
 	function Pad.CloseFilter()
 		if filterPad and filterPad:IsShown() then filterPad:Hide() end
@@ -2378,7 +2372,7 @@ do
 	--- Says whether it did: false where the game's menu is to open instead.
 	function Pad.OpenFilter(list)
 		local manager = Manager()
-		if not (GamepadUI() and manager and manager.HandlePopupShown) or not list.filterEntries then
+		if not (GamepadUI() and manager and manager.HandlePopupShown) or not list.filterSections then
 			return false
 		end
 		local frame = filterPad or BuildFilterPad()
@@ -2387,16 +2381,20 @@ do
 			frame:Hide()
 			if same then return true end
 		end
-		local entries = list.filterEntries()
-		local y, widest = -INSET.top, MIN_WIDTH
-		frame.divider:Hide()
+		local entries, starts = {}, {}
+		for _, section in ipairs(list.filterSections) do
+			if #entries > 0 then starts[#entries + 1] = true end
+			for _, entry in ipairs(section) do table.insert(entries, entry) end
+		end
+		local y, widest, drawn = -INSET.top, MIN_WIDTH, 0
 		for i, entry in ipairs(entries) do
-			-- A line between the switches and the orders, as the game's menu has.
-			if entry.radio and i > 1 and not entries[i - 1].radio then
-				frame.divider:ClearAllPoints()
-				frame.divider:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET.left, y)
-				frame.divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -INSET.right, y)
-				frame.divider:Show()
+			if starts[i] then
+				drawn = drawn + 1
+				local divider = Divider(frame, drawn)
+				divider:ClearAllPoints()
+				divider:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET.left, y)
+				divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -INSET.right, y)
+				divider:Show()
 				y = y - DIVIDER
 			end
 			local row = FilterRow(frame, i)
@@ -2411,6 +2409,7 @@ do
 			if width > widest then widest = width end
 			y = y - ROW
 		end
+		for i = drawn + 1, #frame.dividers do frame.dividers[i]:Hide() end
 		for i = #entries + 1, #frame.rows do
 			frame.rows[i]:Hide()
 			frame.rows[i].entry = nil
