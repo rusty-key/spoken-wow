@@ -79,7 +79,8 @@ is off by one character plays silence.
 **An NPC has a type; a voice reads it.** Types (races, plus `gameobject`, `item` and
 `creature`), their genders and flavors, and the voice each combination is read by live in the
 `race`, `gender`, `flavor`, `voice` and `voice_assignment` tables (migration 0071), which an
-admin edits at `/npcs` → Types. `npc` is the only record of who an NPC is; `quest_line_speaker`
+admin edits at `/npcs` → Types. Types, genders and flavors are per game, Retail's in the `retail`
+schema; an edit reaches every team of the game it is made in. `npc` is the only record of who an NPC is; `quest_line_speaker`
 keeps the names its files were made under. Every voice that existed before is named
 `race-gender-flavor`, and a voice name is frozen once it has takes. The `voice` table is the
 whitelist that keeps a voice name safe as a path segment, and `voices.test.ts` fails on a corpus

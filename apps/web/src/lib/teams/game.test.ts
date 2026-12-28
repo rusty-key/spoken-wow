@@ -53,6 +53,24 @@ describe("a team's game", () => {
     await expect(db().query(`update "team" set "game" = 'classic' where "id" = $1`, [id])).rejects.toThrow(/keeps its game/);
   });
 
+  it("starts its roster over when it changes, without the other game's voices", async () => {
+    const lang = randomLang();
+    const { id } = await team(lang, "retail", "a");
+    const admin = await testUser();
+    await asSystem.query(`insert into "voice" ("teamId", "name", "race", "gender") values ($1, 'orc-male', 'orc', 'male')`, [id]);
+    await asSystem.query(
+      `insert into "voice_assignment" ("teamId", "race", "gender", "voice") values ($1, 'orc', 'male', 'orc-male')`,
+      [id],
+    );
+    const read = (of: string) =>
+      systemRows(`select "race", "gender", "flavor", "voice" from "voice_assignment" where "teamId" = ${of} order by 1, 2, 3`);
+    await moveToGame(id, "retail", admin.id);
+    expect(await read(`'${id}'`)).toHaveLength(1);
+    await moveToGame(id, "classic", admin.id);
+    expect(await read(`'${id}'`)).toEqual(await read(`team_of_lang('enUS')`));
+    await admin.cleanup();
+  });
+
   it("keeps Classic's team a language's core team", async () => {
     const lang = randomLang();
     // Named to sort first, as a language's first team would be.
