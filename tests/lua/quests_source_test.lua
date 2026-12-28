@@ -435,6 +435,50 @@ VO.Addon.db.profile.Audio.GossipFrequency = VO.Enums.GossipFrequency.Always
 VO.Addon:MuteGreetingOnClick("RightButton")
 Expect("...and is muted when greetings always read", Dialog(), "0")
 
+-- Once for Quest Givers reads an NPC without quests on every talk, so every click has to mute it.
+local gossipQuests = 0
+local realAvailable, npcPresent = _G.GetNumGossipAvailableQuests, world.npcPresent
+_G.GetNumGossipAvailableQuests = function() return gossipQuests end
+local function Talk(VO)
+    VO.Addon:MuteGreetingOnClick("RightButton")
+    local atClick = Dialog()
+    stub.ShowGossip("Greetings, traveller.")
+    Open(VO, "GOSSIP_SHOW")
+    stub.Advance(0.6)
+    return atClick
+end
+local function EndTalk(VO, Spoken)
+    stub.HidePanels()
+    Open(VO, "GOSSIP_CLOSED")
+    stub.Advance(3)
+    Spoken:StopAll()
+end
+VO, env, Spoken = ClickBoot()
+VO.Addon.db.profile.Audio.GossipFrequency = VO.Enums.GossipFrequency.OncePerQuestNPC
+Expect("once for quest givers: a first click mutes", Talk(VO), "0")
+EndTalk(VO, Spoken)
+Expect("...the talk over, the voice is back", Dialog(), "1")
+Expect("...a later click on an NPC without quests mutes too", Talk(VO), "0")
+Expect("...its greeting being read again", Spoken:GetCurrent() and Spoken:GetCurrent().fileName, GREETING_HASH)
+EndTalk(VO, Spoken)
+Expect("...and the voice is back once more", Dialog(), "1")
+gossipQuests = 1
+Talk(VO)
+Expect("...a window that now lists a quest reads nothing and gives the voice back", Spoken:GetQueueSize() == 0 and Dialog(), "1")
+EndTalk(VO, Spoken)
+Expect("...and the next click leaves that quest giver its greeting", Talk(VO), "1")
+-- A page behind an option lists its own quests, not the ones the NPC opens with.
+gossipQuests = 0
+stub.ShowGossip("Greetings, traveller.", { "Where is the inn?" })
+stub.SelectGossipOption("Where is the inn?")
+stub.ShowGossip("You are standing in it.")
+Open(VO, "GOSSIP_SHOW")
+EndTalk(VO, Spoken)
+Expect("...a page behind an option does not change that", Talk(VO), "1")
+EndTalk(VO, Spoken)
+_G.GetNumGossipAvailableQuests = realAvailable
+world.npcPresent = npcPresent
+
 VO, env, Spoken = ClickBoot()
 world.npcGUID = "Creature-0-0-0-0-9999-0"
 VO.Addon:MuteGreetingOnClick("RightButton")

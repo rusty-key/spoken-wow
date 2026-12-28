@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **NPCs without quests no longer start their own greeting before Spoken's line when you talk to them again.**
+  *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.18.0 — 2026-12-28
 
 - **Spoken no longer warns about missing voice packs at login if you only have Places, Readables or
