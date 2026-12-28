@@ -58,10 +58,10 @@ do
     local Z = Boot(Heard("1429", "1429/goldshire", "1453", "1453/stockade", "1413", "14290"))
     Expect("a zone counts its story, its areas and its city", Z:HeardCount(ELWYNN), 4)
     Expect("...and the city counts its own alone", Z:HeardCount(STORMWIND), 2)
-    Z:ForgetZoneHistory(STORMWIND)
+    Z:ForgetAutoplayHistory(STORMWIND)
     Expect("forgetting the city forgets its dungeon", Z:HasHeard(STORMWIND, "stockade"), false)
     Expect("...but not the zone around it", Z:HasHeard(ELWYNN), true)
-    Z:ForgetZoneHistory(ELWYNN)
+    Z:ForgetAutoplayHistory(ELWYNN)
     Expect("forgetting a zone forgets its story", Z:HasHeard(ELWYNN), false)
     Expect("...and its areas", Z:HasHeard(ELWYNN, "goldshire"), false)
     Expect("...and when they were read", SpokenPlacesCharacter.readAt["1429/goldshire"], nil)
@@ -74,9 +74,9 @@ do
     Expect("a dungeon belongs to its entrance's zone, and a border area to it too", Z:HeardCount(BARRENS), 2)
     Expect("...the zone keeping the dungeon's story does not forget it", Z:HeardCount(NEEDLES), 2)
     Expect("a border area belongs to both its zones", Z:HeardCount(WESTERN) + Z:HeardCount(EASTERN), 2)
-    Z:ForgetZoneHistory(BARRENS)
+    Z:ForgetAutoplayHistory(BARRENS)
     Expect("the greeting stays with its own zone", SpokenPlacesCharacter.greeted, true)
-    Z:ForgetZoneHistory(DUROTAR)
+    Z:ForgetAutoplayHistory(DUROTAR)
     Expect("...and is forgotten with it", SpokenPlacesCharacter.greeted, nil)
 end
 
@@ -92,19 +92,17 @@ for name, settings in pairs({
     end
     stub.Advance(3)
     Expect(name .. ": a heard zone reads nothing", Arrive(), 0)
-    Z:ForgetZoneHistory(Z:CurrentZone())
+    Z:ForgetAutoplayHistory(Z:CurrentZone())
     Expect(name .. ": forgotten, the zone and its area are read again", Arrive(), 2)
 end
 
--- Share Across Characters.
 do
     SpokenPlacesAccountHistory = { shared = true }
     local first = Heard("1429", "1429/goldshire", "1413")
-    Boot(first)
     local alt = Heard("1429", "1453", "1429/northshire valley", "1440")
     local Z = Boot(first)
     clock = clock + 10
-    Z:ForgetZoneHistory(ELWYNN)
+    Z:ForgetAutoplayHistory(ELWYNN)
     Expect("sharing: the account forgets the zone", SpokenPlacesAccountHistory.heard["1429/goldshire"], nil)
     Expect("...and when it was read", SpokenPlacesAccountHistory.readAt["1429"], nil)
     Expect("...but not another zone", Z:HasHeard(BARRENS), true)
@@ -125,7 +123,6 @@ do
     Expect("Forget Visited Places still forgets everything", Z:HeardCount(), 0)
 end
 
--- The zone the player is in.
 do
     local Z = Boot(Heard())
     Expect("in a zone, it is that zone", Z:CurrentZone(), DUROTAR)

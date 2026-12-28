@@ -153,12 +153,11 @@ do
     Expect("one place is said as one", stub.popups[#stub.popups].args[1], "You will forget 1 place.")
     Z.ForgetAutoplayHistory, Z.HeardCount = forgetAll, count
 
-    -- Forget This Zone: the same, for the zone the player is in.
     local forgetZone = Row(Z.L.OPT_FORGET_ZONE)
     local zone, places, forgot, current = 1411, 3, nil, Z.CurrentZone
     Z.CurrentZone = function() return zone end
     Z.HeardCount = function(_, of) return of == 1411 and places or 12 end
-    Z.ForgetZoneHistory = function(_, of) forgot = of end
+    Z.ForgetAutoplayHistory = function(_, of) forgot = of end
     layout:Refresh()
     Expect("Forget This Zone counts the zone's places alone", forgetZone:GetText(), "Forget This Zone (3)")
     Z:Set("autoplay", false); layout:Refresh()
@@ -179,7 +178,7 @@ do
     Expect("with no known zone it is disabled, saying why", forgetZone.layoutReason, Z.L.REASON_ZONE)
     Expect("...and shows no count", forgetZone:GetText(), "Forget This Zone")
     Expect("...while Forget Visited Places is not", forget.layoutReason, nil)
-    Z.CurrentZone, Z.HeardCount = current, count
+    Z.CurrentZone, Z.HeardCount, Z.ForgetAutoplayHistory = current, count, forgetAll
     layout:Refresh()
 
     local often = Row(Z.L.OPT_AUTOPLAY_OFTEN)

@@ -206,29 +206,28 @@ function SpokenPlaces:SetupOptions()
 		function() return SpokenPlaces:SharesHistory() end,
 		function(value) SpokenPlaces:SetSharesHistory(value) end)
 	local function Heard() return SpokenPlaces.HeardCount and SpokenPlaces:HeardCount() or 0 end
+	local function ConfirmForget(question, done, zone)
+		SpokenLayout.Confirm(question, L.OPT_FORGET, W.CANCEL, function()
+			SpokenPlaces:ForgetAutoplayHistory(zone)
+			SpokenPlaces:Print(done)
+			layout:Refresh()
+		end)
+	end
 	local forget = layout:Button(L.OPT_FORGET_PLACES, 200, function()
 		local heard = Heard()
 		local question = heard == 1 and L.OPT_FORGET_PLACES_CONFIRM_ONE or L.OPT_FORGET_PLACES_CONFIRM
-		SpokenLayout.Confirm(question:format(heard), L.OPT_FORGET, W.CANCEL, function()
-			if SpokenPlaces.ForgetAutoplayHistory then SpokenPlaces:ForgetAutoplayHistory() end
-			SpokenPlaces:Print(SpokenPlaces:SharesHistory() and
-				L.OPT_FORGET_PLACES_SHARED_DONE or L.OPT_FORGET_PLACES_DONE)
-			layout:Refresh()
-		end)
+		ConfirmForget(question:format(heard),
+			SpokenPlaces:SharesHistory() and L.OPT_FORGET_PLACES_SHARED_DONE or L.OPT_FORGET_PLACES_DONE)
 	end)
 	layout:OnRefresh(function() forget:SetText(("%s (%d)"):format(L.OPT_FORGET_PLACES, Heard())) end)
 	local function Zone() return SpokenPlaces:CurrentZone() end
 	local forgetZone = layout:Button(L.OPT_FORGET_ZONE, 200, function()
-		-- Kept for the answer: the player may ride into another zone while the question is up.
+		-- Read once: the player may ride into another zone while the question is up.
 		local zone = Zone()
 		if not zone then return end
 		local name, heard = SpokenPlaces:GetMapName(zone) or tostring(zone), SpokenPlaces:HeardCount(zone)
 		local question = heard == 1 and L.OPT_FORGET_ZONE_CONFIRM_ONE or L.OPT_FORGET_ZONE_CONFIRM
-		SpokenLayout.Confirm(question:format(name, heard), L.OPT_FORGET, W.CANCEL, function()
-			SpokenPlaces:ForgetZoneHistory(zone)
-			SpokenPlaces:Print(L.OPT_FORGET_ZONE_DONE, name)
-			layout:Refresh()
-		end)
+		ConfirmForget(question:format(name, heard), L.OPT_FORGET_ZONE_DONE:format(name), zone)
 	end)
 	layout:OnRefresh(function()
 		local zone = Zone()

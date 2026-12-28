@@ -60,7 +60,6 @@ function SpokenPlaces:IsHeardIn(entry, zone)
 	return false
 end
 
--- When the account last forgot the place `entry`, with everything or with a zone it is in.
 local function ForgottenAt(account, entry)
 	local latest = account.heardResetAt
 	for zone, at in pairs(account.zoneResetAt or {}) do
@@ -77,18 +76,20 @@ function SpokenPlaces:HistorySet(kind)
 	local shared = Set(account, kind)
 	if merged[kind] ~= own then
 		for key, value in pairs(own) do
-			-- Forgetting clears the account's history. An alt that has not logged in since then
-			-- must not silently restore its old heard list on the next login.
-			local resetAt = kind ~= "visited" and ForgottenAt(account, key)
-			local heardAt = character.readAt and character.readAt[key]
-			if not resetAt or (type(heardAt) == "number" and heardAt >= resetAt) then
-				if kind == "readAt" then
-					if type(value) == "number" and
-						(type(shared[key]) ~= "number" or value > shared[key]) then
-						shared[key] = value
+			-- The zone check below is slow, so only entries that would change the account reach it.
+			if value ~= shared[key] then
+				-- An alt that has not logged in since the account forgot a place must not restore it.
+				local resetAt = kind ~= "visited" and ForgottenAt(account, key)
+				local heardAt = character.readAt and character.readAt[key]
+				if not resetAt or (type(heardAt) == "number" and heardAt >= resetAt) then
+					if kind == "readAt" then
+						if type(value) == "number" and
+							(type(shared[key]) ~= "number" or value > shared[key]) then
+							shared[key] = value
+						end
+					elseif value == true then
+						shared[key] = true
 					end
-				elseif value == true then
-					shared[key] = true
 				end
 			end
 		end
@@ -103,31 +104,23 @@ function SpokenPlaces:RememberHistory(kind, key, value)
 	if shared then shared[key] = value end
 end
 
-function SpokenPlaces:ForgetHeardHistory()
-	local character = Character()
-	character.greeted, character.heard, character.readAt = nil, nil, nil
-	if self:SharesHistory() then
-		local account = Account()
-		account.heard, account.readAt = nil, nil
-		account.heardResetAt = (time or os.time)()
-		account.zoneResetAt = nil
-	end
-end
-
---- ForgetHeardHistory for the places of one zone.
-function SpokenPlaces:ForgetHeardIn(zone)
+--- Without `zone`, forgets everything heard. Discoveries stay.
+function SpokenPlaces:ForgetHeardHistory(zone)
 	local function Clear(db)
 		for _, kind in ipairs({ "heard", "readAt" }) do
 			local set = Set(db, kind)
 			for entry in pairs(set) do
-				if self:IsHeardIn(entry, zone) then set[entry] = nil end
+				if not zone or self:IsHeardIn(entry, zone) then set[entry] = nil end
 			end
 		end
 	end
 	Clear(Character())
-	if self:SharesHistory() then
-		local account = Account()
-		Clear(account)
-		Set(account, "zoneResetAt")[zone] = (time or os.time)()
+	if not self:SharesHistory() then return end
+	local account, now = Account(), (time or os.time)()
+	Clear(account)
+	if zone then
+		Set(account, "zoneResetAt")[zone] = now
+	else
+		account.heardResetAt, account.zoneResetAt = now, nil
 	end
 end

@@ -342,7 +342,6 @@ function SpokenPlaces:MarkHeard(mapID, areaKey)
 	self:RememberHistory("readAt", key, Now())
 end
 
---- How many places are heard, in `zone` alone when it is given.
 function SpokenPlaces:HeardCount(zone)
 	local count = 0
 	for entry in pairs(HeardSet()) do
@@ -574,17 +573,10 @@ local function SeedLoginArea(attempt)
 	return false
 end
 
--- Everything this character is remembered for: the greeting it has had, and the
--- areas it has been narrated. Lets both be tested without rolling another
--- character, and lets a player hear the lot again.
-function SpokenPlaces:ForgetAutoplayHistory()
-	self:ForgetHeardHistory()
-end
-
-function SpokenPlaces:ForgetZoneHistory(zone)
-	self:ForgetHeardIn(zone)
-	-- The greeting reads a starting zone's valley, so it is forgotten with that zone only.
-	if STARTING_AREAS[zone] then CharDB().greeted = nil end
+function SpokenPlaces:ForgetAutoplayHistory(zone)
+	self:ForgetHeardHistory(zone)
+	-- The greeting reads a starting zone's valley, so another zone leaves it alone.
+	if not zone or STARTING_AREAS[zone] then CharDB().greeted = nil end
 end
 
 --------------------------------------------------------------------------------
