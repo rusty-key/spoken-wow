@@ -268,7 +268,7 @@ def npc_answers(npcs) -> list:
     return rows
 
 
-def _import_types(cur, npcs, game=DEFAULT_GAME):
+def _import_types(cur, npcs, t=CLASSIC):
     """Every type, flavor and voice the file's NPCs name that the site has none of yet, so the
     npc rows have somewhere to stand -- the file is an export of a site an admin may have
     added types to. Insert-only, and a voice is assigned only to a type or a flavor this import
@@ -282,40 +282,40 @@ def _import_types(cur, npcs, game=DEFAULT_GAME):
     for (race, gender, flavor), voice in combinations.items():
         if not race or is_model_voice(race):
             continue
-        cur.execute("""insert into "race" ("key") values (%s) on conflict do nothing""", (race,))
+        cur.execute(f"""insert into {t.race} ("key") values (%s) on conflict do nothing""", (race,))
         new_race = cur.rowcount > 0
         if gender:
-            cur.execute("""insert into "gender" ("race", "gender") values (%s, %s)
+            cur.execute(f"""insert into {t.gender} ("race", "gender") values (%s, %s)
                            on conflict do nothing""", (race, gender))
         new_flavor = False
         if flavor:
-            cur.execute("""insert into "flavor" ("race", "gender", "flavor") values (%s, %s, %s)
+            cur.execute(f"""insert into {t.flavor} ("race", "gender", "flavor") values (%s, %s, %s)
                            on conflict do nothing""", (race, gender, flavor))
             new_flavor = cur.rowcount > 0
         if not (new_race or new_flavor) or not voice or is_model_voice(voice):
             continue
-        _give_voice(cur, race, gender, flavor if new_flavor else None, voice, game)
+        _give_voice(cur, race, gender, flavor if new_flavor else None, voice, t.game)
 
 
 def _give_voice(cur, race, gender, flavor, voice, game):
-    """Has every team's roster read the combination in `voice`, unless the team already reads it in
-    another. As the table owner with no spoken.team, the "teamId" default is null, so each team is
-    named. Not a Classic team for a Retail import: nobody there is ever asked to voice it."""
-    teams = """from "team" t where %s = 'classic' or t."game" = %s"""
+    """Has every roster of the game's teams read the combination in `voice`, unless the team already
+    reads it in another. As the table owner with no spoken.team, the "teamId" default is null, so
+    each team is named."""
+    teams = """from "team" t where t."game" = %s"""
     cur.execute("""insert into "voice" ("teamId", "name", "race", "gender")
                    select t."id", %s, %s, %s """ + teams + """
-                   on conflict do nothing""", (voice, race, gender or "", game, game))
+                   on conflict do nothing""", (voice, race, gender or "", game))
     cur.execute("""insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice")
                    select t."id", %s, %s, %s, %s """ + teams + """
-                   on conflict do nothing""", (race, gender, flavor, voice, game, game))
+                   on conflict do nothing""", (race, gender, flavor, voice, game))
 
 
-def _import_line_types(cur, lines, game):
+def _import_line_types(cur, lines, t):
     """The types a Retail file's lines name, each read by its line's voice on Retail's teams.
 
     The site voices an NPC by its type, never by its line, and Retail's teams start from Classic's
     roster: it has none of Retail's races and reads a human only by a flavor Retail's lines lack.
-    A type without genders gets none: types are shared, and Classic's NPCs of it have no gender.
+    A type without genders gets none: it is one the site reads by a single voice, like a creature.
     """
     voices = {}
     for row in lines:
@@ -324,18 +324,18 @@ def _import_line_types(cur, lines, game):
             continue
         voices.setdefault((row["race"], row["gender"], row["flavor"]), Counter())[row["voice"]] += 1
 
-    cur.execute("""select r."key" from "race" r
-                    where not exists (select 1 from "gender" g where g."race" = r."key")""")
+    cur.execute(f"""select r."key" from {t.race} r
+                    where not exists (select 1 from {t.gender} g where g."race" = r."key")""")
     genderless = {key for key, in cur.fetchall()}
     for (race, gender, flavor), named in voices.items():
-        cur.execute("""insert into "race" ("key") values (%s) on conflict do nothing""", (race,))
+        cur.execute(f"""insert into {t.race} ("key") values (%s) on conflict do nothing""", (race,))
         if race not in genderless:
-            cur.execute("""insert into "gender" ("race", "gender") values (%s, %s)
+            cur.execute(f"""insert into {t.gender} ("race", "gender") values (%s, %s)
                            on conflict do nothing""", (race, gender))
             if flavor:
-                cur.execute("""insert into "flavor" ("race", "gender", "flavor") values (%s, %s, %s)
+                cur.execute(f"""insert into {t.flavor} ("race", "gender", "flavor") values (%s, %s, %s)
                                on conflict do nothing""", (race, gender, flavor))
-        _give_voice(cur, race, gender, flavor, named.most_common(1)[0][0], game)
+        _give_voice(cur, race, gender, flavor, named.most_common(1)[0][0], t.game)
 
 
 def _import_names(cur, names, t=CLASSIC):
@@ -843,10 +843,10 @@ def import_corpus_data(corpus, verbose=True, force=False):
             npc_rows = npc_answers(corpus.get("npcs", []))
             kept_npcs = []
             if "npcs" in corpus:
-                _import_types(cur, corpus["npcs"], t.game)
+                _import_types(cur, corpus["npcs"], t)
                 kept_npcs = _import_npcs(cur, npc_rows, t)
             if t.game == RETAIL:
-                _import_line_types(cur, lines, t.game)
+                _import_line_types(cur, lines, t)
                 cur.execute("""select count(*) from "team" where "game" = %s""", (t.game,))
                 if not cur.fetchone()[0]:
                     print("No team is Retail's yet, so no roster got its voices: import again once one is.")
