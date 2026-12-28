@@ -244,3 +244,18 @@ test("voices that cannot be read are said, not shown as an empty list", async ()
   explorer(null);
   expect((await screen.findByRole("alert")).textContent).toContain("Your voices could not be read");
 });
+
+test("an NPC's direction shows on its heading, but not to a voice actor team", async () => {
+  fetchMock.mockImplementation(async (url: string) =>
+    url.startsWith("/api/quests/search")
+      ? new Response(JSON.stringify({ ...result, lines: [{ ...line, npcDirection: "[pirate accent]" }] }), { status: 200 })
+      : new Response("{}", { status: 404 }),
+  );
+  explorer(null);
+  expect(await screen.findByText("Direction: [pirate accent]")).not.toBeNull();
+
+  cleanup();
+  explorer("main-crew", false);
+  await screen.findByText("Grunt");
+  expect(screen.queryByText(/pirate accent/)).toBeNull();
+});
