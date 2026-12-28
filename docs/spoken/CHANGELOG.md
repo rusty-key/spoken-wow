@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **The game no longer freezes when you talk to an NPC with many lines and no voice yet,** such as the
+  Undercity Guardians, on a client that is not in English. *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.18.0 — 2026-12-28
 
 - **Spoken no longer warns about missing voice packs at login if you only have Places, Readables or

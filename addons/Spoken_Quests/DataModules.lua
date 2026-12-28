@@ -517,40 +517,6 @@ local function GossipLookupKey(soundData)
         soundData.name and (replaceDoubleQuotes(soundData.name))
 end
 
---- Whether a pack holds the audio of any of this speaker's gossip lines, whatever the text on
---- screen. Asked the moment a gossip dialog opens, before its text can be trusted, to decide
---- whether to silence the NPC's greeting for a line that is coming. The addon's own text names
---- every NPC's lines, so it counts only where a pack has the file.
----@param soundData { unitGUID: string?, name: string?, unitIsObjectOrItem: boolean? }
----@return boolean
-function DataModules:HasGossipFor(soundData)
-    local table, npc = GossipLookupKey(soundData)
-    if not table or npc == nil then
-        return false
-    end
-    local probe = { event = Enums.SoundEvent.Gossip, unitGUID = soundData.unitGUID, name = soundData.name,
-        unitIsObjectOrItem = soundData.unitIsObjectOrItem }
-    local function Voiced(lines)
-        for text in pairs(lines or {}) do
-            probe.text = text
-            if self:FindSound(probe) then
-                return true
-            end
-        end
-        return false
-    end
-    if Voiced(GossipText and GossipText[table] and GossipText[table][npc]) then
-        return true
-    end
-    for _, module in self:GetModules() do
-        local data = TextLookup(module, table)
-        if Voiced(data and data[npc]) then
-            return true
-        end
-    end
-    return false
-end
-
 -- Measured on the corpus: a rewording of the same line scores 0.8 or more, while an NPC's
 -- other variants (another profession's or faction's) mostly score under 0.6.
 local GOSSIP_MATCH_FLOOR = 0.7
@@ -684,6 +650,44 @@ local function MatchShown(text, entries)
     return best and best.value or nil
 end
 
+--- The texts a speaker's line on screen is looked for among, mapped to their files: those in the
+--- client's own language, or the rest where it has none.
+---@return table<string, string> texts
+---@return boolean inClientLocale
+local function SpeakerTexts(table, npc)
+    local texts = CollectTexts(table, npc, true, {})
+    if next(texts) ~= nil then
+        return texts, true
+    end
+    return CollectTexts(table, npc, false, texts), false
+end
+
+--- Whether a pack holds the audio of any of this speaker's gossip lines, whatever the text on
+--- screen. Asked the moment a gossip dialog opens, before its text can be trusted, to decide
+--- whether to silence the NPC's greeting for a line that is coming. The addon's own text names
+--- every NPC's lines, so it counts only where a pack has the file. Asked by file, not by text: an NPC with
+--- many lines and no voice would have each text scored against all the others, which freezes the game.
+---@param soundData { unitGUID: string?, name: string?, unitIsObjectOrItem: boolean? }
+---@return boolean
+function DataModules:HasGossipFor(soundData)
+    local table, npc = GossipLookupKey(soundData)
+    if not table or npc == nil then
+        return false
+    end
+    local probe = { event = Enums.SoundEvent.Gossip, unitGUID = soundData.unitGUID, name = soundData.name,
+        unitIsObjectOrItem = soundData.unitIsObjectOrItem }
+    local asked = {}
+    for _, file in pairs((SpeakerTexts(table, npc))) do
+        if not asked[file] then
+            asked[file] = true
+            if self:FindLine(probe, file) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 ---@param soundData SoundData
 ---@return string|nil hash
 function DataModules:GetNPCGossipTextHash(soundData)
@@ -693,10 +697,9 @@ function DataModules:GetNPCGossipTextHash(soundData)
     end
     local text = soundData.text
     -- An NPC whose text varies by who asks may lack the variant on screen. Playing nothing then
-    -- lets the window offer Contribute. HasGossipFor asks with each key itself, so an exact key
-    -- skips scoring every line again.
-    local text_entries = CollectTexts(table, npc, true, {})
-    if next(text_entries) ~= nil then
+    -- lets the window offer Contribute.
+    local text_entries, inClientLocale = SpeakerTexts(table, npc)
+    if inClientLocale then
         return MatchShown(text, text_entries)
     end
     -- Only when no pack in the client's locale knows this NPC are the rest searched. Their words
@@ -704,7 +707,6 @@ function DataModules:GetNPCGossipTextHash(soundData)
     -- plays it whatever it is shown in. Among several, the best score is noise and would pick
     -- any of them: one must clear the floor, which another language's words do not, and the
     -- window offers Contribute instead.
-    CollectTexts(table, npc, false, text_entries)
     local file, same
     for _, each in pairs(text_entries) do
         if not file then
@@ -1211,24 +1213,22 @@ function DataModules:PrepareSound(soundData)
     if Enums.SoundEvent:IsGossipEvent(soundData.event) and Spoken:IsUnreadable(soundData.text) then
         return UseUnreadableNotice(soundData)
     end
-    return self:FindSound(soundData)
-end
-
---- PrepareSound for a line's own words, not read off the screen. HasGossipFor asks for every line of
---- an NPC, and checking each for scrambling doubles its time.
----@param soundData SoundData
----@return boolean found
-function DataModules:FindSound(soundData)
     soundData.fileName = getFileNameForEvent[soundData.event](soundData)
-
     if soundData.fileName == nil then
         return false, "no file name for it (no quest ID, or a text no pack's wording or greeting matches)"
     end
+    return self:FindLine(soundData, soundData.fileName)
+end
 
+--- PrepareSound for a line whose file is known, without matching its text.
+---@param soundData SoundData
+---@param line string The line's own file
+---@return boolean found
+function DataModules:FindLine(soundData, line)
     -- A quest given by NPCs of different voices is a file per voice: this giver's own first,
     -- then the line's, in each language before the next, so a voice no pack in the player's
     -- language has yet plays the line in that language rather than the voice in another.
-    local line = soundData.fileName
+    soundData.fileName = line
     -- The line's own file, before a giver's voice or the player's sex names another: what its id is
     -- read from (LineIds).
     soundData.lineFile = line
