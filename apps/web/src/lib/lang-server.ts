@@ -20,10 +20,10 @@ import { loadLanguages } from "@/lib/languages/catalogue";
 import { isEnabled } from "@/lib/languages/store";
 import { currentSession } from "@/lib/session";
 import { viewerOf } from "@/lib/grants/store";
-import { worksIn } from "@/lib/permissions";
+import { can, worksIn, type Viewer } from "@/lib/permissions";
 import { requestAddress } from "@/lib/teams/address-team";
 import { REST_HEADER } from "@/lib/teams/place";
-import { ownPlace, teamBySlug } from "@/lib/teams/store";
+import { ownerOf, ownPlace, teamBySlug, type TeamId } from "@/lib/teams/store";
 import { uiLangOf } from "@/lib/users/ui-language";
 
 /**
@@ -141,4 +141,15 @@ export async function requireSeenTeam(lang: Lang): Promise<void> {
   const own = await ownPlace(lang);
   if (!own) notFound();
   await samePageAt(own);
+}
+
+/**
+ * requireSeenTeam that lets in a text maintainer, whose grant is in no team. Returns undefined for
+ * one in none of several teams: show no team's work then, since reads fall back to the first team's.
+ */
+export async function requireSeenTeamOrText(lang: Lang, viewer: Viewer | null): Promise<TeamId | undefined> {
+  const team = await ownerOf(lang);
+  if (!team && can(viewer, "text", lang)) return undefined;
+  await requireSeenTeam(lang);
+  return team;
 }

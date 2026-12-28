@@ -144,6 +144,31 @@ stub.ShowPage({ title = "Sargeras et la Trahison", number = 2, text = "Des mots 
 Expect("...while words in another language keep the number", B:PageOnScreen(), 1774)
 B:OnOpenerClosed()
 
+-- The bag hook hears every item used, and only one the client can open as text is an opener.
+local savedContainer = _G.C_Container
+_G.C_Container = {
+    UseContainerItem = function() end,
+    GetContainerItemID = function(_, slot) return slot == 1 and 3657 or 4540 end,
+    GetContainerItemInfo = function(_, slot) return { isReadable = slot == 1 } end,
+}
+B.openersSetUp = nil
+B:SetupOpeners()
+_G.C_Container.UseContainerItem(0, 2)
+Expect("food is not what opened a book", B.openers, nil)
+_G.C_Container.UseContainerItem(0, 1)
+Expect("...and a letter is", B.openers.item.id, 3657)
+B.openers = nil
+_G.C_Container = savedContainer
+
+local npcGUID = world.npcGUID
+world.npcGUID = "GameObject-0-4170-0-6-175724-00002A5B1C"
+B:NoteOpener("item", 3657)
+B:OnTextBegin()
+stub.ShowPage({ title = "Sargeras et la Trahison", number = 2, text = "Des mots en français.", hasNext = true })
+Expect("the object the client says is open comes before an item used earlier", B:PageOnScreen(), 1774)
+world.npcGUID = npcGUID
+B:OnOpenerClosed()
+
 world.time = 100
 B:NoteOpener("item", 3657)
 world.time = 111

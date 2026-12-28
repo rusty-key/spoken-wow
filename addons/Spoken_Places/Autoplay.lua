@@ -17,7 +17,7 @@
 -- installing Places already spent every discovery it will ever get, and so is
 -- narrated nothing at all. The `autoplayExplored` option answers that by keeping
 -- the record here instead -- see "Per-character record" below -- and narrating on
--- zone change rather than on discovery. It is on by default. On a fresh character a
+-- zone change rather than on discovery. It is off by default. On a fresh character a
 -- zone change and its discovery name the same place, which the queue takes once; the
 -- one difference is at login, where the starting zone is read after the greeting
 -- rather than when the character walks out into it, and its discovery then reads
@@ -342,12 +342,18 @@ function SpokenPlaces:MarkHeard(mapID, areaKey)
 	self:RememberHistory("readAt", key, Now())
 end
 
-function SpokenPlaces:HeardCount()
+function SpokenPlaces:HeardCount(zone)
 	local count = 0
-	for _ in pairs(HeardSet()) do
-		count = count + 1
+	for entry in pairs(HeardSet()) do
+		if not zone or self:IsHeardIn(entry, zone) then count = count + 1 end
 	end
 	return count
+end
+
+--- The zone the player is in, or nil where there is none: at sea, or inside a dungeon.
+function SpokenPlaces:CurrentZone()
+	local _, mapID = self:GetLoreWithFallback(self:GetPlayerMapID())
+	return IsAutoplayableMap(mapID) and mapID or nil
 end
 
 --------------------------------------------------------------------------------
@@ -567,11 +573,10 @@ local function SeedLoginArea(attempt)
 	return false
 end
 
--- Everything this character is remembered for: the greeting it has had, and the
--- areas it has been narrated. Lets both be tested without rolling another
--- character, and lets a player hear the lot again.
-function SpokenPlaces:ForgetAutoplayHistory()
-	self:ForgetHeardHistory()
+function SpokenPlaces:ForgetAutoplayHistory(zone)
+	self:ForgetHeardHistory(zone)
+	-- The greeting reads a starting zone's valley, so another zone leaves it alone.
+	if not zone or STARTING_AREAS[zone] then CharDB().greeted = nil end
 end
 
 --------------------------------------------------------------------------------
