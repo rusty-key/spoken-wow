@@ -20,6 +20,7 @@ import {
   validateEntry,
   type LexiconEntry,
 } from "@/lib/generation/lexicon";
+import { refusingNoTeam } from "@/lib/teams/no-team";
 
 export const dynamic = "force-dynamic";
 
@@ -47,12 +48,14 @@ export async function PATCH(request: Request) {
 
   try {
     const { before, after } = await readEdit(request);
-    const { lexicon } = await editLexicon(
-      lang,
-      (current) => ({ entries: replaceEntry(current, before, after), result: null }),
-      session.user.id,
-    );
-    return Response.json({ entry: after, sync: lexicon.sync });
+    return await refusingNoTeam(async () => {
+      const { lexicon } = await editLexicon(
+        lang,
+        (current) => ({ entries: replaceEntry(current, before, after), result: null }),
+        session.user.id,
+      );
+      return Response.json({ entry: after, sync: lexicon.sync });
+    });
   } catch (error) {
     if (error instanceof LexiconError) return Response.json({ error: error.message }, { status: 400 });
     if (error instanceof EntryChanged) {
@@ -81,6 +84,8 @@ export async function POST(request: Request) {
   const { key, denied: noKey } = await requireApiKey(session.user.id);
   if (noKey) return noKey;
 
-  const syncError = await resync({ apiKey: key }, lang);
-  return Response.json({ ...(await readLexicon(lang)), syncError });
+  return refusingNoTeam(async () => {
+    const syncError = await resync({ apiKey: key }, lang);
+    return Response.json({ ...(await readLexicon(lang)), syncError });
+  });
 }
