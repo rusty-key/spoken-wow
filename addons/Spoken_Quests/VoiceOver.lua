@@ -425,6 +425,7 @@ end
 --- Whether `questID`'s own dialog is still open on one of the given pages. QUEST_FINISHED also
 --- fires as one page gives way to the next, so a window that is still up after the grace period
 --- only keeps a line if it shows the same quest; another quest's window means the player left.
+--- With no `questID`, whether any quest's dialog is open on them.
 local function IsQuestDialogOpen(questID, ...)
     local windowPage = Utils:QuestWindowPage()
     local open = false
@@ -2369,13 +2370,15 @@ function Addon:GOSSIP_SHOW(event, manual)
 end
 
 --- Stops a gossip or greeting line whose window closed, unless the player is still with its NPC.
---- An option that opens the NPC's trainer, vendor or quest closes the gossip or greeting window
---- too; the "npc" unit lasts while any of that NPC's windows is open, so it tells the two apart.
-function Addon:StopGossipOnceNPCLeft(soundData)
+--- An option that opens the NPC's trainer or vendor closes the gossip or greeting window too; the
+--- "npc" unit lasts while any of that NPC's windows is open, so it tells the two apart. A quest's
+--- page has a line of its own, which would wait in the queue until the greeting ended.
+function Addon:StopGossipAfterClose(soundData)
     closingGossipLines[soundData] = true
     self:ScheduleTimer(function()
         closingGossipLines[soundData] = nil
-        if not soundData.unitGUID or Utils:GetNPCGUID() ~= soundData.unitGUID then
+        if not soundData.unitGUID or Utils:GetNPCGUID() ~= soundData.unitGUID
+            or IsQuestDialogOpen(nil, "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE") then
             Player:Remove(soundData)
         end
         Player:RefreshConfig()
@@ -2464,7 +2467,7 @@ function Addon:QUEST_FINISHED()
         end
         -- A quest giver's greeting is read in the quest frame, so it ends with the frame.
         if currentGossipSoundData and currentGossipSoundData.event == Enums.SoundEvent.QuestGreeting then
-            self:StopGossipOnceNPCLeft(currentGossipSoundData)
+            self:StopGossipAfterClose(currentGossipSoundData)
         end
     end
     currentQuestSoundData = nil
@@ -2476,7 +2479,7 @@ end
 
 function Addon:GOSSIP_CLOSED()
     if Addon.db.profile.Audio.StopAudioOnDisengage and currentGossipSoundData then
-        self:StopGossipOnceNPCLeft(currentGossipSoundData)
+        self:StopGossipAfterClose(currentGossipSoundData)
     end
     currentGossipSoundData = nil
     EndGreetingTextWait()

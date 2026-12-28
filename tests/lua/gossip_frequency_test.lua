@@ -16,6 +16,7 @@ local GREETING = "Well met. How can I help?"
 local BANK = "Where is the bank?"
 local DIRECTIONS = "The bank is past the fountain."
 local OTHER = "Keep your blade sharp, friend."
+local LONG = "Our city has stood here for many an age, and I could tell you of every stone in it."
 local SESSION = "This greeting lasts only for the session."
 -- The option picked to reach the page of the clip that started last.
 local lastTitle
@@ -29,10 +30,11 @@ local function Boot(client)
     dofile(QUESTS .. "UI/DialogPlayButton.lua")
     VO.Addon:OnInitialize()
     local gossip = { [GREETING] = "greeting-hash", [DIRECTIONS] = "directions-hash", [OTHER] = "other-hash",
-        [SESSION] = "session-hash" }
+        [SESSION] = "session-hash", [LONG] = "long-hash" }
     VO.DataModules:Register("TestPack", {
         SoundLengthLookupByFileName = { ["greeting-hash"] = 1, ["directions-hash"] = 1, ["other-hash"] = 1,
-            ["session-hash"] = 1, ["101-accept"] = 1 },
+            ["session-hash"] = 1, ["101-accept"] = 1,
+            ["long-hash"] = 30, ["101-progress"] = 5, ["101-complete"] = 5 },
         GossipLookupByNPCID = { [12345] = gossip },
         GossipLookupByNPCName = { Guard = gossip },
         GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
@@ -240,6 +242,47 @@ for _, client in ipairs({ "11509", "16001" }) do
     _G.Spoken:StopAll()
     stub.HidePanels()
     Played(played)
+
+    -- A quest the player picks has words of its own, which must not wait behind a long greeting.
+    for _, case in ipairs({
+        { from = "GOSSIP_SHOW", events = { "GOSSIP_CLOSED", "page" } },
+        { from = "GOSSIP_SHOW", events = { "page", "GOSSIP_CLOSED" } },
+        { from = "QUEST_GREETING", events = { "QUEST_FINISHED", "page" } },
+    }) do
+        for _, page in ipairs({
+            { panel = "QuestFrameDetailPanel", event = "QUEST_DETAIL", line = "101-accept" },
+            { panel = "QuestFrameProgressPanel", event = "QUEST_PROGRESS", line = "101-progress" },
+            { panel = "QuestFrameRewardPanel", event = "QUEST_COMPLETE", line = "101-complete" },
+        }) do
+            local tag = string.format("%s: %s to %s, %s first", client, case.from, page.event, case.events[1])
+            world.questID = 0
+            if case.from == "GOSSIP_SHOW" then
+                stub.ShowGossip(LONG, { BANK })
+            else
+                world.greetingText = LONG
+                stub.ShowPanel("QuestFrameGreetingPanel")
+            end
+            stub.FireEvent(case.from)
+            stub.Advance(0.3)
+            local current = _G.Spoken:GetCurrent()
+            Expect(tag .. ": the greeting is playing", current and current.fileName, "long-hash")
+            world.gossipText = nil
+            world.questID = 101
+            stub.ShowPanel(page.panel)
+            for _, event in ipairs(case.events) do
+                stub.FireEvent(event == "page" and page.event or event)
+            end
+            stub.Advance(1)
+            current = _G.Spoken:GetCurrent()
+            Expect(tag .. ": the quest is read instead", current and current.fileName, page.line)
+            _G.Spoken:StopAll()
+            stub.HidePanels()
+            stub.FireEvent("QUEST_FINISHED")
+            stub.Advance(10)
+            Played(played)
+        end
+    end
+    world.questID = 0
     VO.Addon.db.profile.Audio.StopAudioOnDisengage = false
 
     VO.Addon.db.profile.Audio.GossipFrequency = Frequency.Always
