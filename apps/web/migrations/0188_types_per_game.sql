@@ -38,12 +38,16 @@ create trigger "voice_assignment_in_game"
 -- Row-level security would hide the assignments that say Classic uses a type.
 select set_config('spoken.team', '*', true);
 
--- An NPC nobody confirmed and no line needs does not make its type Classic's: players of a later
--- client (Mists of Pandaria Classic) sent Classic Pandaren and Worgen.
+-- An NPC only a later client sent does not make its type Classic's: players of Mists of Pandaria
+-- Classic sent Pandaren and Worgen. One from Era, Forever or TBC does, though nobody confirmed it and
+-- it speaks no line, as most Draenei.
 create temporary table "classic_npc" on commit drop as
   select n."npcKind", n."npcId", n."race", n."gender", n."flavor" from public."npc" n
-   where n."confirmed" or exists (select 1 from public."quest_line_speaker" s
-                                   where s."npcType" = n."npcKind" and s."npcId" = n."npcId");
+   where n."confirmed" or n."build" ~ '^[12]\.'
+      or exists (select 1 from public."npc_client" c
+                  where c."npcKind" = n."npcKind" and c."npcId" = n."npcId" and c."version" ~ '^[12]\.')
+      or exists (select 1 from public."quest_line_speaker" s
+                  where s."npcType" = n."npcKind" and s."npcId" = n."npcId");
 create temporary table "classic_use" on commit drop as
   select "race", "gender", "flavor" from "classic_npc"
   union select b."race", b."gender", b."flavor" from public."npc_body" b
