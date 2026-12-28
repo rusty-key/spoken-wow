@@ -543,7 +543,9 @@ Accepting a translation's correction writes the player's text as both what the l
 (`text`) and what the client shows (`localeText`), so another copy of it is on file and intake
 drops it. **Edit** changes `text` alone: the game still shows its own words. A line whose
 `localeText` is behind its `text`, because an editor typed the game's new words, catches up when a
-correction with those words is accepted.
+correction with those words is accepted. While the correction is the line's text, or what its
+client shows under a later edit, the contribution can't be reopened or dropped: restore the line's
+earlier version in the explorer first.
 
 Accepting a translation's correction refuses one with fewer player tokens than a line it would
 overwrite (`correction.ts` `droppedTokens`): a `$N`, `$C` or `$R` the client filled in and intake

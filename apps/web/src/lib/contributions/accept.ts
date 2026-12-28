@@ -69,7 +69,7 @@ import { namesOneBook } from "@readables-tools/lib/owners.mjs";
 import { answeredOwner, loadBookCorpus, matchBook, sameMatch, sentOwners, type BookCorpus, type BookMatchResult, type BookOwner } from "./book-match";
 import { sameLine } from "./compare";
 import type { ContributionStatus } from "./contributions";
-import { momentTexts } from "./known";
+import { momentTexts, questIdOf } from "./known";
 import {
   answersQuestMomentSql,
   baseLineId,
@@ -84,7 +84,7 @@ import {
 } from "./naming";
 import { gossipIdentity, recordBroadcast, resolveGossip, type GossipPlan } from "./gossip";
 import { noVoice } from "./speaker";
-import { noteFor, pageNotes } from "./notes";
+import { correctionNote, noteFor, pageNotes } from "./notes";
 import { CONTRIBUTION_COLUMNS, observationMeta, REJECT_REASON_MAX, type Contribution } from "./store";
 import { MAX_BYTES } from "./envelope";
 import { writtenFromTemplate } from "./tokens";
@@ -346,6 +346,27 @@ export async function contributedLine(game: Game, contributionId: number, client
     [contributionId, noteFor(contributionId)],
   );
   return rows[0] ? momentOf(rows[0].lineId) : null;
+}
+
+/**
+ * Whether a translation's correction is still what the line says or what its client shows. An
+ * edit on top keeps the correction as the client's text, so it counts until an earlier version
+ * is put back. English is left out: its corrections stay on the corrections tab either way.
+ */
+async function correctionLive(game: Game, contribution: Contribution, client: PoolClient): Promise<boolean> {
+  const questId = questIdOf(contribution);
+  if (contribution.source !== "quests" || contribution.locale === BASE_LANG || questId === null) return false;
+  const lines = tableOf(game, "quest_line");
+  const { rowCount } = await client.query(
+    `select 1 from ${lines} live
+       join ${lines} fix on fix."lineId" = live."lineId" and fix."variant" = live."variant" and fix."lang" = live."lang"
+      where live."lang" = $1 and live."questId" = $2 and live."isCurrent" and fix."note" = $3
+        and (live."version" = fix."version"
+             or (live."version" > fix."version" and live."localeText" = fix."text"))
+      limit 1`,
+    [contribution.locale, questId, correctionNote(contribution.id)],
+  );
+  return (rowCount ?? 0) > 0;
 }
 
 /**
@@ -1116,6 +1137,16 @@ export async function resolveContribution(
       contribution.source === "readables"
         ? await contributedPageExists(game, id, client)
         : await contributedLineExists(game, id, client);
+
+    // Not left to the ignore below: it would silence a line that was there before the correction.
+    if (status !== "accepted" && (await correctionLive(game, contribution, client))) {
+      await client.query("rollback");
+      return {
+        ok: false,
+        reason: "one-way",
+        message: "This correction is the line's text now; restore the line's earlier version in the explorer first.",
+      };
+    }
 
     // A written row never goes back to new: audio may already exist for its line. Rejecting a
     // written quests row ignores what it wrote instead, which keeps the rows and takes, so
