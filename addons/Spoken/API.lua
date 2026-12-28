@@ -117,6 +117,12 @@ function Spoken:ShowsNarratorFor(key)
         and true or false
 end
 
+--- Ask after PLAYER_ENTERING_WORLD has run: some modules register on it, and their packs are not
+--- counted before.
+function Spoken:NoVoicePacks()
+    return Options:NoVoicePacks()
+end
+
 function Spoken:GetSource(key)
     return Sources:Get(key)
 end

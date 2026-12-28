@@ -14,6 +14,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([rusty-key](https://github.com/rusty-key))*
 - **World Chatter can play each line only once per session:** turn on Play Each Line Once per Session on its
   settings page. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken no longer warns about missing voice packs at login if you only have Places, Readables or
+  Bosses packs.** *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.17.1 — 2026-12-27
 
