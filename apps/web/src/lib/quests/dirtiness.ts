@@ -72,7 +72,7 @@ export async function dirtyQuestFiles(
       file: row.file,
       // The regex rules, as regenerate.ts applies them: a rule that rewrites a name before
       // the request is sent changes which lexicon entries the text can still match.
-      text: sentText(text, lang, line.playerGender),
+      text: sentText(text, lang, line.playerGender, line.game),
       generatedAt: row.generatedAt?.getTime() ?? null,
     });
   }

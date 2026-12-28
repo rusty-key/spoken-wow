@@ -60,6 +60,7 @@ local defaults = {
 	-- list leaving out those not found.
 	unlockUnfound = false,
 	compendiumFoundOnly = true,
+	compendiumUnfoundOnly = false,
 	compendiumVoicedOnly = false,
 	-- On, its tree is zones then types; off, the types alone.
 	compendiumByZone = true,

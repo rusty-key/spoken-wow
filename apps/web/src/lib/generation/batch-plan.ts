@@ -35,6 +35,7 @@ import { createBatch, enqueue, type QueueEntry } from "./queue";
 import { refusalResponse, storageRefusal } from "@/lib/blobs/keep";
 import { gameOf } from "@/lib/teams/store";
 import type { Provider } from "./speakers/speaker";
+import { knownRoster, missingVoiceFor, voicesFor } from "./voice-ready";
 
 export type Plan = {
   jobs: QueueEntry[];
@@ -75,8 +76,13 @@ async function pinnedFor(lang: Lang, provider: Provider, userId: string): Promis
   return provider === "fish" ? new Set<string>() : pinnedVoices(lang, userId);
 }
 
-function questPlan(lines: CorpusLine[], overrides: Parameters<typeof batchPlan>[1], pinned: Set<string>): Plan {
-  const { jobs, skipped } = batchPlan(lines, overrides);
+function questPlan(
+  lines: CorpusLine[],
+  overrides: Parameters<typeof batchPlan>[1],
+  pinned: Set<string>,
+  missingVoice: Parameters<typeof batchPlan>[2],
+): Plan {
+  const { jobs, skipped } = batchPlan(lines, overrides, missingVoice);
   return {
     // BatchLine calls it audioPath and the queue calls it file: a job is one mp3 on either side.
     jobs: jobs.map((job) => ({
@@ -96,12 +102,12 @@ function questPlan(lines: CorpusLine[], overrides: Parameters<typeof batchPlan>[
 /** Every key `filtersFromParams` reads. */
 export const FILTER_KEYS = new Set([
   "q", "filter", "state", "missing", "outdated", "race", "gender", "flavor", "voice", "source", "type",
-  "narration", "nonarrator", "client", "line", "overridden", "ignored", "dirty", "fb", "before", "after",
+  "narration", "nonarrator", "ready", "client", "line", "overridden", "ignored", "dirty", "fb", "before", "after",
   "model", "author", "rec", "bt", "minLevel", "maxLevel", "playerGender", "zone",
 ]);
 /** Keys an Explorer URL carries that mean nothing to a batch. */
 const EXPLORER_ONLY = new Set(["page"]);
-const FLAGS = ["narration", "nonarrator", "overridden", "ignored", "dirty", "missing", "outdated"];
+const FLAGS = ["narration", "nonarrator", "ready", "overridden", "ignored", "dirty", "missing", "outdated"];
 
 /**
  * For the API only: the button's derivation drops what it does not understand, which for a typed
@@ -166,7 +172,7 @@ export async function filterError(
   return { error: null, filters: parsed };
 }
 
-/** `parsed` is `filters` already parsed, by filterError. */
+/** `parsed` is `filters` already parsed, by filterError. Throws VoicesUnread under `ready`. */
 export async function planQuestsByFilters(
   filters: string,
   lang: Lang,
@@ -175,7 +181,7 @@ export async function planQuestsByFilters(
   parsed?: LineFilters,
 ): Promise<Plan> {
   parsed ??= await filtersFromParams(new URLSearchParams(filters), lang);
-  const [catalogue, { voiced, context }, recordings, broadcast, pinned] = await Promise.all([
+  const [catalogue, { voiced, context }, recordings, broadcast, pinned, missingVoice, hasVoices] = await Promise.all([
     corpus(lang),
     // Behind `regenerate`, which is working in the language, so the model and author
     // filters narrow the batch exactly as they narrowed the page it was quoted from.
@@ -184,11 +190,14 @@ export async function planQuestsByFilters(
     parsed.recorded ? recordingsFor("quests", lang) : undefined,
     parsed.broadcast ? gameOf(lang).then(broadcastStatuses) : undefined,
     pinnedFor(lang, provider, userId),
+    // The voice-ready filter has already left out every line this would.
+    parsed.voiceReady ? undefined : missingVoiceFor(userId, lang, provider),
+    parsed.voiceReady ? voicesFor(userId, lang, provider) : undefined,
   ]);
   if (!recordings) parsed = { ...parsed, recorded: undefined };
-  const lines = matchingLines(catalogue, voiced, parsed, { ...context, recordings, broadcast });
+  const lines = matchingLines(catalogue, voiced, parsed, { ...context, recordings, broadcast, hasVoices });
   // The same overrides the estimate was built from, so what is queued is what was quoted.
-  return questPlan(lines, context.overrides, pinned);
+  return questPlan(lines, context.overrides, pinned, missingVoice);
 }
 
 export async function planQuestsByItems(
@@ -197,10 +206,11 @@ export async function planQuestsByItems(
   provider: Provider,
   userId: string,
 ): Promise<Plan> {
-  const [catalogue, defaults, pinned, { voiced, context }] = await Promise.all([
+  const [catalogue, defaults, pinned, missingVoice, { voiced, context }] = await Promise.all([
     corpus(lang),
     filtersFromParams(new URLSearchParams(), lang),
     pinnedFor(lang, provider, userId),
+    missingVoiceFor(userId, lang, provider),
     // A bare query string sets neither a state nor a level, so the default view needs neither
     // staleness nor levels, and the context need not wait for the defaults.
     searchContext(false, false, lang, true, false),
@@ -211,7 +221,7 @@ export async function planQuestsByItems(
   const filters = { ...defaults, client: "all" as const };
   const lines = matchingLines({ lines: narrowed }, voiced, filters, context);
   const hidden = narrowed.length - lines.length;
-  const plan = questPlan(lines, context.overrides, pinned);
+  const plan = questPlan(lines, context.overrides, pinned, missingVoice);
   return {
     ...plan,
     matched: narrowed.length,
@@ -245,6 +255,8 @@ export async function planCatalogue(
   section: Source,
   ids: string[],
   lang: Lang,
+  provider: Provider,
+  userId: string,
 ): Promise<Plan> {
   switch (section) {
     case "places":
@@ -277,9 +289,12 @@ export async function planCatalogue(
         };
       });
     // Quests lines are planned by filters; the ones queued by id are barks.
-    case "quests":
-      return planEntries(await barkCatalogue(lang), ids, (entry) => {
+    case "quests": {
+      // A pin moves quest lines only, so a bark needs its voice in the chosen generator.
+      const [barks, roster] = await Promise.all([barkCatalogue(lang), knownRoster(userId, lang, provider)]);
+      return planEntries(barks, ids, (entry) => {
         if (!entry.voice || !entry.file) return { drop: "no-voice" };
+        if (roster && !roster.has(entry.voice)) return { drop: "voice-missing" };
         if (entry.text.trim() === "") return { drop: "no-text" };
         return {
           job: {
@@ -291,6 +306,7 @@ export async function planCatalogue(
           },
         };
       });
+    }
     default:
       return planEntries(await bossCatalogue(lang), ids, (entry) => {
         if (entry.text === null || entry.spoken === null || entry.spoken.trim() === "") return { drop: "no-text" };

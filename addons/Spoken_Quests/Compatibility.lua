@@ -134,7 +134,7 @@ do
                 button:Hide()
                 return
             end
-            if button.questID ~= questID then
+            if QuestOverlayUI:BoundQuest(button) ~= questID then
                 QuestOverlayUI:BindPlayButton(button, questID, title, "the Era objective tracker's Play button")
             end
             button:Show()
@@ -207,14 +207,13 @@ if QuestLogQuests_Update and QuestScrollFrame and QuestScrollFrame.titleFramePoo
 
     --- The client's own objective icon for this quest, drawn when "Quest objectives" is on: a
     --- small square button carrying the quest's ID, anchored to the row's top left corner and
-    --- pooled beside the rows rather than parented to them. The play button is the one frame
-    --- of that size and shape that is not it.
+    --- pooled beside the rows rather than parented to them. The play button has its size and
+    --- shape, but no questID.
     local function QuestPOIButton(row)
         local questID = row.questID
         for _, child in ipairs({ row:GetParent():GetChildren() }) do
-            if child ~= QuestOverlayUI.questPlayButtons[questID] and child.questID == questID and
-                child:IsShown() and child.GetObjectType and child:GetObjectType() == "Button" and
-                math.abs(child:GetWidth() - POI_BUTTON_SIZE) < 1 then
+            if child.questID == questID and child:IsShown() and child.GetObjectType and
+                child:GetObjectType() == "Button" and math.abs(child:GetWidth() - POI_BUTTON_SIZE) < 1 then
                 return child
             end
         end
@@ -571,7 +570,7 @@ do
             buttons[block] = button
         end
         Place(block, button)
-        if button.questID ~= questID then button.soundData = nil end
+        if QuestOverlayUI:BoundQuest(button) ~= questID then button.soundData = nil end
         QuestOverlayUI:BindPlayButton(button, questID, C_QuestLog.GetTitleForQuestID(questID) or "",
             "the objective tracker's Play button")
         button:Show()

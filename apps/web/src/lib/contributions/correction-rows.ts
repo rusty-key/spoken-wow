@@ -13,6 +13,7 @@ import type { Game } from "@/lib/game";
 import { explorerHref } from "@/lib/links";
 import { observedFrom } from "@/lib/npc/resolve";
 
+import { loadBookCorpus, matchBook, matchedOwners, pageDescriber, sameTitledBooks, type BookCorpus } from "./book-match";
 import { classWordMarks, isMarked } from "./class-words";
 import { clientsOf, sentFrom } from "./client";
 import { readable } from "./compare";
@@ -21,7 +22,7 @@ import { momentOf } from "./naming";
 import { matchesSearch, matchesStage, type ClientFilter, type StageFilter } from "./query";
 import { readerGenderOf, readersOf } from "./readers";
 import { observationMeta, type Contribution } from "./store";
-import { questFor } from "./triage";
+import { bookFor, questFor, type BookSummary } from "./triage";
 import type { Filter } from "@/lib/search";
 
 export async function correctionRowsFor(
@@ -35,6 +36,7 @@ export async function correctionRowsFor(
     minSent,
     q,
     searchIn,
+    pageHref,
   }: {
     listed: Contribution[];
     states: LineState[];
@@ -44,6 +46,7 @@ export async function correctionRowsFor(
     minSent: number | undefined;
     q: string;
     searchIn: Filter;
+    pageHref: (lineId: string) => string;
   },
 ): Promise<CorrectionRow[]> {
   const candidates = listed.flatMap((row, index) => {
@@ -52,12 +55,15 @@ export async function correctionRowsFor(
     return state.kind === "changed" && tabOf(row.status, state) === "corrections" ? [{ row, state }] : [];
   });
   if (candidates.length === 0) return [];
-  const [marks, readers] = await Promise.all([
+  const [marks, readers, corpus] = await Promise.all([
     classWordMarks(game, candidates.map(({ row }) => row)),
     source === "quests"
       ? readersOf(game, candidates.flatMap(({ row, state }) => state.wordings.map((line) => ({ ...line, lang: row.locale }))))
       : () => [],
+    source === "readables" ? loadBookCorpus(game) : null,
   ]);
+
+  const bookOf = corpus ? bookReader(corpus, pageHref) : () => null;
 
   return candidates.flatMap(({ row, state }) => {
     const clients = clientsOf(row);
@@ -85,6 +91,7 @@ export async function correctionRowsFor(
         closest: state.closest,
         quest: quest === "gossip" || quest === null ? null : { ...quest, classWord: isMarked(marks, row) },
         title: source === "readables" ? bookTitleOf(row.meta) : null,
+        book: bookOf(row),
         clients,
         locale: row.locale,
         count: row.count,
@@ -98,6 +105,16 @@ export async function correctionRowsFor(
       },
     ];
   });
+}
+
+function bookReader(corpus: BookCorpus, pageHref: (lineId: string) => string): (row: Contribution) => BookSummary | null {
+  const describe = pageDescriber(corpus);
+  return (row) => {
+    const match = matchBook(row, corpus);
+    const book = bookFor(row, match, describe(row.locale), pageHref, sameTitledBooks(match, corpus, row), matchedOwners(match, corpus, row));
+    // `wordings` already carries the page's words to the client.
+    return book && match.kind === "correction" ? { ...book, match: { ...match, current: "" } } : book;
+  };
 }
 
 /** The title and page number a client showed a book page under. */

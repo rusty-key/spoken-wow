@@ -649,6 +649,13 @@ includes an NPC's line that is nothing but a stage direction. A narrator line th
 partly to an NPC's voice (`_goblin-male-zany_`) stays, and so does an NPC's line with words beside
 its stage direction.
 
+**The voice-ready filter is for voicing everything that can be voiced now.** `?ready=1` (Only
+voice-ready lines) keeps the lines with speakable text whose every voice, the narrator's included,
+exists in the viewer's own generator, or in fish.audio for a voice they pinned there. No audio
+(`?state=missing`) alone also lists lines still waiting for a voice or a text fix. The two together,
+`?state=missing&ready=1`, are what a batch can voice today. Only somebody who may regenerate has the
+filter, and it reports an error when their voices cannot be read.
+
 **Only Era and Forever lines are shown by default.** Other clients send lines too: TBC
 Anniversary, the 1.12, 2.4.3 and 3.3.5a legacy clients, retail, and Wowhead's TBC pages. Those
 lines are accepted and kept, but the explorer, a queued batch and the Missing audio ranking
@@ -773,7 +780,8 @@ regenerated directly — one click, one answer. Anything larger goes through a q
 
 **A batch is rows in Postgres, not a loop in a tab.** Starting one posts the *filters* rather
 than a job list, and the server re-derives the same line set the search ran, so a
-forty-thousand-line batch is a small request. Closing the tab, reloading, losing the network
+forty-thousand-line batch is a small request. A line in a voice the collaborator's generator does
+not have in that language is left out, and the confirm dialog counts it as skipped. Closing the tab, reloading, losing the network
 or deploying mid-batch changes nothing: the jobs are still there, and whichever process holds
 the queue's Postgres advisory lock keeps draining them. That leader is one of the pm2 workers,
 elected rather than configured, and a `pm2 reload` is a handover — the outgoing leader
@@ -970,11 +978,11 @@ once per stretch of speech, as before. It applies only on a file that no other N
 without the same direction: a gossip line shared with every other human man stays theirs. Setting one marks the NPC's takes **text changed**, like any change to what is
 sent.
 
-That direction is global and the admin's. Whoever configures a language other than English
-sees `/npcs` read-only there, with one more column: the NPC's direction in that language,
-which replaces the global one in that language only and outdates only its takes (migration
-0131, `npc_direction_locale`). It is the team's, like its race directions, and moves with the
-language. Clearing it falls back to the global one; there is no way to have none in one
+That direction is global and the admin's. Every maintainer of a language, English included,
+reads `/npcs` there. Whoever configures the language sets one more column: the NPC's direction in
+that language, which replaces the global one for their team only and outdates only its takes
+(migration 0131, `npc_direction_locale`). It is the team's, like its race directions, and moves
+with the language. Other maintainers see that column once their team has set a direction. Clearing it falls back to the global one; there is no way to have none in one
 language while the global one stands.
 
 Expanding one shows the clips it would be cloned from: upload, play back, delete, and
@@ -1599,6 +1607,10 @@ itself still writes only the words and the name. The model's file id becomes a r
 sex alone, with the NPC's own race. Once suggested, the row reads as known and leaves the queue,
 whatever is decided.
 
+An NPC with no type gets its body suggested from a sighting alone (`quests/sightings.ts`). If it has
+no name either, the name the client showed waits on the suggestion (migration 0184), and the admin
+can correct or clear it. *Replace* or *Add as a body* saves it as the NPC's name in that language.
+
 The site admin decides on `/npcs` → Needs review, beside what the clients reported: model, sex,
 appearances, languages, builds and how often it was seen. The row warns where the model and the
 reported sex disagree. *Add as a body* splits the NPC, its present answer becoming its own
@@ -2099,9 +2111,9 @@ after where it is on its page; zone and group counts include it, and a page's co
 are in progress. The list follows the log while it is open (`QUEST_LOG_UPDATE`,
 `QUEST_ACCEPTED`, `QUEST_REMOVED`, drawn again once a burst is over and only when the log's
 quests changed). The rest are locked unless Unlock Unstarted Quests is on, which Spoken's page
-shows in its Compendium section. The filter menu holds Started Only, on until it is turned off (`FoundOnly` unset reads as on; the setting is the account's), and Voiced Only, which leaves
+shows in its Compendium section. The filter menu offers one choice of All, Started Only and Unstarted Only, then Voiced Only as a checkbox. Started Only is on until it is turned off (`FoundOnly` unset reads as on; the setting is the account's). Unstarted Only (`UnfoundOnly`) leaves out started quests and what holds no other. Voiced Only leaves
 out the quests no voice pack has the offer, the progress or the hand-in of, with any line or banner left with nothing, and counts
-only what it lists. That switch and both filters are kept in
+only what it lists. That switch and the filters are kept in
 `SpokenQuestsSettings.global.Compendium`.
 
 The list is the Compendium's banners and lines. Its top level is a banner for each continent, holding a line

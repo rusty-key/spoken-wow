@@ -189,6 +189,7 @@ L = {
     COMPENDIUM_NOT_WRITTEN = "Nothing has been written for this yet.",
     COMPENDIUM_CONTRIBUTE = "Contribute",
     COMPENDIUM_CONTRIBUTE_TIP = "Help write it. This opens Spoken's contribution page.",
+    COMPENDIUM_FILTER_ALL = "All",
     LOCKED_ROW_FMT = "Not found yet. Turn on %1$s in Spoken's settings to read it.",
     REASON_COMPENDIUM_OFF = "Turn on Quests, Places or Readables under What Spoken Reads to use this.",
     REASON_MODULE_OFF_FMT = "Turn on %1$s under What Spoken Reads to use this.",

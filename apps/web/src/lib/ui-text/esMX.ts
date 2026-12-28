@@ -204,6 +204,7 @@ const esMX: Dictionary = {
     pageOf: "Página {page} de {count}",
     empty: "Ninguna línea coincide con esta búsqueda.",
     emptyFilters: "Nada coincide con estos filtros.",
+    voicesUnread: "No se pudieron leer tus voces, así que no se puede filtrar por voz lista. Revisa la clave de tu generador en tu perfil o quita el filtro.",
     showingOne: "Mostrando una sola línea:",
     showEverything: "Mostrar todo",
     /** Las marcas de pronunciación de esta página y la forma de quitarlas de una vez. */
@@ -276,6 +277,7 @@ const esMX: Dictionary = {
         dirty: "Pronunciación",
         narration: "Narración",
         noNarrator: "Líneas solo del narrador",
+        voiceReady: "Voz lista",
         ignored: "Ignorado",
       },
       /** Lo que muestra una etiqueta cuando el valor es una palabra y no un nombre del corpus. */
@@ -307,6 +309,9 @@ const esMX: Dictionary = {
         pronunciationMoved: "Pronunciación movida",
         hasNarration: "Con narración",
         noNarrator: "Ocultar líneas solo del narrador",
+        voiceReady: "Solo líneas con la voz lista",
+        voiceReadyHint:
+          "Todas las voces que necesita la línea existen en tu generador, así que puedes generarla ahora. “{missing}” por sí solo también muestra líneas a las que aún les falta una voz o corregir el texto.",
         onlyIgnored: "Solo líneas ignoradas",
         kind: "Tipo",
         length: "Longitud",
@@ -509,7 +514,8 @@ const esMX: Dictionary = {
       regenerate: {
         reasons: {
           invalidChars: "caracteres impronunciables ($, < o >)",
-          noVoice: "sin voz",
+          noVoice: "sin voz elegida para el PNJ",
+          voiceMissing: "falta la voz en tu generador para este idioma",
           sharedFile: "mismo archivo de audio que otra línea, generado una vez",
           untranslated: "sin traducir",
         },
@@ -1250,6 +1256,11 @@ const esMX: Dictionary = {
     noTextSent: "(sin texto enviado)",
     matchBook: "Emparejar",
     newBookShort: "Libro nuevo",
+    noBookId: "sin id",
+    bookId: "Id del objeto",
+    bookIdKind: "Tipo de id",
+    startNewBook: "Iniciar un libro nuevo",
+    newBookHow: "El objeto del inventario (item) o del mundo (object) que abre el libro. Déjalo vacío si no lo sabes.",
     clearPick: "Quitar",
     groups: {
       clean: {
@@ -1325,7 +1336,6 @@ const esMX: Dictionary = {
     linesLede: "Líneas que enviaron los clientes de los jugadores. Compara cada una con el original y luego consérvala o descártala. Las líneas conservadas se doblan en una pasada de doblaje posterior.",
     linesWaitingOnAdmin: "Líneas esperando a un administrador",
     linesYouDecide: "Las líneas que decides tú aparecen aquí.",
-    newBookChoice: "Libro nuevo",
     newLinesArrive: "Llegan líneas nuevas cada vez que los jugadores las envían.",
     nextArrow: "Siguiente →",
     noClientAfter: ". Su texto se escribe en la página de cada línea.",
@@ -1427,6 +1437,9 @@ const esMX: Dictionary = {
     keepBothMore: "Conservar ambas…",
     editText: "Editar texto",
     cancelEdit: "Cancelar edición",
+    wrongBook: "¿Otro libro?",
+    wrongBookHow: "Indica de qué libro y página es el texto del jugador, si no es de esta",
+    wrongBookEditing: "Cancela antes la edición: se perdería al mover la fila. Puedes volver a editar el texto en las líneas nuevas",
     openPage: "Abrir la página",
     openLine: "Abrir la línea",
     oursNow: "La nuestra ahora",
@@ -1886,6 +1899,8 @@ const esMX: Dictionary = {
     raiseAbove: "Mayor que {version}",
     raiseEveryZip: "Auméntala con cada zip nuevo",
     reviewedBy: "Un administrador lo revisa antes de que los jugadores puedan instalarlo desde el Spoken Manager.",
+    game: "Juego",
+    gameHint: "Classic incluye Forever, Classic Era y Anniversary. El juego no cambia nunca.",
     sectionWord: "Sección",
     sendForReview: "Enviar a revisión",
     size: "Tamaño en bytes",
@@ -2563,6 +2578,7 @@ const esMX: Dictionary = {
       nothing: "Ningún cuerpo espera revisión.",
       current: "Con voz de",
       seenAs: "Visto como",
+      reportedName: "Nombre recibido ({lang})",
       lines: "{n} líneas",
       add: "Agregar como cuerpo",
       addTitle: "Dar voz a cada línea de este PNJ una vez más, con este cuerpo",

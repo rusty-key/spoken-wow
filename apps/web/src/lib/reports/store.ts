@@ -226,6 +226,27 @@ export async function listReports(
   );
 }
 
+/** One language's reports in id order, after `after`: a cursor new reports never shift. */
+export async function reportPage(
+  lang: Lang,
+  queues: readonly Queue[],
+  filter: { status?: Status; source?: Source; category?: Category; lineId?: string },
+  after: number,
+  limit: number,
+): Promise<Report[]> {
+  const where: string[] = [`"lang" = $2`, `"queue" = any($3::text[])`, `"id" > $4`];
+  const params: unknown[] = [limit, lang, queues, after];
+  for (const column of ["status", "source", "category", "lineId"] as const) {
+    if (filter[column] !== undefined) where.push(`"${column}" = $${params.push(filter[column])}`);
+  }
+  return readScoped<Report>(
+    lang,
+    (clause) => `select ${COLUMNS} from "report" where ${clause} order by "id" limit $1`,
+    where,
+    params,
+  );
+}
+
 /** Open reports per category in `queues`, as listReports would list them, with no rows to carry. */
 export async function openReportCounts(lang: Lang, queues: readonly Queue[]): Promise<Record<Category, number>> {
   const rows = await readScoped<{ category: Category; count: string }>(
@@ -262,8 +283,8 @@ export async function reportById(id: number, lang: Lang): Promise<Report | null>
   const rows = await readScoped<Report>(
     lang,
     (clause) => `select ${COLUMNS} from "report" where ${clause}`,
-    [`"id" = $1`],
-    [id],
+    [`"id" = $1`, `"lang" = $2`],
+    [id, lang],
   );
   return rows[0] ?? null;
 }

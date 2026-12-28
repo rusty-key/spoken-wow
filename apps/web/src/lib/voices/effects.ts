@@ -1,18 +1,18 @@
 /**
  * Voice effects: each language's post-processing settings string (scripts/lib/voice-effects.mjs)
- * per race, race and gender, or voice slot, applied when its pack's clips are encoded.
+ * per race, race and gender, or voice slot, applied when its pack's clips are encoded
+ * (scripts/lib/encodings.mjs encodingKeySql).
  */
 import "server-only";
 
 import { recordActivity } from "@/lib/activity/store";
-import { queryIn, TEAM_ROWS, type TeamId } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { asTeamOf, readAsActing } from "@/lib/teams/store";
 
 import { EffectsError, formatEffects, parseEffects } from "../../../../../scripts/lib/voice-effects.mjs";
 import { effectKeyProblem, type EffectsMap } from "./effects-keys";
 
-export { effectFor, effectKeyProblem, type EffectsMap } from "./effects-keys";
+export { effectKeyProblem, type EffectsMap } from "./effects-keys";
 
 export class EffectsInputError extends Error {}
 
@@ -42,11 +42,6 @@ const toMap = (rows: Row[]): EffectsMap => Object.fromEntries(rows.map((row) => 
 /** The map of the team a save writes to, so the editor never shows one team and saves another. */
 export async function readEffects(lang: Lang): Promise<EffectsMap> {
   return toMap(await readAsActing<Row>(lang, `select "key", "effects" from "voice_effect" where "lang" = $1 order by "key"`, [lang]));
-}
-
-/** The map a team's pack in `lang` is encoded with. */
-export async function effectsOf(team: TeamId, lang: Lang): Promise<EffectsMap> {
-  return toMap(await queryIn<Row>(team, `select "key", "effects" from "voice_effect" where ${TEAM_ROWS} and "lang" = $1`, [lang]));
 }
 
 /** The whole map at once: removing an entry is as much an edit as adding one, and a merge could not say it. */

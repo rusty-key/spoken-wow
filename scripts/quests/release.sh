@@ -67,11 +67,19 @@ API="https://wow.curseforge.com/api"
 # the first time they needed changing.
 #
 # Era, the 2.5.6 Anniversary client and the 1.60.1 Forever client (CurseForge's name for the
-# one whose TOC suffix is _Camelot). Nothing here has been run on any other client, and a file
-# offered to a client it misbehaves on is worse than one that is simply absent there.
+# one whose TOC suffix is _Camelot), and Retail for Spoken alone. A file offered to a client it
+# misbehaves on is worse than one that is simply absent there.
 GAME_VERSION_ERA="${GAME_VERSION_ERA:-1.15.9}"
 GAME_VERSION_ANNIVERSARY="${GAME_VERSION_ANNIVERSARY:-2.5.6}"
 GAME_VERSION_FOREVER="${GAME_VERSION_FOREVER:-1.60.1}"
+# Space-separated, and the same patches as the Retail numbers in Spoken.toc's Interface line.
+GAME_VERSION_RETAIL="${GAME_VERSION_RETAIL:-12.1.5 12.1.7}"
+
+# Spoken alone is offered to Retail: the packs hold Classic's lines and their .toc leaves Retail
+# out, so a pack filed there would install and never load.
+target_game_versions() {
+  echo "$GAME_VERSION_ERA $GAME_VERSION_ANNIVERSARY $GAME_VERSION_FOREVER$([[ "$1" != spoken ]] || echo " $GAME_VERSION_RETAIL")"
+}
 
 # CurseForge's own channel. Marking these "beta" would keep most addon managers from offering
 # them to players on the default channel.
@@ -300,13 +308,13 @@ resolve_game_version() {
   ' "$1" "$versions_json"
 }
 
-game_version_ids=""
+# Every target's names are resolved here, before the first upload, so a bad one stops the release
+# before half of it has gone out.
 if store_has curseforge; then
   echo "resolving game versions..."
-  for name in $GAME_VERSION_ERA $GAME_VERSION_ANNIVERSARY $GAME_VERSION_FOREVER; do
+  for name in $(for target in "${targets[@]}"; do target_game_versions "$target"; done | tr ' ' '\n' | sort -u); do
     id="$(resolve_game_version "$name")"
     echo "  $name -> id $id"
-    game_version_ids="$game_version_ids $id"
   done
 fi
 
@@ -365,7 +373,7 @@ uploaded=()
 upload_target() {
   local target="$1"
   local project zip_name version zip_path kind changelog size metadata response status file_id
-  local dependencies
+  local dependencies name game_version_names game_version_ids=""
 
   project="$(target_curseforge "$target")"
   zip_name="$(target_zip_name "$target")"
@@ -411,6 +419,10 @@ upload_target() {
     # backticks and newlines, and hand-escaping that into JSON is how a release ends up with a
     # mangled changelog nobody notices for a month.
     dependencies="$(target_dependencies "$target")"
+    game_version_names="$(target_game_versions "$target")"
+    for name in $game_version_names; do
+      game_version_ids="$game_version_ids $(resolve_game_version "$name")"
+    done
     metadata="$(node -e '
       const [changelog, releaseType, gameVersionIds, displayName, dependencies] =
         process.argv.slice(1);
@@ -427,7 +439,7 @@ upload_target() {
       }));
     ' "$changelog" "$RELEASE_TYPE" "$game_version_ids" "$zip_name $version" "$dependencies")"
 
-    echo "  curse:     project $project, clients $GAME_VERSION_ERA $GAME_VERSION_ANNIVERSARY $GAME_VERSION_FOREVER"
+    echo "  curse:     project $project, clients $game_version_names"
     [[ -n "$dependencies" ]] && echo "  requires:  $(echo $dependencies)"
 
     if [[ -n "$dry_run" ]]; then

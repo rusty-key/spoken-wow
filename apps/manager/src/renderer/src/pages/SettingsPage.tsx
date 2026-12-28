@@ -111,11 +111,9 @@ function GamesSection(): ReactNode {
                       <button type="button" className="btn" title={S.common.showIn(state.platform)} onClick={() => void api().openPath(g.root)}>
                         {S.common.open}
                       </button>
-                      {g.source === 'manual' && (
-                        <button type="button" className="btn" onClick={() => void actions.removeGame(g.id)}>
-                          {S.common.remove}
-                        </button>
-                      )}
+                      <button type="button" className="btn" onClick={() => void actions.removeGame(g.id)}>
+                        {S.common.remove}
+                      </button>
                     </div>
                     <AudioOutsideSwitch game={g} />
                   </div>

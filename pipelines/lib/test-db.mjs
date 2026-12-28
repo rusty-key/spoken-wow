@@ -72,11 +72,11 @@ export function seedDatabase(url = process.env.DATABASE_URL) {
     },
 
     /** A live take of `team`. */
-    take({ team, source, lang, file, lineId, sha256, archiveFile = null, shownText = null, version = 1 }) {
+    take({ team, source, lang, file, lineId, sha256, archiveFile = null, shownText = null, version = 1, origin = "imported", voice = null }) {
       sql(`insert into "take" ("teamId", "source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes",
-                               "sha256", "archiveFile", "shownText", "durationSec")
-           values (${lit(team)}, ${lit(source)}, ${lit(lang)}, ${lit(file)}, ${lit(lineId)}, ${version}, true, 'imported', 1,
-                   ${lit(sha256)}, ${lit(archiveFile)}, ${lit(shownText)}, 1.5)`);
+                               "sha256", "archiveFile", "shownText", "durationSec", "voice")
+           values (${lit(team)}, ${lit(source)}, ${lit(lang)}, ${lit(file)}, ${lit(lineId)}, ${version}, true, ${lit(origin)}, 1,
+                   ${lit(sha256)}, ${lit(archiveFile)}, ${lit(shownText)}, 1.5, ${lit(voice)})`);
     },
 
     /** A recording of `team`, kept at `createdAt` (now by default), removed when `deleted`. */
@@ -91,7 +91,7 @@ export function seedDatabase(url = process.env.DATABASE_URL) {
       for (const text of undo.reverse()) sql(text);
       const ids = `array[${teams.map(lit).join(", ") || "null"}]::uuid[]`;
       const codes = `array[${langs.map(lit).join(", ") || "null"}]::text[]`;
-      for (const table of ["take", "recording", "team_member", "voice_assignment", "voice", "generation_setting", "queue_dismissal", "activity"]) {
+      for (const table of ["take", "recording", "voice_effect", "team_member", "voice_assignment", "voice", "generation_setting", "queue_dismissal", "activity"]) {
         sql(`delete from "${table}" where "teamId" = any(${ids})`);
       }
       sql(`delete from "team_language" where "teamId" = any(${ids}) or "lang" = any(${codes})`);

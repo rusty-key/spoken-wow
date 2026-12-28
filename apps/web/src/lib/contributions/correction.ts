@@ -145,7 +145,7 @@ export async function acceptCorrection(
     text = template;
   }
 
-  const dropped = await droppedTokens(contribution.source, lang, target, text);
+  const dropped = await droppedTokens(game, contribution.source, lang, target, text);
   if (dropped.some((token) => !drops.includes(token))) {
     return {
       ok: false,
@@ -319,14 +319,14 @@ type ReadLine = { text: string; playerGender: ReaderGender | null };
  * where the game prints a name of its own, and only a moderator can tell. English quest lines
  * store spoken text, not the template: correctEnglish checks those.
  */
-async function droppedTokens(source: string, lang: Lang, target: CorpusText, text: string): Promise<string[]> {
+async function droppedTokens(game: Game, source: string, lang: Lang, target: CorpusText, text: string): Promise<string[]> {
   if (source === "quests" && lang === BASE_LANG) return [];
   const replaced: ReadLine[] =
     source === "quests" ? await questLinesReplaced(lang, target, text) : [{ text: target.text, playerGender: null }];
-  const after = playerTokenCounts(text, lang);
+  const after = playerTokenCounts(text, lang, game);
   const dropped = new Set<string>();
   for (const line of replaced) {
-    const before = playerTokenCounts(line.text, lang);
+    const before = playerTokenCounts(line.text, lang, game);
     const sides = line.playerGender ? [line.playerGender] : (["m", "f"] as const);
     for (const token of ["N", "C", "R"] as const) {
       if (sides.some((side) => after[side][token] < before[side][token])) dropped.add(`$${token}`);

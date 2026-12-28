@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
 
-import { catalogue, pageById } from "./catalogue";
+import { bookFacets, catalogue, listedBookFacets, pageById } from "./catalogue";
 
 const run = Math.random().toString(16).slice(2, 10);
 const bookId = `n00000000-0000-4000-8000-${run.padEnd(12, "0")}`;
@@ -127,6 +127,26 @@ describe("catalogue", () => {
     } finally {
       await db().query(`delete from "book_line" where "lineId" = $1`, [blank]);
       await db().query(`delete from "book_page" where "lineId" = $1`, [blank]);
+    }
+  });
+
+  it("offers a letter English lacks for placing a contribution, but not in the explorer", async () => {
+    const letter = `b:n00000000-0000-4000-8003-${run.padEnd(12, "0")}`;
+    const book = letter.slice(2);
+    await db().query(`insert into "book_page" ("lineId", "bookId", "pageNumber") values ($1, $2, 1)`, [letter, book]);
+    try {
+      await db().query(
+        `insert into "book_line" ("lineId", "lang", "version", "isCurrent", "origin", "title", "text")
+         values ($1, 'esES', 1, true, 'contributed', 'Carta lisa', 'Hola.')`,
+        [letter],
+      );
+      const has = (books: { bookId: string }[]) => books.some((b) => b.bookId === book);
+      expect(has(await listedBookFacets("enUS"))).toBe(false);
+      expect(has(await bookFacets("enUS"))).toBe(true);
+      expect(has(await listedBookFacets("esES"))).toBe(true);
+    } finally {
+      await db().query(`delete from "book_line" where "lineId" = $1`, [letter]);
+      await db().query(`delete from "book_page" where "lineId" = $1`, [letter]);
     }
   });
 

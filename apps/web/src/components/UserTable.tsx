@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import GrantCell from "@/components/GrantCell";
+import GrantCell, { type GrantChoice } from "@/components/GrantCell";
 import Cell from "@/components/Cell";
 import Pagination from "@/components/Pagination";
 import SortHeader from "@/components/SortHeader";
@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { authClient } from "@/lib/auth-client";
 import type { GrantRow } from "@/lib/grants/store";
-import { giveGrants, takeGrant } from "@/lib/grants/client";
+import { giveSiteGrants, takeSiteGrant } from "@/lib/grants/client";
 import type { Lang } from "@/lib/lang";
 import { nextUserSort, usersQuery, type UserSort } from "@/lib/users/sort";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,6 @@ import {
   ROLES,
   ROLE_LABELS,
   roleLabel,
-  type Capability,
   type Role,
 } from "@/lib/permissions";
 
@@ -90,7 +89,7 @@ export default function UserTable({
 
   const onSort = (column: UserSort["column"]) => push(usersQuery({ q, sort: nextUserSort(sort, column) }));
 
-  async function saving(userId: string, send: () => ReturnType<typeof takeGrant>) {
+  async function saving(userId: string, send: () => ReturnType<typeof takeSiteGrant>) {
     setPendingId(userId);
     setError(null);
     const answer = await send();
@@ -99,16 +98,22 @@ export default function UserTable({
       setError(answer.error ?? t.users.genericFailed);
       return false;
     }
-    // The route answers with every grant the viewer may see, which is this table's.
     setGrants(answer.grants);
     return true;
   }
 
-  const grant = (userId: string, email: string, lang: Lang, capabilities: Capability[]) =>
-    saving(userId, () => giveGrants({ lang, team: null }, email, capabilities));
+  const grant = (userId: string, email: string, lang: Lang, choices: readonly GrantChoice[]) =>
+    saving(userId, () =>
+      giveSiteGrants(
+        lang,
+        email,
+        [...new Set(choices.map((choice) => choice.capability))],
+        choices.flatMap((choice) => choice.game ?? []),
+      ),
+    );
 
-  const revoke = (userId: string, lang: Lang, capability: Capability) =>
-    void saving(userId, () => takeGrant({ lang, team: null }, userId, capability));
+  const revoke = (userId: string, lang: Lang, { capability, game }: GrantChoice) =>
+    void saving(userId, () => takeSiteGrant(lang, userId, capability, game));
 
   async function changeRole(userId: string, role: Role) {
     setPendingId(userId);
@@ -230,8 +235,8 @@ export default function UserTable({
                   <GrantCell
                     grants={grantsOf.get(user.id) ?? NONE}
                     busy={pendingId === user.id}
-                    onGrant={(lang, capabilities) => grant(user.id, user.email, lang, capabilities)}
-                    onRevoke={(lang, capability) => revoke(user.id, lang, capability)}
+                    onGrant={(lang, choices) => grant(user.id, user.email, lang, choices)}
+                    onRevoke={(lang, choice) => revoke(user.id, lang, choice)}
                   />
                 )}
               </Cell>

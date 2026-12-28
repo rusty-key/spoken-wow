@@ -45,7 +45,9 @@ before(() => {
     insert into "line_ignore" ("lineId", "reason", "lang", "teamId")
       select 'team-' || "slug", 'x', 'xqAA', "id" from "team" where "slug" <> 'english'
       union all select 'language', 'x', 'xqAA', null
-      union all select 'everywhere', 'x', null, null;`);
+      union all select 'everywhere', 'x', null, null;
+    insert into "voice_effect" ("teamId", "lang", "key", "effects")
+      select "id", 'xqAA', 'scourge', 'lowshelf=120:-1.5' from "team" where "slug" = 'stimmen';`);
   psql(urlOf(names.down), teams("lokal"));
 });
 
@@ -55,7 +57,7 @@ after(() => {
 });
 
 test("a synced row goes to the local team of its slug, else the one with plain packs, and a language's own ignore keeps no team", { skip }, () => {
-  execFileSync("bash", [SCRIPT, "places", "lore_line", "line_ignore"], {
+  execFileSync("bash", [SCRIPT, "places", "lore_line", "line_ignore", "voice_effect"], {
     input: "y\n",
     env: { ...process.env, SOURCE_DB: urlOf(names.up), LOCAL_DB: urlOf(names.down) },
     stdio: ["pipe", "ignore", "pipe"],
@@ -73,6 +75,7 @@ test("a synced row goes to the local team of its slug, else the one with plain p
             from "line_ignore" i left join "team" t on t."id" = i."teamId" order by 1`),
     ["everywhere - -", "language xqAA -", "team-gone xqAA lokal", "team-stimmen xqAA stimmen"],
   );
+  assert.deepEqual(rows(`select t."slug" || ' ' || e."key" from "voice_effect" e join "team" t on t."id" = e."teamId"`), ["stimmen scourge"]);
 });
 
 test("the synced barks are production's alone, though this machine types their NPC otherwise", { skip }, () => {

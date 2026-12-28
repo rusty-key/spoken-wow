@@ -2,6 +2,7 @@
  * Which words of a take stand in for $r and $c, and what the take says once a real race or class
  * replaces them. English only. CLIENT-SAFE.
  */
+import type { Game } from "@/lib/game";
 import { playerGenderSides, speakQuestTokens } from "@/lib/player-words";
 import { withoutDirections } from "@/lib/text-gate";
 
@@ -53,19 +54,20 @@ export function placeholdersOf(
   originalText: string,
   shown: string,
   playerGender: "m" | "f" | null,
+  game?: Game,
 ): Placeholder[] | null {
   const side = playerGenderSides(originalText)[playerGender === "f" ? 1 : 0];
   const written = side.replace(/\$b/gi, " ");
-  return placedIn(written, shown, playerGender) ?? placedIn(withoutDirections(written), shown, playerGender);
+  return placedIn(written, shown, playerGender, game) ?? placedIn(withoutDirections(written), shown, playerGender, game);
 }
 
-function placedIn(line: string, shown: string, playerGender: "m" | "f" | null): Placeholder[] | null {
+function placedIn(line: string, shown: string, playerGender: "m" | "f" | null, game?: Game): Placeholder[] | null {
   const source = wordsOf(line);
   const said = wordsOf(shown);
   if (source.length !== said.length) return null;
   const found: Placeholder[] = [];
   for (const [word, written] of source.entries()) {
-    if (bare(speakQuestTokens(written, "enUS", playerGender)) !== bare(said[word])) return null;
+    if (bare(speakQuestTokens(written, "enUS", playerGender, game)) !== bare(said[word])) return null;
     const match = TOKEN.exec(written);
     if (match) found.push({ word, kind: kindOf(match[1]), written });
   }

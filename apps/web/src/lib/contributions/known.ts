@@ -59,7 +59,7 @@ export type LineState =
 
 /** A stored row also carries a moderator's readables answer; an intake submission has none. */
 type Comparable = Pick<Submission, "source" | "locale" | "text" | "meta"> &
-  Partial<Pick<Contribution, "matchLineId" | "matchBookId" | "matchPageNumber" | "matchNewBook">>;
+  Partial<Pick<Contribution, "matchLineId" | "matchBookId" | "matchPageNumber" | "matchNewBook" | "matchOwnerKind" | "matchOwnerId">>;
 
 const MISSING: LineState = { kind: "missing" };
 
@@ -263,6 +263,8 @@ export async function lineStates(game: Game, rows: readonly Comparable[]): Promi
           matchBookId: row.matchBookId ?? null,
           matchPageNumber: row.matchPageNumber ?? null,
           matchNewBook: row.matchNewBook ?? false,
+          matchOwnerKind: row.matchOwnerKind ?? null,
+          matchOwnerId: row.matchOwnerId ?? null,
         },
         books,
       );

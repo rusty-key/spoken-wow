@@ -11,6 +11,7 @@ import {
   queuePlan,
   type Plan,
 } from "@/lib/generation/batch-plan";
+import { voicesUnreadResponse } from "@/lib/generation/voice-ready";
 import { ensureQueueRunning } from "@/lib/generation/boot";
 import { readPreference } from "@/lib/generation/preference";
 import type { Provider } from "@/lib/generation/speakers/speaker";
@@ -80,10 +81,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ sec
     ensureQueueRunning();
     const { lang, userId, tokenId } = context;
 
-    const derive = (provider: Provider): Promise<Plan> => {
-      if (section !== "quests") return planCatalogue(section, items.map((item) => item.id), lang);
+    const derive = (provider: Provider): Promise<Plan | Response> => {
+      if (section !== "quests") return planCatalogue(section, items.map((item) => item.id), lang, provider, userId);
       return hasFilters
-        ? planQuestsByFilters(body.filters as string, lang, provider, userId, parsed)
+        ? planQuestsByFilters(body.filters as string, lang, provider, userId, parsed).catch(voicesUnreadResponse)
         : planQuestsByItems(items, lang, provider, userId);
     };
 
@@ -91,6 +92,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ sec
       const preference = await readPreference(userId, lang);
       const provider = preference.provider;
       const plan = await derive(provider);
+      if (plan instanceof Response) return plan;
       // The providers estimatePlan prices: each job's own, else the preference's.
       const providers = [...new Set(plan.jobs.map((job) => job.provider ?? provider))];
       const [estimate, stored] = await Promise.all([
@@ -119,6 +121,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ sec
     if (noKey) return noKey;
 
     const plan = await derive(provider);
+    if (plan instanceof Response) return plan;
     const result = await queuePlan({ plan, section, lang, userId, provider, label, tokenId });
     if (result instanceof Response) return result;
     return Response.json({ ...result, matched: plan.matched, dropped: plan.dropped, unknown: plan.unknown });

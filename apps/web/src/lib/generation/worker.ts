@@ -13,7 +13,7 @@ import { ownStorageRefusal } from "@/lib/blobs/keep";
 import { readApiKey } from "@/lib/api-key";
 import { POOL_MAX, withTeam } from "@/lib/db";
 
-import { afterRateLimit, budgetFor, clampToPool, maxActiveFrom, pickLane } from "./concurrency";
+import { afterRateLimit, budgetFor, clampToPool, isKnownTier, maxActiveFrom, pickLane } from "./concurrency";
 import {
   activeLanes,
   batchStopped,
@@ -86,8 +86,22 @@ export async function currentBudget(
   const status = await generationStatus(apiKey ? { apiKey } : {});
   // The model the lane's owner has chosen for this provider, as it stands now: the flash and
   // turbo families have their own concurrency, and the model is the owner's choice, not the site's.
-  const plan = budgetFor(status.subscription?.tier ?? null, modelId);
+  const tier = status.subscription?.tier ?? null;
+  if (tier) reportUnknownTier(tier);
+  const plan = budgetFor(tier, modelId);
   return clampToPool(plan, POOL_MAX);
+}
+
+const reportedTiers = new Set<string>();
+
+/**
+ * Say which tier the limits table is missing: otherwise a paid account runs one line at a time
+ * with nothing to show why. Once per tier, since every lane's plan is read again each minute.
+ */
+function reportUnknownTier(tier: string): void {
+  if (isKnownTier(tier) || reportedTiers.has(tier)) return;
+  reportedTiers.add(tier);
+  console.warn(`regeneration queue: unknown ElevenLabs tier "${tier}", using the free plan's limit`);
 }
 
 /** fish.audio's tier, read at most once a minute per key: a pump runs every time a job settles. */

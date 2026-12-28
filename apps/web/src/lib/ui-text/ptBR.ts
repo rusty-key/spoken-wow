@@ -204,6 +204,7 @@ const ptBR: Dictionary = {
     pageOf: "Página {page} de {count}",
     empty: "Nenhuma fala corresponde a esta busca.",
     emptyFilters: "Nada corresponde a estes filtros.",
+    voicesUnread: "Não foi possível ler suas vozes, então o filtro de voz pronta não tem resposta. Confira a chave do seu gerador no perfil ou desative o filtro.",
     showingOne: "Mostrando uma fala:",
     showEverything: "Mostrar tudo",
     /** As marcas de pronúncia desta página, e como limpá-las em um clique. */
@@ -276,6 +277,7 @@ const ptBR: Dictionary = {
         dirty: "Pronúncia",
         narration: "Narração",
         noNarrator: "Falas só do narrador",
+        voiceReady: "Voz pronta",
         ignored: "Ignorado",
       },
       /** Os valores que uma pílula mostra, quando são palavras e não um nome do corpus. */
@@ -307,6 +309,9 @@ const ptBR: Dictionary = {
         pronunciationMoved: "Pronúncia movida",
         hasNarration: "Tem narração",
         noNarrator: "Ocultar falas só do narrador",
+        voiceReady: "Só falas com a voz pronta",
+        voiceReadyHint:
+          "Todas as vozes de que a fala precisa existem no seu gerador, então você já pode gerá-la. “{missing}” sozinho também mostra falas que ainda precisam de uma voz ou de correção no texto.",
         onlyIgnored: "Só falas ignoradas",
         kind: "Tipo",
         length: "Duração",
@@ -509,7 +514,8 @@ const ptBR: Dictionary = {
       regenerate: {
         reasons: {
           invalidChars: "caracteres impronunciáveis ($, < ou >)",
-          noVoice: "sem voz",
+          noVoice: "nenhuma voz escolhida para o NPC",
+          voiceMissing: "falta a voz no seu gerador para este idioma",
           sharedFile: "mesmo arquivo de áudio que outra fala, gerado uma vez",
           untranslated: "não traduzida",
         },
@@ -1041,6 +1047,11 @@ const ptBR: Dictionary = {
     noTextSent: "(nenhum texto enviado)",
     matchBook: "Emparelhar",
     newBookShort: "Livro novo",
+    noBookId: "sem id",
+    bookId: "Id do item ou objeto",
+    bookIdKind: "Tipo de id",
+    startNewBook: "Começar um livro novo",
+    newBookHow: "O item ou objeto que abre o livro. Deixe vazio se não souber.",
     clearPick: "Limpar",
     groups: {
       clean: {
@@ -1116,7 +1127,6 @@ const ptBR: Dictionary = {
     linesLede: "Falas que os clientes de jogo dos jogadores enviaram. Compare cada uma com o original, depois mantenha ou descarte. As falas mantidas são dubladas numa rodada de dublagem posterior.",
     linesWaitingOnAdmin: "Falas esperando um administrador",
     linesYouDecide: "As falas que você decide aparecem aqui.",
-    newBookChoice: "Livro novo",
     newLinesArrive: "Falas novas chegam sempre que os jogadores as enviam.",
     nextArrow: "Próxima →",
     noClientAfter: ". O texto dele é escrito na página de cada fala.",
@@ -1428,6 +1438,9 @@ const ptBR: Dictionary = {
     keepBothMore: "Manter os dois…",
     editText: "Editar texto",
     cancelEdit: "Cancelar edição",
+    wrongBook: "Livro errado?",
+    wrongBookHow: "Diga de qual livro e página é o texto do jogador, se não for desta",
+    wrongBookEditing: "Cancele a edição primeiro: ela se perderia ao mover a linha. Você pode editar o texto de novo nas linhas novas",
     openPage: "Abrir a página",
     openLine: "Abrir a fala",
     oursNow: "O nosso agora",
@@ -1886,6 +1899,8 @@ const ptBR: Dictionary = {
     raiseAbove: "Maior que {version}",
     raiseEveryZip: "Aumente para cada zip novo",
     reviewedBy: "Um administrador revisa antes de os jogadores poderem instalá-lo pelo Spoken Manager.",
+    game: "Jogo",
+    gameHint: "Classic inclui Forever, Classic Era e Anniversary. O jogo nunca muda.",
     sectionWord: "Seção",
     sendForReview: "Enviar para revisão",
     size: "Tamanho em bytes",
@@ -2563,6 +2578,7 @@ const ptBR: Dictionary = {
       nothing: "Nenhum corpo aguarda revisão.",
       current: "Com voz de",
       seenAs: "Visto como",
+      reportedName: "Nome informado ({lang})",
       lines: "{n} falas",
       add: "Adicionar como corpo",
       addTitle: "Dar voz a cada fala deste PNJ mais uma vez, com este corpo",

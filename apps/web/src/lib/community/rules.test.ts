@@ -58,6 +58,11 @@ describe("validateNewPack", () => {
     expect(res).toMatchObject({ ok: true, value: { homepage: null, license: null } });
   });
 
+  it("takes a pack that names no game as Classic's", () => {
+    expect(validateNewPack(input())).toMatchObject({ ok: true, value: { game: "classic" } });
+    expect(validateNewPack(input({ game: "retail" }))).toMatchObject({ ok: true, value: { game: "retail" } });
+  });
+
   it("accepts any language code of the form xxYY", () => {
     expect(validateNewPack(input({ lang: "heIL" }))).toMatchObject({ ok: true });
   });
@@ -75,6 +80,8 @@ describe("validateNewPack", () => {
     ["a language in the wrong case", "lang", { lang: "dede" }],
     ["an unknown section", "section", { section: "music" }],
     ["a legacy section name", "section", { section: "zones" }],
+    ["an unknown game", "game", { game: "tbc" }],
+    ["a game not chosen yet", "game", { game: "" }],
     ["no title", "title", { title: "" }],
     ["a blank title", "title", { title: "   " }],
     ["a title over 80 characters", "title", { title: "x".repeat(81) }],

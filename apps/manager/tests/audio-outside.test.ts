@@ -212,6 +212,30 @@ describe('moving installed packs', () => {
     expect(outside(game)).toEqual(CLIPS)
   })
 
+  it.each([true, false])('checks the space of the drive the clips go to when AddOns is on another one (on: %s)', async (on) => {
+    const { game, data } = await installed(!on)
+    const sound = path.join(game.root, 'Sound')
+    const inSound = (p: string): boolean => p.startsWith(sound)
+    const link = async (from: string, to: string): Promise<void> => {
+      if (inSound(from) !== inSound(to)) throw Object.assign(new Error('EXDEV: cross-device link'), { code: 'EXDEV' })
+      await fs.promises.link(from, to)
+    }
+    const asked: string[] = []
+    const real = await fs.promises.statfs(game.root)
+    const statfs = vi.spyOn(fs.promises, 'statfs').mockImplementation((async (p: string) => {
+      asked.push(p)
+      return { ...real, bavail: 0 }
+    }) as unknown as typeof fs.promises.statfs)
+    try {
+      await expect(move(game, data, on, {}, link)).rejects.toThrow('Not enough free space')
+    } finally {
+      statfs.mockRestore()
+    }
+    expect(asked.map(inSound)).toEqual([on])
+    expect(inside(game)).toEqual(on ? v1.files : LUA)
+    expect(outside(game)).toEqual(on ? {} : CLIPS)
+  })
+
   it.each([true, false])('a clip the running game holds open leaves every file where it was (on: %s)', async (on) => {
     const { game, data } = await installed(!on)
     const before = [inside(game), outside(game)]
@@ -381,10 +405,10 @@ describe('the switch', () => {
 
   it('is offered from the first Spoken that finds the clips', async () => {
     const old = await setup('3.16.0')
-    expect(await old.svc.audioOutside(old.game.id)).toEqual({ on: false, wanted: null, blocked: 'Needs Spoken 3.17.0 or newer. This game has 3.16.0.', left: [] })
+    expect(await old.svc.audioOutside(old.game.id)).toEqual({ on: false, wanted: null, blocked: 'Needs Spoken 3.17.0 or newer. This game has 3.16.0.', linked: null, left: [] })
     expect((await old.ended(await old.svc.setAudioOutside(old.game.id, true))).phase).toBe('error')
     const now = await setup('3.17.0')
-    expect(await now.svc.audioOutside(now.game.id)).toEqual({ on: false, wanted: null, blocked: null, left: [] })
+    expect(await now.svc.audioOutside(now.game.id)).toEqual({ on: false, wanted: null, blocked: null, linked: null, left: [] })
   })
 
   it('names a pack another addon manager installed, which moves once the manager installs it', async () => {
@@ -399,12 +423,36 @@ describe('the switch', () => {
     expect((await svc.audioOutside(game.id)).left).toEqual([])
   })
 
-  it.skipIf(process.platform === 'win32')('is not offered for a linked AddOns folder', async () => {
+  it.each(['AddOns', 'Interface'])('is offered with a linked %s folder, named so the window can warn, and moves there and back', async (name) => {
+    const { game, svc, ended } = await withPack()
+    expect((await svc.audioOutside(game.id)).linked).toBeNull()
+    const at = name === 'AddOns' ? game.addOnsPath : path.dirname(game.addOnsPath)
+    const real = path.join(tmpDir(), name)
+    fs.renameSync(at, real)
+    fs.symlinkSync(real, at, 'junction')
+    expect(await svc.audioOutside(game.id)).toMatchObject({ blocked: null, linked: name })
+    expect((await ended(await svc.setAudioOutside(game.id, true))).phase).toBe('done')
+    expect([inside(game), outside(game)]).toEqual([LUA, CLIPS])
+    expect((await ended(await svc.setAudioOutside(game.id, false))).phase).toBe('done')
+    expect([inside(game), outside(game)]).toEqual([v1.files, {}])
+  })
+
+  it('is not offered for a link into a git checkout', async () => {
     const { game, svc } = await setup('3.17.0')
-    const real = path.join(tmpDir(), 'AddOns')
-    fs.renameSync(game.addOnsPath, real)
-    fs.symlinkSync(real, game.addOnsPath)
-    expect((await svc.audioOutside(game.id)).blocked).toContain('link to another folder')
+    const checkout = tmpDir()
+    write(path.join(checkout, '.git'), 'gitdir: elsewhere')
+    fs.renameSync(game.addOnsPath, path.join(checkout, 'addons'))
+    fs.symlinkSync(path.join(checkout, 'addons'), game.addOnsPath, 'junction')
+    expect((await svc.audioOutside(game.id)).blocked).toContain('development checkout')
+  })
+
+  it('is not offered when a listed game reaches the same folder through a link', async () => {
+    const { game, svc } = await setup('3.17.0')
+    const other = path.join(tmpDir(), 'AddOns')
+    fs.symlinkSync(game.addOnsPath, other, 'junction')
+    const listed = svc.games[0]!
+    svc.games = [listed, { ...listed, id: 'other', label: 'WoW: Retail', addOnsPath: other }]
+    expect((await svc.audioOutside(game.id)).blocked).toContain('WoW: Retail')
   })
 
   it('says which other reason stops it', async () => {

@@ -16,7 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { signOut, useSession } from "@/lib/auth-client";
 import { signInHref } from "@/lib/auth-return";
 import { BASE_LANG, localeHref, stripLang, type Lang, type Place } from "@/lib/lang";
-import { isAdmin, langsWhere, roleLabel, seesBackstage } from "@/lib/permissions";
+import { isAdmin, langsWhere, roleLabel, seesBackstage, worksIn } from "@/lib/permissions";
 import { triages } from "@/lib/reports/reports";
 import { cn } from "@/lib/utils";
 
@@ -181,10 +181,8 @@ export default function UserMenu() {
         may("text") && { href: "/contributions", label: t.contributions },
         may("text") && { href: "/player-words", label: t.playerWords },
         may("edit") && { href: "/missing-audio", label: t.missingAudio },
-        // Who every NPC is holds in every language, so it is the global admin's alone; whoever
-        // configures a language reads it there to set that language's NPC directions, and its
-        // text maintainers name the NPCs in it.
-        ai && (isAdmin(role) || may("text") || (lang !== BASE_LANG && may("configure"))) && { href: "/npcs", label: t.npcs },
+        // Every maintainer of the language reads the list; the page decides what each may change.
+        ai && worksIn({ role, grants }, lang) && { href: "/npcs", label: t.npcs },
         // Who did what in this language: for whoever answers for the grants in it.
         may("admin") && { href: "/activity", label: t.activity },
         // Not per language: a pack names its own.

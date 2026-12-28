@@ -6,19 +6,19 @@
 -- Interface strings and audio are counted but not required; strings fall
 -- back to English per key.
 --
--- Measured against English: 948 lore lines, 74 interface strings.
+-- Measured against English: 948 lore lines, 80 interface strings.
 
 local _, SpokenPlaces = ...
 
 SpokenPlaces.Languages = {
-	{ code = "enUS", lore = { done = 948, total = 948 }, strings = { done = 74, total = 74 }, aliases = 0, audio = true, ready = true },
-	{ code = "deDE", lore = { done = 897, total = 948 }, strings = { done = 74, total = 74 }, aliases = 857, audio = true, ready = true },
-	{ code = "esES", lore = { done = 948, total = 948 }, strings = { done = 74, total = 74 }, aliases = 870, audio = true, ready = true },
-	{ code = "esMX", lore = { done = 948, total = 948 }, strings = { done = 0, total = 74 }, aliases = 835, audio = true, ready = true },
-	{ code = "frFR", lore = { done = 948, total = 948 }, strings = { done = 74, total = 74 }, aliases = 888, audio = true, ready = true },
-	{ code = "ptBR", lore = { done = 883, total = 948 }, strings = { done = 74, total = 74 }, aliases = 836, audio = true, ready = true },
-	{ code = "ruRU", lore = { done = 947, total = 948 }, strings = { done = 74, total = 74 }, aliases = 886, audio = true, ready = true },
-	{ code = "koKR", lore = { done = 948, total = 948 }, strings = { done = 74, total = 74 }, aliases = 900, audio = true, ready = true },
-	{ code = "zhCN", lore = { done = 948, total = 948 }, strings = { done = 74, total = 74 }, aliases = 892, audio = true, ready = true },
-	{ code = "zhTW", lore = { done = 948, total = 948 }, strings = { done = 74, total = 74 }, aliases = 901, audio = true, ready = true },
+	{ code = "enUS", lore = { done = 948, total = 948 }, strings = { done = 80, total = 80 }, aliases = 0, audio = true, ready = true },
+	{ code = "deDE", lore = { done = 897, total = 948 }, strings = { done = 80, total = 80 }, aliases = 857, audio = true, ready = true },
+	{ code = "esES", lore = { done = 948, total = 948 }, strings = { done = 80, total = 80 }, aliases = 870, audio = true, ready = true },
+	{ code = "esMX", lore = { done = 948, total = 948 }, strings = { done = 0, total = 80 }, aliases = 835, audio = true, ready = true },
+	{ code = "frFR", lore = { done = 948, total = 948 }, strings = { done = 80, total = 80 }, aliases = 888, audio = true, ready = true },
+	{ code = "ptBR", lore = { done = 883, total = 948 }, strings = { done = 80, total = 80 }, aliases = 836, audio = true, ready = true },
+	{ code = "ruRU", lore = { done = 947, total = 948 }, strings = { done = 80, total = 80 }, aliases = 886, audio = true, ready = true },
+	{ code = "koKR", lore = { done = 948, total = 948 }, strings = { done = 80, total = 80 }, aliases = 900, audio = true, ready = true },
+	{ code = "zhCN", lore = { done = 948, total = 948 }, strings = { done = 80, total = 80 }, aliases = 892, audio = true, ready = true },
+	{ code = "zhTW", lore = { done = 948, total = 948 }, strings = { done = 80, total = 80 }, aliases = 901, audio = true, ready = true },
 }

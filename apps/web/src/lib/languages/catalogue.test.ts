@@ -55,7 +55,7 @@ describe("loadLanguages", () => {
     const qa = (await loadLanguages()).find((info) => info.code === "qaQA");
     expect(qa).toEqual({
       code: "qaQA", name: "qaQA", native: "qaQA", bcp47: "qa-QA", provider: "qa", client: false,
-      playerWords: null, bytesPerCharacter: null,
+      playerWords: null, retailPlayerWords: null, bytesPerCharacter: null,
     });
     expect(langTag("qaQA")).toBe("qa-QA");
   });

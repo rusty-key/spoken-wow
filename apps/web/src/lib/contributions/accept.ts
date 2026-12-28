@@ -53,19 +53,20 @@ import {
   insertSpeaker,
   lockLine,
   momentSpeakers,
+  namedVoice,
   speakerFromResolution,
   speaksMoment,
   type Speaker,
   type SpeakerRow,
 } from "@/lib/quests/speakers";
 import type { Roster } from "@/lib/voices/roster";
-import { loadBaseRoster, loadRoster } from "@/lib/voices/roster-store";
+import { loadRoster, loadSpeakerRosters } from "@/lib/voices/roster-store";
 import { tableOf } from "@/lib/tables";
 import { asTeam } from "@/lib/teams/acting";
 import { freshOwners, type TeamId } from "@/lib/teams/store";
 
 import { namesOneBook } from "@readables-tools/lib/owners.mjs";
-import { loadBookCorpus, matchBook, sameMatch, type BookCorpus, type BookMatchResult } from "./book-match";
+import { answeredOwner, loadBookCorpus, matchBook, sameMatch, sentOwners, type BookCorpus, type BookMatchResult, type BookOwner } from "./book-match";
 import { sameLine } from "./compare";
 import type { ContributionStatus } from "./contributions";
 import { momentTexts } from "./known";
@@ -138,6 +139,7 @@ async function resolvedSpeaker(
   meta: Record<string, string>,
   lang: Lang,
   resolutions?: Resolutions,
+  known?: readonly Roster[],
 ): Promise<Speaker | "conflict" | null> {
   const observed = observedFrom(meta);
   if (observed.npcId === null) return null;
@@ -157,9 +159,10 @@ async function resolvedSpeaker(
   }
 
   if (!resolution) return null;
-  // English's speakers are every English team's, so they are named by its first roster.
-  const roster = lang === BASE_LANG ? await loadBaseRoster() : await loadRoster(lang);
-  const speaker = speakerFromResolution(resolution, roster, observed.npcName);
+  // Classic's other languages mint their line ids from their own team's voices, and ids are frozen.
+  const own = lang !== BASE_LANG && game === DEFAULT_GAME;
+  const rosters = known ?? (own ? [await loadRoster(lang)] : await loadSpeakerRosters(game, lang));
+  const speaker = speakerFromResolution(resolution, rosters, observed.npcName);
   return speaker && { ...speaker, seenInEnglish: lang === BASE_LANG ? observed.npcName : null };
 }
 
@@ -180,6 +183,8 @@ type CorpusIndex = {
   gossipByText: Map<string, CorpusLine[]>;
   /** A line's place in the catalogue, for "whichever comes first". */
   position: Map<CorpusLine, number>;
+  /** What `gossipByText` was keyed by: editing these need not rebuild the catalogue. */
+  rosters: readonly Roster[];
 };
 
 const corpusIndexes = new WeakMap<readonly CorpusLine[], CorpusIndex>();
@@ -194,10 +199,10 @@ function gossipTextKey(race: string, gender: string, text: string): string {
   return `${race}|${gender}|${text}`;
 }
 
-function indexOf(lines: readonly CorpusLine[], roster: Roster): CorpusIndex {
+function indexOf(lines: readonly CorpusLine[], rosters: readonly Roster[]): CorpusIndex {
   let index = corpusIndexes.get(lines);
-  if (index) return index;
-  index = { byPrefix: new Map(), gossipByText: new Map(), position: new Map() };
+  if (index && rosters.every((roster, at) => roster === index!.rosters[at])) return index;
+  index = { byPrefix: new Map(), gossipByText: new Map(), position: new Map(), rosters };
   for (const [position, line] of lines.entries()) {
     index.position.set(line, position);
     const parts = baseLineId(line.lineId).split(":");
@@ -205,7 +210,10 @@ function indexOf(lines: readonly CorpusLine[], roster: Roster): CorpusIndex {
     if (parts.length < 2) pushTo(index.byPrefix, parts[0], line);
     if (line.source === "gossip") {
       // By the names its voice's files hash by, as a contribution's speaker is.
-      const family = roster.familyOf(line.voice) ?? { race: line.race, gender: line.gender };
+      // From its type, since `line.voice` is the reading team's, which may differ. An NPC with no
+      // type has only the voice its line was written with.
+      const family = namedVoice(rosters, line).family ??
+        rosters.map((roster) => roster.familyOf(line.voice)).find(Boolean) ?? { race: line.race, gender: line.gender };
       pushTo(index.gossipByText, gossipTextKey(family.race, family.gender, normaliseText(line.originalText)), line);
     }
   }
@@ -227,8 +235,9 @@ async function speakerFor(
   game: Game,
   contribution: Contribution,
   resolutions?: Resolutions,
+  rosters?: readonly Roster[],
 ): Promise<{ ok: true; speaker: Speaker } | Extract<ResolveRefusal, { reason: "needs-speaker" }>> {
-  const speaker = await resolvedSpeaker(game, observationMeta(contribution), isLang(contribution.locale) ? contribution.locale : BASE_LANG, resolutions);
+  const speaker = await resolvedSpeaker(game, observationMeta(contribution), isLang(contribution.locale) ? contribution.locale : BASE_LANG, resolutions, rosters);
   if (speaker === "conflict") {
     return {
       ok: false,
@@ -267,7 +276,8 @@ async function prepareLine(
   corpusLines?: readonly CorpusLine[],
   resolutions?: Resolutions,
 ): Promise<{ ok: true; prepared: Prepared } | ResolveRefusal> {
-  const found = await speakerFor(game, contribution, resolutions);
+  const rosters = await loadSpeakerRosters(game, BASE_LANG);
+  const found = await speakerFor(game, contribution, resolutions, rosters);
   if (!found.ok) return found;
   const { speaker } = found;
 
@@ -284,8 +294,7 @@ async function prepareLine(
   // submission.ts) strips, so a verbatim duplicate of one of them hashes differently.
   // Whichever of the two comes first in the catalogue, as a scan for either would find.
   const text = contribution.text;
-  // English's roster, as the lines matched against are English's corpus.
-  const index = indexOf(lines, await loadBaseRoster());
+  const index = indexOf(lines, rosters);
   const byId = (index.byPrefix.get(identity.lineId) ?? []).find(
     (l) => l.source === "gossip" && baseLineId(l.lineId) === identity.lineId,
   );
@@ -516,7 +525,7 @@ async function insertLine(
   lang: Lang,
 ): Promise<void> {
   const english = lang === BASE_LANG;
-  const skipReason = english ? null : skipReasonFor(template, lang, row.playerGender);
+  const skipReason = english ? null : skipReasonFor(template, lang, row.playerGender, game);
   await client.query(
     `insert into ${tableOf(game, "quest_line")}
        ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
@@ -852,7 +861,7 @@ async function acceptBookContribution(
     return { ok: false, reason: "changed", message: "This page changed since you looked -- open it again." };
   }
   const note = noteFor(contribution.id);
-  const { generatable, skipReason } = isGeneratable(speakPlayerTokens(text, lang));
+  const { generatable, skipReason } = isGeneratable(speakPlayerTokens(text, lang, null, game));
   const words = { lang, title, text, generatable, skipReason, userId, note };
 
   let lineId: string;
@@ -885,7 +894,8 @@ async function acceptBookContribution(
       break;
     }
   }
-  const firstOwner = await addOwner(game, client, lineId, contribution.meta, corpus);
+  const answered = answeredOwner(contribution);
+  const firstOwner = await addOwner(game, client, lineId, answered ? [answered] : sentOwners(contribution.meta), corpus);
   await nameOwnersIfUnnamed(game, client, { lineId, lang, title, userId, note, everyLanguage: firstOwner });
   return null;
 }
@@ -969,22 +979,21 @@ async function nameOwnersIfUnnamed(
 }
 
 /**
- * The item or object the client read this page from, added to the page's owners when no page
- * in the corpus has it: Forever renumbered some objects, and the next client to open one finds
- * the page by id rather than by its words. Answers whether that gave an ownerless page its first
- * owner.
+ * The items and objects this page was read from, as the client or a moderator said, added to the
+ * page's owners where no page in the corpus has them: Forever renumbered some objects, and the
+ * next client to open one finds the page by id rather than by its words. Answers whether that
+ * gave an ownerless page its first owner.
  */
 async function addOwner(
   game: Game,
   client: PoolClient,
   lineId: string,
-  meta: Record<string, string>,
+  owners: BookOwner[],
   corpus: BookCorpus,
 ): Promise<boolean> {
   let first = false;
-  for (const kind of ["item", "object"] as const) {
-    const id = Number(meta[kind]);
-    if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) continue;
+  for (const { kind, id } of owners) {
+    if (id > 2_147_483_647) continue;
     if (!namesOneBook(kind, id) || corpus.byOwner.has(`${kind}:${id}`)) continue;
     const { rows } = await client.query<{ first: boolean }>(
       `update ${tableOf(game, "book_page")} p set "ownerKind" = coalesce(p."ownerKind", $2),
