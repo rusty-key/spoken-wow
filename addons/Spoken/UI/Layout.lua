@@ -2862,10 +2862,17 @@ end
 --- A key for an action, set right there: its name on the left of the row and its key on the
 --- dropdown's face, as Badge has them. A click on the row or the field listens for the next key
 --- -- `labels.press` saying so -- and hands it to `set`, with its modifiers, as the game names
---- them ("ALT-CTRL-SHIFT-P"); Escape, or another click, stops listening; a right click hands
---- `set` nil, to clear it.
+--- them ("ALT-CTRL-SHIFT-P"). Over the row, a mouse button or the wheel is a key too
+--- ("BUTTON4", "MOUSEWHEELUP"). Escape, or another left click, stops listening; a right click
+--- hands `set` nil, to clear it.
 local MODIFIER_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
     LMETA = true, RMETA = true }
+--- The binding name of a mouse button as OnClick names it; nil for the left and the right.
+local function MouseKey(button)
+    if button == "MiddleButton" then return "BUTTON3" end
+    local number = button and button:match("^Button(%d+)$")
+    return number and "BUTTON" .. number
+end
 function Layout:Key(label, read, set, tooltip, labels)
     self:Columns(nil)
     local parent = self.parent
@@ -2888,15 +2895,24 @@ function Layout:Key(label, read, set, tooltip, labels)
     -- The key handler is set only while listening, and taken away after: the client gives a
     -- frame with an OnKeyDown script every key, whether it asked for the keyboard or not, and
     -- three of them left set took every key from the game while the page was open.
-    local OnKey
+    local OnKey, OnWheel
+    -- Only while listening, or the page would not scroll with the cursor over the row.
+    local function ListenToWheel(on)
+        for _, frame in ipairs({ hit, field }) do
+            Script(frame, "OnMouseWheel", on and OnWheel or nil)
+            if frame.EnableMouseWheel then frame:EnableMouseWheel(on) end
+        end
+    end
     local function Stop()
         field.listening = false
+        ListenToWheel(false)
         Script(field, "OnKeyDown", nil)
         if field.EnableKeyboard then field:EnableKeyboard(false) end
         Show()
     end
     local function Listen()
         field.listening = true
+        ListenToWheel(true)
         Script(field, "OnKeyDown", OnKey)
         if field.EnableKeyboard then field:EnableKeyboard(true) end
         -- The key is this field's: not the game's as well, nor the window's Escape.
@@ -2916,9 +2932,13 @@ function Layout:Key(label, read, set, tooltip, labels)
         set(mods .. key)
         layout:Refresh()
     end
+    OnWheel = function(_, delta) OnKey(field, delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end
     Script(field, "OnHide", function() if field.listening then Stop() end end)
     local function Click(_, button)
-        if button == "RightButton" then
+        local key = MouseKey(button)
+        if key then
+            OnKey(field, key)
+        elseif button == "RightButton" then
             Stop()
             set(nil)
             layout:Refresh()
@@ -2929,7 +2949,7 @@ function Layout:Key(label, read, set, tooltip, labels)
         end
     end
     for _, frame in ipairs({ hit, field }) do
-        if frame.RegisterForClicks then frame:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        if frame.RegisterForClicks then frame:RegisterForClicks("AnyUp") end
         Script(frame, "OnClick", Click)
     end
     Updater(self, Show)
