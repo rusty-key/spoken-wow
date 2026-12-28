@@ -191,7 +191,7 @@ its text as your window shows it, and its words from `SplitCaption(text)` passed
 | `Spoken:GetQueueSize()` | `integer`: lines queued, the head included. |
 | `Spoken:IsPlaying(clip?)` | `boolean`: whether a line is speaking; with `clip`, whether that one is. |
 | `Spoken:IsPaused()` | `boolean`: whether the player paused. It stays paused across a reload. |
-| `Spoken:Pause()` | `boolean`: false where already paused. The client has no seek, so the line stops and `Resume` replays it from the start. |
+| `Spoken:Pause()` | `boolean`: false where already paused, or with nothing queued. The client has no seek, so the line stops and `Resume` replays it from the start. |
 | `Spoken:Resume()` | `boolean`: false where not paused. |
 | `Spoken:GetSentences(clip)` | A queued line's sentences, in order, as `{ start, finish }` shares of the line on the scale of the caption's `progress`; `nil` where its pack does not keep it as sentences, so Resume can only replay it from its start. |
 | `Spoken:PlayFromSentence(clip, index)` | `boolean`: plays the line speaking or paused from its sentence `index`, as for a page of your window turned to before the voice reached it, or back to. False where the line has no sentences, `index` is not one of them, or `clip` is not the line at the head or a gate holds it. |

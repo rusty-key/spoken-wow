@@ -653,6 +653,27 @@ quests:Remove(first)
 Expect("a stopped line taken out with another waiting leaves the queue stopped", Q:IsPaused(), true)
 Expect("...the waiting line held, not played", Q:IsPlaying(), false)
 
+-- The play, pause and minimap keys pressed once the last line has ended: there is no line to stop,
+-- and a stop taken then holds every line after it in silence.
+for name, press in pairs({
+    play = function() _G.SlashCmdList.SPOKEN("play") end,
+    pause = function() _G.SlashCmdList.SPOKEN("pause") end,
+    ToggleStopQueue = function() Q:ToggleStopQueue() end,
+    TogglePause = function() _G.Spoken:TogglePause() end,
+    Pause = function() _G.Spoken:Pause() end,
+}) do
+    Fresh()
+    env.Addon:Enable()
+    quests:Enqueue(H.Clip())
+    stub.Advance(2)
+    Expect(name .. ": the last line has ended", Q:IsEmpty(), true)
+    press()
+    Expect("..." .. name .. " with nothing queued does not stop the queue", Q:IsPaused(), false)
+    local fresh = H.Clip()
+    quests:Enqueue(fresh)
+    Expect("...so the next line plays", Q:IsPlaying(fresh), true)
+end
+
 ---------------------------------------------------------------- Play on a line waiting behind a stopped one
 Fresh()
 local held, behind = H.Clip({ length = 5 }), H.Clip({ length = 5 })

@@ -1232,7 +1232,8 @@ end
 local PAUSE_FADE_MS = 400
 
 function SoundQueue:PauseQueue()
-    if self:IsPaused() then
+    -- With nothing queued there is no line to stop, and the halt would silence the next one instead.
+    if self:IsPaused() or self:IsEmpty() then
         return false
     end
     self:SetPaused(true)

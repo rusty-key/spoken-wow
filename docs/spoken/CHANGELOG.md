@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Pressing Stop or Replay with nothing playing no longer silences the lines that come next.**
+  *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.18.0 — 2026-12-28
 
 - **Spoken no longer warns about missing voice packs at login if you only have Places, Readables or
