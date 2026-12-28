@@ -1055,6 +1055,19 @@ function Spoken:TextLanguage()
     return Texts:Reading()
 end
 
+--- Whether words in `code` are worth building at load: it is the language this session reads, or one
+--- it may still turn out to read (OpenTextLanguages).
+function Spoken:KeepsText(code)
+    return Texts:Keeps(code)
+end
+
+--- On WoW Forever the character can be unknown until login, and its Text Language with it. Until then,
+--- the codes it may be, and TextLanguage's answer can change; nil once it is settled, which is before
+--- a module's settings are bound again (BindModuleSettings).
+function Spoken:OpenTextLanguages()
+    return Texts:Open()
+end
+
 --- The Text Language as stored: a code, or nil for Auto.
 function Spoken:TextLanguageChoice()
     return Texts:Choice()

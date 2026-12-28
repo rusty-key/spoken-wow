@@ -137,7 +137,8 @@ end
 function SpokenPlaces:OnSettingsBound()
 	if not SpokenPlaces.db then return end
 	MergeDefaults()
-	-- The stories' language was settled at load: say when this profile wants another.
+	self:SettleLanguage()
+	-- The stories' language is settled by now: say when this profile wants another.
 	local wanted = self:ResolveLanguage()
 	if wanted ~= self:GetLanguage() then
 		self:Print("%s", string.format(self.L.OPT_LANG_PROFILE_FMT, self:GetLanguageName(wanted)))

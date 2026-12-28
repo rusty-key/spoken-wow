@@ -2,7 +2,7 @@
 -- Quest text and titles in esES, for Azeroth's Compendium and the captions, from the database. Regenerate with:
 --   make compendium-languages
 
-if Spoken:TextLanguage() ~= "esES" or not Spoken:HasBuiltinContent() then return end
+if not Spoken:KeepsText("esES") or not Spoken:HasBuiltinContent() then return end
 
 Spoken:RegisterText("esES", "quests", {
 	titles = {

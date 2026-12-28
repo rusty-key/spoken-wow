@@ -268,10 +268,25 @@ function SpokenPlaces:ResolveLanguage()
 	return resolve()
 end
 
--- Resolved once, at load, and never recomputed: the generated data files consult
--- it as they load and only get one chance to build their table. Everything that
--- changes the answer therefore asks for a /reload.
+-- Resolved at load: the generated data files consult it as they load and only get
+-- one chance to build their table. Everything that changes the answer therefore
+-- asks for a /reload. The one exception is a character the client does not know
+-- yet: every language it may read is loaded, and SettleLanguage picks one at login.
 SpokenPlaces.language = resolve()
+SpokenPlaces.openLanguages = Spoken and Spoken.OpenTextLanguages and Spoken:OpenTextLanguages() or nil
+
+-- Does nothing until Spoken knows the character, nor once the language is settled.
+function SpokenPlaces:SettleLanguage()
+	if not self.openLanguages or Spoken:OpenTextLanguages() then return end
+	self.openLanguages = nil
+	self.language = resolve()
+	local lore = self.CaptionLore or {}
+	for code in pairs(lore) do
+		if not self:ShouldLoadLanguage(code) then lore[code] = nil end
+	end
+	local own = lore[self.language] or {}
+	self.Zones, self.Subzones = own.zones or {}, own.subzones or {}
+end
 
 function SpokenPlaces:GetLanguage()
 	return self.language
@@ -412,6 +427,7 @@ end
 -- build in is accepted like any other, since its tables come from its own pack.
 function SpokenPlaces:ShouldLoadLanguage(code)
 	if code == self.language or code == BASE then return true end
+	if self.openLanguages and Spoken:KeepsText(code) then return true end
 	if not self:CanRenderLanguage(code) then return false end
 	-- Packs can load after the lore tables. Spoken's registry read their metadata, which is
 	-- there before their Lua, and keeps switching voices possible without retaining every
@@ -466,6 +482,8 @@ end
 
 -- A text pack's places, taken as a lore pack's are. Its pack was loaded with Spoken, before this
 -- addon, so they are here before the data files run.
-for kind, data in pairs(TextPackLore(SpokenPlaces.language) or {}) do
-	SpokenPlaces:RegisterLoreData(SpokenPlaces.language, kind, data)
+for _, code in ipairs(SpokenPlaces.openLanguages or { SpokenPlaces.language }) do
+	for kind, data in pairs(TextPackLore(code) or {}) do
+		SpokenPlaces:RegisterLoreData(code, kind, data)
+	end
 end

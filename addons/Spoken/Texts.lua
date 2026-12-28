@@ -28,6 +28,10 @@ local KINDS = {
 -- Apart, because what the client showed comes between the two.
 local registered, shippedWords = {}, {}
 
+-- Until the character is known (Addon:WaitsForName), the languages it may turn out to read, as a
+-- set: the text files run only once, before that. Nil once the language is settled.
+local open
+
 --- The Text Language the player chose: a code, or nil for Auto.
 function Texts:Choice()
     local language = Addon.db and Addon.db.profile.Language
@@ -62,6 +66,21 @@ function Texts:Reading()
     return self.loaded, self.chosen
 end
 
+--- Whether words in `code` are kept: the language this session reads, or one it may still settle on.
+function Texts:Keeps(code)
+    if open then return open[code] == true end
+    return code == self:Reading()
+end
+
+--- The languages the session may still settle on, by code, or nil once it has.
+function Texts:Open()
+    if not open then return nil end
+    local list = {}
+    for code in pairs(open) do table.insert(list, code) end
+    table.sort(list)
+    return list
+end
+
 --- `into` with `from` laid over it, table by table, so two packs (or two files of one) can each
 --- bring part of a section, as Places' subzones are split by zone. Only for the second: the first
 --- pack's table is taken as it is, as copying a corpus of quest lines key by key at load is the
@@ -90,7 +109,7 @@ function Texts:Register(code, section, data, shipped)
         Developer:Log("texts", "refused text for enUS/%s: English is Spoken's own", section)
         return false
     end
-    if code ~= self:Reading() then return false end
+    if not self:Keeps(code) then return false end
     for kind, value in pairs(data) do
         if not KINDS[section][kind] or type(value) ~= "table" then
             Developer:Log("texts", "refused %s %s.%s: no such kind", code, section, tostring(kind))
@@ -157,16 +176,52 @@ function Texts:TakePlacesChoice()
     if Languages:IsCode(pref) then language.Text = pref end
 end
 
+--- Every language a saved profile reads, and the client's, as a set.
+local function SavedLanguages()
+    local db, found = Addon.db, { [Languages:Client()] = true }
+    local function Add(code)
+        if Languages:IsCode(code) then found[code] = true end
+    end
+    local function AddPlaces(modules)
+        local places = type(modules) == "table" and modules.Places
+        if type(places) == "table" then Add(places.language) end
+    end
+    AddPlaces(db.global.ModulesLegacy)
+    for _, profile in pairs(db.sv.profiles or {}) do
+        if type(profile.Language) == "table" then Add(profile.Language.Text) end
+        AddPlaces(profile.Modules)
+    end
+    return found
+end
+
 function Texts:Load()
     self:TakePlacesChoice()
+    self.loaded, self.chosen = self:Language()
+    open = Addon:WaitsForName() and SavedLanguages() or nil
+    for _, code in ipairs(self:Open() or { self.loaded }) do Languages:LoadPacks(code, "texts", "texts") end
+end
+
+--- The character is known, and its profile the current one: read the language that profile says, and
+--- drop the words kept for the others.
+function Texts:Settle()
+    if not open then return end
+    self:TakePlacesChoice()
     local code, chosen = self:Language()
-    self.loaded, self.chosen = code, chosen
-    Languages:LoadPacks(code, "texts", "texts")
+    -- One no profile had at load has no words here: it waits for a reload, as a new choice does.
+    if open[code] then self.loaded, self.chosen = code, chosen end
+    open = nil
+    for _, from in ipairs({ registered, shippedWords }) do
+        for other in pairs(from) do
+            if other ~= self.loaded then from[other] = nil end
+        end
+    end
+    -- Voice packs' words waited for the language too.
+    Content:TakePacks()
 end
 
 --- For tests: forget every pack's words.
 function Texts:Reset()
-    registered, shippedWords = {}, {}
+    registered, shippedWords, open = {}, {}, nil
 end
 
 --------------------------------------------------------------------------------
