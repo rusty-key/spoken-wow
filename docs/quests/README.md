@@ -2222,7 +2222,9 @@ in the strip under the close button, or in that corner; in Classic Era's quest l
 right of the selected quest's details; in the map's quest log (Forever), left of the details
 view's Play, Report or Contribute; and in DialogueUI's window, at the left end of Spoken's row on
 a quest page (`UI/DialogueUIBridge.lua`). DialogueUI hides the rest of the interface while it is
-up, so that one closes DialogueUI's window before the Compendium opens.
+up, so that one closes DialogueUI's window before the Compendium opens. Under Forever's controller UI
+the cursor skips Open on the quest giver's window (`SpokenLayout.NoStop`): the first d-pad press would
+land on it instead of the rewards, and A there accepts or completes the quest.
 
 On a client in another language, `QUEST_DETAIL`, `QUEST_PROGRESS` and `QUEST_COMPLETE` keep the
 window's title and words in `SpokenQuestsSettings.global.CompendiumText[locale][questID]`, shown

@@ -1224,6 +1224,10 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .cat-group-meta {
   margin-left: 8px;
 }
+.cat-group-direction {
+  margin-left: 12px;
+  color: var(--foreground);
+}
 .cat-cell-actions {
   padding-left: 0 !important;
 }
