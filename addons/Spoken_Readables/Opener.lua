@@ -10,8 +10,8 @@
 -- is only a candidate: it is kept for a few seconds, the frame takes the ones still fresh when
 -- it opens, and Reader.lua accepts a candidate only where its book has the page on screen.
 --
--- An object the client's own "npc" unit names is no guess, so it alone is marked `certain`:
--- Contribute.lua sends no other object, as the site saves the id on the book.
+-- An object the client's own "npc" unit names is no guess, so it alone is marked `certain`. No other
+-- object is sent to the site, which saves the id on the book.
 
 local ADDON_NAME, SpokenReadables = ...
 
@@ -28,12 +28,16 @@ function SpokenReadables:ObjectEntryOf(guid)
 	return entry and tonumber(entry) or nil
 end
 
+local function IsItemGUID(guid)
+	guid = NotSecret(guid)
+	return type(guid) == "string" and string.match(guid, "^Item%-") ~= nil
+end
+
 --- The item id behind an Item GUID, when this client exposes the API for it. Forever has this
 --- on the unit that opened a note; older Classic clients do not, so the bag-use candidate below
 --- remains the fallback there.
 function SpokenReadables:ItemIDOfGUID(guid)
-	guid = NotSecret(guid)
-	if type(guid) ~= "string" or not string.match(guid, "^Item%-") then
+	if not IsItemGUID(guid) then
 		return nil
 	end
 
@@ -67,9 +71,14 @@ end
 --- them: the page turns that follow are this book's, and the next book has its own click.
 function SpokenReadables:OnTextBegin()
 	local now = GetTime()
+	local guid = UnitGUID and UnitGUID("npc")
+	local entry = self:ObjectEntryOf(guid)
+	-- A client whose unit has named an item moves it with every text that opens, so an object there
+	-- is what opened this one. A used item is a leftover: its text can open before the bag hook runs.
+	local leftover = entry and self.unitNamesItems and "item"
 	local fresh = {}
-	for _, opener in pairs(self.openers or {}) do
-		if now - opener.at <= FRESH then
+	for kind, opener in pairs(self.openers or {}) do
+		if kind ~= leftover and now - opener.at <= FRESH then
 			fresh[#fresh + 1] = opener
 		end
 	end
@@ -79,11 +88,9 @@ function SpokenReadables:OnTextBegin()
 	end
 	-- Forever can expose a note's item through the unit that opened it, even when no bag-use
 	-- hook ran. Keep this alongside the older bag-use candidate, without duplicating it.
-	local guid = UnitGUID and UnitGUID("npc")
 	local itemID = self:ItemIDOfGUID(guid)
 	-- By the GUID, not the id: Era names the letter but gives no item id for it.
-	local shown = NotSecret(guid)
-	if type(shown) == "string" and string.find(shown, "^Item%-") then
+	if IsItemGUID(guid) then
 		self.unitNamesItems = true
 	end
 	if itemID then
@@ -98,17 +105,7 @@ function SpokenReadables:OnTextBegin()
 			table.insert(fresh, 1, { kind = "item", id = itemID, at = now })
 		end
 	end
-	local entry = self:ObjectEntryOf(guid)
 	if entry then
-		-- A client whose unit has named an item moves it with every text that opens, so the object is
-		-- no leftover. A used item is: its own text can open before the bag hook runs.
-		if self.unitNamesItems then
-			for i = #fresh, 1, -1 do
-				if fresh[i].kind == "item" then
-					table.remove(fresh, i)
-				end
-			end
-		end
 		table.insert(fresh, 1, { kind = "object", id = entry, at = now, certain = true })
 	end
 	self.openers = nil

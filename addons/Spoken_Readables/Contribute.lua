@@ -36,7 +36,6 @@ local function OpenedItemID(self)
 	end
 end
 
---- The object in the world whose text is open, where the client itself named it.
 local function OpenedObjectID(self)
 	for _, opener in ipairs(self.openedBy or {}) do
 		if opener.kind == "object" and opener.certain then
@@ -45,17 +44,13 @@ local function OpenedObjectID(self)
 	end
 end
 
---- What opened the page on screen. Where both an item and an object are named, one was only used
---- before the click and nothing says which, so neither goes: a wrong id would put the page in
---- another book.
+--- Where both an item and an object are named, nothing says which one opened the page, so neither
+--- goes: a wrong id would put the page in another book.
 local function AddOpener(self, fields)
 	local itemID, objectID = OpenedItemID(self), OpenedObjectID(self)
-	if itemID and objectID then
-		return
-	end
-	if itemID then
+	if itemID and not objectID then
 		fields[#fields + 1] = { "item", itemID }
-	elseif objectID then
+	elseif objectID and not itemID then
 		fields[#fields + 1] = { "object", objectID }
 	end
 end

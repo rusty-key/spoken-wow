@@ -145,9 +145,7 @@ Expect("...while words in another language keep the number", B:PageOnScreen(), 1
 B:OnOpenerClosed()
 
 -- The bag hook hears every item used, and only one the client can open as text is an opener.
-local savedContainer, savedHook = _G.C_Container, _G.hooksecurefunc
-local useItem
-_G.hooksecurefunc = function(_, _, hook) useItem = hook end
+local savedContainer = _G.C_Container
 _G.C_Container = {
     UseContainerItem = function() end,
     GetContainerItemID = function(_, slot) return slot == 1 and 3657 or 4540 end,
@@ -155,14 +153,13 @@ _G.C_Container = {
 }
 B.openersSetUp = nil
 B:SetupOpeners()
-useItem(0, 2)
+_G.C_Container.UseContainerItem(0, 2)
 Expect("food is not what opened a book", B.openers, nil)
-useItem(0, 1)
+_G.C_Container.UseContainerItem(0, 1)
 Expect("...and a letter is", B.openers.item.id, 3657)
 B.openers = nil
-_G.C_Container, _G.hooksecurefunc = savedContainer, savedHook
+_G.C_Container = savedContainer
 
--- The client's own "npc" unit names the object with no hover and no interact key.
 local npcGUID = world.npcGUID
 world.npcGUID = "GameObject-0-4170-0-6-175724-00002A5B1C"
 B:NoteOpener("item", 3657)

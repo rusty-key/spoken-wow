@@ -86,8 +86,7 @@ Open(stub.Secrets(PLAQUE))
 Expect("an object the client keeps secret is not sent", Sent("object"), nil)
 stub.Secrets()
 
--- A hover and the interact key's target are guesses at the click, good enough only for the reader,
--- which checks them against the page.
+-- A hover and the interact key's target are only guesses at the click.
 B:NoteOpener("object", 111)
 B:NoteSoftInteract("GameObject-0-4170-0-6-222-00002A5B1C")
 Open(savedGUID)
@@ -104,8 +103,8 @@ Open(PLAQUE)
 Expect("an item used just before an object opened is not sent", Sent("item"), nil)
 Expect("...and neither is the object", Sent("object"), nil)
 
--- Forever's unit names a letter too, so there it follows each text that opens. The bag hook still
--- holds the letter after it was read, as seen in game with a plaque clicked straight after.
+-- Forever's unit names a letter too, so there it follows each text that opens. The bag hook can
+-- note the letter after its text has opened, which leaves it a candidate for the plaque.
 local LETTER = "Item-6945-0-400000014F2FE749"
 _G.C_Item = { GetItemIDByGUID = function(guid) return guid == LETTER and 9576 or nil end }
 Open(LETTER)
@@ -161,8 +160,7 @@ local report = B:ReportContext(1231)
 Expect("a report on a page with the reader's name in it sends it as shown, with the reader",
     report ~= nil and report:find("verify that Valaas Dawnsight slew", 1, true) ~= nil
         and report:find("\nreader=Valaas Dawnsight\n", 1, true) ~= nil, true)
-stub.world.npcGUID = PLAQUE
-B:OnTextBegin()
+Open(PLAQUE)
 Expect("...and what opened it", B:ReportContext(1231):match("\nobject=(%d+)\n"), "175761")
 stub.world.npcGUID = savedGUID
 B:OnOpenerClosed()

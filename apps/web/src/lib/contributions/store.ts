@@ -227,8 +227,7 @@ const fillSet = (when: string) => `"meta" = case when ${when}
            "raw" = case when ${when} then excluded."raw" else "contribution"."raw" end`;
 
 /**
- * The same for a waiting readables page and what opened it: older addons name no object, and the
- * page would go on being matched by its title however many later copies named one. Only from the
+ * The same for what opened a waiting readables page, which older addons do not name. Only from the
  * same title and page number, as two books can hold a page with the same words.
  */
 const FILL_OPENER_WHEN = `"contribution"."source" = 'readables' and "contribution"."status" = 'new'
