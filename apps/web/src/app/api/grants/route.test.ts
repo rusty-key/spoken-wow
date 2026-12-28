@@ -294,6 +294,16 @@ describe("/api/grants in a language with two teams", () => {
     ]);
   });
 
+  it("removes nothing for an admin whose own team was taken away after their grants were read", async () => {
+    await asSystem.query(`delete from "team_member" where "userId" = $1`, [w.id]);
+    const params = new URLSearchParams({ userId: v.id, lang, capability: "regenerate" });
+    const response = await DELETE(new Request(`https://example.com/api/grants?${params}`, { method: "DELETE" }));
+    expect(response.status).toBe(403);
+    expect(await systemRows(`select "teamId" from "team_member" where "userId" = $1`, [v.id])).toEqual([
+      { teamId: teamA },
+    ]);
+  });
+
   it("lets the admin of a team without plain packs appoint text where the language's teams do", async () => {
     expect((await putFor(`${fresh.id}@example.invalid`, ["text"])).status).toBe(200);
     expect(await systemRows(`select "lang" from "language_grant" where "userId" = $1`, [fresh.id])).toEqual([{ lang }]);

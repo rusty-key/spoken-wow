@@ -165,12 +165,13 @@ export async function DELETE(request: Request) {
     return Response.json({ error: "you cannot remove your own admin" }, { status: 403 });
   }
 
-  // A team admin takes away only what their own team gave.
+  // A team admin takes away only what their own team gave. One removed since their grants were read
+  // has no team, and removeGrant with none would take the row from any team.
   const [team, theirs] =
     isAdmin(who.viewer.role) || capability === "text"
       ? [undefined, undefined]
       : await Promise.all([teamIn(who.userId, lang), teamIn(userId, lang)]);
-  if (team && theirs && theirs !== team) return notAllowed();
-  await removeGrant(userId, lang, capability, who.userId, team ?? undefined, textGames[0]);
+  if (team === null || (team && theirs && theirs !== team)) return notAllowed();
+  await removeGrant(userId, lang, capability, who.userId, team, textGames[0]);
   return saved(who, site);
 }

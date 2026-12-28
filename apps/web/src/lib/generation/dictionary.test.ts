@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 const { closeDb } = await import("@/lib/db");
 const { asSystem, dropTeam, newTeamIn } = await import("@/lib/teams/testing");
 const { asTeam } = await import("@/lib/teams/acting");
+const { NoTeamError } = await import("@/lib/teams/store");
 const { dictionaryFor, readLexicon, resync, sync, writeLexicon } = await import("./dictionary");
 
 const ENTRIES = [
@@ -547,6 +548,17 @@ describe("the pinned dictionary", () => {
       expect(syncError).toBeNull();
       expect(lexicon.locator?.dictionaryId).toBe("dict-own");
       expect(calls.mock.calls.map(([url]) => String(url)).filter((url) => url.includes(PINNED))).toEqual([]);
+    } finally {
+      await dropTeam(team);
+    }
+  });
+
+  it("uploads nothing for somebody in none of English's teams", async () => {
+    const team = await newTeamIn("enUS", false);
+    try {
+      const { fetchImpl } = holding([]);
+      await expect(sync(ENTRIES, OPTIONS(fetchImpl))).rejects.toBeInstanceOf(NoTeamError);
+      expect(fetchImpl).not.toHaveBeenCalled();
     } finally {
       await dropTeam(team);
     }

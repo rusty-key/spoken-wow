@@ -17,7 +17,7 @@ import { recordActivity } from "@/lib/activity/store";
 import { queryIn, TEAM_ROWS } from "@/lib/db";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { bareDirection } from "@/lib/generation/narration";
-import { queryAs, readAs, teamOrEnglish } from "@/lib/teams/store";
+import { queryAs, readAs, teamOf, teamOrEnglish } from "@/lib/teams/store";
 
 import {
   UNIT_INTERVAL,
@@ -52,13 +52,10 @@ export async function readSettings(lang: Lang = BASE_LANG): Promise<EffectiveSet
   return baseSettings(await readBase(BASE_LANG));
 }
 
-/** Shared by the read and the write, so a tag is saved where the page reads it back. */
-const baseRowTeam = (lang: Lang) => teamOrEnglish(lang);
-
 /** The base row of the team that owns `lang`, or English's for a language nobody owns. */
 async function readBase(lang: Lang): Promise<Row | undefined> {
   const rows = await queryIn<Row>(
-    await baseRowTeam(lang),
+    await teamOrEnglish(lang),
     `select "modelId", "voiceSettings", "raceTags", "updatedAt", "updatedBy"
        from "generation_setting" where ${TEAM_ROWS}`,
   );
@@ -293,8 +290,9 @@ export async function writeRaceTags(
     return;
   }
   // One team's row only: every team voicing English reads its own, and a tag changes the hash
-  // of every take it applies to, so another team's edit would outdate its lines.
-  const team = await baseRowTeam(BASE_LANG);
+  // of every take it applies to, so another team's edit would outdate its lines. Refused with no
+  // team: a fallback would let somebody just removed from theirs write the plain team's tags.
+  const team = await teamOf(BASE_LANG);
   const defaults = fileDefaults().config;
   await queryIn(
     team,

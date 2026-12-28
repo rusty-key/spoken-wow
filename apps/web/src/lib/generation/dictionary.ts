@@ -27,7 +27,7 @@ import { createHash } from "node:crypto";
 
 import { queryIn, TEAM_ROWS } from "@/lib/db";
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import { NoTeamError, plainTeamOf, queryAs, readAs, readerOf, type TeamId } from "@/lib/teams/store";
+import { NoTeamError, plainTeamOf, queryAs, readAs, readerOf, teamOf, type TeamId } from "@/lib/teams/store";
 import {
   addDictionaryRules,
   countLexemes,
@@ -205,7 +205,7 @@ function accountOf(apiKey: string): string {
   return createHash("sha256").update(apiKey).digest("hex");
 }
 
-/** The team whose lexicon row `lang` reads and writes, as readAs picks it. */
+/** The team whose lexicon row `lang` reads, as readAs picks it. Never for writing the lexicon. */
 async function lexiconTeam(lang: Lang): Promise<TeamId> {
   const team = await readerOf(lang);
   if (!team) throw new NoTeamError(lang);
@@ -629,7 +629,9 @@ export async function sync(
 ): Promise<string | null> {
   const rules = await rulesFor(entries, lang);
   const account = options.apiKey ? accountOf(options.apiKey) : null;
-  const team = await lexiconTeam(lang);
+  // Refused with no team: a reader's fallback would upload the entries of somebody just removed from
+  // their team to the core team's dictionary.
+  const team = await teamOf(lang);
   const mine = account ? await readAccountDictionary(team, lang, account) : undefined;
 
   let uploaded;
