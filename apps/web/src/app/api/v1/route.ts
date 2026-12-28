@@ -48,7 +48,7 @@ export async function GET(request: Request) {
         "PATCH /api/v1/race-tags": "Replace the whole map: {raceTags: {race: direction}}. A race left out loses its tag. Needs configure.",
         "GET /api/v1/npcs": "Every NPC with its type and directions, in id order. Takes cursor, limit, and directed=true for only those with a direction. Needs configure.",
         "GET /api/v1/npcs/{kind}:{id}": "One NPC. Needs configure.",
-        "PATCH /api/v1/npcs/{kind}:{id}": "Set the NPC's direction in this language: {direction}; empty or null clears it back to the global one. Not in English. Needs configure.",
+        "PATCH /api/v1/npcs/{kind}:{id}": "Set the NPC's direction in this language: {direction}; empty or null clears it back to the global one. Needs configure.",
         "GET /api/v1/contributions": "Text players sent, in id order, waiting or decided: ?status=new|accepted|rejected, ?section=quests|readables|places, cursor, limit. kind says whether accepting writes a new line, changes ours (correction) or nothing (known). Needs text.",
         "GET /api/v1/contributions/{id}": "One contribution. Needs text.",
         "POST /api/v1/contributions/{id}/resolve": "Decide one: {status: accepted | rejected | new, reason?, text?, as?: new | fix | wording, lineId?, variant?, split?, drops?, bookMatch?}. A correction is accepted only with as fix or wording. Needs text.",
