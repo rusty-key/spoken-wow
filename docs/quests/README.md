@@ -1367,7 +1367,8 @@ row counts as a copy only where its text matches with the reader words as gaps. 
 or koKR client answers the Skyborne by their full name (`高阶会天裔`, `塑风者天裔`;
 `고등 마법원 스카이본`, `바람구체자 스카이본`) where the game's own lines say the short one
 (`天裔`, `스카이본`), so intake swaps that word too, for the languages whose client answer
-names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A quest whose text
+names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A koKR book page keeps the short word,
+because the English pages write out "Skyborne" there as well. A quest whose text
 names a class as a word of its own ("There's a priest out in the
 mountains") is marked from its row on the corrections tab, per language (`quest_class_word`,
 migration 0105). From then on that language's intake puts the word back wherever a `$c` (frFR's

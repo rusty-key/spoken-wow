@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Envelope } from "./envelope";
-import { classQuestOf, detemplated, nameless } from "./reader";
+import { classQuestOf, detemplated, nameless, readerWords } from "./reader";
 
 const shown = (text: string, fields: Record<string, string> = {}): Envelope => ({
   source: "quests",
@@ -288,6 +288,18 @@ describe("a race a Korean line names by a shorter word", () => {
 
   it("stays as written for a reader of another race", () => {
     expect(detemplated(quest("이봐, 스카이본!", "나이트 엘프"))).toBe("이봐, 스카이본!");
+  });
+
+  it.each([HIGH_ORDER, WINDSHAPER])("is the page's own word on a page %s reads", (readerRace) => {
+    const page = (text: string): Envelope => ({
+      source: "readables",
+      fields: { page: "1", shown: "1", locale: "koKR", reader: "홍길동", readerRace },
+      text,
+    });
+    for (const text of ["스카이본 군도의 통치는 신중히 선정하겠습니다.", "스카이본이여, 부디 여정에 행운이 함께하길."]) {
+      expect(detemplated(page(text))).toBe(text);
+      expect(readerWords(page(text))).toEqual([]);
+    }
   });
 });
 
