@@ -46,6 +46,7 @@ One page, Game Menu, Options, AddOns, Spoken, Places:
 | Voice Packs | one row per language, Play a Test Line | | |
 | Reading History | Share Across Characters | `SpokenPlacesAccountHistory.shared` | off |
 | Reading History | Forget Visited Places | | |
+| Reading History | Forget This Zone | | |
 
 Defaults resets the settings in the table, the tab's two filters, the folded panel and the two
 Developer settings. It leaves the chosen voice pack, Share Across Characters (an account setting, outside
@@ -247,6 +248,11 @@ The game announces a discovery once per character, and Places reads that message
   shows how many places are in `heard` and asks first, then (as `/spp forget` does) clears `heard`
   and `greeted`. Despite its name it never clears `visited`. The button is greyed while Read
   Automatically or Read Stories Aloud is off, as nothing reads the list then.
+- Forget This Zone does the same for the zone the player is in: its own story, the areas and
+  dungeons the client puts in it (`AreaZone`, `FoundOn`), and a city inside it (`CityIn`) with its
+  areas. In the city, it forgets the city alone. With Share Across Characters on it records the
+  time in the account's `zoneResetAt`, so an alt's older record does not bring the zone back at
+  login. It clears `greeted` only for a starting zone, and is greyed at sea and inside a dungeon.
 - Entering a dungeon or raid reads its story, once per character (`heard`), with Read
   Automatically and Include Smaller Areas on. Inside an instance the client gives no map for the
   player and announces no discovery, so on every loading screen, zone change and two seconds

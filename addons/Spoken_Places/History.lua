@@ -45,6 +45,29 @@ function SpokenPlaces:MergeHistory()
 	self:HistorySet("visited")
 end
 
+--- Whether the heard-list entry `entry` ("1429" or "1429/goldshire") belongs to `zone`: the zone's
+--- own story, the areas and dungeons the client puts in it, and all of a city inside it.
+function SpokenPlaces:IsHeardIn(entry, zone)
+	local cityIn = self.CityIn or {}
+	local function Inside(mapID) return mapID == zone or cityIn[mapID] == zone end
+	local map, key = string.match(entry, "^(%d+)/(.+)$")
+	map = tonumber(map or entry)
+	if Inside(self:AreaZone(map, key)) then return true end
+	-- A border area is told in each zone it reaches, so each must be able to forget it.
+	for _, at in ipairs(self:FoundOn(map, key)) do
+		if Inside(at) then return true end
+	end
+	return false
+end
+
+local function ForgottenAt(account, entry)
+	local latest = account.heardResetAt
+	for zone, at in pairs(account.zoneResetAt or {}) do
+		if (not latest or at > latest) and SpokenPlaces:IsHeardIn(entry, zone) then latest = at end
+	end
+	return latest
+end
+
 function SpokenPlaces:HistorySet(kind)
 	local character = Character()
 	local own = Set(character, kind)
@@ -52,19 +75,21 @@ function SpokenPlaces:HistorySet(kind)
 	local account = Account()
 	local shared = Set(account, kind)
 	if merged[kind] ~= own then
-		-- Forget Visited Places clears the account's history. An alt that has not logged in
-		-- since then must not silently restore its old heard list on the next login.
-		local resetAt = kind ~= "visited" and account.heardResetAt
 		for key, value in pairs(own) do
-			local heardAt = character.readAt and character.readAt[key]
-			if not resetAt or (type(heardAt) == "number" and heardAt >= resetAt) then
-				if kind == "readAt" then
-					if type(value) == "number" and
-						(type(shared[key]) ~= "number" or value > shared[key]) then
-						shared[key] = value
+			-- The zone check below is slow, so only entries that would change the account reach it.
+			if value ~= shared[key] then
+				-- An alt that has not logged in since the account forgot a place must not restore it.
+				local resetAt = kind ~= "visited" and ForgottenAt(account, key)
+				local heardAt = character.readAt and character.readAt[key]
+				if not resetAt or (type(heardAt) == "number" and heardAt >= resetAt) then
+					if kind == "readAt" then
+						if type(value) == "number" and
+							(type(shared[key]) ~= "number" or value > shared[key]) then
+							shared[key] = value
+						end
+					elseif value == true then
+						shared[key] = true
 					end
-				elseif value == true then
-					shared[key] = true
 				end
 			end
 		end
@@ -79,12 +104,23 @@ function SpokenPlaces:RememberHistory(kind, key, value)
 	if shared then shared[key] = value end
 end
 
-function SpokenPlaces:ForgetHeardHistory()
-	local character = Character()
-	character.greeted, character.heard, character.readAt = nil, nil, nil
-	if self:SharesHistory() then
-		local account = Account()
-		account.heard, account.readAt = nil, nil
-		account.heardResetAt = (time or os.time)()
+--- Without `zone`, forgets everything heard. Discoveries stay.
+function SpokenPlaces:ForgetHeardHistory(zone)
+	local function Clear(db)
+		for _, kind in ipairs({ "heard", "readAt" }) do
+			local set = Set(db, kind)
+			for entry in pairs(set) do
+				if not zone or self:IsHeardIn(entry, zone) then set[entry] = nil end
+			end
+		end
+	end
+	Clear(Character())
+	if not self:SharesHistory() then return end
+	local account, now = Account(), (time or os.time)()
+	Clear(account)
+	if zone then
+		Set(account, "zoneResetAt")[zone] = now
+	else
+		account.heardResetAt, account.zoneResetAt = now, nil
 	end
 end
