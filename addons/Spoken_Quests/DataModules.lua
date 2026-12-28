@@ -528,7 +528,7 @@ function DataModules:HasGossipFor(soundData)
     local function Voiced(lines)
         for text in pairs(lines or {}) do
             probe.text = text
-            if self:PrepareSound(probe) then
+            if self:FindSound(probe) then
                 return true
             end
         end
@@ -725,6 +725,11 @@ local QUEST_MOMENTS = {
     [Enums.SoundEvent.QuestComplete] = "complete",
 }
 
+--- Whether a voice pack brought the quest's words, which are then in the Text Language, not English.
+function DataModules:IsPackWorded(questID)
+    return Spoken ~= nil and Spoken.ContentOrigin ~= nil and Spoken:ContentOrigin("quests", "text", questID) ~= nil
+end
+
 --- Whether the text on screen is word for word one this speaker's lines are made from, with its
 --- tokens filled in for this player. False where the speaker has lines in the client's language
 --- and none says this: Blizzard changed the words, or the corpus line was taken from a client
@@ -742,7 +747,8 @@ function DataModules:IsTextKnown(soundData)
     if Enums.SoundEvent:IsQuestEvent(soundData.event) then
         local moment = QUEST_MOMENTS[soundData.event]
         CollectTexts("QuestWordingLookup", format("%d-%s", soundData.questID or 0, moment), true, texts)
-        if next(texts) == nil and Language:GetClientLanguage() == "enUS" then
+        -- Words in another language would read as Blizzard having changed the English on screen.
+        if next(texts) == nil and Language:GetClientLanguage() == "enUS" and not self:IsPackWorded(soundData.questID) then
             local quest = SpokenQuestsText and SpokenQuestsText[soundData.questID]
             if quest and type(quest[moment]) == "string" then
                 texts[quest[moment]] = true
@@ -1169,6 +1175,19 @@ local function GreetingOfVoice(fileName)
     return hash
 end
 
+local function UseUnreadableNotice(soundData)
+    local notice = Spoken:UnreadableNotice(soundData.unitIsObjectOrItem and "written" or "spoken", "gossip",
+        soundData.name)
+    if not notice then
+        return false, "in a language this character does not know, and no pack has the notice"
+    end
+    soundData.fileName, soundData.filePath = notice.key, notice.path
+    soundData.length, soundData.pieces, soundData.textOnly = notice.length, notice.pieces, notice.textOnly
+    soundData.language, soundData.packText = notice.language, notice.text
+    soundData.module = notice.packFolder and { METADATA = { AddonName = notice.packFolder } } or nil
+    return true
+end
+
 ---@param soundData SoundData
 ---@return boolean found Whether the sound is found and can be played
 --- Whether a pack has the line, filling in its file, length and pack if so. When not, the second
@@ -1182,6 +1201,19 @@ function DataModules:PrepareSound(soundData)
         return false, "Mock Missing Voice Over is on (Spoken > Developer)"
     end
 
+    -- Before any lookup: an NPC with one line plays it whatever is on screen, and this character is
+    -- not to hear what it cannot read.
+    if Enums.SoundEvent:IsGossipEvent(soundData.event) and Spoken:IsUnreadable(soundData.text) then
+        return UseUnreadableNotice(soundData)
+    end
+    return self:FindSound(soundData)
+end
+
+--- PrepareSound for a line's own words, not read off the screen. HasGossipFor asks for every line of
+--- an NPC, and checking each for scrambling doubles its time.
+---@param soundData SoundData
+---@return boolean found
+function DataModules:FindSound(soundData)
     soundData.fileName = getFileNameForEvent[soundData.event](soundData)
 
     if soundData.fileName == nil then
@@ -1371,29 +1403,32 @@ end
 
 --- A line's words in the Text Language the player chose where the recording playing is in another:
 --- a voice pack's in it, which are what its voice says, else a text pack's (Spoken's Texts.lua), else
---- the words a voice pack carries of a line it has no take of. Its tokens filled in for the player,
---- and the language. Nil on Auto, and where none has the line.
---- Given a `language`, its words whether the player chose it or not.
+--- the words a voice pack carries of a line it has no take of, else Spoken's own, though not over
+--- the window's in the client's language, whose NPC may word it differently. Its tokens filled in for
+--- the player, and the language. Nil where none has the line, and on Auto where the words shown are already the
+--- client's: its window's say what this NPC said. A quest the Compendium has only in English
+--- (`textLocale`) is read from the packs on Auto too.
 ---@param soundData SoundData
----@param language string|nil
 ---@return string|nil text
 ---@return string|nil language
-function DataModules:TextPackText(soundData, language)
-    if not language then
-        local chosen
-        language, chosen = Language:GetTextLanguage()
-        if not chosen then return nil end
-    end
+function DataModules:TextPackText(soundData)
+    local language, chosen = Language:GetTextLanguage()
+    local inLanguage = not soundData.textLocale or soundData.textLocale == language
+    if not chosen and inLanguage then return nil end
     local voiced = PackWords(self, soundData, language, "TextByFileName")
     if voiced then return Utils:FillPlayerTokens(voiced), language end
+    local own
     if Spoken and Spoken.TextIn then
         for _, id in ipairs(self:LineIds(soundData.lineFile or soundData.fileName)) do
-            local text = Spoken:TextIn(language, "quests", "lines", id)
-            if text then return Utils:FillPlayerTokens(text), language end
+            local text, shipped = Spoken:TextIn(language, "quests", "lines", id)
+            if text and not shipped then return Utils:FillPlayerTokens(text), language end
+            own = own or text
         end
     end
     local written = PackWords(self, soundData, language, "LineTextByFileName")
     if written then return Utils:FillPlayerTokens(written), language end
+    local shown = inLanguage and language == Language:GetClientLanguage()
+    if own and not shown then return Utils:FillPlayerTokens(own), language end
     return nil
 end
 

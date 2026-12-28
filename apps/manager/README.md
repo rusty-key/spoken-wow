@@ -54,6 +54,9 @@ If your game is somewhere else, press "Add Game Folder" and choose it. You can c
 folder, one of its `_forever_`, `_classic_era_`, `_anniversary_` or `_retail_` folders, or the
 `Interface/AddOns` folder. PTR and beta folders are not supported.
 
+To take a game off the list, press Remove under Settings > Game Folders. The Manager stops updating it
+and deletes nothing from it. "Add Game Folder" brings it back.
+
 ## Voice packs
 
 The Voice Packs page lists every language that has a release, today's twelve first and then any
@@ -74,6 +77,8 @@ Classic Era and Anniversary, so a Retail install is offered a pack only when its
 name the Manager does not know is ignored, and an entry whose `clients` is not a list of names is
 dropped. A team's four quests packs must name the same games: installed whole they act as one pack, and
 one that drops a game takes Update away from the other three there. Managers from before `clients` ignore it, and `index.json` is read without it.
+So Retail's packs are in a list of their own in `index-v2.json`, `retailPacks`, which those Managers do not
+read. An entry there must name `retail` and nothing else, or it is dropped.
 
 A language with packs from more than one team shows an Author row under Voice Language: All, then
 each team, official teams first. The choice is kept per language. All packs sit in one list, each
@@ -105,17 +110,26 @@ packs' sound files to `Sound/Spoken/<pack>/` in that game's folder, which the ga
 through. The rest of each pack stays in `AddOns`. It is off until you turn it on, for each game.
 
 - Nothing is downloaded again: the installed packs move, and later installs and updates go there.
-  Turning it off moves them back. The game must be closed for both.
-- The game finds new files in `Sound` only when it starts, so restart it after a pack update.
-  `/reload` is not enough.
-- The switch shows once the installed Spoken is 3.17.0 or newer, the first that plays from there. It
-  does not show when `AddOns` or `Interface` is a link, or when two games share one `AddOns` folder.
+  Turning it off moves them back. With the game open the Manager asks first, because voices may stop
+  until the game restarts. If Windows holds a file open, everything stays where it was.
+- The game finds new files in `Sound` only when it starts, so restart it after a move or a pack
+  update. `/reload` is not enough.
+- A move waits for other downloads and installs on that game, and says which. Cancel stops it, waiting
+  or moving, and puts the files back. If the Manager quits or crashes first, the move starts again at
+  the next start, without asking again.
+- The switch needs Spoken 3.17.0 or newer, the first that plays from there. It is greyed out, with the
+  reason below it, until then, and also when the `AddOns` folder cannot be written to, when it
+  is linked to a development checkout, or when two listed games share one `AddOns` folder.
+- When `AddOns` or `Interface` is a link, the Manager asks before turning it on: a game it does not list
+  may use that folder too, and would play no voices.
 - Only packs the Manager installed from the Voice Packs page's channel move. Community packs, packs
   another addon manager installed, and an older version installed from its zip stay in `AddOns`. The
   switch names those of the channel's packs that stayed; Install or Repair moves them.
 - Use the Manager to update and remove these packs. Another addon manager does not know about
   `Sound/Spoken`: a pack it updates plays from `AddOns` again, and one it removes leaves its clips in
   `Sound/Spoken`.
+- Clips a player moved there by hand (`docs/spoken/RECORDINGS-FOLDER.md`) are taken over when the
+  switch is turned on. With it off, a pack's next update or repair moves them back into `AddOns`.
 - Do not link a second game to this `AddOns` folder while the switch is on: that game finds no clips
   in its own `Sound` folder and stays silent. Turn the switch off first.
 

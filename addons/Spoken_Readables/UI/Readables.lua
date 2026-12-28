@@ -11,7 +11,7 @@
 -- line for each of its zones; then a banner each for the seasonal events' readables, for those had
 -- in too many zones to list under each and for those whose origin is not known, with a line for
 -- each kind inside. With By Zone off, the list is a banner for each kind alone, every readable
--- under its own. Where each is comes from Data/Places.lua; what this character has found, from
+-- under its own. Where each is comes from Data/BookInfo.lua; what this character has found, from
 -- SpokenReadablesCharacter (Core.lua). A readable not found yet is listed greyed, with a padlock, and
 -- does not open, unless Unlock Unfound Readables is on. On the right its pages, on parchment, with
 -- where it comes from and Play.
@@ -39,7 +39,7 @@ local landed             -- the selection made for the player, where they stood;
 local openZones = {}          -- [mapID] = true: a zone's or city's line, opened
 local dungeonsOpen = {}       -- [mapID] = true: a zone's Dungeons and Raids line, opened
 local dungeonOpen = {}        -- ["mapID:map"] = true: a dungeon's line, opened
-local continentOpen = { [1414] = true, [1415] = true }
+local continentOpen = C.OpenContinents()
 local zonesOpen = {}          -- [key] = true: Other Lands' or Battlegrounds' banner, opened
 local ZONES_LABEL = { lands = "GROUP_LANDS", battlegrounds = "GROUP_BATTLEGROUNDS" }
 local IS_BATTLEGROUND = C.IS_BATTLEGROUND
@@ -51,7 +51,7 @@ local zoneTypeOpen = {}       -- ["mapID:type"] = true: a zone's Books, Notes an
 local groupTypeOpen = {}      -- ["wide:type"] = true: the same in a group's banner; ["events:key"]
                               -- = true: an event's line in Holidays and Events
 -- The seasonal events, in the year's order, each a line in Holidays and Events (`event` in
--- Data/Places.lua). A readable whose event the data does not name is under its kind of writing.
+-- Data/BookInfo.lua). A readable whose event the data does not name is under its kind of writing.
 local EVENTS = { "fishingextravaganza", "harvestfestival", "winterveil", "scourgeinvasion" }
 local EVENT_NAMES = { winterveil = "EVENT_WINTER_VEIL", harvestfestival = "EVENT_HARVEST_FESTIVAL",
 	fishingextravaganza = "EVENT_FISHING_EXTRAVAGANZA", scourgeinvasion = "EVENT_SCOURGE_INVASION" }
@@ -101,16 +101,16 @@ local Dungeon, DungeonName = C.Dungeon, C.DungeonName
 
 -- Every readable by where it is: index.zones[mapID] = { [type] = { ids } } for the zone's own,
 -- index.dungeons[mapID][map] = { [type] = { ids } } for each dungeon whose entrance is in it, the
--- three groups, the types, and `all`, what every count is out of. A readable Data/Places.lua does
+-- three groups, the types, and `all`, what every count is out of. A readable Data/BookInfo.lua does
 -- not carry is left out everywhere: places.mjs drops the Deprecated and TEST items no one can
--- find, and counting them would keep every total out of reach. Built once: the data is fixed for
--- the session.
+-- find, and counting them would keep every total out of reach. Built once, and again when a voice
+-- pack's books join the data.
 local index
 local function Index()
 	if index then return index end
 	index = { zones = {}, dungeons = {}, events = {}, wide = {}, unknown = {}, types = {}, all = {}, typeOf = {},
 		at = {}, eventOf = {} }
-	local places = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books or {}
+	local places = _G.SpokenReadablesBookInfo and SpokenReadablesBookInfo.books or {}
 	local function Add(mapID, type, id, map)
 		local zone = index.zones[mapID] or {}
 		index.zones[mapID] = zone
@@ -125,7 +125,7 @@ local function Index()
 	end
 	for id in pairs(Books()) do
 		local place = places[id]
-		if place or not _G.SpokenReadablesPlaces then
+		if place or not _G.SpokenReadablesBookInfo then
 			index.all[id] = true
 			local type = place and TYPE_NAMES[place.type] and place.type or "other"
 			index.typeOf[id] = type
@@ -211,6 +211,11 @@ local function Nth()
 	return nth
 end
 
+-- A voice pack's books join the data as packs load, after the index may have been built.
+function SpokenReadables:ForgetCompendiumIndex()
+	index, nth, titles = nil, nil, {}
+end
+
 -- A readable's name in the list and on its page: its title, numbered where others share it.
 local function Name(id)
 	local n, title = Nth()[id], Title(id)
@@ -229,7 +234,16 @@ local function OnlyFound()
 	return SpokenReadablesSettings and SpokenReadablesSettings.compendiumFoundOnly == true
 end
 
--- Voiced Only, after Found Only in the filter menu: what no installed voice pack reads is left out,
+local function OnlyUnfound()
+	return SpokenReadablesSettings ~= nil and SpokenReadablesSettings.compendiumUnfoundOnly == true
+end
+
+-- Whether the filters leave out what holds `found` of `total` found.
+local function Unlisted(found, total)
+	return (OnlyFound() and found == 0) or (OnlyUnfound() and found == total)
+end
+
+-- Voiced Only, after them in the filter menu: what no installed voice pack reads is left out,
 -- and with it any zone, type or group left with nothing. A writing is voiced as Play finds it: a
 -- page of it has a recording.
 local function OnlyVoiced()
@@ -434,7 +448,7 @@ end
 
 -- A readable's row, or nil where it is not listed. `whole`: what holds it was named by the search.
 local function Leaf(id, nest, whole)
-	if OnlyFound() and not Found(id) then return nil end
+	if OnlyFound() and not Found(id) or OnlyUnfound() and Found(id) then return nil end
 	if OnlyVoiced() and not Voiced(id) then return nil end
 	if filter ~= "" and not whole and not Matches(Title(id)) then return nil end
 	return { kind = "readable", leaf = true, book = id, label = Name(id), nest = nest,
@@ -515,7 +529,7 @@ local function DungeonLines(mapID, map, nest, whole)
 	whole = Named(name, whole)
 	local all = DungeonReadables(mapID, map)
 	local found, total = Tally(all)
-	if OnlyFound() and found == 0 then return {} end
+	if Unlisted(found, total) then return {} end
 	if not Listed(all) then return {} end
 	local key = mapID .. ":" .. map
 	local open = dungeonOpen[key] == true
@@ -548,7 +562,7 @@ local function DungeonRows(mapID, nest, whole)
 	local all = {}
 	for _, map in ipairs(maps) do DungeonReadables(mapID, map, all) end
 	local found, total = Tally(all)
-	if OnlyFound() and found == 0 then return {} end
+	if Unlisted(found, total) then return {} end
 	if not Listed(all) then return {} end
 	local open = dungeonsOpen[mapID] == true
 	local inside = {}
@@ -571,7 +585,7 @@ local function ZoneRows(mapID, nest, whole)
 	whole = Named(MapName(mapID), whole)
 	local all = ReadablesIn(mapID)
 	local found, total = Tally(all)
-	if OnlyFound() and found == 0 then return {} end
+	if Unlisted(found, total) then return {} end
 	if not Listed(all) then return {} end
 	local open = openZones[mapID] == true
 	local inside = {}
@@ -618,7 +632,7 @@ local function GroupRows(key, label, ids)
 		if byEvent[event] then table.insert(events, { key = event, label = EventLabel(event), ids = byEvent[event] }) end
 	end
 	local found, total = Tally(set)
-	if OnlyFound() and found == 0 then return {} end
+	if Unlisted(found, total) then return {} end
 	if not Listed(set) then return {} end
 	local inside = {}
 	if groupOpen[key] or filter ~= "" then
@@ -650,7 +664,7 @@ local function TypeRows()
 			local found, total = Tally(set)
 			local leaves = {}
 			if typeOpen[type] or filter ~= "" then Leaves(ids, 0, leaves, Named(TypeLabel(type))) end
-			if not (OnlyFound() and found == 0) and Listed(set) and (filter == "" or #leaves > 0) then
+			if not Unlisted(found, total) and Listed(set) and (filter == "" or #leaves > 0) then
 				-- A kind of writing is a type: a banner, as the continents are By Zone. Closed with a
 				-- click during this search: the banner alone.
 				local shown = filter == "" or SearchOpens("t" .. type)
@@ -673,7 +687,7 @@ local function ZoneBanner(key)
 	local set = {}
 	for _, mapID in ipairs(zones) do ReadablesIn(mapID, set) end
 	local found, total = Tally(set)
-	if (OnlyFound() and found == 0) or not Listed(set) then return {} end
+	if Unlisted(found, total) or not Listed(set) then return {} end
 	local searching = filter ~= ""
 	local inside = {}
 	if searching or zonesOpen[key] then
@@ -716,7 +730,7 @@ local function BuildRows()
 					end
 				end)
 			end
-			if not (OnlyFound() and found == 0) and Listed(set) and (not searching or #rows > 0) then
+			if not Unlisted(found, total) and Listed(set) and (not searching or #rows > 0) then
 				table.insert(continents, { style = "banner", kind = "continent", mapID = continent,
 					label = MapName(continent), count = found, total = total, open = #rows > 0, rows = rows })
 			end
@@ -856,7 +870,7 @@ local function ShowEntry()
 	end
 	if selection.book then
 		local id = selection.book
-		local place = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books[id] or {}
+		local place = _G.SpokenReadablesBookInfo and SpokenReadablesBookInfo.books[id] or {}
 		local where
 		if place.event then
 			where = L.GROUP_EVENTS
@@ -963,9 +977,9 @@ local function PlayerZone()
 end
 
 -- Whether the list shows what holds `set` ({ [id] = true }): Found Only leaves out one with
--- nothing found, Voiced Only one with nothing voiced.
+-- nothing found, Unfound Only one with everything found, Voiced Only one with nothing voiced.
 local function SetShown(set)
-	return not (OnlyFound() and Tally(set) == 0) and Listed(set)
+	return not Unlisted(Tally(set)) and Listed(set)
 end
 
 -- The continent the player is on where the list shows it, else the first it shows.
@@ -1138,6 +1152,9 @@ local function Build(panel)
 		only = L.READABLES_FOUND_ONLY,
 		onlyGet = OnlyFound,
 		onlySet = function(on) if SpokenReadablesSettings then SpokenReadablesSettings.compendiumFoundOnly = on end end,
+		unfound = L.READABLES_UNFOUND_ONLY,
+		unfoundGet = OnlyUnfound,
+		unfoundSet = function(on) if SpokenReadablesSettings then SpokenReadablesSettings.compendiumUnfoundOnly = on end end,
 		checks = { { label = L.READABLES_VOICED_ONLY, get = OnlyVoiced,
 			set = function(on) if SpokenReadablesSettings then SpokenReadablesSettings.compendiumVoicedOnly = on end end } },
 		-- By zone, then type; or by type alone.
@@ -1228,7 +1245,12 @@ function SpokenReadables:SetupReadables()
 		build = Build,
 		open = function() SpokenReadables:ShowReadables() end,
 		-- Come back to from another tab: where the player stands now, unless they chose here.
-		onShow = function() if selection == landed then selection = nil end end,
+		onShow = function()
+			if selection == landed then selection = nil end
+			-- On every opening, not once at login: the client may load the quest history late, and a
+			-- later BookInfo.lua may name more quests.
+			SpokenReadables:FindQuestReadables()
+		end,
 		enabled = function() return SpokenReadables:IsPartOn() end,
 		-- Unlock Unfound Readables, on Spoken's page.
 		unlock = {

@@ -713,10 +713,11 @@ end
 function Transcript:HeightForClip(clip)
     -- Subtitles stand apart from the player, which then keeps its compact height.
     if not Addon:ShowsNarrator(clip) or Addon:DisplayStyle() == "subtitle" or not clip or self:TextFor(clip) == "" then return 0 end
-    return LineCount() * ((Config().FontSize or 16) + GAP)
+    return LineCount() * (FontSize() + LineGap())
 end
 
-function Transcript:ResizePlayer(frame, height, minWidth, maxWidth)
+--- `keepAnchor`: for a window at an addon's place, which growing downwards would take it off.
+function Transcript:ResizePlayer(frame, height, minWidth, maxWidth, keepAnchor)
     local oldHeight = frame:GetHeight()
     local point, relative, relativePoint, x, y = frame:GetPoint(1)
     if frame.SetResizeBounds then
@@ -727,7 +728,7 @@ function Transcript:ResizePlayer(frame, height, minWidth, maxWidth)
     end
     if oldHeight == height then return end
     frame:SetHeight(height)
-    if point then
+    if point and not keepAnchor then
         -- Keep the portrait in place and grow downwards. The saved anchor may
         -- be TOPLEFT after a drag, BOTTOM by default, or CENTER after UI restore.
         local shift = point:find("TOP") and 0 or point:find("BOTTOM") and 1 or .5
@@ -771,6 +772,7 @@ function Transcript:Reset()
     Addon:Layout().CaptionsExpanded = false
     self.manualScroll = false
     self:RefreshConfig()
+    Addon:OptionsWritten()
 end
 
 function Transcript:SetEnabled(enabled)
@@ -803,10 +805,11 @@ function Transcript:SetStyle(style)
 end
 
 --- The look another addon gives the captions it shows (Spoken:ShowCaptions), what it knows of it
---- copied, or nil for Spoken's own. Kept, so a settings refresh gives it back while a narrator shows them.
+--- copied, or nil for Spoken's own. Only while a narrator is the one on screen: on Spoken's own windows
+--- it would stay after the addon is done. Kept, so a settings refresh gives it back.
 function Transcript:SetGuestStyle(style)
     local guest
-    if style then
+    if style and PlayerFrame:Skin() == Narrators then
         local color = style.color
         guest = {
             color = type(color) == "table" and { tonumber(color[1]) or 1, tonumber(color[2]) or 1, tonumber(color[3]) or 1 } or nil,
@@ -853,14 +856,16 @@ end
 function Transcript:ApplyFont()
     local present = self.clip and self.clip.present
     -- EllesmereUI's font in its look, but on the DialogueUI window, which keeps DialogueUI's.
-    local own = (Addon:DisplayStyle() ~= "dialogueui" and Ellesmere:Font()) or (self.style or {}).font
-        or GameFontNormal:GetFont()
+    local game = GameFontNormal:GetFont()
+    local own = (Addon:DisplayStyle() ~= "dialogueui" and Ellesmere:Font()) or (self.style or {}).font or game
     local face, size = present and present.font or own, FontSize()
     if face == self.face and size == self.faceSize then return end
     -- A face the client cannot load: false on current clients, no face reported on older ones.
-    if self.measure:SetFont(face, size, "") == false or not self.measure:GetFont() then
+    local function Loads() return self.measure:SetFont(face, size, "") ~= false and self.measure:GetFont() ~= nil end
+    if not Loads() then
         face = own
-        self.measure:SetFont(face, size, "")
+        -- A style's own face may be the one that does not load.
+        if not Loads() then face = game; Loads() end
     end
     self.face, self.faceSize = face, size
     for _, label in ipairs(self.labels) do label:SetFont(face, size, "") end

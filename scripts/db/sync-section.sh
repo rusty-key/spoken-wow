@@ -39,9 +39,14 @@ tables=("$@")
 shared=(take recording take_encoding take_pieces)
 # The staged tables with a per-team "teamId", remapped to this database's teams after the copy,
 # before the foreign-key pass would blank line_ignore's, which is nullable.
-teamed=(take recording take_ack line_ignore)
+teamed=(take recording take_ack line_ignore voice_effect)
 # The shared tables with an id, which is one sequence across every section.
 serial=(take recording)
+# The shared tables whose id nothing references, inserted under fresh local ids: production's can
+# be held here by another section's row.
+renumbered=(take_encoding take_pieces)
+is_renumbered() { [[ " ${renumbered[*]} " == *" $1 "* ]]; }
+without_id() { tr ',' '\n' | sed 's/^ *//' | grep -vx id | paste -sd, -; }
 
 # The section's rows of entity_name, which holds every section's names and which no sync
 # copies whole: bosses' names live there, by kind. Bosses also take `take_ack`, the cleared
@@ -218,14 +223,19 @@ SQL
   for table in "${tables[@]}"; do [[ $table != npc_bark* ]] || barks+=("$table"); done
   for table in ${barks[@]+"${barks[@]}"}; do echo "alter table public.\"$table\" disable trigger user;"; done
   for table in "${tables[@]}" "${shared[@]}"; do
-    echo "insert into public.\"$table\" select * from $staging.\"$table\";"
+    if is_renumbered "$table"; then
+      columns=$(columns_of "$table" | without_id)
+      echo "insert into public.\"$table\" ($columns) select $columns from $staging.\"$table\";"
+    else
+      echo "insert into public.\"$table\" select * from $staging.\"$table\";"
+    fi
   done
   for table in ${barks[@]+"${barks[@]}"}; do echo "alter table public.\"$table\" enable trigger user;"; done
   # Under fresh local ids: the id is one sequence across every kind of name, nothing references
   # it, and keeping production's would collide with local names of other kinds, which no sync
   # brings back.
   if [ -n "$names_where" ]; then
-    name_columns=$(printf '%s' "$name_columns" | tr ',' '\n' | sed 's/^ *//' | grep -vx id | paste -sd, -)
+    name_columns=$(printf '%s' "$name_columns" | without_id)
     echo "insert into public.\"entity_name\" ($name_columns) select $name_columns from $staging.\"entity_name\";"
   fi
   echo "drop schema $staging cascade;"

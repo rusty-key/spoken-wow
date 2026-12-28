@@ -36,9 +36,28 @@ local function OpenedItemID(self)
 	end
 end
 
+local function OpenedObjectID(self)
+	for _, opener in ipairs(self.openedBy or {}) do
+		if opener.kind == "object" and opener.certain then
+			return opener.id
+		end
+	end
+end
+
+--- Where both an item and an object are named, nothing says which one opened the page, so neither
+--- goes: a wrong id would put the page in another book.
+local function AddOpener(self, fields)
+	local itemID, objectID = OpenedItemID(self), OpenedObjectID(self)
+	if itemID and not objectID then
+		fields[#fields + 1] = { "item", itemID }
+	elseif objectID and not itemID then
+		fields[#fields + 1] = { "object", objectID }
+	end
+end
+
 --- The fields every readables envelope starts with: which addon, which client, which language.
 local function BaseFields(self)
-	local fields =
+	return
 	{
 		{ "addon", format("%s/%s", ADDON_NAME, self.version or "dev") },
 		{ "build", format("%s/%s", (GetBuildInfo and select(1, GetBuildInfo())) or "?",
@@ -49,11 +68,6 @@ local function BaseFields(self)
 		{ "pack", self:GetPackLanguage() },
 		{ "packVersion", self:GetPackVersion(self:GetPackLanguage()) },
 	}
-	local itemID = OpenedItemID(self)
-	if itemID then
-		fields[#fields + 1] = { "item", itemID }
-	end
-	return fields
 end
 
 --- The envelope for the page on screen, or nil when there is nothing to send.
@@ -63,7 +77,7 @@ function SpokenReadables:CaptureContribution()
 	end
 
 	local text = ItemTextGetText and NotSecret(ItemTextGetText())
-	if type(text) ~= "string" or text == "" then
+	if type(text) ~= "string" or text == "" or self:IsUnreadablePage(text) then
 		return nil
 	end
 
@@ -71,6 +85,7 @@ function SpokenReadables:CaptureContribution()
 	-- whole page each time.
 	local sum = self:ChecksumOf(self:TokenedText(text))
 	local fields = BaseFields(self)
+	AddOpener(self, fields)
 	fields[#fields + 1] = { "page", sum }
 	fields[#fields + 1] = { "book", (ItemTextGetItem and NotSecret(ItemTextGetItem())) or "" }
 	fields[#fields + 1] = { "number", (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1 }
@@ -101,6 +116,7 @@ function SpokenReadables:ReportContext(pageId, clip)
 	local open = ItemTextGetText and NotSecret(ItemTextGetText())
 	if type(open) == "string" and open ~= "" and self:PageOnScreen() == pageId then
 		text = open
+		AddOpener(self, fields)
 		fields[#fields + 1] = { "book", (ItemTextGetItem and NotSecret(ItemTextGetItem())) or "" }
 		fields[#fields + 1] = { "number", (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1 }
 	else

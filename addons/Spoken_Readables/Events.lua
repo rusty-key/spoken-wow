@@ -21,6 +21,9 @@
 
 local ADDON_NAME, SpokenReadables = ...
 
+-- A value the game hands over as a secret, in an instance or in combat, reads as nil.
+local NotSecret = Spoken and Spoken.NotSecret or function(value) return value end
+
 local frame = CreateFrame("Frame")
 SpokenReadables.eventFrame = frame
 
@@ -46,10 +49,62 @@ function SpokenReadables:FindCarriedReadables()
 	end
 end
 
+--- Said once for the book, however many pages are turned.
+function SpokenReadables:OnUnreadablePage(text)
+	if self:ToldUnreadable() then
+		return 0
+	end
+	local earlier = self:PlaceOf(self.lastPage)
+	self.lastPage = nil
+	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
+	local number = (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1
+	local book = self:PlaceOf(self:OwnerPageOf(title, number, text))
+	self:MarkBookFound(book)
+	-- An earlier page too short to tell started the book, which would read this page's real words.
+	-- A book played from the Compendium has no earlier page, and plays on.
+	if earlier and (not book or book == earlier) then self:StopReading(earlier) end
+	self.unreadable = { title = title }
+	if not SpokenReadablesSettings or SpokenReadablesSettings.autoplay == false then
+		return 0
+	end
+	self:Explain("not read: this character cannot read its language")
+	local clip = self:UnreadableClip()
+	if not clip or not self.source:Enqueue(clip) then
+		return 0
+	end
+	self.unreadable.clip = clip
+	return 1
+end
+
+--- A readable from a quest completed before Spoken was installed may be long gone from the bags, and
+--- the quest cannot be done again.
+function SpokenReadables:FindQuestReadables()
+	local completed = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
+	local places = _G.SpokenReadablesBookInfo and SpokenReadablesBookInfo.books
+	if not completed or not places then return end
+	local books = {}
+	for book, place in pairs(places) do
+		if place.quests and not self:IsBookFound(book) then
+			for _, quest in ipairs(place.quests) do
+				if completed(quest) then
+					table.insert(books, book)
+					break
+				end
+			end
+		end
+	end
+	self:MarkBooksFound(books)
+end
+
 --- A page became available. The addon's whole in-game entry point.
 function SpokenReadables:OnTextReady()
 	if not self.source then
 		return 0
+	end
+
+	local text = ItemTextGetText and NotSecret(ItemTextGetText())
+	if not self:IsMail() and self:IsUnreadablePage(text) then
+		return self:OnUnreadablePage(text)
 	end
 
 	local pageId = self:PageOnScreen()
@@ -110,8 +165,11 @@ function SpokenReadables:OnTextClosed()
 	self.lastPage = nil
 	-- An addon that hid them and never gave them back would leave every later book without Play.
 	self.buttonsHidden = nil
-	if book and SpokenReadablesSettings and SpokenReadablesSettings.stopOnClose then
-		self:StopReading(book)
+	local notice = self.unreadable and self.unreadable.clip
+	self.unreadable = nil
+	if SpokenReadablesSettings and SpokenReadablesSettings.stopOnClose then
+		if book then self:StopReading(book) end
+		if notice then self.source:Remove(notice) end
 	end
 end
 
@@ -167,10 +225,19 @@ frame:SetScript("OnEvent", function(_, name, payload, second)
 	elseif name == "ADDON_LOADED" then
 		-- Every addon's load fires this; only this addon's own restores SpokenReadablesSettings.
 		if payload == ADDON_NAME then
-			local data, places = _G.SpokenReadablesData or {}, _G.SpokenReadablesPlaces or {}
 			if Spoken and Spoken.ApplyContent then
+				-- A kind with no table here is refused for the session, packs' books and all.
+				local data = _G.SpokenReadablesData or { version = 1 }
+				local places = _G.SpokenReadablesBookInfo or { version = 1 }
+				_G.SpokenReadablesData, _G.SpokenReadablesBookInfo = data, places
+				for _, kind in ipairs({ "index", "loose", "pages", "books", "owners" }) do
+					data[kind] = data[kind] or {}
+				end
+				places.books = places.books or {}
+				Spoken:DropBuiltinContent(data.index, data.loose, data.pages, data.books, data.owners, places.books)
 				Spoken:ApplyContent("readables", { index = data.index, loose = data.loose, pages = data.pages,
-					books = data.books, owners = data.owners, places = places.books })
+					books = data.books, owners = data.owners, places = places.books },
+					function() SpokenReadables:OnContentAdded() end)
 			end
 			SpokenReadables:InitDB()
 			frame:UnregisterEvent("ADDON_LOADED")

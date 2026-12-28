@@ -20,6 +20,7 @@ import { featureDenied } from "@/lib/backstage";
 import { isSource } from "@/lib/sections";
 import { requireAnyRegenerate, requireSpeaker, requireIn } from "@/lib/generation/authz";
 import { planCatalogue, planQuestsByFilters, queuePlan, type Plan } from "@/lib/generation/batch-plan";
+import { voicesUnreadResponse } from "@/lib/generation/voice-ready";
 import { snapshot } from "@/lib/generation/queue";
 import { ensureQueueRunning } from "@/lib/generation/boot";
 import { isAdmin } from "@/lib/permissions";
@@ -72,7 +73,9 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    plan = await planQuestsByFilters(body.filters, lang, provider);
+    const planned = await planQuestsByFilters(body.filters, lang, provider, userId).catch(voicesUnreadResponse);
+    if (planned instanceof Response) return planned;
+    plan = planned;
   } else {
     if (!Array.isArray(body.lineIds) || body.lineIds.some((id) => typeof id !== "string")) {
       return NextResponse.json(
@@ -83,7 +86,7 @@ export async function POST(request: NextRequest) {
     // The quests lines queued by id are barks.
     const hidden = source === "quests" ? await featureDenied("barks") : null;
     if (hidden) return hidden;
-    plan = await planCatalogue(source, body.lineIds as string[], lang);
+    plan = await planCatalogue(source, body.lineIds as string[], lang, provider, userId);
   }
 
   const result = await queuePlan({ plan, section: source, lang, userId, provider, label });

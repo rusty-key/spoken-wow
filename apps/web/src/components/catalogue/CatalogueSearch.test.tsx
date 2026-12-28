@@ -30,6 +30,7 @@ test("quests: All clears the audio state and the reports filter in one write", a
       onQuery={() => {}}
       onFilters={onFilters}
       onClearAll={() => {}}
+      canVoice={false}
       canTriage
     />,
   );
@@ -148,6 +149,7 @@ test("Done closes the filter panel and puts focus back on Filters", async () => 
       onQuery={() => {}}
       onFilters={() => {}}
       onClearAll={() => {}}
+      canVoice={false}
       canTriage={false}
     />,
   );
@@ -156,4 +158,49 @@ test("Done closes the filter panel and puts focus back on Filters", async () => 
   await user.click(screen.getByRole("button", { name: "Done" }));
   expect(filters.getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(filters);
+});
+
+test("the untranslated button shows only where something is untranslated", () => {
+  const bar = (untranslated: number) => (
+    <QuestsSearchBar
+      query=""
+      filters={{}}
+      facets={{ races: [], genders: [], flavors: [], voices: [], flavorScopes: [], zones: [], game: "classic" }}
+      counts={{ all: 5, untranslated, missing: 1, stale: 0, current: 0 }}
+      onQuery={() => {}}
+      onFilters={() => {}}
+      onClearAll={() => {}}
+      canVoice={false}
+      canTriage
+    />
+  );
+  const { rerender } = render(bar(0));
+  expect(screen.queryByRole("button", { name: /^Untranslated/ })).toBeNull();
+  rerender(bar(4));
+  expect(screen.queryByRole("button", { name: /^Untranslated/ })).not.toBeNull();
+});
+
+test("the voice-ready filter says how it differs from No audio, to whoever can generate", async () => {
+  const onFilters = vi.fn();
+  const bar = (canVoice: boolean) => (
+    <QuestsSearchBar
+      query=""
+      filters={{ state: "missing" }}
+      facets={{ races: [], genders: [], flavors: [], voices: [], flavorScopes: [], zones: [], game: "classic" }}
+      onQuery={() => {}}
+      onFilters={onFilters}
+      onClearAll={() => {}}
+      canVoice={canVoice}
+      canTriage={false}
+    />
+  );
+  const user = userEvent.setup();
+  const { rerender } = render(bar(false));
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  expect(screen.queryByRole("checkbox", { name: "Only voice-ready lines" })).toBeNull();
+  rerender(bar(true));
+  const toggle = screen.getByRole("checkbox", { name: "Only voice-ready lines" });
+  expect(document.getElementById(toggle.getAttribute("aria-describedby")!)?.textContent).toContain("“No audio” on its own");
+  await user.click(toggle);
+  expect(onFilters).toHaveBeenCalledWith({ voiceReady: true });
 });

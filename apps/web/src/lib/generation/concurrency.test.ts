@@ -55,6 +55,12 @@ describe("tierLimit", () => {
     expect(tierLimit("enterprise", "flash")).toBe(30);
   });
 
+  // The account API's name for the Scale plan, which the pricing page never shows.
+  it("gives growing_business the Scale limits", () => {
+    expect(tierLimit("growing_business", "standard")).toBe(15);
+    expect(tierLimit("growing_business", "flash")).toBe(30);
+  });
+
   it("falls back to the smallest limit for an unknown or absent tier", () => {
     expect(tierLimit("something_new", "flash")).toBe(2);
     expect(tierLimit(null, "flash")).toBe(2);

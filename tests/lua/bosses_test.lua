@@ -360,9 +360,11 @@ _G.SpokenBossStories[36]["edwin vancleef"] = { "He led the Brotherhood.", deDE =
 Click("Edwin VanCleef")
 Expect("...a story with other languages beside it, the English where the client's has none", page.body.text.text, "He led the Brotherhood.")
 _G.GetLocale = function() return "deDE" end
+H.ReadText(nil)
 Click("Edwin VanCleef")
 Expect("...in the client's language where it has one", page.body.text.text, "Er führte die Bruderschaft.")
 _G.GetLocale = function() return "enUS" end
+H.ReadText(nil)
 -- A boss with a creature in Data/Creatures.lua: its story, under its portrait over its dungeon and name.
 _G.SpokenBossCreatures = { [36] = { ["edwin vancleef"] = { creature = 639, display = 1305 } } }
 Bosses:RefreshBosses()
@@ -470,6 +472,43 @@ Click(second)
 Expect("...and its page has the words, met or not", page.body.text.text, _G.SpokenCompendium.NotWritten())
 tab.unlock.set(false)
 
+---------------------------------------------------------------- Unfound Only
+do
+    local opts, menu = Bosses.list.opts, Bosses.bosses.filterMenu
+    local function Pick(text) stub.PickDropdown(menu, text) end
+    local function Saved()
+        return tostring(SpokenBossesSettings.compendiumFoundOnly) .. "|" .. tostring(SpokenBossesSettings.compendiumUnfoundOnly)
+    end
+    local count = RowFor("Deadmines").count.text
+    Expect("the filter menu holds Found Only, then Unfound Only", opts.only .. "|" .. opts.unfound, "Found Only|Unfound Only")
+    Pick("Found Only")
+    Expect("(Found Only on)", Saved(), "true|false")
+    Pick("Unfound Only")
+    Expect("Unfound Only turns Found Only off", Saved(), "false|true")
+    if not Has(Shown(), second) then Click("Deadmines") end
+    Expect("...it leaves out the boss met", Has(Shown(), "Edwin VanCleef"), false)
+    Expect("...and keeps the others, locked as ever", RowFor(second).row.locked, true)
+    Expect("...the dungeon still counting every boss", RowFor("Deadmines").count.text, count)
+    Bosses:ShowBoss(36, "edwin vancleef")
+    Expect("...a boss met still opens from its story", page.title.text, "Edwin VanCleef")
+    local isFound = Bosses.IsBossFound
+    Bosses.IsBossFound = function(self, map, key) return map == 36 or isFound(self, map, key) end
+    Bosses:RefreshBosses()
+    Expect("...a dungeon with every boss met is left out", Has(Shown(), "Deadmines"), false)
+    Expect("...its continent, with others left, is not", Has(Shown(), "Eastern Kingdoms"), true)
+    Bosses.IsBossFound = function() return true end
+    Bosses:RefreshBosses()
+    Expect("...with every boss met, no banner is left", Shown(), "")
+    Bosses.IsBossFound = isFound
+    tab.unlock.set(true)
+    Pick("Found Only")
+    Expect("Found Only is shown chosen though Unlock Unfound Bosses lists every one", Saved() .. "|"
+        .. tostring(stub.OpenDropdown(menu)[2].checked) .. "|" .. tostring(Has(Shown(), second)), "true|false|true|true")
+    tab.unlock.set(false)
+    Pick("All")
+    Expect("...and All takes the filter off", Saved(), "false|false")
+end
+
 ---------------------------------------------------------------- a search
 local list = Bosses.list
 list.opts.onSearch("anacondra")
@@ -549,6 +588,7 @@ local reset = panel.layout.defaults
 reset.scripts.OnClick(reset)
 stub.popups[#stub.popups].dialog.OnAccept()
 Expect("its Defaults put Found Only back on", SpokenBossesSettings.compendiumFoundOnly, true)
+Expect("...and Unfound Only off", SpokenBossesSettings.compendiumUnfoundOnly, false)
 Expect("...and leave Unlock Unfound Bosses, which Spoken's page resets", SpokenBossesSettings.unlockUnfound, true)
 Expect("...and keep the bosses this character has met", SpokenBossesCharacter.found["36:edwin vancleef"], true)
 
@@ -969,6 +1009,28 @@ units.target, units.nameplate1 = nil, KAZZAK
 dead = true
 Health("nameplate1")
 Expect("a boss whose GUID the client hides is not watched", Showing(), "nothing")
+dead = false
+Bosses:ForgetStories()
+world.inInstance = true
+stub.FireEvent("PLAYER_ENTERING_WORLD")
+units.target = KAZZAK
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+units.target, units.nameplate1 = nil, KAZZAK
+dead = true
+Health("nameplate1")
+Expect("inside an instance, world bosses are not watched", Showing(), "nothing")
+world.inInstance = false
+stub.FireEvent("PLAYER_ENTERING_WORLD")
+dead = false
+units.target = KAZZAK
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+units.target, units.nameplate1 = nil, KAZZAK
+dead = true
+Health("nameplate1")
+Expect("...and outside an instance, watching resumes", Showing(), "boss:2789:lord kazzak")
+Clear()
+units.nameplate1 = nil
+
 _G.UnitGUID, _G.UnitTokenFromGUID, _G.UnitIsDead = unitGUID, unitTokenFromGUID, unitIsDead
 _G.GetInstanceInfo = instanceInfo
 

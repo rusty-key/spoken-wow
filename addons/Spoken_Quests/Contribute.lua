@@ -255,6 +255,13 @@ local function GossipOnScreen()
     return GetGossipText and NotSecret(GetGossipText()), Enums.SoundEvent.Gossip
 end
 
+--- Nil for scrambled words: they are not the NPC's, so there is nothing to send or look up.
+local function ReadableGossip()
+    local text, event = GossipOnScreen()
+    if Spoken:IsUnreadable(text) then return nil end
+    return text, event
+end
+
 function Contribute:CurrentText()
     local _, text = EventOnScreen()
     if text then return text end
@@ -353,7 +360,7 @@ function Contribute:Capture(reworded, module)
     -- is refused on arrival, and offering a button that leads to a refusal is worse than
     -- offering none. The way to arrive here without an id is the frame closing under us, where
     -- the words are still readable and the unit is already gone.
-    local gossip = GossipOnScreen()
+    local gossip = ReadableGossip()
     if gossip and gossip ~= "" and NPCID() then
         fields[#fields + 1] = { "npc", NPCField() }
         Observations(fields, reworded)
@@ -416,6 +423,7 @@ function Contribute:ReportContext(clip)
         fields[#fields + 1] = { "title", clip.title }
     end
     local text = type(clip.text) == "string" and clip.text ~= "" and clip.text or nil
+    if Spoken:IsUnreadable(text) then text = nil end
     if text then
         ReaderFields(fields, clip.questID)
     end
@@ -437,7 +445,7 @@ local function SoundDataForCurrent()
             text = text, unitGUID = Utils:GetNPCGUID() }
     end
 
-    local gossip, gossipEvent = GossipOnScreen()
+    local gossip, gossipEvent = ReadableGossip()
     local guid = Utils:GetNPCGUID()
     local name = Utils:GetNPCName()
     -- Both absent is the case Addon:GOSSIP_SHOW guards with the same test and the comment
@@ -488,7 +496,7 @@ local function HasSomethingToSend()
     if event and text and text ~= "" then
         return true
     end
-    local gossip = GossipOnScreen()
+    local gossip = ReadableGossip()
     if gossip and gossip ~= "" and NPCID() then
         return true
     end
@@ -515,7 +523,7 @@ local function IsChanged()
         return DataModules:IsTextKnown({ event = event, questID = GetQuestID and NotSecret(GetQuestID()) or 0,
             text = text }) == false
     end
-    local gossip, gossipEvent = GossipOnScreen()
+    local gossip, gossipEvent = ReadableGossip()
     if gossip and gossip ~= "" and NPCID() then
         return DataModules:IsTextKnown({ event = gossipEvent, unitGUID = Utils:GetNPCGUID(),
             name = Utils:GetNPCName(), unitIsObjectOrItem = Utils:IsNPCObjectOrItem(), text = gossip }) == false

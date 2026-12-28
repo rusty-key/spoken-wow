@@ -11,7 +11,7 @@ describe("outcomeText", () => {
     expect(outcomeText(run({ state: "awaiting_review", version: "1.0.1" }))).toBe("Waiting for a site owner to review it.");
     expect(outcomeText(run({ state: "rejected", reviewNote: "the takes clip" }))).toBe("Not approved: the takes clip");
     expect(outcomeText(run({ kind: "delist", state: "done" }))).toBe("Delisted by a site owner.");
-    expect(outcomeText(run({ state: "approved", version: "1.0.1" }))).toBe("Approved by a site owner; being listed.");
+    expect(outcomeText(run({ state: "approved", version: "1.0.1" }))).toBe("Approved by a site owner; waiting to be listed.");
   });
 
   it("does not say a pack was delisted when the delisting failed or was cancelled", () => {

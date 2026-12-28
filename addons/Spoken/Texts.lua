@@ -24,8 +24,9 @@ local KINDS = {
     places = { zones = true, subzones = true },
 }
 
--- [code][section][kind] = the tables registered, merged.
-local registered = {}
+-- [code][section][kind] = the tables registered, merged: the text packs', and those Spoken ships.
+-- Apart, because what the client showed comes between the two.
+local registered, shippedWords = {}, {}
 
 --- The Text Language the player chose: a code, or nil for Auto.
 function Texts:Choice()
@@ -77,8 +78,8 @@ end
 
 --- Take a text pack's words. Kept only for the language the player reads: a pack loaded by the
 --- client before Spoken could ask (one without LoadOnDemand) costs nothing more than its parsing.
---- Returns whether they were kept.
-function Texts:Register(code, section, data)
+--- `shipped` marks the words Spoken's own modules bring. Returns whether they were kept.
+function Texts:Register(code, section, data, shipped)
     if not (Languages:IsCode(code) and KINDS[section] and type(data) == "table") then
         Developer:Log("texts", "refused text for %s/%s: not a language and a section", tostring(code), tostring(section))
         return false
@@ -94,8 +95,9 @@ function Texts:Register(code, section, data)
         if not KINDS[section][kind] or type(value) ~= "table" then
             Developer:Log("texts", "refused %s %s.%s: no such kind", code, section, tostring(kind))
         else
-            registered[code] = registered[code] or {}
-            local tables = registered[code]
+            local from = shipped and shippedWords or registered
+            from[code] = from[code] or {}
+            local tables = from[code]
             tables[section] = tables[section] or {}
             if tables[section][kind] then Merge(tables[section][kind], value) else tables[section][kind] = value end
         end
@@ -111,10 +113,8 @@ local function Words(value)
     return nil
 end
 
---- The words a text pack gives, under `section`, `kind` and then each key in turn:
---- Texts:Get("plPL", "bosses", "stories", 33, "archmage arugal"). Nil where none does.
-function Texts:Get(code, section, kind, ...)
-    local node = registered[code] and registered[code][section] and registered[code][section][kind]
+local function Find(from, code, section, kind, ...)
+    local node = from[code] and from[code][section] and from[code][section][kind]
     for i = 1, select("#", ...) do
         if type(node) ~= "table" then return nil end
         node = node[(select(i, ...))]
@@ -122,7 +122,17 @@ function Texts:Get(code, section, kind, ...)
     return Words(node)
 end
 
---- A section's tables in `code`, as registered and merged, or nil: for a module that takes them
+--- The words a text pack gives, else those Spoken ships, under `section`, `kind` and then each key
+--- in turn: Texts:Get("plPL", "bosses", "stories", 33, "archmage arugal"). Nil where neither has
+--- them. The second value says whether they are Spoken's own.
+function Texts:Get(code, section, kind, ...)
+    local packed = Find(registered, code, section, kind, ...)
+    if packed then return packed, false end
+    local shipped = Find(shippedWords, code, section, kind, ...)
+    return shipped, shipped ~= nil
+end
+
+--- A section's tables in `code`, as text packs registered them, merged, or nil: for a module that takes them
 --- whole (Places' zones and subzones).
 function Texts:Section(code, section)
     return registered[code] and registered[code][section]
@@ -156,7 +166,7 @@ end
 
 --- For tests: forget every pack's words.
 function Texts:Reset()
-    registered = {}
+    registered, shippedWords = {}, {}
 end
 
 --------------------------------------------------------------------------------

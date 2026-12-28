@@ -79,6 +79,11 @@ export function momentOf(lineId: string): string {
   return lineId.replace(/:[mf]$/, "");
 }
 
+/** What line_client (migration 0180) files a line under: its quest, or the greeting itself. */
+export function lineClientSubject({ questId, lineId }: { questId: number; lineId?: string } | { questId: null; lineId: string }): string {
+  return questId === null ? momentOf(lineId) : `q:${questId}`;
+}
+
 /** momentOf in SQL, for a `lineId` column. */
 export function momentSql(column: string): string {
   return `regexp_replace(${column}, ':[mf]$', '')`;

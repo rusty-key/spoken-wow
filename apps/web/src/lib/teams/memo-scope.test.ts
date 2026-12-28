@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { readOverrides, writeOverride } from "@/lib/quests/overrides";
-import { forgetReferences, pinnedVoices } from "@/lib/voices/references";
+import { forgetReferences, listReferences } from "@/lib/voices/references";
 
 import { asActor } from "./acting";
 import { forgetTeams } from "./store";
@@ -48,12 +48,12 @@ afterAll(closeDb);
 describe("memos of team data", () => {
   it("keeps one reference list per team", async () => {
     await asSystem.query(
-      `insert into "fish_reference" ("teamId", "voice", "lang", "sample", "startSec", "endSec", "transcript", "clipHash", "pinned")
-       values ($1, 'memo-voice', $2, 's', 0, 15, 't', 'h', true)`,
+      `insert into "fish_reference" ("teamId", "voice", "lang", "sample", "startSec", "endSec", "transcript", "clipHash")
+       values ($1, 'memo-voice', $2, 's', 0, 15, 't', 'h')`,
       [teamA, lang],
     );
-    expect([...(await asActor(v.id, () => pinnedVoices(lang)))]).toEqual(["memo-voice"]);
-    expect([...(await asActor(u.id, () => pinnedVoices(lang)))]).toEqual([]);
+    expect([...(await asActor(v.id, () => listReferences(lang))).keys()]).toEqual(["memo-voice"]);
+    expect([...(await asActor(u.id, () => listReferences(lang))).keys()]).toEqual([]);
   });
 
   it("keeps one override map per team", async () => {

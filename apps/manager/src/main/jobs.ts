@@ -36,11 +36,15 @@ export class JobManager {
 
   constructor(private broadcast: (p: JobProgress) => void) {}
 
-  /** Queues a job and returns its id. The same product on the same game while one is waiting or running gives that job's id. */
+  /**
+   * Queues a job and returns its id. The same product on the same game while one is waiting or running gives that job's
+   * id, unless that one was cancelled and is still stopping.
+   */
   enqueue(spec: JobSpec): string {
     for (const j of this.jobs.values()) {
       if (
         j.state !== 'finished' &&
+        !j.controller.signal.aborted &&
         j.spec.gameId === spec.gameId &&
         j.spec.productId === spec.productId &&
         j.spec.action === spec.action
@@ -70,14 +74,20 @@ export class JobManager {
       )
       job.state = 'finished'
       this.jobs.delete(job.id)
-      job.spec.onDropped?.()
-      job.spec.onEnded?.('cancelled')
+      this.tell(() => job.spec.onDropped?.())
+      this.tell(() => job.spec.onEnded?.('cancelled'))
       this.publish(job, 'cancelled', t('errors.cancelled'))
       this.settle()
       return true
     }
     job.controller.abort()
     return true
+  }
+
+  /** Leaves out removing an addon and publishing a pack: the player asked for those, so they finish. */
+  installsOf(gameId: string): string[] {
+    const installs = ['install', 'repair', 'move']
+    return [...this.jobs.values()].filter((j) => j.spec.gameId === gameId && installs.includes(j.spec.action)).map((j) => j.id)
   }
 
   /** Stops every job (queued ones are dropped, running ones roll back) and resolves when all have ended. */
@@ -118,9 +128,18 @@ export class JobManager {
 
   private emit(job: Job, progress: JobProgress): void {
     try {
-      this.broadcast(progress)
+      this.broadcast({ ...progress, lane: job.lane })
     } catch (err) {
       log('Could not send job progress:', err)
+    }
+  }
+
+  /** A hook that throws must not stop the jobs behind it, or a quit that waits for them all. */
+  private tell(hook: () => void): void {
+    try {
+      hook()
+    } catch (err) {
+      log('A job ended, but what follows it failed:', err)
     }
   }
 
@@ -162,7 +181,7 @@ export class JobManager {
       job.state = 'finished'
       this.jobs.delete(job.id)
       this.running.delete(lane)
-      job.spec.onEnded?.(outcome)
+      this.tell(() => job.spec.onEnded?.(outcome))
       this.settle()
       void this.pump(lane)
     }

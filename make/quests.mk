@@ -58,7 +58,7 @@ endef
         pull-history pull-live pull-recorded package-acted acted history-status sounds package package-audio \
         package-meta icon \
         downloads-status \
-        factions followup-lines compendium-text compendium release release-audio release-audio-dry release-wago release-curse \
+        factions followup-lines language-words compendium-text compendium release release-audio release-audio-dry release-wago release-curse \
         release-dry import-corpus import-locale import-npc-bodies import-barks import-npc-types export-barks fill-locales export-corpus export-ignores export-locale-text export-giver-names export-gossip-text export-chatter-lines \
         sync check-synced full-release upload upload-dry
 
@@ -242,6 +242,12 @@ followup-lines: ## Re-export addons/Spoken_Quests/FollowupLines.lua from the wor
 
 compendium-text: ## Re-export addons/Spoken_Quests/Data/QuestText.lua from the corpus
 	@$(PYTHON) pipelines/quests/tools/export_quest_text.py
+
+# The addon tells a text the character cannot read by these words, so a new client's list has to
+# reach it: a word it lacks reads as a real one. Needs no database.
+
+language-words: ## Re-export addons/Spoken/Data/LanguageWords.lua from the client's tables
+	@$(PYTHON) pipelines/quests/tools/export_language_words.py
 
 # Where each quest is and who may take it, for the same tab, committed for the reason
 # factions.json is: the addon must never need MySQL. The vmangos extraction keeps neither the
@@ -459,7 +465,7 @@ export-ignores: ## line_ignore -> corpus/ignored.json, or build/quests/$(LOCALE)
 
 sync: require-droplet ## Replace the local quests corpus and takes with the droplet's (DESTRUCTIVE)
 	@$(DB_ENV) scripts/db/sync-section.sh quests \
-	  quest_line quest_line_speaker quest_spawn quest_corpus_meta line_ignore npc_bark_set npc_bark \
+	  quest_line quest_line_speaker quest_spawn quest_corpus_meta line_ignore voice_effect npc_bark_set npc_bark \
 	  npc_bark_creature npc_bark_clip
 	@echo "==> rebuild the committed corpus with:  make quests-export-corpus"
 

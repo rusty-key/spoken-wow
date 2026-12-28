@@ -23,7 +23,7 @@ LUA ?= $(shell command -v luajit || command -v lua5.1)
         package-spoken package-spoken-all release-spoken release-spoken-dry \
         release-spoken-all release-spoken-all-dry \
         descriptions descriptions-check descriptions-published \
-        character-models dungeons npc-sounds bosses-extract bosses-export bosses-check bosses-sync bosses-check-synced \
+        character-models dungeons compendium-languages npc-sounds bosses-extract bosses-export bosses-check bosses-sync bosses-check-synced \
         bosses-cameras bosses-nudges \
         bosses-pull-live bosses-sounds bosses-lookup bosses-validate-audio bosses-package-audio \
         bosses-full-release bosses-upload-dry bosses-upload bosses-icon \
@@ -57,9 +57,11 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/languages_test.lua
 	@$(LUA) tests/lua/pack_updates_test.lua
 	@$(LUA) tests/lua/text_packs_test.lua
+	@$(LUA) tests/lua/shipped_text_test.lua
 	@$(LUA) tests/lua/voice_notice_test.lua
 	@$(LUA) tests/lua/slow_reload_test.lua
 	@$(LUA) tests/lua/content_packs_test.lua
+	@$(LUA) tests/lua/retail_modules_test.lua
 	@$(LUA) tests/lua/interface_packs_test.lua
 	@$(LUA) tests/lua/interface_strings_test.lua
 	@$(LUA) tests/lua/developer_tooltip_test.lua
@@ -99,6 +101,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/secret_values_test.lua
 	@$(LUA) tests/lua/developer_hooks_test.lua
 	@$(LUA) tests/lua/developer_log_test.lua
+	@$(LUA) tests/lua/developer_load_test.lua
 	@$(LUA) tests/lua/developer_text_test.lua
 	@$(LUA) tests/lua/developer_camera_test.lua
 	@$(LUA) tests/lua/quests_log_test.lua
@@ -154,6 +157,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/places_openmap_test.lua
 	@$(LUA) tests/lua/places_discovery_test.lua
 	@$(LUA) tests/lua/places_shared_history_test.lua
+	@$(LUA) tests/lua/places_forget_zone_test.lua
 	@$(LUA) tests/lua/subtitle_pages_test.lua
 	@$(LUA) tests/lua/defaults_test.lua
 	@$(LUA) tests/lua/scroll_mode_upgrade_test.lua
@@ -169,19 +173,22 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/module_settings_test.lua
 	@$(LUA) tests/lua/module_profiles_test.lua
 	@$(LUA) tests/lua/new_character_profile_test.lua
-	@$(LUA) tests/lua/realmless_character_test.lua
+	@$(LUA) tests/lua/character_key_test.lua
 	@$(LUA) tests/lua/locale_parity_test.lua
 	@$(LUA) tests/lua/readables_reader_test.lua
 	@$(LUA) tests/lua/readables_playlist_test.lua
 	@$(LUA) tests/lua/readables_dialogueui_test.lua
 	@$(LUA) tests/lua/readables_events_test.lua
+	@$(LUA) tests/lua/unreadable_test.lua
 	@$(LUA) tests/lua/readables_close_test.lua
 	@$(LUA) tests/lua/readables_contribute_test.lua
 	@$(LUA) tests/lua/readables_compendium_test.lua
 	@$(LUA) tests/lua/quests_compendium_test.lua
 	@$(LUA) tests/lua/quests_shift_queue_test.lua
 	@$(LUA) tests/lua/quests_compendium_races_test.lua
+	@$(LUA) tests/lua/quests_pack_content_test.lua
 	@$(LUA) tests/lua/readables_language_test.lua
+	@$(LUA) tests/lua/readables_pack_content_test.lua
 	@$(LUA) tests/lua/gather_test.lua
 	@$(LUA) tests/lua/places_contribute_test.lua
 	@$(LUA) tests/lua/places_language_test.lua
@@ -192,6 +199,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/bosses_leatrix_test.lua
 	@$(LUA) tests/lua/bosses_openmap_test.lua
 	@$(LUA) tests/lua/bosses_audio_test.lua
+	@$(LUA) tests/lua/bosses_pack_content_test.lua
 	@$(LUA) tests/lua/places_story_place_test.lua
 	@$(LUA) tests/lua/places_area_zones_test.lua
 	@$(LUA) tests/lua/places_forever_places_test.lua
@@ -221,7 +229,7 @@ contribute-fixtures:
 
 test: test-player ## Everything: the site, the Node and Python pipelines, the addons
 	@pnpm -r test
-	@node --test scripts/lib/*.test.mjs scripts/audio/*.test.mjs scripts/maintainers/*.test.mjs scripts/db/*.test.mjs pipelines/lib/*.test.mjs deploy/web/bin/*.test.mjs
+	@node --test scripts/lib/*.test.mjs scripts/audio/*.test.mjs scripts/spoken/*.test.mjs scripts/maintainers/*.test.mjs scripts/db/*.test.mjs pipelines/lib/*.test.mjs deploy/web/bin/*.test.mjs
 	@[ -x pipelines/quests/.venv/bin/python ] || { \
 	  echo "No venv at pipelines/quests/.venv -- see the comment above 'test' in the Makefile"; \
 	  exit 1; }
@@ -271,6 +279,12 @@ descriptions-published: ## Record the current descriptions as pasted into the si
 # that file, then the exporters that read it.
 dungeons: ## Rebuild addons/Spoken/Data/Dungeons.lua from pipelines/lib/dungeons.json and the client's Map table
 	@node pipelines/lib/dungeons.mjs
+
+# Quest and book text in every client language, for Azeroth's Compendium and the captions. From the
+# database, so sync it with production first or the addon ships old words, and run quests-compendium
+# and readables-export before it: a quest or page those files lack is left out.
+compendium-languages: ## Write Spoken_Quests' and Spoken_Readables' Text/<lang>.lua from the database (LOCALE=esES for one)
+	@node pipelines/readables/tools/export-languages.mjs $(if $(LOCALE),--lang=$(LOCALE))
 
 # The game clips a pack mutes when it voices greetings, farewells and pissed lines. A file missing
 # from the list plays the game's voice beside ours, so run it when the Forever pin moves.

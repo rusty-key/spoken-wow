@@ -16,6 +16,9 @@ vi.mock("@/lib/users/ui-language", () => ({ uiLangOf: async () => null }));
 const review = vi.hoisted(() => ({ waitingReviews: vi.fn(), liveTeamPacks: vi.fn() }));
 vi.mock("@/lib/releases/review", () => review);
 
+const queue = { active: null, ahead: {} };
+vi.mock("@/lib/releases/queue", () => ({ releaseQueue: async () => queue }));
+
 import Page from "./page";
 
 const waiting = [{ id: "a" }, { id: "b" }] as WaitingVersion[];

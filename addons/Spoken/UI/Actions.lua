@@ -413,7 +413,12 @@ end
 
 function Actions:AddAddonButton(id, spec)
     local at = AddonButtonAt(id)
-    if at then self.addonButtons[at].spec = spec else table.insert(self.addonButtons, { id = id, spec = spec }) end
+    if at then
+        Developer:Log("api", "player button %q added again; the new one replaces it", id)
+        self.addonButtons[at].spec = spec
+    else
+        table.insert(self.addonButtons, { id = id, spec = spec })
+    end
     self:RegisterOptional(HiddenKey(id), spec.label)
     self:PlaceButtonSettings(id)
     if Addon.enabled then Options:UpdateRows() end
@@ -442,34 +447,61 @@ function Actions:PlaceButtons(layout)
 end
 
 function Actions:PlaceButtonSettings(id)
-    if not buttonPage or buttonRows[id] then return end
     local _, entry = AddonButtonAt(id)
-    local key = HiddenKey(id)
-    buttonRows[id] = buttonPage:Keep(function() return AddonButtonAt(id) ~= nil end)
-    buttonPage:Fill(buttonRows[id], function(layout)
-        layout:Section(Addon:Title(entry.spec.addon))
-        layout:Checkbox(entry.spec.label, nil,
+    if not buttonPage then return end
+    local addon, label, key = entry.spec.addon, entry.spec.label, HiddenKey(id)
+    -- One row for each name the button has had, shown while that is its name.
+    local row = id .. "\n" .. addon .. "\n" .. label
+    if buttonRows[row] then return end
+    buttonRows[row] = buttonPage:Keep(function()
+        local _, now = AddonButtonAt(id)
+        return now ~= nil and now.spec.addon == addon and now.spec.label == label
+    end)
+    buttonPage:Fill(buttonRows[row], function(layout)
+        layout:Section(Addon:Title(addon))
+        layout:Checkbox(label, nil,
             function() return not Addon:Profile("Frame").HiddenActions[key] end,
             function(on) Addon:Profile("Frame").HiddenActions[key] = (not on) or nil end, RefreshRows)
     end)
+end
+
+-- `button`'s picture as `spec` has it, once for each spec.
+local function DressAddonButton(button, spec)
+    if button.spokenSpec == spec then return end
+    button.spokenSpec = spec
+    button.glyph:SetTexture(spec.icon)
+    if spec.iconCoords then button.glyph:SetTexCoord(unpack(spec.iconCoords)) else button.glyph:SetTexCoord(0, 1, 0, 1) end
+    button.glyph:SetSize(spec.iconSize or 14, spec.iconSize or 14)
 end
 
 local function AddonButton(controls, id, spec)
     local made = addonMade[controls]
     if not made then made = {}; addonMade[controls] = made end
     local button = made[id]
-    if button then return button end
-    button = Actions.RoundButton(controls, spec.iconSize or 14, nil, true)
-    button.glyph:SetTexture(spec.icon)
-    if spec.iconCoords then button.glyph:SetTexCoord(unpack(spec.iconCoords)) end
-    button:SetScript("OnClick", function(self, mouse) spec.onClick(self, mouse) end)
-    button:SetScript("OnEnter", function(self)
-        if spec.onEnter then return spec.onEnter(self) end
+    if button then
+        DressAddonButton(button, spec)
+        return button
+    end
+    button = Actions.RoundButton(controls, spec.iconSize or 14)
+    DressAddonButton(button, spec)
+    -- The spec is looked up at each use: `id` may have been added again since.
+    local function Now()
+        local _, entry = AddonButtonAt(id)
+        return entry and entry.spec
+    end
+    button:SetScript("OnClick", function(self, mouse)
+        local now = Now()
+        if now then now.onClick(self, mouse) end
+    end)
+    -- Hooked: RoundIcon's own OnEnter brightens the glyph.
+    button:HookScript("OnEnter", function(self)
+        local now = Now()
+        if not now then return end
+        if now.onEnter then return now.onEnter(self) end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(spec.label)
+        GameTooltip:SetText(now.label)
         GameTooltip:Show()
     end)
-    if not spec.onEnter then button:HookScript("OnLeave", function() GameTooltip_Hide() end) end
     made[id] = button
     if spec.setup then
         local ok, err = pcall(spec.setup, button)
@@ -826,6 +858,7 @@ function Actions.WheelSize(delta, key)
     cfg[field] = value
     PlayerFrame:RefreshConfig()
     Transcript:RefreshConfig()
+    Addon:OptionsWritten()
     if Options and Options.UpdateRows then Options:UpdateRows() end
     if shift then return format("%s: %d", L.TRANSCRIPT_SIZE, value) end
     return format("%s: %d%%", key == "SubtitleScale" and L.OPT_SUBTITLE_SIZE or L.OPT_SCALE, math.floor(value * 100 + 0.5))

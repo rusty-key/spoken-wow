@@ -10,7 +10,8 @@ it("says a line for its own side's races, and every class", () => {
   expect(readersFor(["race"], "horde").map(({ race }) => race)).toEqual(["orc", "undead", "tauren", "troll", "windshaper skyborne"]);
   expect(readersFor(["race"], null)).toHaveLength(10);
   expect(readersFor(["class"], "alliance")).toHaveLength(9);
-  expect(readersFor(["race", "class"], "alliance")).toHaveLength(45);
+  // Every pair would be ninety recordings of one phrase.
+  expect(readersFor(["race", "class"], null)).toEqual(readersFor(["class"], null));
   expect(new Set([...RACES.map((race) => RACE_IDS[race]), 0])).toHaveProperty("size", 11);
   expect(new Set([...CLASSES.map((each) => CLASS_IDS[each]), 0])).toHaveProperty("size", 10);
 });

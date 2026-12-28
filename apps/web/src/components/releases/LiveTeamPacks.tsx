@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { packName } from "@/components/releases/packName";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
@@ -44,11 +45,7 @@ function PackRow({ pack }: { pack: LiveTeamPack }) {
   const t = words.releases;
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const name = fill(t.teamSectionInLang, {
-    team: pack.team.name,
-    section: words.menu.sectionsNav[pack.section],
-    lang: langName(pack.lang),
-  });
+  const name = packName(words, pack.team.name, pack);
 
   async function delist() {
     setBusy(true);

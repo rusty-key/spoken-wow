@@ -12,6 +12,7 @@ local source
 -- Data/Creatures.lua, built on first use. Their rows are on instanced maps while Forever spawns them in
 -- the open world, so their fight starts no encounter.
 local byCreature
+Bosses:OnContentAdded(function() byCreature = nil end)
 local function WorldBosses()
 	if byCreature then return byCreature end
 	byCreature = {}

@@ -850,7 +850,6 @@ end
 
 function Subtitle:Update()
     if not Addon.db then return end
-    Addon:WatchPlayerFrames()
     -- A real line always takes the place of the sample.
     local speaking = self:Wanted() and true or false
     if speaking then self.sample = nil end
@@ -858,6 +857,8 @@ function Subtitle:Update()
     if not self.frame then
         if not wanted then return end
         self:Build()
+        -- Before it first shows, so other addons hear of that too.
+        Addon:WatchPlayerFrames()
     end
     self.shadow:SetAlpha(Config().SubtitleShadow or .5)
     self:UpdateControls()

@@ -1,4 +1,4 @@
--- The invitation to rate upcoming voices on the site: a chat line with a link to the copy box,
+-- The invitation to rate new voices on the site: a chat line with a link to the copy box,
 -- shown at every load to a player who hears English voices until the setting hides it, and
 -- again on /sp feedback.
 -- Run with `make test-player`.

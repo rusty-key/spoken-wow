@@ -26,6 +26,9 @@ from collections import Counter
 
 from tts_cli.lua import lua_string
 
+#: The addon's file of them, which tools/export_quest_text.py writes.
+DEFAULT_QUEST_TEXT_PATH = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "addons", "Spoken_Quests", "Data", "QuestText.lua"))
 #: The moments a quest's page shows, in the order a player meets them.
 MOMENTS = ("accept", "progress", "complete")
 #: `$2oa`: the amount of the quest's second objective.
@@ -123,14 +126,29 @@ SpokenQuestsText = {
 """
 
 
-def render(texts: dict) -> str:
-    out = [HEADER]
+#: How deep QuestText.lua's quest entries sit, which worded_quests reads them back by.
+ENTRY_INDENT = "\t"
+
+
+def text_entries(texts: dict, indent: str = ENTRY_INDENT) -> str:
+    """{questID: {moment: text}} as SpokenQuestsText's entries, for the addon's file and a voice
+    pack's content alike."""
+    out = []
     for quest in sorted(texts):
-        out.append(f"\t[{quest}] = {{\n")
+        out.append(f"{indent}[{quest}] = {{\n")
         for moment in MOMENTS:
             text = texts[quest].get(moment)
             if text:
-                out.append(f"\t\t{moment} = {lua_string(text)},\n")
-        out.append("\t},\n")
-    out.append("}\n")
+                out.append(f"{indent}\t{moment} = {lua_string(text)},\n")
+        out.append(f"{indent}}},\n")
     return "".join(out)
+
+
+def worded_quests(path: str = DEFAULT_QUEST_TEXT_PATH) -> set:
+    """The quests a file render wrote has words for."""
+    with open(path, encoding="utf-8") as f:
+        return {int(quest) for quest in re.findall(rf"^{ENTRY_INDENT}\[(\d+)\] = \{{$", f.read(), re.M)}
+
+
+def render(texts: dict) -> str:
+    return HEADER + text_entries(texts) + "}\n"

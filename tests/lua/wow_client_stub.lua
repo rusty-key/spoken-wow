@@ -211,6 +211,24 @@ local function Widget(kind, name)
     function w:SetRoundLayoutToNearestPixel(v) self.roundLayoutToNearestPixel = v end
     function w:GetWidth() return self.width end
     function w:EnableMouse(v) self.mouseEnabled = v and true or false end
+    function w:EnableMouseWheel(v) self.wheelEnabled = v and true or false end
+    function w:RegisterForClicks(...) self.clicks = { ... } end
+    -- The client fires OnClick only for the clicks a button registered, the left button's release
+    -- where it registered none.
+    function w:PressMouse(button)
+        for _, click in ipairs(self.clicks or { "LeftButtonUp" }) do
+            if click == "AnyUp" or click == button .. "Up" then
+                self:Click(button)
+                return
+            end
+        end
+    end
+    -- False where the wheel goes on to the frame behind.
+    function w:TurnWheel(delta)
+        if not (self.wheelEnabled and self.scripts.OnMouseWheel) then return false end
+        self.scripts.OnMouseWheel(self, delta)
+        return true
+    end
     function w:IsMouseEnabled() return self.mouseEnabled and true or false end
     function w:GetHeight() return self.height end
     function w:GetWidth() return self.width end
@@ -389,10 +407,11 @@ local function Widget(kind, name)
     function w:GetModelFileID() return self.creature and 119940 or nil end
     function w:GetOwner() return self.owner end
     function w:SetOwner(o) self.owner = o end
-    function w:Click()
+    function w:Click(button)
+        button = button or "LeftButton"
         local fn = self.enabled ~= false and self.scripts.OnClick
-        if fn then fn(self, "LeftButton") end
-        for _, h in ipairs(self.hooks.OnClick or {}) do h(self, "LeftButton") end
+        if fn then fn(self, button) end
+        for _, h in ipairs(self.hooks.OnClick or {}) do h(self, button) end
     end
     setmetatable(w, { __index = function(_, k)
         -- A method this client does not have stays missing. Everything else a real widget
@@ -497,6 +516,9 @@ function _G.GetQuestText() return world.questText end
 function _G.GetProgressText() return world.progressText end
 function _G.GetRewardText() return world.rewardText end
 function _G.UnitName(unit) return unit == "player" and (world.playerName or "Tester") or world.npcName end
+-- The player's surname is nil except on Forever.
+function _G.UnitNameUnmodified(unit) return _G.UnitName(unit), unit == "player" and world.playerSurname or nil end
+_G.strlenutf8 = _G.strlenutf8 or function(text) return select(2, text:gsub("[^\128-\191]", "")) end
 -- Nil unless a test sets them: a class or race the stub made up would be swapped out of every
 -- text a test captures, and only the tests about that swap should see it happen.
 function _G.UnitClass() return world.playerClass, world.playerClassFile, world.playerClassID end
@@ -1031,6 +1053,13 @@ function _G.StaticPopup_Show(key, ...)
     return dialog
 end
 
+--- What the first popup raised under `key` says, or nil.
+function M.PopupText(key)
+    for _, popup in ipairs(M.popups) do
+        if popup.key == key then return popup.args[1] end
+    end
+end
+
 --- Addons enabled or disabled and UI reloads a scenario asked for. Disabling is recorded
 --- rather than ignored: an addon switching another off when it has nothing to switch off is a
 --- bug a test should be able to see.
@@ -1519,7 +1548,7 @@ function M.LoadSpoken(addonDirectory)
         "UI/MinimalPlayer", "UI/Ellesmere", "UI/DialogueUIPlayer", "UI/DialogueUITransitions", "UI/MinimapButton", "UI/History",
         -- Real LibDeflate, not a hand-faked stub library: Contribute:Encode's round trip through
         -- actual compression is the point of testing it at all.
-        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Chat", "Feedback", "VoiceNotice", "SlowReload" }) do
+        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Data/LanguageWords", "Unreadable", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Chat", "Feedback", "VoiceNotice", "SlowReload" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     -- Azeroth's Compendium, its dungeons and its text view (Compendium.xml).

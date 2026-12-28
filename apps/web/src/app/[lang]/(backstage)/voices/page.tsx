@@ -18,6 +18,7 @@ import { currentSession } from "@/lib/session";
 import { aiAllowedIn } from "@/lib/teams/kind";
 import { FISH_MODELS } from "@/lib/voices/fish";
 import { seedClips } from "@/lib/voices/seedClips";
+import { pinnedVoices } from "@/lib/voices/pins";
 import { listReferences } from "@/lib/voices/references";
 import { listSamples, type Sample } from "@/lib/voices/samples";
 import { slots } from "@/lib/voices/slots";
@@ -77,7 +78,7 @@ export default async function Page({
     });
 
   // The statuses, never the keys: sent to a client component as props.
-  const [all, elevenStatus, fishStatus, voiceStudioStatus, preference, settings, references] =
+  const [all, elevenStatus, fishStatus, voiceStudioStatus, preference, settings, references, pins] =
     await Promise.all([
       slots(lang),
       apiKeyStatus(userId),
@@ -88,6 +89,7 @@ export default async function Page({
       readSettings(lang),
       // Not the account's: a fish.audio reference is a row here, the same for every key.
       listReferences(lang),
+      pinnedVoices(lang, userId),
     ]);
 
   // One readdir per slot, so the roster arrives with its clip counts already filled in
@@ -148,6 +150,7 @@ export default async function Page({
         initialSamples={samples}
         seedSlots={seedSlots}
         initialReferences={Object.fromEntries(references)}
+        initialPins={[...pins]}
         raceTags={settings.config.raceTags}
         voiceStudio={voiceStudio}
         manager={canManageVoices(viewer, lang)}

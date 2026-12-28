@@ -616,6 +616,28 @@ do
     Skin.heightWant = height + 60
     Skin:Tick(0.05)
     Expect("a new height is eased to, not jumped to", Skin.frame:GetHeight() > height and Skin.frame:GetHeight() < height + 60, true)
+    local addon = env.Addon
+    local savedPlace = addon:Layout().DialogueUI
+    addon:Layout().DialogueUI = nil
+    addon.addonPlaces.DialogueUI = { point = "BOTTOM", x = 0, y = 100 }
+    local _, top = Skin:Home()
+    local scale = Skin.frame.spokenBaseScale
+    Expect("...an addon's place at the bottom worked out from the height it settles at",
+        string.format("%.2f", top), string.format("%.2f", (100 + Skin.settledHeight * scale) * UIParent:GetEffectiveScale()))
+    local settled = Skin.settledHeight
+    Skin.settling = { time = 0, from = scale, to = scale, left = 0, toLeft = 0, top = 0, height = 100 }
+    Skin.settledHeight = settled + 40
+    Skin:SettleStep(0.5199)
+    Expect("...and flown to at the height a line taking more room mid-flight gives it",
+        string.format("%.2f", Skin.frame.anchor.y * Skin.frame:GetScale() * UIParent:GetEffectiveScale()), string.format("%.2f", top + 40 * scale * UIParent:GetEffectiveScale()))
+    Skin.settling, Skin.settledHeight = nil, settled
+    Skin.frame:SetScale(scale)
+    addon.addonPlaces.DialogueUI = nil
+    addon:Layout().DialogueUI = savedPlace
+    Skin:PlaceHome()
+    Skin:Layout()
+    height = Skin.frame:GetHeight()
+    Skin.heightWant = height + 60
     Skin:Tick(1)
     Expect("...and reached", tostring(Skin.frame:GetHeight()) .. " " .. tostring(Skin.heightWant), (height + 60) .. " nil")
     Skin:Layout()
@@ -653,6 +675,31 @@ Skin:Tick(0.05)
 Expect("...then fades in as one image", tostring(Skin.frame:IsFrameBuffer()) .. " " .. Skin.content:GetAlpha(), "true 1")
 Skin:Tick(0.4)
 Expect("...itself again once in", tostring(Skin.frame:IsFrameBuffer()) .. " " .. Skin.frame:GetAlpha(), "false 1")
+do
+    -- Another addon's button may change at any time, so the window with one in it is never one image.
+    local images, told = 0, 0
+    local setBuffer = Skin.frame.SetIsFrameBuffer
+    Skin.frame.SetIsFrameBuffer = function(f, on) if on then images = images + 1 end return setBuffer(f, on) end
+    local function FadeOutAndIn()
+        Skin:Tick(1); Skin:SetVisible(false)
+        for _ = 1, 30 do Skin:Tick(0.05) end
+        local gone = Skin.frame:IsShown()
+        Skin:SetVisible(true)
+        for _ = 1, 30 do Skin:Tick(0.05) end
+        return tostring(gone) .. " " .. tostring(Skin.frame:IsShown()) .. " " .. Skin.frame:GetAlpha()
+    end
+    _G.Spoken:AddPlayerButton("Shelf.queue", { addon = "Shelf", label = "Queue", icon = "book", onClick = function() end })
+    Expect("with another addon's button in it, it fades out and in all the same", FadeOutAndIn(), "false true 1")
+    Expect("...but not as one image", images, 0)
+    _G.Spoken:RemovePlayerButton("Shelf.queue")
+    -- The stub runs the hooks on OnShow, and not those on OnHide.
+    local handle = _G.Spoken:RegisterCallback("PLAYER_FRAMES_CHANGED", function() told = told + 1 end)
+    FadeOutAndIn()
+    Expect("...as one again once the button is gone", images, 2)
+    Expect("...switched into and out of it, other addons hear only that it was shown", told, 1)
+    _G.Spoken:UnregisterCallback(handle)
+    Skin.frame.SetIsFrameBuffer = setBuffer
+end
 -- The window takes the wheel only while Ctrl is held over it, unlocked, and never once it is deaf to
 -- the pointer for becoming one image: the camera zooms otherwise.
 do

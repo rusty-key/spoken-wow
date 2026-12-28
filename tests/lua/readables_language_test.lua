@@ -86,8 +86,8 @@ B = Install({ ENGLISH }, "deDE")
 stub.ShowPage({ title = "Stadtregister", number = 1, text = GERMAN_TEXT })
 Expect("D. without a German pack a German page is not recognised", B:PageOnScreen(), nil)
 B = Install({ ENGLISH, INDEXED }, "deDE")
-Expect("D. before it is opened, a German page is titled as the pack's index has it",
-    B:ClipFor(PAGE).present.label, "Stadtregister")
+Expect("D. before it is opened, a German page the pack has no words for is captioned and titled in English",
+    B:ClipFor(PAGE).present.label, "Registry")
 B = Install({ ENGLISH, { addon = "SpokenReadablesAudio_deDE", language = "deDE", pages = GERMAN.pages } }, "deDE")
 Expect("D. ...and as the corpus is where the pack has no index", B:ClipFor(PAGE).present.label, "Registry")
 B = Install({ ENGLISH, INDEXED }, "deDE")
@@ -143,8 +143,8 @@ Expect("D. a pack in another language is not asked", B:PageOnScreen(), nil)
 
 ---------------------------------------------------------------- E. reports
 B = Install({ ENGLISH, GERMAN }, "deDE")
-Expect("E. a translated page with no text never shows English under German audio",
-    B:ClipFor(PAGE).present.transcript, nil)
+Expect("E. a page the Text Language has no words for is captioned in English, the data's own, under German audio",
+    B:ClipFor(PAGE).present.transcript, "English first page.")
 SpokenReadablesAudioPacks.SpokenReadablesAudio_deDE.pages = { [PAGE] = {
     file = "15", len = 2, text = "Gespeicherte deutsche Seite." } }
 Expect("E. new packs provide captions before a page is opened",
@@ -160,8 +160,8 @@ SpokenReadablesSettings.voiceLanguage = "deDE"
 Expect("E. a German voice on an English client is captioned in English, the Text Language",
     B:ClipFor(PAGE).present.transcript, "English first page.")
 SpokenReadablesData.pages[PAGE].text = nil
-Expect("E. ...and in German where English has no words for the page",
-    B:ClipFor(PAGE).present.transcript, "Gespeicherte deutsche Seite.")
+Expect("E. ...and not in the clip's German where English has no words for the page either",
+    B:ClipFor(PAGE).present.transcript, nil)
 -- Two packs in one language, the chosen clip's with no words: the first that has them gives them.
 local TWO = Install({ { addon = "SpokenReadablesAudio_a", pages = { [PAGE] = { file = "15", len = 2 } } },
     { addon = "SpokenReadablesAudio_b", pages = { [PAGE] = { file = "15", len = 2, text = "Words of pack b." } } } })
@@ -180,8 +180,8 @@ _G.Spoken, _G.SpokenEnv = nil, nil
 
 ---------------------------------------------------------------- F. a language no client runs in
 -- Japanese has no index of its own: the page is found by the English client's and read from
--- the Japanese pack, captions included. No client runs in Japanese, so its players are on an
--- English one and read along in the voice's words, not the client's.
+-- the Japanese pack. Its captions are in the Text Language, English on an English client: Japanese
+-- is read in Japanese by choosing it as the Text Language.
 local JAPANESE = { addon = "SpokenReadablesAudio_jaJP", language = "jaJP", pages = {
     [PAGE] = { file = "15", len = 2, text = "Saisho no peji." } } }
 B = Install({ ENGLISH, JAPANESE }, "enUS")
@@ -191,8 +191,8 @@ SpokenReadablesData.index["Registry"][1][B:ChecksumOf("English first page.")] = 
 stub.ShowPage({ title = "Registry", number = 1, text = "English first page." })
 Expect("F. the English index finds the page", B:PageOnScreen(), PAGE)
 Expect("F. ...and the Japanese pack reads it", B:ClipFor(PAGE).language, "jaJP")
-Expect("F. ...captioned in the Japanese pack's own words, not the English client's",
-    B:ClipFor(PAGE).present.transcript, "Saisho no peji.")
+Expect("F. ...captioned in English, the Text Language, not the clip's Japanese",
+    B:ClipFor(PAGE).present.transcript, "English first page.")
 JAPANESE.pages[PAGE].text = nil
 B = Install({ ENGLISH, JAPANESE }, "enUS")
 SpokenReadablesSettings.voiceLanguage = "jaJP"
@@ -212,13 +212,13 @@ late.version = 1
 Expect("F1. ...and is once it is in this one's", #B:GetAudioPacks(), 2)
 
 ---------------------------------------------------------------- F2. a page the corpus has no words for
--- English is the Text Language, but its "" is no words: the recording's language gives them.
+-- English is the Text Language, and its "" is no words: the recording's language does not stand in.
 B = Install({ ENGLISH, { addon = "SpokenReadablesAudio_deDE", language = "deDE", pages = {
     [PAGE] = { file = "15", len = 2, text = "Deutsche Seite." } } } }, "enUS")
 SpokenReadablesSettings.voiceLanguage = "deDE"
 SpokenReadablesData.pages[PAGE].text = ""
-Expect("F2. a page with no words in the corpus is captioned in the recording's",
-    B:ClipFor(PAGE).present.transcript, "Deutsche Seite.")
+Expect("F2. a page with no words in the corpus is not captioned in the recording's",
+    B:ClipFor(PAGE).present.transcript, nil)
 
 ---------------------------------------------------------------- G. pages only a pack has
 do
@@ -414,6 +414,25 @@ Expect("T. a page the pack has no words for is captioned in English", B:ClipFor(
     "English second page.")
 Expect("T. the Compendium reads the Polish words", B:TextLanguagePageText(PAGE), "Pierwsza strona po polsku.")
 Expect("...and the title", B:TitleIn(1, PAGE, "plPL"), "Rejestr")
+Spoken:RegisterText("plPL", "readables", { pages = { [PAGE] = "Witaj, $N." } })
+Expect("T. a text pack's tokens are filled in for the player on a caption", B:ClipFor(PAGE).present.transcript,
+    "Witaj, " .. UnitName("player") .. ".")
+Spoken:RegisterText("plPL", "readables", { pages = { [ONLY_ENGLISH] = "Strona Spoken." } }, true)
+Expect("T. a page no pack has is read in the words Spoken ships", B:PageTextIn(ONLY_ENGLISH, "plPL"), "Strona Spoken.")
+B:RememberPageText(ONLY_ENGLISH, "plPL", "Strona z gry.")
+Expect("...but as the client showed it, once it has", B:PageTextIn(ONLY_ENGLISH, "plPL"), "Strona z gry.")
+B:RememberPageText(ONLY_ENGLISH, "plPL", "Akapit pierwszy. \r\n\r\n\nAkapit drugi.$B")
+Expect("...with its paragraphs", B:PageTextIn(ONLY_ENGLISH, "plPL"), "Akapit pierwszy.\n\nAkapit drugi.")
+Spoken:RegisterText("plPL", "readables", { titles = { [2] = "Tytuł Spoken" } }, true)
+local packTitleOf = B.PackTitleOf
+B.PackTitleOf = function() return "Tytuł z nagrania" end
+Expect("a voice pack's title comes before the one Spoken ships", B:TitleIn(2, PAGE, "plPL"), "Tytuł z nagrania")
+Expect("...and after a text pack's", B:TitleIn(1, PAGE, "plPL"), "Rejestr")
+B.PackTitleOf = function() return nil end
+Expect("...which stands in where no pack has one", B:TitleIn(2, PAGE, "plPL"), "Tytuł Spoken")
+B.PackTitleOf = packTitleOf
+B:RememberPageText(PAGE, "plPL", "Strona z gry.")
+Expect("...which a text pack's words still come before", B:PageTextIn(PAGE, "plPL"), "Witaj, " .. UnitName("player") .. ".")
 Expect("T. words alone are no recording: nothing to play without a voice pack", (function()
     local alone = Install({})
     Polish(alone)

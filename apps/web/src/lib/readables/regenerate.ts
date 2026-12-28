@@ -19,6 +19,7 @@ import { catalogue, type BookPage } from "./catalogue";
 import { shownPage } from "./tools";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import type { Speaker } from "@/lib/generation/speakers/speaker";
+import { gameOf } from "@/lib/teams/store";
 
 async function pageFor(lineId: string, lang: Lang): Promise<BookPage | undefined> {
   return (await catalogue(lang)).find((candidate) => candidate.id === lineId);
@@ -60,7 +61,7 @@ export async function regenerateBookLine(
       lineId: page.id,
       file: page.file,
       spoken: lines ? page.spokenLines : page.spoken,
-      shown: shownPage(page.text, lang),
+      shown: shownPage(page.text, lang, await gameOf(lang)),
       hash,
     },
     createdBy,

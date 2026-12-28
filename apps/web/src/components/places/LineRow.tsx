@@ -5,10 +5,11 @@ import { MadeByCell } from "@/components/MadeBy";
 import { RenameButton } from "@/components/RenameButton";
 import { Untranslated, UntranslatedMark } from "@/components/Untranslated";
 import FilterLink from "@/components/FilterLink";
-import { ChevronDownIcon, PlayIcon } from "lucide-react";
+import { ChevronDownIcon, PauseIcon, PlayIcon } from "lucide-react";
 
 import { RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
 import { useUiText } from "@/components/UiTextProvider";
+import { hasTake } from "@/lib/audio-state";
 import { fill } from "@/lib/site-text/format";
 import { useState } from "react";
 
@@ -27,6 +28,8 @@ type Props<L extends ExplorerLine> = {
   section: Pick<ExplorerSection<L>, "source" | "facetLabel" | "ownLine" | "ownLineText" | "detail">;
   line: L;
   current: boolean;
+  /** This row's clip is sounding now, so its button pauses it. */
+  playing: boolean;
   /** Whether to draw the "Made by" cell: the search sent it, so the viewer works here. */
   showTakes: boolean;
   showMadeBy: boolean;
@@ -100,6 +103,7 @@ export function LineRow<L extends ExplorerLine>({
   section,
   line,
   current,
+  playing,
   showTakes,
   showMadeBy,
   showRecordings,
@@ -128,12 +132,13 @@ export function LineRow<L extends ExplorerLine>({
   const overridable = !unwritten && line.translated !== false;
   const t = useUiText();
   const [expanded, setExpanded] = useState(false);
+  const silent = !hasTake(line.state);
   // Missing or outdated audio makes generating the row's task: a gold button, not a menu item.
-  const needsTake = canRegenerate && !unwritten && (line.state === "missing" || line.state === "stale");
+  const needsTake = canRegenerate && !unwritten && (silent || line.state === "stale");
   const generate: RowAction = {
-    label: line.state === "missing" ? t.catalogue.row.generate : t.catalogue.row.regenerate,
+    label: silent ? t.catalogue.row.generate : t.catalogue.row.regenerate,
     aria: fill(
-      line.state === "missing" ? t.catalogue.row.actions.generateForPlace : t.catalogue.row.actions.regenerateForPlace,
+      silent ? t.catalogue.row.actions.generateForPlace : t.catalogue.row.actions.regenerateForPlace,
       { subject: line.name },
     ),
     disabled: state?.phase === "busy" ? t.catalogue.row.generatingAlready : undefined,
@@ -170,10 +175,14 @@ export function LineRow<L extends ExplorerLine>({
             disabled={!playable}
             onClick={() => onPlay(line)}
             title={playable ? `${line.file}.mp3` : undefined}
-            aria-label={fill(t.catalogue.row.actions.playFor, { subject: line.name })}
+            aria-label={
+              playing
+                ? fill(t.common.pause + " {subject}", { subject: line.name })
+                : fill(t.catalogue.row.actions.playFor, { subject: line.name })
+            }
             className="cat-play"
           >
-            <PlayIcon />
+            {playing ? <PauseIcon className="!ml-0" /> : <PlayIcon />}
           </button>
         )}
       </td>
@@ -254,8 +263,8 @@ export function LineRow<L extends ExplorerLine>({
           ) : state?.phase === "done" ? (
             <StateWord tone="current">v{state.version}</StateWord>
           ) : line.state !== "current" ? (
-            <StateWord tone={line.state}>
-              {line.state === "missing" ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
+            <StateWord tone={silent ? "missing" : "stale"}>
+              {silent ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
             </StateWord>
           ) : unwritten ? null : (
             // Which take is live, and the way to any other. The label IS the control, so

@@ -2,18 +2,17 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { formatBytes, formatDate, formatTime } from '../format'
 import { proxyFieldAfter, shouldWriteProxy } from '../proxy-field'
 import { api, errorText } from '../api'
+import { AudioOutsideSwitch } from '../components/AudioOutsideSwitch'
 import { GameIcon } from '../components/Brand'
 import { Select, Switch } from '../components/Controls'
 import { useAddGame } from '../components/EmptyGames'
 import { Field } from '../components/ContributorField'
 import { RestartButton } from '../components/RestartButton'
 import { IconChevron, IconChevronRight, IconDownload, IconGames, IconGear, IconHeart, IconInfo, IconRefresh, IconUser } from '../components/Icons'
-import type { AudioOutside, SendResult, Settings, UiLanguage } from '@shared/types'
-import { VOICE_FILES, CONTRIBUTION_NAME_MAX_LENGTH, UI_LANGUAGES } from '@shared/types'
+import type { SendResult, Settings, UiLanguage } from '@shared/types'
+import { CONTRIBUTION_NAME_MAX_LENGTH, UI_LANGUAGES } from '@shared/types'
 import { languageName } from '@shared/products'
-import { jobBusy } from '../catalog'
-import { jobLabel } from '../components/JobBar'
-import { jobKey, useStore } from '../store'
+import { useStore } from '../store'
 import { ContributorSection } from './ContributorSection'
 import { REPO_URL, S, SITE_URL } from '../strings'
 
@@ -112,13 +111,11 @@ function GamesSection(): ReactNode {
                       <button type="button" className="btn" title={S.common.showIn(state.platform)} onClick={() => void api().openPath(g.root)}>
                         {S.common.open}
                       </button>
-                      {g.source === 'manual' && (
-                        <button type="button" className="btn" onClick={() => void actions.removeGame(g.id)}>
-                          {S.common.remove}
-                        </button>
-                      )}
+                      <button type="button" className="btn" onClick={() => void actions.removeGame(g.id)}>
+                        {S.common.remove}
+                      </button>
                     </div>
-                    <AudioOutsideSwitch gameId={g.id} />
+                    <AudioOutsideSwitch game={g} />
                   </div>
                 )}
               </li>
@@ -141,45 +138,6 @@ function GamesSection(): ReactNode {
         </p>
       )}
     </section>
-  )
-}
-
-function AudioOutsideSwitch({ gameId }: { gameId: string }): ReactNode {
-  const { state } = useStore()
-  const [now, setNow] = useState<AudioOutside | null>(null)
-  const [error, setError] = useState('')
-  const job = state.jobs[jobKey(gameId, VOICE_FILES)]
-  const busy = jobBusy(job)
-  // The statuses are asked for again when a job ends, and any of them can change this: the move, or a newer Spoken.
-  const statuses = state.statuses[gameId]
-  useEffect(() => {
-    let alive = true
-    void api()
-      .audioOutside(gameId)
-      .then((next) => alive && setNow(next))
-      .catch(() => undefined)
-    return () => {
-      alive = false
-    }
-  }, [gameId, statuses, job?.phase])
-  if (!now?.offered) return null
-  const change = (on: boolean): void => {
-    setError('')
-    void api()
-      .setAudioOutside(gameId, on)
-      .catch((e) => setError(errorText(e)))
-  }
-  const failed = error || (job?.phase === 'error' ? (job.message ?? S.jobs.error) : '')
-  return (
-    <div className="switches">
-      <Switch checked={now.on} disabled={busy} onChange={change} label={S.settings.audioOutside} text={busy ? `${jobLabel(job)}…` : S.settings.audioOutsideText} />
-      {now.left.length > 0 && !busy && <p className="muted">{S.settings.audioOutsideLeft(now.left.join(', '))}</p>}
-      {failed && !busy && (
-        <p className="text-error" role="alert">
-          {failed}
-        </p>
-      )}
-    </div>
   )
 }
 

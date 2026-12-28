@@ -63,16 +63,19 @@ local MARKUP = {
 
 local ENTITIES = { amp = "&", quot = "\"", apos = "'", nbsp = " " }
 
-local function IsMarkup(name)
+--- The name alone is not enough: "<A solitary bandit sits...>" opens with one. A tag's name is
+--- followed by its end or by an attribute.
+local function IsMarkup(name, rest)
 	return MARKUP[lower(name)] == true
+		and (strfind(rest, "^%s*/?$") or strfind(rest, "^%s+[%a_-]+%s*=")) ~= nil
 end
 
 --- unmark in tools/lib/text.mjs. Whitespace is ASCII on both sides: JavaScript's \s would
 --- also take an ideographic space that Lua's %s does not.
 local function Unmark(text)
 	text = gsub(text, "[ \t\n\r\f\v]+", " ")
-	text = gsub(text, "<(/?)([%w_]+)[^>]*>", function(slash, name)
-		if not IsMarkup(name) then return nil end
+	text = gsub(text, "<(/?)([%w_]+)([^>]*)>", function(slash, name, rest)
+		if not IsMarkup(name, rest) then return nil end
 		name = lower(name)
 		if (slash == "" and name == "br") or (slash == "/" and (name == "p" or strfind(name, "^h%d$"))) then
 			return "\n"
@@ -94,8 +97,8 @@ local function Unmark(text)
 end
 
 local function IsSigned(text)
-	for _, name in string.gmatch(text, "<(/?)([%w_]+)[^>]*>") do
-		if IsMarkup(name) then return true end
+	for _, name, rest in string.gmatch(text, "<(/?)([%w_]+)([^>]*)>") do
+		if IsMarkup(name, rest) then return true end
 	end
 	return false
 end

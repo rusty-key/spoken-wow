@@ -40,7 +40,7 @@ import { newVoiceName, type Roster } from "@/lib/voices/roster";
 import { tableOf } from "@/lib/tables";
 import { gameOf, scopeKey, teamOrEnglish } from "@/lib/teams/store";
 import { loadBaseRoster, loadRoster, ROSTER_STAMP } from "@/lib/voices/roster-store";
-import { markClients, type LineClientFacts } from "@/lib/quests/line-client";
+import { markClients, subjectOfLine, type LineClientFacts } from "@/lib/quests/line-client";
 
 
 /**
@@ -298,9 +298,11 @@ async function build(game: Game, lang: Lang, around?: string[]): Promise<CorpusL
   ), loadRoster(lang)]);
 
   if (rows.length === 0 && !around) throw new CorpusEmpty(lang);
+  const inGame = gameMark(game);
 
   return withSoleSpeakers(voiced(rows, roster).map(({ writtenVoice: _written, npcSex, npcBody, ...row }) => ({
     ...row,
+    ...inGame,
     ...(isSex(npcSex) && npcBody ? { npcSex, npcBody } : {}),
     npcType: row.npcType as CorpusLine["npcType"],
     source: row.source as CorpusLine["source"],
@@ -390,11 +392,13 @@ async function buildTranslated(game: Game, lang: Lang, around?: string[]): Promi
   ), loadRoster(lang)]);
 
   if (rows.length === 0 && !around) throw new CorpusEmpty();
+  const inGame = gameMark(game);
 
   return withSoleSpeakers(voiced(rows, roster).map((raw) => {
     const { textMissing, titleMissing, nameMissing, native, englishTitle, englishName, writtenVoice: _written, npcSex, npcBody, ...row } = raw;
     return {
       ...row,
+      ...inGame,
       ...(isSex(npcSex) && npcBody ? { npcSex, npcBody } : {}),
       lang,
       ...(native ? {} : { english: { questTitle: englishTitle, npcName: englishName } }),
@@ -407,6 +411,9 @@ async function buildTranslated(game: Game, lang: Lang, around?: string[]): Promi
     };
   }));
 }
+
+/** CorpusLine.game, left off Classic's lines, which are the most of what a worker holds. */
+const gameMark = (game: Game): Pick<CorpusLine, "game"> => (game === DEFAULT_GAME ? {} : { game });
 
 /** Marks every row of a moment one NPC alone speaks, in place: the rows are this build's own. */
 function withSoleSpeakers(lines: CorpusLine[]): CorpusLine[] {
@@ -445,7 +452,8 @@ const indexKey = Symbol.for("spoken.quests-line-index");
  */
 export async function corpus(lang: Lang = BASE_LANG, named?: Game): Promise<Corpus> {
   const game = named ?? (await gameOf(lang));
-  const stamp = await stampOf(game, lang);
+  const [tables, clients] = await Promise.all([stampOf(game, lang), marksClients(game) ? clientsStamp() : ""]);
+  const stamp = `${tables}|${clients}`;
   return memoByLang(cacheKey, `${game}:${await scopeKey(lang)}`, stamp, async () => {
     const [lines, facts] = await Promise.all([build(game, lang), marksClients(game) ? lineClientFacts(game) : null]);
     return { lines: shareStrings(facts ? markClients(lines, facts) : lines) };
@@ -466,34 +474,51 @@ export async function corpusAround(lang: Lang, around: Around, named?: Game): Pr
   return { lines: marksClients(game) ? markClients(lines, await lineClientFacts(game, lines)) : lines };
 }
 
-/** Retail is one client, and Classic's quest id ranges say nothing of its quests. */
+/** Retail is one client, with nothing to tell apart. */
 const marksClients = (game: Game) => game === DEFAULT_GAME;
 
+const clientsKey = Symbol.for("spoken.quests-clients-stamp");
+const HOUR_MS = 60 * 60 * 1000;
+
 /**
- * What lib/quests/line-client.ts decides a row's client by. Both move only with quest_line and
- * its speakers, which the stamp covers: a contribution's build never changes, and the extract's
- * rows are English, whose quest_line every language's stamp reads.
+ * line_client's part of the stamp, read once an hour. Players add rows all day, more so when a
+ * client is patched, and each would otherwise rebuild every language's catalogue.
  */
+const clientsStamp = () =>
+  memoByLang(clientsKey, "all", String(Math.floor(Date.now() / HOUR_MS)), async () => {
+    const rows = await query<{ stamp: string }>(`select count(*)::text as "stamp" from "line_client"`, []);
+    return rows[0].stamp;
+  });
+
+/** What lib/quests/line-client.ts decides a row's clients by. */
 async function lineClientFacts(game: Game, only?: CorpusLine[]): Promise<LineClientFacts> {
   // Null reads every quest and contribution.
   const questIds = only ? [...new Set(only.flatMap((line) => line.questId ?? []))] : null;
   const contributionIds = only ? [...new Set(only.flatMap((line) => line.contributionId ?? []))] : null;
-  const [quests, contributions] = await Promise.all([
+  const subjects = only ? [...new Set(only.map(subjectOfLine))] : null;
+  const [quests, contributions, sent] = await Promise.all([
     query<{ questId: number }>(
       `select distinct "questId" from ${tableOf(game, "quest_line")}
         where "origin" = 'extracted' and "questId" is not null and ($1::int[] is null or "questId" = any($1))`,
       [questIds],
     ),
-    query<{ id: number; build: string }>(
-      `select c."id", c."build" from ${tableOf(game, "contribution")} c
+    query<{ id: number; builds: string[] }>(
+      `select c."id", c."build" || c."otherBuilds" as "builds" from ${tableOf(game, "contribution")} c
         where c."id" in (select "contributionId" from ${tableOf(game, "quest_line_speaker")} where "contributionId" is not null)
           and ($1::int[] is null or c."id" = any($1))`,
       [contributionIds],
     ),
+    query<{ subject: string; versions: string[] }>(
+      `select "subject", array_agg("version") as "versions" from "line_client"
+        where $1::text[] is null or "subject" = any($1)
+        group by "subject"`,
+      [subjects],
+    ),
   ]);
   return {
     extractedQuests: new Set(quests.map((row) => row.questId)),
-    contributionBuilds: new Map(contributions.map((row) => [row.id, row.build])),
+    contributionBuilds: new Map(contributions.map((row) => [row.id, row.builds])),
+    sentFrom: new Map(sent.map((row) => [row.subject, row.versions])),
   };
 }
 

@@ -14,6 +14,7 @@ import shutil
 
 from tqdm import tqdm
 
+from tts_cli.games import DEFAULT_GAME, INTERFACES
 from tts_cli.ignores import ignored_files, wordless
 from tts_cli.length_table import write_sound_length_table_lua
 from tts_cli.lua import lua_global, lua_string, lua_value
@@ -22,6 +23,8 @@ from tts_cli.naming import (BROADCAST_SOURCES, followup_stem_from_line_id, gossi
                             split_player_gender_prefix, split_voice, subfolder_from_line_id,
                             variant_file_name)
 from tts_cli.npc_bodies import GENDER_SEX, body_name
+from tts_cli.pack_content import pack_quests
+from tts_cli.pack_content import render as render_content
 from tts_cli.bark_tables import bark_tables
 from tts_cli.store import (AUDIO_EXTENSIONS, SUBFOLDERS, audio_extension, durations, line_text, pieces, pieces_folder,
                            quest_titles, stored_files, take_text, word_times)
@@ -102,8 +105,8 @@ def module_lua(module_name: str, extension: str) -> str:
 # AI_VoiceOver read, so one built pack serves every one of them. Drop the inherited pair
 # only once no supported release still looks for it.
 #
-# The Interface line names every client the packs ship for - Era, Anniversary, Forever - as
-# the places and readables packs do. DataModules turns checkAddonVersion off around LoadAddOn, which
+# The Interface line names every client the packs ship for - Era, Anniversary and Forever, or
+# Retail - as the places and readables packs do. DataModules turns checkAddonVersion off around LoadAddOn, which
 # loads a pack a client calls out of date, but Forever build 70170 calls an Interface it does
 # not list incompatible instead, and nothing turns that off: the pack has to name the client.
 DEFAULT_TITLE = "Spoken Audio: Quests"
@@ -143,9 +146,9 @@ def icon_source(language: str = None) -> str:
         raise FileNotFoundError(f"no icon for {language}: {path} (make quests-icon)")
     return path
 
-TOC_HEADER = """## Interface: 11509, 20506, 16001
+TOC_HEADER = """## Interface: {interface}
 ## Title: {title}
-## Notes: Narrated quests and gossip from the Vanilla era, for Spoken Quests.|n|nIt's OK for this addon to appear "disabled" or "out of date", it's compatible with any client and Spoken Quests will load it even if it's disabled or out of date.
+## Notes: Narrated quests and gossip{era}, for Spoken Quests.|n|nIt's OK for this addon to appear "disabled" or "out of date", it's compatible with any client and Spoken Quests will load it even if it's disabled or out of date.
 ## Version: {version}
 ## IconTexture: Interface\\AddOns\\{module}\\{icon}
 ## LoadOnDemand: 1
@@ -470,6 +473,14 @@ def locale_name_tables(tables: dict, names: list) -> dict:
     return out
 
 
+def read_only_in(language: str) -> str:
+    """The Lua that returns unless `language` is the one the words are read in: Spoken's Text
+    Language, which on Auto is the client's. A Spoken without one asks the client's."""
+    return ("if not VoiceOver.Language or (VoiceOver.Language.GetTextLanguage "
+            "and VoiceOver.Language:GetTextLanguage() or VoiceOver.Language:GetClientLanguage()) "
+            f'~= "{language}" then return end\n')
+
+
 def write_lua_table(path: str, module_name: str, table_name: str, data,
                     lang: str = None, only_on: str = None) -> None:
     """One generated table. With `lang`, a copy that exists only on a client in that locale.
@@ -492,9 +503,7 @@ def write_lua_table(path: str, module_name: str, table_name: str, data,
                     f"{module}.ClientLocaleLookups or {{}}\n")
             target = f"{module}.ClientLocaleLookups.{table_name}"
         if only_on:
-            f.write("if not VoiceOver.Language or (VoiceOver.Language.GetTextLanguage "
-                    "and VoiceOver.Language:GetTextLanguage() or VoiceOver.Language:GetClientLanguage()) "
-                    f'~= "{only_on}" then return end\n')
+            f.write(read_only_in(only_on))
         f.write(f"{target} = ")
         f.write(lua_value(data))
         f.write("\n")
@@ -512,7 +521,8 @@ def file_count_keys(module_dir: str) -> list:
 
 
 def module_toc(module_name: str, generated_files: list, version: str = "1.0.1",
-               title: str = DEFAULT_TITLE, language: str = None, extra=(), author: str = None) -> str:
+               title: str = DEFAULT_TITLE, language: str = None, extra=(), author: str = None,
+               game: str = DEFAULT_GAME) -> str:
     """The TOC, listing exactly the files this build produced.
 
     The title is what tells the packs apart in the AddOns list, where five of them can sit at
@@ -523,7 +533,9 @@ def module_toc(module_name: str, generated_files: list, version: str = "1.0.1",
     `author` credits a voice actor team's actors, as their acted packs do; without it the TOC names
     no author.
     """
-    header = TOC_HEADER.format(version=version, title=toc_title(title), module=module_name, icon=ICON_NAME)
+    header = TOC_HEADER.format(version=version, title=toc_title(title), module=module_name, icon=ICON_NAME,
+                               interface=INTERFACES[game],
+                               era=" from the Vanilla era" if game == DEFAULT_GAME else "")
     if author:
         header = header.replace(f"## Version: {version}\n", f"## Version: {version}\n## Author: {author}\n", 1)
     lines = [header]
@@ -542,7 +554,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
                  progress: bool = False, ignored=(), include=None,
                  title: str = DEFAULT_TITLE, language: str = None,
                  locale_text: list = None, icon_language: str = None, toc_extra=(),
-                 locale_names=(), author: str = None, barks=None) -> dict:
+                 locale_names=(), author: str = None, barks=None, listed=None, worded=None) -> dict:
     """Assemble the data module. Returns a report.
 
     An ignored line's audio is left behind as well as its lookup entry, so a take made
@@ -568,6 +580,9 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
 
     `barks` is corpus/barks.json. Only a pack carrying gossip gets the bark tables, built over the
     bark audio it carries.
+
+    `listed` and `worded` are the quests the addon's Data/Compendium.lua lists and Data/QuestText.lua
+    has words for. Given them, the pack carries the rest of its quests as content (pack_content.py).
     """
     if locale_text is not None and (not language or language == "enUS"):
         raise ValueError("locale text belongs to a language pack; pass its language")
@@ -665,7 +680,8 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
 
     # The words of the pack's lines with no take yet, so a quest page reads them in the pack's
     # language, not English. Apart from the take text: they are no voice's, so a text pack's win.
-    lines = {os.path.basename(stem): text for stem, text in line_text(store_dir).items()
+    written_lines = line_text(store_dir)
+    lines = {os.path.basename(stem): text for stem, text in written_lines.items()
              if carried(stem) and os.path.basename(stem) not in texts}
     write_lua_table(os.path.join(generated_dir, "line_text_table.lua"),
                     module_name, "LineTextByFileName", lines, only_on=language or "enUS")
@@ -676,6 +692,21 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
     write_lua_table(os.path.join(generated_dir, "title_table.lua"),
                     module_name, "TitleByQuestID", titles, only_on=language or "enUS")
     written.append("title_table.lua")
+
+    content_rows = {}
+    if listed is not None:
+        corpus_titles = {line["questId"]: line["questTitle"] for line in corpus["lines"]
+                         if line.get("questId") and line.get("questTitle")}
+        stems = {os.path.splitext(rel)[0] for rel in audio} | \
+            {stem for stem in written_lines if carried(stem)}
+        quest_lines, quest_texts = pack_quests(stems, {**written_lines, **words},
+                                               {**corpus_titles, **titles}, listed, worded)
+        if quest_lines or quest_texts:
+            with open(os.path.join(generated_dir, "content.lua"), "w", encoding="utf-8") as f:
+                f.write(render_content(GUARD + "\n" + read_only_in(language or "enUS"), module_name,
+                                       language or "enUS", quest_lines, quest_texts))
+            written.append("content.lua")
+            content_rows = {"content_quests": len(quest_lines), "content_text": len(quest_texts)}
 
     shutil.copy2(icon_source(icon_language or language), os.path.join(module_dir, ICON_NAME))
 
@@ -689,7 +720,8 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
             f.write(f'{lua_global(module_name)}.LookupLocale = "enUS"\n')
     with open(os.path.join(module_dir, module_name + ".toc"), "w", encoding="utf-8") as f:
         f.write(module_toc(module_name, sorted(written), version, title, language,
-                           [*toc_extra, *file_count_keys(module_dir)], author))
+                           [*toc_extra, *file_count_keys(module_dir)], author,
+                           corpus.get("game", DEFAULT_GAME)))
 
     return {
         "moduleDir": module_dir,
@@ -698,7 +730,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
         "tables": sorted(written),
         "tableRows": {**{name: len(data) for name, (_, data) in tables.items()}, **locale_rows,
                       "word_times_table": len(times),
-                      "text_table": len(texts), "title_table": len(titles)},
+                      "text_table": len(texts), "title_table": len(titles), **content_rows},
         "language": language,
     }
 

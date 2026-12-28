@@ -56,6 +56,8 @@ A player with an older Spoken then sees your addon without the feature rather th
 |---|---|
 | `"story:<kind>"` | A kind of story whose module is installed and has registered: `"story:instance"`, `"story:boss"`, `"story:quest"`. |
 | `"stories"`, `"captions"`, `"callbacks"`, `"log"`, `"narrators"`, `"text-packs"`, `"interface-packs"`, `"content-packs"` | The sections of this page. |
+| `"content-quests"` | Content packs may bring quests: the `quests` section of `RegisterContent`. |
+| `"pack-content"` | A voice pack may carry content of its own (`SpokenPackContent`, [CONTENT-PACKS.md](../contributors/CONTENT-PACKS.md)). |
 
 and false for anything else, a name it does not know included. `"log"` means the log calls
 exist; `HasLog()` says whether the log does, with Spoken Developer installed. A name, once listed, is never
@@ -241,14 +243,26 @@ answers false.
 
 ## The player's windows
 
-For an addon that sits beside Spoken's player: adds a button to it, or keeps its own windows clear
-of it.
+For an addon that dresses or places its own windows as Spoken's are, keeps them beside Spoken's, or
+adds a button to Spoken's.
 
 | Call | Returns |
 |---|---|
-| `Spoken:AddPlayerButton(id, spec)` | Puts a round button of yours first in the row of buttons of each of Spoken's windows and of the subtitles. `spec` is `{ addon, label, icon, onClick }`: your addon's folder, the button's name, a texture and `function(button, mouse)`; and, optional, `iconCoords = { l, r, t, b }`, `iconSize`, `onEnter = function(button)` for a tooltip of your own instead of `label`, and `setup = function(button)`, run once on each button made, one per row. The player can hide it on Spoken's page: a checkbox named `label`, under your addon's title. Adding `id` again keeps the buttons already made. Raises for a wrong argument. |
+| `Spoken:GetPlayerOptions()` | A table: `style` (as shown now, a preview included: `"subtitle"`, `"minimal"`, `"classic"`, `"dialogueui"`, `"none"` or a narrator's id), `scale` (Window Size), `locked` (Lock Windows), `hidePortrait`, `lines` (caption lines, 1 or 2), `subtitleScale` (Subtitle Size), `subtitleShadow` (0 to 1). A new table each call, yours to keep. |
+| `Spoken:SetPlayerDefaultPlace(window, point, x, y)` | Where `window` (`"minimal"`, `"classic"` or `"dialogueui"`) rests while the player has not placed it: its `point` `x`, `y` from the same point of `UIParent`, in `UIParent`'s units, at any Window Size. `nil` for `point` gives Spoken's default back. `false` for an unknown window or point. |
+| `Spoken:IsPlayerPlaced(window)` | Whether the player placed that window themselves. |
+| `Spoken:AddPlayerButton(id, spec)` | Puts a round button of yours first in the row of buttons of each of Spoken's windows and of the subtitles. `spec` is `{ addon, label, icon, onClick }`: your addon's folder, the button's name, a texture and `function(button, mouse)`; and, optional, `iconCoords = { l, r, t, b }`, `iconSize`, `onEnter = function(button)` for a tooltip of your own instead of `label`, and `setup = function(button)`, run once on each button made, one per row. The player can hide it on Spoken's page: a checkbox named `label`, under your addon's title. Start `id` with your addon's name (`"MyAddon.queue"`): adding an `id` that is taken replaces that button, on the buttons already made too, whose `setup` does not run again. Raises for a wrong argument. |
 | `Spoken:RemovePlayerButton(id)` | Takes it away, from every row and from the settings. `false` where there is none. |
-| `Spoken:GetPlayerWindows()` | `{ window, subtitles, menu }`: where the window in use, the subtitles and the small window's queue menu are on screen, each `{ left, bottom, width, height }` in `UIParent`'s units from its bottom left, or `nil` while hidden. New tables each call, yours to keep. |
+| `Spoken:GetPlayerWindows()` | `{ window, subtitles, menu }`: where the window in use (Voice Only's controls in that style), the subtitles and the small window's queue menu are on screen, each `{ left, bottom, width, height }` in `UIParent`'s units from its bottom left, or `nil` while hidden, by the player hiding the whole interface too. A narrator's own window is not reported: `window` is `nil` while one is on screen. New tables each call, yours to keep. |
+
+The names `"minimal"`, `"classic"` and `"dialogueui"` are part of the contract, like a function's.
+Each window has one default place, shared by every addon: where two addons call
+`SetPlayerDefaultPlace` for the same window, the last call wins.
+
+The player's own place always comes first: a window they dragged stays there, and a drag after
+`SetPlayerDefaultPlace` saves a place as usual. To send a window back to its default, point the
+player at Reset Positions in Spoken's settings. `PLAYER_OPTIONS_CHANGED` (no payload) fires when one
+of `GetPlayerOptions`' options changes, so a window dressed from them can follow at once.
 
 `PLAYER_FRAMES_CHANGED` (no payload) fires when one of `GetPlayerWindows`' windows is shown or hidden,
 not while the player drags one.
@@ -291,6 +305,7 @@ not a handle.
 | `PART_SWITCHED` | `key, on` | The player switched a part on or off in Spoken's settings. |
 | `PLAY_BUTTONS_SWITCHED` | `place, shown` | Play buttons in `place` were switched on or off, by the setting or a profile change (`ShowsPlayButtons`). |
 | `SPEAKER_CHANGED` | `clip` | Spoken knows more of who speaks a queued line (`GetSpeaker`). |
+| `PLAYER_OPTIONS_CHANGED` | none | One of `GetPlayerOptions`' options changed. |
 | `PLAYER_FRAMES_CHANGED` | none | One of `GetPlayerWindows`' windows was shown or hidden. |
 
 Spoken fires other events for its modules (`SOURCE_REGISTERED`, `CONTRIBUTE_SETTINGS_CHANGED`,
@@ -320,7 +335,7 @@ These give your window the parts Spoken's own windows have, drawn and kept curre
 
 | Call | |
 |---|---|
-| `Spoken:ShowCaptions(parent, width, style?)` | Spoken's captions of the line shown, in `parent` from its top left, `width` wide: the player's Word Size, Rows at Once, Highlight Words and Type Words Out, scrolling as the line is read. Returns the height they take, 0 where the line shows no words. Call it on each `Update` and size your window to it. `style`, optional, draws them your way while you show them: `{ color = { r, g, b }?, shadow = false?, font = path?, size = n?, lineGap = n?, lines = n?, highlight = "\|cff..."? }`, `lines` being the page's lines, which hides the expand button, and `highlight` the colour of the word being read. |
+| `Spoken:ShowCaptions(parent, width, style?)` | Spoken's captions of the line shown, in `parent` from its top left, `width` wide: the player's Word Size, Rows at Once, Highlight Words and Type Words Out, scrolling as the line is read. Returns the height they take, 0 where the line shows no words. Call it on each `Update` and size your window to it. `style`, optional, draws them your way while your narrator is the one on screen, and is ignored otherwise: `{ color = { r, g, b }?, shadow = false?, font = path?, size = n?, lineGap = n?, lines = n?, highlight = "\|cff..."? }`, `lines` being the page's lines, which hides the expand button, and `highlight` the colour of the word being read. |
 | `Spoken:CreateControl(parent, kind)` | One of Spoken's round buttons: `"previous"`, `"pause"` (Pause, then Resume from the sentence; shown only on a line its pack keeps as sentences), `"stop"` (Stop, then Replay), `"skip"` or `"stopall"`. It acts when clicked, has its tooltip, and greys out while it can do nothing. Anchor it yourself. Raises for another `kind`. |
 | `Spoken:CreatePortrait(parent, size)` | Spoken's round portrait. `portrait:SetClip(clip)` shows the line's speaker with the line's badge on the ring, and draws the face again once the game has it. `portrait:SetRingColor(r, g, b)` tints the ring; no colour gives Spoken's back. |
 | `Spoken:CreateActions(parent)` | A row for the line's own buttons: Report, and whatever the module that queued the line adds, minus those the player hid. `row:SetClip(clip)` fills it and sizes the row to them. |
@@ -358,7 +373,7 @@ back with the addon.
 | `Spoken:RegisterText(code, section, data)` | `boolean`: whether the words were kept. A text pack's words of `section` (`"quests"`, `"readables"`, `"bosses"` or `"places"`) in the language `code`. Kept only where `code` is the player's Text Language; English is never kept. |
 | `Spoken:RegisterInterfaceStrings(code, module, strings)` | `boolean`: whether they were kept. An interface pack's strings for `module` (`"Spoken"`, `"Quests"`, `"Places"`, `"Readables"`, `"Bosses"` or `"Developer"`), keyed as that module's English. Kept only where `code` is the session's Interface Language. |
 
-| `Spoken:RegisterContent(section, data)` | `boolean`: whether any of it was taken. A content pack's tables of `section` (`"dungeons"`, `"bosses"`, `"readables"` or `"places"`), merged by id over Spoken's own and every other pack's. |
+| `Spoken:RegisterContent(section, data)` | `boolean`: whether any of it was taken. A content pack's tables of `section` (`"dungeons"`, `"bosses"`, `"readables"`, `"places"` or `"quests"`), merged by id over Spoken's own and every other pack's. |
 
 All three return false, and raise nothing, for a value of the wrong kind, so a pack never breaks a
 login. What the tables hold is in [TEXT-PACKS.md](../contributors/TEXT-PACKS.md),

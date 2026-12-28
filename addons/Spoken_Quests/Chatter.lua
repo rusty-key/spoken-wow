@@ -153,9 +153,12 @@ function Chatter:Setup()
     local frame = CreateFrame("Frame")
     self.frame = frame
     -- An NPC speaking to everybody near it, and whispering to this player alone.
-    for _, event in ipairs({ "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_WHISPER",
-        "CHAT_MSG_RAID_BOSS_WHISPER" }) do
-        frame:RegisterEvent(event)
+    -- Match refuses every other language, and the client cannot change its own mid-session.
+    if Followup.ClientSpeaksExportLanguage() then
+        for _, event in ipairs({ "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_WHISPER",
+            "CHAT_MSG_RAID_BOSS_WHISPER" }) do
+            frame:RegisterEvent(event)
+        end
     end
     frame:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)
         Chatter:OnChat(event, a1, a2, a12)

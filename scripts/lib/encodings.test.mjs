@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { filterArgs, LEVEL, LEVEL_LUFS, LEVEL_MAX_LIFT_DB, levelChain, parseLoudness, PLAIN, SOFT, SOFT_CEILING_LUFS, softChain } from "./encodings.mjs";
+import { cacheSuffix, filterArgs, LEVEL, LEVEL_LUFS, LEVEL_MAX_LIFT_DB, levelChain, parseLoudness, PLAIN, SOFT, SOFT_CEILING_LUFS, softChain } from "./encodings.mjs";
 
 test("reads the integrated loudness from ebur128's summary, not its running lines", () => {
   const stderr = [
@@ -38,6 +38,12 @@ test("filters nothing for the plain profile and refuses one it does not know", a
   assert.deepEqual(await filterArgs(PLAIN, ["-i", "x.mp3"]), []);
   await assert.rejects(filterArgs("ogg-q9", ["-i", "x.mp3"]), /unknown encoding profile/);
   assert.notEqual(SOFT, PLAIN);
+});
+
+test("names a clip with voice effects apart in a build's cache, and a clip without them as before", () => {
+  assert.equal(cacheSuffix(PLAIN), "");
+  assert.match(cacheSuffix(`${PLAIN}+lowshelf=120:-1.5`), /^-[0-9a-f]{8}$/);
+  assert.notEqual(cacheSuffix(`${PLAIN}+lowshelf=120:-1.5`), cacheSuffix(`${PLAIN}+lowshelf=120:-2`));
 });
 
 const ffmpeg = (() => {
@@ -75,4 +81,24 @@ test("ships a hot voice and a quiet one at one loudness, under full scale", { sk
     assert.ok(Math.abs(loudness - LEVEL_LUFS) < 0.5, `${name} shipped at ${loudness} LUFS`);
     assert.ok(peak < -2, `${name} peaks at ${peak} dBFS`);
   }
+});
+
+test("applies a voice's effects before the profile levels it, and lets the reverb ring out", { skip: !ffmpeg && "needs ffmpeg" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "encodings-"));
+  const master = join(dir, "hot.mp3");
+  execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "aevalsrc=0.95*sin(2*PI*300*t):d=2:s=44100", master]);
+  const effects = "double=-10:20:4:7;reverb=-15:40:1:4500";
+  const ship = async (key) => {
+    const shipped = join(dir, `${key.replace(/\W/g, "-")}.wav`);
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", master, ...(await filterArgs(key, ["-i", master])), "-ac", "1", shipped]);
+    const { stderr } = spawnSync("ffmpeg", ["-nostdin", "-hide_banner", "-nostats", "-i", shipped, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8" });
+    const seconds = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", shipped], { encoding: "utf8" }));
+    return { loudness: parseLoudness(stderr), peak: Number(/Peak:\s+(-?[\d.]+) dBFS/.exec(stderr)[1]), seconds };
+  };
+  const plain = await ship(`${PLAIN}+${effects}`);
+  assert.ok(plain.seconds > 3, `the reverb was cut off at ${plain.seconds} s`);
+  assert.ok(plain.peak < -2, `peaks at ${plain.peak} dBFS`);
+  const level = await ship(`${LEVEL}+${effects}`);
+  assert.ok(Math.abs(level.loudness - LEVEL_LUFS) < 1, `shipped at ${level.loudness} LUFS`);
+  await assert.rejects(filterArgs(`${PLAIN}+echo=1`, ["-i", master]), /unknown step "echo"/);
 });

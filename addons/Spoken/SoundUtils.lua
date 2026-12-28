@@ -116,9 +116,9 @@ function SoundUtils:WhyInaudible(channel)
     return nil
 end
 
--- Spoken Manager can keep a voice pack's audio in Sound\Spoken\<pack>\ instead of the pack's own
--- folder: the client looks through every file in AddOns on each /reload, which freezes the game
--- for seconds once a few packs are installed. It does not look through Sound\.
+-- Spoken Manager, or the player by hand, can keep a voice pack's audio in Sound\Spoken\<pack>\ instead
+-- of the pack's own folder: the client looks through every file in AddOns on each /reload, which
+-- freezes the game for seconds once a few packs are installed. It does not look through Sound\.
 local PACK_FILE = "^Interface\\AddOns\\(Spoken%a-Audio[^\\]*\\.+)$"
 
 --- AddOns is tried first: a clip in both places

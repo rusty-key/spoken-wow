@@ -164,16 +164,22 @@ local function coverage(code)
 	return nil
 end
 
--- A built-in language is ready when every lore line has a translation (and, for a
--- non-English one, an alias table). Interface strings are not required -- they
--- fall back to English per key. Computed at build time rather than counted
--- here, because the addon cannot know how many lines there are supposed to be.
+-- A built-in language is ready when any lore line has a translation (and, for a
+-- non-English one, an alias table); a place it lacks is not told. Interface
+-- strings are not required -- they fall back to English per key. Computed at
+-- build time: only the active language's lore is loaded here to look at.
 -- A pack that carries lore is taken at its word: the addon cannot count its lines either.
 function SpokenPlaces:IsLanguageReady(code)
 	if code == BASE then
 		return true
 	end
-	local covered = coverage(code)
+	-- Data/Languages.lua counts Classic's lines. Where those are dropped a language has only what the
+	-- packs bring, and without any it would read as empty pages in place of English.
+	local builtinLore = not (Spoken and Spoken.HasBuiltinContent) or Spoken:HasBuiltinContent()
+	if not builtinLore and (ContentLore(code, "zones") or ContentLore(code, "subzones")) then
+		return true
+	end
+	local covered = builtinLore and coverage(code)
 	if covered and covered.ready then
 		return true
 	end
@@ -237,7 +243,7 @@ function SpokenPlaces:IsLanguageSelectable(code)
 	return self:IsLanguageReady(code) or self:IsPreviewingLanguage()
 end
 
--- What Auto reads: the client's own language once it is finished, English until
+-- What Auto reads: the client's own language once it is ready, English until
 -- then. Options names it beside Auto, so a player can see what they will get
 -- without having to pick it -- and picking it would pin them to it.
 function SpokenPlaces:GetAutoLanguage()

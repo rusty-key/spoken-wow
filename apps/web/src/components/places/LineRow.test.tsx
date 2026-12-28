@@ -41,6 +41,7 @@ function row(line: ResultLine, may: { canRegenerate: boolean; canEdit: boolean }
             section={{ source: "places", facetLabel: "Zone", ownLineText: "Zone line" }}
             line={line}
             current={false}
+            playing={false}
             showTakes
             showMadeBy={false}
             showRecordings={false}
@@ -136,4 +137,9 @@ test("a line with no audio offers Generate on the row, and current audio keeps i
 test("Generate waits while the line is already generating", () => {
   row({ ...goldshire, state: "missing" }, { canRegenerate: true, canEdit: true }, { phase: "busy" });
   expect(screen.getByRole("button", { name: "Generate Goldshire" })).toHaveProperty("disabled", true);
+});
+
+test("an untranslated line reads as no audio", () => {
+  row({ ...goldshire, state: "untranslated", translated: false }, { canRegenerate: true, canEdit: true });
+  expect(screen.queryByText("no audio")).not.toBeNull();
 });

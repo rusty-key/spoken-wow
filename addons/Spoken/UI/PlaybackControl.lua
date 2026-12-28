@@ -213,6 +213,7 @@ function PlaybackControl:Initialize()
             self:UpdateControls()
         end
     end)
+    Addon:WatchPlayerFrames()
     self:RefreshConfig()
 end
 

@@ -398,6 +398,30 @@ box:SetChecked(false); box.scripts.OnClick(box)
 Expect("...off, the button goes and the row closes up", tostring(mine:IsShown()) .. " " .. tostring(M.controls:GetWidth() == bare), "false true")
 box:SetChecked(true); box.scripts.OnClick(box)
 Expect("...on, the same button is back", tostring(mine:IsShown()) .. " " .. setups, "true 1")
+Expect("...its glyph brightens under the pointer, as Spoken's own do", Try(function()
+    local before = mine.glyph:GetAlpha()
+    for _, fn in ipairs(mine.hooks.OnEnter or {}) do fn(mine) end
+    return mine.glyph:GetAlpha() > before end), true)
+
+-- The same id again, from an addon that changed its mind or another that took the name.
+local logged, second = nil, nil
+local Log = env.Developer.Log
+env.Developer.Log = function(self, area, text, ...) if text:find("player button") then logged = text:format(...) end return Log(self, area, text, ...) end
+Spoken:AddPlayerButton("queue", Spec({ label = "Shelf Queue", icon = "Interface/Icons/New", onClick = function(b) second = b end }))
+env.Developer.Log = Log
+Expect("an id added again: the button already made has the new picture", mine.glyph:GetTexture(), "Interface/Icons/New")
+clicked = nil
+mine:GetScript("OnClick")(mine, "LeftButton")
+Expect("...and the new click, set up only once", tostring(second == mine) .. " " .. tostring(clicked) .. " " .. setups, "true nil 1")
+Expect("...the log says it was replaced", logged, 'player button "queue" added again; the new one replaces it')
+local names = {}
+for _, entry in ipairs(_G.SpokenOptionsPanel.layout.entries) do
+    if entry.label == "Reading Queue" or entry.label == "Shelf Queue" then
+        names[entry.label] = entry.frame.layoutRow.shown
+        if entry.label == "Shelf Queue" then box = entry.frame end
+    end
+end
+Expect("...its checkbox has the new name", tostring(names["Reading Queue"]) .. " " .. tostring(names["Shelf Queue"]), "false true")
 Expect("RemovePlayerButton takes it away", tostring(Spoken:RemovePlayerButton("queue")) .. " " .. tostring(mine:IsShown())
     .. " " .. tostring(M.controls:GetWidth() == bare), "true false true")
 Expect("...its checkbox too", box.layoutRow.shown, false)
@@ -409,6 +433,14 @@ Expect("GetPlayerWindows: the window in use, its size in UIParent's units", Try(
 Expect("...a table of its own, not the frame", at.window ~= M.frame and at.window.GetWidth, nil)
 Expect("...new on every call", Spoken:GetPlayerWindows() ~= at and Spoken:GetPlayerWindows().window ~= at.window, true)
 Expect("...the menu nil while it is hidden", at.menu, nil)
+UIParent.IsVisible, UIParent.wasVisible = function() return false end, UIParent.IsVisible
+local isVisible = M.frame.IsVisible
+M.frame.IsVisible = function(self) return self.shown and UIParent:IsVisible() end
+M.frame.IsShown = function(self) return self.shown end
+Expect("...and nil while the player hides the whole interface", Spoken:GetPlayerWindows().window, nil)
+UIParent.IsVisible, UIParent.wasVisible = UIParent.wasVisible, nil
+M.frame.IsVisible = isVisible
+M.frame.IsShown = nil
 local told = 0
 local fh = Spoken:RegisterCallback("PLAYER_FRAMES_CHANGED", function() told = told + 1 end)
 -- The stub's Hide runs a frame's own OnHide and not the hooks on it, which the client runs too.
@@ -420,6 +452,111 @@ M.frame:Show()
 Expect("...and when it shows", told, 2)
 Spoken:UnregisterCallback(fh)
 env.SoundQueue:RemoveAllSoundsFromQueue()
+
+---------------------------------------------------------------- another addon reads the options and places the window
+local Spoken = _G.Spoken
+local opts = Spoken:GetPlayerOptions()
+Expect("GetPlayerOptions: the style shown and Window Size", opts.style .. " " .. opts.scale, "minimal 0.7")
+Expect("...the caption lines, the portrait, the lock", opts.lines .. " " .. tostring(opts.hidePortrait) .. " " .. tostring(opts.locked), "2 false false")
+opts.lines = 99
+Expect("...a new table on every call, ours to change", Spoken:GetPlayerOptions().lines, 2)
+local told = 0
+local optHandle = Spoken:RegisterCallback("PLAYER_OPTIONS_CHANGED", function() told = told + 1 end)
+env.Addon:OptionsWritten()
+Expect("PLAYER_OPTIONS_CHANGED: not fired when a write changes nothing", told, 0)
+env.Addon.db.profile.Frame.HidePortrait = true
+env.Subtitle:Update(); env.PlayerFrame:RefreshConfig(); env.Transcript:RefreshConfig(); env.Transcript:Update()
+Expect("...nor looked for as the windows and captions are drawn", told, 0)
+env.Addon:OptionsWritten()
+Expect("...fired once where the option is written", told .. " " .. tostring(Spoken:GetPlayerOptions().hidePortrait), "1 true")
+env.Addon.db.profile.Frame.HidePortrait = false
+env.Addon:OptionsWritten()
+local ctrl = _G.IsControlKeyDown
+_G.IsControlKeyDown = function() return true end
+env.Actions.WheelSize(1, "FrameScale")
+Expect("...Ctrl and the wheel, Window Size", told .. " " .. Spoken:GetPlayerOptions().scale, "3 0.75")
+env.Actions.WheelSize(-1, "FrameScale")
+_G.IsControlKeyDown = ctrl
+local shownThen, linesThen
+local appliedHandle = Spoken:RegisterCallback("PLAYER_OPTIONS_CHANGED", function()
+    shownThen, linesThen = Spoken:GetPlayerFrame(), M.frame:GetHeight()
+end)
+SlashCmdList.SPOKEN("style large")
+Expect("...another narrator style", told .. " " .. Spoken:GetPlayerOptions().style, "5 classic")
+Expect("...once its window is the player's", shownThen, env.PlayerFrame.frame)
+SlashCmdList.SPOKEN("style small")
+quests:Enqueue(Line("Rows"))
+SlashCmdList.SPOKEN("rows 1")
+Expect("...and once the window has its new lines", linesThen, M.frame:GetHeight())
+SlashCmdList.SPOKEN("rows 2")
+env.SoundQueue:RemoveAllSoundsFromQueue()
+Spoken:UnregisterCallback(appliedHandle)
+Spoken:UnregisterCallback(optHandle)
+
+Expect("SetPlayerDefaultPlace refuses a window Spoken does not have", Spoken:SetPlayerDefaultPlace("map", "TOP", 0, 0), false)
+Expect("...and a point that is none", Spoken:SetPlayerDefaultPlace("minimal", "MIDDLE", 0, 0), false)
+env.Addon:Layout().Minimal = nil
+Expect("IsPlayerPlaced: not placed", Spoken:IsPlayerPlaced("minimal"), false)
+Expect("SetPlayerDefaultPlace takes the small window", Spoken:SetPlayerDefaultPlace("minimal", "BOTTOM", 0, 140), true)
+local function At(frame) local p, to, rp, x, y = frame:GetPoint(1); return string.format("%s %s %s %.0f", p, rp, tostring(to == UIParent), y) end
+-- In UIParent's units: at Window Size 0.7, 140 is 200 in the window's own.
+Expect("...rests there now, in UIParent's units at its Window Size", At(M.frame), "BOTTOM BOTTOM true 200")
+env.Addon.db.profile.Frame.FrameScale = 1
+env.PlayerFrame:RefreshConfig()
+Expect("...and stays there at another Window Size", At(M.frame), "BOTTOM BOTTOM true 140")
+env.Addon.db.profile.Frame.FrameScale = 0.7
+env.PlayerFrame:RefreshConfig()
+env.Addon:Layout().Minimal = { left = 300, top = 500, width = 320 }
+env.Addon:RestoreLayout("Minimal", M.frame)
+env.PlayerFrame:RefreshConfig()
+Expect("a window the player placed keeps its place", At(M.frame), "TOPLEFT BOTTOMLEFT true 500")
+Expect("IsPlayerPlaced: placed", Spoken:IsPlayerPlaced("minimal"), true)
+Spoken:SetPlayerDefaultPlace("minimal", "TOP", 0, -100)
+Expect("...even when an addon gives another default", At(M.frame), "TOPLEFT BOTTOMLEFT true 500")
+env.PlayerFrame:Reset()
+Expect("the player's Reset Positions forgets it: the addon's default", tostring(Spoken:IsPlayerPlaced("minimal")) .. " " .. At(M.frame), "false TOP TOP true -143")
+M.clip = nil
+M:Layout()
+Spoken:SetPlayerDefaultPlace("minimal", "BOTTOM", 0, 140)
+local before = M.frame:GetHeight()
+quests:Enqueue(Line("Tall"))
+Expect("a line with words makes it taller", M.frame:GetHeight() > before, true)
+Expect("...still at the addon's place", At(M.frame), "BOTTOM BOTTOM true 200")
+env.PlayerFrame:RefreshConfig()
+Expect("...a setting changed moves nothing", At(M.frame), "BOTTOM BOTTOM true 200")
+M.frame:ClearAllPoints()
+M.frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 5, 5)
+M:Layout()
+Expect("...nor does a layout pull it from under the player dragging it", select(1, M.frame:GetPoint(1)), "TOPLEFT")
+env.SoundQueue:RemoveAllSoundsFromQueue()
+Spoken:SetPlayerDefaultPlace("minimal", "BOTTOM", 0, 150)
+_G.IsControlKeyDown = function() return true end
+M:Wheel(1)
+Expect("Ctrl and the wheel leave it at the addon's default, at its new size", At(M.frame), "BOTTOM BOTTOM true 200")
+M:Wheel(-1)
+Spoken:SetPlayerDefaultPlace("minimal", nil)
+Expect("...nil gives Spoken's default back", At(M.frame), "BOTTOM BOTTOM true 200")
+M:Wheel(1)
+Expect("...where the wheel keeps its top left corner put", select(1, M.frame:GetPoint(1)), "TOPLEFT")
+M:Wheel(-1)
+_G.IsControlKeyDown = ctrl
+M:Reset()
+
+local host = CreateFrame("Frame")
+host:SetScale(0.5)
+env.Addon:SetPlayerStyle("classic")
+env.Addon:SetPlayerHost(host)
+Spoken:SetPlayerDefaultPlace("classic", "BOTTOM", 0, 140)
+Expect("the large window given a default while on a host of another scale", At(env.PlayerFrame.frame), "BOTTOM BOTTOM true 200")
+env.Addon:SetPlayerHost(nil)
+Spoken:SetPlayerDefaultPlace("classic", nil)
+
+stub.ResetFrames()
+env = stub.LoadSpoken(SPOKEN)
+env.Addon.db.profile.Frame.Style = "minimal"
+_G.Spoken:SetPlayerDefaultPlace("classic", "TOP", 0, -100)
+env.Addon:Enable()
+Expect("a default for the large window leaves the small one at its own", At(env.MinimalPlayer.frame), "BOTTOM BOTTOM true 200")
 
 if Failures() > 0 then stub.print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 stub.print("\nAll small window tests passed")

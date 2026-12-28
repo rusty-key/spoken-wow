@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cannotBeHad, dungeonsOf, foreverQuests, isTemplateCopy, typeOf } from "./places.mjs";
+import {
+  bookOwners, cannotBeHad, dungeonsOf, foreverQuests, isTemplateCopy, keptPlaces, placeBook, infoLua, provingQuests,
+  typeOf, unplacedPlace,
+} from "./book-info.mjs";
 
 test("a difficulty or test copy of a creature is not a source", () => {
   assert.equal(isTemplateCopy("Alliance Sentinel (1)"), true);
@@ -110,4 +113,55 @@ test("a quest is Forever's when the corpus voices it or the client's QuestV2 lis
   const quests = foreverQuests([{ questId: 579 }, { questId: null }, {}], [{ ID: "417" }, { ID: "1124" }]);
   assert.deepEqual([...quests].sort((a, b) => a - b), [417, 579, 1124]);
   assert.equal(quests.has(26855), false);
+});
+
+const ROWS = [
+  { pageId: "nminted", bookId: "nbook", ownerKind: "object", ownerIds: [990001] },
+  { pageId: "nminted2", bookId: "nbook", ownerKind: "object", ownerIds: [990001] },
+  { pageId: "nletter", bookId: "nletter", ownerKind: "item", ownerIds: [8383, 990002] },
+];
+
+test("a book's owners are its way into the world database, the letter copy left out", () => {
+  assert.deepEqual([...bookOwners(ROWS.slice(0, 2)).objects], [990001]);
+  assert.deepEqual([...bookOwners(ROWS.slice(0, 2)).items], []);
+  assert.deepEqual([...bookOwners(ROWS.slice(2)).items], [990002]);
+});
+
+test("a place lists its zones, a dungeon's spawn under the zone of its entrance", () => {
+  const place = placeBook({ kind: "world", type: "plaque", spots: new Set([-389, 1440]) }, { 389: 1454 }, 8);
+  assert.deepEqual(place, { kind: "world", type: "plaque", zones: [1440, 1454], dungeons: [389] });
+  assert.equal(infoLua(place), '{ kind = "world", type = "plaque", zones = { 1440, 1454 }, dungeons = { 389 } }');
+});
+
+test("a place had in too many zones is wide, and an event's names it", () => {
+  const spots = new Set([1, 2, 3, 4]);
+  const place = placeBook({ kind: "carried", type: "letter", event: "winterveil", spots }, {}, 3);
+  assert.equal(infoLua(place), '{ kind = "carried", type = "letter", event = "winterveil", wide = true }');
+});
+
+test("a place names the quests that prove it was had", () => {
+  assert.equal(infoLua({ kind: "carried", type: "letter", zones: [1429], quests: [4, 30] }),
+    '{ kind = "carried", type = "letter", zones = { 1429 }, quests = { 4, 30 } }');
+});
+
+test("a readable read from nowhere known is typed and has no kind", () => {
+  assert.equal(infoLua(unplacedPlace({ title: "Mountaineer Gretchen's Report", texts: ["Words."] })), '{ type = "scroll" }');
+});
+
+test("without the world DB a book keeps its place, a new minted one has no origin, and an extracted one with none stays out", () => {
+  const book = (title) => ({ title, rows: [{ text: "Words." }] });
+  const books = new Map([[15, book("A Letter")], [16, book("A Page")], ["nold", book("Old Note")], ["nnew", book("Ranger's Report")],
+    [17, book("Deprecated Letter")]]);
+  const placed = { kind: "carried", type: "letter", zones: [1429] };
+  const known = new Map([[15, placed], ["nold", { kind: "world", type: "note", zones: [1436] }], [17, placed], ["ngone", placed]]);
+  const { places, added, left } = keptPlaces(books, known);
+  assert.deepEqual([...places], [[15, placed], ["nold", known.get("nold")], ["nnew", { type: "scroll" }]]);
+  assert.deepEqual([added, left], [["nnew"], [16]]);
+});
+
+test("a book is proved by every Forever quest that gives or takes one of its items, once each", () => {
+  const itemBook = new Map([[745, 209], [746, 209], [277976, "nc0bf109d"]]);
+  const pairs = [[30, 745], [4, 746], [30, 746], [97277, 277976], [25000, 745], [4, 999]];
+  assert.deepEqual([...provingQuests(pairs, itemBook, new Set([4, 30, 97277]))],
+    [[209, [4, 30]], ["nc0bf109d", [97277]]]);
 });

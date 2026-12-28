@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   builtinPlayerWordsOf,
   isBuiltinPlayerWords,
+  playerWordsSql,
   registerPlayerWordRows,
   speakPlayerTokens,
   speakQuestTokens,
@@ -144,4 +145,27 @@ test("a branch with full-width separators or a lost g is spoken on the reader's 
   // Han with no `;` has no end to its female field, and a Latin one reads as a token: both stay.
   assert.equal(speakQuestTokens("你好，$先生:小姐。", "zhTW"), "你好，$先生:小姐。");
   assert.equal(speakQuestTokens("Ihr seid $einen würdigen Schüler:eine würdige Schülerin;.", "deDE"), "Ihr seid $einen würdigen Schüler:eine würdige Schülerin;.");
+});
+
+test("each game says its own words, and one with none does not borrow the other's", () => {
+  const words = (name) => `{"m": {"name": "${name}", "race": "${name}"}, "f": {"name": "${name}", "race": "${name}"}}`;
+  registerPlayerWordRows([["xxXX", words("classico")], ["deDE", words("Held")]], "classic");
+  try {
+    assert.equal(speakPlayerTokens("Hi, $N.", "xxXX", null, "classic"), "Hi, classico.");
+    assert.equal(speakPlayerTokens("Hi, $N.", "xxXX", null, "retail"), "Hi, $N.");
+    // A client's language still has Spoken's own words.
+    assert.equal(speakPlayerTokens("Hallo, $N.", "deDE", null, "retail"), "Hallo, Abenteurer.");
+    registerPlayerWordRows([["xxXX", words("moderno")]], "retail");
+    assert.equal(speakPlayerTokens("Hi, $N.", "xxXX", null, "retail"), "Hi, moderno.");
+    assert.equal(speakPlayerTokens("Hi, $N.", "xxXX", null, "classic"), "Hi, classico.");
+  } finally {
+    registerPlayerWordRows([], "classic");
+    registerPlayerWordRows([], "retail");
+  }
+});
+
+test("a build reads its own game's words", () => {
+  assert.match(playerWordsSql("classic"), /"playerWords"/);
+  assert.match(playerWordsSql("retail"), /"retailPlayerWords"/);
+  assert.throws(() => playerWordsSql("other"), /not a game/);
 });

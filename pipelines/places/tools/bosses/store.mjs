@@ -134,8 +134,9 @@ export async function recordName(kind, entityId, lang, name) {
 
 /** Current names of one kind, entityId -> lang -> name. */
 export async function readNames(kind) {
+  const game = await releaseGame(query);
   const { rows } = await query(
-    `select "entityId", "lang", "name" from "entity_name" where "isCurrent" and "kind" = $1`,
+    `select "entityId", "lang", "name" from ${tableOf(game, "entity_name")} where "isCurrent" and "kind" = $1`,
     [kind],
   );
   const out = new Map();

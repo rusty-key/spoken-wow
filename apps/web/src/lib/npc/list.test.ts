@@ -23,7 +23,7 @@ function npc(npcId: number, overrides: Partial<NpcRow> = {}): NpcRow {
     doubtful: false,
     flavorOptions: [],
     conflict: [],
-    client: null,
+    clients: [],
     bodies: [],
     direction: null,
     languageDirection: null,
@@ -80,9 +80,15 @@ describe("pageOfNpcs", () => {
   });
 
   it("keeps the focus clients and the extract's NPCs by default", () => {
-    const rows = [npc(1, { client: null }), npc(2, { client: "forever" }), npc(3, { client: "retail" })];
+    const rows = [npc(1), npc(2, { clients: ["forever"] }), npc(3, { clients: ["retail"] })];
     expect(pageOfNpcs(rows, roster, view({})).rows.map((row) => row.npcId)).toEqual([1, 2]);
     expect(pageOfNpcs(rows, roster, view({ client: "all" })).total).toBe(3);
+  });
+
+  it("lists an NPC under every client it is in", () => {
+    const rows = [npc(10181, { clients: ["anniversary", "forever"] })];
+    const total = (client: string) => pageOfNpcs(rows, roster, view({ client })).total;
+    expect(["focus", "forever", "anniversary", "era", "low-effort"].map(total)).toEqual([1, 1, 1, 0, 0]);
   });
 
   it("sorts by name with the unnamed last either way", () => {

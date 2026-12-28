@@ -17,7 +17,7 @@
 # MYSQL_PASSWORD turns this into an access-denied error that reads like a missing dump.
 
 .DEFAULT_GOAL := help
-.PHONY: help db extract import export places lookup deploy deploy-copy status remove \
+.PHONY: help db extract import export book-info lookup deploy deploy-copy status remove \
         import-locale pull-history pull-live pull-recorded package-acted acted sounds sync check-synced package package-audio release-dry release \
         release-audio-dry release-audio icon test \
         full-release upload upload-dry
@@ -48,9 +48,11 @@ export: ## book_line -> addons/Spoken_Readables/Data/Books.lua (needs DATABASE_U
 	@node $(PIPELINE)/tools/export.mjs
 
 # Where each readable is, for Azeroth's Compendium. A TrinityCore world DB (the Forever repack's
-# by default; PLACES_MYSQL_* in .env) and the client's map tables from wago.tools.
-places: ## world DB + client maps -> addons/Spoken_Readables/Data/Places.lua
-	@node $(PIPELINE)/tools/places.mjs
+# by default; PLACES_MYSQL_* in .env), the client's map tables from wago.tools, and the books from
+# DATABASE_URL. book-info.json holds the books BookInfo.lua leaves out, for their voice packs.
+# ARGS=--no-db needs DATABASE_URL alone: placed books keep their place, new ones get none yet.
+book-info: ## book_page + world DB + client maps -> Data/BookInfo.lua and pipelines/readables/book-info.json (needs DATABASE_URL; ARGS=--no-db without the world DB)
+	@node $(PIPELINE)/tools/book-info.mjs $(ARGS)
 
 lookup: ## take -> the pack's Data/Sounds.lua (LOCALE=xx: into build/readables/xx; needs DATABASE_URL)
 	@node $(PIPELINE)/tools/build-lookup.mjs --lang=$(or $(LOCALE),enUS)

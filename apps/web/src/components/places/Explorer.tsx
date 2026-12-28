@@ -1,5 +1,6 @@
 "use client";
 
+import { useSounding } from "@/components/useSounding";
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
 import { useCan } from "@/components/useCan";
 import { useDeleteLine } from "@/components/DeleteLineDialog";
@@ -43,6 +44,7 @@ import {
   type ExplorerSection,
 } from "@/components/explorer/section";
 import type { SourceLine } from "@/lib/reports/detail";
+import { rewrittenState } from "@/lib/audio-state";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { useClearDirty } from "@/lib/generation/use-clear-dirty";
 import { fetchRows, patchRows } from "@/lib/row-refresh";
@@ -148,6 +150,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   const [keyRequired, setKeyRequired] = useState<string | null>(null);
 
   const audio = useRef<HTMLAudioElement | null>(null);
+  const { sounding, events } = useSounding();
   const searchInput = useRef<HTMLInputElement | null>(null);
 
   //----------------------------------------------------------------------------
@@ -302,7 +305,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
           ...out,
           text,
           chars: text.length,
-          state: out.state === "missing" ? "missing" : "stale",
+          state: rewrittenState(out.state),
           // A save is a translation, whatever the row said before it was fetched.
           ...(out.translated === false ? { translated: true } : {}),
         };
@@ -457,7 +460,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
 
     fetch(withLang(place, `${api}/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
       .then((response) => response.json())
-      .then(({ ids, totalChars }: { ids: string[]; totalChars: number }) => {
+      .then(({ ids, totalChars, skipped }: { ids: string[]; totalChars: number; skipped?: Batch["skipped"] }) => {
         const rate = status?.rate ?? { rate: LIST_RATE, samples: 0, modelId: null };
         settle(() => ({
           label: `all ${ids.length.toLocaleString()} filtered lines`,
@@ -469,6 +472,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
             rate,
           ),
           lineIds: ids,
+          skipped,
         }));
       })
       .catch(() => settle((open) => ({ ...open, failed: true })));
@@ -570,6 +574,12 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     // The <audio> src follows `current`, so play only once React has committed it.
     queueMicrotask(() => void audio.current?.play().catch(() => {}));
   }, []);
+
+  /** A row's button. Not `play` itself, which j and k also call, and must never pause. */
+  const toggle = (line: L) => {
+    if (sounding && line.id === current?.id) audio.current?.pause();
+    else play(line);
+  };
 
   // This page only, deliberately: j at the bottom of page 3 loading page 4 and
   // starting playback is a surprise, and the pager is right there.
@@ -763,6 +773,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                 section={section}
                 line={withEdits(line)}
                 current={line.id === current?.id}
+                playing={sounding && line.id === current?.id}
                 showTakes={showTakes}
                 showMadeBy={showMadeBy}
                 showRecordings={showRecordings}
@@ -771,7 +782,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                 canOverride={canOverride}
                 canEdit={canEdit}
                 canTriage={canTriage}
-                onPlay={play}
+                onPlay={toggle}
                 state={rowStates[line.id]}
                 onClearDirty={(l) => clearDirty([l.file])}
                 onRestored={(l, version) => {
@@ -871,7 +882,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       />
 
       {/* One stack, so the panel sits flush on top of a player of any height. */}
-      <div className="fixed inset-x-0 bottom-0 z-30">
+      <div className="fixed inset-x-0 bottom-0 z-30" {...events}>
         <RegenerationPanel
           queue={queue}
           note={queueNote}

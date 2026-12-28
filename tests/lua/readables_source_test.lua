@@ -134,6 +134,19 @@ Expect("...the same as those lines", B:ChecksumOf("Ledger\n\nThree & four"), 700
 Expect("...and over its HTML for packs built before", B:MarkedChecksumOf(SIGNED), 2122167809)
 Expect("a page with no markup has no second checksum", B:MarkedChecksumOf("The rains have come."), nil)
 Expect("an aside is not markup", B:ChecksumOf("<illegible text> runes"), 885014114)
+for _, aside in ipairs({
+    "<A solitary bandit sits on the edge of the precipice.>",
+    "<A'dals Stimme summt melodisch in Eurem Geist.>",
+    "<Br\195\187lotin a du mal \195\160 retenir un sourire.>",
+    "<P\195\169-sujo arranca a po\195\167\195\163o da sua m\195\163o.>",
+}) do
+    Expect("an aside whose first word is a tag's name is kept", B:Normalise(aside), aside)
+    Expect("...on a signed page too", B:Normalise('<P align="left">One</P>' .. aside .. "<BR/>Two"),
+        "One\n" .. aside .. "\nTwo")
+end
+for _, tag in ipairs({ "<a>", "</a>", "<BR />", '<a href="x">', '<IMG condition="is_sd" src="x"/>', "<p align = left>" }) do
+    Expect("a tag is markup bare, closed or with attributes", B:Normalise(tag .. "word"), "word")
+end
 
 ---------------------------------------------------------------- the generated data
 dofile(READABLES .. "Data/Books.lua")

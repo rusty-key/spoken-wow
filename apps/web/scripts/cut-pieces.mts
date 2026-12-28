@@ -21,7 +21,7 @@ import { SOURCES, type Source } from "@/lib/sections";
 import { cutMissingForPack } from "@/lib/takes/pieces";
 
 import { progress } from "../../../pipelines/lib/bulk.mjs";
-import { PROFILE_SQL, profileOption } from "./profile-option.mts";
+import { KEY_SQL, profileOption } from "./profile-option.mts";
 
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is unset -- say which database to write to.");
@@ -49,11 +49,12 @@ const sources = (named.length ? named : SOURCES) as readonly Source[];
 async function missing(source: Source): Promise<{ lang: Lang; teamId: TeamId; count: number; timed: number }[]> {
   return queryIn(
     ALL_TEAMS,
-    `select t."lang", t."teamId", count(distinct t."sha256")::int as "count",
-            count(distinct t."sha256") filter (where t."wordTimes" is not null and t."shownText" is not null)::int as "timed"
+    `select t."lang", t."teamId", count(distinct (t."sha256", enc."key"))::int as "count",
+            count(distinct (t."sha256", enc."key")) filter (where t."wordTimes" is not null and t."shownText" is not null)::int as "timed"
        from "take" t
+       cross join lateral (select ${KEY_SQL} as "key") enc
        left join "take_pieces" p
-         on p."source" = t."source" and p."sha256" = t."sha256" and p."profile" = ${PROFILE_SQL}
+         on p."source" = t."source" and p."sha256" = t."sha256" and p."profile" = enc."key"
       where t."source" = $1 and t."isCurrent" and t."sha256" is not null and p."id" is null
         and ($2::uuid is null or t."teamId" = $2)
       group by t."lang", t."teamId"

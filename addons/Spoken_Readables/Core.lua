@@ -60,6 +60,7 @@ local defaults = {
 	-- list leaving out those not found.
 	unlockUnfound = false,
 	compendiumFoundOnly = true,
+	compendiumUnfoundOnly = false,
 	compendiumVoicedOnly = false,
 	-- On, its tree is zones then types; off, the types alone.
 	compendiumByZone = true,
@@ -156,20 +157,29 @@ function SpokenReadables:MarkBookRead(book)
 	SpokenReadablesCharacter.read[book] = true
 end
 
---- Remember that this character has opened or carried `book`, whether or not it was read aloud.
+--- Remember that this character has opened or carried `book`, or completed a quest it is had in,
+--- whether or not it was read aloud.
 function SpokenReadables:MarkBookFound(book)
-	if not book or not SpokenReadablesCharacter then
-		return
-	end
+	self:MarkBooksFound({ book })
+end
+
+--- For several books at once: an open Readables tab is drawn again once, not for each.
+function SpokenReadables:MarkBooksFound(books)
+	if not SpokenReadablesCharacter then return end
 	SpokenReadablesCharacter.found = SpokenReadablesCharacter.found or {}
-	if SpokenReadablesCharacter.found[book] then return end
-	SpokenReadablesCharacter.found[book] = true
+	local new = false
+	for _, book in ipairs(books) do
+		if not SpokenReadablesCharacter.found[book] then
+			SpokenReadablesCharacter.found[book] = true
+			new = true
+		end
+	end
+	if not new then return end
 	-- The Readables tab open meanwhile ticks it and counts it now, not when it is next opened.
 	if self.readables and self.readables:IsVisible() and self.RefreshReadables then self:RefreshReadables() end
 end
 
---- Whether this character has found `book`: opened it in the world or carried its item.
---- Hearing it from the Compendium does not count.
+--- Whether this character has found `book`. Hearing it from the Compendium does not count.
 function SpokenReadables:IsBookFound(book)
 	if not book or not SpokenReadablesCharacter then
 		return false
@@ -243,6 +253,7 @@ function SpokenReadables:SetupSource()
 		-- A page whose file the client cannot find (a pack updated without a restart, a partial
 		-- install) is refused at the door, so the book reads on from the next page.
 		testBeforeQueue = true,
+		recording = function(pageId) return SpokenReadables:Recording(pageId) end,
 		-- Printed after Spoken's own by its Show Diagnostics.
 		diagnostics = function() SpokenReadables:ShowStatus() end,
 		onScreen = function(clip) return clip.pageId ~= nil and SpokenReadables:IsOpen(clip.pageId) end,
@@ -323,6 +334,12 @@ end
 --- worth answering for rather than indexing into nil from four call sites.
 function SpokenReadables:Data()
 	return _G.SpokenReadablesData
+end
+
+--- A voice pack added to the data: what was built from it is built again.
+function SpokenReadables:OnContentAdded()
+	self.tokenPages, self.itemForBook = nil, nil
+	if self.ForgetCompendiumIndex then self:ForgetCompendiumIndex() end
 end
 
 --- The id of the book titled `title` (case and outer spaces aside) in the corpus or a pack of the

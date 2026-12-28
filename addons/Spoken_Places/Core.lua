@@ -61,17 +61,16 @@ local defaults = {
 	highlightOpacity = 0,
 	-- Off, so Azeroth's Compendium opens only the places this character has found (Discovery.lua).
 	showUndiscovered = false,
-	-- Azeroth's Compendium's Discovered Only, in its filter menu.
+	-- Azeroth's Compendium's Discovered Only and Undiscovered Only, in its filter menu.
 	loreDiscoveredOnly = true,
+	loreUndiscoveredOnly = false,
 	loreVoicedOnly = false,
 	voiceEnabled = true,
 	autoplay = true,
 	autoplaySubzones = true,
-	-- On, because the game announces a discovery once per character: off, a character who
-	-- explored before installing hears nothing there, and Forget Visited Places reads nothing again.
-	-- A new character hears its zone right after its valley at login, and a place it has heard,
-	-- from the Play button too, is not read again when the game announces its discovery.
-	autoplayExplored = true,
+	-- Off, so a place is read only when the game announces its discovery, once per character.
+	-- On, a character who explored before installing hears each place once too.
+	autoplayExplored = false,
 	-- Off, so a story that started on its own plays through a fight. On, it stops and replays after.
 	autoplayStopInCombat = false,
 	-- Off, so players used to hearing a place once are not read it again unasked.
@@ -116,13 +115,6 @@ local function MergeDefaults()
 		if SpokenPlacesSettings[key] == nil then
 			SpokenPlacesSettings[key] = value
 		end
-	end
-	-- `autoplayExplored` was off by default, and the loop above stored that off in every
-	-- profile, where it reads the same as a player's choice. Turned on once per profile; the
-	-- marker, kept outside the defaults, leaves a later choice of off alone.
-	if not SpokenPlacesSettings.autoplayExploredTurnedOn then
-		SpokenPlacesSettings.autoplayExplored = true
-		SpokenPlacesSettings.autoplayExploredTurnedOn = true
 	end
 	-- A Discovered Only saved off before it was on by default would read as the player's choice:
 	-- turned on once behind this marker. An off set after that is kept.
@@ -257,10 +249,17 @@ function SpokenPlaces:Picture(mapID, key)
 	return (picture.folder or folder) .. picture[1], folder .. "Mask" .. picture[2]
 end
 
---- A content pack's pictures, laid over Places' own once its data files have run.
-function SpokenPlaces:TakeContentPictures()
+--- A content pack's pictures, laid over Places' own once its data files have run. On Retail Places'
+--- own data goes first, and its lore, which takes a pack's as it is registered, is taken again.
+function SpokenPlaces:TakeContent()
 	if not (Spoken and Spoken.ApplyContent) then return end
 	self.pictures = self.pictures or {}
+	if Spoken:DropBuiltinContent(self.pictures, self.AreaZones, self.ForeverOnlyAreas, self.ForeverNames,
+			self.NotOnForever, self.Aliases, self.ZoneAliases) then
+		for code, kinds in pairs(self.CaptionLore or {}) do
+			for kind in pairs(kinds) do self:RegisterLoreData(code, kind, {}) end
+		end
+	end
 	Spoken:ApplyContent("places", { pictures = self.pictures })
 end
 
@@ -685,13 +684,17 @@ local function SetupHooks()
 
 	-- Map is showing a different zone. Covers both player-driven navigation and
 	-- programmatic SetMapID calls; OnMapChanged is the single funnel for both.
-	hooksecurefunc(WorldMapFrame, "OnMapChanged", function()
-		Dispatch(SpokenPlaces.mapChangedCallbacks, WorldMapFrame.mapID)
-	end)
-
-	WorldMapFrame:HookScript("OnShow", function()
-		Dispatch(SpokenPlaces.mapChangedCallbacks, WorldMapFrame.mapID)
-	end)
+	-- Hooking what a client lacks raises, which would keep every step below from being set up.
+	if WorldMapFrame then
+		if WorldMapFrame.OnMapChanged then
+			hooksecurefunc(WorldMapFrame, "OnMapChanged", function()
+				Dispatch(SpokenPlaces.mapChangedCallbacks, WorldMapFrame.mapID)
+			end)
+		end
+		WorldMapFrame:HookScript("OnShow", function()
+			Dispatch(SpokenPlaces.mapChangedCallbacks, WorldMapFrame.mapID)
+		end)
+	end
 
 	-- Audio before autoplay: autoplay registers its combat hold on the source audio creates. Each
 	-- step on its own, its error printed and reported, so one that fails does not keep the rest
@@ -719,7 +722,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 == ADDON_NAME then
 			InitConfig()
-			SpokenPlaces:TakeContentPictures()
+			SpokenPlaces:TakeContent()
 			self:UnregisterEvent("ADDON_LOADED")
 		end
 	elseif event == "PLAYER_ENTERING_WORLD" then
@@ -777,8 +780,7 @@ end
 local function CmdDump()
 	local out, seen = {}, {}
 	DumpMapTree(947, out, seen, 0)   -- Azeroth (world)
-	DumpMapTree(1414, out, seen, 0)  -- Kalimdor
-	DumpMapTree(1415, out, seen, 0)  -- Eastern Kingdoms
+	for _, continent in ipairs(SpokenCompendium.CONTINENTS) do DumpMapTree(continent, out, seen, 0) end
 	SpokenPlacesSettings.dump = out
 	SpokenPlaces:Print("dumped %d maps to SpokenPlacesSettings.dump. Run /reload, then:", #out)
 	SpokenPlaces:Print("  node pipelines/places/tools/seed-from-dump.mjs")

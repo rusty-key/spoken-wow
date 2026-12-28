@@ -127,7 +127,7 @@ end
 function ReportButton:Link(target, language, file, variants)
     local url = Spoken:ReportURL("quests", target, language)
     if type(file) == "string" and file ~= "" then
-        url = url .. "?file=" .. QueryValue(file)
+        url = url .. (string.find(url, "?", 1, true) and "&" or "?") .. "file=" .. QueryValue(file)
         if variants then url = url .. "&variants=" .. QueryValue(variants) end
     end
     return url

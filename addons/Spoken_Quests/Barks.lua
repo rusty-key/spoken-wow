@@ -161,14 +161,23 @@ local function PoolsOf(module, guid)
     return flavor and module.BarkPoolsByType[body .. "-" .. flavor] or nil
 end
 
+local function InCombat()
+    return InCombatLockdown and InCombatLockdown()
+end
+
+--- False in combat, where the client blocks the call for a friendly unit and reports the addon even
+--- through pcall.
 local function Within(unit, check)
+    if InCombat() then
+        return false
+    end
     local ok, inside = pcall(CheckInteractDistance or error, unit, check)
     return not ok or inside
 end
 
---- Nil for full volume.
+--- Nil for full volume. In combat the distance is unknown, but the player is mostly at the NPC's window.
 local function LevelOf(module, unit)
-    if not unit or Within(unit, NEAR_CHECK) then
+    if not unit or InCombat() or Within(unit, NEAR_CHECK) then
         return nil
     end
     local wanted = Within(unit, MID_CHECK) and "mid" or "far"
@@ -283,7 +292,7 @@ local function Selected()
         return
     end
     -- The game's greeting fades out by about 45 yards, and the client tells an addon nothing past
-    -- 28: one selected from farther stays unsaid rather than heard across a city.
+    -- 28, or in combat: one selected from farther stays unsaid rather than heard across a city.
     if not Within("target", MID_CHECK) then
         return
     end
@@ -377,8 +386,10 @@ function Barks:Setup()
     for _, event in ipairs(OPEN_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     for _, event in ipairs(CLOSE_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     pcall(frame.RegisterEvent, frame, "PLAYER_TARGET_CHANGED")
-    WorldFrame:HookScript("OnMouseDown", Pressed)
-    WorldFrame:HookScript("OnMouseUp", Released)
+    if WorldFrame then
+        WorldFrame:HookScript("OnMouseDown", Pressed)
+        WorldFrame:HookScript("OnMouseUp", Released)
+    end
     frame:SetScript("OnEvent", function(_, event)
         -- No event tells of a change of voice language; the next NPC brings the mutes in line.
         if Barks:Active() ~= applied then

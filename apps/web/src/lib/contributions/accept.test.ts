@@ -18,7 +18,8 @@ import { asSystem, dropTeam, newTeamIn, systemRows } from "@/lib/teams/testing";
 import { BASE_LANG } from "@/lib/lang";
 import { upsertResolution } from "@/lib/npc/store";
 import { corpus, lineIndex } from "@/lib/quests/catalogue";
-import { isGap, matchingLines, NO_CONTEXT } from "@/lib/search";
+import { matchingLines, NO_CONTEXT } from "@/lib/search";
+import { isVoiceable } from "@/lib/text-gate";
 
 import { acceptCorrection } from "./correction";
 import { lineIsInExplorer, momentHasSpeaker, resolveContribution, resolveContributions } from "./accept";
@@ -281,7 +282,7 @@ describe("resolveContribution: quests accept", () => {
     // The missing-audio filter, against an empty store: nothing has been generated for it.
     const lines = await corpus();
     const line = lines.lines.find((l) => l.lineId === lineId)!;
-    expect(isGap(line, new Set())).toBe(true);
+    expect(isVoiceable(line, line.text)).toBe(true);
     const missing = matchingLines(lines, new Set(), { state: "missing", line: lineId }, NO_CONTEXT);
     expect(missing.map((l) => l.lineId)).toEqual([lineId]);
 
@@ -530,6 +531,15 @@ describe("resolveContribution: quests accept", () => {
     expect((await linesFor(GUARD_LINE)).map((l) => l.origin)).not.toContain("contributed");
     const speakers = (await lineIndex()).get(GUARD_LINE)!;
     expect(speakers.some((l) => l.npcId === npcId && l.contributionId === id)).toBe(true);
+  });
+});
+
+describe("resolveContribution: a quest row with no text", () => {
+  it("says the text is missing, not that the event is unknown", async () => {
+    const id = await contribution("1:complete", "", { quest: "1", event: "complete" });
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({
+      ok: false, reason: "malformed", message: "contribution has no text to voice",
+    });
   });
 });
 
@@ -1567,6 +1577,23 @@ describe("resolveContribution: a readables contribution, in any language", () =>
     const listed = (await catalogue("esES")).find((p) => p.id === page.lineId);
     expect(listed?.title).toBe(`Nuevo ${base}`);
     expect(listed?.missing).toBeUndefined();
+  });
+
+  it("mints one book under the id a moderator gave, for each page marked with it", async () => {
+    const owner = { kind: "item", id: base + 7 } as const;
+    // The client's own id opens another book already, which is why the row matched there.
+    const meta = { book: `Aparte ${base}`, object: String(base) };
+    const first = await readablesRow({ locale: "esES", text: `Aparte uno ${base}.`, meta: { ...meta, number: "1" } });
+    const second = await readablesRow({ locale: "esES", text: `Aparte dos ${base}.`, meta: { ...meta, number: "2" } });
+    for (const id of [first, second]) {
+      await setContributionMatch("classic", id, { newBook: true, owner }, RESOLVER);
+    }
+    expect(await resolveContribution("classic", first, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", second, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    const pages = await pagesTitled(`Aparte ${base}`, "esES");
+    expect(pages.map((p) => p.pageNumber)).toEqual([1, 2]);
+    expect(new Set(pages.map((p) => p.bookId)).size).toBe(1);
+    expect(await ownersOf(pages[0].lineId)).toEqual({ ownerKind: "item", ownerIds: [base + 7] });
   });
 
   it("keeps every language's title when a correction gives an ownerless page its first owner", async () => {

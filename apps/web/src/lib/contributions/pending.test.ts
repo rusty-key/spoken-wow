@@ -17,8 +17,8 @@ import { listedWithPending, pendingCounts } from "./pending";
 const ERA = "1.15.7/61582";
 const RETAIL = "12.0.5/66102";
 
-function row(id: number, source: Contribution["source"], status: Contribution["status"], build = ERA): Contribution {
-  return { id, source, status, build, locale: "ptBR" } as Contribution;
+function row(id: number, source: Contribution["source"], status: Contribution["status"], build = ERA, otherBuilds: string[] = []): Contribution {
+  return { id, source, status, build, otherBuilds, locale: "ptBR" } as Contribution;
 }
 
 const MISSING: LineState = { kind: "missing" };
@@ -70,6 +70,12 @@ describe("listedWithPending", () => {
     const { pending } = await listedWithPending("new", "ptBR", undefined, "places");
 
     expect(pending).toEqual(await pendingCounts("ptBR"));
+  });
+
+  it("counts a row another client sent first once a focus client sends it", async () => {
+    listContributions.mockResolvedValue([row(1, "quests", "new", "2.5.6/70006", ["1.60.1/70938"]), row(4, "quests", "new", "2.5.6/70006")]);
+
+    expect((await pendingCounts("ptBR")).sections.quests).toBe(1);
   });
 
   it("lists another status apart from the new rows it counts", async () => {

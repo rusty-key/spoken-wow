@@ -8,6 +8,7 @@ local CurrentMapID = M.CurrentMapID
 
 local byMapCreature
 local byCreature
+Bosses:OnContentAdded(function() byMapCreature = nil end)
 local LEATRIX_CREATURE_ALIASES = {
 	-- Leatrix's Stratholme pin uses Balnazzar's phase creature, not the creature in Spoken's data.
 	[10813] = { map = 329, key = "balnazzar" },
@@ -140,8 +141,9 @@ local function Watch(frame)
 	end
 end
 
+local function ReadRow(frame) return frame.row end
 local function RowOf(frame)
-	local ok, row = pcall(function() return frame.row end)
+	local ok, row = pcall(ReadRow, frame)
 	return ok and row or nil
 end
 
@@ -177,17 +179,26 @@ local function HookPin(pin)
 	end)
 end
 
-local function Scan(parent, seen)
+local Scan
+local function ScanChildren(seen, ok, ...)
+	if not ok then return end
+	for i = 1, select("#", ...) do
+		Scan(select(i, ...), seen)
+	end
+end
+
+Scan = function(parent, seen)
 	if not parent or (seen and seen[parent]) then return end
+	-- The map canvas can hold hundreds of other addons' pins, and never Leatrix's preview.
+	local canvas = WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
+	if canvas and parent == canvas then return end
 	seen = seen or {}
 	seen[parent] = true
 	Watch(parent)
 	HookPin(parent)
 	HookDungeonMenuButton(parent)
 	if not parent.GetChildren then return end
-	local ok, children = pcall(function() return { parent:GetChildren() } end)
-	if not ok then return end
-	for _, child in ipairs(children) do Scan(child, seen) end
+	ScanChildren(seen, pcall(parent.GetChildren, parent))
 end
 
 local function LeatrixLoaded()
@@ -225,6 +236,8 @@ end
 ShowLeatrixPreview = function(instanceID)
 	if not instanceID then return end
 	activeDungeonID = instanceID
+	-- Leatrix may only now have built the preview, and no watched frame shows it.
+	ScanSoon()
 	M.ShowDungeon(CurrentMapID(), instanceID)
 end
 
@@ -233,7 +246,7 @@ local function Setup()
 	if setup then return end
 	setup = true
 	WorldMapFrame:HookScript("OnShow", ScanSoon)
-	if hooksecurefunc then
+	if hooksecurefunc and WorldMapFrame.OnMapChanged then
 		hooksecurefunc(WorldMapFrame, "OnMapChanged", function()
 			activeDungeonID = nil
 			ScanSoon()

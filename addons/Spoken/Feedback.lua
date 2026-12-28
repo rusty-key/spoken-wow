@@ -1,6 +1,6 @@
 setfenv(1, SpokenEnv)
 
--- Invites English-voice players to rate upcoming voices or send their own, at every load until
+-- Invites English-voice players to rate new voices or send their own, at every load until
 -- the setting hides it.
 
 Feedback = {

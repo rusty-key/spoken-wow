@@ -14,9 +14,11 @@ import { recordActivity } from "@/lib/activity/store";
 import { db } from "@/lib/db";
 import { GAMES, type Game } from "@/lib/game";
 import { isLang } from "@/lib/lang";
+import { recordNpcClients } from "@/lib/npc/clients";
 import type { NpcKind, NpcRowKind } from "@/lib/npc/npc";
 import { tableOf } from "@/lib/tables";
 
+import type { BookOwner } from "./book-match";
 import type { ContributionStatus, Submission } from "./contributions";
 import type { EnvelopeSource } from "./envelope";
 import type { Identity } from "./intake";
@@ -24,10 +26,11 @@ import { pageNotes } from "./notes";
 import { DEFAULT_SORT, type ContributionSort, type SortColumn } from "./query";
 
 /** Exported for accept.ts, whose row lock reads the same shape inside its own transaction. */
-export const CONTRIBUTION_COLUMNS = `"id", "source", "key", "locale", "build", "text", "meta", "raw", "count",
+export const CONTRIBUTION_COLUMNS = `"id", "source", "key", "locale", "build", "otherBuilds", "text", "meta", "raw", "count",
                  "status", "body", "name", "email", "userId", "createdAt"::text,
                  "updatedAt"::text, "resolvedBy", "npcKind", "npcId", "npcName", "pageId",
-                 "matchLineId", "matchBookId", "matchPageNumber", "matchNewBook", "rejectReason"`;
+                 "matchLineId", "matchBookId", "matchPageNumber", "matchNewBook",
+                 "matchOwnerKind", "matchOwnerId", "rejectReason"`;
 const COLUMNS = CONTRIBUTION_COLUMNS;
 
 export type Contribution = {
@@ -35,7 +38,10 @@ export type Contribution = {
   source: EnvelopeSource;
   key: string;
   locale: string;
+  /** The first sender's. */
   build: string;
+  /** Later senders', where they differ (migration 0182). */
+  otherBuilds: string[];
   text: string | null;
   meta: Record<string, string>;
   raw: string;
@@ -60,6 +66,9 @@ export type Contribution = {
   matchBookId: string | null;
   matchPageNumber: number | null;
   matchNewBook: boolean;
+  /** The item or object that opens the new book, where the moderator said (migration 0185). */
+  matchOwnerKind: BookOwner["kind"] | null;
+  matchOwnerId: number | null;
   /** Why a reviewer rejected the row (migration 0117); null when it is not rejected or no reason was given. */
   rejectReason: string | null;
 };
@@ -77,6 +86,18 @@ export function observationMeta(
   // In observedFrom's own "<id> <name>" shape, so nothing downstream knows where it came from.
   if (!meta.npc && row.npcId !== null && row.npcName) meta.npc = `${row.npcId} ${row.npcName}`;
   return meta;
+}
+
+const observed = (row: Contribution) =>
+  [row.build, ...row.otherBuilds].map((build) => ({ meta: observationMeta(row), build }));
+
+/** Never throws: the NPC is on the contribution by now, and an error would read as a refusal. */
+async function recordNamedNpcs(game: Game, named: Pick<Submission, "meta" | "build">[]): Promise<void> {
+  try {
+    await recordNpcClients(game, named);
+  } catch (error) {
+    console.error("recording the clients of named NPCs failed", error);
+  }
 }
 
 /**
@@ -102,6 +123,7 @@ export async function setContributionNpc(
   );
   const row = rows[0];
   if (!row) return null;
+  await recordNamedNpcs(game, observed(row));
   // The kind as stored, not as asked: the update keeps an envelope's own kind over the answer's.
   await recordActivity({
     kind: "contribution.edited",
@@ -114,7 +136,7 @@ export async function setContributionNpc(
   return row;
 }
 
-export type BookAnswer = { lineId: string } | { bookId: string; pageNumber: number } | { newBook: true } | null;
+export type BookAnswer = { lineId: string } | { bookId: string; pageNumber: number } | { newBook: true; owner?: BookOwner } | null;
 
 /**
  * Record which page a readables contribution is, or clear the answer with null. A no-op, returning
@@ -128,14 +150,16 @@ export async function setContributionMatch(game: Game, id: number, answer: BookA
   const bookId = answer && "bookId" in answer ? answer.bookId : null;
   const pageNumber = answer && "pageNumber" in answer ? answer.pageNumber : null;
   const newBook = answer !== null && "newBook" in answer;
+  const owner = (answer && "owner" in answer && answer.owner) || null;
   const { rows } = await db().query<Contribution>(
     `update ${tableOf(game, "contribution")}
         set "matchLineId" = $2, "matchBookId" = $3, "matchPageNumber" = $4, "matchNewBook" = $5,
+            "matchOwnerKind" = $7, "matchOwnerId" = $8,
             "updatedAt" = now()
       where "id" = $1 and "source" = 'readables'
         and not exists (select 1 from ${tableOf(game, "book_line")} b where b."note" = any($6::text[]))
       returning ${COLUMNS}`,
-    [id, lineId, bookId, pageNumber, newBook, pageNotes(id)],
+    [id, lineId, bookId, pageNumber, newBook, pageNotes(id), owner?.kind ?? null, owner?.id ?? null],
   );
   const row = rows[0];
   if (!row) return null;
@@ -162,14 +186,15 @@ export async function setContributionNpcKind(
   npcKind: NpcKind,
   by: string | null,
 ): Promise<boolean> {
-  const { rows } = await db().query<Pick<Contribution, "locale" | "source">>(
+  const { rows } = await db().query<Contribution>(
     `update ${tableOf(game, "contribution")} set "npcKind" = $2, "updatedAt" = now()
      where "id" = $1 and coalesce("meta"->>'kind', '') = ''
-     returning "locale", "source"`,
+     returning ${COLUMNS}`,
     [id, npcKind],
   );
   const row = rows[0];
   if (!row) return false;
+  await recordNamedNpcs(game, observed(row));
   await recordActivity({
     kind: "contribution.edited",
     lang: isLang(row.locale) ? row.locale : null,
@@ -196,10 +221,20 @@ export async function setContributionNpcKind(
  */
 const FILL_NPC_WHEN = `coalesce("contribution"."meta"->>'npc', '') = ''
              and coalesce(excluded."meta"->>'npc', '') <> ''`;
-const FILL_NPC_SET = `"meta" = case when ${FILL_NPC_WHEN}
+const fillSet = (when: string) => `"meta" = case when ${when}
                         then "contribution"."meta" || excluded."meta"
                         else "contribution"."meta" end,
-           "raw" = case when ${FILL_NPC_WHEN} then excluded."raw" else "contribution"."raw" end`;
+           "raw" = case when ${when} then excluded."raw" else "contribution"."raw" end`;
+
+/**
+ * The same for what opened a waiting readables page, which older addons do not name. Only from the
+ * same title and page number, as two books can hold a page with the same words.
+ */
+const FILL_OPENER_WHEN = `"contribution"."source" = 'readables' and "contribution"."status" = 'new'
+             and coalesce("contribution"."meta"->>'book', '') = coalesce(excluded."meta"->>'book', '')
+             and coalesce("contribution"."meta"->>'number', '') = coalesce(excluded."meta"->>'number', '')
+             and coalesce("contribution"."meta"->>'item', "contribution"."meta"->>'object', '') = ''
+             and coalesce(excluded."meta"->>'item', excluded."meta"->>'object', '') <> ''`;
 
 /**
  * Fill in the speaker of already-stored lines from resends that name one, without counting a
@@ -209,12 +244,12 @@ const FILL_NPC_SET = `"meta" = case when ${FILL_NPC_WHEN}
  */
 export async function fillContributionNpcs(
   game: Game,
-  inputs: Pick<Submission, "dedup" | "meta" | "raw">[],
+  inputs: Pick<Submission, "dedup" | "meta" | "raw" | "build">[],
 ): Promise<string[]> {
   if (inputs.length === 0) return [];
   const { rows } = await db().query<{ dedup: string }>(
     `update ${tableOf(game, "contribution")}
-        set ${FILL_NPC_SET}, "updatedAt" = now()
+        set ${fillSet(FILL_NPC_WHEN)}, "updatedAt" = now()
        from unnest($1::text[], $2::jsonb[], $3::text[]) as excluded ("dedup", "meta", "raw")
       where "contribution"."dedup" = excluded."dedup" and ${FILL_NPC_WHEN}
       returning "contribution"."dedup"`,
@@ -224,7 +259,9 @@ export async function fillContributionNpcs(
       inputs.map((input) => input.raw),
     ],
   );
-  return rows.map((row) => row.dedup);
+  const changed = new Set(rows.map((row) => row.dedup));
+  await recordNamedNpcs(game, inputs.filter((input) => changed.has(input.dedup)));
+  return [...changed];
 }
 
 export async function createContribution(game: Game, input: Submission & Identity): Promise<void> {
@@ -247,6 +284,14 @@ function roundsByDedup(submissions: readonly Submission[]): Submission[][] {
   return rounds.map((round) => round.sort((a, b) => (a.dedup < b.dedup ? -1 : 1)));
 }
 
+/** The resend's build, once each. Intake is public, so only one shaped like a client's is kept. */
+const ADD_BUILD = `case when excluded."build" ~ '^\\d{1,2}(\\.\\d{1,3}){2}/(\\d{1,10}|\\?)$'
+                               -- The import says Forever whatever page it read.
+                               and coalesce(excluded."meta"->>'from', '') <> 'wowhead'
+                               and excluded."build" <> all("contribution"."otherBuilds" || "contribution"."build")
+                              then "contribution"."otherBuilds" || excluded."build"
+                              else "contribution"."otherBuilds" end`;
+
 /** A commit per line is most of what a full file costs on the droplet's disk. */
 export async function createContributions(game: Game, submissions: readonly Submission[], sender: Identity): Promise<void> {
   for (const round of roundsByDedup(submissions)) {
@@ -262,7 +307,8 @@ export async function createContributions(game: Game, submissions: readonly Subm
                 as i ("source", "key", "locale", "build", "text", "meta", "raw", "dedup")
          on conflict ("dedup") do update
            set "count" = "contribution"."count" + 1,
-               ${FILL_NPC_SET},
+               "otherBuilds" = ${ADD_BUILD},
+               ${fillSet(`(${FILL_NPC_WHEN}) or (${FILL_OPENER_WHEN})`)},
                "updatedAt" = now()
          returning "id"
        )
@@ -404,6 +450,29 @@ export async function listContributions(
         and ($3::text is null or "source" = $3)
       order by ${orderBy(sort)}`,
     [status, locale ?? null, source ?? null],
+  );
+  return rows;
+}
+
+/** One language's rows in id order, after `after`: a cursor new rows never shift. */
+export async function contributionPage(
+  game: Game,
+  locale: string,
+  { status, source, after, limit }: { status: ContributionStatus | null; source: EnvelopeSource | null; after: number; limit: number },
+): Promise<Contribution[]> {
+  const { rows } = await db().query<Contribution>(
+    `select ${COLUMNS} from ${tableOf(game, "contribution")}
+      where "locale" = $1 and "id" > $2::bigint and ($3::text is null or "status" = $3) and ($4::text is null or "source" = $4)
+      order by "id" limit $5`,
+    [locale, after, status, source, limit],
+  );
+  return rows;
+}
+
+export async function contributionsIn(game: Game, locale: string, ids: readonly number[]): Promise<Contribution[]> {
+  const { rows } = await db().query<Contribution>(
+    `select ${COLUMNS} from ${tableOf(game, "contribution")} where "locale" = $1 and "id" = any($2::bigint[])`,
+    [locale, ids],
   );
   return rows;
 }

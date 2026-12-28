@@ -10,7 +10,7 @@ import type { Lang } from "@/lib/lang";
 import type { Game } from "@/lib/game";
 import { gameOf } from "@/lib/teams/store";
 
-import { gameClientFilter, clientOf, matchesClient } from "./client";
+import { clientsOf, gameClientFilter, sentFrom } from "./client";
 import type { ContributionStatus } from "./contributions";
 import { lineStates, tabOf, type LineState } from "./known";
 import type { ContributionSort, Section } from "./query";
@@ -34,7 +34,7 @@ function countsOf({ game, rows, states }: NewRows): PendingCounts {
     readables: { contributions: 0, corrections: 0 },
   };
   rows.forEach((row, index) => {
-    if (!matchesClient(clientOf(row.build).family, client)) return;
+    if (!sentFrom(clientsOf(row), client)) return;
     const tab = tabOf(row.status, states[index]);
     if (tab === null) return;
     // Only quests and readables have text a correction can disagree with.

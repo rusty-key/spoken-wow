@@ -70,7 +70,7 @@ export default function OverrideDialog({ line, s3 = false, onSaved, onRewritten,
   // than the corpus's baked flag - otherwise a narrated line, which is already voiceable,
   // would claim every edit rescued it.
   // No rewrite rescues a line in a model slot, which is refused for its voice, not its text.
-  const rescues = !line.voiceable && !isModelVoice(line.voice) && !rewriteHasInvalidChars(draft, lang);
+  const rescues = !line.voiceable && !isModelVoice(line.voice) && !rewriteHasInvalidChars(draft, lang, line.game);
   const gendered = branchesOnPlayerGender(draft);
 
   async function send(method: "PUT" | "DELETE") {
@@ -82,7 +82,7 @@ export default function OverrideDialog({ line, s3 = false, onSaved, onRewritten,
       if (method === "PUT") {
         // Checked here so the message lands next to the field, and again on the server
         // because that is the copy that counts.
-        validateRewrite({ file: line.audioPath, lineId: line.lineId, text: draft }, lang);
+        validateRewrite({ file: line.audioPath, lineId: line.lineId, text: draft }, lang, line.game);
       }
 
       const response = await (method === "PUT"

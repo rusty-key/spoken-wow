@@ -471,7 +471,12 @@ function Addon:ShowMissingDataModulePopup()
             table.insert(loadDetails, format("%s: %s", module.AddonName, reason))
         end
     end
-    local details = next(loadDetails) and ("|n|nDetected but not loaded:|n" .. table.concat(loadDetails, "|n")) or ""
+    local failed = #loadDetails > 0
+    -- The packs this names are Classic's, so Retail hears of it only for a pack that failed to load.
+    if not failed and Spoken and Spoken.HasBuiltinContent and not Spoken:HasBuiltinContent() then
+        return
+    end
+    local details = failed and ("|n|nDetected but not loaded:|n" .. table.concat(loadDetails, "|n")) or ""
     local text = [[No usable voice packs were loaded.|n|nKeep a voice pack installed beside this addon - "Spoken Audio: Quests", or the older "AI_VoiceOverData_Vanilla". Run "/spq diagnostics" for details.]] .. details
     self:ShowError(text)
 end
@@ -736,6 +741,8 @@ local selectedGossipOption
 -- Set by picking any option, even one whose label could not be found, until the window closes:
 -- every page after the greeting was asked for.
 local gossipOptionPicked
+-- Whose notice that this character does not know their language was given in the window open.
+local toldUnreadable
 -- The gossip or greeting event whose window took a mute ahead, until the next window opens, it
 -- closes, or a read gives the NPC its voice back; and how often it has been read again for its text.
 local greetingMutedFor
@@ -776,7 +783,19 @@ local function IsQuestTurnInSoundData(soundData)
         or soundData.event == Enums.SoundEvent.QuestComplete)
 end
 
+--- Lay the content packs' and voice packs' quests over the module's own data, which on Retail is dropped first.
+function Addon:TakeContent()
+    if not (Spoken and Spoken.ApplyContent) then return end
+    local compendium = _G.SpokenQuestsCompendium or {}
+    Spoken:DropBuiltinContent(compendium.quests, compendium.sorts, _G.SpokenQuestsText, _G.SpokenQuestFaces,
+        GossipText, GossipAliases, GiverNames, FollowupLines, ChatterLines)
+    Spoken:ApplyContent("quests", { quests = compendium.quests, sorts = compendium.sorts,
+        text = _G.SpokenQuestsText, faces = _G.SpokenQuestFaces },
+        function() if QuestsTab then QuestsTab:Reindex() end end)
+end
+
 function Addon:OnInitialize()
+    self:TakeContent()
     -- A character Spoken put on the profile chosen for new characters starts on it here too, so the
     -- two stay one profile. AceDB uses it only where these settings have not seen the character.
     local profile = Spoken and Spoken.NewCharacterStartProfile and Spoken:NewCharacterStartProfile()
@@ -817,7 +836,9 @@ function Addon:OnInitialize()
     Player:Setup()
     GreetingFirst:Setup()
     if Barks then Barks:Setup() end
-    WorldFrame:HookScript("OnMouseDown", function(_, button) self:MuteGreetingOnClick(button) end)
+    if WorldFrame then
+        WorldFrame:HookScript("OnMouseDown", function(_, button) self:MuteGreetingOnClick(button) end)
+    end
     -- The copy-link popup behind the Report button. Guarded because a failure to build a
     -- dialog must not stop playback initializing.
     local reportButtonReady, reportButtonError = pcall(ReportButton.Initialize, ReportButton)
@@ -2038,6 +2059,10 @@ function Addon:ShouldPlayGossip(guid, text, manual, followsOption)
         Debug:Note("gossip", "never", "greetings not read: NPC Greetings is set to never")
         return
     end
+    if toldUnreadable == npcKey and Spoken:IsUnreadable(text) then
+        Debug:Note("gossip", npcKey .. ":told", "line from %s not read: already said that this character does not know the language", npcKey)
+        return
+    end
     -- The once-per settings hold back the greeting an NPC opens with, not the pages after it.
     if followsOption then
         return true
@@ -2132,7 +2157,8 @@ function Addon:MuteGreetingOnClick(button)
     end
     local unit = "mouseover"
     local guid = NotSecret(UnitGUID(unit))
-    if not guid or NotSecret(UnitCanAttack("player", unit)) or NotSecret(UnitIsDead(unit)) then
+    if not guid or (UnitIsPlayer and NotSecret(UnitIsPlayer(unit)))
+        or NotSecret(UnitCanAttack("player", unit)) or NotSecret(UnitIsDead(unit)) then
         return
     end
     if self:IsNPCMuted(guid) then
@@ -2330,7 +2356,9 @@ function Addon:GOSSIP_SHOW(event, manual)
             self:MarkGreetingHeard(guid, gossipText)
         end
     }
-    Player:Enqueue(soundData, manual)
+    if Player:Enqueue(soundData, manual) and Spoken:IsUnreadable(gossipText) then
+        toldUnreadable = guid or "unknown"
+    end
 end
 
 --- Stops a gossip or greeting line whose window closed, unless the player is still with its NPC.
@@ -2451,4 +2479,5 @@ function Addon:GOSSIP_CLOSED()
     gossipOptionPicked = nil
     shownGossipTitle = nil
     shownGossipKey = nil
+    toldUnreadable = nil
 end

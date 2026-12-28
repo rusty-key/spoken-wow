@@ -82,4 +82,31 @@ describe('publisher to manager', () => {
     const v1 = parseIndex(openEnvelope(store.objects.get('index.json')!.body.toString('utf8'), keys.publicKey))
     expect(Object.keys(v1.packs).sort()).toEqual([PACK, SIDE].sort())
   })
+
+  it("a Retail pack is read from its own list, which is not where a Manager from before it looks", async () => {
+    const RETAIL = 'SpokenPlacesAudio_deDE_midnight'
+    const dist = tmpDir()
+    for (const folder of [PACK, RETAIL]) write(path.join(dist, folder, `${folder}.toc`), '## Title: x')
+    const keys = generateKeys() as { privateKey: string; publicKey: string }
+    const store = memoryStore() as { objects: Map<string, { body: Buffer }> }
+    await publish({
+      store,
+      packs: [
+        { folder: PACK, section: 'places', lang: 'deDE' },
+        { folder: RETAIL, section: 'places', lang: 'deDE', team: { slug: 'midnight', name: 'Midnight', official: false }, clients: ['retail'] }
+      ],
+      distDir: dist,
+      signingKey: keys.privateKey,
+      minSpoken: { quests: '3.0.0', places: '3.0.0', readables: '3.0.0' },
+      minSpokenTeam: '3.0.0',
+      latestSpoken: '3.0.0',
+      cache: new Map(),
+      log: () => undefined
+    })
+    const signed = openEnvelope(store.objects.get('index-v2.json')!.body.toString('utf8'), keys.publicKey)
+    expect(Object.keys((JSON.parse(signed) as { packs: object }).packs)).toEqual([PACK])
+    const { packs } = parseIndexV2(signed)
+    expect(packs[RETAIL]!.clients).toEqual(['retail'])
+    expect(packs[PACK]).not.toHaveProperty('clients')
+  })
 })

@@ -314,6 +314,19 @@ function SpokenReadables:TitlePageOf(title, number, text)
 	return At(number) or At(number - 1) or At(number + 1)
 end
 
+--- By title, not until ITEM_TEXT_CLOSED alone: a book opened over another may not close it first.
+function SpokenReadables:ToldUnreadable()
+	local told = self.unreadable
+	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
+	return told ~= nil and (not title or not told.title or title == told.title)
+end
+
+--- One page of a book tells for the rest: a later one can be too short to tell, and what opened it
+--- names the real words.
+function SpokenReadables:IsUnreadablePage(text)
+	return self:ToldUnreadable() or Spoken:IsUnreadable(text)
+end
+
 --- The page id the client is showing, or nil. True beside it where the text is the corpus's
 --- own, by checksum or tokens; false where the page was only told by what opened it or by most
 --- of its words, so the words on screen are still news to the corpus.
@@ -324,7 +337,9 @@ function SpokenReadables:PageOnScreen()
 	end
 
 	local text = ItemTextGetText and NotSecret(ItemTextGetText())
-	if type(text) ~= "string" or text == "" then
+	-- Before any lookup: what opened a scrambled page still names the real one, whose words this
+	-- character is not to hear.
+	if type(text) ~= "string" or text == "" or self:IsUnreadablePage(text) then
 		return nil
 	end
 
@@ -377,8 +392,7 @@ end
 function SpokenReadables:RememberPageText(pageId, language, text, title)
 	self.pageText = self.pageText or {}
 	self.pageText[language] = self.pageText[language] or {}
-	self.pageText[language][pageId] = text:gsub("\r\n?", "\n"):gsub("%$[Bb]", "\n")
-		:gsub("<[^>]+>", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+	self.pageText[language][pageId] = self:Normalise(text)
 	local book = self:PlaceOf(pageId)
 	if book and type(title) == "string" and title ~= "" then
 		self.bookTitle = self.bookTitle or {}
@@ -404,16 +418,37 @@ local function KeptText(self, pageId, language)
 	return type(kept) == "string" and kept ~= "" and kept or nil
 end
 
---- A page's words in `language` from a text pack (Spoken's Texts.lua), or nil.
+--- A page's words in `language` from a text pack or Spoken's own (Spoken's Texts.lua), its tokens
+--- filled in for the player, or nil. The second value says whether they are Spoken's own.
 function SpokenReadables:TextPackPage(pageId, language)
-	return Spoken and Spoken.TextIn and Spoken:TextIn(language, "readables", "pages", pageId) or nil
+	if not (Spoken and Spoken.TextIn) then return nil end
+	local text, shipped = Spoken:TextIn(language, "readables", "pages", pageId)
+	return text and self:FillPlayerTokens(text) or nil, shipped
+end
+
+--- The language of a page's words in the data: the Text Language where a voice pack added the
+--- page (Spoken:ContentOrigin), as Spoken adds a pack's pages only in it, else English.
+local function DataLanguage(self, pageId)
+	local added = Spoken and Spoken.ContentOrigin and Spoken:ContentOrigin("readables", "pages", pageId)
+	return added and self:GetTextLanguage() or self.BASE_LANGUAGE
+end
+
+local function DataText(self, pageId, language)
+	local place = DataLanguage(self, pageId) == language and self:Data() and self:Data().pages[pageId]
+	return place and type(place.text) == "string" and place.text ~= "" and place.text or nil
 end
 
 --- A page's words in `language`: the words of a pack recorded in it, which are what its voice says,
---- else a text pack's, else the page as the client showed it this session. Nil where none has them.
+--- else a text pack's, else the ones a voice pack added the page with, else the page as the client
+--- showed it this session, else Spoken's own, which may word it differently than the page the
+--- player has open. Nil where none has them.
 function SpokenReadables:PageTextIn(pageId, language)
-	return self:PackPageText(pageId, language) or self:TextPackPage(pageId, language)
-		or KeptText(self, pageId, language)
+	local packed = self:PackPageText(pageId, language)
+	if packed then return packed end
+	local text, shipped = self:TextPackPage(pageId, language)
+	if text and not shipped then return text end
+	return (language ~= self.BASE_LANGUAGE and DataText(self, pageId, language))
+		or KeptText(self, pageId, language) or text
 end
 
 --- A page's words in the Text Language, or nil. Page by page, so a readable can be in two
@@ -432,16 +467,18 @@ end
 --- has the page's words.
 local function CaptionWords(self, pageId, language)
 	if language ~= self.BASE_LANGUAGE then
-		return self:PageTextIn(pageId, language)
+		-- The words a voice pack added the page with keep their tokens, as the data's do.
+		local text = self:PageTextIn(pageId, language)
+		return text and self:FillPlayerTokens(text)
 	end
 	local packed = self:PackPageText(pageId, language)
 	if packed then
 		return packed
 	end
 	-- Some pages have no words in the corpus: "" would caption a recording with nothing.
-	local place = self:Data() and self:Data().pages[pageId]
-	if place and type(place.text) == "string" and place.text ~= "" then
-		return self:SaidTokens(place.text), true
+	local text = DataText(self, pageId, language)
+	if text then
+		return self:SaidTokens(text), true
 	end
 	return KeptText(self, pageId, language)
 end
@@ -458,38 +495,30 @@ local function CaptionIn(self, pageId, language, clipLanguage, clipText)
 end
 
 --- The words a page's caption shows, the language they are in, and whether they are the words the
---- recording says. They are in the Text Language the player chose, whatever the voice. On Auto they
---- are in the client's language, as the game shows the page, and in the clip's only where the
---- client's has none; a voice no client runs in comes first, as its players
---- are on another language's client. Each language falls to the next where it has no words for the
---- page. `clipText`, the playing pack's own words, beats another pack's. Nil where none has any.
+--- recording says. They are in the Text Language, whatever the voice, the client or the clip, and
+--- where it has none for the page, in English, the data's own. `clipText`, the playing pack's own
+--- words, beats another pack's. Nil where neither has any.
 function SpokenReadables:CaptionText(pageId, clipLanguage, clipText)
-	local order = {}
-	local function Add(language)
-		for _, known in ipairs(order) do
-			if known == language then return end
-		end
-		table.insert(order, language)
-	end
-	local textLanguage, chosen = self:GetTextLanguage()
-	if chosen then Add(textLanguage) end
-	if not self:IsClientLanguage(clipLanguage) then Add(clipLanguage) end
-	Add(self:GetClientLanguage())
-	Add(clipLanguage)
-	for _, language in ipairs(order) do
-		local text, shown, recorded = CaptionIn(self, pageId, language, clipLanguage, clipText)
+	local textLanguage = self:GetTextLanguage()
+	local text, shown, recorded = CaptionIn(self, pageId, textLanguage, clipLanguage, clipText)
+	if text then return text, shown, recorded end
+	if textLanguage ~= self.BASE_LANGUAGE then
+		text, shown, recorded = CaptionIn(self, pageId, self.BASE_LANGUAGE, clipLanguage, clipText)
 		if text then return text, shown, recorded end
 	end
 	return nil, clipLanguage, false
 end
 
 --- A readable's title in `language`: the one the client showed this session, else a text pack's,
---- else the one a pack in it gives `pageId` in its index. Nil where Spoken has none: the corpus's
---- title is English.
+--- else the one a pack in it gives `pageId` in its index, else Spoken's own. Nil where Spoken has
+--- none: the corpus's title is English.
 function SpokenReadables:TitleIn(book, pageId, language)
 	local kept = self.bookTitle and self.bookTitle[language] and self.bookTitle[language][book]
-	local packed = Spoken and Spoken.TextIn and Spoken:TextIn(language, "readables", "titles", book)
-	return kept or packed or self:PackTitleOf(pageId, language)
+	if kept then return kept end
+	local text, shipped
+	if Spoken and Spoken.TextIn then text, shipped = Spoken:TextIn(language, "readables", "titles", book) end
+	if text and not shipped then return text end
+	return self:PackTitleOf(pageId, language) or text
 end
 
 local titles = setmetatable({}, { __mode = "k" })
@@ -526,29 +555,45 @@ function SpokenReadables:PackTitleOf(pageId, language)
 	return nil
 end
 
---- Where a page sits: its book and its number. The corpus module's place, or a pack's for a
---- page only it has. Nil for a page nothing carries.
+--- The installed packs in the client's language, whose own pages this client shows, and in the
+--- Text Language, whose pages the player reads. Another language's would add its pages to books
+--- this player reads in neither. Kept while the pack list and both languages are the same, as it
+--- is asked for every page placed.
+local function OwnLanguagePacks(self)
+	local all, client, reading = self:GetAudioPacks(), self:GetClientLanguage(), self:GetTextLanguage()
+	local kept = self.ownLanguagePacks
+	if kept and kept.all == all and kept.client == client and kept.reading == reading then
+		return kept.packs
+	end
+	local packs = {}
+	for _, pack in ipairs(all) do
+		local language = self:PackLanguage(pack)
+		if language == client or language == reading then table.insert(packs, pack) end
+	end
+	self.ownLanguagePacks = { all = all, client = client, reading = reading, packs = packs }
+	return packs
+end
+
+--- Where a page sits: its book and its number. The data's place, or a pack's in the client's or
+--- the Text Language for a page only it has. Nil for a page nothing carries.
 function SpokenReadables:PlaceOf(pageId)
 	local data = self:Data()
 	local place = data and data.pages[pageId]
-	if not place then
-		for _, pack in ipairs(self:GetAudioPacks()) do
-			place = type(pack.places) == "table" and pack.places[pageId]
-			if place then break end
-		end
+	if place then return place.book, place.number end
+	for _, pack in ipairs(OwnLanguagePacks(self)) do
+		place = type(pack.places) == "table" and pack.places[pageId]
+		if place then return place.book, place.number end
 	end
-	if not place then
-		return nil, nil
-	end
-	return place.book, place.number
+	return nil, nil
 end
 
---- A book's title and its pages in reading order, by book id. A pack adds the pages Books.lua
---- lacks, so the list merges both, ordered by page number; a book only a pack has is its own.
+--- A book's title and its pages in reading order, by book id. A pack in the client's or the Text
+--- Language adds the pages the data lacks, so the list merges both, ordered by page number; a book
+--- only a pack has is its own.
 function SpokenReadables:BookById(bookId)
 	local data = self:Data()
 	local book = data and data.books[bookId]
-	local packs = self:GetAudioPacks()
+	local packs = OwnLanguagePacks(self)
 	local hasBooks = false
 	for _, pack in ipairs(packs) do
 		if type(pack.books) == "table" then hasBooks = true break end

@@ -8,11 +8,11 @@ import { DEFAULT_SETTINGS, type ReleaseInfo } from '../src/shared/types'
 import type { UpdaterState } from '../src/shared/api'
 import { windowChrome } from '../src/main/chrome'
 import { emptyCatalog } from '../src/main/catalog'
-import { describeFlavorFolder, discoverUnixPaths, findCandidatePaths, parseProductDb, resolveGamePath, scanGames } from '../src/main/games'
+import { addGame, describeFlavorFolder, discoverUnixPaths, parseProductDb, removeGame, resolveGamePath, scanGames } from '../src/main/games'
 import { ManagerService } from '../src/main/service'
 import { computeStatuses } from '../src/main/status'
 import { FEED_URL, ManagerUpdater, MANUAL_UPDATE_URL, feedFileFor, parseFeedVersion, updateMode, type UpdaterLike } from '../src/main/updater'
-import { makeGame, startServer, tmpDir, toc, write, type TestServer } from './helpers'
+import { makeGame, makeGameFolders, mountTable, startServer, tmpDir, toc, write, type TestServer } from './helpers'
 
 const WOW = 'World of Warcraft'
 
@@ -55,10 +55,20 @@ describe('finding the game on macOS', () => {
   it('counts a folder reached twice once (the startup disk is listed under /Volumes)', async () => {
     const l = layout()
     fs.symlinkSync(l.fsRoot, path.join(l.fsRoot, 'Volumes', 'Macintosh HD'), 'junction')
-    const found = await findCandidatePaths({ platform: 'darwin', homedir: l.home, fsRoot: l.fsRoot })
-    expect(found.filter((p) => fs.realpathSync(p) === fs.realpathSync(l.system))).toHaveLength(1)
-    expect(found).toContain(l.system)
-    expect(found).toHaveLength(4)
+    for (const root of [l.system, l.user]) mkdirs(root, '_forever_', 'Interface', 'AddOns')
+    const games = await scanGames(tmpDir(), { platform: 'darwin', discovery: { homedir: l.home, fsRoot: l.fsRoot } })
+    expect(games.map((g) => g.root)).toEqual([l.system, l.user].map((r) => path.join(r, '_forever_')))
+  })
+
+  it('a removed game does not come back when another path to it is found first', async () => {
+    const data = tmpDir()
+    const base = tmpDir()
+    const root = makeGameFolders(base)
+    const removed = (await scanGames(data, { autoPaths: [path.dirname(root)] }))[0]!
+    removeGame(data, removed)
+    const link = path.join(base, 'link')
+    fs.symlinkSync(path.dirname(root), link, 'junction')
+    expect(await scanGames(data, { autoPaths: [link, path.dirname(root)] })).toEqual([])
   })
 
   it('recognises a flavor folder that holds only the app bundle', async () => {
@@ -149,6 +159,52 @@ describe('finding the game on Linux (Wine)', () => {
 
 // ---------------------------------------------------------------- letter case in game folders
 
+describe('a game folder bind-mounted into a Wine prefix', () => {
+  it('is listed once', async () => {
+    const home = tmpDir()
+    const plain = mkdirs(home, 'Games', WOW)
+    const mounted = mkdirs(home, 'Games', 'battlenet', 'drive_c', 'Program Files (x86)', WOW)
+    for (const root of [plain, mounted]) mkdirs(root, '_forever_', 'Interface', 'AddOns')
+    mountTable([
+      ['8:1', '/', '/'],
+      ['8:1', plain, mounted]
+    ])
+    const games = await scanGames(tmpDir(), { platform: 'linux', discovery: { platform: 'linux', homedir: home, winePrefix: '' } })
+    expect(games.map((g) => g.root)).toEqual([path.join(plain, '_forever_')])
+  })
+
+  it('is listed once when the other copy was added by hand, and Remove takes both off', async () => {
+    const data = tmpDir()
+    const base = tmpDir()
+    const found = makeGameFolders(path.join(base, 'found'))
+    const added = makeGameFolders(path.join(base, 'prefix'))
+    mountTable([
+      ['8:1', '/', '/'],
+      ['8:1', found, added]
+    ])
+    const scan = (): ReturnType<typeof scanGames> => scanGames(data, { platform: 'linux', autoPaths: [path.dirname(found)] })
+    await addGame(data, added, 'linux')
+    const games = await scan()
+    expect(games.map((g) => g.root)).toEqual([found])
+    removeGame(data, games[0]!, 'linux')
+    expect(await scan()).toEqual([])
+    await addGame(data, added, 'linux')
+    expect((await scan()).map((g) => g.root)).toEqual([added])
+  })
+
+  it('is listed once when only the game version folder is mounted', async () => {
+    const base = tmpDir()
+    const a = makeGameFolders(path.join(base, 'a'))
+    const b = makeGameFolders(path.join(base, 'b'))
+    mountTable([
+      ['8:1', '/', '/'],
+      ['8:1', a, b]
+    ])
+    const games = await scanGames(tmpDir(), { platform: 'linux', autoPaths: [path.dirname(a), path.dirname(b)] })
+    expect(games.map((g) => g.root)).toEqual([a])
+  })
+})
+
 describe('names inside a game folder keep the case found on disk', () => {
   it('uses interface/addons as they are spelled, and Interface/AddOns when they are missing', async () => {
     const base = tmpDir()
@@ -205,7 +261,7 @@ describe('an AddOns folder that is itself a link', () => {
     write(path.join(real, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.4.0'))
     fs.rmSync(game.addOnsPath, { recursive: true })
     fs.symlinkSync(real, game.addOnsPath, 'junction')
-    const state = { version: 1 as const, manualGames: [], hiddenGames: [], audioOutside: [], installs: {} }
+    const state = { version: 1 as const, manualGames: [], hiddenGames: [], audioOutside: [], audioOutsideWanted: {}, installs: {} }
     const all = await computeStatuses(game, { ...emptyCatalog(), releases: { spoken: [release] } }, DEFAULT_SETTINGS, state)
     return all.find((s) => s.productId === 'spoken')!
   }
@@ -229,7 +285,7 @@ describe('an AddOns folder that is itself a link', () => {
   it('is not reported as linked when it is a plain folder', async () => {
     const game = await makeGame(tmpDir())
     write(path.join(game.addOnsPath, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.5.0'))
-    const state = { version: 1 as const, manualGames: [], hiddenGames: [], audioOutside: [], installs: {} }
+    const state = { version: 1 as const, manualGames: [], hiddenGames: [], audioOutside: [], audioOutsideWanted: {}, installs: {} }
     const all = await computeStatuses(game, { ...emptyCatalog(), releases: { spoken: [release] } }, DEFAULT_SETTINGS, state)
     expect(all.find((s) => s.productId === 'spoken')!.state).toBe('up-to-date')
   })

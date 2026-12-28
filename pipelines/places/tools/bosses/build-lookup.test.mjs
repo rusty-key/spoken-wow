@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { buildEntries, renderLookup } from "./build-lookup.mjs";
+import { buildEntries, renderContent, renderLookup } from "./build-lookup.mjs";
+import { packContent } from "./shape.mjs";
 
 test("renderLookup nests by map then key, maps ascending, keys in code-unit order", () => {
   const lua = renderLookup([
@@ -87,3 +92,77 @@ test("a boss shipped as sentence pieces lists their lengths", () => {
   const lua = renderLookup([{ map: 36, key: "edwin vancleef", file: "36/edwin-vancleef", len: 41.2, pieces: "20 21.2" }]);
   assert.ok(lua.includes('file = "36\\\\edwin-vancleef", len = 41.2, pieces = "20 21.2" }'), lua);
 });
+
+// The boss tables as readBosses, readNames and readStories give them.
+const boss = (id, map, key, over = {}) => ({
+  id, map, key, position: id, encounterIds: [id], creatureId: null, displayId: null, zone: null, retired: false, ...over,
+});
+const nameMap = (entries) => new Map(Object.entries(entries).map(([id, langs]) => [id, new Map(Object.entries(langs))]));
+const storyMap = (entries) => new Map(Object.entries(entries).map(([id, langs]) =>
+  [Number(id), new Map(Object.entries(langs).map(([lang, text]) => [lang, { text }]))]));
+
+const BOSSES = [
+  boss(1, 36, "edwin vancleef"),
+  boss(5, 36, "goblin foreman", { creatureId: 700, displayId: 800 }),
+  // In the dungeon's order, as readBosses gives them, not by id.
+  boss(9, 2805, "vexx"),
+  boss(8, 2805, "tazrah"),
+  boss(6, 36, "retired one", { retired: true }),
+];
+const NAMES = nameMap({
+  1: { enUS: "Edwin VanCleef" }, 5: { enUS: "Goblin Foreman", deDE: "Goblinvorarbeiter" },
+  9: { enUS: "Vexx" }, 8: { enUS: "Taz'rah" }, 6: { enUS: "Retired" },
+});
+const STORIES = storyMap({ 1: { enUS: "He led the Brotherhood." }, 5: { deDE: "Er leitet die Mine.", frFR: "Il dirige la mine." } });
+
+test("a pack's content is every live boss with an English name, shaped as the export shapes them", () => {
+  const content = packContent(BOSSES, NAMES, STORIES, "deDE");
+  assert.deepEqual(Object.fromEntries(Object.entries(content.maps).map(([map, list]) => [map, list.map((b) => b.key)])),
+    { 36: ["edwin vancleef", "goblin foreman"], 2805: ["vexx", "tazrah"] });
+  assert.equal(content.names.deDE[5], "Goblinvorarbeiter");
+  assert.deepEqual(content.stories, {
+    36: { "edwin vancleef": "He led the Brotherhood.", "goblin foreman": { deDE: "Er leitet die Mine." } },
+  });
+  assert.deepEqual(content.creatures.filter((c) => c.creature).map((c) => c.key), ["goblin foreman"]);
+});
+
+test("a pack's stories are in its own language, in English only where it has none", () => {
+  const stories = storyMap({ 1: { enUS: "He led the Brotherhood.", deDE: "Er führte sie." }, 5: { enUS: "He runs the mine." } });
+  assert.deepEqual(packContent(BOSSES, NAMES, stories, "deDE").stories,
+    { 36: { "edwin vancleef": { deDE: "Er führte sie." }, "goblin foreman": "He runs the mine." } });
+  assert.deepEqual(packContent(BOSSES, NAMES, STORIES, "enUS").stories, { 36: { "edwin vancleef": "He led the Brotherhood." } });
+});
+
+test("a boss with no English name is left out of the content and named, not thrown on", () => {
+  const content = packContent([...BOSSES, boss(7, 36, "nameless")], NAMES, STORIES, "deDE");
+  assert.deepEqual(content.skipped, ["36\tnameless"]);
+  assert.deepEqual(content.maps[36].map((b) => b.key), ["edwin vancleef", "goblin foreman"]);
+});
+
+test("a pack with no live boss carries no content", () => {
+  const content = packContent([boss(6, 36, "retired one", { retired: true })], NAMES, STORIES, "deDE");
+  assert.deepEqual(renderContent(content), []);
+  assert.equal(renderLookup([], renderContent(content)).includes("SpokenPackContent"), false);
+});
+
+const hasLuajit = spawnSync("luajit", ["-v"]).status === 0;
+test("the content loads as Spoken reads it: each dungeon's bosses as a list, in its order",
+  { skip: !hasLuajit && "needs luajit" }, () => {
+    const lua = renderLookup([], renderContent(packContent(BOSSES, NAMES, STORIES, "deDE")));
+    const dir = mkdtempSync(join(tmpdir(), "bosses-content-"));
+    writeFileSync(join(dir, "Sounds.lua"), lua);
+    const script = `
+      GetAddOnMetadata = function(_, key) return ({ ["X-SpokenBosses-Language"] = "deDE" })[key] or nil end
+      assert(loadfile(${JSON.stringify(join(dir, "Sounds.lua"))}))("SpokenBossesAudio_deDE")
+      local entry = SpokenPackContent[1]
+      local maps = entry.data.maps
+      print(entry.addon, entry.language, entry.section, maps[2805][1].key, maps[2805][2].key, maps[2805][1][1],
+        maps[36][2][1], maps[36][2].deDE, maps[36][2].ids[1],
+        entry.data.creatures[36]["goblin foreman"].display, entry.data.stories[36]["goblin foreman"].deDE)`;
+    const run = spawnSync("luajit", ["-e", script], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stdout.trim(), [
+      "SpokenBossesAudio_deDE", "deDE", "bosses", "vexx", "tazrah", "Vexx",
+      "Goblin Foreman", "Goblinvorarbeiter", "5", "800", "Er leitet die Mine.",
+    ].join("\t"));
+  });

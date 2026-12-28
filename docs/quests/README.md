@@ -320,7 +320,7 @@ followup line's `quest_line` text, recorded or not. Its tokens are left for the 
 rewritten into the two forms it fills (`$N`, `$gmale:female;`). `build` writes the lines of the
 pack's share that have no take to `line_text_table.lua` (`LineTextByFileName`), so a quest page reads
 a line in the pack's language before anyone has voiced it, where no window of it was kept
-(`UI/QuestsTab.lua` `PartText`). Captions in a chosen Text Language read it last, after a text
+(`DataModules:TextPackText`). Captions in a chosen Text Language read it last, after a text
 pack's words, since no voice says them. Like `TextByFileName`, it loads only where the pack's
 language is the Text Language, which on Auto is the client's. For esMX it is about 3.8 MB across
 the four packs, of which 0.85 MB is gossip.
@@ -331,7 +331,26 @@ terms, since the Compendium lists quests whose lines are in packs the player did
 Compendium titles a quest with it before what the client showed (`UI/QuestsTab.lua` `Title`), on
 every client and in a chosen Text Language too. A client knows only the titles of quests it has shown,
 in its own language, and Classic's has no `C_QuestLog.GetTitleForQuestID` to ask for the rest, so
-without it a quest whose window was never opened kept its English title.
+without it a quest whose window was never opened kept its English title. A text pack's titles come
+before a voice pack's, on Auto too; those Spoken ships (`Text/<lang>.lua`) after both and after what
+the client showed.
+
+Given the addon's `Data/Compendium.lua` and `Data/QuestText.lua` (`--compendium`, `--quest-text`,
+both defaulting to the committed files; a Retail build reads neither), `build` writes
+`content.lua`: the pack's share of what the addon lacks, as a `SpokenPackContent` entry in the
+pack's language (`docs/contributors/CONTENT-PACKS.md`, `tts_cli/pack_content.py`). Its `quests` are
+the quests of the pack's share (its audio, and its lines with no take) that the Compendium does not
+list, each written by
+`export_compendium`'s own `quest_line` (`tts_cli/compendium.py`) with the pack's title, else the
+corpus's; one with neither is left out. Its `text` is `SpokenQuestsText`'s shape, written by
+`quest_text`'s own `text_entries`, for each of those quests and each listed quest `QuestText.lua` has
+no words for: each moment's take text, else its line text, the moment's own file before a player
+gender's, a wording's or a voice's. The build reads no database, so such a quest has no zone, races
+or chain: export_compendium's sources (the English corpus, the world DB, Forever's client data) do
+not have it, and the Compendium lists it under Place Unknown, for anyone. The file loads only where
+the pack's language is the Text Language, as the text tables do, and is not written where the pack
+lacks nothing the addon has. A quest only another language has lines for is in no faction pack's
+share (`pack_stems` reads the English corpus), so only an All pack carries it today.
 
 `install` moves any existing install aside to `<module>.replaced` rather than deleting it.
 
@@ -624,22 +643,29 @@ includes an NPC's line that is nothing but a stage direction. A narrator line th
 partly to an NPC's voice (`_goblin-male-zany_`) stays, and so does an NPC's line with words beside
 its stage direction.
 
+**The voice-ready filter is for voicing everything that can be voiced now.** `?ready=1` (Only
+voice-ready lines) keeps the lines with speakable text whose every voice, the narrator's included,
+exists in the viewer's own generator, or in fish.audio for a voice they pinned there. No audio
+(`?state=missing`) alone also lists lines still waiting for a voice or a text fix. The two together,
+`?state=missing&ready=1`, are what a batch can voice today. Only somebody who may regenerate has the
+filter, and it reports an error when their voices cannot be read.
+
 **Only Era and Forever lines are shown by default.** Other clients send lines too: TBC
 Anniversary, the 1.12, 2.4.3 and 3.3.5a legacy clients, retail, and Wowhead's TBC pages. Those
 lines are accepted and kept, but the explorer, a queued batch and the Missing audio ranking
 (`/missing-audio` and its dashboard tile) leave them out unless the client filter asks for
 them. The filter takes the Contributions pages' bins (`?client=low-effort`, `?client=anniversary`,
 `?client=all`; absent is `focus`, Era + Forever). A lookup by `?line=` finds a line whatever its
-client. Nothing stores the client: `lib/quests/line-client.ts` derives it per row when the
-catalogue is built. A speaker the extract wrote has none and counts as focus, and so does every
-row of a quest the extract has, whoever sent its speaker. Any other speaker a contribution wrote
-has that contribution's `build`; one with no build counts as focus. A line keeps the client of
-whoever sent it first, since a later identical upload only counts on that row. A quest the
-Classic extract has no row for,
-with an id below 13000, is TBC Anniversary whatever sent it (the extract ends at 9665, Season of
-Discovery starts at 78000, Forever's own quests at 80000), which catches the Wowhead imports and
-their Forever build. Gossip has no quest id, so gossip scraped from Wowhead's TBC pages still
-reads as Forever.
+client.
+
+**A line can be in several clients,** and shows under each. No range of ids says which: Forever's
+quests are both below and above TBC's. What the Classic extract has is in Era and Forever. A quest
+is also in every client a player has sent it from, in any language, which intake records in
+`line_client` (migration 0180, `lib/quests/record-line-clients.ts`) whether or not the corpus already has
+the line. The Wowhead import counts there as Era and Forever (`seeded`). A greeting is in its
+speaker's client and every client that sent it. No record means unknown, not absent, and a line
+nothing is known of stays in view. `lib/quests/line-client.ts` works this out when the catalogue is
+built, and a client newly recorded shows within the hour.
 
 **Gossip is a source, not an explorer of its own.** The source filter takes several values,
 written `?source=accept,gossip`, so one view holds an NPC's greetings beside their quest text.
@@ -748,7 +774,8 @@ regenerated directly — one click, one answer. Anything larger goes through a q
 
 **A batch is rows in Postgres, not a loop in a tab.** Starting one posts the *filters* rather
 than a job list, and the server re-derives the same line set the search ran, so a
-forty-thousand-line batch is a small request. Closing the tab, reloading, losing the network
+forty-thousand-line batch is a small request. A line in a voice the collaborator's generator does
+not have in that language is left out, and the confirm dialog counts it as skipped. Closing the tab, reloading, losing the network
 or deploying mid-batch changes nothing: the jobs are still there, and whichever process holds
 the queue's Postgres advisory lock keeps draining them. That leader is one of the pm2 workers,
 elected rather than configured, and a `pm2 reload` is a handover — the outgoing leader
@@ -945,11 +972,11 @@ once per stretch of speech, as before. It applies only on a file that no other N
 without the same direction: a gossip line shared with every other human man stays theirs. Setting one marks the NPC's takes **text changed**, like any change to what is
 sent.
 
-That direction is global and the admin's. Whoever configures a language other than English
-sees `/npcs` read-only there, with one more column: the NPC's direction in that language,
-which replaces the global one in that language only and outdates only its takes (migration
-0131, `npc_direction_locale`). It is the team's, like its race directions, and moves with the
-language. Clearing it falls back to the global one; there is no way to have none in one
+That direction is global and the admin's. Every maintainer of a language, English included,
+reads `/npcs` there. Whoever configures the language sets one more column: the NPC's direction in
+that language, which replaces the global one for their team only and outdates only its takes
+(migration 0131, `npc_direction_locale`). It is the team's, like its race directions, and moves
+with the language. Other maintainers see that column once their team has set a direction. Clearing it falls back to the global one; there is no way to have none in one
 language while the global one stands.
 
 Expanding one shows the clips it would be cloned from: upload, play back, delete, and
@@ -1151,8 +1178,8 @@ take than the live one is shown as outdated.
 **The run** at the top of the page makes them in bulk, for the packs. Nothing reads its variants yet.
 
 1. *Measure* cuts every line around its words, at the nearest pauses, so only that phrase is stored
-   once per race and class. It spends nothing, and shows what the variants would cost and how much
-   the packs would grow. Growth past 20% is flagged.
+   once per race or class. A phrase with both is said for the class alone. It spends nothing, and
+   shows what the variants would cost and how much the packs would grow. Growth past 20% is flagged.
 2. *Make a trial* says 20 lines, spread over the voices. *Generate all* says the rest. Both spend the
    fish.audio credit of the admin who presses them, and their other fish.audio lines go first.
 3. A variant whose length is off, or whose transcript lacks the race or class, is flagged. *Approve
@@ -1304,7 +1331,8 @@ the dump is older than the client that showed it.
 
 The same text pasted again — by the same player or a different one — bumps a count on the
 existing row rather than filing a second one; different text under the same key stays its own
-row. That count is the triage priority at `/contributions`, the contribution queue's own
+row. The row keeps the first sender's build and every later one (`otherBuilds`, migration 0182), so
+the client filter shows it under each client that sent it. That count is the triage priority at `/contributions`, the contribution queue's own
 `/reports`: a collaborator accepts or rejects, and **accepting never starts generation** — a
 contribution becomes corpus text and a regeneration job the same deliberate way a report
 becomes a fix, by a person reading it first.
@@ -1484,6 +1512,11 @@ with a moderator answer from the file, and lists every answer it kept over a dif
 A dump answer that knows only the creature's model (`model-77`) fills an NPC nobody answered
 and updates its own kind, and leaves every other answer, a player's client included: a race
 somebody named says more than a model, and replacing it would take the NPC's voice away.
+**An NPC can be in several clients,** and `/npcs` lists it under each. What the Classic extract has is
+in Era and Forever. An NPC is also in every client a player has sent it from, which intake records in
+`npc_client` (migration 0181, `lib/npc/clients.ts`) whether or not the corpus already has the line. The
+Wowhead import counts there as Era and Forever (`seeded`), unless players sent the NPC only from other
+clients. `npc.build` is only the client of the report that last answered who the NPC is.
 Names are per language, in `entity_name`. On `/npcs` an admin, or a text maintainer of the page's
 language, renames an NPC in that language, English included, and the page shows each NPC's name in
 it where it has one. A name from another language is marked with that language, and Keep makes it
@@ -1567,6 +1600,10 @@ itself still writes only the words and the name. The model's file id becomes a r
 `apps/web/src/lib/npc/character-models.json`, and where the model is unknown the body is the
 sex alone, with the NPC's own race. Once suggested, the row reads as known and leaves the queue,
 whatever is decided.
+
+An NPC with no type gets its body suggested from a sighting alone (`quests/sightings.ts`). If it has
+no name either, the name the client showed waits on the suggestion (migration 0184), and the admin
+can correct or clear it. *Replace* or *Add as a body* saves it as the NPC's name in that language.
 
 The site admin decides on `/npcs` → Needs review, beside what the clients reported: model, sex,
 appearances, languages, builds and how often it was seen. The row warns where the model and the
@@ -2051,6 +2088,13 @@ Two generated files feed it, both committed so the addon never needs a database:
   text; where givers' texts differ, the one most of the moment's lines have, ties to the first in
   the corpus; ignored lines, and the quests the hand corrections `remove`, are left out. About 3.3 MB, parsed at every login on those clients.
 
+A voice pack in the Text Language adds to both what they lack (`content.lua`, above): `UI/QuestsTab.lua`
+hands them to `Spoken:ApplyContent("quests", ...)` as it loads (`Addon:TakeContent`), and builds its
+index again whenever Spoken says a pack loaded since added to them (`onAdded`). A pack's quest is then listed, titled and worded like the addon's own, and counts as
+written. A pack in another language adds nothing, so the tab never shows words in a language the
+player does not read. `DataModules:IsTextKnown` does not compare a window with a pack's words
+(`Spoken:ContentOrigin`), which are not the English the window would show.
+
 The tab lists only the quests this character's race and class may take. A quest is found once
 the client says it is completed (`C_QuestLog.GetAllCompletedQuestIDs`, else
 `GetQuestsCompleted`, else `IsQuestFlaggedCompleted` one at a time) or while it is in the quest
@@ -2061,9 +2105,9 @@ after where it is on its page; zone and group counts include it, and a page's co
 are in progress. The list follows the log while it is open (`QUEST_LOG_UPDATE`,
 `QUEST_ACCEPTED`, `QUEST_REMOVED`, drawn again once a burst is over and only when the log's
 quests changed). The rest are locked unless Unlock Unstarted Quests is on, which Spoken's page
-shows in its Compendium section. The filter menu holds Started Only, on until it is turned off (`FoundOnly` unset reads as on; the setting is the account's), and Voiced Only, which leaves
+shows in its Compendium section. The filter menu offers one choice of All, Started Only and Unstarted Only, then Voiced Only as a checkbox. Started Only is on until it is turned off (`FoundOnly` unset reads as on; the setting is the account's). Unstarted Only (`UnfoundOnly`) leaves out started quests and what holds no other. Voiced Only leaves
 out the quests no voice pack has the offer, the progress or the hand-in of, with any line or banner left with nothing, and counts
-only what it lists. That switch and both filters are kept in
+only what it lists. That switch and the filters are kept in
 `SpokenQuestsSettings.global.Compendium`.
 
 The list is the Compendium's banners and lines. Its top level is a banner for each continent, holding a line
@@ -2179,7 +2223,9 @@ up, so that one closes DialogueUI's window before the Compendium opens.
 
 On a client in another language, `QUEST_DETAIL`, `QUEST_PROGRESS` and `QUEST_COMPLETE` keep the
 window's title and words in `SpokenQuestsSettings.global.CompendiumText[locale][questID]`, shown
-over the English. The player's name, class and race go back to `$N`, `$C` and `$R` where the
+over the English where the Text Language is the client's (Auto, or chosen the same). Read in
+another language, the tab shows neither these nor the client's titles: a quest with no words in
+the Text Language shows the English. The player's name, class and race go back to `$N`, `$C` and `$R` where the
 English has them, so another character sees its own. A text kept by a character of the other sex
 is not shown where the English has a `$G`. An English client keeps nothing.
 

@@ -1,6 +1,6 @@
 # Games
 
-Design, 2026-12-25. Steps 1 to 4 are built, with the importer of step 5; Retail's packs and text are not.
+Design, 2026-12-25. Every step is built.
 
 ## Why
 
@@ -24,8 +24,17 @@ text in tables of its own.
 - **A Retail team joins a language that already has a Classic team.** The language's own pages are
   Classic's, so without one they would have nothing to show.
 - **Each game's text has its own maintainers.** Retail's are in `retail.language_grant`, and the
-  admins of its teams appoint them.
+  admins of its teams appoint them. A grant of `text` is for the game of the page it is given on,
+  an invite's for the game of the team it joins. Barks are Classic's, so only its maintainers edit
+  them.
 - **TBC is Classic.** It adds to Classic's content, so it needs no tables of its own.
+- **Each game says its own player words**, what a recording says for `$N`, `$C` and `$R`: Classic's
+  are in `language."playerWords"`, Retail's in `language."retailPlayerWords"` (migration 0187).
+  Neither falls back to the other. A game with none says Spoken's own words, or refuses the line in a
+  language Spoken has none for.
+- **A speaker's voice is named from its own game's roster**: English's first team's for Classic, and
+  the oldest English team's for Retail, whose races Classic's teams have no voices for. A Retail type
+  that team has no voice for is named from the team accepting the line (`loadSpeakerRosters`).
 - **A query says its game.** `lib/tables.ts` names a game's table (`tableOf(game, "quest_line")`).
   Nothing switches the connection's `search_path`: a query that forgot to say would read Classic
   without an error.
@@ -128,6 +137,21 @@ release:
 The extractors, the `*-sync` targets, the locale and world-database importers and the exports the
 addons ship are Classic's alone.
 
+### Retail's packs
+
+A Retail pack's `.toc` names Retail's clients, and `pipelines/lib/games.mjs` holds each game's
+`## Interface` line (`tts_cli/games.py` for the quests; a test holds the two and the addons' own
+`.toc` files to each other).
+
+On the channel it is in `retailPacks`, a list of its own in `index-v2.json`, and says
+`clients: ["retail"]`. Every Manager ignores a top-level key it does not know, while one from before
+`clients` would offer a pack it finds in `packs` to a Classic player. Classic's packs stay in `packs`
+and say nothing. `index.json` never lists a Retail pack.
+
+The publisher refuses a Retail pack in a folder with no team slug, and a folder that would change its
+game. Team packs go only to the Manager's channel, never to CurseForge or Wago, so no Retail game
+version is sent there.
+
 ## Importing Retail's text
 
 ```sh
@@ -174,6 +198,12 @@ It is kept per line, in `quest_line.clientBuild`. The file is JSON, gzipped if i
 - `npcs`, `npcBodies` and `spawns` are optional, in the shape of `corpus.json.gz`. Without `npcs`,
   each NPC is answered from its lines. Leave the key out rather than give an empty list, which
   takes back the answers of the last import.
+- Every race and gender the lines name becomes a type, and each Retail team reads it in the voice its
+  lines name, unless the team already reads it in another. Types are shared, so Classic's lists of
+  them show Retail's races too; Classic's teams get none of the voices.
+
+Make the team Retail's on the Teams page before the import. A team that becomes Retail's afterwards
+has no voice for most lines until the same file is imported again.
 
 The file holds all of Retail's quest text, not the changes. Import the next build's the same way: the
 same words change nothing but their build, new words become a new version, and an edit made on the
@@ -184,11 +214,31 @@ Nothing crosses between games. Retail's import refuses a file that does not say
 `"game": "retail"` and any line from a client below 10, and Classic's refuses a file that says it or
 that holds a line from Retail's.
 
+### Places, bosses and books
+
+```sh
+node pipelines/places/tools/import-retail.mjs retail-lore.json.gz      # places, instances, bosses
+node pipelines/readables/tools/import-retail.mjs retail-books.json.gz
+```
+
+Each file says `"game": "retail"`, as the quests' does, and `DATABASE_URL` names the database.
+
+- `places`: `kind` (`zone` or `subzone`), `mapID`, `key`, `name`, `full`, `source`.
+- `instances`: `map`, `kind` (`dungeon` or `world`), `name`, `zone`, `storyMap`, `storyKey`, `position`.
+- `bosses`: `id` (its encounter), `map`, `key`, `position`, `name`, `encounterIds`, `displayId`, `text`,
+  `source`. One with no encounter has a null `id` and gets a negative one from its map and key.
+- `entries` and `minted`: the pages the readables extract writes; `minted` holds those with no page id
+  in the client's tables.
+
+Import a later file the same way: the same words change nothing, new words become a new version, and
+an edit made on the site stands. What a file leaves out stays as it is. A minted page is not folded into
+a real one with the same words, as Classic's import does.
+
 ## Later
 
 **Merging.** The same line id with the same words becomes one line, marked as in both games. The same
 id with other words becomes another wording (`:w{n}`), its takes move to the new id, and players
 download those lines again. Until then a line both games have is voiced twice.
 
-**Dropping.** Back up and drop the `retail` schema, then delete Retail's teams. Classic has nothing to
-clean up.
+**Dropping.** Back up and drop the `retail` schema and `language."retailPlayerWords"`, then delete Retail's
+teams. Classic has nothing to clean up.

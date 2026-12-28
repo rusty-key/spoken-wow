@@ -64,6 +64,7 @@ Expect("...a pack switched off too: its files are still walked", Says("Off Title
 Expect("...three at most", Says("Small Title"), false)
 Expect("...the biggest first", Says("Big Title: 22000 files\nOff Title: 17000 files\nMiddle Title: 5000 files"), true)
 Expect("...not a pack built before the count", Says("Old Title"), false)
+Expect("...and where to read how to move the files by hand", Says("see spoken.quest/reload."), true)
 local justify
 local frame = { text = { SetJustifyH = function(_, value) justify = value end } }
 Shown().dialog.OnShow(frame)
@@ -81,10 +82,10 @@ Fresh()
 Reload(20); Reload(2); Reload(20)
 Expect("a quick reload in between starts the count again", Shown(), nil)
 Fresh()
-Reload(2); Reload(2)
-Expect("two seconds is not over two", Shown(), nil)
-Reload(3); Reload(3)
-Expect("...three is", Shown() ~= nil, true)
+Reload(5); Reload(5)
+Expect("five seconds is not over five", Shown(), nil)
+Reload(6); Reload(6)
+Expect("...six is", Shown() ~= nil, true)
 
 ---------------------------------------------------------------- a clock that cannot be trusted
 Fresh()
@@ -161,7 +162,12 @@ Reload(20); Reload(20)
 Expect("under the controller UI no window opens", Shown(), nil)
 Expect("...nor Spoken's own", _G.SpokenLayoutPrompt, nil)
 Expect("...chat names the packs", (ChatLine() or ""):find("Big Title: 22000 files", 1, true) ~= nil, true)
-_G.SetItemRef((ChatLine() or ""):match("|H(addon:Spoken:[^|]+)|h") or "", "", "LeftButton", _G.DEFAULT_CHAT_FRAME)
+local function Click(link) _G.SetItemRef((ChatLine() or ""):match("|H(addon:Spoken:" .. link .. ")|h") or "", "", "LeftButton", _G.DEFAULT_CHAT_FRAME) end
+local copied
+env.Spoken.ShowContribution = function(_, url) copied = url end
+Click("slow%-reload%-guide")
+Expect("...and links the steps by hand", copied, "https://spoken.quest/reload")
+Click("slow%-reload%-hide")
 stub.Logout(); now = now + 60; Enter("login")
 Reload(20); Reload(20)
 Expect("...and its Don't Show Again link holds in later sessions", ChatLine(), nil)

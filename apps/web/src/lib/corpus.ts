@@ -11,6 +11,7 @@
  * filename differing by one character addresses a file the addon can never find, and it
  * fails silently.
  */
+import type { Game } from "./game";
 import type { Lang } from "./lang";
 import type { ClientFamily } from "./contributions/client";
 import type { NpcType, Source } from "./line-fields";
@@ -49,10 +50,10 @@ export type CorpusLine = {
    */
   soleSpeaker?: boolean;
   /**
-   * The game client this row came from (lib/quests/line-client.ts). Absent for the extract's
-   * rows, which are with the focus bin; the explorer shows Era + Forever unless asked.
+   * The game clients this row is in (lib/quests/line-client.ts). Absent when nothing says, which
+   * is with the focus bin; the explorer shows Era + Forever unless asked.
    */
-  clientFamily?: ClientFamily;
+  clients?: readonly ClientFamily[];
   /**
    * What a language other than English has not translated yet. The row then carries the
    * English in its place, for the explorer to show and mark -- never to voice: a line whose
@@ -71,6 +72,8 @@ export type CorpusLine = {
    * language's word (player-words.ts), so the gate has to know which. Absent means English.
    */
   lang?: Lang;
+  /** The game the text is from, whose player words it is spoken in. Absent means Classic. */
+  game?: Game;
   /** The sex this row is for (2 man, 3 woman), on an NPC split by body. */
   npcSex?: 2 | 3;
   /** The body this row is for ("gnome-female"), on an NPC split by body. */

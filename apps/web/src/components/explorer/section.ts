@@ -6,6 +6,7 @@
 
 import type { ReactNode } from "react";
 
+import { hasTake } from "@/lib/audio-state";
 import type { LineFilters as BarkFilters } from "@/lib/barks/filters";
 import type { ResultLine as BarkLine } from "@/lib/barks/search";
 import type { LineFilters as BossFilters } from "@/lib/bosses/filters";
@@ -94,5 +95,5 @@ export type ExplorerSection<L extends ExplorerLine = ExplorerLine, F extends Exp
  * page no longer shows.
  */
 export function canPlay(line: ExplorerLine): boolean {
-  return line.state !== "missing" && line.text !== null;
+  return hasTake(line.state) && line.text !== null;
 }

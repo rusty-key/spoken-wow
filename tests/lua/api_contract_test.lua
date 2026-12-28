@@ -49,6 +49,7 @@ local PUBLIC = {
     "AddPlayerButton", "RemovePlayerButton", "GetPlayerWindows",
     "Remove", "Recheck",
     "GetBookPage", "ReadBookFrom", "StopBook", "SetBookButtonsHidden", "FindBook", "IsReadingBook",
+    "GetPlayerOptions", "SetPlayerDefaultPlace", "IsPlayerPlaced",
 }
 do
     local marked, pending = {}, false
@@ -92,6 +93,7 @@ local METHODS = {
     -- frame, settings
     "GetPlayerFrame", "GetSettingsCategory", "OpenSettings", "RefreshPlayer",
     "GetPlayerStyle", "SetPlayerHost", "AddDialogueUISettings",
+    "GetPlayerOptions", "SetPlayerDefaultPlace", "IsPlayerPlaced",
     "AddPlayerButton", "RemovePlayerButton", "GetPlayerWindows",
     -- Azeroth's Compendium's Text Size, which Places, Readables and Quests draw their words at
     "CompendiumFontSize", "SetCompendiumFontSize",

@@ -31,9 +31,13 @@ local function Clip(key, actions)
         present = { header = "Speaker", label = "Line", actions = actions or {} } })
 end
 
+local framesChanged = 0
+_G.Spoken:RegisterCallback("PLAYER_FRAMES_CHANGED", function() framesChanged = framesChanged + 1 end)
 source:Enqueue(Clip("control-line"))
 Expect("they show while Voice Only has a line", Settled(), true)
+Expect("...and other addons are told", framesChanged > 0, true)
 Expect("...faded all the way in", Controls.frame:GetAlpha(), 1)
+Expect("...and are the window GetPlayerWindows reports", _G.Spoken:GetPlayerWindows().window ~= nil, true)
 local function Row()
     local placed = {}
     for _, key in ipairs({ "mover", "previous", "pause", "stop", "skip", "stopall", "report" }) do

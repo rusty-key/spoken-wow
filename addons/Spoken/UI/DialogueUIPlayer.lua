@@ -708,9 +708,12 @@ end
 --- the one frame, so nothing flickers; this also resets its buttons' lit and pressed states.
 local function SwitchHidden(frame, on)
     local shown = frame:IsShown()
+    -- Hidden and shown again at once is no change to other addons (PLAYER_FRAMES_CHANGED).
+    frame.spokenSwitching = true
     if shown then frame:Hide() end
     local ok = pcall(frame.SetIsFrameBuffer, frame, on)
     if shown then frame:Show() end
+    frame.spokenSwitching = nil
     return ok
 end
 
@@ -718,11 +721,12 @@ end
 --- so only the finished image fades. Anything in it changing while it is one crashes the client
 --- (CSimpleRender.cpp's texture asserts, ASSERT(!m_deleted), ASSERT(flattenedBatch != nullptr)),
 --- so while it is: deaf to the pointer, the captions held, its own updates waiting, the portrait
---- cache not painting its face. False where the client has no frame buffers.
+--- cache not painting its face. False where the client has no frame buffers, and while another
+--- addon has a button in it (Spoken:AddPlayerButton), which that addon may change at any time.
 function Skin:Buffer()
     local frame = self.frame
     if self.buffered then return true end
-    if not frame.SetIsFrameBuffer then return false end
+    if not frame.SetIsFrameBuffer or #Actions.addonButtons > 0 then return false end
     -- Its own small animations finished first, and a tuck that outlasted the wait (ARM_MOST): it
     -- may not move as one image.
     self:StopTuck()
@@ -970,6 +974,7 @@ end
 --- window closes on a line that plays on, out of the way of the next dialog.
 function Skin:PlaceDefault()
     local frame = self.frame
+    if Addon:PlaceAtAddonDefault("DialogueUI", frame) then return end
     -- In the frame's own units: its effective scale is UIParent's times its base scale.
     local k = 1 / (frame.spokenBaseScale or 1)
     local left, top = self:PaperOverhang()
@@ -988,6 +993,8 @@ function Skin:Home()
     if type(saved) == "table" and saved.left and saved.top then
         return saved.left * scale, saved.top * scale
     end
+    local addonLeft, addonTop = Addon:AddonDefaultTopLeft("DialogueUI", frame, self.settledHeight)
+    if addonLeft then return addonLeft * ui, addonTop * ui end
     local left, top = self:PaperOverhang()
     return EDGE * ui + left * scale, UIParent:GetHeight() * ui - EDGE * ui - top * scale
 end

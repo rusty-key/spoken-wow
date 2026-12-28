@@ -37,6 +37,12 @@ test("the entry the prompt answers a vague complaint from is in the FAQ", () => 
   assert.ok(faqEntries(loadFaq()).includes(COMPLAINT_ENTRY));
 });
 
+test("that entry holds both links the prompt tells Brann to give", () => {
+  const entry = loadFaq().split(/^## /m).find((e) => e.startsWith(COMPLAINT_ENTRY));
+  assert.match(entry, /spoken\.quest\/listen[\s:]/);
+  assert.match(entry, /spoken\.quest\/listen\/offer/);
+});
+
 test("an answer is read when it is finished and well formed", () => {
   const got = parseAnswer(reply({ answer: true, entry: "Why is nothing playing?", reply: " Check the packs. " }), FAQ);
   assert.deepEqual(got, { entry: "Why is nothing playing?", reply: "Check the packs." });

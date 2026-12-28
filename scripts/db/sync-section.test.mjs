@@ -45,7 +45,9 @@ before(() => {
     insert into "line_ignore" ("lineId", "reason", "lang", "teamId")
       select 'team-' || "slug", 'x', 'xqAA', "id" from "team" where "slug" <> 'english'
       union all select 'language', 'x', 'xqAA', null
-      union all select 'everywhere', 'x', null, null;`);
+      union all select 'everywhere', 'x', null, null;
+    insert into "voice_effect" ("teamId", "lang", "key", "effects")
+      select "id", 'xqAA', 'scourge', 'lowshelf=120:-1.5' from "team" where "slug" = 'stimmen';`);
   psql(urlOf(names.down), teams("lokal"));
 });
 
@@ -55,7 +57,7 @@ after(() => {
 });
 
 test("a synced row goes to the local team of its slug, else the one with plain packs, and a language's own ignore keeps no team", { skip }, () => {
-  execFileSync("bash", [SCRIPT, "places", "lore_line", "line_ignore"], {
+  execFileSync("bash", [SCRIPT, "places", "lore_line", "line_ignore", "voice_effect"], {
     input: "y\n",
     env: { ...process.env, SOURCE_DB: urlOf(names.up), LOCAL_DB: urlOf(names.down) },
     stdio: ["pipe", "ignore", "pipe"],
@@ -73,6 +75,7 @@ test("a synced row goes to the local team of its slug, else the one with plain p
             from "line_ignore" i left join "team" t on t."id" = i."teamId" order by 1`),
     ["everywhere - -", "language xqAA -", "team-gone xqAA lokal", "team-stimmen xqAA stimmen"],
   );
+  assert.deepEqual(rows(`select t."slug" || ' ' || e."key" from "voice_effect" e join "team" t on t."id" = e."teamId"`), ["stimmen scourge"]);
 });
 
 test("the synced barks are production's alone, though this machine types their NPC otherwise", { skip }, () => {
@@ -99,4 +102,22 @@ test("the synced barks are production's alone, though this machine types their N
   psql(down, `insert into "npc_bark_clip" ("gameFile", "text") values (6, 'Bye.');
     update "npc_bark_set" set "farewell" = '{6}' where "setId" = 1;`);
   assert.match(psql(down, barks), / 6 troll Bye\./);
+});
+
+test("a section's clips sync past another section's local rows holding their ids, and those rows stay", { skip }, () => {
+  const [up, down] = [urlOf(names.up), urlOf(names.down)];
+  const clip = (source, sha) => `
+    insert into "take_encoding" ("id", "source", "sha256", "profile", "encodedSha256", "bytes") values (900, '${source}', '${sha}', 'p', 'e', 1);
+    insert into "take_pieces" ("id", "source", "sha256", "profile", "method") values (900, '${source}', '${sha}', 'p', 'whole');
+    select setval('take_encoding_id_seq', 900), setval('take_pieces_id_seq', 900);`;
+  psql(up, clip("readables", "a".repeat(64)));
+  psql(down, clip("quests", "b".repeat(64)));
+  execFileSync("bash", [SCRIPT, "readables", "book_line", "book_page"], {
+    input: "y\n",
+    env: { ...process.env, SOURCE_DB: up, LOCAL_DB: down },
+    stdio: ["pipe", "ignore", "pipe"],
+  });
+  for (const table of ["take_encoding", "take_pieces"]) {
+    assert.equal(psql(down, `select string_agg("source", ' ' order by "source") from "${table}"`), "quests readables", table);
+  }
 });

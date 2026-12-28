@@ -250,7 +250,7 @@ export const quests: SectionApi = {
     if (await unlisted()) throw new Refused(VOICE_LINE);
     let draft;
     try {
-      draft = validateOverride({ file, lineId: line.lineId, text }, lang);
+      draft = validateOverride({ file, lineId: line.lineId, text }, lang, await gameOf(lang));
     } catch (error) {
       if (error instanceof OverrideError) throw new Refused(error.message);
       throw error;

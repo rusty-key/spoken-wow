@@ -19,11 +19,12 @@ export const CLASS_IDS: Record<(typeof CLASSES)[number], number> = {
 const RACES_OF: Record<Side, readonly string[]> = { alliance: RACES.slice(0, 5), horde: RACES.slice(5) };
 
 /**
- * Everyone a phrase holding `kinds` is said for. All nine classes on either side: which classes a
- * race can be in WoW Forever is not known here, and a missing one would hear "adventurer".
+ * Everyone a phrase holding `kinds` is said for. One with both says the class alone (./words,
+ * classAlone): every pair would be ninety recordings of one phrase. All nine classes on either side:
+ * which classes a race can be in WoW Forever is not known here, and a missing one would hear "adventurer".
  */
 export function readersFor(kinds: readonly Kind[], side: Side | null): Reader[] {
-  const races = kinds.includes("race") ? (side ? RACES_OF[side] : RACES) : [null];
-  const classes = kinds.includes("class") ? CLASSES : [null];
-  return races.flatMap((race) => classes.map((each) => ({ race, class: each })));
+  if (kinds.includes("class")) return CLASSES.map((own) => ({ race: null, class: own }));
+  if (!kinds.includes("race")) return [];
+  return (side ? RACES_OF[side] : RACES).map((race) => ({ race, class: null }));
 }

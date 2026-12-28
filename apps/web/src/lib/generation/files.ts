@@ -15,6 +15,7 @@ import path from "node:path";
 
 import { VOICE_CONFIG_DIR } from "@/lib/paths";
 
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { speakQuestTokens } from "@/lib/player-words";
 
@@ -106,8 +107,9 @@ export function sentText(
   text: string,
   lang: Lang,
   playerGender: "m" | "f" | null,
+  game?: Game,
 ): string {
-  return committedPronunciation(speakQuestTokens(text, lang, playerGender), lang);
+  return committedPronunciation(speakQuestTokens(text, lang, playerGender, game), lang);
 }
 
 /**
@@ -119,12 +121,12 @@ export function sentText(
 export function shapedText(
   text: string,
   lang: Lang,
-  line: { voice: string; playerGender: "m" | "f" | null },
+  line: { voice: string; playerGender: "m" | "f" | null; game?: Game },
   layout: Layout,
   raceTags: Record<string, string>,
   npc: string | undefined,
 ): string {
-  return SHAPE[layout](sentText(text, lang, line.playerGender), directionFor(line.voice, raceTags), {
+  return SHAPE[layout](sentText(text, lang, line.playerGender, line.game), directionFor(line.voice, raceTags), {
     raceTags,
     npc,
   });

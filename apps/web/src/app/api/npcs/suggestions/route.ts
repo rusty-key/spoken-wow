@@ -1,13 +1,16 @@
 /**
  * The site admin's decision on a body players saw an NPC drawn as (npc/suggestions.ts).
  *
- *   { id, action: "add", flavor, current }      a second body beside the NPC's own
- *   { id, action: "replace", flavor, current }  the NPC's one answer instead
- *   { id, action: "reject" }                    never suggested again
+ *   { id, action: "add", flavor, current, name }      a second body beside the NPC's own
+ *   { id, action: "replace", flavor, current, name }  the NPC's one answer instead
+ *   { id, action: "reject" }                          never suggested again
+ *
+ * `name` is { name, lang } or null: what to call an NPC that has no name yet.
  *
  * Admin only: the answer voices every line the NPC speaks, in every language.
  */
 import { requireAdmin } from "@/lib/generation/authz";
+import { clientLang } from "@/lib/lang";
 import { INT32_MAX } from "@/lib/npc/npc";
 import { decideBody, suggestedBody, type BodyDecision } from "@/lib/npc/suggestions";
 import { gameOf } from "@/lib/teams/store";
@@ -43,7 +46,16 @@ export async function POST(request: Request) {
     const refusal = (await loadRoster(lang)).isAnswer(suggested.race, suggested.gender, flavor);
     if (refusal) return Response.json({ error: refusal }, { status: 400 });
     const current = (body.current ?? {}) as Record<string, unknown>;
-    decision = { action: body.action, flavor, current: { race: text(current.race, 64), gender: text(current.gender, 16) } };
+    const sent = (body.name ?? {}) as Record<string, unknown>;
+    const name = text(sent.name, 200);
+    const nameLang = typeof sent.lang === "string" ? clientLang(sent.lang) : null;
+    if (name && !nameLang) return Response.json({ error: "a name needs the language it is in" }, { status: 400 });
+    decision = {
+      action: body.action,
+      flavor,
+      current: { race: text(current.race, 64), gender: text(current.gender, 16) },
+      name: name && nameLang ? { name, lang: nameLang } : null,
+    };
   } else {
     return Response.json({ error: "action is add, replace or reject" }, { status: 400 });
   }
