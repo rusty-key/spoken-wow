@@ -290,8 +290,8 @@ export async function writeRaceTags(
     return;
   }
   // One team's row only: every team voicing English reads its own, and a tag changes the hash
-  // of every take it applies to, so another team's edit would outdate its lines. Refused with no
-  // team: a fallback would let somebody just removed from theirs write the plain team's tags.
+  // of every take it applies to, so another team's edit would outdate its lines. No fallback:
+  // it would let somebody just removed from their team write the plain team's tags.
   const team = await teamOf(BASE_LANG);
   const defaults = fileDefaults().config;
   await queryIn(

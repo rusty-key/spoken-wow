@@ -25,9 +25,9 @@
  */
 import { createHash } from "node:crypto";
 
-import { queryIn, TEAM_ROWS } from "@/lib/db";
+import { queryIn, TEAM_ROWS, withTeam } from "@/lib/db";
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import { NoTeamError, plainTeamOf, queryAs, readAs, readerOf, teamOf, type TeamId } from "@/lib/teams/store";
+import { NoTeamError, plainTeamOf, readAs, readerOf, teamOf, type TeamId } from "@/lib/teams/store";
 import {
   addDictionaryRules,
   countLexemes,
@@ -137,11 +137,13 @@ export async function lexiconStamp(lang: Lang = BASE_LANG): Promise<string | nul
   return rows[0] ? rows[0].updatedAt.toISOString() : null;
 }
 
-/** The row a reader of `lang` sees, or `team`'s own for a write that has picked its team. */
+/** The row a reader of `lang` sees. A write names its `team`, since a reader's falls back to the core one. */
 async function readRow(lang: Lang = BASE_LANG, team?: TeamId): Promise<Row | undefined> {
   const at = rowOf(lang);
-  const read = (sql: string, params: unknown[]) => (team ? queryIn<Row>(team, sql, params) : readAs<Row>(lang, sql, params));
-  const rows = await read(
+  const from = team ?? (await readerOf(lang));
+  if (!from) return undefined;
+  const rows = await queryIn<Row>(
+    from,
     // The comparison is made in Postgres, against the digest sync() stored, rather than by
     // comparing syncedAt with updatedAt out here. Both timestamps are now(), which is the
     // transaction's start time, and the save and the upload are two transactions
@@ -206,7 +208,7 @@ function accountOf(apiKey: string): string {
   return createHash("sha256").update(apiKey).digest("hex");
 }
 
-/** The team whose lexicon row `lang` reads, as readAs picks it. Never for writing the lexicon. */
+/** The team whose lexicon row `lang` reads. Never for writing the lexicon. */
 async function lexiconTeam(lang: Lang): Promise<TeamId> {
   const team = await readerOf(lang);
   if (!team) throw new NoTeamError(lang);
@@ -419,13 +421,16 @@ export async function writeLexicon(
   options: ElevenLabsOptions = {},
   lang: Lang = BASE_LANG,
 ): Promise<{ lexicon: EffectiveLexicon; syncError: string | null }> {
+  // Picked once: a second pick after the save could refuse an edit that is already stored.
+  const team = await teamOf(lang);
   // Read before writing, because the diff is the only moment the previous rules exist: the
   // row holds one lexicon and the save overwrites it. What the diff is for is audio - a take
   // made before a word's rule moved no longer says what this lexicon would say - and
   // lexicon_change is the record nothing else in the schema keeps. See lib/generation/dirty.
-  const before = (await readRow(lang))?.entries ?? [];
+  const before = (await readRow(lang, team))?.entries ?? [];
 
   await insertRow(
+    team,
     lang,
     entries,
     updatedBy,
@@ -435,26 +440,26 @@ export async function writeLexicon(
        "updatedBy" = excluded."updatedBy"`,
   );
 
-  return afterSave(before, entries, updatedBy, options, lang);
+  return afterSave(team, before, entries, updatedBy, options, lang);
 }
 
 export const NO_KEY_TO_SYNC = "saved, but not uploaded: there is no ElevenLabs key to upload with";
 
-/** A language's row, as its team; `onConflict` is what a row already there gets. */
-function insertRow(lang: Lang, entries: LexiconEntry[], updatedBy: string, onConflict: string) {
+/** `onConflict` is what a row already there gets. */
+function insertRow(team: TeamId, lang: Lang, entries: LexiconEntry[], updatedBy: string, onConflict: string) {
   const json = JSON.stringify(entries);
-  return queryAs(
-    lang,
+  return withTeam(team, (client) => client.query(
     lang === BASE_LANG
       ? `insert into "pronunciation_lexicon" ("entries", "updatedAt", "updatedBy")
          values ($1, now(), $2) on conflict ("teamId") ${onConflict}`
       : `insert into "pronunciation_lexicon_locale" ("lang", "entries", "updatedAt", "updatedBy")
          values ($3, $1, now(), $2) on conflict ("teamId", "lang") ${onConflict}`,
     lang === BASE_LANG ? [json, updatedBy] : [json, updatedBy, lang],
-  );
+  ));
 }
 
 async function afterSave(
+  team: TeamId,
   before: LexiconEntry[],
   entries: LexiconEntry[],
   updatedBy: string,
@@ -462,7 +467,7 @@ async function afterSave(
   lang: Lang,
 ): Promise<{ lexicon: EffectiveLexicon; syncError: string | null }> {
   // Without a key the save stays pending, and the corpus scan rulesFor makes is skipped.
-  const syncError = options.apiKey ? await sync(entries, options, lang) : NO_KEY_TO_SYNC;
+  const syncError = options.apiKey ? await sync(team, entries, options, lang) : NO_KEY_TO_SYNC;
   const lexicon = await readLexicon(lang);
 
   // After the sync, so the row can carry the version that shipped it - and unconditionally,
@@ -499,21 +504,21 @@ export class LexiconConflict extends Error {
  * row. False when someone saved in between.
  */
 async function storeIf(
+  team: TeamId,
   lang: Lang,
   entries: LexiconEntry[],
   updatedBy: string,
   digest: string | null,
 ): Promise<boolean> {
   if (digest === null) {
-    return (await insertRow(lang, entries, updatedBy, "do nothing")).rowCount === 1;
+    return (await insertRow(team, lang, entries, updatedBy, "do nothing")).rowCount === 1;
   }
   const at = rowOf(lang);
-  const { rowCount } = await queryAs(
-    lang,
+  const { rowCount } = await withTeam(team, (client) => client.query(
     `update ${at.table} set "entries" = $2, "updatedAt" = now(), "updatedBy" = $3
       where ${at.where} and md5("entries"::text) = $4`,
     [lang, JSON.stringify(entries), updatedBy, digest],
-  );
+  ));
   return rowCount === 1;
 }
 
@@ -535,18 +540,19 @@ export async function editLexicon<T>(
   options: ElevenLabsOptions = {},
   expectedVersion?: string | null,
 ): Promise<{ lexicon: EffectiveLexicon; syncError: string | null; result: T }> {
+  const team = await teamOf(lang);
   let digest: string | null = null;
   for (let attempt = 0; attempt < EDIT_ATTEMPTS; attempt++) {
-    const row = await readRow(lang);
+    const row = await readRow(lang, team);
     digest = row?.digest ?? null;
     if (expectedVersion !== undefined && digest !== expectedVersion) {
       throw new LexiconConflict("the lexicon changed since that version was read", digest);
     }
     const before = row?.entries ?? [];
     const { entries, result } = edit(before);
-    if (entries === before) return { lexicon: effective(row, await pinned(lang, await readerOf(lang))), syncError: null, result };
-    if (await storeIf(lang, entries, updatedBy, digest)) {
-      return { ...(await afterSave(before, entries, updatedBy, options, lang)), result };
+    if (entries === before) return { lexicon: effective(row, await pinned(lang, team)), syncError: null, result };
+    if (await storeIf(team, lang, entries, updatedBy, digest)) {
+      return { ...(await afterSave(team, before, entries, updatedBy, options, lang)), result };
     }
   }
   throw new LexiconConflict("the lexicon kept changing during this edit; send it again", digest);
@@ -624,15 +630,13 @@ async function createDictionary(
  * edit was rejected", which would be wrong.
  */
 export async function sync(
+  team: TeamId,
   entries: LexiconEntry[],
   options: ElevenLabsOptions = {},
   lang: Lang = BASE_LANG,
 ): Promise<string | null> {
   const rules = await rulesFor(entries, lang);
   const account = options.apiKey ? accountOf(options.apiKey) : null;
-  // Refused with no team, and picked once: a reader's fallback, here or in a later read, would upload
-  // the entries of somebody just removed from their team to the core team's dictionary.
-  const team = await teamOf(lang);
   const mine = account ? await readAccountDictionary(team, lang, account) : undefined;
 
   let uploaded;
@@ -680,7 +684,8 @@ export async function resync(
   options: ElevenLabsOptions = {},
   lang: Lang = BASE_LANG,
 ): Promise<string | null> {
-  const row = await readRow(lang);
+  const team = await teamOf(lang);
+  const row = await readRow(lang, team);
   if (!row) return "there is no saved lexicon to upload";
-  return sync(row.entries, options, lang);
+  return sync(team, row.entries, options, lang);
 }

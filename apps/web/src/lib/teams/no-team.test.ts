@@ -1,6 +1,5 @@
 /**
- * The generation routes answer somebody removed from their team after their grants were read with
- * a 403 the page can show. The session and its grants are mocked; the teams and rows are real.
+ * The session and its grants are mocked; the teams and rows are real.
  *
  * Needs DATABASE_URL and migrations applied.
  */

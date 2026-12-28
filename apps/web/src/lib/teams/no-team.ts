@@ -4,7 +4,7 @@ import { langName } from "@/lib/lang";
 
 import { NoTeamError } from "./store";
 
-/** `work`, with a 403 for a caller who works in no team of the language, as one removed mid-request does not. */
+/** Answers a caller in no team of the language, such as one removed mid-request, with a 403 the page can show. */
 export async function refusingNoTeam(work: () => Promise<Response>): Promise<Response> {
   try {
     return await work();

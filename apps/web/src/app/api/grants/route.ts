@@ -27,7 +27,7 @@ import type { Lang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { isAdmin, isCapability, removesOwnAdmin, type Viewer } from "@/lib/permissions";
 import { teamIn } from "@/lib/teams/acting";
-import { actingTeamRow, gameOf, ownerOf, teamKindOf } from "@/lib/teams/store";
+import { gameOf, ownerOf, teamKindOf } from "@/lib/teams/store";
 import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 export const dynamic = "force-dynamic";
@@ -89,20 +89,16 @@ export async function PUT(request: Request) {
   // a translator gives somebody when asking to be let in.
   const user = await userByEmail(address);
   // A site owner's grant lands in the target person's team, else the team the site owner acts
-  // in, the one they picked included.
-  const landing = isAdmin(who.viewer.role) && user ? ((await teamIn(user.id, lang)) ?? (await ownerOf(lang))) : undefined;
-  // The kind that decides is the landing team's, which the acting team is not for a site owner.
-  const kind = landing
-    ? await teamKindOf(landing)
-    : (await actingTeamRow(lang))?.kind;
+  // in, the one they picked included. Null only for an admin removed since their grants were read:
+  // ownerOf would give them a language's one team, whoever is acting.
+  const team = isAdmin(who.viewer.role)
+    ? ((user && (await teamIn(user.id, lang))) ?? (await ownerOf(lang)))
+    : await teamIn(who.userId, lang);
+  if (team === null) return notAllowed();
+  const kind = team ? await teamKindOf(team) : undefined;
   if (await refusedGrant(who.viewer, capabilities, lang, kind)) return notAllowed();
-  // Null for an admin removed since their grants were read, who gives nothing: a language with one
-  // team would otherwise take the grant for that team, whoever is acting.
-  const granting = isAdmin(who.viewer.role) ? landing : await teamIn(who.userId, lang);
-  if (granting === null) return notAllowed();
 
   if (user) {
-    const team = granting;
     try {
       await addGrants(user.id, lang, capabilities, who.userId, {
         team,
@@ -120,7 +116,6 @@ export async function PUT(request: Request) {
 
   // Nobody has registered as it: invite the address instead, into the inviter's team. A site
   // owner's joins the team they act in: the language's one team, else the one they picked.
-  const team = granting ?? (await ownerOf(lang));
   if (!team) return Response.json({ error: `${lang} has no team to invite into` }, { status: 409 });
   try {
     await createInvite({
@@ -160,20 +155,21 @@ export async function DELETE(request: Request) {
   }
   const textGames = capability === "text" ? await textGamesOf(site, lang, params.getAll("game")) : [];
   if (!textGames) return wrongGame();
-  // A site owner works on the target's team, not the one they act in.
-  const theirTeam = isAdmin(who.viewer.role) ? await teamIn(userId, lang) : undefined;
-  const kind = theirTeam ? await teamKindOf(theirTeam) : (await actingTeamRow(lang))?.kind;
+  const siteOwner = isAdmin(who.viewer.role);
+  const theirs = await teamIn(userId, lang);
+  // A site owner works on the target's team, not the one they act in. Null only for an admin
+  // removed since their grants were read.
+  const team = siteOwner ? (theirs ?? (await ownerOf(lang))) : await teamIn(who.userId, lang);
+  if (team === null) return notAllowed();
+  const kind = team ? await teamKindOf(team) : undefined;
   if (await refusedGrant(who.viewer, [capability], lang, kind)) return notAllowed();
   if (removesOwnAdmin(who.viewer, who.userId, userId, capability)) {
     return Response.json({ error: "you cannot remove your own admin" }, { status: 403 });
   }
 
-  // A team admin takes away only what their own team gave; `text` is no team's. One removed since
-  // their grants were read has no team, and removeGrant with none would take the row from any team.
-  const team = isAdmin(who.viewer.role) ? undefined : await teamIn(who.userId, lang);
-  if (team === null) return notAllowed();
-  const theirs = team && capability !== "text" ? await teamIn(userId, lang) : null;
-  if (theirs && theirs !== team) return notAllowed();
-  await removeGrant(userId, lang, capability, who.userId, team, textGames[0]);
+  // A team admin takes away only what their own team gave; `text` is no team's.
+  if (!siteOwner && capability !== "text" && theirs && theirs !== team) return notAllowed();
+  // With no team, removeGrant takes the row from any team.
+  await removeGrant(userId, lang, capability, who.userId, siteOwner ? undefined : team, textGames[0]);
   return saved(who, site);
 }

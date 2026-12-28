@@ -11,8 +11,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { closeDb } = await import("@/lib/db");
-const { asSystem, dropTeam, newTeamIn } = await import("@/lib/teams/testing");
-const { asTeam, asTeams } = await import("@/lib/teams/acting");
+const { asSystem, dropTeam, newTeamIn, plainTeam } = await import("@/lib/teams/testing");
+const { asTeam } = await import("@/lib/teams/acting");
 const { NoTeamError } = await import("@/lib/teams/store");
 const { dictionaryFor, readLexicon, resync, sync, writeLexicon } = await import("./dictionary");
 
@@ -341,7 +341,7 @@ describe("concurrent saves", () => {
     await writeLexicon(b, null as unknown as string, OPTIONS(refuses().fetchImpl));
 
     // A's upload finally succeeds, but B is what is stored now.
-    const error = await sync(a, OPTIONS(accepts("dict-a", "ver-a").fetchImpl));
+    const error = await sync(await plainTeam("enUS"), a, OPTIONS(accepts("dict-a", "ver-a").fetchImpl));
 
     expect(error).toMatch(/changed while this upload was in flight/);
     const lexicon = await readLexicon();
@@ -557,33 +557,19 @@ describe("the pinned dictionary", () => {
     const team = await newTeamIn("enUS", false);
     try {
       const { fetchImpl } = holding([]);
-      await expect(sync(ENTRIES, OPTIONS(fetchImpl))).rejects.toBeInstanceOf(NoTeamError);
+      await expect(resync(OPTIONS(fetchImpl))).rejects.toBeInstanceOf(NoTeamError);
       expect(fetchImpl).not.toHaveBeenCalled();
     } finally {
       await dropTeam(team);
     }
   });
 
-  it("leaves the pinned one alone when the uploader is removed once their team is picked", async () => {
+  it("leaves the pinned one alone when the uploader is removed after their team is picked", async () => {
     await writeLexicon(ENTRIES, null as unknown as string, OPTIONS(holding([]).fetchImpl));
     const team = await newTeamIn("enUS", false);
-    // sync reads the key just before it picks the team, so the pick after that is the last to find one.
-    let picksLeft = Infinity;
-    const teams = new (class extends Map<string, string> {
-      override get(lang: string) {
-        return lang === "enUS" && picksLeft-- > 0 ? team : undefined;
-      }
-    })();
     const { fetchImpl, calls } = accepts("dict-own");
-    const options = {
-      ...OPTIONS(fetchImpl),
-      get apiKey() {
-        if (picksLeft === Infinity) picksLeft = 1;
-        return "test-key";
-      },
-    };
     try {
-      await asTeams(teams, () => sync(ENTRIES, options)).catch(() => {});
+      await sync(team, ENTRIES, OPTIONS(fetchImpl));
       expect(calls).toHaveBeenCalled();
       expect(calls.mock.calls.map(([url]) => String(url)).filter((url) => url.includes(PINNED))).toEqual([]);
     } finally {

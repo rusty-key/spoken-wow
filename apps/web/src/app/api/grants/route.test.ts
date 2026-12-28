@@ -78,15 +78,17 @@ afterAll(async () => {
   await closeDb();
 });
 
-function put(capabilities: string[], lang = "deDE"): Promise<Response> {
+function putTo(to: string, capabilities: string[], lang = "deDE"): Promise<Response> {
   return PUT(
     new Request("https://example.com/api/grants", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: email(), lang, capabilities }),
+      body: JSON.stringify({ email: to, lang, capabilities }),
     }),
   );
 }
+
+const put = (capabilities: string[], lang?: string) => putTo(email(), capabilities, lang);
 
 function remove(capability: string, userId = target.id, lang = "deDE"): Promise<Response> {
   const params = new URLSearchParams({ userId, lang, capability });
@@ -140,13 +142,7 @@ describe("/api/grants", () => {
   it("gives and invites nothing for an admin removed after their grants were read, in a language with one team", async () => {
     await asSystem.query(`delete from "team_member" where "userId" = any($1)`, [[granter.id, target.id]]);
     const stranger = `removed-${granter.id}@example.invalid`;
-    const invite = PUT(
-      new Request("https://example.com/api/grants", {
-        method: "PUT",
-        body: JSON.stringify({ email: stranger, lang: "deDE", capabilities: ["record"] }),
-      }),
-    );
-    expect((await invite).status).toBe(403);
+    expect((await putTo(stranger, ["record"])).status).toBe(403);
     expect(sent).toHaveLength(0);
     expect((await put(["record"])).status).toBe(403);
     expect(await systemRows(`select 1 from "team_member" where "userId" = $1`, [target.id])).toEqual([]);
@@ -154,14 +150,6 @@ describe("/api/grants", () => {
 
   describe("an address with no account", () => {
     const stranger = `nobody-${Math.random().toString(36).slice(2, 10)}@example.invalid`;
-    const putTo = (to: string, capabilities: string[]) =>
-      PUT(
-        new Request("https://example.com/api/grants", {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ email: to, lang: "deDE", capabilities }),
-        }),
-      );
 
     it("sends an invite, once", async () => {
       const response = await putTo(stranger, ["edit", "record"]);
@@ -256,14 +244,7 @@ describe("/api/grants in a language with two teams", () => {
   let v: Awaited<ReturnType<typeof testUser>>;
   let fresh: Awaited<ReturnType<typeof testUser>>;
 
-  const putFor = (to: string, capabilities: string[]) =>
-    PUT(
-      new Request("https://example.com/api/grants", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: to, lang, capabilities }),
-      }),
-    );
+  const putFor = (to: string, capabilities: string[]) => putTo(to, capabilities, lang);
 
   beforeEach(async () => {
     lang = await uniqueLang({ textByTeam: true });
@@ -319,9 +300,7 @@ describe("/api/grants in a language with two teams", () => {
 
   it("removes nothing for an admin whose own team was taken away after their grants were read", async () => {
     await asSystem.query(`delete from "team_member" where "userId" = $1`, [w.id]);
-    const params = new URLSearchParams({ userId: v.id, lang, capability: "regenerate" });
-    const response = await DELETE(new Request(`https://example.com/api/grants?${params}`, { method: "DELETE" }));
-    expect(response.status).toBe(403);
+    expect((await remove("regenerate", v.id, lang)).status).toBe(403);
     expect(await systemRows(`select "teamId" from "team_member" where "userId" = $1`, [v.id])).toEqual([
       { teamId: teamA },
     ]);
@@ -332,9 +311,7 @@ describe("/api/grants in a language with two teams", () => {
     await asSystem.query(`delete from "team_member" where "userId" = $1`, [w.id]);
 
     expect((await putFor(`${fresh.id}@example.invalid`, ["record"])).status).toBe(403);
-    const params = new URLSearchParams({ userId: fresh.id, lang, capability: "text" });
-    const response = await DELETE(new Request(`https://example.com/api/grants?${params}`, { method: "DELETE" }));
-    expect(response.status).toBe(403);
+    expect((await remove("text", fresh.id, lang)).status).toBe(403);
     expect(await systemRows(`select "lang" from "language_grant" where "userId" = $1`, [fresh.id])).toEqual([{ lang }]);
   });
 
