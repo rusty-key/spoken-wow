@@ -137,10 +137,11 @@ export async function lexiconStamp(lang: Lang = BASE_LANG): Promise<string | nul
   return rows[0] ? rows[0].updatedAt.toISOString() : null;
 }
 
-async function readRow(lang: Lang = BASE_LANG): Promise<Row | undefined> {
+/** The row a reader of `lang` sees, or `team`'s own for a write that has picked its team. */
+async function readRow(lang: Lang = BASE_LANG, team?: TeamId): Promise<Row | undefined> {
   const at = rowOf(lang);
-  const rows = await readAs<Row>(
-    lang,
+  const read = (sql: string, params: unknown[]) => (team ? queryIn<Row>(team, sql, params) : readAs<Row>(lang, sql, params));
+  const rows = await read(
     // The comparison is made in Postgres, against the digest sync() stored, rather than by
     // comparing syncedAt with updatedAt out here. Both timestamps are now(), which is the
     // transaction's start time, and the save and the upload are two transactions
@@ -629,14 +630,14 @@ export async function sync(
 ): Promise<string | null> {
   const rules = await rulesFor(entries, lang);
   const account = options.apiKey ? accountOf(options.apiKey) : null;
-  // Refused with no team: a reader's fallback would upload the entries of somebody just removed from
-  // their team to the core team's dictionary.
+  // Refused with no team, and picked once: a reader's fallback, here or in a later read, would upload
+  // the entries of somebody just removed from their team to the core team's dictionary.
   const team = await teamOf(lang);
   const mine = account ? await readAccountDictionary(team, lang, account) : undefined;
 
   let uploaded;
   try {
-    const row = (await readRow(lang))?.dictionaryId;
+    const row = (await readRow(lang, team))?.dictionaryId;
     uploaded = await uploadRules(team, lang, { mine: mine?.dictionaryId, row }, rules, options);
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
@@ -653,8 +654,8 @@ export async function sync(
   // where clause is what makes that exact: the statement only lands while "entries" is still
   // what was uploaded, so md5 of it is the digest of these rules and no others.
   const at = rowOf(lang);
-  const { rowCount, rows } = await queryAs<{ syncedDigest: string }>(
-    lang,
+  const rows = await queryIn<{ syncedDigest: string }>(
+    team,
     `update ${at.table}
         set "dictionaryId" = $2, "versionId" = $3, "syncedAt" = now(),
             "syncedDigest" = md5("entries"::text),
@@ -663,7 +664,7 @@ export async function sync(
       returning "syncedDigest"`,
     [lang, locator.dictionaryId, locator.versionId, JSON.stringify(entries), rules.length, kept],
   );
-  if (rowCount === 0) {
+  if (rows.length === 0) {
     return "the lexicon changed while this upload was in flight; the newer save is the one to retry";
   }
   if (account) await saveAccountDictionary(team, lang, account, locator, rows[0].syncedDigest);
