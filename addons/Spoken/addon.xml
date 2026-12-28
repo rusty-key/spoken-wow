@@ -45,6 +45,8 @@
     <Include file="UI\DialogueUIOptions.lua"/>
     <Include file="UI\Welcome.lua"/>
     <Include file="API.lua"/>
+    <Include file="Data\LanguageWords.lua"/>
+    <Include file="Unreadable.lua"/>
 
     <Include file="Compat.lua"/>
 </Ui>

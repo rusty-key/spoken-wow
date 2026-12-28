@@ -50,7 +50,7 @@ export async function momentLines(lang: Lang, lineId: string, variant: number): 
 }
 
 /** Each line the text lands on, in its reader's words, every one checked before any is written. */
-function draftsFor(lang: Lang, rows: readonly MomentRow[], text: string) {
+function draftsFor(game: Game, lang: Lang, rows: readonly MomentRow[], text: string) {
   const split = rows.length === 1 && rows[0].playerGender === null && branchesOnPlayerGender(text);
   const forms = split
     ? playerGenderForms(rows[0].lineId, rows[0].fileName, true).map((form) => ({ ...rows[0], ...form }))
@@ -59,7 +59,7 @@ function draftsFor(lang: Lang, rows: readonly MomentRow[], text: string) {
   const drafts = forms.map((row) => {
     // The tokens stay, so a change to the language's words reaches this line too.
     const side = row.playerGender === "f" ? female : row.playerGender === "m" ? male : text;
-    const draft = validateOverride({ file: audioRelPath(row), lineId: row.lineId, text: side }, lang);
+    const draft = validateOverride({ file: audioRelPath(row), lineId: row.lineId, text: side }, lang, game);
     return { ...row, file: draft.file, text: draft.text, current: row.text };
   });
   return { split, drafts };
@@ -67,16 +67,17 @@ function draftsFor(lang: Lang, rows: readonly MomentRow[], text: string) {
 
 /** What a voice maintainer's dialog saves when the text branches on `$G`. The files it changed. */
 export async function rewriteMoment(
+  game: Game,
   lang: Lang,
   rows: readonly MomentRow[],
   variant: number,
   rewrite: { text: string; userId: string },
 ): Promise<string[]> {
-  const { split, drafts } = draftsFor(lang, rows, rewrite.text);
+  const { split, drafts } = draftsFor(game, lang, rows, rewrite.text);
   if (!split) {
     for (const draft of drafts) await writeOverride(lang, draft.file, draft.lineId, draft.text, rewrite.userId);
   } else if (lang === BASE_LANG) {
-    await splitEnglish(await gameOf(lang), rows[0], drafts, variant, rewrite.userId);
+    await splitEnglish(game, rows[0], drafts, variant, rewrite.userId);
   } else {
     // Splitting makes the lines and their files, which no override can.
     await saveQuestText({ lineId: rows[0].lineId, variant, lang, text: rewrite.text, editedBy: rewrite.userId });
@@ -106,7 +107,7 @@ export async function writeEnglishOriginal(
   userId: string,
   correction: Correction,
 ): Promise<void> {
-  const { split, drafts } = draftsFor(BASE_LANG, rows, text);
+  const { split, drafts } = draftsFor(game, BASE_LANG, rows, text);
   if (split) return splitEnglish(game, rows[0], drafts, variant, userId, correction);
   const changed = drafts.filter((draft) => draft.text !== draft.current);
   if (!changed.length) return;
@@ -171,7 +172,7 @@ async function insertVersions(
   const { userId, origin, correction, replaces } = write;
   for (const form of forms) {
     const { text } = form;
-    const skipReason = skipReasonFor(text, BASE_LANG, form.playerGender);
+    const skipReason = skipReasonFor(text, BASE_LANG, form.playerGender, game);
     const { rows } = await client.query<{ version: number }>(
       `insert into ${tableOf(game, "quest_line")}
          ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",

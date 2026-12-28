@@ -32,8 +32,8 @@ import { releaseClipsSql, releaseGame } from "../../../lib/release-team.mjs";
 import { packTimes } from "../../../lib/word-times.mjs";
 import { corpusSql } from "./corpus.mjs";
 import { bookIdsIn, canBeHad, compareIds, indexLua, luaId, luaTableId, packContentLua, pageIndex, quote } from "./lua.mjs";
-import { PLACEMENTS, readPlacements } from "./placements.mjs";
-import { PLAYER_WORDS_SQL, registerPlayerWordRows } from "../../../lib/player-words.mjs";
+import { BOOK_INFO, readBookInfo } from "./book-info-json.mjs";
+import { playerWordsSql, registerPlayerWordRows } from "../../../lib/player-words.mjs";
 import { shownPage } from "./text.mjs";
 
 const ROOT = new URL("../../../../", import.meta.url).pathname;
@@ -108,8 +108,9 @@ export function contentRows(rows, books, game = DEFAULT_GAME) {
  * @param clips `{ pageId, file, durationSec, wordTimes, text, shownText, pieces? }`, in page order
  * @param entries a language's localeEntries, or null for a language with no index
  * @param content the pack's content, as packContentLua writes it
+ * @param game whose player words a page's text is shown in
  */
-export function packLua(lang, clips, entries = null, content = []) {
+export function packLua(lang, clips, entries = null, content = [], game = DEFAULT_GAME) {
   const lines = [
     HEADER,
     "",
@@ -131,7 +132,7 @@ export function packLua(lang, clips, entries = null, content = []) {
     // the addon can tell "unknown" from "short" and fall back to its own timer.
     const len = row.durationSec === null ? 0 : row.durationSec;
     // English's too, about 440 KB more, or an English reader sees Books.lua over a newer voice.
-    const words = row.shownText ?? (row.text == null ? null : shownPage(row.text, lang));
+    const words = row.shownText ?? (row.text == null ? null : shownPage(row.text, lang, game));
     const text = words ? `, text = ${quote(words)}` : "";
     // Absent for a take with no times: the captions then estimate.
     const times = row.wordTimes ? `, times = ${quote(packTimes(row.wordTimes))}` : "";
@@ -184,9 +185,9 @@ export function packLua(lang, clips, entries = null, content = []) {
  * @param options.lang which language's takes, defaulting to English
  * @param options.out an explicit path, for tests
  * @param options.booksLua the addon's Books.lua, whose books the pack's content leaves out
- * @param options.placements the placements file places.mjs writes
+ * @param options.bookInfo the file book-info.mjs writes
  */
-export async function buildLookup({ lang = LANG, out = lookupPath(lang), booksLua = BOOKS_LUA, placements = PLACEMENTS } = {}) {
+export async function buildLookup({ lang = LANG, out = lookupPath(lang), booksLua = BOOKS_LUA, bookInfo = BOOK_INFO } = {}) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set -- the takes live in Postgres");
 
@@ -194,8 +195,8 @@ export async function buildLookup({ lang = LANG, out = lookupPath(lang), booksLu
   try {
     const game = await releaseGame((sql) => pool.query(sql));
     // A team's language speaks its tokens in its row's words, as the site spoke the take's text.
-    const words = await pool.query({ text: PLAYER_WORDS_SQL, rowMode: "array" });
-    registerPlayerWordRows(words.rows);
+    const words = await pool.query({ text: playerWordsSql(game), rowMode: "array" });
+    registerPlayerWordRows(words.rows, game);
     // Joined to the corpus rather than trusting the take's lineId: a take for a page no
     // longer in the corpus has nothing to narrate, and an entry for it would be a row the
     // addon can never reach. One take per page, the newest, whatever else is flagged live. A
@@ -269,14 +270,14 @@ export async function buildLookup({ lang = LANG, out = lookupPath(lang), booksLu
 
     const corpus = await pool.query(corpusSql((name) => tableOf(game, name)), [lang]);
     const own = contentRows(corpus.rows, bookIdsIn(await readFile(booksLua, "utf8")), game);
-    const content = own.length > 0 ? packContentLua(lang, own, await readPlacements(placements), game) : [];
+    const content = own.length > 0 ? packContentLua(lang, own, await readBookInfo(bookInfo), game) : [];
 
     await mkdir(dirname(out), { recursive: true });
     // A page the release shipped as sentence pieces (scripts/audio/sounds.mjs), its folder beside the table's.
     const sounds = join(dirname(dirname(out)), "Sounds");
     const lengths = readPieceLengths("readables", lang);
     for (const row of rows) if (lengths[row.file] && onDiskAsPieces(sounds, row.file)) row.pieces = lengths[row.file];
-    await writeFile(out, packLua(lang, rows, entries, content));
+    await writeFile(out, packLua(lang, rows, entries, content, game));
 
     return { clips: rows.length, pages: entries ? entries.known.length + entries.extra.length : null, path: out };
   } finally {

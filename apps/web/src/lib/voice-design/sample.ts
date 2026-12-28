@@ -19,6 +19,7 @@ import { corpus } from "@/lib/quests/catalogue";
 import { overrideOf } from "@/lib/quests/override";
 import { readOverrides } from "@/lib/quests/overrides";
 import { audioRelPath } from "@/lib/audio";
+import { gameOf } from "@/lib/teams/store";
 
 import { DesignError } from "./access";
 import { keepDesignAudio } from "./audio";
@@ -85,7 +86,7 @@ async function shaper(lang: Lang, settings: ElevenLabsSettings, direction?: Samp
 async function shapeReference(lang: Lang, settings: ElevenLabsSettings, slot: string, text: string, direction?: SampleDirection): Promise<string> {
   const config = await speakingConfig(settings, lang);
   const { raceTags, npc } = sampleDirections(slot, config.raceTags, undefined, direction);
-  return shapedText(text, lang, { voice: slot, playerGender: null }, "elevenlabs", raceTags, npc);
+  return shapedText(text, lang, { voice: slot, playerGender: null, game: await gameOf(lang) }, "elevenlabs", raceTags, npc);
 }
 
 /** What every voicing of a version's line reads and calls, so a directed take is voiced as a sample is. */

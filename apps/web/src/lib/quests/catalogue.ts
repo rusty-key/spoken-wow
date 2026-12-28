@@ -298,9 +298,11 @@ async function build(game: Game, lang: Lang, around?: string[]): Promise<CorpusL
   ), loadRoster(lang)]);
 
   if (rows.length === 0 && !around) throw new CorpusEmpty(lang);
+  const inGame = gameMark(game);
 
   return withSoleSpeakers(voiced(rows, roster).map(({ writtenVoice: _written, npcSex, npcBody, ...row }) => ({
     ...row,
+    ...inGame,
     ...(isSex(npcSex) && npcBody ? { npcSex, npcBody } : {}),
     npcType: row.npcType as CorpusLine["npcType"],
     source: row.source as CorpusLine["source"],
@@ -390,11 +392,13 @@ async function buildTranslated(game: Game, lang: Lang, around?: string[]): Promi
   ), loadRoster(lang)]);
 
   if (rows.length === 0 && !around) throw new CorpusEmpty();
+  const inGame = gameMark(game);
 
   return withSoleSpeakers(voiced(rows, roster).map((raw) => {
     const { textMissing, titleMissing, nameMissing, native, englishTitle, englishName, writtenVoice: _written, npcSex, npcBody, ...row } = raw;
     return {
       ...row,
+      ...inGame,
       ...(isSex(npcSex) && npcBody ? { npcSex, npcBody } : {}),
       lang,
       ...(native ? {} : { english: { questTitle: englishTitle, npcName: englishName } }),
@@ -407,6 +411,9 @@ async function buildTranslated(game: Game, lang: Lang, around?: string[]): Promi
     };
   }));
 }
+
+/** CorpusLine.game, left off Classic's lines, which are the most of what a worker holds. */
+const gameMark = (game: Game): Pick<CorpusLine, "game"> => (game === DEFAULT_GAME ? {} : { game });
 
 /** Marks every row of a moment one NPC alone speaks, in place: the rows are this build's own. */
 function withSoleSpeakers(lines: CorpusLine[]): CorpusLine[] {

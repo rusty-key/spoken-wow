@@ -19,6 +19,6 @@ describe("refusedGrant", () => {
     expect(textByTeam).not.toHaveBeenCalled();
 
     expect(await refusedGrant(langAdmin, ["regenerate", "text"], "deDE")).toBe("text");
-    expect(textByTeam).toHaveBeenCalledWith("deDE");
+    expect(textByTeam).toHaveBeenCalledWith("deDE", undefined);
   });
 });

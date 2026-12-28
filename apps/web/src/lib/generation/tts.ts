@@ -228,6 +228,10 @@ async function requestAudio(
   const baseUrl = options.baseUrl ?? process.env.ELEVENLABS_BASE_URL ?? DEFAULT_BASE_URL;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
 
+  // A take in the wrong voice is otherwise undiagnosable: the take keeps neither the text of
+  // each turn nor its voice. The key travels in a header, so it is never in what is logged.
+  console.log(`[elevenlabs] POST ${path} ${JSON.stringify(payload)}`);
+
   let response: Response;
   try {
     response = await fetchImpl(`${baseUrl}${path}`, {

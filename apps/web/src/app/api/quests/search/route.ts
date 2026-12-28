@@ -10,6 +10,8 @@ import {
   type LineBroadcast,
 } from "@/lib/broadcast/store";
 import { backstageDenied } from "@/lib/backstage";
+import { requireCapability } from "@/lib/generation/authz";
+import { voicesFor, voicesUnreadResponse } from "@/lib/generation/voice-ready";
 import { langParam, worksHere } from "@/lib/lang-server";
 import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import { searchContext } from "@/lib/quests/context";
@@ -65,6 +67,18 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: (error as Error).message, code: "corpus_empty" }, { status: 503 });
   }
   if (!seesMadeBy) filters = withoutMadeBy(filters);
+  // Whoever cannot generate has no voices to ask about, so the filter is dropped, as the page hides it.
+  let hasVoices;
+  if (filters.voiceReady) {
+    const { session } = await requireCapability("regenerate", lang);
+    if (session) {
+      const read = await voicesFor(session.user.id, lang).catch(voicesUnreadResponse);
+      if (read instanceof Response) return read;
+      hasVoices = read;
+    } else {
+      filters = { ...filters, voiceReady: false };
+    }
+  }
   // A link to a gossip line merged into another (lib/broadcast/relink.ts) shows the line it went into.
   const game = await gameOf(lang);
   if (filters.line?.startsWith("g:")) filters = { ...filters, line: (await mergedInto(game, filters.line)) ?? filters.line };
@@ -73,7 +87,7 @@ export async function GET(request: NextRequest) {
   // Staleness for the whole corpus on every search, not only under an outdated filter: the
   // Outdated button counts it. Kept between searches (lib/quests/live-takes.ts).
   const { voiced, context: base } = await searchContext(true, needsDirty(filters), lang, seesMadeBy, needsLevels(filters), index);
-  const context = { ...base, recordings, broadcast: broadcastStatus };
+  const context = { ...base, recordings, broadcast: broadcastStatus, hasVoices };
 
   // "Clear all" needs every dirty file the filter matches, not a page of rows. The same
   // shape the places search route answers for its own explorer.

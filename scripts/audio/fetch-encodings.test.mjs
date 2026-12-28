@@ -8,6 +8,7 @@ import { after, test } from "node:test";
 
 import { seedDatabase } from "../../pipelines/lib/test-db.mjs";
 import { encodesOf } from "../lib/archives.mjs";
+import { cacheSuffix } from "../lib/encodings.mjs";
 import { fillCache, keyOf, liveEncodings, teamEncoding } from "./fetch-encodings.mjs";
 
 const hash = (algorithm, text) => createHash(algorithm).update(text).digest("hex");
@@ -77,8 +78,8 @@ test("reads the takes of the team it names, else of the team with plain packs", 
               values ('quests', ${seed.lit(sha256)}, 'ogg-q0-44k', ${seed.lit(`enc-${team.slug}`)}, 1)`);
   }
   seed.onCleanup(`delete from "take_encoding" where "sha256" in (${shas.map(seed.lit).join(", ")})`);
-  assert.deepEqual(liveEncodings(seed.url, "quests", lang), [{ sha256: `eq-${plain.slug}`, encodedSha256: `enc-${plain.slug}`, prefix: "takes" }]);
-  assert.deepEqual(liveEncodings(seed.url, "quests", lang, other.slug), [{ sha256: `eq-${other.slug}`, encodedSha256: `enc-${other.slug}`, prefix: "takes" }]);
+  assert.deepEqual(liveEncodings(seed.url, "quests", lang), [{ sha256: `eq-${plain.slug}`, encodedSha256: `enc-${plain.slug}`, prefix: "takes", suffix: "" }]);
+  assert.deepEqual(liveEncodings(seed.url, "quests", lang, other.slug), [{ sha256: `eq-${other.slug}`, encodedSha256: `enc-${other.slug}`, prefix: "takes", suffix: "" }]);
   // One section's takes only.
   assert.deepEqual(liveEncodings(seed.url, "places", lang), []);
 });
@@ -96,7 +97,7 @@ test("reads a team's encodings in the profile its packs ship", { skip: seed ? fa
   seed.sql(`update "team" set "packProfile" = 'ogg-q0-44k-soft' where "id" = ${seed.lit(team.id)}`);
 
   assert.deepEqual(teamEncoding(seed.url, lang), { team: team.id, profile: "ogg-q0-44k-soft" });
-  assert.deepEqual(liveEncodings(seed.url, "quests", lang), [{ sha256, encodedSha256: "enc-ogg-q0-44k-soft", prefix: "takes" }]);
+  assert.deepEqual(liveEncodings(seed.url, "quests", lang), [{ sha256, encodedSha256: "enc-ogg-q0-44k-soft", prefix: "takes", suffix: "" }]);
 });
 
 test("reads a voice actor team's live recordings, whose masters are recordings", { skip: seed ? false : "DATABASE_URL is not set" }, () => {
@@ -108,7 +109,7 @@ test("reads a voice actor team's live recordings, whose masters are recordings",
             values ('places', ${seed.lit(sha256)}, 'ogg-q0-44k', 'enc-rec', 1)`);
   seed.onCleanup(`delete from "take_encoding" where "sha256" = ${seed.lit(sha256)}`);
 
-  assert.deepEqual(liveEncodings(seed.url, "places", lang), [{ sha256, encodedSha256: "enc-rec", prefix: "recordings" }]);
+  assert.deepEqual(liveEncodings(seed.url, "places", lang), [{ sha256, encodedSha256: "enc-rec", prefix: "recordings", suffix: "" }]);
 });
 
 test("finds a recording's master among the recordings", async () => {
@@ -123,4 +124,29 @@ test("finds a recording's master among the recordings", async () => {
 
   assert.equal(tally.fetched, 1);
   assert.equal(readFileSync(join(cache, `${sha256}.ogg`), "utf8"), "ogg");
+});
+
+test("reads the encoding with the voice's effects, and caches it under a name of its own", { skip: seed ? false : "DATABASE_URL is not set" }, async () => {
+  const lang = seed.language();
+  const team = seed.team(lang);
+  const sha256 = hash("sha256", team.slug);
+  const effects = "lowshelf=120:-1.5";
+  seed.take({ team: team.id, source: "quests", lang, file: `${team.slug}.mp3`, lineId: team.slug, sha256, origin: "generated", voice: "scourge-male-dark" });
+  for (const [profile, encoded] of [["ogg-q0-44k", "dry"], [`ogg-q0-44k+${effects}`, hash("sha256", "ogg")]]) {
+    seed.sql(`insert into "take_encoding" ("source", "sha256", "profile", "encodedSha256", "bytes")
+              values ('quests', ${seed.lit(sha256)}, ${seed.lit(profile)}, ${seed.lit(encoded)}, 1)`);
+  }
+  seed.onCleanup(`delete from "take_encoding" where "sha256" = ${seed.lit(sha256)}`);
+  seed.sql(`insert into "voice_effect" ("teamId", "lang", "key", "effects") values (${seed.lit(team.id)}, ${seed.lit(lang)}, 'scourge', ${seed.lit(effects)})`);
+
+  const rows = liveEncodings(seed.url, "quests", lang);
+  const suffix = cacheSuffix(`ogg-q0-44k+${effects}`);
+  assert.deepEqual(rows, [{ sha256, encodedSha256: hash("sha256", "ogg"), prefix: "takes", suffix }]);
+
+  const archive = mkdtempSync(join(tmpdir(), "enc-archive-"));
+  const cache = mkdtempSync(join(tmpdir(), "enc-cache-"));
+  mkdirSync(join(archive, "blobs/takes"), { recursive: true });
+  writeFileSync(join(archive, "blobs/takes", sha256), "master");
+  await fillCache(rows, { archive, cache, base: "https://archive.test/", fetchImpl: async () => new Response("ogg") });
+  assert.equal(readFileSync(join(cache, `${hash("md5", "master")}${suffix}.ogg`), "utf8"), "ogg");
 });

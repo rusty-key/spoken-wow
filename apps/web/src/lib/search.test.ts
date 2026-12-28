@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { audioRelPath } from "./audio";
 import { variantFileName, variantLineId } from "./contributions/naming";
 import { npcKey } from "./corpus";
+import { hasEveryVoice } from "./generation/needed-voice";
 import { spokenHash } from "./generation/spoken-hash";
 import { corpus as catalogue } from "./quests/catalogue";
 import { batchPlan, matchingLines, search } from "./search";
@@ -450,6 +451,23 @@ describe("overrides", () => {
     expect(
       matchingLines(corpus, store, { narration: true }).some((l) => l.lineId === "q:123:complete"),
     ).toBe(false);
+  });
+
+  it("keeps only the lines whose every voice exists under voiceReady", () => {
+    const line = corpus.lines.find((l) => l.lineId === "q:123:complete")!;
+    const hasVoices = (text: string, voice: string) => hasEveryVoice(text, voice, "elevenlabs", (slot) => slot === line.voice);
+    const ids = (context: Parameters<typeof matchingLines>[3]) =>
+      matchingLines(corpus, store, { state: "missing", voiceReady: true }, context).map((l) => l.lineId);
+
+    const found = matchingLines(corpus, store, { state: "missing", voiceReady: true }, { overrides: new Map(), hasVoices });
+    expect(found).toContain(line);
+    expect(found.every((l) => l.voice === line.voice && isVoiceable(l, l.text))).toBe(true);
+
+    // The rewrite is what would be spoken, and it needs a narrator nobody made.
+    expect(ids({ ...rewrite(audioRelPath(line), "<He turns it over.> A crystal."), hasVoices })).not.toContain(line.lineId);
+    // Characters nobody can speak are not ready, whatever voices exist.
+    expect(ids({ ...rewrite(audioRelPath(line), "A $ crystal."), hasVoices: () => true })).not.toContain(line.lineId);
+    expect(ids({ overrides: new Map() })).toEqual([]);
   });
 
   it("keeps a narrator line whose rewrite hands a stretch to an NPC's voice", () => {

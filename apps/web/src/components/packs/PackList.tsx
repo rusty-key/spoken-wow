@@ -9,6 +9,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import { Toaster, useToast } from "@/components/ui/toast";
 import type { Pack } from "@/lib/community/store";
+import { GAME_LABELS } from "@/lib/game";
 import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
 
@@ -93,6 +94,7 @@ function List({ packs }: { packs: Pack[] }) {
                     <span className="text-muted-foreground font-mono text-xs">{pack.id}</span>
                     <Badge variant="outline">{pack.lang}</Badge>
                     <span className="text-muted-foreground text-xs">{pack.section}</span>
+                    <span className="text-muted-foreground text-xs">{GAME_LABELS[pack.game]}</span>
                   </div>
                   <PackStatus pack={pack} />
                 </div>

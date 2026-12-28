@@ -64,7 +64,8 @@ export async function absorb(client, { from, to }) {
   );
   await client.query(`update "regeneration_job" set "lineId" = $2 where "lineId" = $1 and "source" = 'readables'`, [from, to]);
   await client.query(`update "contribution" set "matchLineId" = $2 where "matchLineId" = $1`, [from, to]);
-  await client.query(`update "book_page" set "aliasOf" = $2 where "lineId" = $1`, [from, to]);
+  // The site follows one alias, so pages already folded into `from` name `to` themselves.
+  await client.query(`update "book_page" set "aliasOf" = $2 where "lineId" = $1 or "aliasOf" = $1`, [from, to]);
   // A moderator's "this is a page of that book", once the minted book has no live page left,
   // is the real page's book.
   await client.query(

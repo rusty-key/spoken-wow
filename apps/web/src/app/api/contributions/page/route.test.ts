@@ -1,7 +1,7 @@
 /**
  * Which page a readables contribution is, answered by whoever edits its language.
  *
- * Needs DATABASE_URL and migrations applied (0074).
+ * Needs DATABASE_URL and migrations applied (0185).
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -114,6 +114,36 @@ describe("POST /api/contributions/page", () => {
     expect(await (await POST(post({ id, newBook: true }))).json()).toMatchObject({ match: { kind: "new-book" } });
     expect((await POST(post({ id, clear: true }))).status).toBe(200);
     expect(await matchOf(id)).toEqual({ matchLineId: null, matchBookId: null, matchPageNumber: null, matchNewBook: false });
+  });
+
+  it("records the item that opens a new book, and forgets it with the answer", async () => {
+    const id = await contribution();
+    editable.add("ptBR");
+    const ownerOf = async () =>
+      (await db().query(`select "matchOwnerKind", "matchOwnerId" from "contribution" where "id" = $1`, [id])).rows[0];
+    const answer = { id, newBook: true, owner: { kind: "item", id: base + 5 } };
+    expect(await (await POST(post(answer))).json()).toMatchObject({ match: { kind: "new-book" } });
+    expect(await ownerOf()).toEqual({ matchOwnerKind: "item", matchOwnerId: base + 5 });
+    await POST(post({ id, bookId: String(base), pageNumber: 9 }));
+    expect(await ownerOf()).toEqual({ matchOwnerKind: null, matchOwnerId: null });
+  });
+
+  it("refuses a new book under an id that opens another, naming it", async () => {
+    const id = await contribution();
+    editable.add("ptBR");
+    const response = await POST(post({ id, newBook: true, owner: { kind: "item", id: base } }));
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toContain(`item ${base} already opens A Test Tome (#${base})`);
+    expect((await matchOf(id)).matchNewBook).toBe(false);
+  });
+
+  it("refuses an id no book can have", async () => {
+    const id = await contribution();
+    editable.add("ptBR");
+    // 8383 is the letter copy: every letter taken from the mailbox is that one item.
+    for (const owner of [{ kind: "item", id: 8383 }, { kind: "npc", id: 5 }, { kind: "item", id: 0 }, "item 5"]) {
+      expect((await POST(post({ id, newBook: true, owner }))).status).toBe(400);
+    }
   });
 
   it("refuses a book that does not exist", async () => {

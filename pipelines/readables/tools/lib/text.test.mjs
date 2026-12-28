@@ -118,6 +118,26 @@ test("shownPage keeps a page's paragraphs and cleans what the narrator would not
   assert.equal(shownPage("First.$B$BSecond &amp; <nombre>last.", "enUS"), "First.\n\nSecond &  last.");
 });
 
+test("an aside whose first word is a tag's name is kept", () => {
+  for (const aside of [
+    "<A solitary bandit sits on the edge of the precipice.>",
+    "<a rough image of a dwarf face takes up most of the note>",
+    "<A'dals Stimme summt melodisch in Eurem Geist.>",
+    "<Brûlotin a du mal à retenir un sourire.>",
+    "<Pé-sujo arranca a poção da sua mão.>",
+    "<bản dịch không rõ lắm>",
+  ]) {
+    assert.equal(normaliseText(aside), aside);
+    assert.equal(normaliseText(`<P align="left">One</P>${aside}<BR/>Two`), `One\n${aside}\nTwo`);
+  }
+});
+
+test("a tag is markup bare, closed or with attributes", () => {
+  for (const tag of ["<a>", "</a>", "<BR />", '<a href="x">', '<IMG condition="is_sd" src="x"/>', "<p align = left>"]) {
+    assert.equal(normaliseText(`${tag}word`), "word");
+  }
+});
+
 test("shownPage lays a signed page out as lines", () => {
   assert.equal(shownPage("<HTML><BODY><P>One</P><BR/><P>Two</P></BODY></HTML>", "enUS").includes("<"), false);
 });

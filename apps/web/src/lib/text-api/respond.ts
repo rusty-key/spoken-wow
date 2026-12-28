@@ -18,13 +18,15 @@ export function sectionOf(name: string): { section: Source; api: SectionApi } | 
   return { section: name, api: sections[name] };
 }
 
+export type Filters = Readonly<Record<string, { test(value: string): boolean }>>;
+
 type ListQuery = { filter: Record<string, string>; cursor: string | null; limit: number };
 
 /**
  * Anything it does not know is refused, not ignored: an agent that misspells `zone`, or asks for
  * another language, would otherwise be given a whole language and take it for the answer.
  */
-export function parseList(api: SectionApi, params: URLSearchParams): ListQuery | Response {
+export function parseList(api: { filters: Filters }, params: URLSearchParams): ListQuery | Response {
   const filter: Record<string, string> = {};
   let cursor: string | null = null;
   let limit = PAGE_SIZE;
@@ -42,7 +44,7 @@ export function parseList(api: SectionApi, params: URLSearchParams): ListQuery |
       filter[name] = value;
     } else {
       const known = ["cursor", "limit", ...Object.keys(api.filters)].join(", ");
-      return invalid(`unknown parameter ${name}: this section takes ${known}`);
+      return invalid(`unknown parameter ${name}: this takes ${known}`);
     }
   }
   return { filter, cursor, limit };

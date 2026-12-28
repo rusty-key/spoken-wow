@@ -6,7 +6,7 @@ const quoted = (name) => `"${name}"`;
 /**
  * Every current page in the language `$1`, ordered by book and page number, with the language of
  * its line. Only a minted book takes its owner's name: an extracted book keeps its first page's
- * title, which places.mjs types and filters by, so a site edit to an owner's name cannot regroup it.
+ * title, which book-info.mjs types and filters by, so a site edit to an owner's name cannot regroup it.
  *
  * @param table a table's name as the query writes it, for another game's schema
  * @param options.anyLanguage each page in English where it has an English line, else in another

@@ -59,7 +59,7 @@ describe("momentLines", () => {
 
 describe("rewriteMoment", () => {
   it("splits an extracted plain line into each reader's words, keeping what it prints", async () => {
-    await rewriteMoment("enUS", await momentLines("enUS", moment, 0), 0, {
+    await rewriteMoment("classic", "enUS", await momentLines("enUS", moment, 0), 0, {
       text: "Well met, $glad:lass;.",
       userId: EDITOR,
     });
@@ -92,7 +92,7 @@ describe("rewriteMoment", () => {
          from "quest_line" where "lineId" = $1 and "lang" = 'enUS' and "version" = 1`,
       [moment],
     );
-    const files = await rewriteMoment("deDE", await momentLines("deDE", moment, 0), 0, {
+    const files = await rewriteMoment("classic", "deDE", await momentLines("deDE", moment, 0), 0, {
       text: "Seid gegrüßt, $n, $gmein Herr:meine Dame;.",
       userId: EDITOR,
     });
@@ -106,7 +106,7 @@ describe("rewriteMoment", () => {
   });
 
   it("keeps a translation's tokens on each side, for player-words.ts to say", async () => {
-    await rewriteMoment("deDE", await momentLines("deDE", moment, 0), 0, {
+    await rewriteMoment("classic", "deDE", await momentLines("deDE", moment, 0), 0, {
       text: "Gut, $C, $gmein Herr:meine Dame;.",
       userId: EDITOR,
     });
@@ -121,7 +121,7 @@ describe("rewriteMoment", () => {
   });
 
   it("then overrides each side in its reader's words", async () => {
-    await rewriteMoment("enUS", await momentLines("enUS", moment, 0), 0, {
+    await rewriteMoment("classic", "enUS", await momentLines("enUS", moment, 0), 0, {
       text: "Hail, $gbrother:sister;.",
       userId: EDITOR,
     });

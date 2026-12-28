@@ -18,7 +18,7 @@ addonReadme: addons/Spoken/README.md
 
 **Expressive, character-driven AI voiceover for WoW Forever.** NPCs speak their quest text and gossip, places tell their stories, and books read themselves aloud.
 
-Spoken is made and tested on WoW Forever. It also installs on Classic Era and Anniversary, as it is.
+Spoken is made and tested on WoW Forever. It also installs on Classic Era and Anniversary, as it is. It loads on Retail too, but no Retail voice packs exist yet, so it has nothing to read there.
 
 **Voiced with care:**
 
@@ -121,7 +121,10 @@ A. Unfortunately, I can't. The game doesn't allow addons to control playback spe
 *Q. Why does pausing/resuming restart the line?*<br>
 A. The game doesn't allow addons to pause a track, only fully stop and restart.
 
-*Q. Are you planning to support Retail/MoP?*<br>
+*Q. Does Spoken work on Retail?*<br>
+A. Spoken loads there, but stays silent until voice packs made for Retail exist. The voice packs listed above are for Classic and do not load on Retail.
+
+*Q. Are you planning to support MoP Classic?*<br>
 A. The scope of post-Cataclysm changes is too big to implement at the same quality, so it's not planned.
 
 *Q. What about TBC/WotLK?*<br>

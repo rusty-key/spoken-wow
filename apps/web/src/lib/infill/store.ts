@@ -49,7 +49,7 @@ async function liveTakes(files: string[]): Promise<LiveTake[]> {
 /** The override first: `shownText` is the line as the addon shows it, whatever the voice says. */
 function saidBy(line: CorpusLine, take?: LiveTake): string {
   if (!take?.override && take?.shownText) return take.shownText;
-  return speakQuestTokens(take?.override ?? line.text, BASE_LANG, line.playerGender);
+  return speakQuestTokens(take?.override ?? line.text, BASE_LANG, line.playerGender, line.game);
 }
 
 /** Times are one per shown word; any other count places the wrong word. */
@@ -115,7 +115,7 @@ export async function infillPage({ kind, state, q, page }: InfillFilter): Promis
       const file = audioRelPath(line);
       const take = takes.get(file);
       const text = saidBy(line, take);
-      const placeholders = placeholdersOf(line.originalText, text, line.playerGender);
+      const placeholders = placeholdersOf(line.originalText, text, line.playerGender, line.game);
       return {
         file,
         lineId: line.lineId,

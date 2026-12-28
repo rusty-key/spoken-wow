@@ -66,12 +66,12 @@ None of this is the project's to license, and the MIT grant does not reach it.
   checks of the others use the vmangos quest corpus.
 - **Book, letter and in-world text** for Spoken_Readables comes from the same vmangos
   extraction as the quest corpus, and is likewise Blizzard's.
-- **Where each readable is** (`addons/Spoken_Readables/Data/Places.lua`): the spawns, loot, quests
+- **Where each readable is** (`addons/Spoken_Readables/Data/BookInfo.lua`): the spawns, loot, quests
   and vendors that place a book, letter or plaque, and the names of the creatures, quests and
   objects involved, are read from a [TrinityCore](https://github.com/TrinityCore/TrinityCore)
   world database (the one the Forever repack ships), another community reconstruction of
   Blizzard's content; the zone each spawn stands in is worked out against the client's own map
-  tables, from [wago.tools](https://wago.tools). `pipelines/readables/tools/places.mjs` is what reads both.
+  tables, from [wago.tools](https://wago.tools). `pipelines/readables/tools/book-info.mjs` is what reads both.
 - **Some data that is not contributed by players** comes from the quest and NPC data Forever
   clients recorded, published by Efficient Games (https://efficient.games) as
   [EG Link output](https://github.com/JIVESCORP/eg-link-output-wowf) under **CC BY 4.0**:

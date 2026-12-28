@@ -100,16 +100,16 @@ export async function requireToken(
  * requireToken, with `work` acting as the token's owner. A token acts as its owner's membership,
  * never as a session or the page address the request may also carry: `work` runs in
  * the teams its grants were checked in where the language has several teams, and as no team
- * where it has one, which reads no membership.
+ * where it has one, which reads no membership. `viewer` is the owner with the grants checked.
  */
 export async function withToken(
   request: Request,
   options: TokenOptions,
-  work: (context: TokenContext) => Promise<Response>,
+  work: (context: TokenContext, viewer: Viewer | null) => Promise<Response>,
 ): Promise<Response> {
-  const { context, denied, teams } = await checkToken(request, options);
+  const { context, denied, teams, viewer } = await checkToken(request, options);
   if (denied) return denied;
-  return asTeams(teams ?? new Map(), () => work(context));
+  return asTeams(teams ?? new Map(), () => work(context, viewer));
 }
 
 type TokenOptions = { need?: TokenNeed; also?: Capability; ai?: true; noQuery?: true | string };
@@ -135,8 +135,8 @@ async function checkToken(
   request: Request,
   options: TokenOptions,
 ): Promise<
-  | { context: TokenContext; denied: null; teams?: Map<string, TeamId> }
-  | { context: null; denied: Response; teams?: undefined }
+  | { context: TokenContext; denied: null; viewer: Viewer | null; teams?: Map<string, TeamId> }
+  | { context: null; denied: Response; viewer?: undefined; teams?: undefined }
 > {
   const need = options.need ?? "read";
   const denied = (status: number, error: string) => ({
@@ -201,6 +201,7 @@ async function checkToken(
       layers: textOk && token.access === "write" ? backed.layers : { original: false, override: false },
     },
     denied: null,
+    viewer,
     teams: owner.teams,
   };
 }

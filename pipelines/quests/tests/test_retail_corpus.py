@@ -251,6 +251,74 @@ def test_a_race_only_retail_has_is_voiced_by_retails_teams_alone(cur):
     assert rows(cur, """select "teamId"::text from "voice_assignment" where "race" = 'testrace'""") == [(team,)]
 
 
+def voice_for(cur, team, race, gender):
+    cur.execute("""select set_config('spoken.team', %s, true)""", (team,))
+    [(voice,)] = rows(cur, """select voice_for(%s, %s, null)""", race, gender)
+    cur.execute("""select set_config('spoken.team', '', true)""")
+    return voice
+
+
+def test_every_type_the_lines_name_is_voiced_by_retails_teams_alone(cur, tmp_path):
+    team = retail_team(cur)
+    cur.execute("""insert into "team" ("slug", "name") values ('test-classic-import', 'Test') returning "id" """)
+    classics = str(cur.fetchone()[0])
+    # As a Retail team starts: from a roster that reads a human by flavor only.
+    cur.execute("""insert into "voice" ("teamId", "name", "race", "gender")
+                   values (%s, 'human-male-guard', 'human', 'male')""", (team,))
+    cur.execute("""insert into "flavor" values ('human', 'male', 'guard') on conflict do nothing""")
+    cur.execute("""insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice")
+                   values (%s, 'human', 'male', 'guard', 'human-male-guard')""", (team,))
+    cur.execute("""insert into "race" ("key") values ('testgenderless')""")
+    doc = document()
+    doc["lines"][1].update(race="testrace", gender="female", voice="testrace-female")
+    doc["lines"][2].update(race="testgenderless", gender="male", voice="testgenderless-male", npcId=5)
+    path = written(tmp_path, doc)
+    corpus_db.import_retail(path, BUILD, verbose=False)
+    corpus_db.import_retail(path, BUILD, verbose=False)
+    asked = [("human", "male"), ("testrace", "female"), ("testgenderless", "male")]
+    assert [voice_for(cur, team, *each) for each in asked] == [
+        "human-male-standard", "testrace-female", "testgenderless-male"]
+    assert [voice_for(cur, classics, *each) for each in asked] == [None, None, None]
+    assert rows(cur, """select "race", "gender" from "gender" where "race" like 'test%%'""") == [
+        ("testrace", "female")]
+
+
+def test_a_team_that_became_retails_after_an_import_is_given_its_voices_by_the_next(cur):
+    corpus_db.import_retail(FIXTURE, BUILD, verbose=False)
+    team = retail_team(cur)
+    assert voice_for(cur, team, "human", "male") is None
+    corpus_db.import_retail(FIXTURE, BUILD, verbose=False)
+    assert voice_for(cur, team, "human", "male") == "human-male-standard"
+
+
+def names(cur, kind, entity):
+    return rows(cur, """select "name", "version", "isCurrent", "origin" from "retail"."entity_name"
+                         where "kind" = %s and "entityId" = %s and "lang" = 'enUS' order by "version" """,
+                kind, entity)
+
+
+def test_quests_and_npcs_are_named_without_a_lock_each(cur, tmp_path):
+    # Every one is held until the commit, and Retail names more than Postgres can hold.
+    cur.execute("""delete from "retail"."entity_name" """)
+    corpus_db.import_retail(FIXTURE, BUILD, verbose=False)
+    assert rows(cur, """select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()""") == [(0,)]
+    assert names(cur, "quest", "783") == [("A Made-Up Errand", 1, True, "extracted")]
+    assert names(cur, "creature", "823") == [("Deputy Placeholder", 1, True, "extracted")]
+
+    doc = document()
+    for line in doc["lines"]:
+        line["npcName"] += " II"
+        if "questTitle" in line:
+            line["questTitle"] = "Another Errand"
+    cur.execute("""update "retail"."entity_name" set "name" = 'Edited', "origin" = 'edited'
+                    where "kind" = 'creature' and "entityId" = '197'""")
+    corpus_db.import_retail(written(tmp_path, doc), BUILD, verbose=False)
+    assert names(cur, "quest", "783") == [
+        ("A Made-Up Errand", 1, False, "extracted"), ("Another Errand", 2, True, "extracted")]
+    assert names(cur, "creature", "823")[1:] == [("Deputy Placeholder II", 2, True, "extracted")]
+    assert names(cur, "creature", "197") == [("Edited", 1, True, "edited")]
+
+
 def test_a_retail_teams_corpus_holds_retails_lines_alone_and_says_so(cur, tmp_path):
     corpus_db.import_retail(FIXTURE, BUILD, verbose=False)
     path = str(tmp_path / "corpus.json.gz")

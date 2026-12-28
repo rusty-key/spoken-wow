@@ -28,6 +28,8 @@ type Props = {
   canEdit: boolean;
   canTriage: boolean;
   rowStates: Record<string, RowState>;
+  /** The current line is sounding, so its button pauses it. */
+  sounding: boolean;
   onPlay: (line: ResultLine) => void;
   onRegenerate: (line: ResultLine) => void;
   /** Narrowing to one book, from its name. */
@@ -83,6 +85,7 @@ export function BookList({
   canEdit,
   canTriage,
   rowStates,
+  sounding,
   onPlay,
   onRegenerate,
   onSelectBook,
@@ -143,6 +146,7 @@ export function BookList({
               <PageRow
                 line={line}
                 current={current?.id === line.id}
+                playing={sounding && current?.id === line.id}
                 showTakes={showTakes}
                 showMadeBy={showMadeBy}
                 showRecordings={showRecordings}
