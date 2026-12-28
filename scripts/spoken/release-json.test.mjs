@@ -1,10 +1,11 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { tocVersion } from "../manager/pack-version.mjs";
 import { releaseJson } from "./release-json.mjs";
 
 const REPO = join(import.meta.dirname, "../..");
@@ -34,18 +35,33 @@ test("an interface of no known client is an error, not a wrong flavor", () => {
   assert.throws(() => releaseJson("Spoken-1.0.0.zip", "1.0.0", ["## Title: Spoken\n"]), /Interface/);
 });
 
-test("run as the release workflow runs it, it describes the zip that ships", () => {
-  const dir = mkdtempSync(join(tmpdir(), "release-json-"));
-  mkdirSync(join(dir, "Spoken"));
-  const version = /^## Version:\s*(\S+)/m.exec(readFileSync(join(REPO, "addons/Spoken/Spoken.toc"), "utf8"))[1];
-  for (const toc of ["Spoken.toc", "Spoken_TBC.toc", "Spoken_Vanilla.toc"]) {
-    writeFileSync(join(dir, "Spoken", toc), readFileSync(join(REPO, "addons/Spoken", toc)));
-  }
-  const zip = join(dir, `Spoken-${version}.zip`);
-  execFileSync("zip", ["-q", "-r", zip, "Spoken"], { cwd: dir });
+const VERSION = tocVersion(readFileSync(join(REPO, "addons/Spoken/Spoken.toc"), "utf8"));
 
+/** `extra` adds .toc files, by name, to the addon's own. */
+function distWith(extra = {}) {
+  const dist = mkdtempSync(join(tmpdir(), "release-json-"));
+  mkdirSync(join(dist, "Spoken"));
+  for (const name of readdirSync(join(REPO, "addons/Spoken")).filter((name) => name.endsWith(".toc"))) {
+    cpSync(join(REPO, "addons/Spoken", name), join(dist, "Spoken", name));
+  }
+  for (const [name, text] of Object.entries(extra)) writeFileSync(join(dist, "Spoken", name), text);
+  const zip = join(dist, `Spoken-${VERSION}.zip`);
+  execFileSync("zip", ["-q", "-r", zip, "Spoken"], { cwd: dist });
+  return { dist, zip };
+}
+
+test("run as the release workflow runs it, it describes the zip that ships", () => {
+  const { zip } = distWith();
   const [release] = JSON.parse(execFileSync("node", [join(import.meta.dirname, "release-json.mjs"), zip], { encoding: "utf8" })).releases;
-  assert.equal(release.filename, `Spoken-${version}.zip`);
-  assert.equal(release.version, version);
+  assert.equal(release.filename, `Spoken-${VERSION}.zip`);
+  assert.equal(release.version, VERSION);
   assert.deepEqual([...new Set(release.metadata.map((m) => m.flavor))].sort(), ["bcc", "classic", "forever", "mainline"]);
+});
+
+test("release.sh refuses a client WowUp has no flavor for before it uploads anything", () => {
+  const { dist } = distWith({ "Spoken_Unknown.toc": "## Interface: 99999\n" });
+  const run = spawnSync(join(import.meta.dirname, "release.sh"), ["--dry-run"], { encoding: "utf8", env: { ...process.env, DIST: dist } });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /99999/);
+  assert.equal(run.stdout, "");
 });

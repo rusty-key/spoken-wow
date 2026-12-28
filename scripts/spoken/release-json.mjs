@@ -3,18 +3,16 @@
 //
 //   node scripts/spoken/release-json.mjs dist/Spoken-3.18.0.zip > dist/release.json
 //
-// WowUp's "Install from URL" takes a zip with no client in its name for Retail only, so without
-// this file no Classic or Forever player can install Spoken from GitHub. WowUp reads the format
-// of the BigWigs packager (https://github.com/BigWigsMods/packager).
-//
-// The clients come from the .toc files inside the zip, so the file cannot promise a client the
-// zip does not load on.
+// WowUp's "Install from URL" takes a zip with no client in its name for Retail only, unless this
+// file lists others. The format is the BigWigs packager's
+// (https://github.com/BigWigsMods/packager).
 import { execFileSync } from "node:child_process";
 import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// The packager calls every interface it does not know Retail. Here an unknown one stops the
-// release: a new client listed as Retail would leave its players with the same missing zip.
+import { tocVersion } from "../manager/pack-version.mjs";
+
+// An unknown interface is an error: guessed as Retail, a new client's players would find no zip.
 const FLAVORS = [
   [/^11\d{3}$/, "classic"],
   [/^16\d{3}$/, "forever"],
@@ -28,7 +26,7 @@ function flavorOf(number) {
   return flavor;
 }
 
-/** The release.json of one zip, from the text of its main addon's .toc files. */
+/** `tocs` holds the text of each of the main addon's .toc files. */
 export function releaseJson(filename, version, tocs) {
   const metadata = tocs.flatMap((toc) => {
     const line = /^## Interface:[ \t]*(.+?)\s*$/m.exec(toc)?.[1];
@@ -48,6 +46,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const names = unzip("-Z1", zip).split("\n").filter((name) => /^Spoken\/[^/]+\.toc$/.test(name));
   if (!names.includes("Spoken/Spoken.toc")) throw new Error(`${zip} has no Spoken/Spoken.toc`);
   const tocs = names.map((name) => unzip("-p", zip, name));
-  const version = /^## Version:[ \t]*(\S+)/m.exec(tocs[names.indexOf("Spoken/Spoken.toc")])[1];
+  const version = tocVersion(tocs[names.indexOf("Spoken/Spoken.toc")]);
   console.log(JSON.stringify(releaseJson(basename(zip), version, tocs), null, 2));
 }
