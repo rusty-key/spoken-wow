@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Spoken no longer warns about missing voice packs at login if you only have Places, Readables or
+  Bosses packs.** *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.17.1 — 2026-12-27
 
 - **Selecting a friendly NPC in combat no longer causes an error.** *([rusty-key](https://github.com/rusty-key))*

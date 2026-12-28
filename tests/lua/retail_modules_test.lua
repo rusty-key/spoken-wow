@@ -291,12 +291,31 @@ local function NoPacksDialog(client, voicePack)
     stub.Advance(5)
     return stub.PopupText("VOICEOVER_ERROR")
 end
+--- A quest pack that never registers, loaded by Spoken Quests or by the client at login.
+local function QuestPack(loadOnDemand)
+    return { folder = "BrokenPack", loadOnDemand = loadOnDemand, onLoad = function() return false, "CORRUPT" end,
+        meta = { ["X-VoiceOver-DataModule-Version"] = "1", Version = "1.0.0", Title = "BrokenPack" } }
+end
 Expect("Retail with no voice pack is not told to install Classic's", NoPacksDialog("120105"), nil)
 Expect("...Forever still is", NoPacksDialog("16001") ~= nil, true)
-local broken = NoPacksDialog("120105", { folder = "BrokenPack", loadOnDemand = true,
-    onLoad = function() return false, "CORRUPT" end,
-    meta = { ["X-VoiceOver-DataModule-Version"] = "1", Version = "1.0.0", Title = "BrokenPack" } })
+local broken = NoPacksDialog("120105", QuestPack(true))
 Expect("...and Retail is told of a pack that did not load", broken and broken:find("BrokenPack", 1, true) ~= nil, true)
+
+-- The registry each other module's voice pack writes itself into.
+local OTHER_PACKS = {
+    Places = { "SpokenPlacesAudioPacks", { version = 1, zones = {}, subzones = {} } },
+    Readables = { "SpokenReadablesAudioPacks", { version = 1, pages = {} } },
+    Bosses = { "SpokenBossesAudioPacks", { version = 1, bosses = {} } },
+}
+for module, pack in pairs(OTHER_PACKS) do
+    _G[pack[1]] = { ["Spoken" .. module .. "Audio"] = pack[2] }
+    Expect("with only a " .. module .. " pack, a login warns of nothing", NoPacksDialog("16001"), nil)
+    local dialog = NoPacksDialog("16001", QuestPack(true))
+    Expect("...a quest pack that did not load is still named", dialog and dialog:find("BrokenPack", 1, true) ~= nil, true)
+    Expect("...and one that loads at login and never registered is still warned of",
+        NoPacksDialog("16001", QuestPack(false)) ~= nil, true)
+    _G[pack[1]] = nil
+end
 
 ---------------------------------------------------------------- frames a client lacks
 local function SetupFailures()

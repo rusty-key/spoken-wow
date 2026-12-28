@@ -463,6 +463,11 @@ function Addon:ShowMissingDataModulePopup()
     if DataModules:HasRegisteredModules() then
         return
     end
+    -- A player who installed only another part's voices chose to have no quest pack. An installed
+    -- quest pack that did not register is still a fault, whatever else is installed.
+    if not DataModules:HasPresentModules() and Spoken and Spoken.NoVoicePacks and not Spoken:NoVoicePacks() then
+        return
+    end
 
     local loadDetails = {}
     for _, module in DataModules:GetPresentModules() do
