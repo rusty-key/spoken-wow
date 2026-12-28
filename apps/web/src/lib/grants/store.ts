@@ -100,6 +100,8 @@ export type GrantRow = {
   grantedAt: string;
   /** The team the grant is in; null for `text`, which is the language's, not a team's. */
   teamSlug: string | null;
+  /** The game a `text` grant is of; null for a team's. */
+  game: Game | null;
 };
 
 const GRANTS = `(
@@ -155,11 +157,11 @@ export async function listTeamGrants(
 
 async function selectGrants(where: string, params: unknown[]): Promise<GrantRow[]> {
   const rows = await query<Omit<GrantRow, "grantedAt"> & { grantedAt: Date }>(
-    `select g."userId", u."email", u."name", g."lang", g."capability", g."grantedAt", t."slug" as "teamSlug"
+    `select g."userId", u."email", u."name", g."lang", g."capability", g."grantedAt", t."slug" as "teamSlug", g."game"
        from ${GRANTS} g join "user" u on u."id" = g."userId"
        left join "team" t on t."id" = g."teamId"
       where ${where}
-      order by g."lang", u."email", g."capability"`,
+      order by g."lang", u."email", g."capability", g."game"`,
     params,
   );
   return rows.map((row) => ({ ...row, grantedAt: row.grantedAt.toISOString() }));
@@ -190,14 +192,15 @@ export function isOtherTeam(error: unknown): boolean {
  *
  * Team capabilities go to `options.team`, else the team the granter works on the language in,
  * else the language's one team. Somebody who works on it in another team is refused with
- * OtherTeamError. `options.within` runs first on the same transaction.
+ * OtherTeamError. `text` is given for each of `options.textGames`, else for that team's game. `options.within`
+ * runs first on the same transaction.
  */
 export async function addGrants(
   userId: string,
   lang: string,
   capabilities: readonly Capability[],
   grantedBy: string,
-  options: { team?: TeamId; within?: (client: ClientBase) => Promise<void> } = {},
+  options: { team?: TeamId; textGames?: readonly Game[]; within?: (client: ClientBase) => Promise<void> } = {},
 ): Promise<void> {
   if (!isLang(lang)) throw new Error(`${lang} is not a language this site knows`);
   const members = capabilities.filter((capability) => capability !== "text");
@@ -208,7 +211,7 @@ export async function addGrants(
     ? (options.team ?? (teams ? await teamIn(grantedBy, lang) : null) ?? (await teamOf(lang)))
     : await ownerOrAll(lang);
   const landing = options.team ?? (team === ALL_TEAMS ? null : team);
-  const game = landing ? await gameOfTeam(landing) : DEFAULT_GAME;
+  const textGames = options.textGames ?? [landing ? await gameOfTeam(landing) : DEFAULT_GAME];
   try {
     await withTeam(team, async (client) => {
       // First, so that a throw from it grants nothing.
@@ -217,7 +220,11 @@ export async function addGrants(
         const theirs = await teamIn(userId, lang, client);
         if (theirs && theirs !== team) throw new OtherTeamError(lang);
       }
-      const added = await grantOn(client, game, team, userId, lang, capabilities, grantedBy);
+      const added: Capability[] = [];
+      if (members.length < capabilities.length) {
+        for (const game of textGames) added.push(...(await grantOn(client, game, team, userId, lang, ["text"], grantedBy)));
+      }
+      if (members.length) added.push(...(await insertMembers(client, team, userId, lang, members, grantedBy)));
       await recordActivities(
         added.map((capability) => ({
           kind: "grant.added",
@@ -236,15 +243,19 @@ export async function addGrants(
   }
 }
 
-/** The first of `capabilities` that `viewer` may not grant in `lang`, or null when they may grant them all. */
+/**
+ * The first of `capabilities` that `viewer` may not grant in `lang`, or null when they may grant
+ * them all. `game` is the one `text` would be of, the reader's unless given.
+ */
 export async function refusedGrant(
   viewer: Viewer | null,
   capabilities: readonly Capability[],
   lang: Lang,
   teamKind: TeamKind = "ai",
+  game?: Game,
 ): Promise<Capability | null> {
   // canGrant reads whose text it is only for `text`.
-  const byTeam = capabilities.includes("text") && (await textByTeam(lang));
+  const byTeam = capabilities.includes("text") && (await textByTeam(lang, game));
   return capabilities.find((capability) => !canGrant(viewer, capability, lang, byTeam, teamKind)) ?? null;
 }
 
@@ -287,8 +298,9 @@ export async function removeGrant(
   capability: Capability,
   removedBy: string,
   team?: TeamId,
+  textGame?: Game,
 ): Promise<void> {
-  const removed = await deleteGrant(userId, lang, capability, team);
+  const removed = await deleteGrant(userId, lang, capability, team, textGame);
   if (!removed) return;
   await recordActivity({
     kind: "grant.removed",
@@ -301,7 +313,8 @@ export async function removeGrant(
 }
 
 /**
- * With `team`, a team capability is removed only from that team. Null when there was nothing to
+ * With `team`, a team capability is removed only from that team. `text` is removed from
+ * `textGame`, else from the reader's game. Null when there was nothing to
  * remove; else the team the removed row was in, none for `text`.
  */
 async function deleteGrant(
@@ -309,10 +322,12 @@ async function deleteGrant(
   lang: Lang,
   capability: Capability,
   team?: TeamId,
+  textGame?: Game,
 ): Promise<{ team?: TeamId } | null> {
   if (capability === "text") {
+    const game = textGame ?? (await gameOf(lang));
     const rows = await query(
-      `delete from ${tableOf(team ? await gameOfTeam(team) : await gameOf(lang), "language_grant")} where "userId" = $1 and "lang" = $2 returning 1`,
+      `delete from ${tableOf(game, "language_grant")} where "userId" = $1 and "lang" = $2 returning 1`,
       [userId, lang],
     );
     return rows.length > 0 ? {} : null;

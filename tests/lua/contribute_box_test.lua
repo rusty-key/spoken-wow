@@ -78,6 +78,9 @@ local readable = Spoken.Contribute:Envelope("readables",
 Spoken.Gather:Add("b:9550", readable)
 Spoken:RefreshGatheredText()
 Expect("the collected window labels a readable's item source", gathered.view.text:GetText():match("Item ID: 9550") ~= nil, true)
+Spoken.Gather:Add("b:175761", Spoken.Contribute:Envelope("readables", { { "object", "175761" } }, "A plaque."))
+Spoken:RefreshGatheredText()
+Expect("...and its object source", gathered.view.text:GetText():match("Object ID: 175761") ~= nil, true)
 
 Spoken.Gather:Clear()
 Spoken:RefreshGatheredText()

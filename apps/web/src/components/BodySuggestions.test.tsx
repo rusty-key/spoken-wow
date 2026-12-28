@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const row: BodySuggestion = {
-  id: 7, npcKind: "creature", npcId: 4947, npcName: "Theramore Lieutenant",
+  id: 7, npcKind: "creature", npcId: 4947, npcName: "Theramore Lieutenant", suggestedName: null,
   race: "human", sex: 2, gender: "male", flavor: "standard", provenance: "client",
   current: { race: "human", gender: "female", flavor: "warrior" }, bodies: [], lines: 3,
   evidence: [{
@@ -36,7 +36,7 @@ test("warns where the model and the reported sex disagree, and sends the answer 
   show([row]);
   expect(screen.getByText(/model and the reported sex disagree/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Add as a body" }));
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ id: 7, action: "add", flavor: "standard", current: row.current });
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ id: 7, action: "add", flavor: "standard", current: row.current, name: null });
   expect(await screen.findByText("Added")).toBeTruthy();
 });
 
@@ -46,6 +46,16 @@ test("shows a refusal and keeps the row to decide", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Replace" }));
   expect(await screen.findByText("changed meanwhile")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Reject" })).toBeTruthy();
+});
+
+test("sends an unnamed NPC's reported name as corrected", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
+  show([{ ...row, npcName: null, suggestedName: { name: "Donerfaust", lang: "deDE" } }]);
+  const input = screen.getByRole("textbox", { name: /Reported name/ });
+  await userEvent.clear(input);
+  await userEvent.type(input, "Donnerfaust");
+  await userEvent.click(screen.getByRole("button", { name: "Replace" }));
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body).name).toEqual({ name: "Donnerfaust", lang: "deDE" });
 });
 
 test("offers no replacement for an NPC that is split", () => {

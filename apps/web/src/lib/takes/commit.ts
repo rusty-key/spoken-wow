@@ -35,7 +35,7 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 
 import { historyDirOf } from "./adapters";
 import { archiveName, withLocalCopy } from "./bytes";
-import { encodeForPack, profileOf, recordEncoding } from "./encode";
+import { encodeForPack, encodingKeyFor, recordEncoding } from "./encode";
 import { cutForPack } from "./pieces";
 import type { TakeProvider } from "@/lib/generation/providers";
 
@@ -110,7 +110,8 @@ export async function commitTake(
   // Before any bytes are kept, so a language nobody owns leaves nothing behind.
   const team = await teamOf(lang);
   // Before the take goes live: a failure after it would report a live take as not made.
-  const profile = await profileOf(team);
+  const origin = options.origin ?? "generated";
+  const profile = await encodingKeyFor(team, lang, { voice: fields.voice, narratorVoice: fields.narratorVoice, origin });
 
   const [{ next }] = await queryIn<{ next: number }>(
     team,
@@ -140,7 +141,7 @@ export async function commitTake(
       archiveFile,
       sha256,
       batchId: options.batchId,
-      origin: options.origin ?? "generated",
+      origin,
       importId: options.importId,
     });
     // After the row, so the take is live even when its pack encoding fails. Only for a

@@ -11,8 +11,9 @@ import type { PoolClient } from "pg";
 import { cache } from "react";
 
 import { queryIn, TEAM_ROWS, withTeam } from "@/lib/db";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
-import { baseTeam, teamOrEnglish, type TeamId } from "@/lib/teams/store";
+import { baseTeam, oldestEnglishTeam, teamOrEnglish, type TeamId } from "@/lib/teams/store";
 
 import { Roster, type Gender, type RosterData } from "./roster";
 
@@ -64,11 +65,25 @@ export async function loadRoster(lang: Lang): Promise<Roster> {
 }
 
 /**
- * English's first team's roster, for answers every language shares (the npc table, a speaker's
- * voice): whichever English team the caller acts in, they get the same one.
+ * English's first team's roster, for answers every language shares (the npc table): whichever
+ * English team the caller acts in, they get the same one. It is Classic's, with no voice for
+ * Retail's own races.
  */
 export async function loadBaseRoster(): Promise<Roster> {
   return rosterOf(await baseTeam());
+}
+
+/**
+ * The rosters that name the voice of a speaker every team of `game` shares, first match wins.
+ * Line ids are minted from that voice, so it must not depend on who accepts: Retail's is its
+ * oldest English team's, and the acting team's only for a type that team has no voice for.
+ */
+export async function loadSpeakerRosters(game: Game, lang: Lang): Promise<Roster[]> {
+  if (game === DEFAULT_GAME) return [await loadBaseRoster()];
+  const [oldest, acting] = await Promise.all([oldestEnglishTeam(game), teamOrEnglish(lang)]);
+  const first = await rosterOf(oldest ?? acting);
+  // In turn, since each read takes a connection and an accept already holds one.
+  return oldest && oldest !== acting ? [first, await rosterOf(acting)] : [first];
 }
 
 /**

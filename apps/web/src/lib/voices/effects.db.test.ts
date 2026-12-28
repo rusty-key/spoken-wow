@@ -11,7 +11,7 @@ vi.mock("server-only", () => ({}));
 
 const { closeDb } = await import("@/lib/db");
 const { asSystem, dropLang, dropTeam, newTeamIn, uniqueLang } = await import("@/lib/teams/testing");
-const { effectsOf } = await import("./effects");
+const { encodingKeyFor } = await import("@/lib/takes/encode");
 
 let lang: Lang;
 let a: string;
@@ -33,10 +33,39 @@ afterEach(async () => {
 afterAll(closeDb);
 
 describe("voice effects in the database", () => {
-  it("reads a team's own effects and not another team's in the same language", async () => {
-    await asSystem.query(`insert into "voice_effect" ("teamId", "lang", "key", "effects") values ($1, $2, 'scourge', 'lowshelf=120:-1.5'), ($3, $2, 'scourge', 'reverb=-20:60:0.35:3500')`, [a, lang, b]);
-    expect(await effectsOf(a, lang)).toEqual({ scourge: "lowshelf=120:-1.5" });
-    expect(await effectsOf(b, lang)).toEqual({ scourge: "reverb=-20:60:0.35:3500" });
+  const set = (team: string, effects: Record<string, string>) =>
+    asSystem.query(
+      `insert into "voice_effect" ("teamId", "lang", "key", "effects") select $1, $2, "key", "effects" from unnest($3::text[], $4::text[]) as t("key", "effects")`,
+      [team, lang, Object.keys(effects), Object.values(effects)],
+    );
+  const keyOf = (team: string, voice: string | null, more: { narratorVoice?: string; origin?: string } = {}) =>
+    encodingKeyFor(team, lang, { voice, origin: "generated", ...more });
+
+  it("encodes a team's take with its own effects and not another team's in the same language", async () => {
+    await set(a, { scourge: "lowshelf=120:-1.5" });
+    await set(b, { scourge: "reverb=-20:60:0.35:3500" });
+    expect(await keyOf(a, "scourge-male-dark")).toBe("ogg-q0-44k+lowshelf=120:-1.5");
+    expect(await keyOf(b, "scourge-male-dark")).toBe("ogg-q0-44k+reverb=-20:60:0.35:3500");
+  });
+
+  it("takes a slot's own key over its race-gender, and that over its race", async () => {
+    await set(a, { scourge: "reverb=-20:60:0.35:3500", "scourge-female": "lowshelf=120:-1.5", "scourge-female-warrior": "double=-15:8:18:27" });
+    expect(await keyOf(a, "scourge-female-warrior")).toBe("ogg-q0-44k+double=-15:8:18:27");
+    expect(await keyOf(a, "scourge-female-magic")).toBe("ogg-q0-44k+lowshelf=120:-1.5");
+    expect(await keyOf(a, "scourge-male-dark")).toBe("ogg-q0-44k+reverb=-20:60:0.35:3500");
+  });
+
+  it("leaves a take as it was encoded before where no key is its voice's", async () => {
+    await set(a, { orc: "lowshelf=120:-1.5" });
+    expect(await keyOf(a, "orcish-male")).toBe("ogg-q0-44k");
+    expect(await keyOf(a, null)).toBe("ogg-q0-44k");
+  });
+
+  it("leaves out an imported clip, and one a narrator shares with the voice", async () => {
+    await set(a, { orc: "lowshelf=120:-1.5" });
+    expect(await keyOf(a, "orc-male")).toBe("ogg-q0-44k+lowshelf=120:-1.5");
+    expect(await keyOf(a, "orc-male", { origin: "imported" })).toBe("ogg-q0-44k");
+    expect(await keyOf(a, "orc-male", { narratorVoice: "narrator" })).toBe("ogg-q0-44k");
   });
 
   it("refuses a key that is not lowercase words joined by hyphens", async () => {

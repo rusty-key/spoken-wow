@@ -17,6 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 import { updatePack } from "@/lib/community/admin-client";
 import type { Pack, Submission } from "@/lib/community/store";
+import { GAME_LABELS } from "@/lib/game";
 import { roleLabel } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -84,6 +85,7 @@ export default function PackAdminTable({ packs, names }: { packs: Row[]; names: 
                   <td className="py-2 pr-3">
                     <Badge variant="outline">{pack.lang}</Badge>{" "}
                     <span className="text-muted-foreground text-xs">{pack.section}</span>
+                    <span className="text-muted-foreground text-xs">{GAME_LABELS[pack.game]}</span>
                   </td>
                   <td className="py-2 pr-3">
                     <OwnerPicker

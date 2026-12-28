@@ -39,7 +39,7 @@ tables=("$@")
 shared=(take recording take_encoding take_pieces)
 # The staged tables with a per-team "teamId", remapped to this database's teams after the copy,
 # before the foreign-key pass would blank line_ignore's, which is nullable.
-teamed=(take recording take_ack line_ignore)
+teamed=(take recording take_ack line_ignore voice_effect)
 # The shared tables with an id, which is one sequence across every section.
 serial=(take recording)
 # The shared tables whose id nothing references, inserted under fresh local ids: production's can

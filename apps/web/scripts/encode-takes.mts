@@ -12,7 +12,7 @@
  * DATABASE_URL is never read from .env, so it is aimed at a database on purpose. A take that
  * fails is in its language's activity log, and a second run tries it again.
  *
- * Each team's takes are encoded in its own profile. --team with --profile encodes that team's in
+ * Each team's takes are encoded in its own profile, with their voices' effects. --team with --profile encodes that team's in
  * another, before the team switches to it (docs/platform/TEAMS.md, *Pack encoding*).
  */
 import { ALL_TEAMS, closeDb, queryIn, type TeamId } from "@/lib/db";
@@ -21,7 +21,7 @@ import { SOURCES, type Source } from "@/lib/sections";
 import { encodeMissingForPack } from "@/lib/takes/encode";
 
 import { progress } from "../../../pipelines/lib/bulk.mjs";
-import { PROFILE_SQL, profileOption } from "./profile-option.mts";
+import { KEY_SQL, profileOption } from "./profile-option.mts";
 
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is unset -- say which database to write to.");
@@ -49,10 +49,11 @@ const sources = (named.length ? named : ["places", "readables", "bosses"]) as So
 async function missing(source: Source): Promise<{ lang: Lang; teamId: TeamId; count: number }[]> {
   return queryIn(
     ALL_TEAMS,
-    `select t."lang", t."teamId", count(distinct t."sha256")::int as "count"
+    `select t."lang", t."teamId", count(distinct (t."sha256", enc."key"))::int as "count"
        from "take" t
+       cross join lateral (select ${KEY_SQL} as "key") enc
        left join "take_encoding" e
-         on e."source" = t."source" and e."sha256" = t."sha256" and e."profile" = ${PROFILE_SQL}
+         on e."source" = t."source" and e."sha256" = t."sha256" and e."profile" = enc."key"
       where t."source" = $1 and t."isCurrent" and t."sha256" is not null
         and coalesce(e."durationSec", 0) <= 0 and ($2::uuid is null or t."teamId" = $2)
       group by t."lang", t."teamId"

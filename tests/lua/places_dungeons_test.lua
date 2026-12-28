@@ -304,22 +304,37 @@ Expect("...and a dungeon of its own by name", Search("deadmines"), "Eastern King
 Search("")
 
 -- Discovered Only and Voiced Only leave dungeons out as they do areas.
-local filters = stub.OpenDropdown(window.filterMenu)
 found = { ["1413"] = true, ["1413/wailing caverns"] = true, ["1413/crossroads"] = true }
-filters[1].func()
+stub.PickDropdown(window.filterMenu, Z.L.LORE_DISCOVERED_ONLY)
 Click("Dungeons and Raids")
 Expect("Unlock Undiscovered Places keeps every dungeon despite Discovered Only", Shown(),
     "Eastern Kingdoms|Westfall|Deadmines|Moonbrook|Kalimdor|The Barrens|Dungeons and Raids|Razorfen Downs|Wailing Caverns|Crossroads|Durotar|Thousand Needles")
 Expect("...the line still counting them, as a zone's card does", RowFor("Dungeons and Raids").count.text, "1/2 • 50%")
-filters[1].func()
+stub.PickDropdown(window.filterMenu, "All")
+-- Undiscovered Only, with Unlock Undiscovered Places on as here: what is found is still left out.
+stub.PickDropdown(window.filterMenu, Z.L.LORE_UNDISCOVERED_ONLY)
+Expect("Undiscovered Only leaves out a dungeon and an area found", Shown(),
+    "Eastern Kingdoms|Westfall|Deadmines|Moonbrook|Kalimdor|The Barrens|Dungeons and Raids|Razorfen Downs|Durotar|Thousand Needles")
+Expect("...the line still counting both dungeons", RowFor("Dungeons and Raids").count.text, "1/2 • 50%")
+do
+    local before = found
+    found = { ["1413"] = true, ["1413/wailing caverns"] = true, ["1413/crossroads"] = true, ["1441/razorfen downs"] = true }
+    Z:RefreshLoreWindow()
+    local list, count = Shown(), RowFor("Kalimdor").count.text
+    stub.PickDropdown(window.filterMenu, "All")
+    Expect("...a zone finished is hidden, its places still counted by its continent",
+        tostring(list:find("The Barrens", 1, true)) .. "|" .. count, "nil|" .. RowFor("Kalimdor").count.text)
+    found = before
+end
+stub.PickDropdown(window.filterMenu, "All")
 found = {}
 local hasAudio = Z.HasAudio
 Z.HasAudio = function(_, mapID, key) return mapID == 1441 and key == "razorfen downs" end
-stub.OpenDropdown(window.filterMenu)[2].func()
+stub.PickDropdown(window.filterMenu, Z.L.LORE_VOICED_ONLY)
 Expect("Voiced Only keeps a zone whose dungeon has a recording, and only that", Shown(),
     "Kalimdor|The Barrens|Dungeons and Raids|Razorfen Downs")
 Expect("...counting only it", RowFor("Dungeons and Raids").count.text .. "|" .. RowFor("The Barrens").count.text, "0/1 • 0%|0/1 • 0%")
-stub.OpenDropdown(window.filterMenu)[2].func()
+stub.PickDropdown(window.filterMenu, Z.L.LORE_VOICED_ONLY)
 Z.HasAudio = hasAudio
 
 -- Clicked on The Barrens' map, the panel beside it tells its story by its own ids.

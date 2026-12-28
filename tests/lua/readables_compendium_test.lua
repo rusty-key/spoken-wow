@@ -2,7 +2,7 @@
 -- zone it is in under its continent's banner and a line for what it is, or by what it is
 -- alone, found or not; a readable's page with
 -- where it comes from; the search, Found Only and Unlock Unfound Readables; and the tabs once the
--- places are there too. Against the shipped data (Data/Books.lua, Data/Places.lua). Run with
+-- places are there too. Against the shipped data (Data/Books.lua, Data/BookInfo.lua). Run with
 -- `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
@@ -69,7 +69,7 @@ SpokenReadablesSettings.compendiumFoundOnly = false
 -- The tests below are about the unfiltered list, so Found Only stays off.
 B:SetupSource()
 dofile(READABLES .. "Data/Books.lua")
-dofile(READABLES .. "Data/Places.lua")
+dofile(READABLES .. "Data/BookInfo.lua")
 local L = B.L
 
 -- Compendium ordering must keep numeric and minted IDs comparable when titles collide.
@@ -82,23 +82,23 @@ SpokenReadablesData.books[990010] = { title = "Mixed ID Title", pages = { 990010
 SpokenReadablesData.books[MIXED_BOOK] = {
     title = "Mixed ID Title", pages = { "n00000000-0000-4000-8000-000000000002" }
 }
-SpokenReadablesPlaces.books[990010] = { kind = "carried", type = "note" }
-SpokenReadablesPlaces.books[MIXED_BOOK] = { kind = "carried", type = "note" }
+SpokenReadablesBookInfo.books[990010] = { kind = "carried", type = "note" }
+SpokenReadablesBookInfo.books[MIXED_BOOK] = { kind = "carried", type = "note" }
 -- One readable whose event the data does not name, as an older export left every one.
-SpokenReadablesPlaces.books[2878].event = true
+SpokenReadablesBookInfo.books[2878].event = true
 
 -- A note on the isle, and one in Warsong Gulch: the shipped data has neither.
 local ISLE_NOTE, GULCH_NOTE = 990001, 990002
 for id, place in pairs({ [ISLE_NOTE] = { "Isle Tide Tables", 9001 }, [GULCH_NOTE] = { "Gulch Orders", 1460 } }) do
     SpokenReadablesData.pages[id] = { book = id, number = 1, text = "Words of " .. place[1] .. "." }
     SpokenReadablesData.books[id] = { title = place[1], pages = { id } }
-    SpokenReadablesPlaces.books[id] = { kind = "world", type = "note", zones = { place[2] } }
+    SpokenReadablesBookInfo.books[id] = { kind = "world", type = "note", zones = { place[2] } }
 end
 -- A note of no known origin: the shipped data places every readable.
 local STRAY_NOTE = 990007
 SpokenReadablesData.pages[STRAY_NOTE] = { book = STRAY_NOTE, number = 1, text = "Words of a stray note." }
 SpokenReadablesData.books[STRAY_NOTE] = { title = "Stray Note", pages = { STRAY_NOTE } }
-SpokenReadablesPlaces.books[STRAY_NOTE] = { kind = "carried", type = "note" }
+SpokenReadablesBookInfo.books[STRAY_NOTE] = { kind = "carried", type = "note" }
 -- Cragmoor's two dungeons and Fenwatch's one, a readable inside each, a plaque outside in Cragmoor,
 -- and an epitaph had inside Fenwatch's dungeon and outside in Cragmoor.
 SpokenDungeons.dungeons[9101] = { zone = 9004, "Hollow Vault", deDE = "Hohles Gewölbe" }
@@ -113,7 +113,7 @@ for id, place in pairs({
 }) do
     SpokenReadablesData.pages[id] = { book = id, number = 1, text = "Words of " .. place[1] .. "." }
     SpokenReadablesData.books[id] = { title = place[1], pages = { id } }
-    SpokenReadablesPlaces.books[id] = { kind = "world", type = place[2], zones = place[3], dungeons = place[4] }
+    SpokenReadablesBookInfo.books[id] = { kind = "world", type = place[2], zones = place[3], dungeons = place[4] }
 end
 
 -- Kurdran Wildhammer and Alleria Windrunner stand in Stormwind; A Dusty Unsent Letter is carried
@@ -227,7 +227,7 @@ end
 do
     local function FirstKindIn(mapID)
         for _, type in ipairs(B.TYPES) do
-            for _, place in pairs(SpokenReadablesPlaces.books) do
+            for _, place in pairs(SpokenReadablesBookInfo.books) do
                 if place.type == type and not place.event and not place.wide then
                     for _, zone in ipairs(place.zones or {}) do
                         if zone == mapID then return L[B.TYPE_NAMES[type].all] end
@@ -761,10 +761,49 @@ local function Menu()
     end
     return table.concat(entries, "|"), stub.OpenDropdown(panel.filterMenu)
 end
-Expect("the filter menu holds Found Only and Voiced Only, then By Zone and By Type", (Menu()),
-    L.READABLES_FOUND_ONLY .. "|" .. L.READABLES_VOICED_ONLY .. "|--|" .. L.READABLES_BY_ZONE .. "|" .. L.READABLES_BY_TYPE)
+Expect("the filter menu holds All, Found Only and Unfound Only, then Voiced Only, then By Zone and By Type", (Menu()),
+    "All|" .. L.READABLES_FOUND_ONLY .. "|" .. L.READABLES_UNFOUND_ONLY .. "|--|" .. L.READABLES_VOICED_ONLY .. "|--|" .. L.READABLES_BY_ZONE .. "|" .. L.READABLES_BY_TYPE)
 local _, choices = Menu()
-Expect("...By Zone the one chosen", choices[4].checked and not choices[5].checked, true)
+Expect("...By Zone the one chosen", choices[7].checked and not choices[8].checked, true)
+
+-- Unfound Only: the readables found left out, and what holds nothing else.
+do
+    local function Pick(text) stub.PickDropdown(panel.filterMenu, text) end
+    local function Saved()
+        return tostring(SpokenReadablesSettings.compendiumFoundOnly) .. "|" .. tostring(SpokenReadablesSettings.compendiumUnfoundOnly)
+    end
+    local isFound = B.IsBookFound
+    B.IsBookFound = function(_, id) return id == ALLERIA end
+    B:RefreshReadables()
+    local westfall = RowFor("Westfall").count.text
+    Pick(L.READABLES_FOUND_ONLY)
+    Expect("(Found Only on)", Saved(), "true|false")
+    Pick(L.READABLES_UNFOUND_ONLY)
+    Expect("Unfound Only turns Found Only off", Saved(), "false|true")
+    list = Shown()
+    Expect("...it leaves out what is found", Has(list, "Ranger Captain Alleria Windrunner"), false)
+    Expect("...and keeps what is not, locked as ever", RowFor("Kurdran Wildhammer").row.locked, true)
+    Expect("...with a banner holding nothing found", Has(list, L.GROUP_UNKNOWN), true)
+    Expect("...and a zone's count unchanged", RowFor("Westfall").count.text, westfall)
+    B.IsBookFound = function(_, id) return id ~= ALLERIA end
+    B:RefreshReadables()
+    list = Shown()
+    Expect("...a zone, a continent and a group with everything found are left out",
+        Has(list, "Westfall") or Has(list, "Kalimdor") or Has(list, L.GROUP_UNKNOWN), false)
+    Expect("...and what holds the one left is kept", Has(list, "Eastern Kingdoms") and Has(list, "Elwynn Forest"), true)
+    Pick(L.READABLES_BY_TYPE)
+    list = Shown()
+    Expect("...By Type the same: only the kind holding it", Has(list, L.TYPE_PLAQUE) and not Has(list, L.TYPE_LETTER), true)
+    Pick(L.READABLES_BY_ZONE)
+    B.IsBookFound = function() return true end
+    B:RefreshReadables()
+    Expect("...with everything found, nothing is listed and the list says so", panel.noMatch:IsShown(), true)
+    B.IsBookFound = isFound
+    Pick(L.READABLES_FOUND_ONLY)
+    Expect("Found Only turns Unfound Only off", Saved(), "true|false")
+    Pick("All")
+    Expect("...and All takes the filter off", Saved(), "false|false")
+end
 
 -- Voiced Only: what no installed voice pack reads is left out, with what holds nothing else.
 local hasAudio = B.HasAudio
@@ -773,7 +812,7 @@ B.HasAudio = function(_, page) return page == alleriaPage end
 Click("Kurdran Wildhammer")
 Expect("a readable's page has a round portrait left of the title, with the book badge",
     panel.page.headFace.speaker.bullet == "book" and panel.page.shift > 0, true)
-choices[2].func()
+stub.PickDropdown(panel.filterMenu, L.READABLES_VOICED_ONLY)
 list = Shown()
 local chosen
 for _, row in ipairs(rows) do if row.shown ~= false and row.row and row.selected then chosen = row.row.label end end
@@ -784,8 +823,7 @@ Expect("...and keeps what has one, with the zone that holds it", Has(list, "Rang
     and Has(list, "Elwynn Forest"), true)
 Expect("...counting only what it lists", RowFor("Elwynn Forest").count.text, "1/1")
 Expect("...and is remembered", SpokenReadablesSettings.compendiumVoicedOnly, true)
-_, choices = Menu()
-choices[2].func()
+stub.PickDropdown(panel.filterMenu, L.READABLES_VOICED_ONLY)
 Expect("...off, everything again", Has(Shown(), "Westfall"), true)
 
 -- Report on a readable's page, in the heading's corner with Play beside it, as the places' page.
@@ -1541,13 +1579,12 @@ do
     B.ClipFor, B.HasAudio = clipFor, hasAudio
 end
 
--- The readables places.mjs leaves out (the Deprecated and TEST items, whose page is "Missing
+-- The readables book-info.mjs leaves out (the Deprecated and TEST items, whose page is "Missing
 -- Text") are neither listed nor counted, so every count can reach all.
 local placed = 0
-for _ in pairs(SpokenReadablesPlaces.books) do placed = placed + 1 end
+for _ in pairs(SpokenReadablesBookInfo.books) do placed = placed + 1 end
 
-_, choices = Menu()
-choices[5].func()
+stub.PickDropdown(panel.filterMenu, L.READABLES_BY_TYPE)
 list = Shown()
 local counted = 0
 for _, row in ipairs(rows) do if row.shown ~= false and row.row and row.row.kind == "type" then counted = counted + row.row.total end end
@@ -1557,7 +1594,7 @@ Expect("By Type does not list one the places leave out", RowFor("Test Language I
 Click(L.TYPE_OTHER)
 Expect("By Type: the list is a card for each kind alone", Has(list, L.TYPE_PLAQUE) and Has(list, L.TYPE_LETTER) and not Has(list, "Elwynn Forest"), true)
 _, choices = Menu()
-Expect("...and the menu says so", choices[5].checked and not choices[4].checked, true)
+Expect("...and the menu says so", choices[8].checked and not choices[7].checked, true)
 Expect("...a search naming a kind lists every one of it", Has(Search(L.TYPE_PLAQUE:lower()), "Kurdran Wildhammer"), true)
 Search("")
 Click(L.TYPE_PLAQUE)
@@ -1576,8 +1613,7 @@ Click(L.TYPE_JOURNAL)
 Click(L.TYPE_PICTURE)
 Expect("...the Snapshot of Gammerita among the pictures", Has(Shown(), "Snapshot of Gammerita"), true)
 Click(L.TYPE_PICTURE)
-_, choices = Menu()
-choices[4].func()
+stub.PickDropdown(panel.filterMenu, L.READABLES_BY_ZONE)
 Expect("...and By Zone again, the zones", Has(Shown(), "Elwynn Forest"), true)
 
 -- The groups after the continents: a card for each kind inside, the writings under it.
@@ -1721,7 +1757,7 @@ do
     _G.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return id == 990100 end }
     for _, id in ipairs({ LEDGER, RUNE, SIGNPOST }) do
         SpokenReadablesCharacter.found[id] = nil
-        SpokenReadablesPlaces.books[id].quests = { id == SIGNPOST and 990101 or 990100 }
+        SpokenReadablesBookInfo.books[id].quests = { id == SIGNPOST and 990101 or 990100 }
     end
     window:Show()
     _G.SpokenCompendium:Select("places")

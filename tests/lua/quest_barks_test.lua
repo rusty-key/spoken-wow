@@ -444,6 +444,47 @@ ClickWorld("LeftButton")
 stub.Advance(0.1)
 Expect("...and a click on another NPC greets only once it is selected", Bark("n"), false)
 world.mouseoverGUID = nil
+stub.Advance(15)
+
+-- A blocked call raises no Lua error for pcall to catch, so the stub counts them.
+local combat, blocked = true, 0
+_G.InCombatLockdown = function() return combat end
+_G.CheckInteractDistance = function()
+    if combat then
+        blocked = blocked + 1
+        return nil
+    end
+    return true
+end
+Reset()
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+ClickWorld("LeftButton")
+stub.Advance(0.1)
+Expect("an NPC selected in combat, at a distance unknown, does not greet", Played("barks"), false)
+world.npcPresent = true
+stub.FireEvent("MERCHANT_SHOW")
+stub.Advance(0.1)
+Expect("...but greets at full volume as its window opens", Played("barks/n1-orc-v1"), true)
+stub.Advance(2)
+Reset()
+CloseAll("MERCHANT_CLOSED")
+Expect("...and says goodbye at full volume", Played("barks/n2-orc-v1"), true)
+Expect("...without a call the client blocks", blocked, 0)
+stub.Advance(15)
+VO.Addon.db.profile.Audio.Barks = false
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+Expect("...nor with barks turned off", blocked, 0)
+VO.Addon.db.profile.Audio.Barks = true
+stub.Advance(15)
+Reset()
+combat = false
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+Expect("selecting it after combat greets again", Bark("n1-orc-v1"), true)
+_G.InCombatLockdown = nil
+_G.CheckInteractDistance = function() return true end
 world.npcFriendly = false
 stub.Advance(15)
 

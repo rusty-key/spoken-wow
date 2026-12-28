@@ -60,6 +60,7 @@ local defaults = {
 	-- list leaving out those not found.
 	unlockUnfound = false,
 	compendiumFoundOnly = true,
+	compendiumUnfoundOnly = false,
 	compendiumVoicedOnly = false,
 	-- On, its tree is zones then types; off, the types alone.
 	compendiumByZone = true,
@@ -252,6 +253,7 @@ function SpokenReadables:SetupSource()
 		-- A page whose file the client cannot find (a pack updated without a restart, a partial
 		-- install) is refused at the door, so the book reads on from the next page.
 		testBeforeQueue = true,
+		recording = function(pageId) return SpokenReadables:Recording(pageId) end,
 		-- Printed after Spoken's own by its Show Diagnostics.
 		diagnostics = function() SpokenReadables:ShowStatus() end,
 		onScreen = function(clip) return clip.pageId ~= nil and SpokenReadables:IsOpen(clip.pageId) end,

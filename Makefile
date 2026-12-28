@@ -157,6 +157,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/places_openmap_test.lua
 	@$(LUA) tests/lua/places_discovery_test.lua
 	@$(LUA) tests/lua/places_shared_history_test.lua
+	@$(LUA) tests/lua/places_forget_zone_test.lua
 	@$(LUA) tests/lua/subtitle_pages_test.lua
 	@$(LUA) tests/lua/defaults_test.lua
 	@$(LUA) tests/lua/scroll_mode_upgrade_test.lua
@@ -178,6 +179,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/readables_playlist_test.lua
 	@$(LUA) tests/lua/readables_dialogueui_test.lua
 	@$(LUA) tests/lua/readables_events_test.lua
+	@$(LUA) tests/lua/unreadable_test.lua
 	@$(LUA) tests/lua/readables_close_test.lua
 	@$(LUA) tests/lua/readables_contribute_test.lua
 	@$(LUA) tests/lua/readables_compendium_test.lua

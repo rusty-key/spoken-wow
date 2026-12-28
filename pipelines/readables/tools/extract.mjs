@@ -61,7 +61,7 @@ try {
   await connection.end();
 }
 
-// Forever's own readables, from the Forever repack that places.mjs reads, with its
+// Forever's own readables, from the Forever repack that book-info.mjs reads, with its
 // PLACES_MYSQL_* variables. Where it is not running they are left out of this extract, which
 // removes nothing from the corpus: the import only adds and updates.
 async function readForeverRepack() {

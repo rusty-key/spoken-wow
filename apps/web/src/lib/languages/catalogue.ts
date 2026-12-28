@@ -31,6 +31,7 @@ type Row = {
   provider: string | null;
   client: boolean;
   playerWords: PlayerWords | null;
+  retailPlayerWords: PlayerWords | null;
   bytesPerCharacter: string | null;
 };
 
@@ -49,6 +50,7 @@ function describe(row: Row): LanguageInfo {
     provider: row.provider ?? derived.provider,
     client: row.client,
     playerWords: row.playerWords,
+    retailPlayerWords: row.retailPlayerWords,
     bytesPerCharacter: row.bytesPerCharacter === null ? null : Number(row.bytesPerCharacter),
   };
 }
@@ -64,7 +66,7 @@ export function loadLanguages(): Promise<LanguageInfo[]> {
   if (cached && Date.now() - cached.at < TTL_MS) return cached.langs;
   const seq = ++memo.started;
   const langs: Promise<LanguageInfo[]> = query<Row>(
-    `select "code", "name", "native", "bcp47", "provider", "client", "playerWords", "bytesPerCharacter"
+    `select "code", "name", "native", "bcp47", "provider", "client", "playerWords", "retailPlayerWords", "bytesPerCharacter"
        from "language" order by "code"`,
   ).then((rows) => {
     const list = rows.map(describe);

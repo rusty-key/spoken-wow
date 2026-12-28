@@ -11,6 +11,7 @@ import { pageLang } from "@/lib/lang-server";
 import { can } from "@/lib/permissions";
 import { builtinPlayerWordsOf, hasRegisteredPlayerWords, playerWordsOf } from "@/lib/player-words";
 import { readingLang } from "@/lib/lang-server";
+import { gameOf } from "@/lib/teams/store";
 import { uiText } from "@/lib/ui-text";
 import { fill } from "@/lib/site-text/format";
 
@@ -23,6 +24,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   const session = await auth.api.getSession({ headers: await headers() });
   // 404, not a redirect: only a text maintainer may learn of it.
   if (!session || !can(await viewerOf(session), "text", lang)) notFound();
+  const game = await gameOf(lang);
   const defaults = builtinPlayerWordsOf(lang);
   const t = (await uiText(await readingLang(lang))).playerWords;
 
@@ -39,10 +41,9 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
           </p>
         )}
         <PlayerWordsEditor
-          lang={lang}
-          initial={playerWordsOf(lang)}
+          initial={playerWordsOf(lang, game)}
           defaults={defaults}
-          saved={hasRegisteredPlayerWords(lang)}
+          saved={hasRegisteredPlayerWords(lang, game)}
         />
       </Contained>
     </main>

@@ -26,7 +26,7 @@ import type { NpcRowKind } from "@/lib/npc/npc";
 import { getResolution, type NpcResolution } from "@/lib/npc/store";
 import { tableOf } from "@/lib/tables";
 import type { Roster } from "@/lib/voices/roster";
-import { loadBaseRoster } from "@/lib/voices/roster-store";
+import { loadSpeakerRosters } from "@/lib/voices/roster-store";
 
 export const ORD_FLOOR = 1_000_000;
 
@@ -49,18 +49,29 @@ export type Speaker = {
   voice: string;
 };
 
+/** From the first roster that reads the type. `family` is what the voice's files are named by. */
+export function namedVoice(
+  rosters: readonly Roster[],
+  type: { race: string | null; gender: string | null; flavor: string | null },
+): { voice: string | null; family: { race: string; gender: string } | null } {
+  for (const roster of rosters) {
+    const voice = roster.voiceFor(type.race, type.gender, type.flavor);
+    if (voice) return { voice, family: roster.familyOf(voice) };
+  }
+  return { voice: null, family: null };
+}
+
 /**
  * The speaker an NPC's answer makes, or null when it has no type. With no voice for its type,
  * race and gender stay the NPC's own, which is what noVoice names.
  */
 export function speakerFromResolution(
   resolution: NpcResolution,
-  roster: Roster,
+  rosters: readonly Roster[],
   fallbackName: string | null = null,
 ): Speaker | null {
   if (!resolution.race) return null;
-  const voice = roster.voiceFor(resolution.race, resolution.gender, resolution.flavor);
-  const family = voice ? roster.familyOf(voice) : null;
+  const { voice, family } = namedVoice(rosters, resolution);
   return {
     npcId: resolution.npcId,
     npcName: resolution.npcName ?? fallbackName,
@@ -73,11 +84,14 @@ export function speakerFromResolution(
 }
 
 /** The speaker an NPC's answer in `npc` makes, or null when it has no type. */
-export async function speakerOf(game: Game, npcType: NpcRowKind, npcId: number): Promise<Speaker | null> {
-  // No language: a speaker is added to a moment in whichever languages it has, from the shared
-  // npc answer, and its voice is named by English's first roster, the one every team starts from.
-  const [resolution, roster] = await Promise.all([getResolution(game, npcType, npcId), loadBaseRoster()]);
-  return resolution ? speakerFromResolution(resolution, roster) : null;
+export async function speakerOf(game: Game, lang: Lang, npcType: NpcRowKind, npcId: number): Promise<Speaker | null> {
+  // `lang` is the caller's, not the speaker's: a speaker is added to a moment in whichever
+  // languages it has, from the shared npc answer.
+  const [resolution, rosters] = await Promise.all([
+    getResolution(game, npcType, npcId),
+    loadSpeakerRosters(game, lang),
+  ]);
+  return resolution ? speakerFromResolution(resolution, rosters) : null;
 }
 
 /** One writer per moment past this point, keyed by the moment's id. */
@@ -212,9 +226,10 @@ export type AddOutcome =
 /** The speaker an NPC makes, or why it makes none: a speaker is written with its voice. */
 async function voicedSpeaker(
   game: Game,
+  lang: Lang,
   npc: Npc,
 ): Promise<Speaker | { ok: false; reason: "no-voice"; message: string }> {
-  const speaker = await speakerOf(game, npc.npcType, npc.npcId);
+  const speaker = await speakerOf(game, lang, npc.npcType, npc.npcId);
   if (speaker?.voice) return speaker;
   return { ok: false, reason: "no-voice", message: speaker ? noVoice(speaker) : "This NPC has no type yet" };
 }
@@ -226,9 +241,10 @@ async function voicedSpeaker(
  */
 export async function addSpeaker(
   game: Game,
+  lang: Lang,
   args: { moment: string; npcType: NpcRowKind; npcId: number; addedBy: string },
 ): Promise<AddOutcome> {
-  const speaker = await voicedSpeaker(game, args);
+  const speaker = await voicedSpeaker(game, lang, args);
   if ("ok" in speaker) return speaker;
   const outcome = await inTransaction(async (client) => {
     await lockLine(client, args.moment);
@@ -327,10 +343,11 @@ class Refused extends Error {
  */
 export async function replaceSpeaker(
   game: Game,
+  lang: Lang,
   args: { moment: string; from: Npc; to: Npc; by: string },
 ): Promise<ReplaceOutcome> {
   if (isNpc(args.from, args.to)) return { ok: false, reason: "same", message: "That is the speaker already" };
-  const speaker = await voicedSpeaker(game, args.to);
+  const speaker = await voicedSpeaker(game, lang, args.to);
   if ("ok" in speaker) return speaker;
   try {
     return await inTransaction(async (client): Promise<ReplaceOutcome> => {

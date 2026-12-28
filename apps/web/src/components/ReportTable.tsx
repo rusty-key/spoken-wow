@@ -25,6 +25,7 @@ import { Refreshing } from "@/components/Loading";
 import Pagination from "@/components/Pagination";
 import QuestsPlayer from "@/components/Player";
 import ReportDetail from "@/components/ReportDetail";
+import { useSounding } from "@/components/useSounding";
 import LineHeading from "@/components/reports/LineHeading";
 import ReportContribution from "@/components/reports/ReportContribution";
 import SortHeader from "@/components/SortHeader";
@@ -155,7 +156,7 @@ export default function ReportTable({
   /** The line the transport bar is pointed at, or null before anything has been played. */
   const [playing, setPlaying] = useState<{ source: Source; lineId: string } | null>(null);
   /**
-   * Bumped by every press of a play button, including a second press of the same one.
+   * Bumped by every press of a play button, including one that resumes the line already loaded.
    *
    * The start cannot happen in the handler: before the first press there is no transport
    * bar on the page at all, so the <audio> the ref would point at does not exist yet and
@@ -170,6 +171,7 @@ export default function ReportTable({
   // ONE <audio> for the page, handed to whichever section's adapter is showing. Starting a
   // line therefore stops the previous one with no bookkeeping - see AudioPlayer.
   const audio = useRef<HTMLAudioElement>(null);
+  const { sounding, events } = useSounding();
 
   /**
    * One request per line, kept as the promise so a play press that lands while the row's
@@ -210,6 +212,10 @@ export default function ReportTable({
 
   async function play(report: Report) {
     if (!report.lineId) return;
+    if (sounding && playing?.source === report.source && playing.lineId === report.lineId) {
+      audio.current?.pause();
+      return;
+    }
     const line = await load(report.source, report.lineId);
     if (!line) return;
 
@@ -355,6 +361,7 @@ export default function ReportTable({
               void load(source, lineId, true);
             }}
             onRewritten={() => void load(source, lineId, true)}
+            playing={sounding && key === playingKey}
             onPlay={() => void play(first)}
           />
         ) : npc ? (
@@ -546,7 +553,7 @@ export default function ReportTable({
           playing line belongs to. Drawn only once something has been played: a bar saying
           "nothing playing" over a triage list is a line of chrome that answers nothing. */}
       {playing && playingLine ? (
-        <div className="fixed inset-x-0 bottom-0 z-40">
+        <div className="fixed inset-x-0 bottom-0 z-40" {...events}>
           {playing.source === "quests" ? (
             <QuestsPlayer
               ref={audio}

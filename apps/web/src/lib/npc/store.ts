@@ -194,10 +194,9 @@ export async function listLanguageDirections(lang: Lang): Promise<Map<string, st
   );
 }
 
-/** Each NPC's direction as `lang` voices it: the language's own, else the global one. */
+/** Each NPC's direction as the reading team voices `lang`: its own, else the global one. */
 export async function directionsIn(lang: Lang): Promise<Map<string, string>> {
   const game = await gameOf(lang);
-  if (lang === BASE_LANG) return listDirections(game);
   const [global, own] = await Promise.all([listDirections(game), listLanguageDirections(lang)]);
   return new Map([...global, ...own]);
 }
@@ -241,7 +240,7 @@ export async function renameNpc(kind: NpcRowKind, npcId: number, name: string, e
  * An NPC's name as a contribution gave it, where its language has no name yet.
  * As 'contributed', so the extract's own name, when it comes, promotes over it.
  */
-async function nameIfUnnamed(game: Game, kind: NpcRowKind, npcId: number, name: string, lang: Lang): Promise<void> {
+export async function nameIfUnnamed(game: Game, kind: NpcRowKind, npcId: number, name: string, lang: Lang): Promise<void> {
   await db().query(
     `insert into ${tableOf(game, "entity_name")} ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name")
      select $1, $2, $4, 1, true, 'contributed', $3

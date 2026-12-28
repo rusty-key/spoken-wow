@@ -17,10 +17,10 @@ import type { ClientBase } from "pg";
 
 import { recordActivity } from "@/lib/activity/store";
 import { inTransaction, query } from "@/lib/db";
-import { DEFAULT_GAME } from "@/lib/game";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { BASE_LANG, BUILTIN, allLangs, derivedTags, isLang, type Lang, type PlayerWords } from "@/lib/lang";
 import { loadLanguages } from "@/lib/languages/catalogue";
-import { isBuiltinPlayerWords, samePlayerWords } from "@/lib/player-words";
+import { isBuiltinPlayerWords, playerWordsColumn, samePlayerWords } from "@/lib/player-words";
 import { foundLangTeam, gameOf } from "@/lib/teams/store";
 
 export type LanguageState = { code: Lang; enabled: boolean };
@@ -46,10 +46,10 @@ export async function isEnabled(lang: Lang): Promise<boolean> {
 
 /**
  * Whether a language's team admins appoint its text maintainers. False for a language with no row.
- * Always for Retail's text, which its teams bring with them.
+ * Always for Retail's text, which its teams bring with them. `game` is the one the reader is in unless given.
  */
-export async function textByTeam(lang: string): Promise<boolean> {
-  if ((await gameOf(lang as Lang)) !== DEFAULT_GAME) return true;
+export async function textByTeam(lang: string, game?: Game): Promise<boolean> {
+  if ((game ?? (await gameOf(lang as Lang))) !== DEFAULT_GAME) return true;
   const rows = await query<{ textByTeam: boolean }>(`select "textByTeam" from "language" where "code" = $1`, [lang]);
   return rows[0]?.textByTeam === true;
 }
@@ -110,19 +110,20 @@ function wordsSummary(words: PlayerWords | null): string | null {
 }
 
 /**
- * Sets a language's validated player words, or clears them with null; logged only when they
+ * Sets a language's validated player words in the game the caller acts in, or clears them with null; logged only when they
  * change. Words equal to Spoken's own clear the row too, so later changes to those still reach
  * the language. Every take whose text holds a token goes stale against the new words.
  */
 export async function setPlayerWords(lang: Lang, given: PlayerWords | null, userId: string): Promise<void> {
   const words = given && isBuiltinPlayerWords(lang, given) ? null : given;
+  const column = playerWordsColumn(await gameOf(lang));
   const before = await inTransaction(async (client) => {
     const { rows } = await client.query<{ before: PlayerWords | null }>(
-      `with "before" as (select "playerWords" from "language" where "code" = $1 for update)
+      `with "before" as (select ${column} as "words" from "language" where "code" = $1 for update)
        update "language"
-          set "playerWords" = $2::jsonb, "updatedAt" = now(), "updatedBy" = $3
+          set ${column} = $2::jsonb, "updatedAt" = now(), "updatedBy" = $3
         where "code" = $1
-       returning (select "playerWords" from "before") as "before"`,
+       returning (select "words" from "before") as "before"`,
       [lang, words === null ? null : JSON.stringify(words), userId],
     );
     if (!rows[0]) throw new Error(`${lang} has no row in the language table`);
