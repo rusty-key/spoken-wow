@@ -663,15 +663,15 @@ function Actions.Label(clip)
     return present and (OwnLabel(present) or present.header) or ""
 end
 
---- The speaker's name for a row of its own over the title: the header, unless it is already the
---- title (a line with no label). The same words as the title are kept: a quest is often named after
---- the object that starts it, and an empty row reads as a giver with no name.
+--- The speaker's name for a row of its own over the title; empty where the header is the title.
+--- A name the same as the label is kept: a quest is often named after the object that starts it,
+--- and an empty row reads as a giver with no name.
 function Actions.NameRow(clip)
     local present = clip and clip.present
     return OwnLabel(present) and present.header or ""
 end
 
---- The speaker's name where it shares a row with the title: never the same as the title, which
+--- The speaker's name where it shares a row with the title: empty where both are the same, which
 --- would read as a stutter.
 function Actions.Speaker(clip)
     local name = Actions.NameRow(clip)

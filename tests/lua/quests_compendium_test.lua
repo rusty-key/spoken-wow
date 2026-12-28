@@ -1028,10 +1028,8 @@ Expect("...and for its giver where the data names no one else", Who(), Npc("Mars
 testPack.NPCIDLookupByQuestID[KOBOLDS] = nil
 play.scripts.OnClick(play)
 handIn.scripts.OnClick(handIn)
-Expect("...and no name where nobody is known, not the quest's own", tostring(Spoken:GetQueue()[1].fileName) .. " " .. Who(), "7-complete nil nil")
+Expect("...and no name where nobody is known, not the quest's own", Names() .. " " .. Who(), "7-complete nil nil")
 testPack.NPCIDLookupByQuestID[KOBOLDS] = MCBRIDE
-play.scripts.OnClick(play)
-handIn.scripts.OnClick(handIn)
 Tab:Refresh()
 Expect("...its header then the giver's face and name", Face(PartOf(L.QUEST_PART_COMPLETE)),
     "still 1859 " .. BADGES["quest-complete"] .. " Marshal McBride")
