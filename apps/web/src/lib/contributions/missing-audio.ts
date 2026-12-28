@@ -80,7 +80,7 @@ export type MissingAudioRow = {
   packVersions: string[];
   /** The line's words, in the pack's language where the corpus has them, else English. */
   text: string | null;
-  /** Every voice of the line has a current take in that language: the players' packs are what is behind. */
+  /** Every voice of the line that can be generated has a current take in that language: the players' packs are what is behind. */
   voiced: boolean;
 };
 
@@ -122,13 +122,21 @@ async function hiddenLines(packLang: string): Promise<string[]> {
 
 const filesKey = Symbol.for("spoken.quests-files-by-line");
 
-/** Each line's files, one per voice its NPCs speak it in, by the plain id players' packs send. */
+/**
+ * Each line's files, one per voice its NPCs speak it in, by the plain id players' packs send. A
+ * speaker with no assigned voice counts only where no other can be voiced: nothing can generate
+ * its file, so the line would read as not voiced for good.
+ */
 async function filesByLine(lang: Lang): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
   const quests = await corpus(lang);
   return memoOn(filesKey, quests.lines, () => {
     const files = new Map<string, Set<string>>();
+    const voiceable = new Set(
+      quests.lines.filter((line) => line.skipReason !== "no-voice").map((line) => baseLineId(line.lineId)),
+    );
     for (const line of quests.lines) {
       const id = baseLineId(line.lineId);
+      if (line.skipReason === "no-voice" && voiceable.has(id)) continue;
       const known = files.get(id);
       if (known) known.add(audioRelPath(line));
       else files.set(id, new Set([audioRelPath(line)]));

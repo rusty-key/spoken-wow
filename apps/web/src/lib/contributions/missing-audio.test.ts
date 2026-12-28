@@ -132,8 +132,9 @@ describe("missingAudioRanking", () => {
       await asSystem.query(
         `insert into "quest_line"
            ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "fileName", "text", "originalText", "generatable")
-         values ($1, 0, 'enUS', 1, true, 'extracted', 'accept', $2, $3, 'Kill six.', 'Kill six.', true)`,
-        [lineA, quest, `${quest}-accept`],
+         select $1, 0, "lang", 1, true, 'extracted', 'accept', $2, $3, 'Kill six.', 'Kill six.', true
+           from unnest(array['enUS', $4]) as "lang"`,
+        [lineA, quest, `${quest}-accept`, lang],
       );
       for (const [index, flavor] of flavors.entries()) {
         await asSystem.query(
@@ -176,6 +177,18 @@ describe("missingAudioRanking", () => {
     it("does not count a take in a voice nobody speaks it in any more", async () => {
       await spokenBy("elder");
       await take(plainFile, lineA);
+      expect(await voiced()).toEqual([[lineA, false]]);
+    });
+
+    it("does not wait for a speaker with no assigned voice", async () => {
+      await spokenBy("warrior", "nosuchflavor");
+      expect(await voiced()).toEqual([[lineA, false]]);
+      await take(plainFile, lineA);
+      expect(await voiced()).toEqual([[lineA, true]]);
+    });
+
+    it("stays not voiced when no speaker has an assigned voice", async () => {
+      await spokenBy("nosuchflavor");
       expect(await voiced()).toEqual([[lineA, false]]);
     });
 
