@@ -6,6 +6,8 @@ setfenv(1, VoiceOver)
 Chatter = {
     -- [speaker .. ":" .. line id] = when it last started.
     heard = {},
+    -- [the words] = true once spoken to the end. Never saved: a session ends at a reload or relog.
+    sessionHeard = {},
 }
 
 local REPEAT_SECONDS = 120
@@ -35,6 +37,26 @@ function Chatter:IsEnabled()
     return Addon and Addon.db and Addon:IsPartOn("chatter") or false
 end
 
+-- By the words, not the line id: the same words can have one id per speaker.
+local function WordsKey(message)
+    return string.lower(Followup.Normalize(message))
+end
+
+--- Heard to its end this session, or waiting or speaking now: a pack of mobs shouts one line
+--- together, before the first of them has finished it.
+function Chatter:IsHeardThisSession(message)
+    local key = WordsKey(message)
+    if self.sessionHeard[key] then
+        return true
+    end
+    for _, clip in ipairs(Spoken:GetQueue()) do
+        if clip.event == Enums.SoundEvent.NPCChatter and WordsKey(clip.text) == key then
+            return true
+        end
+    end
+    return false
+end
+
 --- The line of `npcID` that `message` is, or nil: the text must equal the line once the tokens are
 --- filled in for the local player. English clients only: elsewhere the text is translated, and an NPC
 --- says more than its exported lines (lines the game voices, emotes, quest scripts), so not even an
@@ -44,7 +66,7 @@ function Chatter:Match(npcID, message, sender)
     if not (lines and Followup.ClientSpeaksExportLanguage()) then
         return nil
     end
-    local said = string.lower(Followup.Normalize(message))
+    local said = WordsKey(message)
     for _, line in ipairs(lines) do
         if string.lower(Followup.Render(line.text, sender)) == said and not Followup.IsScripted(npcID, line.id) then
             return line
@@ -103,6 +125,10 @@ function Chatter:OnChat(event, message, sender, guid, asked)
     end
     local key = npcID .. ":" .. line.id
     if not asked and self.heard[key] and GetTime() - self.heard[key] < REPEAT_SECONDS then
+        return
+    end
+    if not asked and Addon.db.profile.Audio.ChatterOncePerSession and self:IsHeardThisSession(message) then
+        Debug:Note("chatter", key .. ":session", "line %d from NPC %d not read: heard earlier this session", line.id, npcID)
         return
     end
     Debug:Record("chatter-matched", format("Line %d from %s (NPC %d)", line.id, tostring(sender), npcID))
@@ -166,6 +192,13 @@ function Chatter:Setup()
     Spoken:RegisterCallback("CLIP_STARTED", function(clip)
         if clip.lineKey and clip.event == Enums.SoundEvent.NPCChatter then
             Chatter.heard[clip.lineKey] = GetTime()
+        end
+    end)
+    -- Counted from the end: a line skipped or run silent under Mute was not heard. Counted with the
+    -- setting off too, so turning it on covers what was already heard.
+    Spoken:RegisterCallback("CLIP_STOPPED", function(clip, finishedPlaying)
+        if finishedPlaying and not clip.silent and clip.event == Enums.SoundEvent.NPCChatter then
+            Chatter.sessionHeard[WordsKey(clip.text)] = true
         end
     end)
     if ChatBubble then
