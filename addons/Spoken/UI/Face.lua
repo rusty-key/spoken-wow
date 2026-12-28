@@ -83,7 +83,7 @@ end
 function Face.Square(skin, face)
     if face.squared then return end
     face.squared = true
-    -- Hidden, not only clear: it is tinted again whenever Bronze Border is refreshed.
+    -- Not by alpha: every settings refresh tints the ring again.
     face.ring:Hide()
     face.background:SetAlpha(0)
     local viewport = face.viewport

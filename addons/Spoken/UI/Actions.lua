@@ -469,8 +469,9 @@ function Pulse:Step(elapsed)
     if not self.drawn then
         burst:Show()
         self.glow:Show()
-        self.text:SetAlpha(0)
     end
+    -- Every step: recolouring gives the count its alpha back, and hiding it would end the swell.
+    self.text:SetAlpha(0)
     if size ~= self.drawn or text ~= burst:GetText() then
         self.drawn = size
         burst:SetFont(self.font, size, self.flags)

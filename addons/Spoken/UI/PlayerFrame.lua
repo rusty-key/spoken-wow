@@ -404,7 +404,7 @@ function PlayerFrame:LayoutHeader()
     name:SetWidth(nameWidth)
     local x = nameWidth
     local labelRoom = room - tailRoom - nameWidth - LABEL_GAP
-    local fits = self.labelled == true and labelRoom >= math.min(self.labelWidth, self.labelLeast)
+    local fits = self.labelWidth ~= nil and labelRoom >= math.min(self.labelWidth, self.labelLeast)
     if fits then
         local labelWidth = math.min(self.labelWidth, labelRoom)
         label:SetWidth(labelWidth)
@@ -412,7 +412,7 @@ function PlayerFrame:LayoutHeader()
         label:SetPoint("LEFT", name, "LEFT", x + LABEL_GAP, 0)
         x = x + LABEL_GAP + labelWidth
     end
-    -- Hidden, not only clear: an addon that recolours the text gives it its alpha back.
+    -- Not by alpha: an addon that recolours the text sets it back.
     label:SetShown(fits)
     container.labelHover:SetShown(fits and labelRoom < self.labelWidth)
     if tailRoom > 0 then
@@ -536,7 +536,7 @@ function PlayerFrame:Update()
     local named = speaker ~= ""
     container.name:SetText(named and speaker or Label(head))
     Addon:ClipFont(container.name, head)
-    self.labelled = named
+    self.labelWidth = nil
     if named then
         local label = container.label
         label:SetWidth(0)

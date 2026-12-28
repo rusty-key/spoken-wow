@@ -446,18 +446,19 @@ function Subtitle:RowWidth(paused)
     return start + (paused and dot + (self.pausedLabel:GetStringWidth() or 0) or 0) + more
 end
 
---- The label and Stopped, one fading out as the other fades in. Hidden once faded, not only clear:
---- an addon that recolours the text gives it its alpha back.
+-- Hidden at 0: an addon that recolours the text sets its alpha back.
+local function Fade(text, alpha)
+    text:SetAlpha(alpha)
+    text:SetShown(alpha > 0)
+end
+
+--- The label and Stopped, one fading out as the other fades in.
 function Subtitle:PaintStopped()
     local named, stopped = self:NameShown(), self.pausedAlpha
     -- With no label the dot is Stopped's, fading with it.
-    local dot = self.labelText and 1 or stopped
-    self.dot:SetAlpha(dot)
-    self.dot:SetShown(named and dot > 0)
-    self.label:SetAlpha(1 - stopped)
-    self.label:SetShown(named and stopped < 1)
-    self.pausedLabel:SetAlpha(stopped)
-    self.pausedLabel:SetShown(stopped > 0)
+    Fade(self.dot, named and (self.labelText and 1 or stopped) or 0)
+    Fade(self.label, named and 1 - stopped or 0)
+    Fade(self.pausedLabel, stopped)
 end
 
 function Subtitle:PlaceRow(left)
