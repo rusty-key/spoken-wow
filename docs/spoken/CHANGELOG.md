@@ -16,6 +16,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   name,** as many quests from objects and items do. *([rusty-key](https://github.com/rusty-key))*
 - **`/summonpet` macros in an OPie ring summon the pet again,** and so does the game's own
   `/sp` followed by a pet's name. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium lists 1,179 more quests, most of them Forever's own,** with their text. Those whose
+  zone is not known yet are under Place Unknown. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.18.0 — 2026-12-28
 

@@ -392,8 +392,9 @@ list = Shown()
 Expect("Other holds the Commendation Signets' hand-ins and the Argent Dawn's under those names, on Era no library books",
     Has(list, "Commendation Signets") and Has(list, "Argent Dawn") and not Has(list, "Library Books")
     and not Has(list, "Reputation"), true)
-Expect("...and no Place Unknown: CLUCK!, its last quest, is in Westfall and Tirisfal Glades, where its feed is sold",
-    tostring(Has(list, L.QUESTS_ELSEWHERE)) .. "|" .. table.concat(SpokenQuestsCompendium.quests[3861].zones, ","), "false|1436,1420")
+-- Not that Place Unknown is empty: a quest players contributed can reach the site before its place is known.
+Expect("...and CLUCK! is not of an unknown place: it is in Westfall and Tirisfal Glades, where its feed is sold",
+    table.concat(SpokenQuestsCompendium.quests[3861].zones, ","), "1436,1420")
 Click("Other")
 Click("Kalimdor")
 Expect("a continent's page is in Azeroth, with its count", page.title.text == "Kalimdor"
@@ -1187,7 +1188,9 @@ do
     Spoken:RegisterText("esMX", "quests", { lines = { ["q:60:accept"] = "De un paquete." } })
     Expect("...and an installed pack's words still come first",
         VO.DataModules:TextPackText({ fileName = "60-accept", text = "Palabras de la ventana." }), "De un paquete.")
+    -- Its words taken away here: an export can write any quest, so none is sure to have none.
     local UNWRITTEN = 92434
+    SpokenQuestsText[UNWRITTEN] = nil
     Expect("a quest with no English and no translation has nothing to read", Tab:HasWords(UNWRITTEN), false)
     Spoken:RegisterText("esMX", "quests", { lines = { ["q:92434:accept"] = "Sangre en las calles." } }, true)
     Expect("...and is no longer missing once Spoken ships its words", Tab:HasWords(UNWRITTEN), true)
