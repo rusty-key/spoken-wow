@@ -41,7 +41,7 @@ import { db } from "@/lib/db";
 import type { Game } from "@/lib/game";
 import { withTextTeam } from "@/lib/teams/store";
 import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
-import { branchesOnPlayerGender, playerTokenCounts } from "@/lib/player-words";
+import { branchesOnPlayerGender } from "@/lib/player-words";
 import { momentLines, writeEnglishOriginal } from "@/lib/quests/moment-rewrite";
 import { suggestBody } from "@/lib/npc/suggestions";
 import { OverrideError } from "@/lib/quests/override";
@@ -50,6 +50,7 @@ import { tableOf } from "@/lib/tables";
 
 import { writeWording } from "./accept";
 import { genderSplit, readable } from "./compare";
+import { droppedTokens, type ReadLine } from "./dropped-tokens";
 import type { ReaderGender } from "./gender";
 import { MAX_BYTES } from "./envelope";
 import { lineStates, type CorpusText, type LineState } from "./known";
@@ -146,7 +147,7 @@ export async function acceptCorrection(
     text = template;
   }
 
-  const dropped = await droppedTokens(game, contribution.source, lang, target, text);
+  const dropped = await tokensLost(game, contribution.source, lang, target, text);
   if (dropped.some((token) => !drops.includes(token))) {
     return {
       ok: false,
@@ -304,31 +305,12 @@ async function markAccepted(
   });
 }
 
-type ReadLine = { text: string; playerGender: ReaderGender | null };
-
-/**
- * The player tokens (`$N`, `$C`, `$R`, `$G`) `text` has fewer of than a line it replaces, on the
- * sides that line's readers take. The client fills each in for its own reader, so a text without
- * them would greet every player as that one. The stored line can be the wrong one, with a token
- * where the game prints a name of its own, and only a moderator can tell. English quest lines
- * store spoken text, not the template: correctEnglish checks those.
- */
-async function droppedTokens(game: Game, source: string, lang: Lang, target: CorpusText, text: string): Promise<string[]> {
+/** The player tokens a correction would lose. English quest lines store spoken text, not the template: correctEnglish checks those. */
+async function tokensLost(game: Game, source: string, lang: Lang, target: CorpusText, text: string): Promise<string[]> {
   if (source === "quests" && lang === BASE_LANG) return [];
   const replaced: ReadLine[] =
     source === "quests" ? await questLinesReplaced(lang, target, text) : [{ text: target.text, playerGender: null }];
-  const after = playerTokenCounts(text, lang, game);
-  const dropped = new Set<string>();
-  for (const line of replaced) {
-    const before = playerTokenCounts(line.text, lang, game);
-    const sides = line.playerGender ? [line.playerGender] : (["m", "f"] as const);
-    for (const token of ["N", "C", "R"] as const) {
-      if (sides.some((side) => after[side][token] < before[side][token])) dropped.add(`$${token}`);
-    }
-    // A side line's branch is only ever read one way, so losing it there loses nothing.
-    if (!line.playerGender && after.G < before.G) dropped.add("$G");
-  }
-  return [...dropped];
+  return droppedTokens(replaced, text, lang, game);
 }
 
 /**

@@ -147,7 +147,12 @@ const SORT_OPTIONS = [
 const BOOK_LIST = "contribution-readables";
 
 /** What a resolve may carry beside the status: the reviewer's edit on an accept, a reason on a reject. */
-type ResolveExtra = { text?: string; reason?: string };
+type ResolveExtra = {
+  text?: string;
+  reason?: string;
+  /** The player tokens the reviewer confirms a replaced translation loses. */
+  drops?: string[];
+};
 
 const STATUS_KEYS: Record<ContributionStatus, "statusNew" | "statusAccepted" | "statusRejected"> = {
   new: "statusNew",
@@ -242,13 +247,14 @@ export default function ContributionTable({
   /** Same overlay idea as `resolved`, for "Add to explorer" succeeding on an already-accepted row. */
   const [lineCreated, setLineCreated] = useState<Set<number>>(new Set());
   /** A refused resolve, in the words the route already gives -- cleared by the next attempt. */
-  const [refusals, setRefusals] = useState<Record<number, string>>({});
+  const [refusals, setRefusals] = useState<Refusals>({});
 
   const [matchBusy, setMatchBusy] = useState<number | null>(null);
   const refuse = useCallback(
     (id: number, message: string | null) => setRefusals(message === null ? withoutRefusal(id) : withRefusal(id, message)),
     [],
   );
+  const forgetRefusal = useCallback((id: number) => setRefusals(withoutRefusal(id)), []);
   const answers = useNpcAnswers(roster, refuse);
 
   /**
@@ -308,12 +314,12 @@ export default function ContributionTable({
   }, []);
 
   /** One row's status change, from its own buttons. True when it landed. */
-  const send = useCallback(async (id: number, next: ContributionStatus, extra: ResolveExtra = {}): Promise<boolean> => {
+  const send = useCallback(async (id: number, next: ContributionStatus, { drops, ...extra }: ResolveExtra = {}): Promise<boolean> => {
     // What the row was shown to match, so the accept refuses it if that has changed since.
     const shown = next === "accepted" ? initial.find((row) => row.id === id) : undefined;
     const bookMatch = shown?.book?.match;
     const pick = shown?.pickable
-      ? shown.picked && { lineId: shown.picked.lineId, replaces: shown.picked.line?.stamp ?? null }
+      ? shown.picked && { lineId: shown.picked.lineId, replaces: shown.picked.line?.stamp ?? null, drops }
       : undefined;
     const response = await fetch(withLang(place, "/api/contributions/resolve"), {
       method: "POST",
@@ -325,7 +331,8 @@ export default function ContributionTable({
       // The route already gives a plain-words reason for needs-speaker and one-way (accept.ts);
       // anything else (bad status, unknown row) degrades the same way this always has.
       const body = await response?.json().catch(() => null);
-      setRefusals(withRefusal(id, t.contributions.failed, body?.error));
+      const lost = Array.isArray(body?.dropped) ? body.dropped : [];
+      setRefusals(withRefusal(id, t.contributions.failed, body?.error, lost.length > 0 ? { extra, drops: lost } : undefined));
       return false;
     }
     landed(id, next);
@@ -835,6 +842,7 @@ export default function ContributionTable({
         npcActions={answers.actions}
         onMatchPage={matchPage}
         onPickEnglish={pickEnglish}
+        onForgetRefusal={forgetRefusal}
       />
     );
   }
@@ -866,6 +874,7 @@ const ReviewRow = memo(function ReviewRow({
   npcActions,
   onMatchPage,
   onPickEnglish,
+  onForgetRefusal,
 }: {
   row: ContributionRow;
   books: BookLabels;
@@ -882,7 +891,7 @@ const ReviewRow = memo(function ReviewRow({
   npcBusy: boolean;
   /** A bulk run is in flight: every row's buttons hold still. */
   locked: boolean;
-  refusal: string | undefined;
+  refusal: Refusal | undefined;
   /** "Add to explorer" worked on this row this session. */
   lineCreated: boolean;
   /** The text this session kept it with, where the reviewer edited it. */
@@ -896,6 +905,7 @@ const ReviewRow = memo(function ReviewRow({
   npcActions: NpcActions;
   onMatchPage: (id: number, answer: MatchAnswer) => Promise<void>;
   onPickEnglish: (id: number, lineId: string | null) => Promise<boolean>;
+  onForgetRefusal: (id: number) => void;
 }) {
   const when = useLocalDates();
   // A written page is one-way (accept.ts), so its match is no longer the moderator's to move.
@@ -918,9 +928,11 @@ const ReviewRow = memo(function ReviewRow({
   const [dropping, setDropping] = useState(false);
   const [showNote, setShowNote] = useState(false);
   const hold = busy || locked;
+  const retry = refusal?.retry;
   const keepable = current !== "accepted" && bucket === "ready" && acceptHold === null;
 
   const startEdit = () => {
+    onForgetRefusal(row.id);
     setDraft(check.fix?.text ?? check.draft ?? sent);
     setEditing(true);
     setDropping(false);
@@ -956,7 +968,10 @@ const ReviewRow = memo(function ReviewRow({
           !keepable || !draft.trim(),
           acceptHold ?? undefined,
         )}
-        {button(t.contributions.cancel, "bs-btn-text", () => setEditing(false))}
+        {button(t.contributions.cancel, "bs-btn-text", () => {
+          onForgetRefusal(row.id);
+          setEditing(false);
+        })}
       </>
     );
   } else if (current === "new") {
@@ -1134,7 +1149,19 @@ const ReviewRow = memo(function ReviewRow({
       <div className="bs-actions">
         {actions}
         {moved ? <p className="bs-refusal text-muted-foreground">{bucket === "ready" ? t.contributions.readyNow : t.contributions.waitsNow}</p> : null}
-        {refusal ? <p className="bs-refusal">{refusal}</p> : null}
+        {refusal ? <p className="bs-refusal">{refusal.message}</p> : null}
+        {retry && current === "new"
+          ? button(
+              fill(t.corrections.acceptWithout, { tokens: retry.drops.join(", ") }),
+              "",
+              () =>
+                // The draft may have changed since it was refused.
+                void onResolve(row.id, "accepted", { ...retry.extra, ...(editing ? { text: draft } : {}), drops: retry.drops }).then(
+                  (ok) => ok && setEditing(false),
+                ),
+              !keepable || (editing && !draft.trim()),
+            )
+          : null}
       </div>
 
       <div className="bs-meta">
@@ -1196,16 +1223,19 @@ function Pager({
   );
 }
 
-type Refusals = Record<number, string>;
+/** `retry` is the refused keep, and the player tokens to confirm it loses. */
+type Refusal = { message: string; retry?: { extra: ResolveExtra; drops: string[] } };
+type Refusals = Record<number, Refusal>;
 
 /** A row's refusal, in the route's own words where it gave some. A setRefusals updater. */
 function withRefusal(
   id: number,
   fallback: string,
   error?: unknown,
+  retry?: Refusal["retry"],
 ): (current: Refusals) => Refusals {
   const message = typeof error === "string" ? error : fallback;
-  return (current) => ({ ...current, [id]: message });
+  return (current) => ({ ...current, [id]: { message, retry } });
 }
 
 /** A row's refusal cleared by the next attempt succeeding. A setRefusals updater. */

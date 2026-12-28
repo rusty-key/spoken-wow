@@ -41,7 +41,11 @@ export async function resolveOne(
   if (outcome.ok) return { contribution: outcome.contribution, refused: null };
   if (outcome.reason === "not-found") return refuse(404, { error: UNKNOWN });
   // 409 where the request was well formed and the contribution's current state refuses it.
-  return refuse(outcome.reason === "malformed" ? 400 : 409, { error: outcome.message, kind: outcome.reason });
+  return refuse(outcome.reason === "malformed" ? 400 : 409, {
+    error: outcome.message,
+    kind: outcome.reason,
+    dropped: outcome.reason === "drops-tokens" ? outcome.dropped : undefined,
+  });
 }
 
 /** `text` is the moderator's edit of the player's text, saved on the row before it is accepted. */

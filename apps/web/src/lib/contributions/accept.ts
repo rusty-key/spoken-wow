@@ -82,6 +82,7 @@ import {
   type LineIdentity,
   type QuestEvent,
 } from "./naming";
+import { droppedTokens, type ReadLine } from "./dropped-tokens";
 import { pickedLines } from "./english-line";
 import { gossipIdentity, recordBroadcast, resolveGossip, type GossipPlan } from "./gossip";
 import { noVoice } from "./speaker";
@@ -100,13 +101,16 @@ export type ResolveRefusal =
   | { ok: false; reason: "needs-line"; message: string }
   | { ok: false; reason: "one-way"; message: string }
   | { ok: false; reason: "changed"; message: string }
+  /** `dropped`: the player tokens a replaced translation would lose, which SeenPick's `drops` may confirm. */
+  | { ok: false; reason: "drops-tokens"; message: string; dropped: string[] }
   | { ok: false; reason: "malformed"; message: string };
 
 /**
  * The picked English line as the reviewer saw it on a greeting, null where they saw none.
- * `replaces` is the stamp of the translation they agreed to replace.
+ * `replaces` is the stamp of the translation they agreed to replace, and `drops` the player tokens
+ * they said it has wrongly.
  */
-export type SeenPick = { lineId: string; replaces: string | null } | null;
+export type SeenPick = { lineId: string; replaces: string | null; drops?: readonly string[] } | null;
 
 export type ResolveOutcome = { ok: true; contribution: Contribution } | ResolveRefusal;
 
@@ -1264,7 +1268,7 @@ async function acceptGossip(
       return { ok: false, reason: "changed", message: "Someone picked another English line meanwhile; reload to see it." };
     }
     return contribution.matchLineId
-      ? acceptPickedGossip(game, client, contribution, contribution.matchLineId, userId, pick?.replaces ?? null)
+      ? acceptPickedGossip(game, client, contribution, contribution.matchLineId, userId, pick ?? null)
       : acceptTranslatedGossip(game, client, contribution, userId);
   }
   const result = await prepareLine(game, contribution, corpusLines);
@@ -1351,7 +1355,7 @@ async function acceptTranslatedGossip(
  * A greeting whose English line a reviewer picked: the language's text of that line, whatever the
  * matcher would say. The NPC already speaks it, so no speaker is written.
  *
- * A translation already there is replaced only as `replaces`, the one the reviewer saw; the old one
+ * A translation already there is replaced only as `seen.replaces`, the one the reviewer saw; the old one
  * stays in the line's history. A replacement is written as an edit, so rejecting the row later does not
  * ignore a line that had its text before.
  */
@@ -1361,16 +1365,17 @@ async function acceptPickedGossip(
   contribution: Contribution,
   lineId: string,
   userId: string,
-  replaces: string | null,
+  seen: SeenPick,
 ): Promise<ResolveRefusal | null> {
+  const replaces = seen?.replaces ?? null;
   const text = contribution.text;
   if (!text) return { ok: false, reason: "malformed", message: "contribution has no text to voice" };
   const lang = contribution.locale as Lang;
   await lockLine(client, lineId);
   // The text editor takes no line lock, only its rows': held here, the stamp read next stays true.
-  await client.query(
-    `select 1 from ${tableOf(game, "quest_line")}
-      where "lang" = $1 and "isCurrent" and ${answersQuestMomentSql(`"lineId"`, "$2")} for update`,
+  const { rows: replaced } = await client.query<ReadLine>(
+    `select "text", "playerGender" from ${tableOf(game, "quest_line")}
+      where "lang" = $1 and "variant" = 0 and "isCurrent" and ${answersQuestMomentSql(`"lineId"`, "$2")} for update`,
     [lang, lineId],
   );
   const line = (await pickedLines(game, [contribution], client)).get(contribution.id);
@@ -1386,6 +1391,16 @@ async function acceptPickedGossip(
         : replaces === null
           ? "This English line already has a translation -- replace it from the line's own row."
           : "The translation you were replacing changed meanwhile; reload to see it.",
+    };
+  }
+
+  const dropped = droppedTokens(replaced, text, lang, game);
+  if (dropped.some((token) => !seen?.drops?.includes(token))) {
+    return {
+      ok: false,
+      reason: "drops-tokens",
+      message: `This text has fewer ${dropped.join(", ")} than the translation it replaces. Put them back with Edit text, or accept without them if our line has them wrongly.`,
+      dropped,
     };
   }
 

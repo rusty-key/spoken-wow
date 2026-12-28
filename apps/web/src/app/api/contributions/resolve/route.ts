@@ -23,8 +23,13 @@ export const dynamic = "force-dynamic";
 /** The picked English line the reviewer saw; undefined when the request names none. */
 function seenPickOf(value: unknown): SeenPick | undefined {
   if (value === null) return null;
-  const { lineId, replaces } = (value ?? {}) as Record<string, unknown>;
-  return typeof lineId === "string" ? { lineId, replaces: typeof replaces === "string" ? replaces : null } : undefined;
+  const { lineId, replaces, drops } = (value ?? {}) as Record<string, unknown>;
+  if (typeof lineId !== "string") return undefined;
+  return {
+    lineId,
+    replaces: typeof replaces === "string" ? replaces : null,
+    drops: Array.isArray(drops) ? drops.filter((token) => typeof token === "string") : [],
+  };
 }
 
 export async function POST(request: Request) {

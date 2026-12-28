@@ -1290,12 +1290,12 @@ describe("resolveContribution: a greeting whose English line a reviewer picked",
   }
 
   /** A translation as the text API writes a first one: no localeText. */
-  async function translation(lineId: string, version = 1, isCurrent = true, text = OLD): Promise<void> {
+  async function translation(lineId: string, version = 1, isCurrent = true, text = OLD, gender: "m" | "f" | null = null): Promise<void> {
     await asSystem.query(
       `insert into "quest_line"
-         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "fileName", "text", "originalText", "generatable")
-       values ($1, 0, $2, $3, $4, 'edited', 'gossip', $5, $6, 'Yes.', true)`,
-      [lineId, LOCALE, version, isCurrent, lineId.slice(2), text],
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "playerGender", "fileName", "text", "originalText", "generatable")
+       values ($1, 0, $2, $3, $4, 'edited', 'gossip', $7, $5, $6, 'Yes.', true)`,
+      [lineId, LOCALE, version, isCurrent, lineId.slice(2), text, gender],
     );
   }
 
@@ -1432,6 +1432,28 @@ describe("resolveContribution: a greeting whose English line a reviewer picked",
     for (const status of ["new", "rejected"] as const) {
       expect(await resolveContribution("classic", id, status, RESOLVER, undefined, true)).toMatchObject({ ok: false, reason: "one-way" });
     }
+  });
+
+  it("replaces player wording the sent text lacks only once the reviewer confirms it", async () => {
+    await translation(own, 1, true, "Bem-$gvindo:vinda;, $n.");
+    const id = await picked(own);
+    const { stamp } = (await pickedLines("classic", [await rowOf(id)])).get(id)!;
+    const seen = { lineId: own, replaces: stamp };
+    expect(await keep(id, seen)).toMatchObject({ ok: false, reason: "drops-tokens", dropped: ["$N", "$G"] });
+    expect(await keep(id, { ...seen, drops: ["$G"] })).toMatchObject({ ok: false, reason: "drops-tokens" });
+    expect((await translated(own)).map((row) => row.version)).toEqual([1]);
+    expect(await keep(id, { ...seen, drops: ["$N", "$G"] })).toMatchObject({ ok: true });
+  });
+
+  it("asks before one line replaces a translation split by player gender", async () => {
+    await translation(`${split}:m`, 1, true, "Bem-vindo.", "m");
+    await translation(`${split}:f`, 1, true, "Bem-vinda.", "f");
+    const id = await picked(split);
+    const { stamp } = (await pickedLines("classic", [await rowOf(id)])).get(id)!;
+    const seen = { lineId: split, replaces: stamp };
+    expect(await keep(id, seen)).toMatchObject({ ok: false, reason: "drops-tokens", dropped: ["$G"] });
+    expect(await keep(id, seen, "Bem-$gvindo:vinda;.")).toMatchObject({ ok: true });
+    expect((await translated(split)).filter((row) => row.isCurrent).map((row) => row.lineId)).toEqual([`${split}:m`, `${split}:f`].sort());
   });
 
   it("refuses another NPC's line, and one gone since it was picked, minting nothing", async () => {
