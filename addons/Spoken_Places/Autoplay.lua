@@ -17,7 +17,7 @@
 -- installing Places already spent every discovery it will ever get, and so is
 -- narrated nothing at all. The `autoplayExplored` option answers that by keeping
 -- the record here instead -- see "Per-character record" below -- and narrating on
--- zone change rather than on discovery. It is on by default. On a fresh character a
+-- zone change rather than on discovery. It is off by default. On a fresh character a
 -- zone change and its discovery name the same place, which the queue takes once; the
 -- one difference is at login, where the starting zone is read after the greeting
 -- rather than when the character walks out into it, and its discovery then reads

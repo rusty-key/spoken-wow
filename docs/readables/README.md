@@ -95,8 +95,10 @@ the item or object that opens it. `book_line` holds the words, one versioned row
 A page needs no English row, so a page only a Spanish client has shown exists in Spanish alone.
 
 A player's client sends a page with its words, its title and page number, and the item or object
-it was read from, but no page id. The site matches it the way a person would: by the owner first,
-then the same words in any language, then the title and page number in the row's language
+it was read from, but no page id. The addon sends an object only where the `npc` unit names it,
+never one only hovered or targeted, because accepting the page saves the id on its book. A later
+copy with the same title and page number fills in the id a waiting page lacks. The site matches it
+the way a person would: by the owner first, and in its book by the words before the number, then the same words in any language, then the title and page number in the row's language
 (`apps/web/src/lib/contributions/book-match.ts`). Where two pages remain, nothing is guessed and a
 moderator picks one, or starts a new book and names the item or object that opens it.
 
@@ -197,8 +199,9 @@ class or gender word, its words against the captions that hold a token, where ex
 fits. Then two steps for a server that lays out or words a page differently from the corpus:
 
 - **What opened the frame.** `Opener.lua` notes the item used from the bags
-  (`C_Container.UseContainerItem`), the object a tooltip was last on and the interact key's
-  object. `Books.lua`'s `owners` maps the id to its book, and the page number picks the page.
+  (`C_Container.UseContainerItem`), the object a tooltip was last on, the interact key's
+  object, and the object or item the client's own `npc` unit names while the text is open.
+  `Books.lua`'s `owners` maps the id to its book, and the page number picks the page.
   Refused where the book has no page at that number, or where the title on screen is another
   corpus book's, which means the id was something touched before the click. Where the page at
   that number shares under 60% of the words on screen and another page of the book shares

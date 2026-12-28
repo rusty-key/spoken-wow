@@ -36,7 +36,7 @@ One page, Game Menu, Options, AddOns, Spoken, Places:
 | Section | Setting | Saved as | Default |
 | --- | --- | --- | --- |
 | When to Read | Read Automatically | `autoplay` | on |
-| | Read Each Place | `autoplayExplored`, `autoplayEveryVisit`, `autoplayEveryVisitGap` | Once |
+| | Read Each Place | `autoplayExplored`, `autoplayEveryVisit`, `autoplayEveryVisitGap` | Only When Discovered |
 | | Include Smaller Areas | `autoplaySubzones` | on |
 | | Stop When Combat Starts | `autoplayStopInCombat` | off |
 | Stories | Show Story Beside Map | `showMapPanel` | on |
@@ -238,8 +238,8 @@ The game announces a discovery once per character, and Places reads that message
   replay times, not the list of visited places, while sharing is on.
 - Once (`autoplayExplored`) also reads on zone change, once per place, for a character that
   explored before installing. `heard` records places when a clip starts, not when it is queued.
-  It was off by default, and every profile stored that off; loading a profile turns it on once
-  (`autoplayExploredTurnedOn` marks that it was), so a player who turns it off later keeps it off.
+  It is off by default. It was on until 3.17.1, and every profile stores its value, so a profile
+  made before then keeps Once.
   With it on, a discovery of a place already heard reads nothing: at login a new character hears
   its valley and then its zone, which the game announces only later. Nothing reads the zone or a
   subzone, on a zone change or at login, until the greeting is settled (it queued, or there is
