@@ -48,7 +48,9 @@ Tirisfal Glades), which counts as one place with its own areas.
 - A search matches names only. It opens every zone with a match inside. A search that names a zone
   or a city lists all its areas, and one that names a banner lists its zones as the player
   left them.
-- The filter menu holds Discovered Only (on by default) and Voiced Only. Voiced Only leaves out what no
+- The filter menu holds Discovered Only (on by default), Undiscovered Only and Voiced Only. Undiscovered
+  Only leaves out the places found and every zone with nothing left to find; it and Discovered Only turn
+  each other off. Voiced Only leaves out what no
   installed voice pack reads and counts only what it lists. A zone stays while an area, dungeon or
   city in it has a voice.
 - A shift-click on an area or dungeon queues its story behind what is playing.

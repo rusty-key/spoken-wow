@@ -472,6 +472,40 @@ Click(second)
 Expect("...and its page has the words, met or not", page.body.text.text, _G.SpokenCompendium.NotWritten())
 tab.unlock.set(false)
 
+---------------------------------------------------------------- Unfound Only
+do
+    local opts, menu = Bosses.list.opts, Bosses.bosses.filterMenu
+    local function Pick(i) stub.OpenDropdown(menu)[i].func() end
+    local function Saved()
+        return tostring(SpokenBossesSettings.compendiumFoundOnly) .. "|" .. tostring(SpokenBossesSettings.compendiumUnfoundOnly)
+    end
+    local count = RowFor("Deadmines").count.text
+    Expect("the filter menu holds Found Only, then Unfound Only", opts.only .. "|" .. opts.unfound, "Found Only|Unfound Only")
+    Pick(1)
+    Expect("(Found Only on)", Saved(), "true|false")
+    Pick(2)
+    Expect("Unfound Only turns Found Only off", Saved(), "false|true")
+    if not Has(Shown(), second) then Click("Deadmines") end
+    Expect("...it leaves out the boss met", Has(Shown(), "Edwin VanCleef"), false)
+    Expect("...and keeps the others, locked as ever", RowFor(second).row.locked, true)
+    Expect("...the dungeon still counting every boss", RowFor("Deadmines").count.text, count)
+    Bosses:ShowBoss(36, "edwin vancleef")
+    Expect("...a boss met still opens from its story", page.title.text, "Edwin VanCleef")
+    local isFound = Bosses.IsBossFound
+    Bosses.IsBossFound = function(self, map, key) return map == 36 or isFound(self, map, key) end
+    Bosses:RefreshBosses()
+    Expect("...a dungeon with every boss met is left out", Has(Shown(), "Deadmines"), false)
+    Expect("...its continent, with others left, is not", Has(Shown(), "Eastern Kingdoms"), true)
+    Bosses.IsBossFound = function() return true end
+    Bosses:RefreshBosses()
+    Expect("...with every boss met, no banner is left", Shown(), "")
+    Bosses.IsBossFound = isFound
+    Pick(1)
+    Expect("Found Only turns Unfound Only off", Saved(), "true|false")
+    Pick(1)
+    Expect("...and turned off, neither is on", Saved(), "false|false")
+end
+
 ---------------------------------------------------------------- a search
 local list = Bosses.list
 list.opts.onSearch("anacondra")
@@ -551,6 +585,7 @@ local reset = panel.layout.defaults
 reset.scripts.OnClick(reset)
 stub.popups[#stub.popups].dialog.OnAccept()
 Expect("its Defaults put Found Only back on", SpokenBossesSettings.compendiumFoundOnly, true)
+Expect("...and Unfound Only off", SpokenBossesSettings.compendiumUnfoundOnly, false)
 Expect("...and leave Unlock Unfound Bosses, which Spoken's page resets", SpokenBossesSettings.unlockUnfound, true)
 Expect("...and keep the bosses this character has met", SpokenBossesCharacter.found["36:edwin vancleef"], true)
 

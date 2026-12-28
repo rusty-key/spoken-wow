@@ -1061,8 +1061,8 @@ List.__index = List
 
 --- The list down a tab's left: a search box, the filter menu beside it, and an inset of rows under
 --- them running to the window's foot. opts = { search = text, none = text, only = text, onlyGet(),
---- onlySet(on), checks = { { label, get(), set(on) }... }, arrange = { values, describe(value), get(),
---- set(value) }, build() -> items,
+--- onlySet(on), unfound = text, unfoundGet(), unfoundSet(on), checks = { { label, get(), set(on) }... },
+--- arrange = { values, describe(value), get(), set(value) }, build() -> items,
 --- isSelected(item), onClick(item), onSearch(), onHidden(), addScrollBar(scroll, child, inset),
 --- hint(item) -> a line of help under an open row's name in its tooltip, or nil }.
 --- While the tab's Unlock switch (its `unlock.get`) is on, nothing is greyed for having none found,
@@ -1071,8 +1071,9 @@ List.__index = List
 --- the list is drawn again; the tab chooses what to show in its place. Without it the page keeps
 --- what it showed. The search does not call it: what it hides comes back when it is cleared. The filter
 --- menu is the spellbook's, the arrow beside its search box: the tab's only switch (Started Only,
---- Discovered Only, Found Only) and any other checks as checkboxes, and where the tab can arrange its tree more than
---- one way, those ways under a divider. An item is { label, count, total, open, locked, missing }
+--- Discovered Only, Found Only), its opposite (`unfound`: Unstarted Only, Undiscovered Only, Unfound
+--- Only), each turning the other off, and any other checks as checkboxes, and where the tab can
+--- arrange its tree more than one way, those ways under a divider. An item is { label, count, total, open, locked, missing }
 --- and one of:
 --- - style = "banner": across the list, for a continent, a section or a type: its plus or minus,
 ---   the name, count/total.
@@ -1175,8 +1176,15 @@ function C.NewList(panel, opts)
 		Rescroll()
 	end
 	local function OnlyOn() return opts.onlyGet ~= nil and opts.onlyGet() and true or false end
+	-- Both on would leave out every row, so turning one on turns the other off.
 	local function SetOnly(on)
 		if opts.onlySet then opts.onlySet(on) end
+		if on and opts.unfoundSet then opts.unfoundSet(false) end
+		Changed()
+	end
+	local function SetUnfound(on)
+		opts.unfoundSet(on)
+		if on and opts.onlySet then opts.onlySet(false) end
 		Changed()
 	end
 	local function Arrange(value)
@@ -1186,7 +1194,13 @@ function C.NewList(panel, opts)
 	list.setOnly, list.chooseArrange = SetOnly, Arrange
 	-- Every checkbox the menu holds, the only switch first.
 	local boxes = {}
-	if opts.only then table.insert(boxes, { label = opts.only, get = OnlyOn, set = SetOnly }) end
+	if opts.only then
+		table.insert(boxes, { label = opts.only, get = OnlyOn, set = SetOnly, paired = opts.unfound ~= nil })
+	end
+	if opts.unfound then
+		table.insert(boxes, { label = opts.unfound, get = function() return opts.unfoundGet() and true or false end,
+			set = SetUnfound, paired = true })
+	end
 	for _, check in ipairs(opts.checks or {}) do
 		table.insert(boxes, { label = check.label, get = function() return check.get() and true or false end,
 			set = function(on) check.set(on); Changed() end })
@@ -1219,7 +1233,8 @@ function C.NewList(panel, opts)
 			UIDropDownMenu_Initialize(menu, function(_, level)
 				for _, box in ipairs(boxes) do
 					local info = UIDropDownMenu_CreateInfo()
-					info.text, info.isNotRadio, info.keepShownOnClick = box.label, true, true
+					-- This menu repaints only the row clicked: kept open, it would show both of a pair ticked.
+					info.text, info.isNotRadio, info.keepShownOnClick = box.label, true, not box.paired
 					info.checked = box.get()
 					info.func = function() box.set(not box.get()) end
 					UIDropDownMenu_AddButton(info, level)

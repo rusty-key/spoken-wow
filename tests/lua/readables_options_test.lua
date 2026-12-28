@@ -187,13 +187,14 @@ end
 do
     local redrawn = 0
     B.RefreshReadables = function() redrawn = redrawn + 1 end
-    SpokenReadablesSettings.compendiumFoundOnly = false
+    SpokenReadablesSettings.compendiumFoundOnly, SpokenReadablesSettings.compendiumUnfoundOnly = false, true
     -- The page's Defaults button, in its header as on the game's own pages.
     local reset = B.optionsPage.layout.defaults
     reset.scripts.OnClick(reset)
     stub.popups[#stub.popups].dialog.OnAccept()
     Expect("resetting the page puts Found Only back to its default, on, and draws the Readables tab again",
         tostring(SpokenReadablesSettings.compendiumFoundOnly) .. " " .. redrawn, "true 1")
+    Expect("...and Unfound Only off, or the two would leave nothing", SpokenReadablesSettings.compendiumUnfoundOnly, false)
     B.RefreshReadables = nil
 end
 

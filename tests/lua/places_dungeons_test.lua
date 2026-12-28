@@ -312,14 +312,20 @@ Expect("Unlock Undiscovered Places keeps every dungeon despite Discovered Only",
     "Eastern Kingdoms|Westfall|Deadmines|Moonbrook|Kalimdor|The Barrens|Dungeons and Raids|Razorfen Downs|Wailing Caverns|Crossroads|Durotar|Thousand Needles")
 Expect("...the line still counting them, as a zone's card does", RowFor("Dungeons and Raids").count.text, "1/2 • 50%")
 filters[1].func()
+-- Undiscovered Only, with Unlock Undiscovered Places on as here: what is found is still left out.
+stub.OpenDropdown(window.filterMenu)[2].func()
+Expect("Undiscovered Only leaves out a dungeon and an area found", Shown(),
+    "Eastern Kingdoms|Westfall|Deadmines|Moonbrook|Kalimdor|The Barrens|Dungeons and Raids|Razorfen Downs|Durotar|Thousand Needles")
+Expect("...the line still counting both dungeons", RowFor("Dungeons and Raids").count.text, "1/2 • 50%")
+stub.OpenDropdown(window.filterMenu)[2].func()
 found = {}
 local hasAudio = Z.HasAudio
 Z.HasAudio = function(_, mapID, key) return mapID == 1441 and key == "razorfen downs" end
-stub.OpenDropdown(window.filterMenu)[2].func()
+stub.OpenDropdown(window.filterMenu)[3].func()
 Expect("Voiced Only keeps a zone whose dungeon has a recording, and only that", Shown(),
     "Kalimdor|The Barrens|Dungeons and Raids|Razorfen Downs")
 Expect("...counting only it", RowFor("Dungeons and Raids").count.text .. "|" .. RowFor("The Barrens").count.text, "0/1 • 0%|0/1 • 0%")
-stub.OpenDropdown(window.filterMenu)[2].func()
+stub.OpenDropdown(window.filterMenu)[3].func()
 Z.HasAudio = hasAudio
 
 -- Clicked on The Barrens' map, the panel beside it tells its story by its own ids.

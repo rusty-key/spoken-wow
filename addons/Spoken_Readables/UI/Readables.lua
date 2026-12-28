@@ -234,7 +234,17 @@ local function OnlyFound()
 	return SpokenReadablesSettings and SpokenReadablesSettings.compendiumFoundOnly == true
 end
 
--- Voiced Only, after Found Only in the filter menu: what no installed voice pack reads is left out,
+-- Unfound Only, the opposite: the readables found are left out, and what holds nothing else.
+local function OnlyUnfound()
+	return SpokenReadablesSettings ~= nil and SpokenReadablesSettings.compendiumUnfoundOnly == true
+end
+
+-- Whether Found Only or Unfound Only leaves out what holds `found` of `total` found.
+local function Unlisted(found, total)
+	return (OnlyFound() and found == 0) or (OnlyUnfound() and found == total)
+end
+
+-- Voiced Only, after them in the filter menu: what no installed voice pack reads is left out,
 -- and with it any zone, type or group left with nothing. A writing is voiced as Play finds it: a
 -- page of it has a recording.
 local function OnlyVoiced()
@@ -439,7 +449,7 @@ end
 
 -- A readable's row, or nil where it is not listed. `whole`: what holds it was named by the search.
 local function Leaf(id, nest, whole)
-	if OnlyFound() and not Found(id) then return nil end
+	if OnlyFound() and not Found(id) or OnlyUnfound() and Found(id) then return nil end
 	if OnlyVoiced() and not Voiced(id) then return nil end
 	if filter ~= "" and not whole and not Matches(Title(id)) then return nil end
 	return { kind = "readable", leaf = true, book = id, label = Name(id), nest = nest,
@@ -520,7 +530,7 @@ local function DungeonLines(mapID, map, nest, whole)
 	whole = Named(name, whole)
 	local all = DungeonReadables(mapID, map)
 	local found, total = Tally(all)
-	if OnlyFound() and found == 0 then return {} end
+	if Unlisted(found, total) then return {} end
 	if not Listed(all) then return {} end
 	local key = mapID .. ":" .. map
 	local open = dungeonOpen[key] == true
@@ -553,7 +563,7 @@ local function DungeonRows(mapID, nest, whole)
 	local all = {}
 	for _, map in ipairs(maps) do DungeonReadables(mapID, map, all) end
 	local found, total = Tally(all)
-	if OnlyFound() and found == 0 then return {} end
+	if Unlisted(found, total) then return {} end
 	if not Listed(all) then return {} end
 	local open = dungeonsOpen[mapID] == true
 	local inside = {}
@@ -576,7 +586,7 @@ local function ZoneRows(mapID, nest, whole)
 	whole = Named(MapName(mapID), whole)
 	local all = ReadablesIn(mapID)
 	local found, total = Tally(all)
-	if OnlyFound() and found == 0 then return {} end
+	if Unlisted(found, total) then return {} end
 	if not Listed(all) then return {} end
 	local open = openZones[mapID] == true
 	local inside = {}
@@ -623,7 +633,7 @@ local function GroupRows(key, label, ids)
 		if byEvent[event] then table.insert(events, { key = event, label = EventLabel(event), ids = byEvent[event] }) end
 	end
 	local found, total = Tally(set)
-	if OnlyFound() and found == 0 then return {} end
+	if Unlisted(found, total) then return {} end
 	if not Listed(set) then return {} end
 	local inside = {}
 	if groupOpen[key] or filter ~= "" then
@@ -655,7 +665,7 @@ local function TypeRows()
 			local found, total = Tally(set)
 			local leaves = {}
 			if typeOpen[type] or filter ~= "" then Leaves(ids, 0, leaves, Named(TypeLabel(type))) end
-			if not (OnlyFound() and found == 0) and Listed(set) and (filter == "" or #leaves > 0) then
+			if not Unlisted(found, total) and Listed(set) and (filter == "" or #leaves > 0) then
 				-- A kind of writing is a type: a banner, as the continents are By Zone. Closed with a
 				-- click during this search: the banner alone.
 				local shown = filter == "" or SearchOpens("t" .. type)
@@ -678,7 +688,7 @@ local function ZoneBanner(key)
 	local set = {}
 	for _, mapID in ipairs(zones) do ReadablesIn(mapID, set) end
 	local found, total = Tally(set)
-	if (OnlyFound() and found == 0) or not Listed(set) then return {} end
+	if Unlisted(found, total) or not Listed(set) then return {} end
 	local searching = filter ~= ""
 	local inside = {}
 	if searching or zonesOpen[key] then
@@ -721,7 +731,7 @@ local function BuildRows()
 					end
 				end)
 			end
-			if not (OnlyFound() and found == 0) and Listed(set) and (not searching or #rows > 0) then
+			if not Unlisted(found, total) and Listed(set) and (not searching or #rows > 0) then
 				table.insert(continents, { style = "banner", kind = "continent", mapID = continent,
 					label = MapName(continent), count = found, total = total, open = #rows > 0, rows = rows })
 			end
@@ -968,9 +978,9 @@ local function PlayerZone()
 end
 
 -- Whether the list shows what holds `set` ({ [id] = true }): Found Only leaves out one with
--- nothing found, Voiced Only one with nothing voiced.
+-- nothing found, Unfound Only one with everything found, Voiced Only one with nothing voiced.
 local function SetShown(set)
-	return not (OnlyFound() and Tally(set) == 0) and Listed(set)
+	return not Unlisted(Tally(set)) and Listed(set)
 end
 
 -- The continent the player is on where the list shows it, else the first it shows.
@@ -1143,6 +1153,9 @@ local function Build(panel)
 		only = L.READABLES_FOUND_ONLY,
 		onlyGet = OnlyFound,
 		onlySet = function(on) if SpokenReadablesSettings then SpokenReadablesSettings.compendiumFoundOnly = on end end,
+		unfound = L.READABLES_UNFOUND_ONLY,
+		unfoundGet = OnlyUnfound,
+		unfoundSet = function(on) if SpokenReadablesSettings then SpokenReadablesSettings.compendiumUnfoundOnly = on end end,
 		checks = { { label = L.READABLES_VOICED_ONLY, get = OnlyVoiced,
 			set = function(on) if SpokenReadablesSettings then SpokenReadablesSettings.compendiumVoicedOnly = on end end } },
 		-- By zone, then type; or by type alone.

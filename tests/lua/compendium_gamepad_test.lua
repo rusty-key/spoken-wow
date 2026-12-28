@@ -38,7 +38,7 @@ _G.MenuUtil = _G.MenuUtil or {}
 local C = _G.SpokenCompendium
 
 -- A tab as the parts lay theirs out: a list of a few rows, the first chosen, and a page beside it.
-local chosen, onlyOn = "first", false
+local chosen, onlyOn, unfoundOn = "first", false, false
 local list, page
 C:Register("quests", { label = "Quests", order = 1, build = function(panel)
     list = C.NewList(panel, {
@@ -50,6 +50,7 @@ C:Register("quests", { label = "Quests", order = 1, build = function(panel)
         isSelected = function(item) return item.key == chosen end,
         onClick = function(item) chosen = item.key end,
         only = "Started Only", onlyGet = function() return onlyOn end, onlySet = function(on) onlyOn = on end,
+        unfound = "Unstarted Only", unfoundGet = function() return unfoundOn end, unfoundSet = function(on) unfoundOn = on end,
         addScrollBar = function(scroll, child, inset) return SpokenTextView.AddScrollBar(scroll, child, inset) end,
     })
     page = C.NewPage(C.PageHolder(panel, list), "Spoken_Quests")
@@ -235,6 +236,12 @@ pad.rows[1]:Click()
 Expect("A on a row flips its switch", onlyOn, true)
 Expect("...with the checkbox's sound", played[#played], 856)
 Expect("...and ticks the row", pad.rows[1].tick:IsShown(), true)
+pad.rows[2]:Click()
+Expect("A on its opposite, the row below, flips both", pad.rows[2].label:GetText() .. "|" .. tostring(onlyOn) .. "|"
+    .. tostring(unfoundOn), "Unstarted Only|false|true")
+Expect("...and repaints both rows", tostring(pad.rows[1].tick:IsShown()) .. "|" .. tostring(pad.rows[2].tick:IsShown()), "false|true")
+pad.rows[1]:Click()
+Expect("...and back", tostring(onlyOn) .. "|" .. tostring(unfoundOn), "true|false")
 calls = {}
 Expect("...saying it did", pad:SmartNavigationCloseHandler(), true)
 Run(pad, "OnHide")

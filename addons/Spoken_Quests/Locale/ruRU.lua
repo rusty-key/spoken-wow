@@ -154,6 +154,7 @@ L.OPEN_IN_COMPENDIUM = "Открыть в «Компендиуме Азерот�
 L.QUESTS_SEARCH = "Поиск заданий"
 L.QUESTS_NONE = "Ничего не найдено."
 L.QUESTS_FOUND_ONLY = "Только начатые"
+L.QUESTS_UNFOUND_ONLY = "Только не начатые"
 L.QUESTS_VOICED_ONLY = "Только озвученные"
 L.QUESTS_SHIFT_QUEUE = "Shift-щелчок по заданию ставит его запись в очередь после того, что звучит сейчас."
 L.QUESTS_ELSEWHERE = "Место неизвестно"
