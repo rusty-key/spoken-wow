@@ -2348,7 +2348,8 @@ respellings for the voice live in the lexicon. Forever's `.toc` lists each file 
 `[AllowLoadTextLocale <lang>]`, as it does the gossip text, so the client loads only its own; the
 classic `.toc` files load `Names.xml`. The export stops with the lines to add or remove when
 Forever's `.toc` does not list exactly the files it wrote. Only
-names that differ from the English are written, since vmangos leaves untranslated names empty;
+the languages a client runs in get a file, and only names that differ from the English are
+written, since vmangos leaves untranslated names empty;
 a giver missing from a file is read in English.
 
 That log's details view gets a button of its own, beside Back, which says `Play` and says

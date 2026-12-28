@@ -1261,11 +1261,13 @@ def _current_names(cur, lang=None, t=CLASSIC):
 
 
 def export_giver_names(corpus_path, out_dir, verbose=True):
-    """Every other language's quest-giver names -> one addon Lua file per language.
+    """Every other client language's quest-giver names -> one addon Lua file per language.
 
+    A team's language no client runs in has names too, but no client would load its file.
     See tts_cli/giver_names.py, and _current_names for which name.
     """
     from tts_cli.giver_names import givers, write_every_language
+    from tts_cli.gossip_text import CLIENT_LOCALES
     from tts_cli.ignores import load_pack_ignored
 
     corpus = load_corpus(corpus_path)
@@ -1275,6 +1277,8 @@ def export_giver_names(corpus_path, out_dir, verbose=True):
         with conn, conn.cursor() as cur:
             by_lang = {}
             for lang, kind, entity_id, name in _current_names(cur):
+                if lang not in CLIENT_LOCALES:
+                    continue
                 by_lang.setdefault(lang, {})[(kind, entity_id)] = name
     finally:
         conn.close()

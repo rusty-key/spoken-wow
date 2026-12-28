@@ -241,3 +241,16 @@ def test_each_language_ships_its_current_name_whoever_wrote_it(names_db, tmp_pat
 def test_a_contributed_name_ships_too(names_db, tmp_path):
     name_version(names_db, 1, "contributed", "Alba Lunaclara", True)
     assert f'[{KEPT}] = "Alba Lunaclara"' in exported_esmx(tmp_path)
+
+
+def test_a_language_no_client_runs_in_gets_no_file(monkeypatch, tmp_path):
+    from unittest.mock import MagicMock
+
+    from tts_cli import corpus_db
+
+    monkeypatch.setattr(corpus_db, "connect", MagicMock())
+    monkeypatch.setattr(corpus_db, "load_corpus", lambda path: CORPUS)
+    monkeypatch.setattr(corpus_db, "_current_names", lambda cur: [
+        ("deDE", "creature", "237", "Bauer Furlbrow"), ("plPL", "creature", "237", "Farmer Furlbrow PL")])
+    corpus_db.export_giver_names("unread", str(tmp_path), verbose=False)
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["Names.xml", "deDE.lua"]
