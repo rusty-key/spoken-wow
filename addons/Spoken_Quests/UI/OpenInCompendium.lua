@@ -90,7 +90,7 @@ end
 local function SetupGiver()
     local frame = _G.QuestFrame
     if giver or type(frame) ~= "table" then return end
-    giver = QuestsTab:NewOpenButton(frame)
+    giver = QuestsTab:NewOpenButton(SpokenLayout.LastStops(frame))
     if not giver then return end
     giver:SetFrameLevel(frame:GetFrameLevel() + 10)
     QuestsTab.giverButton = giver

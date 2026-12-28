@@ -149,7 +149,7 @@ function Text:Position(frame, kind)
 		Beside(quests.DialogPlayButton and quests.DialogPlayButton.button)
 	end
 	local button = self.button
-	button:SetParent(frame)
+	button:SetParent(SpokenLayout.LastStops(frame))
 	button:ClearAllPoints()
 	if anchor then
 		button:SetPoint("RIGHT", anchor, "LEFT", -4, 0)
