@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 import export_compendium  # noqa: E402
-from export_compendium import (chain_links, eg_datasets, eg_races, forever_quests, gates, place,  # noqa: E402
+from export_compendium import (added_quests, chain_links, eg_datasets, eg_races, forever_quests, gates, place,  # noqa: E402
                                quest_line, served_quests, without_text)
 
 
@@ -227,3 +227,38 @@ def test_a_served_quest_of_a_dungeon_is_filed_under_it_as_the_corpuss_are():
     records = without_text({}, {96987}, client, {}, DungeonMaps(), {}, dungeons={2959: {}})
     assert records[96987]["dungeon"] == 2959
     assert records[96987]["zones"] == [export_compendium.INSTANCE_ZONE[2959]]
+
+
+class StandingMaps(DungeonMaps):
+    """Each giver stands in the zones its spawns name."""
+
+    def giver_zones(self, giver, spawns):
+        return spawns.get(giver, [])
+
+
+def added(quests, client=None, seen=None, givers=None, spawns=None, sides=None, listed=()):
+    return added_quests(quests, set(quests) | set(listed), givers or {}, spawns or {}, client or {}, seen or {},
+                        StandingMaps(), {61: {"enUS": "Mage"}}, sides or {}, {2959: {}})
+
+
+def test_a_listed_quest_keeps_its_client_record_once_the_corpus_has_its_words():
+    client = {96259: {"title": "Defending the Dead", "zoneAreaId": 12, "raceMask": "00000002000000B2",
+                      "nextQuestId": 96261},
+              96261: {"title": "The Broodmother", "categoryId": 61},
+              96987: {"title": "Opportunistic Education", "zoneAreaId": 16544}}
+    wordless = without_text({}, set(client), client, {}, StandingMaps(), {61: {"enUS": "Mage"}}, dungeons={2959: {}})
+    worded = added({qid: {"title": q["title"]} for qid, q in client.items()}, client)
+    assert worded == {qid: {k: v for k, v in rec.items() if k != "notext"} for qid, rec in wordless.items()}
+    assert worded[96261]["classes"] and worded[96261]["prev"] == 96259
+
+
+def test_a_quest_the_client_data_lacks_is_placed_by_its_giver_and_sided_by_the_factions():
+    records = added({5: {"title": "Five"}, 6: {"title": "Six"}}, givers={5: "creature:1", 6: "creature:2"},
+                    spawns={"creature:1": [1429], "creature:2": [1, 2, 3, 4]}, sides={"5": "horde"})
+    assert (records[5]["zones"], records[5]["races"]) == ([1429], export_compendium.SIDE_RACES["horde"])
+    # A giver standing everywhere says nothing of where the quest is.
+    assert (records[6]["zones"], records[6]["races"]) == ([], 0)
+
+
+def test_an_added_quest_follows_a_listed_one_the_client_says_opens_it():
+    assert added({6: {"title": "Six"}}, {5: {"nextQuestId": 6}}, listed={5})[6]["prev"] == 5

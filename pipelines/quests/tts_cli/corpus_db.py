@@ -6,10 +6,9 @@ table keyed by file, with no history. This moves the corpus itself into Postgres
 lore_line and book_line, and turns the committed file into an EXPORT of that table -- the
 same arrangement places has with tools/voice/manifest.json.
 
-WHAT DOES NOT CHANGE: producing audio and building a sound pack still need no database.
-tts_cli.build reads the committed file exactly as it always has,
-and a clone with no Postgres can still ship a pack. That is the promise requirements.txt
-makes, and the reason this is an import/export pair rather than a rewrite of the CLI.
+THE BUILDS READ THE TABLES. A sound pack and the Compendium's files are made from read_corpus,
+never from the committed file: it lags the site, and what it lacks would be missing in game with
+nothing to say so. The file seeds an empty database (CI's, a new local one) and feeds tests.
 
 WHY THIS IS PYTHON. The check that proves the table carries everything is that an import
 followed by an export leaves corpus.json.gz byte-identical -- `git status` clean. Python
@@ -75,15 +74,17 @@ def connect():
     url = os.environ.get("DATABASE_URL")
     if not url:
         raise SystemExit(
-            "DATABASE_URL is not set -- the corpus lives in Postgres now.\n"
-            "Producing audio and building a pack still need no database; this command does."
+            "DATABASE_URL is not set -- the corpus lives in Postgres, and nothing falls back to\n"
+            "the committed corpus.json.gz."
         )
     # Here rather than at the top, so the module's pure parts (split_contributed) load and are
-    # tested without psycopg2, which only requirements-extract.txt installs, and the droplet's
-    # python3-psycopg2 package.
+    # tested without psycopg2, which on the droplet is its own python3-psycopg2 package.
     import psycopg2
 
-    return psycopg2.connect(url)
+    try:
+        return psycopg2.connect(url)
+    except psycopg2.OperationalError as refused:
+        raise SystemExit(f"cannot reach the database DATABASE_URL names: {refused}")
 
 
 def _line_key(row):
@@ -994,25 +995,18 @@ def _speaker_rows(cur, t=CLASSIC):
     return cur.fetchall()
 
 
-def export_corpus(path, check=False, verbose=True, team=None):
-    """quest_line + quest_line_speaker + quest_spawn -> corpus.json.gz.
-
-    The only writer of the committed file: a new dump goes into the table (extract), and the
-    file follows from it, so the database stays the one source of truth. With `check` it
-    compares instead of writing, which is what CI runs: if an import followed by an export
-    does not reproduce the file byte for byte, the table is not carrying everything the
-    build needs, and that is worth failing a build over.
+def read_corpus(team=None):
+    """quest_line + quest_line_speaker + quest_spawn -> the corpus document, which the pack build
+    and the Compendium's exports are made from.
 
     `team` is a release's, whose game's tables are read. Another game's corpus says whose it is,
-    which is how the build tells (cli-main.py), and Classic's file is as it always was.
+    which is how the build tells (cli-main.py).
     """
     conn = connect()
     try:
         with conn, conn.cursor() as cur:
             t = team_tables(cur, team)
             if t.game != DEFAULT_GAME:
-                if os.path.abspath(path) == os.path.abspath(DEFAULT_CORPUS_PATH):
-                    raise SystemExit(f"{path} is Classic's: write {t.game}'s corpus elsewhere, with --corpus")
                 # voice_for reads the English Classic team's roster otherwise, which lacks the
                 # races only Retail has.
                 cur.execute("""select set_config('spoken.team', %s, true)""", (team,))
@@ -1037,7 +1031,7 @@ def export_corpus(path, check=False, verbose=True, team=None):
             spawn_rows = cur.fetchall()
 
             # Every NPC answer, in the order build_corpus writes them: a pack is voiced in
-            # whatever the site answered, and a pack build reads no database.
+            # whatever the site answered.
             # The import's default for the extract's flavorless NPC is not the file's (npc_answers),
             # but the voice is the one it reads with, default flavor and all: the site's.
             cur.execute(
@@ -1116,6 +1110,27 @@ def export_corpus(path, check=False, verbose=True, team=None):
             {"moment": moment, "npcType": kind, "npcId": npc_id, "removedBy": by}
             for moment, kind, npc_id, by in removed_rows
         ]
+    return corpus
+
+
+def export_corpus(path, check=False, verbose=True, team=None):
+    """read_corpus -> corpus.json.gz.
+
+    The only writer of the committed file: a new dump goes into the table (extract), and the
+    file follows from it, so the database stays the one source of truth. With `check` it
+    compares instead of writing: if an import followed by an export does not reproduce the file
+    byte for byte, the table is not carrying everything the build needs.
+    """
+    if team and os.path.abspath(path) == os.path.abspath(DEFAULT_CORPUS_PATH):
+        conn = connect()
+        try:
+            with conn, conn.cursor() as cur:
+                game = team_tables(cur, team).game
+        finally:
+            conn.close()
+        if game != DEFAULT_GAME:
+            raise SystemExit(f"{path} is Classic's: write {game}'s corpus elsewhere, with --corpus")
+    corpus = read_corpus(team)
 
     if check:
         existing = load_corpus(path)
@@ -1126,7 +1141,7 @@ def export_corpus(path, check=False, verbose=True, team=None):
 
     write_corpus(path, corpus)
     if verbose:
-        print(f"wrote {path}: {len(lines)} lines, {len(spawns)} spawn keys")
+        print(f"wrote {path}: {len(corpus['lines'])} lines, {len(corpus['spawns'])} spawn keys")
     return True
 
 
@@ -1152,6 +1167,16 @@ def ignore_rows(cur, lang="enUS", team=None):
     return dict(cur.fetchall())
 
 
+def read_ignores(lang="enUS", team=None):
+    """ignore_rows, on a connection of its own."""
+    conn = connect()
+    try:
+        with conn, conn.cursor() as cur:
+            return ignore_rows(cur, lang, team)
+    finally:
+        conn.close()
+
+
 def export_ignores(path, lang="enUS", team=None, check=False, verbose=True):
     """line_ignore -> `lang`'s ignore list, which its pack build reads.
 
@@ -1162,13 +1187,7 @@ def export_ignores(path, lang="enUS", team=None, check=False, verbose=True):
     `exportedAt` moves on every run by design -- unlike the corpus, nothing compares this
     file byte for byte, and the timestamp is what tells you how old a committed list is.
     """
-    conn = connect()
-    try:
-        with conn, conn.cursor() as cur:
-            ignored = [{"lineId": line_id, "reason": reason}
-                       for line_id, reason in ignore_rows(cur, lang, team).items()]
-    finally:
-        conn.close()
+    ignored = [{"lineId": line_id, "reason": reason} for line_id, reason in read_ignores(lang, team).items()]
 
     if check:
         existing = json.load(open(path)) if os.path.isfile(path) else {"ignored": []}

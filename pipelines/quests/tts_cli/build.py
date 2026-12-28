@@ -5,7 +5,7 @@ patch. Because the module is built rather than edited, it comes out self-consist
 in the current format by construction - which is what dissolved the constraints that
 came from treating a pre-built pack as immutable input.
 
-Needs no database: the corpus carries every field the lookup tables key on.
+Needs no MySQL: the corpus carries every field the lookup tables key on.
 """
 import json
 import os
