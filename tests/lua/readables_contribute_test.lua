@@ -63,6 +63,55 @@ Expect("the contribution falls back to the item unit GUID",
 stub.world.npcGUID, _G.C_Item = savedGUID, savedCItem
 B.openedBy = nil
 
+-- A book or plaque in the world: the client's "npc" unit is the object while its text is open.
+local PLAQUE = "GameObject-0-4170-0-6-175761-00002A5B1C"
+local function Sent(field)
+    return B:CaptureContribution():match("\n" .. field .. "=(%d+)\n")
+end
+local function Open(guid)
+    stub.world.npcGUID = guid
+    B:OnTextBegin()
+end
+Open(PLAQUE)
+local openedByObject, objectKey = B:CaptureContribution()
+Expect("the contribution carries the object that opened the text", Sent("object"), "175761")
+Expect("...and no item", Sent("item"), nil)
+stub.world.npcGUID = savedGUID
+Expect("...on later pages too, whatever the unit says by then", Sent("object"), "175761")
+B:OnOpenerClosed()
+Expect("...but not once the text has closed", Sent("object"), nil)
+Expect("the object does not change what the page is keyed on", objectKey, select(2, B:CaptureContribution()))
+
+Open(stub.Secrets(PLAQUE))
+Expect("an object the client keeps secret is not sent", Sent("object"), nil)
+stub.Secrets()
+
+-- A hover and the interact key's target are guesses at the click, good enough only for the reader,
+-- which checks them against the page.
+B:NoteOpener("object", 111)
+B:NoteSoftInteract("GameObject-0-4170-0-6-222-00002A5B1C")
+Open(savedGUID)
+Expect("an object only pointed at is not sent", Sent("object"), nil)
+B:NoteSoftInteract(nil)
+B:NoteOpener("object", 111)
+Open(PLAQUE)
+Expect("...nor sent in place of the one that opened the text", Sent("object"), "175761")
+
+-- Food eaten before a plaque was clicked, or a unit left from the plaque before a letter was opened:
+-- nothing tells which.
+B:NoteOpener("item", 9550)
+Open(PLAQUE)
+Expect("an item used just before an object opened is not sent", Sent("item"), nil)
+Expect("...and neither is the object", Sent("object"), nil)
+
+-- A report can name a page that is not the one open, which another object opened.
+Open(PLAQUE)
+Expect("a report on another page than the open one names no object", B:ReportContext(1231):match("\nobject="), nil)
+B:NoteOpener("item", 9550)
+Open(savedGUID)
+Expect("...and no item", B:ReportContext(1231):match("\nitem="), nil)
+B:OnOpenerClosed()
+
 -- The client writes the reader's name, class and race into a page. The page goes as shown, with
 -- who read it beside it for the site to put the tokens back, and is keyed on the tokens, so every
 -- character's copy is one page.
@@ -83,6 +132,11 @@ local report = B:ReportContext(1231)
 Expect("a report on a page with the reader's name in it sends it as shown, with the reader",
     report ~= nil and report:find("verify that Valaas Dawnsight slew", 1, true) ~= nil
         and report:find("\nreader=Valaas Dawnsight\n", 1, true) ~= nil, true)
+stub.world.npcGUID = PLAQUE
+B:OnTextBegin()
+Expect("...and what opened it", B:ReportContext(1231):match("\nobject=(%d+)\n"), "175761")
+stub.world.npcGUID = savedGUID
+B:OnOpenerClosed()
 -- The client writes the name in capitals into some pages ("GRIMBALOR,"), and that is the name too.
 stub.ShowPage({ title = "Ledger of Nothing", number = 4, text = "VALAAS DAWNSIGHT,\n\nVALAAS, keep this. VALAASWOOD waits." })
 Expect("a page's name in capitals is keyed as a token",

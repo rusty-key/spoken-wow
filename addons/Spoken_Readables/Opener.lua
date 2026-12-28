@@ -9,6 +9,9 @@
 -- Each source is a guess at what was clicked, and a stale one names the wrong book. So an id
 -- is only a candidate: it is kept for a few seconds, the frame takes the ones still fresh when
 -- it opens, and Reader.lua accepts a candidate only where its book has the page on screen.
+--
+-- An object the client's own "npc" unit names is no guess, so it alone is marked `certain`:
+-- Contribute.lua sends no other object, as the site saves the id on the book.
 
 local ADDON_NAME, SpokenReadables = ...
 
@@ -76,7 +79,8 @@ function SpokenReadables:OnTextBegin()
 	end
 	-- Forever can expose a note's item through the unit that opened it, even when no bag-use
 	-- hook ran. Keep this alongside the older bag-use candidate, without duplicating it.
-	local itemID = UnitGUID and self:ItemIDOfGUID(UnitGUID("npc"))
+	local guid = UnitGUID and UnitGUID("npc")
+	local itemID = self:ItemIDOfGUID(guid)
 	if itemID then
 		local already = false
 		for _, opener in ipairs(fresh) do
@@ -89,6 +93,10 @@ function SpokenReadables:OnTextBegin()
 			table.insert(fresh, 1, { kind = "item", id = itemID, at = now })
 		end
 	end
+	local entry = self:ObjectEntryOf(guid)
+	if entry then
+		table.insert(fresh, 1, { kind = "object", id = entry, at = now, certain = true })
+	end
 	self.openers = nil
 	self.openedBy = fresh
 end
@@ -98,7 +106,7 @@ function SpokenReadables:OnOpenerClosed()
 	self.openedBy = nil
 end
 
---- Listen for the three ways a book is opened. Each is guarded, because a client without the
+--- Listen for the clicks that open a book. Each is guarded, because a client without the
 --- API still reads books by checksum and title.
 function SpokenReadables:SetupOpeners()
 	if self.openersSetUp then

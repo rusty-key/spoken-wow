@@ -144,6 +144,16 @@ stub.ShowPage({ title = "Sargeras et la Trahison", number = 2, text = "Des mots 
 Expect("...while words in another language keep the number", B:PageOnScreen(), 1774)
 B:OnOpenerClosed()
 
+-- The client's own "npc" unit names the object with no hover and no interact key.
+local npcGUID = world.npcGUID
+world.npcGUID = "GameObject-0-4170-0-6-175724-00002A5B1C"
+B:NoteOpener("item", 3657)
+B:OnTextBegin()
+stub.ShowPage({ title = "Sargeras et la Trahison", number = 2, text = "Des mots en français.", hasNext = true })
+Expect("the object the client says is open comes before an item used earlier", B:PageOnScreen(), 1774)
+world.npcGUID = npcGUID
+B:OnOpenerClosed()
+
 world.time = 100
 B:NoteOpener("item", 3657)
 world.time = 111

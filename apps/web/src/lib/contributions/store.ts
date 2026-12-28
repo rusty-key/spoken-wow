@@ -221,10 +221,18 @@ export async function setContributionNpcKind(
  */
 const FILL_NPC_WHEN = `coalesce("contribution"."meta"->>'npc', '') = ''
              and coalesce(excluded."meta"->>'npc', '') <> ''`;
-const FILL_NPC_SET = `"meta" = case when ${FILL_NPC_WHEN}
+const fillSet = (when: string) => `"meta" = case when ${when}
                         then "contribution"."meta" || excluded."meta"
                         else "contribution"."meta" end,
-           "raw" = case when ${FILL_NPC_WHEN} then excluded."raw" else "contribution"."raw" end`;
+           "raw" = case when ${when} then excluded."raw" else "contribution"."raw" end`;
+
+/**
+ * The same for a readables page and what opened it: older addons name no object, and the page
+ * would go on being matched by its title however many later copies named one.
+ */
+const FILL_OPENER_WHEN = `"contribution"."source" = 'readables'
+             and coalesce("contribution"."meta"->>'item', "contribution"."meta"->>'object', '') = ''
+             and coalesce(excluded."meta"->>'item', excluded."meta"->>'object', '') <> ''`;
 
 /**
  * Fill in the speaker of already-stored lines from resends that name one, without counting a
@@ -239,7 +247,7 @@ export async function fillContributionNpcs(
   if (inputs.length === 0) return [];
   const { rows } = await db().query<{ dedup: string }>(
     `update ${tableOf(game, "contribution")}
-        set ${FILL_NPC_SET}, "updatedAt" = now()
+        set ${fillSet(FILL_NPC_WHEN)}, "updatedAt" = now()
        from unnest($1::text[], $2::jsonb[], $3::text[]) as excluded ("dedup", "meta", "raw")
       where "contribution"."dedup" = excluded."dedup" and ${FILL_NPC_WHEN}
       returning "contribution"."dedup"`,
@@ -298,7 +306,7 @@ export async function createContributions(game: Game, submissions: readonly Subm
          on conflict ("dedup") do update
            set "count" = "contribution"."count" + 1,
                "otherBuilds" = ${ADD_BUILD},
-               ${FILL_NPC_SET},
+               ${fillSet(`(${FILL_NPC_WHEN}) or (${FILL_OPENER_WHEN})`)},
                "updatedAt" = now()
          returning "id"
        )
