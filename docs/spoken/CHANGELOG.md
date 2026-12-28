@@ -4,12 +4,14 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Spoken's keys can be set to mouse buttons and the mouse wheel,** under Keys in Spoken's settings.
-  *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium can list only what you have not found yet:** choose Unstarted Only, Undiscovered Only
+  or Unfound Only in the menu beside the search box. *([rusty-key](https://github.com/rusty-key))*
 - **On new installs, Places reads a place only when you discover it.** To hear places you explored earlier,
   set Read Each Place to Once under Places, When to Read. *([rusty-key](https://github.com/rusty-key))*
 - **Forget only the zone you are in,** with Forget This Zone under Places, Reading History. Its stories read
   again with Read Each Place on Once. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken's keys can be set to mouse buttons and the mouse wheel,** under Keys in Spoken's settings.
+  *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.17.1 — 2026-12-27
 

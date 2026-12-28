@@ -61,7 +61,7 @@ moving it there itself where Spoken could not see it. Its While
 Spoken Reads section holds Read in Battlegrounds. Under Spoken's Developer page are Places Debug
 Messages (`debug`) and Offer Unfinished Translations (`languagePreview`).
 
-Three settings have no row. `loreDiscoveredOnly` (on by default) and `loreVoicedOnly` (off) are the tab's filter menu,
+Four settings have no row. `loreDiscoveredOnly` (on by default), `loreUndiscoveredOnly` (off) and `loreVoicedOnly` (off) are the tab's filter menu,
 `mapPanelCollapsed` is the panel's close button and side tab, and `audioPack` is `/spp audio`.
 
 ### Where they are saved

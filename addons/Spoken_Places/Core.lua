@@ -61,8 +61,9 @@ local defaults = {
 	highlightOpacity = 0,
 	-- Off, so Azeroth's Compendium opens only the places this character has found (Discovery.lua).
 	showUndiscovered = false,
-	-- Azeroth's Compendium's Discovered Only, in its filter menu.
+	-- Azeroth's Compendium's Discovered Only and Undiscovered Only, in its filter menu.
 	loreDiscoveredOnly = true,
+	loreUndiscoveredOnly = false,
 	loreVoicedOnly = false,
 	voiceEnabled = true,
 	autoplay = true,
