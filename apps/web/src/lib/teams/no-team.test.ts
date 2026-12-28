@@ -18,7 +18,7 @@ vi.mock("@/lib/api-key", async (importOriginal) => ({
   readApiKey: async () => "test-key",
 }));
 
-import { POST, PUT } from "@/app/api/generation/lexicon/route";
+import { PATCH as PATCH_LEXICON, POST } from "@/app/api/generation/lexicon/route";
 import { PATCH } from "@/app/api/generation/settings/race-tags/route";
 import { closeDb } from "@/lib/db";
 
@@ -37,7 +37,7 @@ const send = (method: string, body?: unknown) =>
 
 it.each([
   ["an accent tag", () => PATCH(send("PATCH", { raceTags: { dwarf: "[gruff]" } }))],
-  ["a lexicon", () => PUT(send("PUT", [{ grapheme: "Ysera", ipa: "ɪˈsɛɹə", confidence: "high" }]))],
+  ["a lexicon", () => PATCH_LEXICON(send("PATCH", { before: null, after: { grapheme: "Yseratest", ipa: "ɪˈsɛɹə", confidence: "high" } }))],
   ["a lexicon's upload", () => POST(send("POST"))],
 ])("refuses %s with a reason", async (_, call) => {
   const response = await call();
