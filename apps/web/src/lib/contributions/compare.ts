@@ -21,37 +21,64 @@
  * in an s. Only `$cs` is read this way: the corpus's other glued forms, `$rs` and `$Ns`, still
  * split into a slot and a stray "s", and never match.
  *
+ * koKR glues endings to a slot: "$R들", and particles, which take one form after a consonant and
+ * another after a vowel ("$C을", or `$C|1이여;여;`, which the client prints as one of the two). The
+ * word the slot stands for then ends in that ending, a particle in either form. Only Hangul is
+ * read this way: Chinese puts no space between words, so a slot would stand for a whole clause.
+ *
  * `$2oa`, an objective's amount, stands for one number, and only on the corpus side: a client
  * that sends it unfilled sent a broken line, which still needs review.
  *
  * Node-free, so the corrections tab's client component can split a line the same way.
  */
 
+import { PARTICLE_PAIRS } from "@/lib/player-words";
+
 import { otherGender, type ReaderGender } from "./gender";
 
-export type Token = { kind: "word" | "mark" | "slot" | "amount"; value: string };
+/** `endings`: on a word glued to the slot before it, the forms the client may print it in. */
+export type Token = { kind: "word" | "mark" | "slot" | "amount"; value: string; endings?: string[] };
 
 /** The most words a `$N`/`$C`/`$R` slot stands for. */
 const SLOT_WORDS = 3;
 
-const TOKEN = /\$\d+oa(?![\p{L}\p{N}\p{M}])|\$[cC][sS](?![\p{L}\p{N}\p{M}])|\$[nNcCrR]|[\p{L}\p{N}\p{M}]+(?:['’\-][\p{L}\p{N}\p{M}]+)*|[^\s\p{L}\p{N}\p{M}]/gu;
+const TOKEN = /\$\d+oa(?![\p{L}\p{N}\p{M}])|\$[cC][sS](?![\p{L}\p{N}\p{M}])|\$[nNcCrR]|(?<=\$[nNcCrR])\|1\p{sc=Hangul}+;\p{sc=Hangul}+;\p{sc=Hangul}*|[\p{L}\p{N}\p{M}]+(?:['’\-][\p{L}\p{N}\p{M}]+)*|[^\s\p{L}\p{N}\p{M}]/gu;
 
 const AMOUNT = /^\$\d+oa$/;
 
 const GENDER = /\$[gGuU]\s*([^:;]*?)\s*:\s*([^;]*?)\s*;/g;
 
+const PARTICLE_ESCAPE = /^\|1([^;]+);([^;]+);(.*)$/;
+
+/** The forms of a Korean ending glued to a slot, or undefined for any other text. */
+function endingsOf(value: string): string[] | undefined {
+  const escape = value.match(PARTICLE_ESCAPE);
+  if (escape) return [escape[1] + escape[3], escape[2] + escape[3]];
+  if (!/^\p{sc=Hangul}+$/u.test(value)) return undefined;
+  return [...new Set([value, ...PARTICLE_PAIRS.filter((pair) => pair.includes(value)).flat()])];
+}
+
+function tokenOf(value: string, glued: boolean): Token {
+  if (AMOUNT.test(value)) return { kind: "amount", value };
+  if (value.startsWith("$")) return { kind: "slot", value: value.toUpperCase() };
+  const endings = glued ? endingsOf(value) : undefined;
+  if (endings) return { kind: "word", value, endings };
+  return { kind: /^[\p{L}\p{N}\p{M}]/u.test(value) ? "word" : "mark", value };
+}
+
+function placedTokens(text: string): { token: Token; start: number; end: number }[] {
+  const placed: { token: Token; start: number; end: number }[] = [];
+  for (const { 0: value, index: start } of text.matchAll(TOKEN)) {
+    const last = placed.at(-1);
+    const glued = last?.token.kind === "slot" && last.end === start;
+    placed.push({ token: tokenOf(value, glued), start, end: start + value.length });
+  }
+  return placed;
+}
+
 /** A text as the words, marks and slots it is made of -- what both sides are compared as. */
 export function tokensOf(text: string): Token[] {
-  const flat = text.replace(/\$[bB]/g, " ");
-  return Array.from(flat.matchAll(TOKEN), ([value]) =>
-    AMOUNT.test(value)
-      ? { kind: "amount", value }
-      : value.startsWith("$")
-        ? { kind: "slot", value: value.toUpperCase() }
-        : /^[\p{L}\p{N}\p{M}]/u.test(value)
-          ? { kind: "word", value }
-          : { kind: "mark", value },
-  );
+  return placedTokens(text.replace(/\$[bB]/g, " ")).map(({ token }) => token);
 }
 
 /**
@@ -68,6 +95,18 @@ function endsRun(word: string, slot: string): boolean {
   return slot !== "$CS" || (word.length > 1 && /s$/i.test(word));
 }
 
+/** Whether a word is another word with one of `endings` on it. */
+function hasEnding(word: string, endings: readonly string[]): boolean {
+  return endings.some((ending) => word.length > ending.length && word.endsWith(ending));
+}
+
+function sameToken(x: Token, y: Token): boolean {
+  if (x.kind !== y.kind) return false;
+  if (x.value.toLocaleLowerCase() === y.value.toLocaleLowerCase()) return true;
+  const forms = y.endings ?? [y.value];
+  return (x.endings ?? [x.value]).some((form) => forms.includes(form));
+}
+
 function matches(a: Token[], b: Token[]): boolean {
   const memo = new Map<number, boolean>();
   const go = (i: number, j: number): boolean => {
@@ -79,17 +118,18 @@ function matches(a: Token[], b: Token[]): boolean {
     let result = false;
     const x = a[i];
     const y = b[j];
-    if (x.kind === y.kind && x.value.toLocaleLowerCase() === y.value.toLocaleLowerCase()) result = go(i + 1, j + 1);
+    if (sameToken(x, y)) result = go(i + 1, j + 1);
     if (!result && x.kind === "amount" && y.kind === "word" && /^\d+$/.test(y.value)) result = go(i + 1, j + 1);
     // A slot on one side stands for a run of words on the other.
-    for (const [slotSide, words, at, step] of [
-      [x, b, j, (n: number) => go(i + 1, j + n)],
-      [y, a, i, (n: number) => go(i + n, j + 1)],
+    for (const [slotSide, ending, words, at, step] of [
+      [x, a[i + 1]?.endings, b, j, (n: number, used: number) => go(i + used, j + n)],
+      [y, b[j + 1]?.endings, a, i, (n: number, used: number) => go(i + n, j + used)],
     ] as const) {
       if (result || slotSide.kind !== "slot") continue;
       for (let n = 1; n <= SLOT_WORDS && at + n <= words.length && words[at + n - 1].kind === "word"; n++) {
-        if (!endsRun(words[at + n - 1].value, slotSide.value)) continue;
-        if (step(n)) {
+        const last = words[at + n - 1].value;
+        if (!endsRun(last, slotSide.value)) continue;
+        if (step(n, 1) || (ending && hasEnding(last, ending) && step(n, 2))) {
           result = true;
           break;
         }
@@ -117,7 +157,11 @@ export function sameLine(current: string, contributed: string): boolean {
  */
 export function closeness(a: string, b: string): number {
   const words = (text: string) =>
-    new Set(tokensOf(text).filter((token) => token.kind === "word").map((token) => token.value.toLocaleLowerCase()));
+    new Set(
+      tokensOf(text)
+        .filter((token) => token.kind === "word")
+        .flatMap((token) => token.endings ?? [token.value.toLocaleLowerCase()]),
+    );
   const x = words(a);
   const y = words(b);
   const both = [...x].filter((word) => y.has(word)).length;
@@ -296,26 +340,30 @@ export function genderSplit(ours: string, theirs: string, theirsFor: ReaderGende
  * a sentence the corpus lacks, stays a slot.
  */
 export function restoreClassWords(contributed: string, corpus: string): string {
-  const theirs = Array.from(contributed.matchAll(TOKEN), (match) => ({ value: match[0], at: match.index }));
+  const theirs = placedTokens(contributed);
   const ours = tokensOf(corpus);
   const pair = lcsPairs(
-    theirs.map((token) => token.value),
+    theirs.map(({ token }) => token.value),
     ours.map((token) => token.value),
   );
 
   let out = contributed;
   // From the end, so each splice leaves the earlier offsets as they were.
   for (let i = theirs.length - 1; i >= 0; i--) {
-    const slot = theirs[i].value.toUpperCase();
+    const slot = theirs[i].token.value;
     if ((slot !== "$C" && slot !== "$CS") || pair[i] !== -1) continue;
+    // A Korean ending is part of the corpus's word, so the word replaces both.
+    const endings = pair[i + 1] === -1 ? theirs[i + 1].token.endings : undefined;
+    const last = endings ? i + 1 : i;
     const before = i === 0 ? -1 : pair[i - 1];
-    const after = i === theirs.length - 1 ? ours.length : pair[i + 1];
+    const after = last === theirs.length - 1 ? ours.length : pair[last + 1];
     if ((i > 0 && before === -1) || after === -1) continue;
     const gap = ours.slice(before + 1, after);
     if (gap.length === 0 || gap.length > SLOT_WORDS || gap.some((token) => token.kind !== "word")) continue;
-    if (!endsRun(gap[gap.length - 1].value, slot)) continue;
+    const ends = gap[gap.length - 1].value;
+    if (!endsRun(ends, slot) || (endings && !hasEnding(ends, endings))) continue;
     const word = gap.map((token) => token.value).join(" ");
-    out = out.slice(0, theirs[i].at) + word + out.slice(theirs[i].at + theirs[i].value.length);
+    out = out.slice(0, theirs[i].start) + word + out.slice(theirs[last].end);
   }
   return out;
 }
