@@ -113,7 +113,7 @@ export function readableWords({ pageBook, rows }) {
 export function registerLua(lang, section, kinds, header) {
   const out = [
     header,
-    `if Spoken:TextLanguage() ~= ${quote(lang)} or not Spoken:HasBuiltinContent() then return end`,
+    `if not Spoken:KeepsText(${quote(lang)}) or not Spoken:HasBuiltinContent() then return end`,
     "",
     `Spoken:RegisterText(${quote(lang)}, ${quote(section)}, {`,
   ];

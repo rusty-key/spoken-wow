@@ -120,7 +120,7 @@ local METHODS = {
     -- the parts' switches and pages
     "SetPartOn", "PartStatus", "PartVoice", "AddSettingsPage", "ShowsNarratorFor",
     -- text packs and interface packs
-    "TextIn", "TextSection", "TextLanguage", "TextLanguageChoice", "SetTextLanguage",
+    "TextIn", "TextSection", "TextLanguage", "KeepsText", "OpenTextLanguages", "TextLanguageChoice", "SetTextLanguage",
     "ApplyInterfaceStrings", "InterfaceIn", "InterfaceLanguage", "InterfaceBase",
     "DeclareLanguage", "Language", "KnownLanguages", "InstalledLanguages", "BuiltinLanguages",
     -- captions marked in another window

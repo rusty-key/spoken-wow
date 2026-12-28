@@ -2,7 +2,7 @@
 -- Book pages and titles in frFR, for Azeroth's Compendium and the captions, from the database. Regenerate with:
 --   make compendium-languages
 
-if Spoken:TextLanguage() ~= "frFR" or not Spoken:HasBuiltinContent() then return end
+if not Spoken:KeepsText("frFR") or not Spoken:HasBuiltinContent() then return end
 
 Spoken:RegisterText("frFR", "readables", {
 	pages = {

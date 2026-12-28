@@ -2,7 +2,7 @@
 -- Book pages and titles in zhTW, for Azeroth's Compendium and the captions, from the database. Regenerate with:
 --   make compendium-languages
 
-if Spoken:TextLanguage() ~= "zhTW" or not Spoken:HasBuiltinContent() then return end
+if not Spoken:KeepsText("zhTW") or not Spoken:HasBuiltinContent() then return end
 
 Spoken:RegisterText("zhTW", "readables", {
 	pages = {
