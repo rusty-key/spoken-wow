@@ -168,6 +168,7 @@ const frFR: Dictionary = {
       places: "Zones",
       readables: "Livres",
       bosses: "Boss",
+      stories: "Récits",
     },
     categories: {
       pronunciation: "Un mot mal prononcé",
@@ -802,6 +803,7 @@ const frFR: Dictionary = {
       places: "Zones",
       bosses: "Boss",
       readables: "Livres",
+      stories: "Récits",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {

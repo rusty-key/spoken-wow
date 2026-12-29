@@ -168,6 +168,7 @@ const esES: Dictionary = {
       places: "Zonas",
       readables: "Libros",
       bosses: "Jefes",
+      stories: "Relatos",
     },
     categories: {
       pronunciation: "Pronunció mal una palabra",
@@ -802,6 +803,7 @@ const esES: Dictionary = {
       places: "Zonas",
       bosses: "Jefes",
       readables: "Libros",
+      stories: "Relatos",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {

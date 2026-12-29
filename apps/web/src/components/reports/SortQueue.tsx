@@ -39,7 +39,7 @@ import { detailOf, fileOf, regenerateLine, searchPath, type SourceLine } from "@
 import { CATEGORY_COLUMN, SOURCE_LABELS, type Report, type Status } from "@/lib/reports/reports";
 import type { ReportGroup } from "@/lib/reports/rows";
 import type { ResultLine as QuestLine } from "@/lib/search";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { cn, endsSelection } from "@/lib/utils";
 import type { ResultLine as ZoneLine } from "@/lib/places/search";
 import type { ResultLine as BossLine } from "@/lib/bosses/search";
@@ -93,7 +93,7 @@ export default function SortQueue({
   latestPacks,
   addressLines,
 }: {
-  source: Source;
+  source: LineSource;
   /** The queue as the server sorted it, open reports only, skipped lines already left out. */
   groups: ReportGroup[];
   /** By group key, every line the address of a group with no line picked means. */
@@ -512,7 +512,7 @@ function SourcePlayer({
   version,
   audio,
 }: {
-  source: Source;
+  source: LineSource;
   line: SourceLine | null;
   version: number | undefined;
   audio: React.RefObject<HTMLAudioElement | null>;
@@ -538,7 +538,7 @@ function EditDialog({
   onClose,
   onSaved,
 }: {
-  source: Source;
+  source: LineSource;
   line: SourceLine;
   what: Editing;
   onClose: () => void;
@@ -604,7 +604,7 @@ function LineCard({
   onRetry,
   onRestored,
 }: {
-  source: Source;
+  source: LineSource;
   lineId: string;
   view: View;
   /** The line the keys, the player and the editor act on. */

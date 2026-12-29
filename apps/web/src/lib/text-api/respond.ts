@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isSource, type Source } from "@/lib/sections";
+import { isLineSource, type LineSource } from "@/lib/sections";
 
 import { sections } from "./index";
 import { BAD_VARIANT, isVariant, type SectionApi } from "./types";
@@ -13,8 +13,8 @@ export function invalid(error: string): Response {
   return Response.json({ error }, { status: 400 });
 }
 
-export function sectionOf(name: string): { section: Source; api: SectionApi } | Response {
-  if (!isSource(name)) return Response.json({ error: `no section ${name}` }, { status: 404 });
+export function sectionOf(name: string): { section: LineSource; api: SectionApi } | Response {
+  if (!isLineSource(name)) return Response.json({ error: `no section ${name}` }, { status: 404 });
   return { section: name, api: sections[name] };
 }
 
@@ -50,7 +50,7 @@ export function parseList(api: { filters: Filters }, params: URLSearchParams): L
   return { filter, cursor, limit };
 }
 
-export function parseVariant(section: Source, params: URLSearchParams): number | Response {
+export function parseVariant(section: LineSource, params: URLSearchParams): number | Response {
   for (const name of params.keys()) {
     if (name !== "variant" || section !== "quests") return invalid(`unknown parameter ${name}`);
   }

@@ -10,7 +10,7 @@
  */
 import { requireQueues } from "@/lib/generation/authz";
 import { reportsForLine } from "@/lib/reports/store";
-import { isSource } from "@/lib/sections";
+import { isLineSource } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const source = params.get("source");
   const lineId = params.get("lineId");
-  if (!isSource(source)) {
+  if (!isLineSource(source)) {
     return Response.json({ error: "unknown source" }, { status: 400 });
   }
   if (!lineId) {

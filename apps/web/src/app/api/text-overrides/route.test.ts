@@ -173,6 +173,7 @@ describe("/api/text-overrides", () => {
 
   it("refuses another source, an unknown line and bad text", async () => {
     expect((await as(u.id, () => put("quests", fx.zone, OVERRIDE))).status).toBe(400);
+    expect((await as(u.id, () => put("stories", "st:a-tale:k3f9x2ma", OVERRIDE))).status).toBe(400);
     expect((await as(u.id, () => remove("quests", fx.zone))).status).toBe(400);
     expect((await as(u.id, () => put("places", "z:-1", OVERRIDE))).status).toBe(404);
     expect((await as(u.id, () => remove("places", "z:-1"))).status).toBe(404);

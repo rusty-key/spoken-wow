@@ -42,6 +42,19 @@ describe("paths", () => {
   });
 });
 
+describe("stories", () => {
+  it("archives under SPOKEN_STORIES_AUDIO_HISTORY", () => {
+    process.env.SPOKEN_STORIES_AUDIO_HISTORY = path.join(root, "stories-history");
+    try {
+      expect(historyDirOf("stories", "a-tale/k3f9x2ma-orc-male")).toBe(
+        path.join(root, "stories-history", "a-tale", "k3f9x2ma-orc-male"),
+      );
+    } finally {
+      delete process.env.SPOKEN_STORIES_AUDIO_HISTORY;
+    }
+  });
+});
+
 describe("bosses", () => {
   const BOSSES = path.join(root, "bosses-history");
 

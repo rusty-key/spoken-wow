@@ -168,6 +168,7 @@ const ptBR: Dictionary = {
       places: "Lugares",
       readables: "Livros",
       bosses: "Chefes",
+      stories: "Histórias",
     },
     categories: {
       pronunciation: "Pronunciou uma palavra errado",
@@ -1232,6 +1233,7 @@ const ptBR: Dictionary = {
       places: "Lugares",
       bosses: "Chefes",
       readables: "Livros",
+      stories: "Histórias",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {

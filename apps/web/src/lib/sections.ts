@@ -13,10 +13,22 @@
  * Not to be confused with `Source` in lib/line-fields.ts, which is a quest EVENT kind --
  * accept, progress, complete, gossip -- and nothing to do with sections.
  */
-export const SOURCES = ["quests", "places", "readables", "bosses"] as const;
+export const SOURCES = ["quests", "places", "readables", "bosses", "stories"] as const;
 
 export type Source = (typeof SOURCES)[number];
 
 export function isSource(value: unknown): value is Source {
   return typeof value === "string" && (SOURCES as readonly string[]).includes(value);
+}
+
+/**
+ * The sections whose items are one text each. Reports, contributions, recordings, overrides and the
+ * Text API are built on such items; a story is a document of many lines, so they leave it out.
+ */
+export const LINE_SOURCES = ["quests", "places", "readables", "bosses"] as const;
+
+export type LineSource = (typeof LINE_SOURCES)[number];
+
+export function isLineSource(value: unknown): value is LineSource {
+  return typeof value === "string" && (LINE_SOURCES as readonly string[]).includes(value);
 }

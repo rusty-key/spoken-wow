@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { closeDb, query } from "@/lib/db";
 import { DEFAULT_GAME } from "@/lib/game";
 import { keepLanguage } from "@/lib/quests/keep-language";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { asSystem } from "@/lib/teams/testing";
 
 import { applyItem, MAX_NAME, MAX_TEXT, type ItemInput } from "./apply";
@@ -34,7 +34,7 @@ afterAll(async () => {
   await closeDb();
 });
 
-function apply(section: Source, input: ItemInput, ctx = context) {
+function apply(section: LineSource, input: ItemInput, ctx = context) {
   const known = new Set([keyOf(input.id, typeof input.variant === "number" ? input.variant : 0)]);
   return applyItem(section, ctx, input, known, AUDIT, "original");
 }

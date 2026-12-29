@@ -16,7 +16,7 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { forgetIgnores } from "@/lib/quests/ignores";
 import { forgetOverrides } from "@/lib/quests/overrides";
 import { lockLine } from "@/lib/quests/speakers";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { tableOf, teamGameSql } from "@/lib/tables";
 import { gameOf } from "@/lib/teams/store";
 import { forgetTextOverrides } from "@/lib/text-overrides/store";
@@ -27,7 +27,7 @@ export type DeletedLine = { lineId: string; versions: number };
 
 /** Null when the line has no text in the language: nothing was deleted. */
 export async function deleteLine(args: {
-  source: Source;
+  source: LineSource;
   lineId: string;
   lang: Lang;
   by: string;
@@ -80,7 +80,7 @@ export async function deleteLine(args: {
 
 type Deleter = (game: Game, client: PoolClient, lineId: string, lang: Lang) => Promise<number>;
 
-const DELETERS: Record<Source, Deleter> = {
+const DELETERS: Record<LineSource, Deleter> = {
   async quests(game, client, lineId, lang) {
     // So an accept cannot add a speaker to a line that is going.
     await lockLine(client, lineId);

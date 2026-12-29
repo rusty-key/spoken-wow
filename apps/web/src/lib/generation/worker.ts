@@ -198,6 +198,7 @@ export function startWorker(isLeader: () => boolean, options: WorkerOptions = {}
     places: options.regenerate?.places ?? regenerateZoneLine,
     readables: options.regenerate?.readables ?? regenerateBookLine,
     bosses: options.regenerate?.bosses ?? regenerateBossLine,
+    stories: options.regenerate?.stories ?? null,
   };
 
   const budget = options.budget ?? currentBudget;

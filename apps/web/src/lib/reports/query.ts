@@ -4,7 +4,7 @@
  *
  * Node-free, like reports.ts: ReportTable is a client component and builds its links here.
  */
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 import { groupByLine, type ReportGroup } from "./rows";
 import { STATUSES, type Category, type Report, type Status } from "./reports";
@@ -13,7 +13,7 @@ import { STATUSES, type Category, type Report, type Status } from "./reports";
  * The inbox's tabs. Not the contributions sections: a boss can be reported but not contributed
  * to, and a report filed under a source with no tab could never be read.
  */
-export const SECTIONS = ["quests", "readables", "places", "bosses"] as const satisfies readonly Source[];
+export const SECTIONS = ["quests", "readables", "places", "bosses"] as const satisfies readonly LineSource[];
 
 export type Section = (typeof SECTIONS)[number];
 

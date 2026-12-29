@@ -20,7 +20,7 @@ import { withTeam } from "@/lib/db";
 import { fileIndex } from "@/lib/audio";
 import { baseCatalogue as readablesCatalogue } from "@/lib/readables/catalogue";
 import type { Lang } from "@/lib/lang";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { recordedDirOf } from "@/lib/takes/adapters";
 import { archiveName } from "@/lib/takes/bytes";
 import { encodeRecordingForPack } from "@/lib/takes/encode";
@@ -60,7 +60,7 @@ const COLUMNS = `"version", "format", "durationSec"::float8 as "durationSec", "b
  * takes: a path either names a file some line owns or it does not exist. Per language,
  * since a language's corpus can hold lines English does not -- contributed ones.
  */
-export async function recordableFiles(source: Source, lang: Lang): Promise<Map<string, string>> {
+export async function recordableFiles(source: LineSource, lang: Lang): Promise<Map<string, string>> {
   const corpus =
     source === "quests"
       ? await fileIndex(lang)
@@ -85,7 +85,7 @@ export async function recordableFiles(source: Source, lang: Lang): Promise<Map<s
 const derived = new WeakMap<object, Map<string, string>>();
 
 /** Every recording of one file, newest first, removed ones included. */
-export async function listRecordings(source: Source, lang: Lang, file: string): Promise<Recording[]> {
+export async function listRecordings(source: LineSource, lang: Lang, file: string): Promise<Recording[]> {
   return readAs<Recording>(
     lang,
     `select ${COLUMNS} from "recording"
@@ -96,7 +96,7 @@ export async function listRecordings(source: Source, lang: Lang, file: string): 
 }
 
 /** The live recording of every file in a language that has one. */
-export async function liveRecordings(source: Source, lang: Lang): Promise<Map<string, LiveRecording>> {
+export async function liveRecordings(source: LineSource, lang: Lang): Promise<Map<string, LiveRecording>> {
   const rows = await readAs<LiveRecording & { file: string }>(
     lang,
     `select distinct on ("file") "file", "version", "format", "durationSec"::float8 as "durationSec",
@@ -115,7 +115,7 @@ export async function liveRecordings(source: Source, lang: Lang): Promise<Map<st
  * Undefined rather than empty, so that a row can tell "nobody recorded this" from "you may
  * not know", and the search can drop the filter rather than answer it from nothing.
  */
-export async function recordingsFor(source: Source, lang: Lang): Promise<Map<string, LiveRecording> | undefined> {
+export async function recordingsFor(source: LineSource, lang: Lang): Promise<Map<string, LiveRecording> | undefined> {
   if (!can(await viewerOf(await currentSession()), "record", lang)) return undefined;
   return liveRecordings(source, lang);
 }
@@ -124,7 +124,7 @@ export async function recordingsFor(source: Source, lang: Lang): Promise<Map<str
  * Where one recording's bytes are, removed ones too, in the shape takes/serve.ts plays: a
  * recording is never "gone", only there or never made.
  */
-export async function recordingPath(source: Source, lang: Lang, file: string, version: number): Promise<TakeBytes> {
+export async function recordingPath(source: LineSource, lang: Lang, file: string, version: number): Promise<TakeBytes> {
   const [row] = await readAs<{ archiveFile: string; sha256: string | null }>(
     lang,
     `select "archiveFile", "sha256" from "recording"
@@ -136,7 +136,7 @@ export async function recordingPath(source: Source, lang: Lang, file: string, ve
 }
 
 export type Upload = {
-  source: Source;
+  source: LineSource;
   lang: Lang;
   file: string;
   /** The row it was uploaded from, or the file's own line (recordingTarget). */
@@ -244,7 +244,7 @@ export async function commitRecording(
  * may not remove, without saying which -- the route answers both with a 404.
  */
 export async function removeRecording(input: {
-  source: Source;
+  source: LineSource;
   lang: Lang;
   file: string;
   version: number;

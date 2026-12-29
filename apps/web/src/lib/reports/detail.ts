@@ -22,7 +22,7 @@ import type { ResultLine as ZoneLine } from "@/lib/places/search";
 import { npcHref, npcPageHref, questsHref } from "@/lib/links";
 
 import { targetForLine } from "./line-target";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 /** Whichever shape the section's search endpoint answered with. */
 export type SourceLine = QuestLine | ZoneLine | BookLine | BossLine;
@@ -67,7 +67,7 @@ export type LineDetail = Heading & {
  * Only quests can answer null. Its addresses are built from what a client can see, and a
  * line neither a quest nor an NPC address can name would arrive in triage unresolvable.
  */
-const TARGETS: Record<Source, (line: SourceLine) => string | null> = {
+const TARGETS: Record<LineSource, (line: SourceLine) => string | null> = {
   quests: (line) => targetForLine(line as QuestLine),
   places: (line) => (line as ZoneLine).file,
   readables: (line) => (line as BookLine).key,
@@ -78,16 +78,16 @@ const TARGETS: Record<Source, (line: SourceLine) => string | null> = {
  * A total Record rather than an if-chain whose last branch is readables by default: a fourth
  * section is then a type error here, not a report quietly addressed like a book page.
  */
-export function reportTargetOf(source: Source, line: SourceLine): string | null {
+export function reportTargetOf(source: LineSource, line: SourceLine): string | null {
   return TARGETS[source](line);
 }
 
 /** The section's search, narrowed to the one line a report is about. */
-export function searchPath(place: Place, source: Source, lineId: string): string {
+export function searchPath(place: Place, source: LineSource, lineId: string): string {
   return withLang(place, `/api/${source}/search?${new URLSearchParams({ line: lineId, limit: "1" })}`);
 }
 
-export function regeneratePath(place: Place, source: Source): string {
+export function regeneratePath(place: Place, source: LineSource): string {
   return withLang(place, `/api/${source}/regenerate`);
 }
 
@@ -99,7 +99,7 @@ export function regeneratePath(place: Place, source: Source): string {
  */
 export async function regenerateLine(
   place: Place,
-  source: Source,
+  source: LineSource,
   lineId: string,
 ): Promise<{ version: number } | { error: string }> {
   const response = await fetch(regeneratePath(place, source), {
@@ -123,7 +123,7 @@ export async function regenerateLine(
   return { version: body.version };
 }
 
-const FILES: Record<Source, (line: SourceLine) => string> = {
+const FILES: Record<LineSource, (line: SourceLine) => string> = {
   quests: (line) => (line as QuestLine).audioPath,
   places: (line) => (line as ZoneLine).file,
   readables: (line) => (line as BookLine).file,
@@ -131,7 +131,7 @@ const FILES: Record<Source, (line: SourceLine) => string> = {
 };
 
 /** The store-relative file a line's takes belong to, as /api/takes addresses it. */
-export function fileOf(source: Source, line: SourceLine): string {
+export function fileOf(source: LineSource, line: SourceLine): string {
   return FILES[source](line);
 }
 
@@ -142,7 +142,7 @@ export function fileOf(source: Source, line: SourceLine): string {
  */
 export function detailOf(
   place: Place,
-  source: Source,
+  source: LineSource,
   line: SourceLine,
   version?: number,
 ): LineDetail {
@@ -153,11 +153,11 @@ export function detailOf(
 }
 
 /** The live take was made from text that has since changed. */
-export function isStale(source: Source, line: SourceLine): boolean {
+export function isStale(source: LineSource, line: SourceLine): boolean {
   return source === "quests" ? (line as QuestLine).stale : (line as ZoneLine | BookLine | BossLine).state === "stale";
 }
 
-function audio(source: Source, path: string, version: number | undefined, place: Place): string {
+function audio(source: LineSource, path: string, version: number | undefined, place: Place): string {
   return withLang(place, `/api/${source}/audio/${path}${version === undefined ? "" : `?v=${version}`}`);
 }
 

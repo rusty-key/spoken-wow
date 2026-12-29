@@ -94,6 +94,10 @@ describe("POST /api/reports", () => {
     expect((await POST(post(valid({ category: "lore" })))).status).toBe(400);
   });
 
+  it("refuses a report on a story instead of filing it as a quest's", async () => {
+    expect((await POST(post(valid({ source: "stories" })))).status).toBe(400);
+  });
+
   it("refuses the eleventh report in ten minutes", async () => {
     for (let attempt = 0; attempt < 10; attempt += 1) {
       expect((await POST(post(valid()))).status).toBe(200);

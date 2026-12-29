@@ -168,6 +168,7 @@ const zhTW: Dictionary = {
       places: "地點",
       readables: "書籍",
       bosses: "首領",
+      stories: "故事",
     },
     categories: {
       pronunciation: "某個詞唸錯了",
@@ -795,6 +796,7 @@ const zhTW: Dictionary = {
       places: "地點",
       bosses: "首領",
       readables: "書籍",
+      stories: "故事",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {

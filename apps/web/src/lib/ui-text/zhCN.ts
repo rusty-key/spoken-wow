@@ -167,6 +167,7 @@ const zhCN: Dictionary = {
       places: "地点",
       readables: "书籍",
       bosses: "首领",
+      stories: "故事",
     },
     categories: {
       pronunciation: "读错了词",
@@ -769,6 +770,7 @@ const zhCN: Dictionary = {
       places: "地点",
       bosses: "首领",
       readables: "书籍",
+      stories: "故事",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {

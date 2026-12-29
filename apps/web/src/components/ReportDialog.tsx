@@ -11,10 +11,10 @@ import {
 } from "@/components/ui/dialog";
 import ReportForm from "./ReportForm";
 import { detailOf, reportTargetOf, type SourceLine } from "@/lib/reports/detail";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 /** The line being reported and which corpus it belongs to, or null when the dialog is shut. */
-export type ReportSubject = { source: Source; line: SourceLine } | null;
+export type ReportSubject = { source: LineSource; line: SourceLine } | null;
 
 type Props = {
   subject: ReportSubject;

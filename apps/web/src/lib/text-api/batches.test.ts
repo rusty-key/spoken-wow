@@ -29,7 +29,7 @@ import { backedScopes, type Layer, type TokenContext } from "./guard";
 import { sections } from "./index";
 import { createFixtures, LANG, type Fixtures } from "./testing";
 import { keyOf } from "./types";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 let f: Fixtures;
 let context: TokenContext;
@@ -54,10 +54,10 @@ afterAll(async () => {
   await closeDb();
 });
 
-const run = (section: Source, items: unknown[]) => applyItems(section, context, items, null, "original");
+const run = (section: LineSource, items: unknown[]) => applyItems(section, context, items, null, "original");
 const BOTH = { original: true, override: true };
 const restoreBatch = async (batchId: string, by: string) => undo((await getBatch(batchId))!, { by, layers: BOTH, admin: false });
-const textOf = async (section: Source, id: string, variant = 0) => (await sections[section].one(LANG, id, variant))?.text;
+const textOf = async (section: LineSource, id: string, variant = 0) => (await sections[section].one(LANG, id, variant))?.text;
 
 describe("restoreBatch", () => {
   it("puts back the version a batch replaced", async () => {
@@ -294,7 +294,7 @@ describe("restoreBatch on overrides", () => {
     return { tokenId: row.id, userId, role: null, lang, access: "write", generate: false, layers: await layersOf(userId) };
   }
 
-  const write = async (ctx: TokenContext, section: Source, items: unknown[], layer: Layer = "override") =>
+  const write = async (ctx: TokenContext, section: LineSource, items: unknown[], layer: Layer = "override") =>
     (await asActor(ctx.userId, () => applyItems(section, ctx, items, null, layer))).batchId;
 
   const restoreAs = (userId: string, batchId: string, layers: Record<Layer, boolean>, admin = false) =>

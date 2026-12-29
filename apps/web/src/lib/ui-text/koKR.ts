@@ -168,6 +168,7 @@ const koKR: Dictionary = {
       places: "지역",
       readables: "책",
       bosses: "우두머리",
+      stories: "이야기",
     },
     categories: {
       pronunciation: "단어를 잘못 읽음",
@@ -1231,6 +1232,7 @@ const koKR: Dictionary = {
       places: "지역",
       bosses: "우두머리",
       readables: "책",
+      stories: "이야기",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {

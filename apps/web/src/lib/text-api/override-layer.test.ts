@@ -15,7 +15,7 @@ import type { Lang } from "@/lib/lang";
 import { saveLore } from "@/lib/places/lore";
 import { saveQuestText } from "@/lib/quests/text";
 import { saveBookText } from "@/lib/readables/text";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { asActor } from "@/lib/teams/acting";
 import { canOverride } from "@/lib/teams/kind";
 import { forgetTeams, type TeamId } from "@/lib/teams/store";
@@ -136,11 +136,11 @@ afterAll(async () => {
   }
 });
 
-function run(ctx: TokenContext, section: Source, items: unknown[], layer: Layer) {
+function run(ctx: TokenContext, section: LineSource, items: unknown[], layer: Layer) {
   return asActor(ctx.userId, () => applyItems(section, ctx, items, null, layer));
 }
 
-async function first(ctx: TokenContext, section: Source, item: unknown, layer: Layer = "override") {
+async function first(ctx: TokenContext, section: LineSource, item: unknown, layer: Layer = "override") {
   return (await run(ctx, section, [item], layer)).results[0];
 }
 
