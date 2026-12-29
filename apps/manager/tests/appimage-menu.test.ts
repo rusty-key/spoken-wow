@@ -131,15 +131,14 @@ describe('AppImage application menu', () => {
     assert.deepEqual(readdirSync(appsDir), ['appimagekit-abcdef-' + id + '.desktop'])
   })
 
-  it('offers to repair a missing icon while preserving the existing command', async () => {
+  it('leaves an external launcher with a missing icon alone', async () => {
     mkdirSync(appsDir, { recursive: true })
-    writeFileSync(desktop, '[Desktop Entry]\nName=Test App\nExec=/my/wrapper %U\nIcon=' + join(root, 'missing.png') + '\n')
+    const entry = '[Desktop Entry]\nName=Test App\nExec=/my/wrapper %U\nIcon=' + join(root, 'missing.png') + '\n'
+    writeFileSync(desktop, entry)
     await offer()
-    await offer()
-    assert.equal(prompts, 1)
-    const entry = readFileSync(desktop, 'utf8')
-    assert.ok(entry.includes('Exec=/my/wrapper %U\n'))
-    assert.ok(entry.includes('Icon=' + join(dataDir, id, 'appimage-icon.png') + '\n'))
+    assert.equal(prompts, 0)
+    assert.equal(readFileSync(desktop, 'utf8'), entry)
+    assert.equal(existsSync(join(dataDir, id)), false)
   })
 
   it('skips native and extracted launches', async () => {

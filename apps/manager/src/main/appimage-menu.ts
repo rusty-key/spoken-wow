@@ -93,25 +93,18 @@ export async function offerAppImageMenu(
   const name = desktopField(original, 'Name')
   if (!name || desktopField(original, 'Type') !== 'Application') return
 
-  const existing = existsSync(file) ? readFileSync(file, 'utf8') : undefined
-  const owned = existing !== undefined && lstatSync(file).isFile() && desktopField(existing, OWNER_KEY) === 'true'
-  const currentIcon = existing && desktopField(existing, 'Icon')
-  const repair = existing !== undefined && lstatSync(file).isFile() && desktopField(existing, 'Name') === name &&
-    currentIcon && isAbsolute(currentIcon) && !existsSync(currentIcon)
-
-  if (!owned) {
-    if (existsSync(answered) || (existing !== undefined && !repair)) return
-    if (!repair) {
-      const systemDirs = (env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':')
-        .filter((dir) => isAbsolute(dir) && !resolve(dir).startsWith(resolve(appDir) + '/'))
-      if ([dataDir, ...systemDirs].some((dir) => desktopEntryExists(dir, desktopFile))) return
-    }
+  const existing = ownedDesktopEntry(file)
+  if (existing === undefined) {
+    if (existsSync(answered)) return
+    const systemDirs = (env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':')
+      .filter((dir) => isAbsolute(dir) && !resolve(dir).startsWith(resolve(appDir) + '/'))
+    if ([dataDir, ...systemDirs].some((dir) => desktopEntryExists(dir, desktopFile))) return
     const add = await confirm()
     writeFileSync(answered, '')
     if (!add) return
   }
 
-  const fields = [
+  const entry = [
     '[Desktop Entry]',
     'Type=Application',
     'Name=' + name,
@@ -124,14 +117,11 @@ export async function offerAppImageMenu(
     }),
     OWNER_KEY + '=true',
     ''
-  ]
-  const entry = !owned && repair
-    ? existing.replace(/^Icon=[^\r\n]*/m, () => 'Icon=' + desktopValue(icon))
-    : fields.join('\n')
+  ].join('\n')
   if (!existsSync(icon) || existing !== entry) {
+    if (existing !== undefined && ownedDesktopEntry(file) !== existing) return
     mkdirSync(iconFolder, { recursive: true })
     copyFileSync(bundledIcon, icon)
-    if (existing !== undefined && readFileSync(file, 'utf8') !== existing) return
     writeDesktop(appsDir, file, entry, existing !== undefined)
   }
 }
