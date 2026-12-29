@@ -4,8 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **`/summonpet` macros in an OPie ring summon the pet again,** and so does the game's own
-  `/sp` followed by a pet's name. *([rusty-key](https://github.com/rusty-key))*
+- **Pressing Stop or Replay with nothing playing no longer silences the lines that come next.**
+  *([rusty-key](https://github.com/rusty-key))*
 - **In Korean, Chinese and Russian, discovering an area reads that area's story** instead of the zone's
   story again. *([rusty-key](https://github.com/rusty-key))*
 - **The game no longer freezes when you talk to an NPC with many lines and no voice yet,** such as the
@@ -14,6 +14,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   button,** on WoW Forever. *([rusty-key](https://github.com/rusty-key))*
 - **The Small Window and the DialogueUI window name who starts a quest even when the quest has the same
   name,** as many quests from objects and items do. *([rusty-key](https://github.com/rusty-key))*
+- **`/summonpet` macros in an OPie ring summon the pet again,** and so does the game's own
+  `/sp` followed by a pet's name. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.18.0 — 2026-12-28
 
