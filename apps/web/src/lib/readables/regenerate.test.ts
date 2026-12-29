@@ -38,12 +38,12 @@ it.each(["classic", "retail"] as const)("shows a %s page in that game's player w
 });
 
 it.each([
-  ["elevenlabs", "eleven_v4", "Page 1.\nPage 2."],
-  ["fish", "s3-pro", "Page 1.\n\nPage 2."],
+  ["elevenlabs", "eleven_v4", "\n"],
+  ["fish", "s3-pro", "\n\n"],
   // A break here would send each page as a request of its own.
-  ["fish", "s2.1-pro-free", "Page 1. Page 2."],
-] as const)("joins a book's pages for %s %s", async (provider, modelId, text) => {
+  ["fish", "s2.1-pro-free", " "],
+] as const)("puts between a book's pages, for %s %s", async (provider, modelId, gap) => {
   mocked.together.mockReset().mockResolvedValue({ ok: false });
   await regenerateBook("9", "u1", { speaker: { provider, modelId } as Speaker });
-  expect(mocked.together.mock.calls[0][2]).toBe(text);
+  expect(mocked.together.mock.calls[0][2]).toEqual([gap]);
 });

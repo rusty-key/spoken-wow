@@ -37,7 +37,7 @@ export type SpeakRequest = {
    * or all one marked slot, is one turn and still this, so it is not `turns.length > 1`.
    */
   dialogue: boolean;
-  /** A text that takes minutes to read, whose answer is worth waiting longer for. */
+  /** The text takes minutes to read, for a provider that answers only once it is all read. */
   long?: boolean;
 };
 

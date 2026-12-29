@@ -11,7 +11,7 @@ import "server-only";
 
 import { failure } from "@/lib/generation/errors";
 import { layoutOf, type Layout } from "@/lib/generation/layout";
-import { joinPages } from "@/lib/generation/page-cuts";
+import { pageGaps } from "@/lib/generation/page-cuts";
 import { markTextOverrideSpoken } from "@/lib/text-overrides/store";
 import {
   regenerateNarrated,
@@ -111,11 +111,11 @@ export async function regenerateBook(
   }
 
   const lines = await Promise.all(pages.map((page) => narratedPage(page, options.speaker, lang)));
-  const text = joinPages(
-    pages.map((page, i) => ({ spoken: lines[i].spoken, lines: page.spokenLines })),
+  const gaps = pageGaps(
+    pages.map((page) => page.spokenLines),
     PAGE_PAUSE[layoutOf(options.speaker.provider, options.speaker.modelId)],
   );
-  const result = await regenerateTogether("readables", lines, text, createdBy, { ...options, lang });
+  const result = await regenerateTogether("readables", lines, gaps, createdBy, { ...options, lang });
   if (result.ok) await Promise.all(pages.map((page, i) => markOverride(page, lines[i], lang)));
   return result;
 }

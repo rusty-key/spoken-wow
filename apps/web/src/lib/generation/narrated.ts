@@ -212,12 +212,12 @@ export function shareOut(total: number, lengths: readonly number[]): number[] {
 /**
  * Several lines read in one request and cut into a take each, so the voice does not start over at
  * every page. All are cut before any is stored, so a reading that cannot be cut replaces nothing.
- * `text` is the lines' own words, joined.
+ * `gaps` go between each line and the next.
  */
 export async function regenerateTogether(
   source: Source,
   lines: readonly NarratedLine[],
-  text: string,
+  gaps: readonly string[],
   createdBy: string,
   options: { speaker: Speaker; lang?: Lang },
 ): Promise<TogetherResult> {
@@ -242,7 +242,7 @@ export async function regenerateTogether(
   const work = async (): Promise<TogetherResult> => {
     try {
       const speech = await speaker.speak({
-        turns: [{ text, voiceId }],
+        turns: [{ text: texts.map((text, i) => text + (gaps[i] ?? "")).join(""), voiceId }],
         lang,
         dialogue: false,
         long: true,

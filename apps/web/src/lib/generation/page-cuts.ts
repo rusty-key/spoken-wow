@@ -14,12 +14,13 @@ const BITRATE = "192k";
 
 const SENTENCE_END = /[.!?…。！？:：]["'”’»)\]」』]*$/u;
 const LOWERCASE_START = /^[^\p{L}]*\p{Ll}/u;
-const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const CJK_CHARS = String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}`;
+const CJK = new RegExp(`[${CJK_CHARS}]`, "u");
 
 /**
- * Whether a page stops mid-sentence. No closing punctuation is not enough: about half of such pages
- * end in a signature, a rank or a heading, which a short last line gives away. Every English last
- * line of 40 characters or fewer was one, and every Chinese one of 20.
+ * Whether a page stops mid-sentence. No closing punctuation is not enough: half of such pages end
+ * in a signature, a rank or a heading. A short last line gives those away, and the lengths here
+ * part the two in the game's English and Chinese books.
  */
 function runsOn(page: string, next: string): boolean {
   if (SENTENCE_END.test(page)) return false;
@@ -28,24 +29,17 @@ function runsOn(page: string, next: string): boolean {
   return last.length > (CJK.test(last) ? 20 : 40);
 }
 
-/** A page as it is sent, and with its own line breaks, which say how it ends. */
-export type PageText = { spoken: string; lines: string };
-
 /**
- * Several pages as one text. A page that stops mid-sentence runs on into the next, or the
- * narrator would end the sentence there; any other gets `pause`, the layout's paragraph break.
+ * What goes between each page and the next, read off the pages with their own line breaks. A page
+ * that stops mid-sentence gets a space, or the narrator would end the sentence there; any other
+ * gets `pause`.
  */
-export function joinPages(pages: readonly PageText[], pause: string): string {
-  return pages
-    .map(({ spoken, lines }, i) => {
-      const next = pages[i + 1];
-      return next ? spoken + (runsOn(lines, next.lines) ? " " : pause) : spoken;
-    })
-    .join("");
+export function pageGaps(pages: readonly string[], pause: string): string[] {
+  return pages.slice(1).map((next, i) => (runsOn(pages[i], next) ? " " : pause));
 }
 
 /** Chinese, Japanese and Korean go by character: fish.audio's segments do not follow their spaces. */
-const TOKEN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu;
+const TOKEN = new RegExp(`[${CJK_CHARS}]|[^${CJK_CHARS}]+`, "gu");
 
 function tokens(word: string): string[] {
   return bare(word).match(TOKEN) ?? [];

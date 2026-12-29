@@ -57,7 +57,7 @@ beforeEach(() => {
 
 it("reads the pages in one request and keeps a take of each, sharing the cost", async () => {
   const { made, speak } = speaker("The war broke out in Lordaeron. He went home.");
-  const result = await regenerateTogether("readables", book, TEXT, "u1", { speaker: made });
+  const result = await regenerateTogether("readables", book, [" "], "u1", { speaker: made });
 
   expect(speak).toHaveBeenCalledTimes(1);
   expect(speak.mock.calls[0]).toMatchObject([{ turns: [{ text: TEXT }] }]);
@@ -75,19 +75,19 @@ it("reads the pages in one request and keeps a take of each, sharing the cost", 
 
 it("replaces no page when it cannot tell where they start", async () => {
   const { made } = speaker("something else was read here entirely for some reason");
-  const result = await regenerateTogether("readables", book, TEXT, "u1", { speaker: made });
+  const result = await regenerateTogether("readables", book, [" "], "u1", { speaker: made });
   expect(result.ok).toBe(false);
   expect(mocked.commit).not.toHaveBeenCalled();
 });
 
 it("spends nothing on a provider that times no words, or on a book already being made", async () => {
   const untimed = speaker("", "voicestudio");
-  expect((await regenerateTogether("readables", book, TEXT, "u1", { speaker: untimed.made })).ok).toBe(false);
+  expect((await regenerateTogether("readables", book, [" "], "u1", { speaker: untimed.made })).ok).toBe(false);
   expect(untimed.speak).not.toHaveBeenCalled();
 
   mocked.busy = true;
   const taken = speaker("The war broke out in Lordaeron. He went home.");
-  expect((await regenerateTogether("readables", book, TEXT, "u1", { speaker: taken.made })).ok).toBe(false);
+  expect((await regenerateTogether("readables", book, [" "], "u1", { speaker: taken.made })).ok).toBe(false);
   expect(taken.speak).not.toHaveBeenCalled();
 });
 

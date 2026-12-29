@@ -7,27 +7,20 @@ import { describe, expect, it } from "vitest";
 
 import { FFMPEG } from "@/lib/voices/merge";
 
-import { cutPages, joinPages, pageStarts, quietestBefore } from "./page-cuts";
+import { cutPages, pageGaps, pageStarts, quietestBefore } from "./page-cuts";
 import type { WordStart } from "./word-times";
 
 const said = (text: string): WordStart[] => text.split(/\s+/).map((word, index) => ({ word, start: index }));
 
-describe("joinPages", () => {
-  const join = (...pages: string[]) =>
-    joinPages(pages.map((lines) => ({ spoken: lines.replace(/\n+/g, " "), lines })), "\n");
-
+describe("pageGaps", () => {
   it("runs a page that stops mid-sentence on into the next, and pauses after one that ends", () => {
-    expect(join("Morgan was thirty-two when war broke out in", "Lordaeron. He said \"go.\"", "Then he left.")).toBe(
-      "Morgan was thirty-two when war broke out in Lordaeron. He said \"go.\"\nThen he left.",
-    );
-    expect(join("and he hoped", "his wife was well.")).toBe("and he hoped his wife was well.");
+    const pages = ["Morgan was thirty-two when war broke out in", "Lordaeron. He said \"go.\"", "Then he hoped", "she was well."];
+    expect(pageGaps(pages, "\n")).toEqual([" ", "\n", " "]);
   });
 
   it("pauses after a signature or a heading, which closes a page with no full stop", () => {
-    expect(join("Good luck, warrior.\n-Furen Longbeard", "Scorched Spider Fangs")).toBe(
-      "Good luck, warrior. -Furen Longbeard\nScorched Spider Fangs",
-    );
-    expect(join("祝你好运。\n- 弗伦·长须", "烧焦的蜘蛛牙")).toBe("祝你好运。 - 弗伦·长须\n烧焦的蜘蛛牙");
+    expect(pageGaps(["Good luck, warrior.\n-Furen Longbeard", "Scorched Spider Fangs"], "\n")).toEqual(["\n"]);
+    expect(pageGaps(["祝你好运。\n- 弗伦·长须", "烧焦的蜘蛛牙"], "\n")).toEqual(["\n"]);
   });
 });
 
@@ -92,7 +85,6 @@ describe("cutPages", () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "spoken-page-cuts-test-"));
     try {
       const book = path.join(dir, "book.mp3");
-      // A tone, a tenth of a second of silence, a tone.
       execFileSync(FFMPEG, [
         "-v", "error", "-f", "lavfi", "-i", "sine=f=440:r=44100:d=4",
         "-af", "volume=0:enable='between(t,1.9,2)'", "-b:a", "128k", book,
