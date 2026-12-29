@@ -1069,26 +1069,31 @@ do
     Tick(0.6)
     Expect("QUEST_FINISHED with the offer still open: its line plays on", Spoken:GetCurrent(), line)
 
-    Spoken:StopAll()
-    world.questID = 101
-    DUI.handler = "HandleQuestProgress"
-    DUI:HandleQuestProgress()
-    stub.FireEvent("QUEST_PROGRESS")
-    for _ = 1, 20 do
-        Tick(0.05)
+    for _, stops in ipairs({ true, false }) do
+        audio.StopProgressOnReward = stops
+        Spoken:StopAll()
+        DUI:Show()
+        world.questID = 101
+        DUI.handler = "HandleQuestProgress"
+        DUI:HandleQuestProgress()
+        stub.FireEvent("QUEST_PROGRESS")
+        for _ = 1, 20 do
+            Tick(0.05)
+        end
+        local progress = Spoken:GetCurrent()
+        Expect("Continue on a progress page: the page reads its line", progress and progress.fileName, "101-progress")
+        stub.FireEvent("QUEST_FINISHED")
+        DUI.handler = "HandleQuestComplete"
+        DUI:HandleQuestComplete()
+        stub.FireEvent("QUEST_COMPLETE")
+        Tick(0.6)
+        local reward = Spoken:GetCurrent()
+        Expect("...which " .. (stops and "gives way to the reward page's" or "plays on over the reward page"),
+            reward and reward.fileName, stops and "101-complete" or "101-progress")
+        Escape("QUEST_COMPLETE")
+        Watch(0.6)
+        Expect("...and stops once the window closes", Spoken:GetCurrent(), nil)
     end
-    local progress = Spoken:GetCurrent()
-    Expect("Continue on a progress page: the page reads its line", progress and progress.fileName, "101-progress")
-    stub.FireEvent("QUEST_FINISHED")
-    DUI.handler = "HandleQuestComplete"
-    DUI:HandleQuestComplete()
-    stub.FireEvent("QUEST_COMPLETE")
-    Tick(0.6)
-    local reward = Spoken:GetCurrent()
-    Expect("...which gives way to the reward page's", reward and reward.fileName, "101-complete")
-    Escape("QUEST_COMPLETE")
-    Watch(0.6)
-    Expect("...and stops once the window closes", Spoken:GetCurrent(), nil)
     -- Without Stop When Window Closes the line plays on, so the narrator takes it over at once.
     audio.StopAudioOnDisengage, audio.StopOnAccept = false, true
     line = Open("QUEST_DETAIL")

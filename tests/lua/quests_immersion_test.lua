@@ -164,10 +164,11 @@ Expect("Immersion closing gives its timer back", fs.ticking, true)
 ---------------------------------------------------------------- the reward page
 -- Continue fires QUEST_FINISHED between the progress and reward pages. Immersion keeps the game's
 -- quest frame hidden, so its window is the only sign the dialog is still open.
-do
+for _, stops in ipairs({ true, false }) do
     local audio = VO.Addon.db.profile.Audio
-    audio.StopAudioOnDisengage = true
+    audio.StopAudioOnDisengage, audio.StopProgressOnReward = true, stops
     Spoken:StopAll()
+    Immersion.fadeState = nil
     Immersion:Show()
     world.questID = 101
     world.progressText = "Have you thinned out the wolves yet?"
@@ -186,7 +187,8 @@ do
     stub.FireEvent("QUEST_COMPLETE")
     Tick(0.6)
     local reward = Spoken:GetCurrent()
-    Expect("...which gives way to the reward page's", reward and reward.fileName, "101-complete")
+    Expect("...which " .. (stops and "gives way to the reward page's" or "plays on over the reward page"),
+        reward and reward.fileName, stops and "101-complete" or "101-progress")
     -- The window hides only after a half-second fade, so it is still shown when the close timer runs.
     Immersion.fadeState = "out"
     world.questID = 0

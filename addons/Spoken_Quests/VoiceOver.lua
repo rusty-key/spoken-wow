@@ -695,6 +695,8 @@ local defaults = {
             -- reads, so they are Spoken's settings now.
             StopAudioOnDisengage = false,
             StopOnAccept = true,
+            -- Off, the progress text plays to its end on the reward page, and the reward's waits.
+            StopProgressOnReward = true,
             -- On, the NPC's own greeting is heard and what Spoken reads waits for it
             -- (GreetingFirst.lua); off, Silence NPC Voices cuts it where a pack has one.
             GreetingFirst = false,
@@ -1161,9 +1163,9 @@ function Addon:OnInitialize()
             local visibleEvent = GetVisibleQuestEvent()
             -- An auto turn-in shows the progress page for less than the 0.4 s above: read it
             -- before the reward page marks it passed over. Read After Accepting never reads it, and
-            -- under Stop When Window Closes its text has already left the window.
-            local audio = self.db.profile.Audio
-            if visibleEvent == "QUEST_COMPLETE" and not audio.ReadAfterAccept and not audio.StopAudioOnDisengage then
+            -- under Stop Progress Text on Reward Page it would be stopped already.
+            if visibleEvent == "QUEST_COMPLETE" and not self.db.profile.Audio.ReadAfterAccept
+                and not self:StopsProgressOnReward() then
                 ReplayQuestSnapshots("the reward page replaced it before it could stabilize", questID,
                     PROGRESS_ONLY, true)
             end
@@ -1627,6 +1629,11 @@ function Addon:EndsWithWindow(soundData)
     return self:IsPageLine(soundData) or soundData ~= nil and closingGossipLines[soundData] == true
 end
 
+function Addon:StopsProgressOnReward()
+    local audio = self.db.profile.Audio
+    return audio.StopAudioOnDisengage and audio.StopProgressOnReward
+end
+
 --- With Stop When Window Closes on, stops the lines whose text `event`'s page has just replaced.
 --- A trainer's or vendor's window has no text to replace them, so they play on there.
 ---@param event string
@@ -1651,7 +1658,8 @@ function Addon:StopReplacedLines(event)
             else
                 Player:Remove(line)
             end
-        elseif event == "QUEST_COMPLETE" and line.event == Enums.SoundEvent.QuestProgress then
+        elseif event == "QUEST_COMPLETE" and line.event == Enums.SoundEvent.QuestProgress
+            and self:StopsProgressOnReward() then
             local turnIn = TurnInOf(line)
             -- After a hand-in, Stop Narration When Accepting decides.
             if turnIn and not turnIn.turnedIn then

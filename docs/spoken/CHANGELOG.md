@@ -5,7 +5,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 ## Unreleased
 
 - **With Stop When Window Closes on, a line also stops when the window's text changes:** another gossip
-  page, a quest you pick, or a quest's reward page. *([rusty-key](https://github.com/rusty-key))*
+  page, a quest you pick, or a quest's reward page. To hear progress text to its end, turn off Stop
+  Progress Text on Reward Page under it. *([rusty-key](https://github.com/rusty-key))*
 - **Pressing Stop or Replay with nothing playing no longer silences the lines that come next.**
   *([rusty-key](https://github.com/rusty-key))*
 - **In Korean, Chinese and Russian, discovering an area reads that area's story** instead of the zone's
