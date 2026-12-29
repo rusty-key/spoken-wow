@@ -1,4 +1,5 @@
 import type { Source } from "@/lib/sections";
+import { parseStoryLineId } from "@/lib/stories/naming";
 /**
  * Where one page sends you to another.
  *
@@ -112,6 +113,9 @@ export function lexiconHref(grapheme: string): string {
  * on every line carrying the id, which is the set the report is about.
  */
 export function explorerHref(source: Source, lineId: string): string {
+  // A story is one page with all its lines, not a row of a list.
+  const story = source === "stories" ? parseStoryLineId(lineId) : null;
+  if (story) return `/stories/${story.story}#${story.key}`;
   return `/${source}?${new URLSearchParams({ line: lineId })}`;
 }
 
