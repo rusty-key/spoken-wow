@@ -736,7 +736,7 @@ local defaults = {
     },
     char = {
         hasSeenGossipForNPC = {},
-        npcsWithoutQuests = {},
+        npcsRepeatingGreeting = {},
         ignoredGossipNPCs = {},
         mutedLines = {},
     }
@@ -2049,15 +2049,19 @@ local function OpenPageHasQuests()
     return GetNumGossipActiveQuests() > 0 or GetNumGossipAvailableQuests() > 0
 end
 
---- Kept for the next right-click on this NPC, which comes before its window can say.
-local function NoteWhetherNPCHasQuests(self, event)
+--- Kept for the next right-click on this NPC, which comes before its window can say. Taken as the
+--- window is read, not as it opens: until then the NPC and text can still be the last window's.
+local function NoteRepeatingGreeting(self, text)
     -- A page behind an option does not list the quests the NPC opens with.
-    if not SPEECH_EVENTS[event] or gossipOptionPicked then
+    if gossipOptionPicked then
         return
     end
     local key = LastingSpeakerKey(Utils:GetNPCGUID())
     if key then
-        self.db.char.npcsWithoutQuests[key] = not OpenPageHasQuests() or nil
+        -- Which line, as one muted since is not read, and a click that muted for it would leave
+        -- the NPC silent.
+        self.db.char.npcsRepeatingGreeting[key] = not OpenPageHasQuests()
+            and LineKey({ event = Enums.SoundEvent.Gossip, text = text }) or nil
     end
 end
 
@@ -2068,8 +2072,9 @@ function Addon:ExpectsGreetingRead(guid)
     if frequency == Enums.GossipFrequency.Always or not self:HasHeardAnyGreeting(guid) then
         return true
     end
+    local line = self.db.char.npcsRepeatingGreeting[SpeakerKey(guid)]
     return frequency == Enums.GossipFrequency.OncePerQuestNPC
-        and self.db.char.npcsWithoutQuests[SpeakerKey(guid)] == true
+        and line ~= nil and self:MutedLines()[line] == nil
 end
 
 ---@param followsOption boolean? the page was reached by picking one of the NPC's options
@@ -2176,7 +2181,6 @@ function Addon:MuteGreetingAhead(event)
         Spoken:EndMuteGameDialogueAhead()
     end
     clickTookMute = nil
-    NoteWhetherNPCHasQuests(self, event)
 end
 
 --- A greeting can start before any window event, and that gap is heard.
@@ -2299,6 +2303,7 @@ function Addon:QUEST_GREETING(event, manual)
         GiveVoiceBack(event)
         return
     end
+    NoteRepeatingGreeting(self, greetingText)
 
     if not self:ShouldPlayGossip(guid, greetingText, manual) then
         GiveVoiceBack(event)
@@ -2368,6 +2373,7 @@ function Addon:GOSSIP_SHOW(event, manual)
         GiveVoiceBack(event)
         return
     end
+    NoteRepeatingGreeting(self, gossipText)
 
     if not self:ShouldPlayGossip(guid, gossipText, manual, gossipOptionPicked) then
         GiveVoiceBack(event)

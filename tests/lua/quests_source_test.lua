@@ -476,6 +476,30 @@ Open(VO, "GOSSIP_SHOW")
 EndTalk(VO, Spoken)
 Expect("...a page behind an option does not change that", Talk(VO), "1")
 EndTalk(VO, Spoken)
+
+VO, env, Spoken = ClickBoot()
+VO.Addon.db.profile.Audio.GossipFrequency = VO.Enums.GossipFrequency.OncePerQuestNPC
+Talk(VO)
+local greeting = Spoken:GetCurrent()
+VO.Addon:ToggleLineMuted(greeting)
+EndTalk(VO, Spoken)
+Expect("a click leaves an NPC its greeting while that line is muted", Talk(VO), "1")
+EndTalk(VO, Spoken)
+VO.Addon:ToggleLineMuted(greeting)
+Expect("...and mutes it again once the line is unmuted", Talk(VO), "0")
+EndTalk(VO, Spoken)
+
+-- The first window of an NPC the client has not cached opens before its text and quests arrive.
+VO, env, Spoken = ClickBoot()
+VO.Addon.db.profile.Audio.GossipFrequency = VO.Enums.GossipFrequency.OncePerQuestNPC
+stub.ShowGossip("")
+Open(VO, "GOSSIP_SHOW")
+gossipQuests = 1
+stub.ShowGossip("Greetings, traveller.")
+stub.Advance(0.6)
+EndTalk(VO, Spoken)
+Expect("a quest giver whose quests arrive late keeps its greeting at the next click", Talk(VO), "1")
+EndTalk(VO, Spoken)
 _G.GetNumGossipAvailableQuests = realAvailable
 world.npcPresent = npcPresent
 

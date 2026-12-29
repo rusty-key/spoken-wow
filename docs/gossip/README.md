@@ -41,8 +41,9 @@ pack calls into it.
    (`MuteGreetingOnClick`). The window that opens then decides: nothing to read lifts it at once,
    and with no window it lifts at its 1.5 s deadline. The click has no text to go by, so an NPC
    heard before is muted only under Every Time, or under Once for Quest Givers when its last window
-   listed no quests (`npcsWithoutQuests`, kept per character). Keyboard and controller interactions have
-   no click to hear and still mute at the window.
+   listed no quests and the greeting it showed is not a muted line (`npcsRepeatingGreeting`, that
+   line's `mutedLines` key per NPC, kept per character). Keyboard and controller interactions
+   have no click to hear and still mute at the window.
 3. `GetNPCGossipTextHash` finds the line from the speaker and the words. It looks in the
    tables written in the client's language first (`Gossip/<lang>.lua`, then the packs'), and only
    if no pack in that language knows the NPC does it try the others. The closest match by shared
