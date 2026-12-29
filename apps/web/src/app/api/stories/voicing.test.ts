@@ -7,6 +7,7 @@ import { addGrants } from "@/lib/grants/store";
 import { saveStory } from "@/lib/stories/store";
 import { newStoryId, removeStories, storyInput } from "@/lib/stories/testing";
 import type { Clip } from "@/lib/stories/types";
+import { teamOf } from "@/lib/teams/store";
 import { asSystem, testUser } from "@/lib/teams/testing";
 
 type Viewer = { user: { id: string; role: string | null } };
@@ -74,6 +75,7 @@ beforeEach(() => {
   mocks.viewer = admin;
 });
 afterAll(async () => {
+  await asSystem.query(`delete from "take_ack" where "source" = 'stories' and "file" = $1`, [file]);
   await removeStories();
   for (const cleanup of cleanups) await cleanup();
   await closeDb();
@@ -111,6 +113,32 @@ describe("who may use them", () => {
     mocks.viewer = voicer;
     expect((await call()).status).toBe(200);
   });
+  it("once released: a reader sees the clips, and picks no take", async () => {
+    mocks.released = true;
+    mocks.viewer = reader;
+    const status = async (name: string) => (await others.find(([each]) => each === name)![1]()).status;
+    expect(await status("clips")).toBe(200);
+    // Let in, and the clip has no take yet.
+    expect(await status("play")).toBe(404);
+    expect(await status("hear a take")).toBe(403);
+    expect(await status("restore a take")).toBe(403);
+  });
+});
+
+it("does not voice a clip a batch is about to", async () => {
+  const team = await teamOf("enUS");
+  const { rows } = await asSystem.query(`insert into "regeneration_batch" ("teamId", "createdBy", "label") values ($2, $1, 'x') returning "id"`, [admin.user.id, team]);
+  try {
+    await asSystem.query(
+      `insert into "regeneration_job" ("teamId", "batchId", "source", "lang", "provider", "owner", "lineId", "file", "npcName", "preview", "characters")
+       values ($5, $1, 'stories', 'enUS', 'elevenlabs', $2, $3, $4, '', '', 4)`,
+      [rows[0].id, admin.user.id, lineId(), file, team],
+    );
+    expect((await regenerate(sent("POST", { lineId: lineId() }))).status).toBe(409);
+    expect(mocks.regenerate).not.toHaveBeenCalled();
+  } finally {
+    await asSystem.query(`delete from "regeneration_batch" where "id" = $1`, [rows[0].id]);
+  }
 });
 
 it("quotes the clips a story needs", async () => {

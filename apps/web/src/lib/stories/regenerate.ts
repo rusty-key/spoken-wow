@@ -33,17 +33,15 @@ export async function regenerateStoryClip(
   if (!clip) return refused(`no clip ${id} in a current story`, 404);
   if (!clip.voice) return refused(`${clip.race} ${clip.gender} has no voice to tell stories in`, 409);
 
+  const voices = await speaker.voices(lang);
+  if (voices.error && voices.ids.size === 0) return { ok: false, failure: failure("auth", voices.error) };
+
   const { raceTags } = await currentConfig(lang);
   const spoken = spokenFor(clip, lang, layoutOf(speaker.provider, speaker.modelId), raceTags);
-  const result = await regenerateNarrated(
+  return regenerateNarrated(
     "stories",
     { lineId: id, file: clip.file, voice: clip.voice, spoken, shown: clip.text, hash: spokenHash(spoken) },
     createdBy,
     { ...options, lang },
   );
-  // Stopping there would leave the other tellers' clips of the batch unvoiced, and their voices exist.
-  if (!result.ok && result.failure.kind === "voice-missing") {
-    return { ok: false, failure: { ...result.failure, fatal: false } };
-  }
-  return result;
 }

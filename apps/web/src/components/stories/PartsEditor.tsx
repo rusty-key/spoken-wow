@@ -115,7 +115,6 @@ export function PartsEditor({
 }) {
   const setPart = (index: number, part: DraftPart) => onChange(parts.map((each, p) => (p === index ? part : each)));
 
-
   return (
     <>
       {parts.map((part, p) => {

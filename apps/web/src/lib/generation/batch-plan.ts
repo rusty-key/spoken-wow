@@ -309,7 +309,8 @@ export async function planCatalogue(
       });
     }
     case "stories":
-      return planStories({ ids, only: "all" }, lang, provider, userId);
+      // Only the clips that still need it: a batch may have voiced some since they were quoted.
+      return planStories({ ids, only: "needed" }, lang, provider, userId);
     case "bosses":
       return planEntries(await bossCatalogue(lang), ids, (entry) => {
         if (entry.text === null || entry.spoken === null || entry.spoken.trim() === "") return { drop: "no-text" };

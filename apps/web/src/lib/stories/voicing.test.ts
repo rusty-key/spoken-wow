@@ -42,7 +42,6 @@ beforeEach(() => {
 });
 afterAll(async () => {
   await asSystem.query(`delete from "take" where "createdBy" = $1`, [user]);
-  await asSystem.query(`delete from "take_ack" where "source" = 'stories'`);
   await removeStories();
   await cleanup();
   await closeDb();
@@ -201,27 +200,32 @@ describe("planning", () => {
     const story = await save();
     const ids = (await plan([story.id])).jobs.map((job) => job.lineId);
     expect((await planCatalogue("stories", ids, "enUS", "elevenlabs", user)).jobs).toHaveLength(14);
+    // Voiced between the quote and the click: it is not paid for again.
+    expect((await regenerateStoryClip(ids[0], user, { speaker: speaker() })).ok).toBe(true);
+    expect((await planCatalogue("stories", ids, "enUS", "elevenlabs", user)).jobs.map((job) => job.lineId)).toEqual(ids.slice(1));
     expect((await planCatalogue("stories", ids, "deDE", "elevenlabs", user)).jobs).toEqual([]);
   });
 });
 
 describe("voicing a clip", () => {
-  it("spends nothing, and lets a batch go on, once the clip is gone or has no voice", async () => {
+  it("spends nothing once the clip is gone or has no voice", async () => {
     const story = await save();
     const line = story.doc.parts[0].lines[0].id;
     const clip = (teller: string) => `st:${story.id}:${line}:${teller}`;
     said.length = 0;
     const refusal = async (id: string, from = speaker()) => {
       const result = await regenerateStoryClip(id, user, { speaker: from });
-      return result.ok ? "voiced" : [result.failure.kind, result.failure.fatal];
+      return result.ok ? "voiced" : result.failure.kind;
     };
-    expect(await refusal(clip("tauren-male"))).toEqual(["bad-request", false]);
-    expect(await refusal(clip("human-male"))).toEqual(["bad-request", false]);
-    expect(await refusal(`st:${story.id}:${line}`)).toEqual(["bad-request", false]);
+    expect(await refusal(clip("tauren-male"))).toBe("bad-request");
+    expect(await refusal(clip("human-male"))).toBe("bad-request");
+    expect(await refusal(`st:${story.id}:${line}`)).toBe("bad-request");
     const { voice } = (await currentClips("enUS", [story.id]))[0];
-    expect(await refusal(clip("orc-male"), speaker(voice!))).toEqual(["voice-missing", false]);
+    expect(await refusal(clip("orc-male"), speaker(voice!))).toBe("voice-missing");
+    const unread = { ...speaker(voice!), voices: async () => ({ ids: new Map() as never, error: "the key was refused" }) };
+    expect(await refusal(clip("orc-male"), unread)).toBe("auth");
     await setArchived({ id: story.id, archived: true, by: user });
-    expect(await refusal(clip("orc-male"))).toEqual(["bad-request", false]);
+    expect(await refusal(clip("orc-male"))).toBe("bad-request");
     expect(said).toEqual([]);
   });
 });
