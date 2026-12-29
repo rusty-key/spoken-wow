@@ -69,7 +69,7 @@ import { namesOneBook } from "@readables-tools/lib/owners.mjs";
 import { answeredOwner, loadBookCorpus, matchBook, sameMatch, sentOwners, type BookCorpus, type BookMatchResult, type BookOwner } from "./book-match";
 import { sameLine } from "./compare";
 import type { ContributionStatus } from "./contributions";
-import { momentTexts } from "./known";
+import { momentNamed, momentTexts } from "./known";
 import {
   answersQuestMomentSql,
   baseLineId,
@@ -84,7 +84,7 @@ import {
 } from "./naming";
 import { gossipIdentity, recordBroadcast, resolveGossip, type GossipPlan } from "./gossip";
 import { noVoice } from "./speaker";
-import { noteFor, pageNotes } from "./notes";
+import { correctionNote, noteFor, pageNotes } from "./notes";
 import { CONTRIBUTION_COLUMNS, observationMeta, REJECT_REASON_MAX, type Contribution } from "./store";
 import { MAX_BYTES } from "./envelope";
 import { writtenFromTemplate } from "./tokens";
@@ -346,6 +346,28 @@ export async function contributedLine(game: Game, contributionId: number, client
     [contributionId, noteFor(contributionId)],
   );
   return rows[0] ? momentOf(rows[0].lineId) : null;
+}
+
+/**
+ * Whether a translation's correction is still on file. Matched as the tabs match it: a row they
+ * call known would, once reopened, be on neither. Not English, whose earlier versions the
+ * explorer cannot restore.
+ */
+async function correctionLive(game: Game, contribution: Contribution, client: PoolClient): Promise<boolean> {
+  const { id, locale, text } = contribution;
+  const moment = momentNamed(contribution);
+  if (contribution.source !== "quests" || locale === BASE_LANG || !moment || !text) return false;
+  const lines = (await momentTexts(game, [{ locale, moment }], client)).get(`${locale}|${moment}`) ?? [];
+  if (!lines.some((line) => sameLine(line.text, text))) return false;
+  // Any version, since an edit or a split leaves the note on one no longer current. By line id,
+  // since no index reaches those by quest and a bulk drop asks this for every row.
+  const wordings = lines.map((line) => momentOf(line.lineId));
+  const { rowCount } = await client.query(
+    `select 1 from ${tableOf(game, "quest_line")}
+      where "lineId" = any($1::text[]) and "lang" = $2 and "note" = $3 limit 1`,
+    [wordings.flatMap((lineId) => [lineId, `${lineId}:m`, `${lineId}:f`]), locale, correctionNote(id)],
+  );
+  return (rowCount ?? 0) > 0;
 }
 
 /**
@@ -1116,6 +1138,16 @@ export async function resolveContribution(
       contribution.source === "readables"
         ? await contributedPageExists(game, id, client)
         : await contributedLineExists(game, id, client);
+
+    // Not left to the ignore below: it would silence a line that was there before the correction.
+    if (status !== "accepted" && (await correctionLive(game, contribution, client))) {
+      await client.query("rollback");
+      return {
+        ok: false,
+        reason: "one-way",
+        message: "This correction is the line's text now; restore the line's earlier version in the explorer first.",
+      };
+    }
 
     // A written row never goes back to new: audio may already exist for its line. Rejecting a
     // written quests row ignores what it wrote instead, which keeps the rows and takes, so
