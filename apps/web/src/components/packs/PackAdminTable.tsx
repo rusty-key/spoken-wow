@@ -77,7 +77,7 @@ export default function PackAdminTable({ packs, names }: { packs: Row[]; names: 
             const title = titleOf(pack);
             return (
               <Fragment key={pack.id}>
-                <tr className={cn("align-middle", !expanded && "border-b")}>
+                <tr className={cn("align-top [&>td]:leading-7", !expanded && "border-b")}>
                   <td className="py-2 pr-3 font-mono text-xs">{pack.id}</td>
                   <td className="py-2 pr-3">
                     {title ?? <span className="text-muted-foreground">{t.none}</span>}
@@ -110,7 +110,7 @@ export default function PackAdminTable({ packs, names }: { packs: Row[]; names: 
                     )}
                   </td>
                   <td className="py-2 pr-3">
-                    <label className="flex items-center gap-2">
+                    <label className="flex min-h-7 items-center gap-2">
                       <Checkbox
                         aria-label={fill(t.listedLabel, { pack: pack.id })}
                         checked={pack.listed}
