@@ -24,14 +24,12 @@ local function Identity(clip)
 end
 local CreatureID = Spoken.CreatureID
 
---- The GUID of `clip`'s speaker, and a unit the client can draw them from while one is about.
-function StaticPortrait:Speaker(clip)
-    local _, guid = Identity(clip)
-    if not guid then return end
-    for _, unit in ipairs(UNITS) do
-        if NotSecret(UnitGUID(unit)) == guid and NotSecret(UnitIsVisible(unit)) then return guid, unit end
-    end
-    return guid
+--- Whether `clip`'s speaker is an NPC the player met whose appearance is not known. The client picks
+--- any of a creature's looks for its id, so a 3D model could be another guard; and drawing the unit
+--- itself (DressUpModel:SetUnit) hangs or crashes the Forever client.
+function StaticPortrait:OnlyFaceIsTrue(clip)
+    local spec, guid, creature = Identity(clip)
+    return guid ~= nil and creature ~= nil and not spec.displayID
 end
 
 function StaticPortrait:InQueue(entry)

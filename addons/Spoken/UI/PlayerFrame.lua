@@ -550,10 +550,10 @@ function PlayerFrame:Update()
     end
 
     -- In EllesmereUI's look the speaker's captured face where there is one: a face can be cut round,
-    -- a 3D model cannot. In any look too where the 3D model could be another of the creature's looks.
+    -- a 3D model cannot. In any look, too, where the 3D model could be another of the creature's looks.
     -- Without one, the 3D model as ever, not the book StaticPortrait stands in with.
     local portrait = self.frame.portrait
-    local captured = (Ellesmere:On() or Portrait:LooksAtRandom(portrait, head)) and StaticPortrait:Capture(head)
+    local captured = (Ellesmere:On() or StaticPortrait:OnlyFaceIsTrue(head)) and StaticPortrait:Capture(head)
     if not (captured and StaticPortrait:Configure(portrait, head, captured)) then
         -- The face of the speaker before is let go: Portrait does not know it.
         StaticPortrait:Release(portrait)

@@ -325,59 +325,52 @@ Expect("an unknown kind draws nothing rather than erroring", F.frame.portrait.ac
 env.SoundQueue:RemoveAllSoundsFromQueue()
 
 -- Creature 68, the Stormwind City Guard, is a man or a woman by even chance: its id alone draws
--- either, so the model is the guard in front of the player.
+-- either, so the portrait is the face of the guard met.
 do
     local FIRST, SECOND = "Creature-0-1-0-1-68-0000000001", "Creature-0-1-0-1-68-0000000002"
+    local PLAYER = "Player-1-00000001"
     local saved, setPortrait = world.npcGUID, _G.SetPortraitTexture
     _G.SetPortraitTexture = function(texture, unit) texture.face = _G.UnitGUID(unit) end
-    local function Guard(guid, displayID)
+    local function Line(guid, creatureID, displayID)
         return H.Clip({ unitGUID = guid, present = { header = "Guard", label = "l", bullet = "b",
-            portrait = { kind = "model", creatureID = 68, displayID = displayID,
+            portrait = { kind = "model", creatureID = creatureID, displayID = displayID,
                 fallback = { kind = "texture", texture = [[Interface\AddOns\Spoken\Textures\Book]] } } } })
     end
     local portrait = F.frame.portrait
     local function Drawn()
         if portrait.active == "static" then return "face " .. tostring(portrait.activeFrame.face) end
-        if portrait.active ~= "model" then return tostring(portrait.active) end
-        return "model " .. tostring(portrait.model.unitGUIDShown or portrait.model.creature or portrait.model.displayID)
+        return tostring(portrait.active)
     end
-    world.npcGUID, world.modelStillLoading = FIRST, true
-    quests:Enqueue(Guard(FIRST))
-    Expect("a guard in front of the player is drawn from them, not from the id", Drawn(), "model " .. FIRST)
-    portrait.model.hooks.OnUpdate[1](portrait.model, 0.1)
-    Expect("...still so while the model loads", Drawn(), "model " .. FIRST)
-    Expect("...with no talking yet", portrait.model.animtimer, nil)
-    world.modelStillLoading, world.time = false, world.time + 10
-    portrait.model.hooks.OnUpdate[1](portrait.model, 0.1)
-    Expect("...and talking once it is in", portrait.model.animtimer ~= nil, true)
-    world.npcGUID = nil
-    F:Update()
-    Expect("...and kept once the player walks away", Drawn(), "model " .. FIRST)
-    portrait.model.hooks.OnHide[1](portrait.model)
-    F:Update()
-    Expect("a window back after the guard is gone shows the face met, not a random guard", Drawn(), "face " .. FIRST)
-    env.SoundQueue:RemoveAllSoundsFromQueue()
-
+    world.npcGUID = FIRST
+    quests:Enqueue(Line(FIRST, 68))
+    Expect("a creature of several looks shows the face of the one met", Drawn(), "face " .. FIRST)
     world.npcGUID = SECOND
-    quests:Enqueue(Guard(SECOND))
-    Expect("another guard of the same id is drawn as themselves", Drawn(), "model " .. SECOND)
+    quests:Enqueue(Line(SECOND, 68))
+    F:Update()
+    Expect("...still so while the player talks to another", Drawn(), "face " .. FIRST)
+    world.npcGUID = nil
+    F:Update()
+    Expect("...and once they are gone", Drawn(), "face " .. FIRST)
+    env.SoundQueue:RemoveAllSoundsFromQueue()
+    quests:Enqueue(Line(SECOND, 68))
+    Expect("another of the same id keeps their own face", Drawn(), "face " .. SECOND)
     env.SoundQueue:RemoveAllSoundsFromQueue()
 
-    quests:Enqueue(Guard(SECOND, 12923))
-    Expect("the one on screen wins over a shipped appearance", Drawn(), "model " .. SECOND)
+    world.npcGUID = FIRST
+    quests:Enqueue(Line(FIRST, 68, 12923))
+    Expect("a creature with a shipped appearance stays a 3D model", Drawn(), "model")
     env.SoundQueue:RemoveAllSoundsFromQueue()
 
     world.npcGUID = nil
-    quests:Enqueue(Guard("Creature-0-1-0-1-68-0000000003"))
-    Expect("one never seen is drawn from the id", Drawn(), "model 68")
+    quests:Enqueue(Line("Creature-0-1-0-1-68-0000000003", 68))
+    Expect("one never seen is drawn from the id", Drawn(), "model")
     env.SoundQueue:RemoveAllSoundsFromQueue()
 
-    world.npcGUID, world.unitTooFar = "Creature-0-1-0-1-68-0000000004", true
-    quests:Enqueue(Guard(world.npcGUID))
-    Expect("one too far for the client to draw shows the face", Drawn(), "face " .. world.npcGUID)
+    world.npcGUID = PLAYER
+    quests:Enqueue(Line(PLAYER))
+    Expect("a player sharing a quest is not its speaker: the book shows", Drawn(), "texture")
     env.SoundQueue:RemoveAllSoundsFromQueue()
-    world.npcGUID, world.unitTooFar, world.modelStillLoading = saved, nil, false
-    _G.SetPortraitTexture = setPortrait
+    world.npcGUID, _G.SetPortraitTexture = saved, setPortrait
 end
 
 env.Addon.db.profile.Frame.HidePortrait = true

@@ -408,7 +408,7 @@ local function Widget(kind, name)
     function w:SetSequence(v) self.sequence = v end
     -- Model:GetModel returned a path and was removed; asking for it is an error rather than a
     -- nil, which is what absentAPI keeps the catch-all below from hiding.
-    function w:GetModelFileID() return self.creature and 119940 or nil end
+    function w:GetModelFileID() return self.model and 119940 or nil end
     function w:GetOwner() return self.owner end
     function w:SetOwner(o) self.owner = o end
     function w:Click(button)
@@ -513,8 +513,6 @@ _G.WOW_PROJECT_BURNING_CRUSADE_CLASSIC = 5
 _G.WOW_PROJECT_WRATH_CLASSIC = 11
 _G.WOW_PROJECT_MAINLINE = 1
 
--- Whether the client draws the unit: false for one in the group or targeted too far away.
-function _G.UnitIsVisible(unit) return not world.unitTooFar and _G.UnitGUID(unit) ~= nil end
 function _G.GetTime() return world.time end
 function _G.GetQuestID() return world.questID end
 function _G.GetTitleText() return world.title end
@@ -694,17 +692,13 @@ function _G.CreateFrame(kind, name, parent, template)
     if kind == "DressUpModel" then
         -- A model with nothing loaded, or a creature the client has not cached (world.unloaded),
         -- answers with the player's own appearance (world.ownDisplay).
-        -- It loads a unit a moment after SetUnit (world.modelStillLoading), and keeps it once the unit is gone.
+        -- An NPC's unit hangs or crashes the Forever client.
         function f:SetUnit(unit)
-            self.creature, self.unitGUIDShown = nil, _G.UnitGUID(unit)
+            assert(unit == "player", "DressUpModel:SetUnit on an NPC hangs the Forever client")
             self.display, self.touched = world.ownDisplay, true
         end
-        function f:GetModelFileID()
-            if self.unitGUIDShown then return not world.modelStillLoading and 119563 or nil end
-            return self.creature and 119940 or nil
-        end
         function f:SetCreature(id)
-            self.creature, self.touched, self.unitGUIDShown = id, true, nil
+            self.creature, self.touched, self.model = id, true, "creature/" .. tostring(id)
             setCreatureCount = setCreatureCount + 1
             local displays = world.creatureDisplays[id]
             local display = displays and displays[(setCreatureCount - 1) % #displays + 1] or nil
@@ -715,7 +709,7 @@ function _G.CreateFrame(kind, name, parent, template)
                 self.display = display
             end
         end
-        function f:ClearModel() self.creature, self.unitGUIDShown = nil, nil end
+        function f:ClearModel() self.creature, self.model = nil, nil end
         function f:GetDisplayInfo()
             if world.displaysUncached then return 0 end
             if not self.touched then return world.blankDisplay or 0 end
