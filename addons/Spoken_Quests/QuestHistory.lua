@@ -4,7 +4,7 @@ local History = {}
 ns.QuestHistory = History
 
 local BATCH = 200
-local changed, running, rescan, pending, requestedLegacy, checkedKnown
+local changed, running, rescan, pending, requestedLegacy, turnIns
 local catalog, onChange, provider, allowsAlternative, rebuilding
 
 local function Call(api, ...)
@@ -87,8 +87,8 @@ local function ReadChoices()
     Batch()
 end
 
-function History.Start(saved, quests, allowed, callback)
-    History.completed, History.alternatives = saved, {}
+function History.Start(quests, allowed, callback)
+    History.completed, History.alternatives = {}, {}
     catalog, changed, onChange, allowsAlternative = quests, {}, callback, allowed
     local library = Call(GetLibQuestieDB, 6, addonName)
     provider = library and library.Quest
@@ -104,33 +104,34 @@ function History.Start(saved, quests, allowed, callback)
             end)
         end)
     end
-    if next(saved) then ReadChoices() end
 end
 
 function History.TurnedIn(id)
+    if not ValidID(id) then return end
+    if turnIns then turnIns[id] = true end
     Record(id)
     Notify()
 end
 
 local function Snapshot()
     local ids = Call(C_QuestLog and C_QuestLog.GetAllCompletedQuestIDs)
-    if type(ids) == "table" and next(ids) then return ids, true end
+    if type(ids) == "table" then return ids, true end
     if GetQuestsCompleted then
         local supplied = {}
-        local done = Call(GetQuestsCompleted, supplied)
-        if type(done) == "table" then return done, false end
-        if next(supplied) then return supplied, false end
+        local ok, done = pcall(GetQuestsCompleted, supplied)
+        if ok then return type(done) == "table" and done or supplied, false end
     end
-    if type(ids) == "table" then return ids, true end
 end
 
 function History.IsCompleted(id)
-    if History.completed[id] then return true end
     local flagged = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
-    if flagged then return Call(flagged, id) == true end
-    local supplied = {}
-    local done = Call(GetQuestsCompleted, supplied)
-    return (type(done) == "table" and done[id] or supplied[id]) == true
+    local done = Call(flagged, id)
+    if type(done) == "boolean" then return done end
+    if GetQuestsCompleted and not (C_QuestLog and C_QuestLog.GetAllCompletedQuestIDs) then
+        local legacy = Snapshot()
+        if legacy then return legacy[id] == true or legacy[id] == 1 end
+    end
+    return History.completed[id] == true
 end
 
 function History.Title(id)
@@ -145,21 +146,29 @@ local function Scan()
     end
     local source, array = Snapshot()
     local flag
-    if not source and not checkedKnown then
+    if not source then
         flag = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
-        if flag then
-            source, checkedKnown = catalog, true
-        end
+        if flag then source = catalog end
     end
     if not source then return end
     running = true
+    turnIns = {}
+    local snapshot = {}
     local position
     local function Batch()
         for _ = 1, BATCH do
             local key, value = next(source, position)
             if key == nil then
-                running = false
-                Notify()
+                -- A turn-in that arrived during the scan is newer than its snapshot.
+                for id in pairs(turnIns) do snapshot[id] = true end
+                for id in pairs(History.completed) do
+                    if not snapshot[id] then changed[id] = true end
+                end
+                for id in pairs(snapshot) do
+                    if not History.completed[id] then changed[id] = true end
+                end
+                History.completed, running, turnIns = snapshot, false, nil
+                if provider and next(changed) then ReadChoices() else Notify() end
                 if rescan then
                     rescan = false
                     History.Schedule()
@@ -168,11 +177,11 @@ local function Scan()
             end
             position = key
             if array then
-                Record(value)
+                if ValidID(value) then snapshot[value] = true end
             elseif flag then
-                if not History.completed[key] and Call(flag, key) == true then Record(key) end
-            elseif value == true or value == 1 then
-                Record(key)
+                if Call(flag, key) == true then snapshot[key] = true end
+            elseif ValidID(key) and (value == true or value == 1) then
+                snapshot[key] = true
             end
         end
         C_Timer.After(0.01, Batch)

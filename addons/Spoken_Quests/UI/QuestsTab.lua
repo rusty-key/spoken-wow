@@ -1846,7 +1846,7 @@ local function OnEvent(_, event, a, success)
     elseif event == "QUEST_QUERY_COMPLETE" then
         History.Schedule()
     elseif event == "QUEST_LOG_UPDATE" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" then
-        if event == "QUEST_REMOVED" then History.Schedule() end
+        if event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" then History.Schedule() end
         -- QUEST_LOG_UPDATE comes with every objective done, and in bursts: the list is drawn again
         -- once, a moment after the last, and only when the quests in the log have changed.
         if not QuestsTab.logPending and Visible() and C_Timer and C_Timer.After then
@@ -1875,9 +1875,7 @@ end
 function QuestsTab:Setup()
     C = _G.SpokenCompendium
     if not C or C:Tab("quests") or not _G.SpokenQuestsCompendium then return end
-    local char = VO.Addon.db.char
-    char.QuestHistory = char.QuestHistory or {}
-    History.Start(char.QuestHistory, Quests(), AllowsAlternative, HistoryChanged)
+    History.Start(Quests(), AllowsAlternative, HistoryChanged)
     History.EnterWorld()
     C:Register("quests", {
         label = L.COMPENDIUM_QUESTS,
@@ -1886,7 +1884,10 @@ function QuestsTab:Setup()
         build = Build,
         open = function() QuestsTab:Open() end,
         -- Come back to from another tab: where the player stands now, unless they chose here.
-        onShow = function() if selection == landed then selection = nil end end,
+        onShow = function()
+            if selection == landed then selection = nil end
+            History.Schedule()
+        end,
         enabled = function() return VO.Addon:IsPartOn() end,
         -- Unlock Unstarted Quests, on Spoken's page.
         unlock = {

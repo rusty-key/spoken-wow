@@ -145,7 +145,9 @@ local function Complete(id)
     stub.FireEvent("QUEST_TURNED_IN", id)
 end
 local function ResetCompletion(id)
-    completed[id], VO.Addon.db.char.QuestHistory[id] = nil, nil
+    completed[id] = nil
+    stub.FireEvent("QUEST_QUERY_COMPLETE")
+    stub.Advance(1.5)
 end
 -- A map with no quests and nothing above it.
 stub.world.playerMapID = 9999
@@ -1050,6 +1052,8 @@ do
     local log, done = questLog, completed[CANDLES]
     questLog = { CANDLES }
     ResetCompletion(CANDLES)
+    Expect("a quest completed before a reset shows as in progress when retaken",
+        RowOf(CANDLES).row.going and not RowOf(CANDLES).row.done, true)
     testPack.SoundLengthLookupByFileName["60-complete"] = 2
     Expect("a quest under way whose hand-in alone is voiced has none yet", Spoken:HasStory("quest", CANDLES), false)
     completed[CANDLES] = true
@@ -1057,8 +1061,10 @@ do
     Expect("...PlayStory then playing the hand-in", tostring(Spoken:PlayStory("quest", CANDLES)) .. " " .. Names(),
         "true 60-complete")
     Spoken:StopAll()
-    completed[CANDLES], VO.Addon.db.char.QuestHistory[CANDLES] = done, done
+    completed[CANDLES] = done
     testPack.SoundLengthLookupByFileName["60-complete"], questLog = nil, log
+    stub.FireEvent("QUEST_QUERY_COMPLETE")
+    stub.Advance(1.5)
 
     Spoken:SetPartOn("quests", false)
     Expect("with Quests switched off there is none", tostring(Spoken:HasStory("quest", KOBOLDS)) .. " "
@@ -1741,7 +1747,8 @@ do
     _G.C_QuestLog = {
         GetAllCompletedQuestIDs = function()
             bulkReads = bulkReads + 1
-            return ready and { SPARK, LEAD, SPARK, NUMBER_ONLY, DUPLICATE } or {}
+            return ready and stub.StartCharacter ~= "AnotherCharacter - Realm"
+                and { SPARK, LEAD, SPARK, NUMBER_ONLY, DUPLICATE } or {}
         end,
         GetTitleForQuestID = function(id)
             if id == SPARK and requests > 0 then return "Spark of Freedom" end
@@ -1788,15 +1795,14 @@ do
     Expect("the alternative is open but not completed",
         tostring(RowFor("A Sacrifice in Vain").row.locked) .. "|" .. tostring(RowFor("A Sacrifice in Vain").row.done),
         "false|false")
-    Expect("only the branch the player completed enters saved history", VO.Addon.db.char.QuestHistory[ALTERNATIVE], nil)
+    Expect("the alternative does not create a saved completion list", VO.Addon.db.char.QuestHistory, nil)
     Expect("an ordinary follow-up remains locked", Tab:Has(94485), false)
 
-    ready = false
     Reload("2.1.0", {
         SoundLengthLookupByFileName = { ["87491-complete"] = 2, ["94493-complete"] = 2, ["55296-complete"] = 2 },
         TextByFileName = { ["87491-complete"] = "La libertad.", ["94493-complete"] = "El sacrificio." },
     }, SPARK)
-    Expect("persisted historical discovery plays a newly installed recording even with an empty API snapshot",
+    Expect("the game's historical completion plays a newly installed recording",
         Play(L.QUEST_PART_COMPLETE), [[Interface\AddOns\Alliance\2.1.0\87491-complete.ogg]])
     Expect("a recording alone lists a completed quest outside the catalogue", Tab:Lists(NUMBER_ONLY), true)
     Tab:Open(ALTERNATIVE)
@@ -1818,7 +1824,7 @@ do
     Expect("another character does not inherit the exclusive discovery", Tab:Has(ALTERNATIVE), false)
     stub.StartCharacter = "Tester - Realm"
     Reload("2.5.0", { SoundLengthLookupByFileName = {} }, SPARK)
-    Expect("returning to the original character keeps their history", Tab:Has(SPARK), true)
+    Expect("returning to the original character reads their own history", Tab:Has(SPARK), true)
     _G.GetLibQuestieDB = nil
     Reload("2.5.0", { SoundLengthLookupByFileName = {} }, SPARK)
     Expect("removing QuestieDB keeps real completions", Tab:Has(SPARK), true)

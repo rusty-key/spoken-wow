@@ -6,12 +6,12 @@ local print = stub.print
 local Expect, Failures = H.Expecter(print)
 local path = here .. "/../../addons/Spoken_Quests/"
 
-local function Setup(saved, catalog)
+local function Setup(catalog)
     stub.ResetTimers()
     local ns = {}
     assert(loadfile(path .. "QuestHistory.lua"))("Spoken_Quests", ns)
     local history, updates = ns.QuestHistory, {}
-    history.Start(saved or {}, catalog or {}, function(id) return id ~= 14 end,
+    history.Start(catalog or {}, function(id) return id ~= 14 end,
         function(ids) updates[#updates + 1] = ids end)
     return history, updates
 end
@@ -36,7 +36,7 @@ local quests = Provider({ [10] = { 11, 14, 18 }, [11] = { 10, 12 }, [12] = { 11 
 _G.GetLibQuestieDB = function(contract, addon)
     if contract == 6 and addon == "Spoken_Quests" then return { Quest = quests } end
 end
-local history, updates = Setup({ [20] = true })
+local history, updates = Setup()
 history.EnterWorld()
 Expect("a large native snapshot yields before finishing", history.completed[1502], nil)
 stub.Advance(0.5)
@@ -54,7 +54,7 @@ Expect("repeated snapshots reuse known choices", reads, firstReads)
 Expect("an identical re-scan does not refresh", #updates, 1)
 history.TurnedIn(17)
 history.TurnedIn(17)
-Expect("live turn-ins persist exactly once", #updates, 2)
+Expect("live turn-ins update the session exactly once", #updates, 2)
 
 _G.GetLibQuestieDB = nil
 _G.C_QuestLog = nil
@@ -70,18 +70,19 @@ Expect("legacy query is requested once", queries, 1)
 _G.GetQuestsCompleted = nil
 _G.QueryQuestsCompleted = nil
 _G.IsQuestFlaggedCompleted = function(id) return id == 32 end
-history = Setup({}, { [32] = {}, [33] = {} })
+history = Setup({ [32] = {}, [33] = {} })
 history.EnterWorld()
 Expect("clients without bulk history scan known IDs", history.completed[32], true)
 Expect("the per-quest fallback ignores incomplete quests", history.completed[33], nil)
 _G.IsQuestFlaggedCompleted = nil
-history = Setup({ [99] = true })
+history = Setup()
 history.EnterWorld()
-Expect("with no game APIs a saved completion remains known", history.completed[99], true)
+Expect("with no game APIs no completion is inferred", next(history.completed), nil)
 history.TurnedIn(100)
 Expect("live turn-ins still work without a history API", history.completed[100], true)
 
-history = Setup({ [8747] = true })
+history = Setup()
+history.TurnedIn(8747)
 stub.Advance(0.25)
 Expect("without QuestieDB no choices are inferred from a quest ID", next(history.alternatives), nil)
 
@@ -94,7 +95,8 @@ _G.GetLibQuestieDB = function(contract, addon)
         if owner == addon then corrected = fn end
     end }
 end
-history = Setup({ [10] = true })
+history = Setup()
+history.TurnedIn(10)
 stub.Advance(0.25)
 Expect("the optional data source supplies reciprocal one-time quest choices", history.alternatives[11], true)
 Expect("choices are not followed transitively", history.alternatives[16], nil)
@@ -114,13 +116,31 @@ Expect("a correction can remove an alternative", history.alternatives[16], nil)
 Expect("a correction can add an alternative", history.alternatives[12], true)
 Expect("corrections leave actual history intact", history.completed[11], true)
 
-local saved = {}
-for i = 1000, 1500 do saved[i] = true end
-history = Setup(saved)
+local ids = {}
+for i = 1000, 1500 do ids[#ids + 1] = i end
+_G.C_QuestLog = { GetAllCompletedQuestIDs = function() return ids end }
+history = Setup()
+history.EnterWorld()
 history.TurnedIn(10)
 stub.Advance(0.5)
 Expect("turn-ins during a batched rebuild reveal choices", history.alternatives[12], true)
 _G.GetLibQuestieDB = nil
+
+local current = { 21, 22 }
+_G.C_QuestLog = { GetAllCompletedQuestIDs = function() return current end }
+history, updates = Setup()
+history.EnterWorld()
+Expect("the daily is complete before reset", history.IsCompleted(21), true)
+current = { 22 }
+history.Schedule(0)
+stub.Advance(0.25)
+Expect("a daily missing from the latest game snapshot stops being completed", history.IsCompleted(21), false)
+Expect("a reset invalidates the affected quest row", updates[#updates][21], true)
+Expect("a reset preserves unaffected completions", history.IsCompleted(22), true)
+current = {}
+history.Schedule(0)
+stub.Advance(0.25)
+Expect("an empty game snapshot clears the last completion", history.IsCompleted(22), false)
 
 if Failures() > 0 then os.exit(1) end
 print("\nAll quest history tests passed")

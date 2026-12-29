@@ -1933,10 +1933,10 @@ add a row. Add missing catalogue entries through the Compendium export described
 
 `QuestHistory.lua` reads `C_QuestLog.GetAllCompletedQuestIDs` after entering the world and
 supports the legacy `GetQuestsCompleted` and `QueryQuestsCompleted` APIs. `QUEST_TURNED_IN`
-records the ID immediately. Delayed refreshes also pick up completion flags the client sends
-later. The historical scan processes IDs in batches and adds them to
-`SpokenQuestsSettings.char[character].QuestHistory`. Empty or partial snapshots do not erase
-saved entries. When only `IsQuestFlaggedCompleted` exists, Spoken can check IDs it already knows.
+updates the in-session list immediately. Delayed refreshes also pick up completion flags the
+client sends later. Each scan replaces the in-session list in batches, so a quest that resets
+can show as in progress again. When only `IsQuestFlaggedCompleted` exists, Spoken can check
+catalogue IDs.
 Quests omitted entirely by the client, including old repeatable quests whose flags were reset,
 cannot be recovered from native history. The API can also report flags the game awarded without
 a separate turn-in.
@@ -1948,7 +1948,7 @@ match the character's race and class. A prerequisite, follow-up, or one-way lock
 never reveals a quest. Only actual completions reveal alternatives. Their offer, progress,
 and hand-in can play without adding to the character's completion count.
 
-Spoken rebuilds alternatives from saved completions in batches on login and checks new
+Spoken rebuilds alternatives from current completions in batches on login and checks new
 turn-ins as they arrive. When QuestieDB supports correction notifications (contract 7),
 quest corrections also refresh the choices. On contract 6, reload to pick up later corrections.
 Without a compatible QuestieDB, completed quests remain searchable and playable, and Spoken
