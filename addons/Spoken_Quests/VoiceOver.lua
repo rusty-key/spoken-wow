@@ -2104,24 +2104,23 @@ local function OpenPageHasQuests()
     return GetNumGossipActiveQuests() > 0 or GetNumGossipAvailableQuests() > 0
 end
 
---- Kept for the next right-click on this NPC, which comes before its window can say. Taken as the
---- window is read, not as it opens: until then the NPC and text can still be the last window's.
-local function NoteRepeatingGreeting(self, text)
+--- For the next right-click on this NPC. Called as the window is read, not as it opens: until then
+--- the NPC and text can still be the last window's.
+local function NoteRepeatingGreeting(self, guid, text)
     -- A page behind an option does not list the quests the NPC opens with.
     if gossipOptionPicked then
         return
     end
-    local key = LastingSpeakerKey(Utils:GetNPCGUID())
+    local key = LastingSpeakerKey(guid)
     if key then
-        -- Which line, as one muted since is not read, and a click that muted for it would leave
-        -- the NPC silent.
+        -- The line, not a flag: the player can mute or unmute it before the next click.
         self.db.char.npcsRepeatingGreeting[key] = not OpenPageHasQuests()
             and LineKey({ event = Enums.SoundEvent.Gossip, text = text }) or nil
     end
 end
 
---- Whether an NPC's next greeting is likely read, asked before its window opens. Muting for a
---- greeting that is not read silences the NPC for nothing, so an unsure answer is no.
+--- A guess, made before the window opens. Muting for a greeting that is not read silences the NPC
+--- for nothing, so an unsure answer is no.
 function Addon:ExpectsGreetingRead(guid)
     local frequency = self.db.profile.Audio.GossipFrequency
     if frequency == Enums.GossipFrequency.Always or not self:HasHeardAnyGreeting(guid) then
@@ -2358,7 +2357,7 @@ function Addon:QUEST_GREETING(event, manual)
         GiveVoiceBack(event)
         return
     end
-    NoteRepeatingGreeting(self, greetingText)
+    NoteRepeatingGreeting(self, guid, greetingText)
 
     if not self:ShouldPlayGossip(guid, greetingText, manual) then
         GiveVoiceBack(event)
@@ -2428,7 +2427,7 @@ function Addon:GOSSIP_SHOW(event, manual)
         GiveVoiceBack(event)
         return
     end
-    NoteRepeatingGreeting(self, gossipText)
+    NoteRepeatingGreeting(self, guid, gossipText)
 
     if not self:ShouldPlayGossip(guid, gossipText, manual, gossipOptionPicked) then
         GiveVoiceBack(event)
