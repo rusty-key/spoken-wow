@@ -63,7 +63,7 @@ login: Spoken and Places then load every language a saved profile reads, and kee
 Spoken Reads section holds Read in Battlegrounds. Under Spoken's Developer page are Places Debug
 Messages (`debug`) and Offer Unfinished Translations (`languagePreview`).
 
-Four settings have no row. `loreDiscoveredOnly` (on by default), `loreUndiscoveredOnly` (off) and `loreVoicedOnly` (off) are the tab's filter menu,
+Four settings have no row. `loreDiscoveredOnly`, `loreUndiscoveredOnly` and `loreVoicedOnly` (all off by default) are the tab's filter menu,
 `mapPanelCollapsed` is the panel's close button and side tab, and `audioPack` is `/spp audio`.
 
 ### Where they are saved

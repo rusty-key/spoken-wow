@@ -154,18 +154,15 @@ local tab = SpokenCompendium:Tab("bosses")
 Expect("...after Setup", tab ~= nil and tab.label, "Bosses")
 Expect("...a tab of its own after the readables'", tab.order, 3)
 Expect("...with Unlock Unfound Bosses, off", tab.unlock ~= nil and tab.unlock.get(), false)
-Expect("Found Only is on in a fresh profile", SpokenBossesSettings.compendiumFoundOnly, true)
+Expect("Found Only is off in a fresh profile", SpokenBossesSettings.compendiumFoundOnly, false)
 Expect("Unlock Unfound Bosses is off in a fresh profile", SpokenBossesSettings.unlockUnfound, false)
-SpokenBossesSettings.compendiumFoundOnly = false
+SpokenBossesSettings.compendiumFoundOnly = true
 Bosses:InitDB()
-Expect("...and an explicit off stays off through the next start", SpokenBossesSettings.compendiumFoundOnly, false)
+Expect("...and an explicit on stays on through the next start", SpokenBossesSettings.compendiumFoundOnly, true)
 -- A profile saved before the marker existed.
-SpokenBossesSettings.foundOnlyDefaultOn = nil
+SpokenBossesSettings.foundOnlyDefaultOff, SpokenBossesSettings.foundOnlyDefaultOn = nil, true
 Bosses:InitDB()
-Expect("...an off stored before it was on by default is turned on once", SpokenBossesSettings.compendiumFoundOnly, true)
-SpokenBossesSettings.compendiumFoundOnly = false
-Bosses:InitDB()
-Expect("...and turned off again, it stays off", SpokenBossesSettings.compendiumFoundOnly, false)
+Expect("...an on stored while it was on by default is turned off once", SpokenBossesSettings.compendiumFoundOnly, false)
 -- The tests below are about the unfiltered list, so Found Only stays off.
 
 local window
@@ -461,11 +458,7 @@ Expect("...a dungeon lists only the bosses met", Has(Shown(), "Edwin VanCleef") 
 tab.unlock.set(true)
 Shown()
 local second = SpokenBosses.maps[36][2][1]
-Expect("Unlock Unfound Bosses shows unfound bosses even with Found Only on", RowFor(second).row.locked, false)
-tab.unlock.set(false)
-Bosses.list.opts.onlySet(false)
-tab.unlock.set(true)
-Shown()
+Expect("Unlock Unfound Bosses takes Found Only off", Bosses.list.opts.onlyGet(), false)
 Expect("Unlock Unfound Bosses opens every one", RowFor(second).row.locked, false)
 Expect("...and greys nothing for having none found: not the dungeon, nor the continent", tostring(RowFor("Deadmines").row.none) .. "|" .. tostring(RowFor("Eastern Kingdoms").row.none), "false|false")
 Click(second)
@@ -502,8 +495,8 @@ do
     Bosses.IsBossFound = isFound
     tab.unlock.set(true)
     Pick("Found Only")
-    Expect("Found Only is shown chosen though Unlock Unfound Bosses lists every one", Saved() .. "|"
-        .. tostring(stub.OpenDropdown(menu)[2].checked) .. "|" .. tostring(Has(Shown(), second)), "true|false|true|true")
+    Expect("Found Only picked with Unlock Unfound Bosses on filters", Saved() .. "|"
+        .. tostring(stub.OpenDropdown(menu)[2].checked) .. "|" .. tostring(Has(Shown(), second)), "true|false|true|false")
     tab.unlock.set(false)
     Pick("All")
     Expect("...and All takes the filter off", Saved(), "false|false")
@@ -582,12 +575,12 @@ do
     panel.layout:Refresh()
 end
 SpokenBossesSettings.unlockUnfound = true
-SpokenBossesSettings.compendiumFoundOnly = false
+SpokenBossesSettings.compendiumFoundOnly = true
 SpokenBossesCharacter.found["36:edwin vancleef"] = true
 local reset = panel.layout.defaults
 reset.scripts.OnClick(reset)
 stub.popups[#stub.popups].dialog.OnAccept()
-Expect("its Defaults put Found Only back on", SpokenBossesSettings.compendiumFoundOnly, true)
+Expect("its Defaults put Found Only back off", SpokenBossesSettings.compendiumFoundOnly, false)
 Expect("...and Unfound Only off", SpokenBossesSettings.compendiumUnfoundOnly, false)
 Expect("...and leave Unlock Unfound Bosses, which Spoken's page resets", SpokenBossesSettings.unlockUnfound, true)
 Expect("...and keep the bosses this character has met", SpokenBossesCharacter.found["36:edwin vancleef"], true)

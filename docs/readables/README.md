@@ -414,11 +414,11 @@ Spoken's `Data/Dungeons.lua`). A continent's banner counts each readable once, s
 be less than the sum of its zones'.
 
 **What the list keeps.** The search box looks in names only: a search naming a place lists
-everything under it, a title lists itself under its place. The filter menu has one choice of All, Found Only (the
-default) and Unfound Only, which leave out what has nothing found or nothing left
+everything under it, a title lists itself under its place. The filter menu has one choice of All (the
+default), Found Only and Unfound Only, which leave out what has nothing found or nothing left
 to find; Voiced Only, which leaves out what has nothing voiced and takes it from the counts; By Zone (the
 default) or By Type, and the window's Unlock Unfound Readables, which makes every one readable
-here and lists them all even with Found Only on. Without it a readable not found yet is greyed with a padlock, and its page says to open it in
+here and takes Found Only off as it is turned on. Without it a readable not found yet is greyed with a padlock, and its page says to open it in
 the world. Carrying a readable's item in the bags finds it too, unopened, so a quest note handed
 in unread is not locked for good; it is not marked heard. Opening the tab also finds the readables of
 completed quests that cannot be done without them (`quests` in `Data/BookInfo.lua`: the quest hands it

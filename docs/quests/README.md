@@ -2118,7 +2118,7 @@ after where it is on its page; zone and group counts include it, and a page's co
 are in progress. The list follows the log while it is open (`QUEST_LOG_UPDATE`,
 `QUEST_ACCEPTED`, `QUEST_REMOVED`, drawn again once a burst is over and only when the log's
 quests changed). The rest are locked unless Unlock Unstarted Quests is on, which Spoken's page
-shows in its Compendium section. The filter menu offers one choice of All, Started Only and Unstarted Only, then Voiced Only as a checkbox. Started Only is on until it is turned off (`FoundOnly` unset reads as on; the setting is the account's), and leaves nothing out while Unlock Unstarted Quests is on. Unstarted Only (`UnfoundOnly`) leaves out started quests and what holds no other. Voiced Only leaves
+shows in its Compendium section. The filter menu offers one choice of All, Started Only and Unstarted Only, then Voiced Only as a checkbox. All is the default (`FoundOnly` unset reads as off; the setting is the account's), and turning Unlock Unstarted Quests on takes Started Only off, or it would hide what was just unlocked. Unstarted Only (`UnfoundOnly`) leaves out started quests and what holds no other. Voiced Only leaves
 out the quests no voice pack has the offer, the progress or the hand-in of, with any line or banner left with nothing, and counts
 only what it lists. That switch and the filters are kept in
 `SpokenQuestsSettings.global.Compendium`.

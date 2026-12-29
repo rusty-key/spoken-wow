@@ -59,7 +59,7 @@ local defaults = {
 	-- Azeroth's Compendium (UI/Readables.lua): every readable openable, found or not; and the
 	-- list leaving out those not found.
 	unlockUnfound = false,
-	compendiumFoundOnly = true,
+	compendiumFoundOnly = false,
 	compendiumUnfoundOnly = false,
 	compendiumVoicedOnly = false,
 	-- On, its tree is zones then types; off, the types alone.
@@ -84,11 +84,11 @@ local function FillDefaults()
 			SpokenReadablesSettings[key] = value
 		end
 	end
-	-- A Found Only saved off before it was on by default would read as the player's choice: turned
-	-- on once behind this marker. An off set after that is kept.
-	if not SpokenReadablesSettings.foundOnlyDefaultOn then
-		SpokenReadablesSettings.foundOnlyDefaultOn = true
-		SpokenReadablesSettings.compendiumFoundOnly = true
+	-- A Found Only saved while it was on by default cannot be told from the player's choice: turned off
+	-- once behind this marker. An on set after that is kept.
+	if not SpokenReadablesSettings.foundOnlyDefaultOff then
+		SpokenReadablesSettings.foundOnlyDefaultOff, SpokenReadablesSettings.foundOnlyDefaultOn = true, nil
+		SpokenReadablesSettings.compendiumFoundOnly = false
 	end
 end
 

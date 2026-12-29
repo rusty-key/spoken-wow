@@ -122,14 +122,8 @@ local function Unlocked()
     return Global().UnlockUnfound == true
 end
 
-local function FoundChosen()
-    return Global().FoundOnly ~= false
-end
-
--- Started Only is on by default: applied while everything is unlocked, it would hide what the
--- player just unlocked, and the switch would seem to do nothing.
 local function OnlyFound()
-    return FoundChosen() and not Unlocked()
+    return Global().FoundOnly == true
 end
 
 local function OnlyUnfound()
@@ -1703,7 +1697,7 @@ local function Build(panel)
         search = L.QUESTS_SEARCH,
         none = L.QUESTS_NONE,
         only = L.QUESTS_FOUND_ONLY,
-        onlyGet = FoundChosen,
+        onlyGet = OnlyFound,
         onlySet = function(on) Global().FoundOnly = on end,
         unfound = L.QUESTS_UNFOUND_ONLY,
         unfoundGet = OnlyUnfound,
@@ -1881,6 +1875,8 @@ function QuestsTab:Setup()
             get = function() return Unlocked() end,
             set = function(value)
                 Global().UnlockUnfound = value and true or false
+                -- Started Only would hide what was just unlocked, and the switch would seem to do nothing.
+                if value then Global().FoundOnly = false end
                 QuestsTab:Refresh()
                 -- Open in Azeroth's Compendium shows on an unstarted quest by it, on any window open.
                 for _, refresh in ipairs({ "RefreshGiverButton", "RefreshLogButton", "RefreshMapButton" }) do

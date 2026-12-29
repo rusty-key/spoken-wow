@@ -4,8 +4,9 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Unlock Unfound Readables and Unlock Unstarted Quests now show everything in the Compendium,** even
-  with Found Only or Started Only on. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium now lists everything until you filter it.** Turning on an Unlock switch also shows
+  everything, and Started Only, Discovered Only and Found Only work while it is on.
+  *([rusty-key](https://github.com/rusty-key))*
 - **With Stop When Window Closes on, a line also stops when the window's text changes:** another gossip
   page, a quest you pick, or a quest's reward page. To hear progress text to its end, turn off Stop
   Progress Text on Reward Page under it. *([rusty-key](https://github.com/rusty-key))*

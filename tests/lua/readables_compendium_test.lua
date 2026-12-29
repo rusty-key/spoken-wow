@@ -57,14 +57,14 @@ for _, file in ipairs({ "Locale/enUS", "Checksum", "Core", "Language", "Reader",
     assert(loadfile(READABLES .. file .. ".lua"))("Spoken_Readables", B)
 end
 B:InitDB()
-Expect("Found Only is on in a fresh profile", SpokenReadablesSettings.compendiumFoundOnly, true)
+Expect("Found Only is off in a fresh profile", SpokenReadablesSettings.compendiumFoundOnly, false)
 Expect("Unlock Unfound Readables is off in a fresh profile", SpokenReadablesSettings.unlockUnfound, false)
-SpokenReadablesSettings.compendiumFoundOnly = false
+SpokenReadablesSettings.compendiumFoundOnly = true
 B:InitDB()
-Expect("...and an explicit off stays off", SpokenReadablesSettings.compendiumFoundOnly, false)
-SpokenReadablesSettings.foundOnlyDefaultOn = nil
+Expect("...and an explicit on stays on", SpokenReadablesSettings.compendiumFoundOnly, true)
+SpokenReadablesSettings.foundOnlyDefaultOff, SpokenReadablesSettings.foundOnlyDefaultOn = nil, true
 B:InitDB()
-Expect("an off stored before it was on by default is turned on once", SpokenReadablesSettings.compendiumFoundOnly, true)
+Expect("an on stored while it was on by default is turned off once", SpokenReadablesSettings.compendiumFoundOnly, false)
 SpokenReadablesSettings.compendiumFoundOnly = false
 -- The tests below are about the unfiltered list, so Found Only stays off.
 B:SetupSource()
@@ -724,14 +724,23 @@ Expect("Found Only leaves out what is not found", Has(list, "Ranger Captain Alle
 Expect("...Other Lands' and Battlegrounds' banners too, holding nothing found",
     Has(list, L.GROUP_LANDS) or Has(list, L.GROUP_BATTLEGROUNDS), false)
 Expect("...and keeps what is", Has(list, "Westfall") and Has(list, "Elwynn Forest"), true)
-SpokenCompendium:Tab("readables").unlock.set(true)
-list = Shown()
-Expect("Unlock Unfound Readables lists every one at once, despite Found Only",
-    Has(list, L.GROUP_UNKNOWN) and Has(list, L.GROUP_LANDS) and Has(list, L.GROUP_BATTLEGROUNDS), true)
-Expect("...Found Only still shown chosen in the menu", stub.OpenDropdown(panel.filterMenu)[2].checked, true)
-SpokenCompendium:Tab("readables").unlock.set(false)
-Expect("...and switched off, Found Only leaves them out again", Has(Shown(), L.GROUP_UNKNOWN), false)
-SpokenReadablesSettings.compendiumFoundOnly = false
+do
+    local unlock, menu = SpokenCompendium:Tab("readables").unlock, panel.filterMenu
+    local function Ticked(n) return stub.OpenDropdown(menu)[n].checked end
+    unlock.set(true)
+    list = Shown()
+    Expect("Unlock Unfound Readables lists every one at once, the menu on All",
+        Has(list, L.GROUP_UNKNOWN) and Has(list, L.GROUP_LANDS) and Has(list, L.GROUP_BATTLEGROUNDS) and Ticked(1), true)
+    stub.PickDropdown(menu, L.READABLES_FOUND_ONLY)
+    Expect("...Found Only picked after it filters", Has(Shown(), L.GROUP_UNKNOWN), false)
+    unlock.set(false)
+    Expect("...and stays picked with the switch off", Ticked(2), true)
+    stub.PickDropdown(menu, L.READABLES_UNFOUND_ONLY)
+    unlock.set(true)
+    Expect("...Unfound Only is left as it was", Ticked(3), true)
+    unlock.set(false)
+    stub.PickDropdown(menu, "All")
+end
 
 -- Opening one in the world finds it, and the tab open meanwhile says so at once.
 Click("Elwynn Forest")

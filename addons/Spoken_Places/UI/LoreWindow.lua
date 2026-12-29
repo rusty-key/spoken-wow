@@ -343,14 +343,9 @@ function SpokenPlaces:IsLocked(mapID, key)
 	return not self:IsFound(mapID, key)
 end
 
--- Discovered Only, in the filter menu: the places not found are left out of the list unless
--- Unlock Undiscovered Places is on, since that setting means the player wants the complete list.
-local function FoundChosen()
-	return SpokenPlaces:Get("loreDiscoveredOnly") == true
-end
-
+-- Discovered Only, in the filter menu: the places not found are left out of the list.
 local function OnlyFound()
-	return FoundChosen() and not SpokenPlaces:ShowsUndiscovered()
+	return SpokenPlaces:Get("loreDiscoveredOnly") == true
 end
 
 local function OnlyUnfound()
@@ -898,7 +893,7 @@ local function BuildPanel(p)
 		search = L.LORE_SEARCH,
 		none = L.LORE_SEARCH_NONE,
 		only = L.LORE_DISCOVERED_ONLY,
-		onlyGet = FoundChosen,
+		onlyGet = OnlyFound,
 		onlySet = function(on) SpokenPlaces:Set("loreDiscoveredOnly", on) end,
 		unfound = L.LORE_UNDISCOVERED_ONLY,
 		unfoundGet = OnlyUnfound,
@@ -1009,6 +1004,8 @@ function SpokenPlaces:SetupLoreWindow()
 			get = function() return SpokenPlaces:Get("showUndiscovered") == true end,
 			set = function(value)
 				SpokenPlaces:Set("showUndiscovered", value)
+				-- Discovered Only would hide what was just unlocked, and the switch would seem to do nothing.
+				if value then SpokenPlaces:Set("loreDiscoveredOnly", false) end
 				if SpokenPlaces.ApplyPanelOptions then SpokenPlaces:ApplyPanelOptions() end
 				SpokenPlaces:RefreshLoreWindow()
 			end,
