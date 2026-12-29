@@ -917,23 +917,26 @@ local function QuestStem(id, moment)
     return format("%d-%s", id, moment)
 end
 
+--- The first installed pack's `tableName[key]`, or nil where none has it.
+---@param tableName string
+---@param key any
+---@return any
+local function FirstIn(tableName, key)
+    for _, module in DataModules:GetModules() do
+        local value = module[tableName] and module[tableName][key]
+        if value then
+            return value
+        end
+    end
+end
+
 -- Voiced Only checks thousands of lines. Only build a speaker GUID and fill player tokens
 -- where a pack or the client's wording table can select a different file.
 function DataModules:HasQuestVariants(id, moment)
     local stem = QuestStem(id, moment)
-    local own = GossipText and GossipText.QuestWordingLookup
-    if own and own[stem] then return true end
-    for _, module in self:GetModules() do
-        local words = TextLookup(module, "QuestWordingLookup")
-        if (words and words[stem])
-            or (module.QuestFileLookupByNPCID and module.QuestFileLookupByNPCID[stem])
-            or (module.QuestFileLookupByObjectID and module.QuestFileLookupByObjectID[stem])
-            or (module.QuestFileLookupByNPCBody and module.QuestFileLookupByNPCBody[stem])
-            or (module.QuestFileLookupByNPCSex and module.QuestFileLookupByNPCSex[stem]) then
-            return true
-        end
-    end
-    return false
+    return next(CollectTexts("QuestWordingLookup", stem, true, {})) ~= nil
+        or (FirstIn("QuestFileLookupByNPCID", stem) or FirstIn("QuestFileLookupByObjectID", stem)
+            or FirstIn("QuestFileLookupByNPCBody", stem) or FirstIn("QuestFileLookupByNPCSex", stem)) ~= nil
 end
 
 --- A quest moment's file: `{questID}-{event}`, or, where the moment has more than one wording
@@ -988,19 +991,6 @@ function DataModules:GetQuestFileForGiver(soundData)
         local byGiver = module[name] and module[name][soundData.fileName]
         if byGiver and byGiver[id] then
             return byGiver[id]
-        end
-    end
-end
-
---- The first installed pack's `tableName[key]`, or nil where none has it.
----@param tableName string
----@param key any
----@return any
-local function FirstIn(tableName, key)
-    for _, module in DataModules:GetModules() do
-        local value = module[tableName] and module[tableName][key]
-        if value then
-            return value
         end
     end
 end

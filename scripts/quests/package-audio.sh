@@ -175,7 +175,7 @@ trap 'rm -f "$plan"; rm -rf "$staging"' EXIT
 
 echo "planning..."
 (cd "$QUESTS" && "$PYTHON" tools/plan_transcode.py --store "$STORE" --format "$FORMAT" \
-  --threshold "$THRESHOLD") > "$plan"
+  --threshold "$THRESHOLD" --language "$LANGUAGE") > "$plan"
 count="$(wc -l <"$plan" | tr -d ' ')"
 
 # Directories first in one pass, so placing the clips below is a flat run of cp rather

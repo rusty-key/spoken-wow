@@ -978,14 +978,23 @@ def export_corpus(path, check=False, verbose=True):
     return True
 
 
-def export_ignores(path, check=False, verbose=True):
-    """line_ignore -> corpus/ignored.json.
+def ignore_rows(cur, lang="enUS", team=None):
+    """{lineId: reason} for the lines `lang`'s pack leaves out. Another team's ignore in `lang` is
+    for its own pack only, and the build connects as the owner, whom row-level security does not
+    bind, so the team is filtered here: `team`, else the language's plain team."""
+    cur.execute(
+        """select distinct on ("lineId") "lineId", "reason" from "line_ignore"
+            where "lang" is null
+               or ("lang" = %(lang)s
+                   and ("teamId" is null or "teamId" = coalesce(%(team)s::uuid, team_of_lang(%(lang)s))))
+            order by "lineId", "lang" nulls first""",
+        {"lang": lang, "team": team},
+    )
+    return dict(cur.fetchall())
 
-    The same shape deploy/web/sql/export_ignores.sql produced, and the reason that file and
-    a `require-droplet` Makefile target can go: the ignore list used to be exported over ssh
-    from the droplet, because the droplet's database was the only one that had it. The
-    corpus lives in Postgres now and `make quests-sync` brings the rows home, so this is a
-    local read like every other export here.
+
+def export_ignores(path, lang="enUS", team=None, check=False, verbose=True):
+    """line_ignore -> `lang`'s ignore list, which its pack build reads.
 
     Sorted by lineId and carrying no author: the file is read by the Python CLI and by
     rsync, which want a stable diff and have no use for an account. Provenance stays in the
@@ -997,15 +1006,8 @@ def export_ignores(path, check=False, verbose=True):
     conn = connect()
     try:
         with conn, conn.cursor() as cur:
-            # The English pack's list: ignored everywhere, or in English. Another language's
-            # decision is its own and does not reach this pack. A line ignored at both levels
-            # is listed once, with the global reason.
-            cur.execute(
-                """select distinct on ("lineId") "lineId", "reason" from "line_ignore"
-                    where "lang" is null or "lang" = 'enUS'
-                    order by "lineId", "lang" nulls first"""
-            )
-            ignored = [{"lineId": line_id, "reason": reason} for line_id, reason in cur.fetchall()]
+            ignored = [{"lineId": line_id, "reason": reason}
+                       for line_id, reason in ignore_rows(cur, lang, team).items()]
     finally:
         conn.close()
 

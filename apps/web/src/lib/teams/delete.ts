@@ -38,7 +38,7 @@ export const DELETED = [
   "line_override", "text_override",
   // Its roster, generation settings and lexicon.
   "voice_assignment", "voice", "voice_clone", "voice_sample", "fish_reference",
-  "generation_setting_locale", "generation_setting", "npc_direction_locale", "lexicon_change",
+  "generation_setting_locale", "generation_setting", "voice_effect", "npc_direction_locale", "lexicon_change",
   "pronunciation_lexicon_locale", "pronunciation_lexicon", "team_lexicon_dictionary",
   // Its voice designs: the account voices stay with their holders, the audio in the bucket.
   "voice_feedback", "voice_design_showing", "voice_design_feedback_summary", "voice_design_review", "voice_design_clip", "voice_design",

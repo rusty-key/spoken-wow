@@ -7,7 +7,8 @@
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
-import { LiteButton, LiteCheckbox, ROW_BUTTON, ROW_LINE } from "@/components/LiteControls";
+import { cn } from "@/lib/utils";
+import { LiteButton, LiteCheckbox, ON_ROW_HOVER, ROW_BUTTON, ROW_LINE } from "@/components/LiteControls";
 import { NewFlavorForm, NewGenderForm, NewTypeForm, type RosterEdits } from "@/components/RosterEdits";
 import SearchSelect from "@/components/SearchSelect";
 import { useUiText } from "@/components/UiTextProvider";
@@ -41,12 +42,18 @@ const PROVENANCE_PILLS: Record<Provenance, { short: string }> = {
   none: { short: "?" },
 };
 
+export function provenanceShort(provenance: Provenance): string {
+  return PROVENANCE_PILLS[provenance].short;
+}
+
 export function ProvenanceBadge({ provenance }: { provenance: Provenance }) {
   const words = useUiText().npc;
   const pill = PROVENANCE_PILLS[provenance];
   return (
     <Badge variant="outline" className="cursor-help px-1.5 py-0 leading-5" title={words.provenanceHints[provenance]}>
-      {pill.short}
+      {/* The letter alone is read aloud as a letter; a tooltip reaches no keyboard or screen reader. */}
+      <span aria-hidden>{pill.short}</span>
+      <span className="sr-only">{words.provenanceHints[provenance]}</span>
     </Badge>
   );
 }
@@ -63,7 +70,8 @@ function DoubtBadge() {
       className="cursor-help border-amber-500/60 px-1.5 py-0 leading-5 text-amber-600 dark:text-amber-400"
       title={words.doubtBadge}
     >
-      {words.doubt}
+      <span aria-hidden>{words.doubt}</span>
+      <span className="sr-only">{words.doubtBadge}</span>
     </Badge>
   );
 }
@@ -124,6 +132,7 @@ export default function SpeakerCell({
   readOnly,
   busy,
   lockType = false,
+  revealOnRowHover = false,
   onSave,
 }: {
   npc: NpcSummary;
@@ -135,6 +144,8 @@ export default function SpeakerCell({
   busy: boolean;
   /** Race and gender are the row's key, not an answer: only the flavor and doubt are offered. */
   lockType?: boolean;
+  /** Hide the settled answer's Edit until its row (`group/row`) is hovered or focused. */
+  revealOnRowHover?: boolean;
   onSave: (answer: SpeakerAnswer) => void;
 }) {
   const [race, setRace] = useState(npc.race ?? "");
@@ -187,7 +198,7 @@ export default function SpeakerCell({
           <span>{speaker(npc)}</span>
           <ProvenanceBadge provenance={npc.provenance} />
           {npc.doubtful ? <DoubtBadge /> : null}
-          <LiteButton className={ROW_BUTTON} onClick={() => setEditing(true)}>
+          <LiteButton className={cn(ROW_BUTTON, revealOnRowHover && ON_ROW_HOVER)} onClick={() => setEditing(true)}>
             {words.edit}
           </LiteButton>
         </div>

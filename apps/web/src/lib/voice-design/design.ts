@@ -154,8 +154,6 @@ async function prepareRemix(input: RemixInput, deps: DesignDeps) {
   const parent = await found(deps.read, input.lang, input.id);
   const refused = holderRefusal(parent, input.userId);
   if (refused) throw new DesignError(refused, 403);
-  // Voice Remix is for voices designed here: a picked one may be a clone of somebody's real voice.
-  if (isPicked(parent)) throw new DesignError(`v${parent.version}'s voice was picked from ElevenLabs, not designed here, so it is not remixed`);
   const parentArchetype = typeof parent.analysis?.archetype === "string" ? parent.analysis.archetype : null;
   const described = describedBy(input.revisionHeard, input.archetype || parentArchetype);
   const remix = () => deps.remix({ voiceId: parent.voiceId!, changes, text: previewText, ...input.settings }, input.apiKey);

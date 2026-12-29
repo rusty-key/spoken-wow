@@ -12,13 +12,18 @@ const RETRIES = 5;
 const MAX_RETRY_AFTER_S = 30;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const NULL_BODY = new Set([101, 103, 204, 205, 304]);
+
 // The archive's CDN answers 429 to a burst and drops the odd connection, so one refused clip must
-// not fail a whole pack's build.
+// not fail a whole pack's build. A connection can also drop after the headers, while the body
+// streams in ("terminated: read ECONNRESET"), so the body is read here, inside the retry.
 export async function fetchRetrying(url, fetchImpl = fetch, wait = sleep) {
   for (let attempt = 0; ; attempt++) {
     let res;
     try {
-      res = await fetchImpl(url);
+      const sent = await fetchImpl(url);
+      const body = NULL_BODY.has(sent.status) ? null : await sent.arrayBuffer();
+      res = new Response(body, { status: sent.status, statusText: sent.statusText, headers: sent.headers });
     } catch (error) {
       if (attempt === RETRIES) throw error;
       await wait(2 ** attempt * 1000);

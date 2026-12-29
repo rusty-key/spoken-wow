@@ -11,7 +11,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import FilterChip, { type ChipOption } from "@/components/FilterChip";
-import { LiteButton, ROW_BUTTON as BUTTON, ROW_LINE as LINE } from "@/components/LiteControls";
+import { LiteButton, ROW_BUTTON as BUTTON, ROW_LINE as LINE, ON_ROW_HOVER } from "@/components/LiteControls";
 import { NewFlavorForm, NewTypeForm, useRosterEdits, type RosterEdits } from "@/components/RosterEdits";
 import SearchSelect from "@/components/SearchSelect";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,6 @@ type Words = UiText["lexicon"]["types"];
  * otherwise; a focused one stays visible for the keyboard.
  */
 const ON_TYPE_HOVER = "opacity-0 group-hover/type:opacity-100 focus-visible:opacity-100";
-const ON_ROW_HOVER = "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100";
 
 const voicedOptions = (t: Words): ChipOption[] => [
   { value: "yes", label: t.hasVoice },

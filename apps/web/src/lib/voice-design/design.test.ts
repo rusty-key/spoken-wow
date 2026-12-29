@@ -440,10 +440,10 @@ describe("pickVersion", () => {
     expect(d.create).not.toHaveBeenCalled();
   });
 
-  it("is never remixed", async () => {
+  it("is remixed like a designed voice", async () => {
     const d = deps({ voiceId: "voice-7", voiceName: "Grizzled Orc", holderId: "u1", analysis: { picked: true } });
     const settings = { promptStrength: 0.5, guidanceScale: null, loudness: null, seed: null };
-    await expect(remixVersion({ ...base, id: "d1", changes: "Colder.", prompt: DESIGN.prompt, previewText: DESIGN.previewText, settings }, d)).rejects.toThrow(/picked/);
-    expect(d.remix).not.toHaveBeenCalled();
+    await remixVersion({ ...base, id: "d1", changes: "Colder.", prompt: DESIGN.prompt, previewText: DESIGN.previewText, settings }, d);
+    expect(d.remix).toHaveBeenCalledWith(expect.objectContaining({ voiceId: "voice-7", changes: "Colder." }), expect.anything());
   });
 });

@@ -447,11 +447,11 @@ test("offers one line again only to the voice's holder", () => {
   expect(screen.queryByRole("button", { name: "Voice line 1 again" })).toBeNull();
 });
 
-test("says a picked voice came from ElevenLabs, and offers neither remix nor delete for it", () => {
+test("says a picked voice came from ElevenLabs, and offers remix but not delete for it", () => {
   render(card({ ...DESIGN, prompt: "", previewText: "", previews: [], chosenPreview: null, voiceName: "Grizzled Orc", analysis: { picked: true } }));
   expect(screen.getByText(/Picked from ElevenLabs: Grizzled Orc/)).toBeTruthy();
   expect(screen.queryByText("Prompt")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Remix from review" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Remix from review" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Delete from ElevenLabs" })).toBeNull();
   expect(screen.getAllByRole("button", { name: /^Voice line \d again$/ })).toHaveLength(3);
 });
@@ -595,6 +595,40 @@ test("shows a judge still working beside the one that answered, then its error",
   expect(await within(gemini).findByText(/Gemini failed \(503\): overloaded/)).toBeTruthy();
   expect(within(gemini).queryByText("Waiting for the answer")).toBeNull();
   expect(screen.getByRole("button", { name: "Add to review" })).toBeTruthy();
+});
+
+test("gives the verdict while a judge is still answering What's different, and shows the answer when it comes", async () => {
+  let answer: (response: Response) => void = () => {};
+  const reviewed = { ...DESIGN, reviews: [...DESIGN.reviews, { ...DESIGN.reviews[0], id: 2, status: "good" as const }] };
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
+    JSON.parse(String(init.body)).by === "gemini" ? new Promise<Response>((resolve) => (answer = resolve)) : Response.json({ design: reviewed }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const view = (design: Design) => card(design, { live: { "q:1": { src: "/live/1.mp3", original: null } } });
+  const { rerender } = render(view(DESIGN));
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  expect(await screen.findByText("Waiting for the answer")).toBeTruthy();
+
+  await userEvent.click(verdict("Good"));
+  expect(JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body))).toMatchObject({ status: "good" });
+  rerender(view(reviewed));
+  answer(Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster than the live take", wish: "slower", aspects: [], fixes: [] } }));
+  expect(await screen.findByText("Faster.")).toBeTruthy();
+});
+
+test("keeps a late answer off a line voiced again while the judges were listening to the old take", async () => {
+  let answer: (response: Response) => void = () => {};
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
+    JSON.parse(String(init.body)).by === "gemini" ? new Promise<Response>((resolve) => (answer = resolve)) : Response.json({ design: DESIGN }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const view = (design: Design) => card(design, { live: { "q:1": { src: "/live/1.mp3", original: null } } });
+  const { rerender } = render(view(DESIGN));
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  rerender(view({ ...DESIGN, samples: [sample(0, "a"), sample(1, "e"), sample(2, "c")] }));
+  answer(Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster than the live take", wish: "slower", aspects: [] } }));
+  await vi.waitFor(() => expect(screen.getByRole("button", { name: "What's different?" }).hasAttribute("disabled")).toBe(false));
+  expect(screen.queryByRole("region", { name: "Gemini heard" })).toBeNull();
 });
 
 test("asks what differs between the reference clip and this version's take of its words, and keeps the finding as one against the clip", async () => {
