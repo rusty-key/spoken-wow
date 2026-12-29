@@ -73,7 +73,7 @@ function LineRow({
           </select>
         </span>
         <textarea
-          className="bs-textarea bs-textarea-quiet order-last min-w-0 flex-1 basis-full sm:order-none sm:basis-0"
+          className="bs-textarea bs-textarea-quiet field-sizing-content order-last min-w-0 flex-1 basis-full sm:order-none sm:basis-0"
           aria-label={name}
           rows={2}
           value={line.text}
