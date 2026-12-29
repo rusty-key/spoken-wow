@@ -1,6 +1,7 @@
 // The rules book-info.mjs applies to what it reads, kept apart from the database so they can be
 // tested.
 
+import { luaTableId } from "../../../lib/lua-text.mjs";
 import { namesOneBook } from "./owners.mjs";
 
 // A creature template that copies another for a difficulty or a test, as Alterac Valley's
@@ -152,7 +153,8 @@ export function unplacedPlace({ title, texts }) {
 
 // Every book's place without the world DB: the one `known` has, else, for a minted book, under the
 // origin not known. An extracted book with none stays out: the run with the DB found no way to have it.
-export function keptPlaces(books, known) {
+// A merged book's quests go to the book it is part of now: they prove that one as well.
+export function keptPlaces(books, known, merged = []) {
   const [places, added, left] = [new Map(), [], []];
   for (const [id, book] of books) {
     const texts = book.rows.map((row) => row.text);
@@ -165,6 +167,12 @@ export function keptPlaces(books, known) {
     } else {
       left.push(id);
     }
+  }
+  for (const { bookId, toBookId } of merged) {
+    const quests = bookId === null ? undefined : known.get(luaTableId(bookId))?.quests;
+    const id = luaTableId(toBookId);
+    const place = places.get(id);
+    if (quests && place) places.set(id, { ...place, quests: [...new Set([...place.quests ?? [], ...quests])].sort((a, b) => a - b) });
   }
   return { places, added, left };
 }

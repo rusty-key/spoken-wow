@@ -204,3 +204,13 @@ test("a book has one title wherever it is grouped: the owner's name for a minted
   assert.deepEqual(books.get("nb").rows.map((row) => row.pageId), ["np1", "np2"]);
   assert.equal(books.get(15).title, "A Note");
 });
+
+test("the export says which page and book each merged id became, where it has the page", () => {
+  const row = (from, to, bookId, toBookId) => ({ from, to, bookId, toBookId });
+  const lua = booksLua(entries, [
+    row("n2", "11", "nb2", "10"),
+    row("n1", "11", null, "10"),
+    row("n3", "99", "nb3", "99"),
+  ]);
+  assert.ok(lua.includes('\tmerged = {\n\t\tpages = {\n\t\t\t["n1"] = 11,\n\t\t\t["n2"] = 11,\n\t\t},\n\t\tbooks = {\n\t\t\t["nb2"] = 10,\n\t\t},\n\t},'));
+});

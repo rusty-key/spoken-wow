@@ -24,6 +24,10 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   `/sp` followed by a pet's name. *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium lists 1,179 more quests, most of them Forever's own,** with their text. Those whose
   zone is not known yet are under Place Unknown. *([rusty-key](https://github.com/rusty-key))*
+- **Scrambled book pages are gone from the Compendium,** and seven of them now have their real words.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Books you found stay found when two copies of one are merged,** and older voice packs still read
+  them. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.18.0 — 2026-12-28
 
