@@ -100,6 +100,8 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
   // A count or version the log did not carry reads as "?": a 0 would state something false.
   const version = num(d.version) ?? "?";
   const fill = fillFrom;
+  // A story's row is about the whole story and has no line to name it by.
+  const story = row.source === "stories" ? row.subject : null;
   switch (row.kind) {
     case "take.generated": {
       const cost =
@@ -171,16 +173,16 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
       }
       return {
         what: version ? fill(t.textEditedVersion, { version }) : t.textEdited,
-        quote: str(d.text),
+        quote: str(d.text) ?? story,
       };
     case "text.restored":
-      return { what: fill(t.textRestored, { version }), quote: null };
+      return { what: fill(t.textRestored, { version }), quote: story };
     case "text.retired":
       return { what: fill(t.textRetired, { version }), quote: null };
     case "story.archived":
-      return { what: t.storyArchived, quote: null };
+      return { what: t.storyArchived, quote: story };
     case "story.unarchived":
-      return { what: t.storyUnarchived, quote: null };
+      return { what: t.storyUnarchived, quote: story };
     case "line.deleted":
       return { what: t.lineDeleted, quote: null };
     case "text.player_words":

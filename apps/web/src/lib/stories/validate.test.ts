@@ -72,7 +72,7 @@ describe("validateStory", () => {
     expect(paths(line({ say: "   " }))).toEqual(["parts[0].lines[0]"]);
   });
 
-  it.each(["a|b", "a\nb", "a\u0000b"])("refuses %j in every kind of line", (text) => {
+  it.each(["a|b", "a\nb", "a\u0000b", "a\u2028b", "a\tb", "a\u0007b", "\u200b"])("refuses %j in every kind of line", (text) => {
     expect(paths(line({ say: text }))).toEqual(["parts[0].lines[0]"]);
     expect(paths(line({ emote: text }))).toEqual(["parts[0].lines[0]"]);
   });

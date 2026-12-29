@@ -43,7 +43,8 @@ function lineProblem(kind: LineKind, text: string): string | null {
   if (!text) return "the line is empty";
   const bytes = byteLength(text);
   if (bytes > MAX_LINE_BYTES) return `the line is ${bytes} bytes, and chat takes ${MAX_LINE_BYTES}`;
-  if (/[\n\r]/.test(text)) return "a line cannot hold a line break";
+  if (/[\p{Cc}\u2028\u2029]/u.test(text)) return "a line cannot hold a line break or control character";
+  if (!/[^\p{Cf}\s]/u.test(text)) return "the line shows nothing";
   if (!storable(text)) return UNSTORABLE;
   if (text.includes("|")) return "| is the game's escape character";
   if (kind === "emote") return null;

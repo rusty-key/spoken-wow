@@ -1,5 +1,5 @@
 /** Which key each line of a saved story gets. Its takes are filed under the key. */
-import { linePath, textOf, type Problem, type StoryDoc, type StoryDraft, type StoryLine } from "./types";
+import { kindOf, linePath, textOf, type Problem, type StoryDoc, type StoryDraft, type StoryLine } from "./types";
 
 export type Settled = {
   doc: StoryDoc;
@@ -12,8 +12,9 @@ export type Settled = {
 
 /**
  * A line sent with its key keeps it, so a reworded line keeps its takes' history. One sent
- * without takes the key of a line of the current version with the same words, and any other gets
- * a new one. `known` is every key the story ever had: a key is never given to another line.
+ * without takes the key of a line of the current version with the same words, one of the same
+ * kind first, and any other gets a new one. `known` is every key the story ever had: a key is
+ * never given to another line.
  */
 export function settleKeys(
   draft: StoryDraft,
@@ -37,12 +38,20 @@ export function settleKeys(
   if (problems.length > 0) return { ok: false, problems };
 
   const currentLines = current?.parts.flatMap((part) => part.lines) ?? [];
-  const free = new Map<string, string[]>();
-  for (const line of currentLines) {
-    if (taken.has(line.id)) continue;
-    const keys = free.get(textOf(line)) ?? [];
-    keys.push(line.id);
-    free.set(textOf(line), keys);
+  const matched = new Map<StoryDraft["parts"][number]["lines"][number], string>();
+  const draftLines = draft.parts.flatMap((part) => part.lines);
+  // Every match in kind comes first, or an emote could take the key a said line's clips are under.
+  for (const sameKind of [true, false]) {
+    for (const line of draftLines) {
+      if (line.id !== null || matched.has(line)) continue;
+      const from = currentLines.find(
+        (old) =>
+          !taken.has(old.id) && textOf(old) === textOf(line) && (!sameKind || kindOf(old) === kindOf(line)),
+      );
+      if (!from) continue;
+      taken.add(from.id);
+      matched.set(line, from.id);
+    }
   }
 
   const minted: string[] = [];
@@ -56,7 +65,7 @@ export function settleKeys(
   const parts = draft.parts.map((part) => ({
     ...part,
     lines: part.lines.map(
-      (line): StoryLine => ({ ...line, id: line.id ?? free.get(textOf(line))?.shift() ?? mintNew() }),
+      (line): StoryLine => ({ ...line, id: line.id ?? matched.get(line) ?? mintNew() }),
     ),
   }));
 

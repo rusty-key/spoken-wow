@@ -56,6 +56,14 @@ describe("settleKeys", () => {
     expect(settle(draft(say("Aye."), say("Aye.")), aye)).toMatchObject({ ids: ["aaaaaaaa", "bbbbbbbb"], removed: 1 });
   });
 
+  it("prefers a line of the same kind, and still follows words that changed kind", () => {
+    const aye = draft({ id: "aaaaaaaa", emote: "Aye." }, { id: "bbbbbbbb", say: "Aye." }) as StoryDoc;
+    expect(settle(draft(say("Aye.")), aye)).toMatchObject({ ids: ["bbbbbbbb"], minted: [], removed: 1 });
+    expect(settle(draft({ id: null, yell: "Aye." }, say("Aye.")), aye)).toMatchObject({
+      ids: ["aaaaaaaa", "bbbbbbbb"], minted: [], removed: 0,
+    });
+  });
+
   it("never gives away a key another line claims, whichever comes first", () => {
     const aye = stored(["aaaaaaaa", "Aye."], ["bbbbbbbb", "Aye."]);
     expect(settle(draft(say("Aye."), say("Aye.", "aaaaaaaa")), aye)).toMatchObject({ ids: ["bbbbbbbb", "aaaaaaaa"] });
