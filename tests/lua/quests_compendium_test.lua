@@ -1795,8 +1795,8 @@ do
     Expect("reading native history does not create a saved completion list", VO.Addon.db.char.QuestHistory, nil)
     Expect("Started Only opens the reciprocal alternative", Has(HistorySearch(tostring(ALTERNATIVE)), "A Sacrifice in Vain"), true)
     local alternative = RowFor("A Sacrifice in Vain").row
-    Expect("an alternative is open without a completion checkmark", tostring(alternative.locked) .. "|" .. tostring(alternative.done),
-        "false|false")
+    Expect("an alternative is open and marked complete", tostring(alternative.locked) .. "|" .. tostring(alternative.done),
+        "false|true")
     Expect("an ordinary follow-up stays locked", Tab:Has(94485), false)
 
     Reload("2.1.0", {
@@ -1808,6 +1808,9 @@ do
     Expect("a recording alone lists a completed quest outside the catalogue", Tab:Lists(NUMBER_ONLY), true)
     stub.Advance(0.25)
     Tab:Open(ALTERNATIVE)
+    Expect("the alternative's page uses the completed quest badge", page.headFace.speaker.bullet, "quest-complete")
+    Expect("the zone count includes the turned-in quest and its alternative",
+        RowFor("Zephras Isle").count.text:match("^2/") ~= nil, true)
     Expect("the alternative can play its hand-in", Play(L.QUEST_PART_COMPLETE),
         [[Interface\AddOns\Alliance\2.1.0\94493-complete.ogg]])
     Reload("2.2.0", {

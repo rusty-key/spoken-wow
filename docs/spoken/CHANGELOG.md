@@ -4,7 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Hear the other side of a quest choice in Azeroth's Compendium.** Available with QuestieDB.
+- **Quest choices count as complete in Azeroth's Compendium.** With QuestieDB, finish one branch to
+  hear the other.
   *([anon1231823](https://github.com/anon1231823))*
 
 - **Find previously completed quests by name or ID in Azeroth's Compendium.**

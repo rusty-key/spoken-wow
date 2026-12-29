@@ -252,7 +252,9 @@ local function OnThisClient(id)
     return not VERSION or VERSION.Variant == "forever" or id < QUEST_LIMIT
 end
 
-local function Completed(id)
+local function Completed(id, now)
+    if Alternatives.found[id] then return true end
+    if now then return History.IsCompleted(id) end
     return History.completed[id] == true
 end
 
@@ -305,7 +307,7 @@ local function InProgress(id)
 end
 
 local function Found(id)
-    return Completed(id) or inLog[id] == true or Alternatives.found[id] == true
+    return Completed(id) or inLog[id] == true
 end
 
 local function Matches(text)
@@ -1071,7 +1073,7 @@ end
 -- Unstarted Quests on, where the player chose to see everything. `now` asks the game: with the
 -- window shut, the tab's last refresh may predate the hand-in.
 local function Shows(id, moment, now)
-    return moment ~= "complete" or Alternatives.found[id] or (now and History.IsCompleted or Completed)(id) or Unlocked()
+    return moment ~= "complete" or Completed(id, now) or Unlocked()
 end
 
 -- Reads stored text only, so a row can ask it on every render.
@@ -1732,7 +1734,7 @@ end
 -- Whether this character has started `id`, asked now: what the tab last read may be from before
 -- the quest was handed in.
 local function StartedNow(id)
-    if Alternatives.found[id] or History.IsCompleted(id) then return true end
+    if Completed(id, true) then return true end
     if C_QuestLog and C_QuestLog.IsOnQuest then return C_QuestLog.IsOnQuest(id) and true or false end
     return GetQuestLogIndexByID ~= nil and (GetQuestLogIndexByID(id) or 0) > 0
 end
@@ -1809,7 +1811,7 @@ end
 local function DiscoveryChanged(ids)
     local quests = Quests()
     for id in pairs(ids) do
-        if not History.completed[id] and not Alternatives.found[id] then
+        if not Completed(id) then
             index, following, collapsed = nil, nil, nil
         elseif index and IndexQuest(id, quests[id], true) then
             following, collapsed = nil, nil

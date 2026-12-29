@@ -1947,14 +1947,15 @@ opens the remaining entries. Voiced Only keeps entries with at least one recordi
 installed packs. Those settings live in `SpokenQuestsSettings.global.Compendium`.
 
 With [QuestieDB](https://github.com/Questie/QuestieDB/blob/master/docs/api.md) enabled,
-Started Only also opens the alternatives to a quest the game says this character completed.
+the Compendium marks eligible alternatives complete after the character turns in a quest.
 The two quests must exclude each other, be one-time quests, and the alternative must match
-the character's race and class. Its hand-in is available without adding to completion counts.
-Alternatives outside the catalogue still need saved text or a recording.
+the character's race and class. The alternative appears under Started Only, counts toward
+Compendium progress, and opens its hand-in. Alternatives outside the catalogue still need
+saved text or a recording.
 
 Spoken reads the optional provider through contract 6 and refreshes after quest corrections
-when notifications are available. A failed lookup skips the affected choice. The game remains
-the source of completion history, even when the provider is missing or fails.
+when notifications are available. A failed lookup skips the affected choice. Only quests the
+game reports as complete can reveal alternatives.
 
 The list is the Compendium's banners and lines. Its top level is a banner for each continent, holding a line
 for each zone with quests (a city a line inside its zone's); an Other Lands banner holding
