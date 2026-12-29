@@ -169,8 +169,7 @@ export type Around = { questId: number } | { npcId: number };
 /**
  * Every line id of each moment with a line of the quest or the NPC. Whole moments, because
  * voiced() and withSoleSpeakers decide a row by its moment's other rows. Ids rather than a join
- * on the moment, which the planner misestimates by millions of rows and then spends most of a
- * second on JIT.
+ * on the moment, which the planner misestimates by millions of rows.
  */
 async function linesAround(game: Game, around: Around): Promise<string[]> {
   const rows = await query<{ lineId: string }>(
