@@ -1852,8 +1852,7 @@ turns to the part being read, found by matching the caption's words to the parts
 the player clicks ahead to stays until the voice reaches it, and Immersion's repeat starts the page
 over, so the next frame turns back to the part being read. With Immersion's **Disable automatic text
 progress** on, and for its toasts and books, nothing changes. While its window shows a quest page,
-Stop When Window Closes counts the dialog as open, so a progress line plays on over the reward page
-after Continue. A window fading out counts as closed. The bridge relies on Immersion internals:
+Stop When Window Closes counts the dialog as open. A window fading out counts as closed. The bridge relies on Immersion internals:
 `ImmersionFrame.playbackEvent` and `fadeState`, and the talk box text's `storedText`, `CreateLineData`,
 `ForceNext`, `PauseTimer`, `ResumeTimer`, `GetNumTexts` and `GetNumRemaining`. Without one of the
 methods it records `immersion-unknown` and leaves Immersion alone. Immersion's own Text To Speech
@@ -2295,8 +2294,8 @@ first. Before it does, it reads the quest's progress page from its record, if no
 it, so the progress line plays and then the reward's, as when `QUEST_TURNED_IN` replays both.
 That window is still open, so its close stops the progress line as it stops the reward's. A
 player who clicks Continue within 0.4 s hears the progress line too: the client does not say
-whether an addon or the player clicked. Read Quest Progress Text off, or Read After Accepting on,
-reads the reward page alone.
+whether an addon or the player clicked. Read Quest Progress Text off, or Read After Accepting or
+Stop When Window Closes on, reads the reward page alone.
 
 `tests/lua/quest_overlay_test.lua` covers the other thing the quest UI owes a player: the play
 button beside each quest in the quest log. There are two quest logs to draw it in. The old one

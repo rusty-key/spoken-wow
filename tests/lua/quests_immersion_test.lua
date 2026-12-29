@@ -65,7 +65,7 @@ Bridge:Setup()
 local driver = Bridge.driver
 Expect("with Immersion's talk box the bridge is built", driver ~= nil, true)
 VO.DataModules:Register("TestPack", {
-    SoundLengthLookupByFileName = { ["101-accept"] = 12, ["101-progress"] = 12 },
+    SoundLengthLookupByFileName = { ["101-accept"] = 12, ["101-progress"] = 12, ["101-complete"] = 12 },
     GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
 })
 stub.Advance(2)
@@ -185,7 +185,8 @@ do
     Show("QUEST_COMPLETE", world.rewardText)
     stub.FireEvent("QUEST_COMPLETE")
     Tick(0.6)
-    Expect("...which plays on over the reward page", Spoken:GetCurrent(), progress)
+    local reward = Spoken:GetCurrent()
+    Expect("...which gives way to the reward page's", reward and reward.fileName, "101-complete")
     -- The window hides only after a half-second fade, so it is still shown when the close timer runs.
     Immersion.fadeState = "out"
     world.questID = 0

@@ -4,8 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **With Stop When Window Closes on, an NPC's greeting stops when you pick a quest,** so the quest is
-  read straight away. *([rusty-key](https://github.com/rusty-key))*
+- **With Stop When Window Closes on, a line also stops when the window's text changes:** another gossip
+  page, a quest you pick, or a quest's reward page. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.18.0 — 2026-12-28
 

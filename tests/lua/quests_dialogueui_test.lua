@@ -97,7 +97,7 @@ local opened = {}
 VO.QuestsTab = { Has = function(_, id) return id == 101 end, Open = function(_, id) table.insert(opened, id) end }
 assert(loadfile(QUESTS .. "UI/OpenInCompendium.lua"))("Spoken_Quests", {})
 VO.DataModules:Register("TestPack", {
-    SoundLengthLookupByFileName = { ["101-accept"] = 12, ["101-progress"] = 12,
+    SoundLengthLookupByFileName = { ["101-accept"] = 12, ["101-progress"] = 12, ["101-complete"] = 12,
         ["guard-greeting"] = 2, ["guard-directions"] = 2 },
     GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
     GossipLookupByNPCID = {
@@ -1047,20 +1047,20 @@ do
     Expect("...then shows the line", Watch(1.6), true)
     Expect("...which plays on", Spoken:GetCurrent(), line)
 
-    -- An NPC's gossip still speaking as the window turns to a quest, which closes with it: the
-    -- quest's line stops, the gossip line plays on, and the narrator shows it once the close says so.
+    -- An NPC's gossip still speaking as the window turns to a quest: the quest's line replaces it,
+    -- and ends with the window.
     audio.StopOnAccept = true
-    local gossip = Open("GOSSIP_SHOW")
+    Open("GOSSIP_SHOW")
     world.questID = 101
     DUI.handler = "HandleQuestDetail"
     DUI:HandleQuestDetail()
     stub.FireEvent("QUEST_DETAIL")
     VO.Addon:InvokeQuestHandler("QUEST_DETAIL", "test", true)
-    Expect("Escape on a quest after gossip: the gossip line still speaks", Spoken:GetCurrent(), gossip)
+    local offer = Spoken:GetCurrent()
+    Expect("Escape on a quest after gossip: the quest's line is read instead", offer and offer.fileName, "101-accept")
     Escape("QUEST_DETAIL")
-    Watch(0.3)
-    Expect("...plays on after the close", Spoken:GetCurrent(), gossip)
-    Expect("...and the narrator shows it", Watch(1.6), true)
+    Expect("...the narrator never shows it", Watch(0.8), false)
+    Expect("...and it stops", Spoken:GetCurrent(), nil)
     -- QUEST_FINISHED while DialogueUI's window stays on the same quest. The game's panels stay
     -- hidden, so the window is the only sign the dialog is still open.
     audio.StopOnAccept = false
@@ -1084,7 +1084,8 @@ do
     DUI:HandleQuestComplete()
     stub.FireEvent("QUEST_COMPLETE")
     Tick(0.6)
-    Expect("...which plays on over the reward page", Spoken:GetCurrent(), progress)
+    local reward = Spoken:GetCurrent()
+    Expect("...which gives way to the reward page's", reward and reward.fileName, "101-complete")
     Escape("QUEST_COMPLETE")
     Watch(0.6)
     Expect("...and stops once the window closes", Spoken:GetCurrent(), nil)

@@ -283,7 +283,68 @@ for _, client in ipairs({ "11509", "16001" }) do
         end
     end
     world.questID = 0
+
+    -- The next gossip page replaces the text, so its line does not wait behind the last page's.
+    local function CurrentFile()
+        local current = _G.Spoken:GetCurrent()
+        return current and current.fileName
+    end
+    local function TalkBriefly()
+        stub.ShowGossip(LONG, { BANK })
+        stub.FireEvent("GOSSIP_SHOW")
+        stub.Advance(0.6)
+    end
+    TalkBriefly()
+    Expect(client .. ": a long page is playing", CurrentFile(), "long-hash")
+    stub.PickGossipOption(BANK, DIRECTIONS)
+    stub.Advance(0.3)
+    Expect(client .. ": the next gossip page is read instead of it", CurrentFile(), "directions-hash")
+    Leave()
+    -- Text that no pack reads replaces it all the same.
+    TalkBriefly()
+    stub.PickGossipOption(BANK, "No pack reads this.")
+    stub.Advance(0.3)
+    Expect(client .. ": a page with no line stops the last page's too", CurrentFile(), nil)
+    Leave()
+    Played(played)
+
+    -- Back from the trainer the greeting is still playing, and its page is open again.
+    for _, leave in ipairs({ "quest", "close" }) do
+        TalkBriefly()
+        stub.ShowPanel("ClassTrainerFrame")
+        stub.FireEvent("GOSSIP_CLOSED")
+        stub.Advance(1)
+        TalkBriefly()
+        Expect(client .. ": the greeting plays on through the trainer and back", CurrentFile(), "long-hash")
+        Expect(client .. ": ...and is not started again", Played(played), "long-hash")
+        if leave == "quest" then
+            world.questID = 101
+            stub.ShowPanel("QuestFrameDetailPanel")
+            stub.FireEvent("GOSSIP_CLOSED")
+            stub.FireEvent("QUEST_DETAIL")
+            stub.Advance(1)
+            Expect(client .. ": ...a quest picked then is read instead", CurrentFile(), "101-accept")
+            world.questID = 0
+            stub.HidePanels()
+            stub.FireEvent("QUEST_FINISHED")
+        else
+            stub.HidePanels()
+            stub.FireEvent("GOSSIP_CLOSED")
+            stub.Advance(0.6)
+            Expect(client .. ": ...and closing the window then stops it", CurrentFile(), nil)
+        end
+        Leave()
+        Played(played)
+    end
     VO.Addon.db.profile.Audio.StopAudioOnDisengage = false
+
+    -- With the setting off, each page's line waits its turn.
+    TalkBriefly()
+    stub.PickGossipOption(BANK, DIRECTIONS)
+    stub.Advance(0.3)
+    Expect(client .. ": without Stop When Window Closes the first page plays on", CurrentFile(), "long-hash")
+    Leave()
+    Played(played)
 
     VO.Addon.db.profile.Audio.GossipFrequency = Frequency.Always
     Talk()

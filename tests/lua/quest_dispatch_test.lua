@@ -428,8 +428,7 @@ stub.FireEvent("QUEST_TURNED_IN", full, 0, 0)
 stub.Advance(0.6)
 ExpectCurrent("Stop When Window Closes stops a turned-in quest as its window closes", "")
 
--- Moving from the progress panel to the reward panel also fires QUEST_FINISHED. That is a
--- transition, not an exit or cancel, so Stop When Window Closes must leave progress audible.
+-- The reward page's text replaces the progress text, so its line gives way to the reward's.
 StartScenario()
 world.questID = full
 stub.ShowPanel("QuestFrameProgressPanel")
@@ -440,7 +439,7 @@ stub.FireEvent("QUEST_FINISHED")
 stub.ShowPanel("QuestFrameRewardPanel")
 stub.FireEvent("QUEST_COMPLETE")
 stub.Advance(0.6)
-ExpectCurrent("Stop When Window Closes keeps progress audio through reward transition", "104-progress")
+ExpectCurrent("Stop When Window Closes reads the reward page as it replaces the progress page", "104-complete")
 world.questID = 0
 stub.ShowPanel(nil)
 stub.FireEvent("QUEST_FINISHED")
@@ -543,10 +542,9 @@ world.questID = 0
 stub.ShowPanel(nil)
 stub.FireEvent("QUEST_FINISHED")
 stub.Advance(0.2)
--- The progress page was on screen too briefly for the watcher, so it is read before the reward.
-ExpectCurrent("an unturned-in quest keeps its audio during the turn-in grace period", "104-progress")
+ExpectCurrent("an unturned-in quest keeps its audio during the turn-in grace period", "104-complete")
 stub.Advance(0.6)
-ExpectCurrent("closing an unturned-in quest stops its progress and completion audio", "")
+ExpectCurrent("closing an unturned-in quest stops its completion audio", "")
 
 StartScenario()
 world.questID = full
@@ -705,13 +703,17 @@ local function TurnInPickingReward(progressSeconds)
     stub.Advance(5)
 end
 TurnInPickingReward(0.24)
-Expect("auto turn-in with a reward to pick reads progress then complete",
-    string.format("%d-progress, %d-complete", full, full))
+Expect("auto turn-in with a reward to pick reads complete alone under Stop When Window Closes",
+    string.format("%d-complete", full))
+VO.Addon.db.profile.Audio.StopAudioOnDisengage = false
+TurnInPickingReward(0.24)
+Expect("...and progress then complete without it", string.format("%d-progress, %d-complete", full, full))
 
 VO.Addon.db.profile.Audio.ProgressText = false
 TurnInPickingReward(0.24)
 VO.Addon.db.profile.Audio.ProgressText = true
 Expect("...and with Read Quest Progress Text off, complete alone", string.format("%d-complete", full))
+VO.Addon.db.profile.Audio.StopAudioOnDisengage = true
 
 TurnInPickingReward(1)
 Expect("a progress page read in the window is read once",
