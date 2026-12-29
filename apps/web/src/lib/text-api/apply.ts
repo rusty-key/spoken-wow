@@ -60,7 +60,8 @@ const NAME_IS_ORIGINAL = 'a name is original text, written with "layer": "origin
 export function noteError(note: unknown): string | null {
   if (note === undefined || note === null) return null;
   if (typeof note !== "string") return "note must be a string or null";
-  return hasNul(note) ? "note cannot hold a NUL character" : null;
+  if (hasNul(note)) return "note cannot hold a NUL character";
+  return note.isWellFormed() ? null : "note holds half a surrogate pair";
 }
 
 function lengthError(field: string, value: string, max: number): string | null {

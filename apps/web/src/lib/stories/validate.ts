@@ -27,6 +27,11 @@ export function byteLength(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 
+/** Half a surrogate pair or a NUL is legal JSON that a jsonb column refuses. */
+const storable = (text: string) => !text.includes("\u0000") && text.isWellFormed();
+
+const UNSTORABLE = "holds a character that cannot be stored";
+
 type Fields = Record<string, unknown>;
 
 function isObject(value: unknown): value is Fields {
@@ -38,7 +43,8 @@ function lineProblem(kind: LineKind, text: string): string | null {
   if (!text) return "the line is empty";
   const bytes = byteLength(text);
   if (bytes > MAX_LINE_BYTES) return `the line is ${bytes} bytes, and chat takes ${MAX_LINE_BYTES}`;
-  if (/[\n\r\u0000]/.test(text)) return "a line cannot hold a line break";
+  if (/[\n\r]/.test(text)) return "a line cannot hold a line break";
+  if (!storable(text)) return UNSTORABLE;
   if (text.includes("|")) return "| is the game's escape character";
   if (kind === "emote") return null;
   if (/[<>$]/.test(text)) return "<, > and $ would show in chat as written and cannot be voiced";
@@ -64,7 +70,7 @@ export function validateStory(
   const text = (value: unknown, path: string): string => {
     const trimmed = typeof value === "string" ? value.trim() : "";
     if (!trimmed) problem(path, "needs some text");
-    else if (trimmed.includes("\u0000")) problem(path, "cannot hold a NUL character");
+    else if (!storable(trimmed)) problem(path, UNSTORABLE);
     return trimmed;
   };
   const choice = <T extends string>(value: unknown, choices: readonly T[], path: string): T => {
@@ -112,6 +118,7 @@ export function validateStory(
     const title = text(source.title, `${path}.title`);
     const url = typeof source.url === "string" && URL.canParse(source.url) ? source.url : "";
     if (!url.startsWith("https://")) problem(`${path}.url`, "must be an https address");
+    else if (!storable(url)) problem(`${path}.url`, UNSTORABLE);
     return { title, url };
   });
 
