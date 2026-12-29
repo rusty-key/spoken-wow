@@ -25,6 +25,7 @@ const esES: Dictionary = {
       places: "Zonas",
       bosses: "Jefes",
       readables: "Libros",
+      stories: "Historias",
       contribute: "Contribuir",
     },
   },
@@ -768,6 +769,7 @@ const esES: Dictionary = {
       readables: "Libros",
       names: "Nombres",
       barks: "Frases",
+      stories: "Historias",
     },
     ledes: {
       quests:
@@ -779,6 +781,7 @@ const esES: Dictionary = {
       readables:
         "Cada libro, carta y placa, página a página. Las palabras de Blizzard, corregidas solo donde un narrador tropezaría.",
       barks: "Lo que dicen los PNJ al abrir su ventana, cerrarla o seguir pulsándolos, para que nuestras voces sustituyan a las del juego.",
+      stories: "Historias de hoguera que un personaje cuenta en el chat, línea a línea. Escritas para Spoken, con voz para cada raza que puede contarlas.",
     },
   },
   /** El registro de actividad: sus filtros, su estado vacío y su barra de reproducción. */

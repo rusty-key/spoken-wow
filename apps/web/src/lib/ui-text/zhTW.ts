@@ -25,6 +25,7 @@ const zhTW: Dictionary = {
       places: "地點",
       bosses: "首領",
       readables: "書籍",
+      stories: "故事",
       contribute: "投稿",
     },
   },
@@ -762,6 +763,7 @@ const zhTW: Dictionary = {
       readables: "書籍",
       names: "名稱",
       barks: "招呼語",
+      stories: "故事",
     },
     ledes: {
       quests:
@@ -772,6 +774,7 @@ const zhTW: Dictionary = {
       readables:
         "每一本書、信件與銘牌，逐頁呈現。暴雪的原話，只在旁白會讀錯的地方修正。",
       barks: "打開、關閉 NPC 視窗或反覆點擊 NPC 時它說的話，讓我們的聲音代替遊戲原聲。",
+      stories: "角色在聊天中逐句講述的營火故事。專為 Spoken 撰寫，並為每個能講述的種族配音。",
     },
   },
   /** The activity log: its filters, its empty state and the bar that plays a take. */

@@ -551,11 +551,12 @@ function join(head: string, tail: string | null): string {
 }
 
 /** Where a row points, if anywhere: the line, the page that manages the thing, or nothing. */
-function target(
+export function target(
   row: ActivityRow,
   t: UiText["activity"]["events"]["links"],
 ): { href: string; label: string } | null {
   if (row.source && row.lineId) return { href: explorerHref(row.source, row.lineId), label: row.lineId };
+  if (row.source === "stories" && row.subject) return { href: `/stories/${row.subject}`, label: row.subject };
   if (categoryOf(row.kind) === "voices") {
     return row.subject ? { href: "/voices", label: row.subject } : null;
   }

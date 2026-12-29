@@ -33,6 +33,7 @@ export const EN = {
       places: "Places",
       bosses: "Bosses",
       readables: "Readables",
+      stories: "Stories",
       contribute: "Contribute",
     },
   },
@@ -809,6 +810,7 @@ export const EN = {
       /** The contributions queue's extra tab for names the game itself supplied. */
       names: "Names",
       barks: "Barks",
+      stories: "Stories",
     },
     ledes: {
       quests: "Every quest and gossip line and what NPCs say after a quest. Search, listen, and fix a line.",
@@ -817,6 +819,7 @@ export const EN = {
       readables:
         "Every book, letter and plaque, page by page. Blizzard's words, corrected only where a narrator would stumble.",
       barks: "What NPCs say as you open their window, close it, or keep clicking them, so our voices can stand in for the game's.",
+      stories: "Campfire stories a character tells in chat, line by line. Written for Spoken, and voiced for each race that can tell them.",
     },
   },
   /**

@@ -25,6 +25,7 @@ const frFR: Dictionary = {
       places: "Zones",
       bosses: "Boss",
       readables: "Livres",
+      stories: "Récits",
       contribute: "Contribuer",
     },
   },
@@ -768,6 +769,7 @@ const frFR: Dictionary = {
       readables: "Livres",
       names: "Noms",
       barks: "Répliques",
+      stories: "Récits",
     },
     ledes: {
       quests:
@@ -779,6 +781,7 @@ const frFR: Dictionary = {
       readables:
         "Chaque livre, lettre et plaque, page après page. Les mots de Blizzard, corrigés seulement là où un narrateur buterait.",
       barks: "Ce que disent les PNJ quand vous ouvrez leur fenêtre, la fermez ou cliquez sur eux sans cesse, pour que nos voix remplacent celles du jeu.",
+      stories: "Des récits au coin du feu qu'un personnage raconte dans la discussion, ligne après ligne. Écrits pour Spoken et doublés pour chaque race qui peut les raconter.",
     },
   },
   /** Le journal d'activité : ses filtres, son état vide et sa barre. */

@@ -84,3 +84,13 @@ test("a maintainer of another language is not offered this one's NPCs", async ()
   await waitFor(() => expect(screen.getAllByRole("link").map((link) => link.textContent)).toContain("Admin"));
   expect(screen.getAllByRole("link").map((link) => link.textContent)).not.toContain("NPCs");
 });
+
+test("only a site admin is offered the stories until they are released", async () => {
+  expect(await menuLinks("/enUS/quests")).toContain("Stories");
+  cleanup();
+  viewer.role = "member";
+  viewer.grants = [{ lang: "enUS", capability: "admin" }];
+  await menuLinks("/enUS/quests");
+  await waitFor(() => expect(screen.getAllByRole("link").map((link) => link.textContent)).toContain("Quests"));
+  expect(screen.getAllByRole("link").map((link) => link.textContent)).not.toContain("Stories");
+});

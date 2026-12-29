@@ -25,6 +25,7 @@ const zhCN: Dictionary = {
       places: "地点",
       bosses: "首领",
       readables: "书籍",
+      stories: "故事",
       contribute: "投稿",
     },
   },
@@ -740,6 +741,7 @@ const zhCN: Dictionary = {
       readables: "书籍",
       names: "名称",
       barks: "招呼语",
+      stories: "故事",
     },
     ledes: {
       quests: "所有任务与闲谈台词，以及 NPC 在任务之后说的话。搜索、试听、修正。",
@@ -747,6 +749,7 @@ const zhCN: Dictionary = {
       bosses: "地下城或团队首领倒下时讲述的故事。为 Spoken 撰写，因此可以在这里修正。",
       readables: "每一本书、信件和铭牌，逐页呈现。暴雪的原话，只在旁白会读错的地方修正。",
       barks: "打开、关闭 NPC 窗口或反复点击 NPC 时它说的话，让我们的声音代替游戏原声。",
+      stories: "角色在聊天中逐句讲述的篝火故事。专为 Spoken 撰写，并为每个能讲述的种族配音。",
     },
   },
   activity: {
