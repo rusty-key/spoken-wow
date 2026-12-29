@@ -86,8 +86,9 @@ export default function QuestTextDialog({ line, onSaved, onCancel }: Props) {
     onSaved([answer.version.lineId]);
   }
 
-  // A split starts its own version numbers, so a side can list two of the same number.
-  const unsplit = (version: QuestTextVersion) => version.lineId !== live?.lineId;
+  // A split numbers its versions from 1 again, so the number alone does not tell two apart.
+  const unsplit = (version: QuestTextVersion) =>
+    version.lineId === live?.lineId ? "" : ` (${words.translate.unsplit})`;
 
   const changed = live !== undefined && draft.trim() !== "" && draft.trim() !== live.text;
 
@@ -150,9 +151,7 @@ export default function QuestTextDialog({ line, onSaved, onCancel }: Props) {
                   <span className="min-w-0 truncate" title={version.text}>
                     {version.note ?? version.text}
                   </span>
-                  {unsplit(version) && (
-                    <span className="shrink-0">({words.translate.unsplit})</span>
-                  )}
+                  {unsplit(version) && <span className="shrink-0">{unsplit(version)}</span>}
                   {version.isCurrent ? (
                     <span className="ml-auto shrink-0 text-emerald-400">{words.live}</span>
                   ) : (
@@ -160,7 +159,7 @@ export default function QuestTextDialog({ line, onSaved, onCancel }: Props) {
                       type="button"
                       disabled={busy}
                       onClick={() => void restore(version)}
-                      aria-label={`${catalogue.row.makeLiveText}: v${version.version}${unsplit(version) ? ` (${words.translate.unsplit})` : ""}`}
+                      aria-label={`${catalogue.row.makeLiveText}: v${version.version}${unsplit(version)}`}
                       className="hover:text-foreground ml-auto shrink-0 underline underline-offset-2"
                     >
                       {catalogue.row.makeLiveText}
