@@ -146,12 +146,10 @@ for _, child in ipairs({ page.body.child:GetChildren() }) do
 end
 Expect("the parts' Play buttons are made with the page, before any quest is shown", partPlays, 3)
 local function StartedOnlyTicked() return stub.OpenDropdown(panel.filterMenu)[2].checked and true or false end
-Expect("Started Only is on for a profile that never set it", StartedOnlyTicked(), true)
+Expect("Started Only is off for a profile that never set it", StartedOnlyTicked(), false)
 Expect("Unlock Unstarted Quests is off for a profile that never set it", VO.Addon.db.global.Compendium.UnlockUnfound == true, false)
-VO.Addon.db.global.Compendium.FoundOnly = false
-Expect("...and an explicit off stays off", StartedOnlyTicked(), false)
-VO.Addon.db.global.Compendium.FoundOnly = nil
-Expect("...and a nil reads as on again", StartedOnlyTicked(), true)
+VO.Addon.db.global.Compendium.FoundOnly = true
+Expect("...and an explicit on is ticked", StartedOnlyTicked(), true)
 -- The rest is about the unfiltered list, quests not started included.
 VO.Addon.db.global.Compendium.FoundOnly = false
 Tab:Refresh()
@@ -587,7 +585,25 @@ Tab:Refresh()
 list = Shown()
 Expect("Started Only leaves out what is not started", Has(list, "Wolves Across the Border") or Has(list, "Mage"), false)
 Expect("...and keeps what is", Has(list, "Kobold Candles"), true)
-VO.Addon.db.global.Compendium.FoundOnly = false
+do
+    local unlock, menu = C:Tab("quests").unlock, panel.filterMenu
+    local function Ticked(n) return stub.OpenDropdown(menu)[n].checked end
+    unlock.set(true)
+    list = Shown()
+    Expect("Unlock Unstarted Quests lists every quest at once, the menu on All",
+        Has(list, "Wolves Across the Border") and Has(list, "Kalimdor") and Ticked(1), true)
+    stub.PickDropdown(menu, L.QUESTS_FOUND_ONLY)
+    list = Shown()
+    Expect("...Started Only picked after it filters",
+        Has(list, "Kobold Candles") and not Has(list, "Wolves Across the Border"), true)
+    unlock.set(false)
+    Expect("...and stays picked with the switch off", Ticked(2), true)
+    stub.PickDropdown(menu, L.QUESTS_UNFOUND_ONLY)
+    unlock.set(true)
+    Expect("...Unstarted Only is left as it was", Ticked(3), true)
+    unlock.set(false)
+    stub.PickDropdown(menu, "All")
+end
 
 -- Unstarted Only: the quests started or completed left out, and what holds nothing else.
 do
