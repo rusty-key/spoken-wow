@@ -154,7 +154,9 @@ export function PartsEditor({
                         index={l}
                         count={part.lines.length}
                         onMove={(by) => setLines(moved(part.lines, l, by))}
-                        onRemove={() => setLines(part.lines.filter((each) => each !== line))}
+                        onRemove={() => {
+                          if (!line.text.trim() || window.confirm(`Remove ${name}?`)) setLines(part.lines.filter((each) => each !== line));
+                        }}
                       />
                     }
                   />

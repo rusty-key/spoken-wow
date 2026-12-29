@@ -58,6 +58,17 @@ it.each([
   expect(titles(query)).toEqual(expected);
 });
 
+it("keeps the caret in the search as the list narrows", async () => {
+  titles("");
+  const field = screen.getByRole("searchbox") as HTMLInputElement;
+  await userEvent.setup().type(field, "wll");
+  await userEvent.setup().type(field, "a", { initialSelectionStart: 1, initialSelectionEnd: 1 });
+  expect([field.value, field.selectionStart]).toEqual(["wall", 2]);
+  expect(screen.getAllByRole("row")).toHaveLength(2);
+  expect(window.location.search).toBe("?q=wall");
+  window.history.replaceState(null, "", "/");
+});
+
 it("offers tellers to a site admin, and a new story to who may write", () => {
   titles("");
   expect(screen.getByRole("link", { name: "New story" }).getAttribute("href")).toBe("/stories/new");

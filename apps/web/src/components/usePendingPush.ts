@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useTransition } from "react";
 
+import { mayLeave } from "@/lib/leave-guard";
+
 import { finishNavigation, startNavigation } from "./NavigationProgress";
 
 /**
@@ -18,6 +20,7 @@ export function usePendingPush() {
   const [pending, startTransition] = useTransition();
   const push = useCallback(
     (href: string) => {
+      if (!mayLeave()) return;
       startNavigation();
       startTransition(() => router.push(href));
     },

@@ -16,6 +16,7 @@ type Version = {
   createdAt: string;
 };
 
+/** Stays open while it restores: the answer replaces the text on the page under it. */
 export function HistoryDialog({
   id,
   blocked,
@@ -55,7 +56,7 @@ export function HistoryDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="bs max-w-2xl" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>Versions</DialogTitle>

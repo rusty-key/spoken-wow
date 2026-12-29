@@ -20,11 +20,12 @@ export function StoryList({ stories, zones }: { stories: StorySummary[]; zones: 
   const { data: session } = useSession();
   const [tellers, setTellers] = useState(false);
 
-  const q = params.get("q") ?? "";
+  // Held here and copied to the address: a field fed from the address loses the caret as it catches up.
+  const [q, setQ] = useState(params.get("q") ?? "");
   const teller = params.get("teller") ?? "";
   const archived = params.get("archived") === "1";
   const set = (name: string, value: string) => {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(window.location.search);
     if (value) next.set(name, value);
     else next.delete(name);
     window.history.replaceState(null, "", next.size ? `?${next}` : window.location.pathname);
@@ -50,7 +51,10 @@ export function StoryList({ stories, zones }: { stories: StorySummary[]; zones: 
             aria-label="Search stories"
             placeholder="Search titles, ids and zones…"
             value={q}
-            onChange={(event) => set("q", event.target.value)}
+            onChange={(event) => {
+                setQ(event.target.value);
+                set("q", event.target.value);
+              }}
           />
         </label>
         <div className="flex flex-wrap items-center gap-3">

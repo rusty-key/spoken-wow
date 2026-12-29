@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LangProvider } from "@/components/LangProvider";
+import { mayLeave } from "@/lib/leave-guard";
 import type { StoryDoc } from "@/lib/stories/types";
 
 import type { StoryAnswer } from "./client";
@@ -76,11 +77,12 @@ describe("a stored story", () => {
     const lines = [{ id: "bbbbbbbb", say: "Second." }, { id: "aaaaaaaa", say: "First. Then" }, { emote: "Third." }];
     const story = { ...DOC, places: [1413, 1411], parts: [{ title: "One", lines }] };
     const back = { ...story, parts: [{ title: "One", lines: [...lines.slice(0, 2), { id: "cccccccc", emote: "Third." }] }] };
-    answers.push({ status: 200, body: { ...STORED, version: 4, story: back } });
+    answers.push({ status: 200, body: { ...STORED, version: 4, story: back, warnings: [{ path: "parts[0].lines[0]", message: "the same words are in another story" }] } });
     await user.click(button("Save"));
 
     expect(sent).toEqual([{ method: "PUT", url: "/api/stories/old-hatreds", body: { story, expectedVersion: 3, note: null } }]);
     expect(await screen.findByText("Saved as version 4")).toBeTruthy();
+    expect(screen.getByText("the same words are in another story")).toBeTruthy();
     expect(button("Save").disabled).toBe(true);
     expect(document.getElementById("cccccccc")).toBeTruthy();
     expect(router.replace).not.toHaveBeenCalled();
@@ -129,6 +131,52 @@ describe("a stored story", () => {
     expect(button("Archive").disabled).toBe(true);
     await user.click(button("Versions"));
     expect(((await screen.findByRole("button", { name: "Restore version 2" })) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("restores a version, and cannot be closed while it does", async () => {
+    const user = show(STORED);
+    const item = (version: number) => ({ version, isCurrent: version === 3, origin: "edited", editedByName: null, note: null, createdAt: "2026-12-29T10:00:00Z" });
+    answers.push({ status: 200, body: { items: [item(3), item(2)] } });
+    await user.click(button("Versions"));
+    let land!: (response: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => (land = resolve)));
+    await user.click(await screen.findByRole("button", { name: "Restore version 2" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    land(Response.json({ ...STORED, version: 2, story: { ...DOC, title: "Older" } }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(box("Title").value).toBe("Older");
+    expect(screen.queryByText(/Saved as/)).toBeNull();
+  });
+
+  it("stays locked from archiving until the archived story is loaded", async () => {
+    const user = show(STORED);
+    answers.push({ status: 200, body: {} });
+    let land!: (response: Response) => void;
+    const real = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementationOnce(real).mockImplementationOnce(() => new Promise((resolve) => (land = resolve)));
+    await user.click(button("Archive"));
+    await waitFor(() => expect(land).toBeDefined());
+    expect(box("Title").matches(":disabled")).toBe(true);
+    land(Response.json({ ...STORED, archivedAt: "2026-12-29T10:00:00Z" }));
+    expect(await screen.findByText(/This story is archived/)).toBeTruthy();
+  });
+
+  it("asks before the language switch or signing out leaves unsaved changes", async () => {
+    const user = show(STORED);
+    vi.mocked(window.confirm).mockReturnValue(false);
+    expect(mayLeave()).toBe(true);
+    await user.type(box("Title"), "!");
+    expect(mayLeave()).toBe(false);
+    cleanup();
+    expect(mayLeave()).toBe(true);
+  });
+
+  it("asks before a written line goes", async () => {
+    const user = show(STORED);
+    vi.mocked(window.confirm).mockReturnValue(false);
+    await user.click(button("Remove line 1 of part 1"));
+    expect(box("line 1 of part 1").value).toBe("First.");
   });
 
   it("asks before a link leaves unsaved changes behind", async () => {
@@ -182,13 +230,18 @@ describe("a new story", () => {
 
     await user.clear(box("Id"));
     await user.type(box("Id"), "the-wife");
-    answers.push({ status: 201, body: { ...STORED, id: "the-wife", version: 1 } });
+    answers.push({ status: 201, body: { ...STORED, id: "the-wife", version: 1, warnings: [{ path: "parts[0].lines[0]", message: "said elsewhere" }] } });
     await user.click(button("Save"));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/stories/the-wife"));
+    expect(box("Title").matches(":disabled")).toBe(true);
     expect(sent[1]).toMatchObject({
       url: "/api/stories/the-wife",
       body: { expectedVersion: null, story: { parts: [{ title: "One", lines: [{ say: "She was here." }] }] } },
     });
+    cleanup();
+    show({ ...STORED, id: "the-wife", version: 1 });
+    expect(screen.getByText("said elsewhere")).toBeTruthy();
+    expect(screen.getByText("Saved as version 1")).toBeTruthy();
   });
 
   it("refuses an id the site cannot use", async () => {

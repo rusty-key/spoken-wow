@@ -20,7 +20,7 @@ export async function getStory(id: string): Promise<Response> {
 
 export async function putStory(request: Request, id: string, writer: Writer): Promise<Response> {
   if (!isStoryId(id)) {
-    return invalid(`${id} cannot be a story's id: use lowercase words joined by dashes, at most 64 characters`);
+    return invalid(`${id} cannot be a story's id: use lowercase words joined by dashes, at most 64 characters, and none the site uses itself`);
   }
   const size = (await request.clone().arrayBuffer()).byteLength;
   if (size > MAX_BYTES) {

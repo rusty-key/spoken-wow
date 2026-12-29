@@ -10,10 +10,18 @@ import { asSystem, systemRows, testUser } from "@/lib/teams/testing";
 type Viewer = { user: { id: string; role: string | null } };
 let viewer: Viewer | null = null;
 let game: Game = "classic";
+/** Whether several teams voice English, which walls them off from each other. */
+let shared = false;
+const released = vi.hoisted(() => ({ stories: false }));
+vi.mock("@/lib/features", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/features")>();
+  return { ...real, seesFeature: (...args: Parameters<typeof real.seesFeature>) => released.stories || real.seesFeature(...args) };
+});
 vi.mock("@/lib/session", () => ({ currentSession: async () => viewer }));
 vi.mock("@/lib/teams/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/teams/store")>()),
   gameOf: async () => game,
+  sharedLangs: async () => new Set(shared ? ["enUS"] : []),
 }));
 
 import { POST as archive } from "./[id]/archive/route";
@@ -25,6 +33,8 @@ import { GET as tellers, PUT as saveTellers } from "./tellers/route";
 const cleanups: (() => Promise<void>)[] = [];
 let admin: Viewer;
 let maintainer: Viewer;
+/** Works in English without the text grant. */
+let regenerator: Viewer;
 
 beforeAll(async () => {
   const owner = await testUser("test-stories-site");
@@ -32,6 +42,10 @@ beforeAll(async () => {
   cleanups.push(owner.cleanup, member.cleanup);
   await asSystem.query(`update "user" set "role" = 'admin' where "id" = $1`, [owner.id]);
   await addGrants(member.id, "enUS", ["text"], owner.id);
+  const other = await testUser("test-stories-voice");
+  cleanups.push(other.cleanup);
+  await addGrants(other.id, "enUS", ["regenerate"], owner.id);
+  regenerator = { user: { id: other.id, role: null } };
   admin = { user: { id: owner.id, role: "admin" } };
   maintainer = { user: { id: member.id, role: null } };
 });
@@ -39,6 +53,8 @@ beforeAll(async () => {
 beforeEach(() => {
   viewer = admin;
   game = "classic";
+  released.stories = false;
+  shared = false;
 });
 
 afterAll(async () => {
@@ -71,6 +87,28 @@ describe("who may use them", () => {
   it.each(everyRoute)("%s: 403 to a maintainer while unreleased", async (_name, call) => {
     viewer = maintainer;
     expect((await call()).status).toBe(403);
+  });
+  it.each([
+    ["read", 404, 404],
+    ["versions", 404, 404],
+    ["tellers", 200, 200],
+    ["save", 422, 403],
+    ["restore", 404, 403],
+    ["archive", 404, 403],
+    ["save tellers", 403, 403],
+  ])("%s: once released, answers %i to who holds text and %i to who does not", async (name, withText, without) => {
+    released.stories = true;
+    const call = everyRoute.find(([each]) => each === name)![1];
+    viewer = maintainer;
+    // Text the store refuses, so that nothing is saved.
+    const asked = name === "save" ? put(request("PUT", { story: {} }), at("some-story")) : call();
+    expect((await asked).status).toBe(withText);
+    viewer = regenerator;
+    expect((await call()).status).toBe(without);
+  });
+  it.each(everyRoute)("%s: 404 at an address naming a team the request does not act in", async (_name, call) => {
+    shared = true;
+    expect((await call("?team=no-such-team")).status).toBe(404);
   });
   it.each(everyRoute)("%s: 400 in another language, and for a Retail team", async (_name, call) => {
     expect((await call("?lang=deDE")).status).toBe(400);
@@ -132,6 +170,17 @@ describe("tellers", () => {
       expect((await rows()).slice(1)).toEqual(before.slice(1));
     } finally {
       await asSystem.query(`update "story_teller" set "flavor" = 'standard', "enabled" = true where "race" = 'orc' and "gender" = 'male'`);
+    }
+  });
+
+  it("shows a flavor deleted from the roster as none, so that the list saves back", async () => {
+    await asSystem.query(`update "story_teller" set "flavor" = 'gone' where "race" = 'orc' and "gender" = 'male'`);
+    try {
+      const { tellers: list } = await json(await tellers(request()));
+      expect(list[0]).toMatchObject({ race: "orc", flavor: null, voice: null });
+      expect((await saveTellers(request("PUT", { tellers: list }))).status).toBe(200);
+    } finally {
+      await asSystem.query(`update "story_teller" set "flavor" = 'standard' where "race" = 'orc' and "gender" = 'male'`);
     }
   });
 });

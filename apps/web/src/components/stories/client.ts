@@ -7,6 +7,8 @@ export type StoryAnswer = {
   version: number;
   story: StoryDoc;
   archivedAt: string | null;
+  /** Of a save: lines whose words are said elsewhere too. */
+  warnings?: Problem[];
 };
 
 export type Failure = { status: number; error: string; problems?: Problem[]; currentVersion?: number | null };

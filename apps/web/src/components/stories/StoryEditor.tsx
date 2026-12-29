@@ -10,6 +10,7 @@ import { localeHref } from "@/lib/lang";
 import { isStoryId } from "@/lib/stories/naming";
 import type { Problem } from "@/lib/stories/types";
 import { validateStory } from "@/lib/stories/validate";
+import { cn } from "@/lib/utils";
 
 import { AboutEditor } from "./AboutEditor";
 import { callStories, type Failure, type StoryAnswer } from "./client";
@@ -19,6 +20,9 @@ import { PartsEditor } from "./PartsEditor";
 import { useLeaveGuard } from "./useLeaveGuard";
 
 const same = (a: Draft, b: Draft) => JSON.stringify(inputOf(a)) === JSON.stringify(inputOf(b));
+
+/** A new story's first save, for the page of its own that takes over from this one. */
+let firstSave: { id: string; warnings: Problem[] } | null = null;
 
 /** `initial` is null for a new story, which gets its address with its first save. */
 export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; zones: [name: string, id: number][] }) {
@@ -34,14 +38,18 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
   const [saving, setSaving] = useState(false);
   const [tried, setTried] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [carried] = useState(() => (firstSave?.id === initial?.id ? firstSave : null));
+  const [saved, setSaved] = useState(carried !== null);
+  const [warnings, setWarnings] = useState<Problem[]>(carried?.warnings ?? []);
+  // From a new story's first save until its own page replaces this one, which starts from what was saved.
+  const [moving, setMoving] = useState(false);
   const [history, setHistory] = useState(false);
 
   const id = stored?.id ?? typedId ?? slugOf(draft.title);
   const archived = stored?.archivedAt != null;
   const readOnly = !mayEdit || archived;
   const unsaved = !readOnly && !same(draft, clean);
-  useLeaveGuard(unsaved || saving);
+  useLeaveGuard(!moving && (unsaved || saving));
 
   const zoneIds = useMemo(() => new Map(zones), [zones]);
   const zoneNames = useMemo(() => new Map(zones.map(([name, zone]) => [zone, name])), [zones]);
@@ -57,13 +65,18 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
   // A path that ends in [ stands for every item of that list.
   const problemsAt = (path: string) => {
     const here = problems.filter((problem) => (path.endsWith("[") ? problem.path.startsWith(path) : problem.path === path));
-    if (here.length === 0) return null;
+    const notes = warnings.filter((warning) => warning.path === path);
+    if (here.length + notes.length === 0) return null;
     return (
-      <p key={path} className="text-destructive mt-1 text-xs">
-        {here.map((problem) => problem.message).join("; ")}
+      <p className={cn("mt-1 text-xs", here.length > 0 ? "text-destructive" : "text-amber-300")}>
+        {(here.length > 0 ? here : notes).map((problem) => problem.message).join("; ")}
       </p>
     );
   };
+
+  useEffect(() => {
+    if (initial) firstSave = null;
+  }, [initial]);
 
   // The lines are not on the page yet when the browser looks for the address's anchor.
   const jumped = useRef(false);
@@ -78,6 +91,7 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
     setDraft((current) => ({ ...current, ...change }));
     setFailure(null);
     setSaved(false);
+    setWarnings([]);
   }
 
   function take(answer: StoryAnswer, next: Draft) {
@@ -86,6 +100,8 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
     setClean(next);
     setFailure(null);
     setTried(false);
+    setSaved(false);
+    setWarnings(answer.warnings ?? []);
     // The list and this page's props are cached by the router until it is told.
     router.refresh();
   }
@@ -104,14 +120,21 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
     });
     setSaving(false);
     if (!answer.ok) return setFailure(answer);
+    if (!stored) {
+      firstSave = { id, warnings: answer.data.warnings ?? [] };
+      setMoving(true);
+      router.replace(localeHref(place, `/stories/${id}`));
+      return;
+    }
     take(answer.data, settled(draft, answer.data.story));
     setNote("");
     setSaved(true);
-    if (!stored) router.replace(localeHref(place, `/stories/${id}`));
   }
 
   async function loadCurrent() {
+    setSaving(true);
     const answer = await callStories<StoryAnswer>(place, id);
+    setSaving(false);
     if (answer.ok) take(answer.data, draftOf(answer.data.story));
     else setFailure(answer);
   }
@@ -120,9 +143,9 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
     if (value && !window.confirm("Archive this story? It leaves the list and cannot be edited until it is unarchived.")) return;
     setSaving(true);
     const answer = await callStories(place, `${id}/archive`, "POST", { archived: value });
+    if (answer.ok) return loadCurrent();
     setSaving(false);
-    if (!answer.ok) return setFailure(answer);
-    await loadCurrent();
+    setFailure(answer);
   }
 
   // Not on a new story, where the id is taken: loading that one would drop the text for another tale.
@@ -163,7 +186,7 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
         {archived && <p className="bs-panel p-4 text-sm">This story is archived. Unarchive it to edit it.</p>}
         {!mayEdit && <p className="text-muted-foreground text-sm">Editing needs the text permission in English.</p>}
 
-        <fieldset disabled={saving || readOnly} className="grid min-w-0 gap-4">
+        <fieldset disabled={saving || moving || readOnly} className="grid min-w-0 gap-4">
           <AboutEditor draft={draft} zones={zoneNames} problemsAt={problemsAt} onChange={edit}>
             {!stored && (
               <div>
@@ -180,7 +203,7 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
                 </label>
                 <p className="text-muted-foreground mt-1 text-xs">The story&apos;s address and its audio&apos;s name. It cannot change after the first save.</p>
                 {badId && (
-                  <p className="text-destructive mt-1 text-xs">Use lowercase words joined by dashes, at most 64 characters.</p>
+                  <p className="text-destructive mt-1 text-xs">Use lowercase words joined by dashes, at most 64 characters. A few words, such as new and audio, are taken by the site.</p>
                 )}
               </div>
             )}
@@ -190,7 +213,7 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
 
         {!readOnly && (
           <div className="bs-panel sticky bottom-4 z-10 flex flex-wrap items-center gap-3 p-3 shadow-lg">
-            <button type="button" className="bs-btn bs-btn-primary" disabled={saving || (!unsaved && stored !== null)} onClick={() => void save()}>
+            <button type="button" className="bs-btn bs-btn-primary" disabled={saving || moving || (!unsaved && stored !== null)} onClick={() => void save()}>
               {saving ? "Saving…" : "Save"}
             </button>
             <input
@@ -202,7 +225,7 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
               onChange={(event) => setNote(event.target.value)}
             />
             <span role="status" className="text-muted-foreground text-sm">
-              {saved && !unsaved ? `Saved as version ${stored?.version}` : unsaved ? "Unsaved changes" : ""}
+              {moving ? "Saved" : saved && !unsaved ? `Saved as version ${stored?.version}` : unsaved ? "Unsaved changes" : ""}
             </span>
             {problems.length > 0 || badId ? (
               <span role="alert" className="text-destructive text-sm">

@@ -30,12 +30,13 @@ export async function readTellers(): Promise<Teller[]> {
     ),
     loadRoster(BASE_LANG),
   ]);
-  return rows.map((row) => ({
-    ...row,
+  return rows.map((row) => {
+    const flavors = roster.flavorsOf(row.race, row.gender);
+    // One since deleted from the roster is no choice any more, and saving the list back would be refused.
+    const flavor = row.flavor !== null && flavors.includes(row.flavor) ? row.flavor : null;
     // A roster answers a missing flavor with the type's plain voice, which nobody chose here.
-    voice: row.flavor === null ? null : roster.voiceFor(row.race, row.gender, row.flavor),
-    flavors: roster.flavorsOf(row.race, row.gender),
-  }));
+    return { ...row, flavor, flavors, voice: flavor === null ? null : roster.voiceFor(row.race, row.gender, flavor) };
+  });
 }
 
 /** The enabled tellers of a story for that side. */
