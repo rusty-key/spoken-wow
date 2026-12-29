@@ -177,7 +177,6 @@ describe("acceptCorrection", () => {
     );
     expect(rows).toEqual([{ version: 2, text: "Guten Tag, $N.", localeText: "Guten Tag, $N.", note: correctionNote(id) }]);
 
-    // The client's text is the line's own now, so the next copy of it is nothing to triage.
     const [state] = await lineStates("classic", [{ source: "quests", locale: "deDE", text: "Guten Tag, $N.", meta: { quest: String(quest), event: "accept" } }]);
     expect(state).toEqual({ kind: "known", lineId, variant: 0 });
   });

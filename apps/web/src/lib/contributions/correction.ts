@@ -5,9 +5,8 @@
  * Not resolve's accept: that writes a line that is missing (accept.ts), and this line is not. It
  * writes a new version of the original text, in any language, and marks the contribution
  * accepted. A team's override stays above it, flagged as drifted. In a translation the text is
- * also what the client shows (localeText), so the row is then known, and tabOf (known.ts) lists it
- * with the accepted contributions. English's printed text (originalText) stays, except where the
- * correction splits the line: it is what names the file. Such a row stays on the corrections tab.
+ * also what the client shows (localeText), so the row is then known. English's printed text
+ * (originalText) names the file, so it stays unless the correction splits the line.
  *
  * Both writes say where the text came from: the activity log names the contribution, and the
  * version carries it in its note.
@@ -18,7 +17,6 @@
  * either language: saveQuestText splits a translation, and correctEnglish an English line.
  *
  * A book page is written as an editor's save of that language's text (a new 'edited' version).
- * Its text is what the row is compared on, so once accepted the row is known too.
  *
  * Not one transaction with the status flip: the two writers own theirs, and both are
  * idempotent -- the same text again spends no version and logs nothing -- so an accept that

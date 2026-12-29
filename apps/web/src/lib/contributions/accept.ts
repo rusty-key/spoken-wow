@@ -69,7 +69,7 @@ import { namesOneBook } from "@readables-tools/lib/owners.mjs";
 import { answeredOwner, loadBookCorpus, matchBook, sameMatch, sentOwners, type BookCorpus, type BookMatchResult, type BookOwner } from "./book-match";
 import { sameLine } from "./compare";
 import type { ContributionStatus } from "./contributions";
-import { momentNamed, momentTexts, questIdOf, stateOfMoment } from "./known";
+import { momentNamed, momentTexts } from "./known";
 import {
   answersQuestMomentSql,
   baseLineId,
@@ -349,21 +349,25 @@ export async function contributedLine(game: Game, contributionId: number, client
 }
 
 /**
- * Whether a translation's correction is written and its text still on file. Asked of the matcher
- * the tabs use, because a row it calls known would, once reopened, be on neither tab. English is
- * left out: its corrections stay on the corrections tab either way.
+ * Whether a translation's correction is still on file. Matched as the tabs match it: a row they
+ * call known would, once reopened, be on neither. Not English, whose earlier versions the
+ * explorer cannot restore.
  */
 async function correctionLive(game: Game, contribution: Contribution, client: PoolClient): Promise<boolean> {
   const { id, locale, text } = contribution;
   const moment = momentNamed(contribution);
   if (contribution.source !== "quests" || locale === BASE_LANG || !moment || !text) return false;
+  const lines = (await momentTexts(game, [{ locale, moment }], client)).get(`${locale}|${moment}`) ?? [];
+  if (!lines.some((line) => sameLine(line.text, text))) return false;
+  // Any version, since an edit or a split leaves the note on one no longer current. By line id,
+  // since no index reaches those by quest and a bulk drop asks this for every row.
+  const wordings = lines.map((line) => momentOf(line.lineId));
   const { rowCount } = await client.query(
-    `select 1 from ${tableOf(game, "quest_line")} where "lang" = $1 and "questId" = $2 and "note" = $3 limit 1`,
-    [locale, questIdOf(contribution), correctionNote(id)],
+    `select 1 from ${tableOf(game, "quest_line")}
+      where "lineId" = any($1::text[]) and "lang" = $2 and "note" = $3 limit 1`,
+    [wordings.flatMap((lineId) => [lineId, `${lineId}:m`, `${lineId}:f`]), locale, correctionNote(id)],
   );
-  if (!rowCount) return false;
-  const lines = (await momentTexts(game, [{ locale, moment }], client)).get(`${locale}|${moment}`);
-  return lines !== undefined && stateOfMoment(lines, text).kind === "known";
+  return (rowCount ?? 0) > 0;
 }
 
 /**
