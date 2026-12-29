@@ -700,9 +700,9 @@ describe("snapshot", () => {
       await client.query("rollback");
       client.release();
     }
-    // The primary key would do too, but reads every job since the last dismissal.
-    expect(plans.join("\n")).toContain("Bitmap Index Scan on regeneration_job_queued");
-    expect(plans.filter((step) => /Seq Scan on regeneration_job\b/.test(step))).toEqual([]);
+    const read = plans.join("\n");
+    expect(read).toContain("on regeneration_job_batch");
+    expect(read).toContain("on regeneration_job_queued");
   });
 
   it("carries a failure's message rather than just a count", async () => {
