@@ -224,6 +224,15 @@ describe("a line split by the player's gender", () => {
     ]);
   });
 
+  it("lists no live version under a side once its split is undone, which would open it as the plain line", async () => {
+    await save(english.lineId, "Olá.");
+    await save(english.lineId, "Olá, $gsenhor:senhora;.");
+    await restoreQuestText(english.lineId, english.variant, LANG, 1, userId);
+
+    const history = await questTextHistory(`${english.lineId}:f`, english.variant, LANG);
+    expect(history.filter((version) => version.isCurrent)).toEqual([]);
+  });
+
   it("is one plain line when English's is two and the translation has no $G", async () => {
     const [gendered] = await query<{ lineId: string; fileName: string }>(
       `select "lineId", "fileName" from "quest_line"
