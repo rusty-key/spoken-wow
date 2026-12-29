@@ -8,7 +8,6 @@ local print = stub.print
 local Expect, Failures = H.Expecter(print)
 local SPOKEN = here .. "/../../addons/Spoken/"
 local PLACES = here .. "/../../addons/Spoken_Places/"
-local after = C_Timer.After
 
 local DUSKWOOD = 1431
 
@@ -28,7 +27,6 @@ local function Boot(locale, zoneName)
     }
     local env = stub.LoadSpoken(SPOKEN)
     env.Addon:Enable()
-    C_Timer.After = after
     local Z = H.LoadPlaces(PLACES)
     assert(loadfile(PLACES .. "Locale/enUS.lua"))("Spoken_Places", Z)
     assert(loadfile(PLACES .. "Autoplay.lua"))("Spoken_Places", Z)
@@ -63,7 +61,7 @@ local function Discover(Z, name)
 end
 
 local function NameFor(Z, key)
-    for name, english in pairs(Z.Aliases[Z.clientLocale] or {}) do
+    for name, english in pairs(Z.Aliases[Z.clientLocale]) do
         if english == key then return name end
     end
 end
