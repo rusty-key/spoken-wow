@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **NPCs without quests no longer start their own greeting before Spoken's line when you talk to them again.**
+  *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium now lists everything until you filter it.** Turning on an Unlock switch also shows
   everything, and Started Only, Discovered Only and Found Only work while it is on.
   *([rusty-key](https://github.com/rusty-key))*

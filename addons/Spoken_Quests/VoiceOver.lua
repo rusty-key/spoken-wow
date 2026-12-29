@@ -738,6 +738,7 @@ local defaults = {
     },
     char = {
         hasSeenGossipForNPC = {},
+        npcsRepeatingGreeting = {},
         ignoredGossipNPCs = {},
         mutedLines = {},
     }
@@ -2099,6 +2100,37 @@ function Addon:ForgetMutes()
     self:MutesChanged()
 end
 
+local function OpenPageHasQuests()
+    return GetNumGossipActiveQuests() > 0 or GetNumGossipAvailableQuests() > 0
+end
+
+--- For the next right-click on this NPC. Called as the window is read, not as it opens: until then
+--- the NPC and text can still be the last window's.
+local function NoteRepeatingGreeting(self, guid, text)
+    -- A page behind an option does not list the quests the NPC opens with.
+    if gossipOptionPicked then
+        return
+    end
+    local key = LastingSpeakerKey(guid)
+    if key then
+        -- The line, not a flag: the player can mute or unmute it before the next click.
+        self.db.char.npcsRepeatingGreeting[key] = not OpenPageHasQuests()
+            and LineKey({ event = Enums.SoundEvent.Gossip, text = text }) or nil
+    end
+end
+
+--- A guess, made before the window opens. Muting for a greeting that is not read silences the NPC
+--- for nothing, so an unsure answer is no.
+function Addon:ExpectsGreetingRead(guid)
+    local frequency = self.db.profile.Audio.GossipFrequency
+    if frequency == Enums.GossipFrequency.Always or not self:HasHeardAnyGreeting(guid) then
+        return true
+    end
+    local line = self.db.char.npcsRepeatingGreeting[SpeakerKey(guid)]
+    return frequency == Enums.GossipFrequency.OncePerQuestNPC
+        and line ~= nil and self:MutedLines()[line] == nil
+end
+
 ---@param followsOption boolean? the page was reached by picking one of the NPC's options
 function Addon:ShouldPlayGossip(guid, text, manual, followsOption)
     local npcKey = guid or "unknown"
@@ -2135,10 +2167,7 @@ function Addon:ShouldPlayGossip(guid, text, manual, followsOption)
 
     -- Asked again for the same NPC while its window stays open; the log says it once.
     if frequency == Enums.GossipFrequency.OncePerQuestNPC then
-        local numActiveQuests = GetNumGossipActiveQuests()
-        local numAvailableQuests = GetNumGossipAvailableQuests()
-        local npcHasQuests = (numActiveQuests > 0 or numAvailableQuests > 0)
-        if npcHasQuests and heard then
+        if heard and OpenPageHasQuests() then
             Debug:Note("gossip", npcKey .. ":quest-npc", "greeting of %s not read: an NPC with quests, this greeting heard before (NPC Greetings: once for quest givers)", npcKey)
             return
         end
@@ -2208,8 +2237,7 @@ function Addon:MuteGreetingAhead(event)
     clickTookMute = nil
 end
 
---- A greeting can start before any window event, and on a first talk that gap is heard. The text
---- is not known yet at the click, so under the once-per settings an NPC already heard keeps its greeting.
+--- A greeting can start before any window event, and that gap is heard.
 ---@param button string
 function Addon:MuteGreetingOnClick(button)
     if button ~= "RightButton" or not Spoken.MuteGameDialogueAhead or not self:IsPageOn("GOSSIP_SHOW")
@@ -2226,7 +2254,7 @@ function Addon:MuteGreetingOnClick(button)
     if self:IsNPCMuted(guid) then
         return
     end
-    if self.db.profile.Audio.GossipFrequency ~= Enums.GossipFrequency.Always and self:HasHeardAnyGreeting(guid) then
+    if not self:ExpectsGreetingRead(guid) then
         return
     end
     if DataModules:HasGossipFor({ unitGUID = guid, name = NotSecret(UnitName(unit)), unitIsObjectOrItem = false }) then
@@ -2329,6 +2357,7 @@ function Addon:QUEST_GREETING(event, manual)
         GiveVoiceBack(event)
         return
     end
+    NoteRepeatingGreeting(self, guid, greetingText)
 
     if not self:ShouldPlayGossip(guid, greetingText, manual) then
         GiveVoiceBack(event)
@@ -2398,6 +2427,7 @@ function Addon:GOSSIP_SHOW(event, manual)
         GiveVoiceBack(event)
         return
     end
+    NoteRepeatingGreeting(self, guid, gossipText)
 
     if not self:ShouldPlayGossip(guid, gossipText, manual, gossipOptionPicked) then
         GiveVoiceBack(event)
