@@ -9,9 +9,10 @@
  * Needs DATABASE_URL and migrations applied:
  *   docker compose up -d postgres && deploy/bin/migrate.sh "$PWD/web"
  */
+import { Client } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { closeDb, db, withTeam } from "@/lib/db";
+import { actAs, ALL_TEAMS, closeDb, db, withTeam } from "@/lib/db";
 import { asSystem, ownTeam } from "@/lib/teams/testing";
 import { teamOf } from "@/lib/teams/store";
 
@@ -653,6 +654,55 @@ describe("snapshot", () => {
     }
 
     expect(calls).toBe(2);
+  });
+
+  it("reads the queue's table by index, however many finished jobs it holds", async () => {
+    const batch = await newBatch();
+    await enqueue(batch, [line(1)], "quests");
+    const spy = vi.spyOn(Client.prototype, "query");
+    let asked: [string, unknown[]][];
+    try {
+      await snapshot(null);
+      asked = (spy.mock.calls as unknown[][]).filter(
+        ([text]) => typeof text === "string" && text.includes(`"regeneration_job"`),
+      ) as [string, unknown[]][];
+    } finally {
+      spy.mockRestore();
+    }
+    expect(asked).toHaveLength(2);
+
+    const client = await db().connect();
+    const plans: string[] = [];
+    try {
+      await client.query("begin");
+      // Out of the app role, which may not analyze.
+      await client.query("set local role none");
+      await actAs(client, ALL_TEAMS);
+      // A backlog of many batches, because Postgres rightly scans a table of a few rows.
+      await client.query(
+        `with "old" as (
+           insert into "regeneration_batch" ("teamId", "label")
+           select "teamId", "label" from "regeneration_batch", generate_series(1, 200) where "id" = $1
+           returning "id", "teamId"
+         )
+         insert into "regeneration_job"
+           ("batchId", "teamId", "lineId", "npcName", "characters", "preview", "file", "state", "queuedAt")
+         select "id", "teamId", '', '', 0, '', '', 'done', now() - interval '30 days'
+           from "old", generate_series(1, 100)`,
+        [batch],
+      );
+      await client.query(`analyze "regeneration_job"`);
+      for (const [text, params] of asked) {
+        const { rows } = await client.query<{ "QUERY PLAN": string }>(`explain ${text}`, params);
+        plans.push(...rows.map((row) => row["QUERY PLAN"]));
+      }
+    } finally {
+      await client.query("rollback");
+      client.release();
+    }
+    const read = plans.join("\n");
+    expect(read).toContain("on regeneration_job_batch");
+    expect(read).toContain("on regeneration_job_queued");
   });
 
   it("carries a failure's message rather than just a count", async () => {
