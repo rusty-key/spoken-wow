@@ -93,6 +93,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/compendium_gamepad_test.lua
 	@$(LUA) tests/lua/settings_gamepad_test.lua
 	@$(LUA) tests/lua/quests_gamepad_copy_test.lua
+	@$(LUA) tests/lua/quests_gamepad_reward_test.lua
 	@for lang in enUS deDE esES esMX frFR ptBR ruRU koKR zhCN zhTW; do $(LUA) tests/lua/settings_fit_test.lua $$lang || exit 1; done
 	@$(LUA) tests/lua/settings_audit_test.lua
 	@$(LUA) tests/lua/queue_test.lua
@@ -156,6 +157,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/places_area_at_test.lua
 	@$(LUA) tests/lua/places_openmap_test.lua
 	@$(LUA) tests/lua/places_discovery_test.lua
+	@$(LUA) tests/lua/places_discovery_names_test.lua
 	@$(LUA) tests/lua/places_shared_history_test.lua
 	@$(LUA) tests/lua/places_forget_zone_test.lua
 	@$(LUA) tests/lua/subtitle_pages_test.lua

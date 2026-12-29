@@ -821,13 +821,18 @@ reads, so the two can drift; the page shows which is in force.
 #### Pronunciation
 
 `/lexicon` is admin-only, and holds the names a text-to-speech reader gets wrong — Gnomeregan
-with its silent G, Kel'Thuzad, Cairne, and the 131 others it starts with. Saving
-uploads them to ElevenLabs as a pronunciation dictionary and pins every later request to that
+with its silent G, Kel'Thuzad, Cairne, and the 131 others it starts with. They are
+uploaded to ElevenLabs as a pronunciation dictionary, and every later request is pinned to that
 exact version.
 
-Every entry is one row, edited in place: the pencil turns its cells into fields of the same
-width, and the checkbox in the OK column records that somebody has listened. The All / OK /
-Not OK filter is how you find the ones still to be checked.
+Every entry is one row, edited in place: the pencil, or a click on the sound, turns its cells
+into fields of the same width, Enter saves, and the checkbox in the OK column records that somebody has listened. The All / OK /
+Not OK filter is how you find the ones still to be checked. A row you add or change keeps its
+place until the filter changes.
+
+Each change saves that one entry: Save on an open row, the OK box, Remove and Undo. The upload
+follows a moment after the last save, so a run of edits is one upload. A save made over somebody
+else's change to the same entry is refused, and the row says what the entry is now.
 
 **You do not need IPA.** An entry gives either an IPA pronunciation or a plain respelling —
 `nomeregan` — and the `ʒ` button switches between the two in one click; the slashes around an
@@ -2221,7 +2226,9 @@ in the strip under the close button, or in that corner; in Classic Era's quest l
 right of the selected quest's details; in the map's quest log (Forever), left of the details
 view's Play, Report or Contribute; and in DialogueUI's window, at the left end of Spoken's row on
 a quest page (`UI/DialogueUIBridge.lua`). DialogueUI hides the rest of the interface while it is
-up, so that one closes DialogueUI's window before the Compendium opens.
+up, so that one closes DialogueUI's window before the Compendium opens. Under Forever's controller UI
+the cursor skips Open on the quest giver's window (`SpokenLayout.NoStop`): the first d-pad press would
+land on it instead of the rewards, and A there accepts or completes the quest.
 
 On a client in another language, `QUEST_DETAIL`, `QUEST_PROGRESS` and `QUEST_COMPLETE` keep the
 window's title and words in `SpokenQuestsSettings.global.CompendiumText[locale][questID]`, shown

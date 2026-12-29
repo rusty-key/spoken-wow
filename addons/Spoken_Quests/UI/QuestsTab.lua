@@ -1126,7 +1126,7 @@ local function SoundData(id, moment, origin)
     local data, kind, speaker = PartSound(id, moment)
     data.origin = origin
     data.title = Title(id)
-    data.name = SpeakerName(kind, speaker) or data.title
+    data.name = SpeakerName(kind, speaker)
     data.unitIsObjectOrItem = speaker ~= nil and not VO.Enums.GUID:IsCreature(kind)
     return data
 end
