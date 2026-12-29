@@ -573,6 +573,12 @@ describe("taking back an accepted translation correction", () => {
     expect(await resolveContribution("classic", id, "new", ACCEPTER)).toMatchObject({ ok: false, reason: "one-way" });
   });
 
+  it("refuses still once an edit splits the line by player gender", async () => {
+    const id = await accepted("Lebt wohl, Held.");
+    await saveQuestText({ ...line, text: "Lebt wohl, $gHeld:Heldin;!", editedBy: ACCEPTER });
+    expect(await resolveContribution("classic", id, "new", ACCEPTER)).toMatchObject({ ok: false, reason: "one-way" });
+  });
+
   it("reopens it as a correction once the earlier version is back", async () => {
     const id = await accepted("Macht es gut.");
     await restoreQuestText(undone, 0, "deDE", 1, ACCEPTER);
