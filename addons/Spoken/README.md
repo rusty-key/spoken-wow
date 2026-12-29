@@ -100,8 +100,8 @@ Game Menu → Options → AddOns → **Spoken**, or `/sp settings`.
 *Q. Can you add controls for faster playback, like 1.25x/1.5x?*<br>
 A. Unfortunately, I can't. The game doesn't allow addons to control playback speed. I will try to release a sped-up version on GitHub Releases in the future.
 
-*Q. Why does pausing/resuming restart the line?*<br>
-A. The game doesn't allow addons to pause a track, only fully stop and restart.
+*Q. Why does resuming go back to the start of the sentence?*<br>
+A. The game doesn't allow addons to pause a track, only stop it and start it again. So voice packs keep lines as separate sentences, and Spoken starts the current one again. A line kept as one piece restarts from the beginning.
 
 *Q. Does Spoken work on Retail?*<br>
 A. Yes, with voice packs made by the community. The voice packs listed above are for Classic and do not load on Retail.
