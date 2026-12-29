@@ -204,3 +204,12 @@ test("a book is proved by every Forever quest that gives or takes one of its ite
   assert.deepEqual([...provingQuests(pairs, itemBook, new Set([4, 30, 97277]))],
     [[209, [4, 30]], ["nc0bf109d", [97277]]]);
 });
+
+test("a merged book's quests go to the book it is part of now", () => {
+  const book = { title: "Scroll", rows: [{ text: "Words." }] };
+  const known = new Map([["nkept", { type: "scroll", quests: [9] }], ["nold", { type: "other", quests: [4, 9] }], ["nhalf", { type: "other", quests: [1] }]]);
+  const merged = [{ bookId: "nold", toBookId: "nkept" }, { bookId: null, toBookId: "nkept" }];
+  const { places } = keptPlaces(new Map([["nkept", book]]), known, merged);
+  assert.deepEqual([...places], [["nkept", { type: "scroll", quests: [4, 9] }]]);
+  assert.deepEqual(known.get("nkept").quests, [9]);
+});

@@ -106,7 +106,9 @@ Accepting a row for a page nothing in the corpus has mints it: `b:n{uuid}`, in t
 in a new `n{uuid}` book. A minted page is voiced, reported and shipped in packs like any other. If
 a later import finds its words in the world database, it folds into the real page: texts, takes,
 reports and contributions move, and the minted id stays as an alias so a pack that shipped it still
-plays (`pipelines/readables/tools/lib/absorb.mjs`).
+plays (`pipelines/readables/tools/lib/absorb.mjs`). `make readables-export` lists the merged ids in
+`Books.lua` (`merged`). By them the addon moves a player's found and read books to the new id, and
+finds the clips and words that older packs have under the old one.
 
 ## The stages
 

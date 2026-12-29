@@ -30,3 +30,17 @@ export function corpusSql(table = quoted, { anyLanguage = false } = {}) {
       where p."aliasOf" is null
       order by p."bookId", p."pageNumber"`;
 }
+
+/**
+ * The pages merged into another, by the id the addon knows each by: what players' progress and packs
+ * made before the merge still name. `bookId` is null where the old book still has a page of its own.
+ */
+export function mergedSql(table = quoted) {
+  return `select substr(p."lineId", 3) as "from", coalesce(t."pageTextId"::text, substr(t."lineId", 3)) as "to",
+            case when not exists (select 1 from ${table("book_page")} o
+                                   where o."bookId" = p."bookId" and o."aliasOf" is null) then p."bookId" end as "bookId",
+            t."bookId" as "toBookId"
+       from ${table("book_page")} p
+       join ${table("book_page")} t on t."lineId" = p."aliasOf"
+      order by p."lineId"`;
+}

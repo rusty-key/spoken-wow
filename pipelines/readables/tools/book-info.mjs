@@ -41,7 +41,7 @@ import { instanceZones, loadDungeons } from "../../lib/dungeons.mjs";
 import { loadEnv } from "../../lib/env.mjs";
 import { FOREVER_BUILD, wagoTable } from "../../lib/wago.mjs";
 import { areaReader } from "./lib/area.mjs";
-import { corpusSql } from "./lib/corpus.mjs";
+import { corpusSql, mergedSql } from "./lib/corpus.mjs";
 import { booksOf, compareIds, luaTableId } from "./lib/lua.mjs";
 import {
   bookOwners, cannotBeHad, corpusQuestsSql, foreverQuests, isTemplateCopy, keptPlaces, placeBook,
@@ -143,9 +143,11 @@ if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set -- the r
 const keepPlaces = process.argv.includes("--no-db");
 const corpus = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 let rows;
+let merged;
 let corpusQuests = [];
 try {
   ({ rows } = await corpus.query(corpusSql(undefined, { anyLanguage: true })));
+  ({ rows: merged } = await corpus.query(mergedSql()));
   // Not for --no-db, which places nothing by a quest and must run where only the books are.
   if (!keepPlaces) ({ rows: corpusQuests } = await corpus.query(corpusQuestsSql()));
 } finally {
@@ -157,7 +159,7 @@ const books = booksOf(rows.map((row) => ({ ...row, pageId: luaTableId(row.pageId
 const textsOf = (book) => book.rows.map((row) => row.text);
 
 if (keepPlaces) {
-  const { places, added, left } = keptPlaces(books, await readBookInfo());
+  const { places, added, left } = keptPlaces(books, await readBookInfo(), merged);
   await writeBookInfo(books, places);
   console.log(`${places.size} readables: ${added.length} new, their origin not known until a run with the world DB; ` +
     `${left.length} with no place left out${left.length ? `: ${left.join(", ")}` : ""}`);
