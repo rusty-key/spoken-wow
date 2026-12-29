@@ -93,6 +93,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/compendium_gamepad_test.lua
 	@$(LUA) tests/lua/settings_gamepad_test.lua
 	@$(LUA) tests/lua/quests_gamepad_copy_test.lua
+	@$(LUA) tests/lua/quests_gamepad_reward_test.lua
 	@for lang in enUS deDE esES esMX frFR ptBR ruRU koKR zhCN zhTW; do $(LUA) tests/lua/settings_fit_test.lua $$lang || exit 1; done
 	@$(LUA) tests/lua/settings_audit_test.lua
 	@$(LUA) tests/lua/queue_test.lua

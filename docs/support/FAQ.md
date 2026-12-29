@@ -17,7 +17,7 @@ Restart the game afterwards.
 
 ## I installed Spoken but nothing is read aloud
 
-Spoken is only the player: the voices are not included. Install the voice pack for each part you want to hear (Quests, Places, Readables, Bosses), or the addon stays silent. The Manager and the meta addons such as **Spoken: English** install the packs for you; a download of Spoken on its own does not.
+Spoken is only the player: the voices are not included. Install the voice pack for each part you want to hear (Quests, Places, Readables, Bosses), or the addon stays silent. The Manager and the meta addons such as **Spoken: English** install the packs for you; a download of Spoken on its own does not. After you install or update Spoken or a voice pack, restart the game: a pack that was just installed or updated can stay silent until you do.
 
 If the window or subtitles show but you hear nothing, Spoken may be muted: type `/sp mute off`. If you pressed the game's Toggle Sound key (Ctrl+S), press it again: on Spoken 3.14.0 and 3.15.0 it always mutes Spoken, and on 3.15.1 only with "Toggle Sound Key Mutes Spoken" turned on (under Keys in Spoken's settings). On versions after 3.15.1, that setting is **Mute With the Game's Sound** (under Playback): with it on, Spoken is muted while the game's Sound Effects are off, so turn them back on.
 
@@ -48,7 +48,7 @@ Unzip every folder into the `Interface/AddOns` folder of the game you play: `Wor
 
 ## Which game versions does Spoken support?
 
-WoW: Forever, Classic Era and TBC Anniversary. Spoken is made and tested on WoW: Forever. On TBC Anniversary only the classic zones are voiced: Outland and the other zones TBC added have no voices. Spoken itself loads on Retail (Midnight), but no Retail voice packs exist, so it has nothing to read there. The later Classic expansions are not supported.
+WoW: Forever, Classic Era and TBC Anniversary. Spoken is made and tested on WoW: Forever. On TBC Anniversary only the classic zones are voiced: Outland and the other zones TBC added have no voices. Spoken itself loads on Retail (Midnight), but there are no official Retail voice packs. Retail's voices come from community packs, which the Spoken Manager lists on its **Community** page for a Retail game folder. The later Classic expansions are not supported.
 
 ## Does Spoken work on 1.12 or WotLK 3.3.5 private servers?
 
@@ -72,6 +72,14 @@ Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_
 ## How do I update Spoken and the voice packs?
 
 In the Spoken Manager, a game's card shows an **Update** button when Spoken or any installed voice pack has a newer version; one press updates them all. Turn on **Keep Spoken Up to Date** in the Manager's settings and it installs these updates by itself. If you move from CurseForge to the Manager, it finds the addons already installed and updates over them; turn off the CurseForge app's updates for Spoken so the Manager handles them all. Otherwise, the CurseForge app updates its own installs. By hand, download the new zips and unzip them over the old folders.
+
+## Spoken says my voice packs are out of date, but CurseForge has no update
+
+New voice pack versions come out in the Spoken Manager first. CurseForge gets them about once a week, and some hours later than the Manager, since every upload there passes CurseForge's moderation. Until then Spoken's notice points at the newer version, and nothing is broken. Update through the Spoken Manager, wait for CurseForge, or turn the notice off with **Hide Voice Pack Update Notice** on the **Contribute & Report** page of Spoken's settings.
+
+## How do I see which version of Spoken I have?
+
+In the game, open the AddOns list from the Game Menu and hover over Spoken or a voice pack: it shows the version. Spoken's settings show it too. In the CurseForge app, the version is in the file names; the Game Version column there is the version of WoW, not of Spoken.
 
 ## The game freezes for many seconds on /reload
 

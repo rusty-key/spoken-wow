@@ -622,8 +622,8 @@ function SpokenPlaces:NewLoreSound(mapID, areaKey)
 		mapID = mapID,
 		areaKey = areaKey,
 		present = {
-			-- An area under its zone; anything else under the place above it.
-			header = areaKey and (self:GetMapName(zone) or label) or self:GetMapName(self:PlaceAbove(mapID)),
+			-- An area under its zone where that has a name; anything else under the place above it.
+			header = areaKey and self:GetMapName(zone) or self:GetMapName(self:PlaceAbove(mapID)),
 			label = label,
 			transcript = words,
 			-- Timed to the recording's own words, so not under another language's.

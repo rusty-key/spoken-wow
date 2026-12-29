@@ -10,7 +10,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import type { CorpusLine } from "@/lib/corpus";
 import type { Lang } from "@/lib/lang";
 
-vi.mock("@/lib/session", () => ({ currentSession: async () => null }));
+const viewer = vi.hoisted(() => ({ session: null as { user: { id: string; role: string } } | null }));
+vi.mock("@/lib/session", () => ({ currentSession: async () => viewer.session }));
 // Past Backstage's door, as a maintainer of some other language: still not one who works in these.
 vi.mock("@/lib/backstage", () => ({ backstageDenied: async () => null }));
 
@@ -95,7 +96,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  for (const table of ["take", "line_override"]) {
+  viewer.session = null;
+  for (const table of ["take", "line_override", "npc_direction_locale"]) {
     await asSystem.query(`delete from "${table}" where "teamId" = any($1)`, [[a, b]]);
   }
   for (const team of [b, a]) await dropTeam(team);
@@ -105,7 +107,7 @@ afterEach(async () => {
 
 afterAll(closeDb);
 
-type Row = { lineId: string; audioPath: string; hasAudio: boolean; override: string | null; madeBy: unknown; stale: boolean };
+type Row = { npcType: string; npcId: number; npcDirection?: string; lineId: string; audioPath: string; hasAudio: boolean; override: string | null; madeBy: unknown; stale: boolean };
 
 function ask(line: { lineId: string } | null, team?: string, extra = ""): Promise<Response> {
   const at = line ? `&line=${encodeURIComponent(line.lineId)}` : "";
@@ -128,6 +130,21 @@ describe("GET /api/quests/search across teams", () => {
     expect(voiced.rows.every((row) => row.hasAudio)).toBe(true);
     expect((await asTeam(lang, b, () => rows(picked[1], slug))).rows.every((row) => !row.hasAudio)).toBe(true);
     expect((await asTeam(lang, a, () => rows(picked[1]))).rows.every((row) => row.hasAudio)).toBe(true);
+  });
+
+  it("carries the team's direction for the speaker, only to somebody who works in the language", async () => {
+    const { npcType, npcId } = picked[0].line;
+    await asSystem.query(
+      `insert into "npc_direction_locale" ("teamId", "lang", "npcKind", "npcId", "direction") values ($1, $2, $3, $4, '[pirate accent]')`,
+      [b, lang, npcType, npcId],
+    );
+    const directions = async () => {
+      const { rows: found } = await asTeam(lang, b, () => rows(picked[0], slugs.get(b)));
+      return found.filter((row) => row.npcType === npcType && row.npcId === npcId).map((row) => row.npcDirection);
+    };
+    expect(new Set(await directions())).toEqual(new Set([undefined]));
+    viewer.session = { user: { id: "test-pickq-admin", role: "admin" } };
+    expect(new Set(await directions())).toEqual(new Set(["[pirate accent]"]));
   });
 
   it("reads the voice filter as the team the request acts in, whose roster names the voice", async () => {
