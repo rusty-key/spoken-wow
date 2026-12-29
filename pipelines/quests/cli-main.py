@@ -10,12 +10,12 @@ the corpus, and building a pack from audio/ once `make quests-sounds` has assemb
     import-npc-types   world DB -> Postgres npc, creatures it lacks   after init-db, or into production
     export-barks  Postgres -> corpus/barks.json, the Gossip pack's barks   before a build
     import-barks  npc-sounds.json + transcripts -> Postgres npc_bark   when the game's clips change
-    export-corpus Postgres -> corpus/corpus.json.gz         before a build; its only writer
+    export-corpus Postgres -> corpus/corpus.json.gz         the committed file's only writer; no pack is built from it
     export-locale-text  Postgres -> one language's gossip text and names   before its Gossip pack
     export-giver-names  Postgres -> the addon's translated quest-giver names   after import-locale
     export-gossip-text  Postgres -> the addon's gossip text per client locale, and aliases
-    export-chatter-lines  corpus -> the addon's World Chatter lines             after export-corpus
-    build         corpus + audio/ -> dist/<module>          per release
+    export-chatter-lines  Postgres -> the addon's World Chatter lines
+    build         Postgres + audio/ -> dist/<module>        per release
     install       dist/<module> -> WoW AddOns               per release
 """
 import argparse
@@ -36,7 +36,7 @@ from tts_cli.quest_text import DEFAULT_QUEST_TEXT_PATH, worded_quests
 from tts_cli.store import DEFAULT_STORE_DIR
 
 # init-db and extract are imported inside their branches: they pull in
-# pandas and PyMySQL, which the everyday path deliberately does not install.
+# pandas and PyMySQL, which a build does not need.
 
 parser = argparse.ArgumentParser(description="Voiceline production pipeline for WoW dialog")
 subparsers = parser.add_subparsers(dest="mode", help="Available modes")
@@ -110,7 +110,6 @@ lxt.add_argument("--out", required=True, help="e.g. build/quests/esMX/locale-tex
 gvn = subparsers.add_parser(
     "export-giver-names",
     help="Every other language's quest-giver names -> the addon's Locale/Names/<lang>.lua.")
-gvn.add_argument("--corpus", default=DEFAULT_CORPUS_PATH)
 gvn.add_argument("--out-dir", required=True, help="e.g. ../../addons/Spoken_Quests/Locale/Names")
 
 gst = subparsers.add_parser(
@@ -123,14 +122,14 @@ gst.add_argument("--aliases", default=DEFAULT_ALIASES_PATH,
 chl = subparsers.add_parser(
     "export-chatter-lines",
     help="What NPCs say in the world (source chatter) -> the addon's ChatterLines.lua.")
-chl.add_argument("--corpus", default=DEFAULT_CORPUS_PATH)
 chl.add_argument("--out", default=None, help="default: addons/Spoken_Quests/ChatterLines.lua")
 
 bld = subparsers.add_parser(
     "build",
-    help="Assemble the addon data module from the corpus and audio/ (make quests-sounds).")
+    help="Assemble the addon data module from Postgres and audio/ (make quests-sounds). Needs "
+         "DATABASE_URL.")
 bld.add_argument("--store", default=DEFAULT_STORE_DIR)
-bld.add_argument("--corpus", default=DEFAULT_CORPUS_PATH)
+bld.add_argument("--corpus", default=None, help="a corpus file to build instead, for tests; never a release's")
 bld.add_argument("--dist", default=DEFAULT_DIST_DIR)
 bld.add_argument("--module", default=DEFAULT_MODULE_NAME)
 bld.add_argument("--version", default="1.0.1")
@@ -192,9 +191,6 @@ elif args.mode == "extract":
     print("Now write the committed file from the database: make quests-export-corpus")
 
 elif args.mode == "import-corpus":
-    # Imported here rather than at the top, the way extract is: psycopg2 is in
-    # requirements-extract.txt, and the everyday path deliberately installs no database
-    # client at all.
     from tts_cli.corpus_db import DatabaseNotEmpty, LinesMissing, import_corpus, import_retail
     from tts_cli.retail_corpus import WrongGame
     try:
@@ -248,8 +244,6 @@ elif args.mode == "export-corpus":
     from tts_cli.corpus_db import export_corpus
     same = export_corpus(args.corpus, check=args.check, team=release_team)
     if args.check and not same:
-        # Worth failing a build over: the file the addon build reads no longer matches what
-        # the table would produce, so the table is not carrying everything it needs to.
         raise SystemExit(1)
 
 elif args.mode == "export-locale-text":
@@ -258,7 +252,7 @@ elif args.mode == "export-locale-text":
 
 elif args.mode == "export-giver-names":
     from tts_cli.corpus_db import export_giver_names
-    export_giver_names(args.corpus, args.out_dir)
+    export_giver_names(args.out_dir)
 
 elif args.mode == "export-gossip-text":
     from tts_cli.corpus_db import export_gossip_text
@@ -266,7 +260,8 @@ elif args.mode == "export-gossip-text":
 
 elif args.mode == "export-chatter-lines":
     from tts_cli.chatter_lines import DEFAULT_OUT, export_chatter_lines
-    lines, speakers = export_chatter_lines(load_corpus(args.corpus), args.out or DEFAULT_OUT)
+    from tts_cli.corpus_db import read_corpus
+    lines, speakers = export_chatter_lines(read_corpus(), args.out or DEFAULT_OUT)
     print(f"wrote {lines} lines across {speakers} speakers")
 
 elif args.mode == "build":
@@ -300,7 +295,11 @@ elif args.mode == "build":
     from tts_cli.store import stored_files
     from tts_cli.voice_files import stored_stems, with_voice_files
     # Each NPC in its own voice's file, wherever the store has that file's audio.
-    corpus = load_corpus(args.corpus)
+    if args.corpus:
+        corpus = load_corpus(args.corpus)
+    else:
+        from tts_cli.corpus_db import read_corpus
+        corpus = read_corpus(release_team)
     classic = corpus.get("game", DEFAULT_GAME) == DEFAULT_GAME
     if not classic and not args.ignored:
         raise SystemExit(f'a {corpus["game"]} corpus needs --ignored: {ignored} is Classic\'s')

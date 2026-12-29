@@ -188,7 +188,7 @@ export default function InfillLab({ initial, search = "" }: { initial: InfillPag
           <div className="cat-list">
             <table
               aria-busy={loading}
-              className={cn("cat-table cat-top w-full min-w-[760px] table-fixed border-collapse text-sm transition-opacity", loading && "opacity-60")}
+              className={cn("cat-table w-full min-w-[760px] table-fixed border-collapse text-sm transition-opacity", loading && "opacity-60")}
             >
               <colgroup>
                 <col className="w-12" />

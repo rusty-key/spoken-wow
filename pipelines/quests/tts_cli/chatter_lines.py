@@ -7,7 +7,7 @@ and each line's broadcast id and text as the game says it. Chatter.lua matches a
 by the id.
 
 Committed into the addon, not a pack: packaging the addon must never need a database. Read from
-the corpus, Postgres's export, so rerun after export-corpus.
+the corpus in Postgres.
 """
 import os
 

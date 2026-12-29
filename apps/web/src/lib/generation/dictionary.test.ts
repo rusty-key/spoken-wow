@@ -10,10 +10,22 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Lang } from "@/lib/lang";
+
+import type { LexiconEntry } from "./lexicon";
+
 const { closeDb } = await import("@/lib/db");
-const { asSystem, dropTeam, newTeamIn } = await import("@/lib/teams/testing");
+const { asSystem, dropTeam, newTeamIn, plainTeam } = await import("@/lib/teams/testing");
 const { asTeam } = await import("@/lib/teams/acting");
-const { dictionaryFor, readLexicon, resync, sync, writeLexicon } = await import("./dictionary");
+const { NoTeamError } = await import("@/lib/teams/store");
+const { dictionaryFor, editLexicon, readLexicon, resync, sync } = await import("./dictionary");
+
+const writeLexicon = (
+  entries: LexiconEntry[],
+  by: string,
+  options?: Parameters<typeof editLexicon>[3],
+  lang: Lang = "enUS",
+) => editLexicon(lang, () => ({ entries, result: null }), by, options);
 
 const ENTRIES = [
   {
@@ -340,7 +352,7 @@ describe("concurrent saves", () => {
     await writeLexicon(b, null as unknown as string, OPTIONS(refuses().fetchImpl));
 
     // A's upload finally succeeds, but B is what is stored now.
-    const error = await sync(a, OPTIONS(accepts("dict-a", "ver-a").fetchImpl));
+    const error = await sync(await plainTeam("enUS"), a, OPTIONS(accepts("dict-a", "ver-a").fetchImpl));
 
     expect(error).toMatch(/changed while this upload was in flight/);
     const lexicon = await readLexicon();
@@ -546,6 +558,30 @@ describe("the pinned dictionary", () => {
 
       expect(syncError).toBeNull();
       expect(lexicon.locator?.dictionaryId).toBe("dict-own");
+      expect(calls.mock.calls.map(([url]) => String(url)).filter((url) => url.includes(PINNED))).toEqual([]);
+    } finally {
+      await dropTeam(team);
+    }
+  });
+
+  it("uploads nothing for somebody in none of English's teams", async () => {
+    const team = await newTeamIn("enUS", false);
+    try {
+      const { fetchImpl } = holding([]);
+      await expect(resync(OPTIONS(fetchImpl))).rejects.toBeInstanceOf(NoTeamError);
+      expect(fetchImpl).not.toHaveBeenCalled();
+    } finally {
+      await dropTeam(team);
+    }
+  });
+
+  it("leaves the pinned one alone when the uploader is removed after their team is picked", async () => {
+    await writeLexicon(ENTRIES, null as unknown as string, OPTIONS(holding([]).fetchImpl));
+    const team = await newTeamIn("enUS", false);
+    const { fetchImpl, calls } = accepts("dict-own");
+    try {
+      await sync(team, ENTRIES, OPTIONS(fetchImpl));
+      expect(calls).toHaveBeenCalled();
       expect(calls.mock.calls.map(([url]) => String(url)).filter((url) => url.includes(PINNED))).toEqual([]);
     } finally {
       await dropTeam(team);

@@ -1,8 +1,8 @@
-"""The corpus: every voiceline this project knows how to produce, frozen as data.
+"""The corpus: every voiceline this project knows how to produce, as one document.
 
-This is the one artifact that requires the world database, and it is committed so nobody
-else needs it. Everything downstream - synthesizing audio, building the data module,
-browsing in the web app - reads the corpus and never touches MySQL.
+Extracting it is the one step that requires the world database; it then lives in Postgres, where
+everything downstream - the site, the packs, the Compendium's files - reads it (corpus_db). The
+committed file is an export that seeds an empty database and feeds tests.
 
 Deliberately absent: anything about which audio files exist. Audio presence is a property
 of the audio store, computed where it is needed. Keeping it out means the committed corpus

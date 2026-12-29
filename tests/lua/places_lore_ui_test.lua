@@ -928,10 +928,10 @@ Expect("...the places not found still greyed", Greyed(), "Dun Morogh|Orgrimmar")
 Expect("...the counts still what this character has found", RowFor("Durotar").count.text, "1/3 • 33%")
 Z:Set("loreDiscoveredOnly", true)
 Z:RefreshLoreWindow()
-Expect("Unlock Undiscovered Places shows every zone despite Discovered Only", Shown(),
+Expect("...Discovered Only still filtering", Shown(), "Kalimdor|Durotar|Valley of Trials")
+_G.SpokenCompendium:Tab("places").unlock.set(true)
+Expect("...and taken off as the switch goes on", Shown(),
     "Eastern Kingdoms|Dun Morogh|Kalimdor|Durotar|Orgrimmar|Sen'jin Village|Valley of Trials")
-Z:Set("loreDiscoveredOnly", false)
-Z:RefreshLoreWindow()
 RowFor("Sen'jin Village").scripts.OnClick(RowFor("Sen'jin Village"))
 Expect("...and when a place not found is chosen", RowFor("Durotar").count.text, "1/3 • 33%")
 Expect("...its story told", page.body.text.text, _G.SpokenCompendium.NotWritten())
@@ -1006,8 +1006,8 @@ do
     found = before
     showAll = true
     Unfound().func(); Only().func()
-    Expect("Discovered Only is shown chosen though Unlock Undiscovered Places lists everything", Ticks() .. "|"
-        .. tostring(RowFor("Dun Morogh") ~= nil), "true|false|true")
+    Expect("Discovered Only picked with Unlock Undiscovered Places on filters", Ticks() .. "|" .. Shown(),
+        "true|false|Kalimdor|Durotar|Valley of Trials")
     showAll = false
     All().func()
     Expect("...and All takes the filter off", Ticks(), "false|false")

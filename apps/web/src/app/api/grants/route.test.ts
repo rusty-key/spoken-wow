@@ -60,15 +60,17 @@ beforeAll(async () => {
   await loadLanguages();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   sent.length = 0;
+  await asSystem.query(`delete from "team_member" where "userId" = $1`, [granter.id]);
+  await addMember(await plainTeam("deDE"), granter.id, "deDE", "admin");
   who.viewer = { role: null, grants: [{ lang: "deDE", capability: "admin" }] };
 });
 
 afterAll(async () => {
   await asSystem.query(`delete from "activity" where "subject" = $1 or "actorId" = $2`, [target.id, granter.id]);
   await asSystem.query(`delete from "language_grant" where "userId" = $1`, [target.id]);
-  await asSystem.query(`delete from "team_member" where "userId" = $1`, [target.id]);
+  await asSystem.query(`delete from "team_member" where "userId" = any($1)`, [[target.id, granter.id]]);
   await asSystem.query(`delete from "language" where "code" = 'xqGR'`);
   forgetLanguages();
   await target.cleanup();
@@ -76,15 +78,17 @@ afterAll(async () => {
   await closeDb();
 });
 
-function put(capabilities: string[], lang = "deDE"): Promise<Response> {
+function putTo(to: string, capabilities: string[], lang = "deDE"): Promise<Response> {
   return PUT(
     new Request("https://example.com/api/grants", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: email(), lang, capabilities }),
+      body: JSON.stringify({ email: to, lang, capabilities }),
     }),
   );
 }
+
+const put = (capabilities: string[], lang?: string) => putTo(email(), capabilities, lang);
 
 function remove(capability: string, userId = target.id, lang = "deDE"): Promise<Response> {
   const params = new URLSearchParams({ userId, lang, capability });
@@ -122,23 +126,30 @@ describe("/api/grants", () => {
       role: null,
       grants: [{ lang: "xqGR", capability: "admin" }, { lang: "deDE", capability: "admin" }],
     };
-    expect((await put(["text"], "xqGR")).status).toBe(200);
-    const rows = await asSystem.query(`select 1 from "language_grant" where "userId" = $1 and "lang" = 'xqGR'`, [target.id]);
-    expect(rows.rowCount).toBe(1);
-    expect((await remove("text", target.id, "xqGR")).status).toBe(200);
-    expect((await put(["text"], "deDE")).status).toBe(403);
+    const team = await newTeamIn("xqGR", true);
+    try {
+      await addMember(team, granter.id, "xqGR", "admin");
+      expect((await put(["text"], "xqGR")).status).toBe(200);
+      const rows = await asSystem.query(`select 1 from "language_grant" where "userId" = $1 and "lang" = 'xqGR'`, [target.id]);
+      expect(rows.rowCount).toBe(1);
+      expect((await remove("text", target.id, "xqGR")).status).toBe(200);
+      expect((await put(["text"], "deDE")).status).toBe(403);
+    } finally {
+      await dropTeam(team);
+    }
+  });
+
+  it("gives and invites nothing for an admin removed after their grants were read, in a language with one team", async () => {
+    await asSystem.query(`delete from "team_member" where "userId" = any($1)`, [[granter.id, target.id]]);
+    const stranger = `removed-${granter.id}@example.invalid`;
+    expect((await putTo(stranger, ["record"])).status).toBe(403);
+    expect(sent).toHaveLength(0);
+    expect((await put(["record"])).status).toBe(403);
+    expect(await systemRows(`select 1 from "team_member" where "userId" = $1`, [target.id])).toEqual([]);
   });
 
   describe("an address with no account", () => {
     const stranger = `nobody-${Math.random().toString(36).slice(2, 10)}@example.invalid`;
-    const putTo = (to: string, capabilities: string[]) =>
-      PUT(
-        new Request("https://example.com/api/grants", {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ email: to, lang: "deDE", capabilities }),
-        }),
-      );
 
     it("sends an invite, once", async () => {
       const response = await putTo(stranger, ["edit", "record"]);
@@ -233,14 +244,7 @@ describe("/api/grants in a language with two teams", () => {
   let v: Awaited<ReturnType<typeof testUser>>;
   let fresh: Awaited<ReturnType<typeof testUser>>;
 
-  const putFor = (to: string, capabilities: string[]) =>
-    PUT(
-      new Request("https://example.com/api/grants", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: to, lang, capabilities }),
-      }),
-    );
+  const putFor = (to: string, capabilities: string[]) => putTo(to, capabilities, lang);
 
   beforeEach(async () => {
     lang = await uniqueLang({ textByTeam: true });
@@ -292,6 +296,23 @@ describe("/api/grants in a language with two teams", () => {
     expect(await systemRows(`select "teamId" from "team_member" where "userId" = $1`, [v.id])).toEqual([
       { teamId: teamA },
     ]);
+  });
+
+  it("removes nothing for an admin whose own team was taken away after their grants were read", async () => {
+    await asSystem.query(`delete from "team_member" where "userId" = $1`, [w.id]);
+    expect((await remove("regenerate", v.id, lang)).status).toBe(403);
+    expect(await systemRows(`select "teamId" from "team_member" where "userId" = $1`, [v.id])).toEqual([
+      { teamId: teamA },
+    ]);
+  });
+
+  it("gives nothing, and takes no text, for an admin removed after their grants were read", async () => {
+    expect((await putFor(`${fresh.id}@example.invalid`, ["text"])).status).toBe(200);
+    await asSystem.query(`delete from "team_member" where "userId" = $1`, [w.id]);
+
+    expect((await putFor(`${fresh.id}@example.invalid`, ["record"])).status).toBe(403);
+    expect((await remove("text", fresh.id, lang)).status).toBe(403);
+    expect(await systemRows(`select "lang" from "language_grant" where "userId" = $1`, [fresh.id])).toEqual([{ lang }]);
   });
 
   it("lets the admin of a team without plain packs appoint text where the language's teams do", async () => {

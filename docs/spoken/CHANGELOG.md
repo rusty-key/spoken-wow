@@ -6,6 +6,26 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **NPCs without quests no longer start their own greeting before Spoken's line when you talk to them again.**
   *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium now lists everything until you filter it.** Turning on an Unlock switch also shows
+  everything, and Started Only, Discovered Only and Found Only work while it is on.
+  *([rusty-key](https://github.com/rusty-key))*
+- **With Stop When Window Closes on, a line also stops when the window's text changes:** another gossip
+  page, a quest you pick, or a quest's reward page. To hear progress text to its end, turn off Stop
+  Progress Text on Reward Page under it. *([rusty-key](https://github.com/rusty-key))*
+- **Pressing Stop or Replay with nothing playing no longer silences the lines that come next.**
+  *([rusty-key](https://github.com/rusty-key))*
+- **In Korean, Chinese and Russian, discovering an area reads that area's story** instead of the zone's
+  story again. *([rusty-key](https://github.com/rusty-key))*
+- **The game no longer freezes when you talk to an NPC with many lines and no voice yet,** such as the
+  Undercity Guardians, on a client that is not in English. *([rusty-key](https://github.com/rusty-key))*
+- **With a controller, choosing a quest reward no longer jumps to the Open in Azeroth's Compendium
+  button,** on WoW Forever. *([rusty-key](https://github.com/rusty-key))*
+- **The Small Window and the DialogueUI window name who starts a quest even when the quest has the same
+  name,** as many quests from objects and items do. *([rusty-key](https://github.com/rusty-key))*
+- **`/summonpet` macros in an OPie ring summon the pet again,** and so does the game's own
+  `/sp` followed by a pet's name. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium lists 1,179 more quests, most of them Forever's own,** with their text. Those whose
+  zone is not known yet are under Place Unknown. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.18.0 — 2026-12-28
 

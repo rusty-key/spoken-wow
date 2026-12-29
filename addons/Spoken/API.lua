@@ -1332,7 +1332,7 @@ end
 
 --- Public. Pause the queue. The client has no seek, so the line stops and Resume replays it
 --- from its start, or from its sentence where the line is kept as pieces. Returns false where it
---- was already paused.
+--- was already paused, or where nothing is queued.
 ---@return boolean
 function Spoken:Pause()
     return SoundQueue:PauseQueue()
