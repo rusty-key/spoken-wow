@@ -1946,6 +1946,16 @@ progress until completed. Unlock Unstarted Quests
 opens the remaining entries. Voiced Only keeps entries with at least one recording in the
 installed packs. Those settings live in `SpokenQuestsSettings.global.Compendium`.
 
+With [QuestieDB](https://github.com/Questie/QuestieDB/blob/master/docs/api.md) enabled,
+Started Only also opens the alternatives to a quest the game says this character completed.
+The two quests must exclude each other, be one-time quests, and the alternative must match
+the character's race and class. Its hand-in is available without adding to completion counts.
+Alternatives outside the catalogue still need saved text or a recording.
+
+Spoken reads the optional provider through contract 6 and refreshes after quest corrections
+when notifications are available. A failed lookup skips the affected choice. The game remains
+the source of completion history, even when the provider is missing or fails.
+
 The list is the Compendium's banners and lines. Its top level is a banner for each continent, holding a line
 for each zone with quests (a city a line inside its zone's); an Other Lands banner holding
 a line for each zone on no continent the client knows (Zephras Isle, whose map hangs under

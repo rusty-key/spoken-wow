@@ -8,6 +8,7 @@
     <Include file="Data\QuestText.lua"/>
     <Include file="Data\QuestFaces.lua"/>
     <Include file="QuestHistory.lua"/>
+    <Include file="QuestAlternatives.lua"/>
     <Include file="UI\QuestsTab.lua"/>
     <Include file="UI\OpenInCompendium.lua"/>
 </Ui>

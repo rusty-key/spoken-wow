@@ -78,7 +78,7 @@ B:InitDB(); B:SetupOptions()
 -- Two of the Compendium's tabs, so Spoken's page shows their Unlock switches.
 B:SetupReadables()
 local quests = {}
-for _, file in ipairs({ "Data/Compendium", "Data/QuestText", "QuestHistory", "UI/QuestsTab" }) do
+for _, file in ipairs({ "Data/Compendium", "Data/QuestText", "QuestHistory", "QuestAlternatives", "UI/QuestsTab" }) do
     assert(loadfile(QUESTS .. file .. ".lua"))("Spoken_Quests", quests)
 end
 VO.QuestsTab:Setup()

@@ -30,6 +30,7 @@
 local _, ns = ...
 local VO = VoiceOver
 local History = ns.QuestHistory
+local Alternatives = ns.QuestAlternatives
 
 local QuestsTab = {}
 VO.QuestsTab = QuestsTab
@@ -215,7 +216,7 @@ local function Title(id, ask)
         titles[id] = title
         return title
     end
-    return quest and quest[1] or tostring(id)
+    return quest and quest[1] or Alternatives.Title(id) or tostring(id)
 end
 
 local function SortName(sort)
@@ -304,7 +305,7 @@ local function InProgress(id)
 end
 
 local function Found(id)
-    return Completed(id) or inLog[id] == true
+    return Completed(id) or inLog[id] == true or Alternatives.found[id] == true
 end
 
 local function Matches(text)
@@ -425,6 +426,7 @@ function Index()
         if OnThisClient(id) and Allowed(quest) then IndexQuest(id, quest) end
     end
     for id in pairs(History.completed) do IndexQuest(id, quests[id], true) end
+    for id in pairs(Alternatives.found) do IndexQuest(id, quests[id], true) end
     return index
 end
 
@@ -1069,7 +1071,7 @@ end
 -- Unstarted Quests on, where the player chose to see everything. `now` asks the game: with the
 -- window shut, the tab's last refresh may predate the hand-in.
 local function Shows(id, moment, now)
-    return moment ~= "complete" or (now and History.IsCompleted or Completed)(id) or Unlocked()
+    return moment ~= "complete" or Alternatives.found[id] or (now and History.IsCompleted or Completed)(id) or Unlocked()
 end
 
 -- Reads stored text only, so a row can ask it on every render.
@@ -1730,7 +1732,7 @@ end
 -- Whether this character has started `id`, asked now: what the tab last read may be from before
 -- the quest was handed in.
 local function StartedNow(id)
-    if History.IsCompleted(id) then return true end
+    if Alternatives.found[id] or History.IsCompleted(id) then return true end
     if C_QuestLog and C_QuestLog.IsOnQuest then return C_QuestLog.IsOnQuest(id) and true or false end
     return GetQuestLogIndexByID ~= nil and (GetQuestLogIndexByID(id) or 0) > 0
 end
@@ -1804,10 +1806,10 @@ local function Visible()
     return QuestsTab.panel ~= nil and QuestsTab.panel:IsVisible()
 end
 
-local function HistoryChanged(ids)
+local function DiscoveryChanged(ids)
     local quests = Quests()
     for id in pairs(ids) do
-        if not History.completed[id] then
+        if not History.completed[id] and not Alternatives.found[id] then
             index, following, collapsed = nil, nil, nil
         elseif index and IndexQuest(id, quests[id], true) then
             following, collapsed = nil, nil
@@ -1863,7 +1865,11 @@ end
 function QuestsTab:Setup()
     C = _G.SpokenCompendium
     if not C or C:Tab("quests") or not _G.SpokenQuestsCompendium then return end
-    History.Start(Quests(), HistoryChanged)
+    History.Start(Quests(), function(ids)
+        DiscoveryChanged(ids)
+        Alternatives.Schedule()
+    end)
+    Alternatives.Start(function() return History.completed end, Allowed, DiscoveryChanged)
     History.EnterWorld()
     C:Register("quests", {
         label = L.COMPENDIUM_QUESTS,

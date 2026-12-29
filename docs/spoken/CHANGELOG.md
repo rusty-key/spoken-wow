@@ -4,6 +4,9 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Hear the other side of a quest choice in Azeroth's Compendium.** Available with QuestieDB.
+  *([anon1231823](https://github.com/anon1231823))*
+
 - **Find previously completed quests by name or ID in Azeroth's Compendium.**
   *([anon1231823](https://github.com/anon1231823))*
 - **Azeroth's Compendium plays new quest recordings from updated voice packs, even for quests you already completed.**

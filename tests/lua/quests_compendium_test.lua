@@ -87,7 +87,7 @@ QuestMapFrame.DetailsFrame.BackFrame = CreateFrame("Frame", nil, QuestMapFrame.D
 _G.QuestMapFrame_ShowQuestDetails = function(questID) QuestMapFrame.DetailsFrame.questID = questID end
 local ns = {}
 local function LoadTab(ns)
-    for _, file in ipairs({ "QuestHistory", "UI/QuestsTab" }) do
+    for _, file in ipairs({ "QuestHistory", "QuestAlternatives", "UI/QuestsTab" }) do
         assert(loadfile(QUESTS .. file .. ".lua"))("Spoken_Quests", ns)
     end
 end
@@ -1733,13 +1733,23 @@ do
     Expect("...and removes the quest from Voiced Only", Has(Shown(), "Onu"), false)
 
     local SPARK, NUMBER_ONLY, DUPLICATE = 87491, 55296, 908
+    local LEAD, ALTERNATIVE = 94484, 94493
+    local choices = { [LEAD] = { ALTERNATIVE }, [ALTERNATIVE] = { LEAD } }
+    local function None() return 0 end
+    _G.GetLibQuestieDB = function(contract, addon)
+        if contract ~= 6 or addon ~= "Spoken_Quests" then return nil end
+        return { Quest = {
+            exclusiveTo = function(id) return choices[id] end,
+            requiredClasses = None, requiredRaces = None, questFlags = None, specialFlags = None,
+        } }
+    end
     local ready, requests, bulkReads = false, 0, 0
     _G.GetQuestsCompleted = nil
     _G.C_QuestLog = {
         GetAllCompletedQuestIDs = function()
             bulkReads = bulkReads + 1
             return ready and stub.StartCharacter ~= "AnotherCharacter - Realm"
-                and { SPARK, SPARK, NUMBER_ONLY, DUPLICATE } or {}
+                and { SPARK, SPARK, NUMBER_ONLY, DUPLICATE, LEAD } or {}
         end,
         GetTitleForQuestID = function(id)
             if id == SPARK and requests > 0 then return "Spark of Freedom" end
@@ -1783,14 +1793,23 @@ do
     Expect("the missing recording does not lock the quest", RowFor("Spark of Freedom").row.locked, false)
     Expect("the actual completion still gets its tick", RowFor("Spark of Freedom").row.done, true)
     Expect("reading native history does not create a saved completion list", VO.Addon.db.char.QuestHistory, nil)
+    Expect("Started Only opens the reciprocal alternative", Has(HistorySearch(tostring(ALTERNATIVE)), "A Sacrifice in Vain"), true)
+    local alternative = RowFor("A Sacrifice in Vain").row
+    Expect("an alternative is open without a completion checkmark", tostring(alternative.locked) .. "|" .. tostring(alternative.done),
+        "false|false")
+    Expect("an ordinary follow-up stays locked", Tab:Has(94485), false)
 
     Reload("2.1.0", {
-        SoundLengthLookupByFileName = { ["87491-complete"] = 2, ["55296-complete"] = 2 },
-        TextByFileName = { ["87491-complete"] = "La libertad." },
+        SoundLengthLookupByFileName = { ["87491-complete"] = 2, ["55296-complete"] = 2, ["94493-complete"] = 2 },
+        TextByFileName = { ["87491-complete"] = "La libertad.", ["94493-complete"] = "El sacrificio." },
     }, SPARK)
     Expect("the game's historical completion plays a newly installed recording",
         Play(L.QUEST_PART_COMPLETE), [[Interface\AddOns\Alliance\2.1.0\87491-complete.ogg]])
     Expect("a recording alone lists a completed quest outside the catalogue", Tab:Lists(NUMBER_ONLY), true)
+    stub.Advance(0.25)
+    Tab:Open(ALTERNATIVE)
+    Expect("the alternative can play its hand-in", Play(L.QUEST_PART_COMPLETE),
+        [[Interface\AddOns\Alliance\2.1.0\94493-complete.ogg]])
     Reload("2.2.0", {
         SoundLengthLookupByFileName = { ["87491-complete"] = 2 },
     }, SPARK)
@@ -1803,9 +1822,15 @@ do
     stub.StartCharacter = "AnotherCharacter - Realm"
     Reload("2.4.0", { SoundLengthLookupByFileName = {} }, SPARK)
     Expect("another character does not inherit the historical discovery", Tab:Lists(SPARK), false)
+    stub.Advance(0.25)
+    Expect("another character does not inherit the alternative", Tab:Has(ALTERNATIVE), false)
     stub.StartCharacter = "Tester - Realm"
     Reload("2.5.0", { SoundLengthLookupByFileName = {} }, SPARK)
     Expect("returning to the original character reads their own history", Tab:Has(SPARK), true)
+    _G.GetLibQuestieDB = nil
+    Reload("2.6.0", { SoundLengthLookupByFileName = {} }, SPARK)
+    Expect("quests the game marks complete stay available without QuestieDB", Tab:Has(SPARK), true)
+    Expect("the optional provider is needed to reveal the alternative", Tab:Has(ALTERNATIVE), false)
     stub.StartCharacter = nil
 end
 
