@@ -12,7 +12,7 @@
 import { Client } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ALL_TEAMS, closeDb, db, withTeam } from "@/lib/db";
+import { actAs, ALL_TEAMS, closeDb, db, withTeam } from "@/lib/db";
 import { asSystem, ownTeam } from "@/lib/teams/testing";
 import { teamOf } from "@/lib/teams/store";
 
@@ -659,15 +659,13 @@ describe("snapshot", () => {
   it("reads the queue's table by index, however many finished jobs it holds", async () => {
     const batch = await newBatch();
     await enqueue(batch, [line(1)], "quests");
-    const asked: { text: string; params: unknown[] }[] = [];
-    const run = Client.prototype.query;
-    const spy = vi.spyOn(Client.prototype, "query").mockImplementation(function (this: Client, ...args: unknown[]) {
-      const [text, params] = args;
-      if (typeof text === "string" && text.includes(`"regeneration_job"`)) asked.push({ text, params: params as unknown[] });
-      return Reflect.apply(run, this, args);
-    });
+    const spy = vi.spyOn(Client.prototype, "query");
+    let asked: [string, unknown[]][];
     try {
       await snapshot(null);
+      asked = (spy.mock.calls as unknown[][]).filter(
+        ([text]) => typeof text === "string" && text.includes(`"regeneration_job"`),
+      ) as [string, unknown[]][];
     } finally {
       spy.mockRestore();
     }
@@ -679,23 +677,22 @@ describe("snapshot", () => {
       await client.query("begin");
       // Out of the app role, which may not analyze.
       await client.query("set local role none");
-      await client.query(`select set_config('spoken.team', $1, true)`, [ALL_TEAMS]);
+      await actAs(client, ALL_TEAMS);
       // A backlog of many batches, because Postgres rightly scans a table of a few rows.
       await client.query(
         `with "old" as (
-           insert into "regeneration_batch" ("id", "teamId", "label", "source", "lang", "createdAt")
-           select gen_random_uuid(), "teamId", "label", "source", "lang", now() - interval '30 days'
-             from "regeneration_batch", generate_series(1, 200) where "id" = $2
-           returning *
+           insert into "regeneration_batch" ("teamId", "label")
+           select "teamId", "label" from "regeneration_batch", generate_series(1, 200) where "id" = $1
+           returning "id", "teamId"
          )
          insert into "regeneration_job"
-           ("batchId", "teamId", "source", "lang", "provider", "lineId", "npcName", "characters", "preview", "file", "state", "queuedAt")
-         select "id", "teamId", "source", "lang", 'elevenlabs', 'q:1:accept', 'NPC', 100, 'line', $1 || n, 'done', "createdAt"
-           from "old", generate_series(1, 100) n`,
-        [prefix, batch],
+           ("batchId", "teamId", "lineId", "npcName", "characters", "preview", "file", "state", "queuedAt")
+         select "id", "teamId", '', '', 0, '', '', 'done', now() - interval '30 days'
+           from "old", generate_series(1, 100)`,
+        [batch],
       );
       await client.query(`analyze "regeneration_job"`);
-      for (const { text, params } of asked) {
+      for (const [text, params] of asked) {
         const { rows } = await client.query<{ "QUERY PLAN": string }>(`explain ${text}`, params);
         plans.push(...rows.map((row) => row["QUERY PLAN"]));
       }
