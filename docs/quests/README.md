@@ -1926,10 +1926,10 @@ Two generated files feed it, both committed so the addon never needs a database:
   text; where givers' texts differ, the one most of the moment's lines have, ties to the first in
   the corpus; ignored lines, and the quests the hand corrections `remove`, are left out. About 3.3 MB, parsed at every login on those clients.
 
-Search by quest name or exact quest ID. Completed quests are listed even when Spoken's catalogue
-does not have them. Entries without place data appear under Other → Place Unknown. Names can
-come from the game, a pack, or the optional quest database. Until a name is available, search by
-ID. A quest can be found with no text or recording.
+Search by quest name or exact quest ID. A completed quest outside Spoken's catalogue appears
+under Other → Place Unknown if an installed pack has a recording or Spoken has saved its text.
+Its name can come from the game, a pack, or the optional quest database. A title alone does not
+add a row. Add missing catalogue entries through the Compendium export described above.
 
 `QuestHistory.lua` reads `C_QuestLog.GetAllCompletedQuestIDs` after entering the world and
 supports the legacy `GetQuestsCompleted` and `QueryQuestsCompleted` APIs. `QUEST_TURNED_IN`

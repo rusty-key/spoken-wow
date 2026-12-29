@@ -1726,7 +1726,7 @@ do
     Expect("learning an unvoiced wording disables Play", PartButton(L.QUEST_PART_ACCEPT, "play"):IsEnabled(), false)
     Expect("...and removes the quest from Voiced Only", Has(Shown(), "Onu"), false)
 
-    local SPARK, LEAD, ALTERNATIVE = 87491, 94484, 94493
+    local SPARK, LEAD, ALTERNATIVE, NUMBER_ONLY, DUPLICATE = 87491, 94484, 94493, 55296, 908
     local choices = { [LEAD] = { ALTERNATIVE }, [ALTERNATIVE] = { LEAD } }
     local function None() return 0 end
     _G.GetLibQuestieDB = function(contract, addon)
@@ -1741,10 +1741,11 @@ do
     _G.C_QuestLog = {
         GetAllCompletedQuestIDs = function()
             bulkReads = bulkReads + 1
-            return ready and { SPARK, LEAD, SPARK } or {}
+            return ready and { SPARK, LEAD, SPARK, NUMBER_ONLY, DUPLICATE } or {}
         end,
         GetTitleForQuestID = function(id)
             if id == SPARK and requests > 0 then return "Spark of Freedom" end
+            if id == DUPLICATE then return "Amongst the Ruins" end
         end,
         RequestLoadQuestByID = function(id)
             if id == SPARK then requests = requests + 1 end
@@ -1769,6 +1770,12 @@ do
         end
     end
     local reads = bulkReads
+    Expect("bulk completion alone does not list a quest without saved text or audio", Tab:Lists(SPARK), false)
+    Expect("a numeric completion flag does not add a row", Tab:Lists(NUMBER_ONLY), false)
+    Expect("even a known title does not add an empty duplicate", Tab:Lists(DUPLICATE), false)
+    stub.world.questID = SPARK
+    Tab:Keep("complete", "La libertad.", "Spark of Freedom")
+    stub.world.questID = 0
     Expect("a previously completed quest outside the catalogue is searchable by name",
         Has(HistorySearch("spark of freedom"), "Spark of Freedom"), true)
     Expect("...and by exact ID under Started Only", Has(HistorySearch("87491"), "Spark of Freedom"), true)
@@ -1786,11 +1793,12 @@ do
 
     ready = false
     Reload("2.1.0", {
-        SoundLengthLookupByFileName = { ["87491-complete"] = 2, ["94493-complete"] = 2 },
+        SoundLengthLookupByFileName = { ["87491-complete"] = 2, ["94493-complete"] = 2, ["55296-complete"] = 2 },
         TextByFileName = { ["87491-complete"] = "La libertad.", ["94493-complete"] = "El sacrificio." },
     }, SPARK)
     Expect("persisted historical discovery plays a newly installed recording even with an empty API snapshot",
         Play(L.QUEST_PART_COMPLETE), [[Interface\AddOns\Alliance\2.1.0\87491-complete.ogg]])
+    Expect("a recording alone lists a completed quest outside the catalogue", Tab:Lists(NUMBER_ONLY), true)
     Tab:Open(ALTERNATIVE)
     Expect("the exclusive alternative can play its hand-in without a completion flag",
         Play(L.QUEST_PART_COMPLETE), [[Interface\AddOns\Alliance\2.1.0\94493-complete.ogg]])
@@ -1800,7 +1808,8 @@ do
     Expect("a replacement recording plays from the latest pack",
         Play(L.QUEST_PART_COMPLETE), [[Interface\AddOns\Alliance\2.2.0\87491-complete.ogg]])
     Reload("2.3.0", { SoundLengthLookupByFileName = {} }, SPARK)
-    Expect("removing the recording keeps the historical entry open", Tab:Has(SPARK), true)
+    Expect("removing the recording keeps a historical entry with saved text open", Tab:Has(SPARK), true)
+    Expect("removing the only recording hides an entry with no saved text", Tab:Lists(NUMBER_ONLY), false)
     Expect("removing the alternative recording keeps its entry open", Tab:Has(ALTERNATIVE), true)
 
     stub.StartCharacter = "AnotherCharacter - Realm"

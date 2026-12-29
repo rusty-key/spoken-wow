@@ -137,14 +137,28 @@ local AnyVoiced
 local voicedSeen, voicedFor = {}, nil
 
 -- The words and titles kept in this client's language, by quest: { title, accept = { text, sex } ... }.
--- None on an English client: the English shipped is what it would keep.
-local function Kept()
-    if Locale() == "enUS" then return nil end
+-- The catalogue already ships English text for its quests.
+local function Kept(save)
     local db = VO.Addon.db and VO.Addon.db.global
     if not db then return nil end
-    db.CompendiumText = db.CompendiumText or {}
-    db.CompendiumText[Locale()] = db.CompendiumText[Locale()] or {}
-    return db.CompendiumText[Locale()]
+    local locale = Locale()
+    if save then
+        db.CompendiumText = db.CompendiumText or {}
+        db.CompendiumText[locale] = db.CompendiumText[locale] or {}
+    end
+    return db.CompendiumText and db.CompendiumText[locale]
+end
+
+local function HasSavedText(id)
+    local kept = Kept()
+    local quest = kept and kept[id]
+    if quest then
+        for _, moment in ipairs(MOMENTS) do
+            local line = quest[moment]
+            if type(line) == "table" and type(line.text) == "string" and line.text ~= "" then return true end
+        end
+    end
+    return false
 end
 
 -- The client's title once it has one, else the English; asked for once where it is not loaded,
@@ -389,10 +403,10 @@ local function Named(sort)
     return sort ~= nil and (names[sort] ~= nil or GROUP_NAMES[sort] ~= nil)
 end
 
--- A historical ID with no usable place still needs a row under Place Unknown.
 local index
 local function IndexQuest(id, quest, discovered)
     if index.all[id] then return end
+    if not quest and not HasSavedText(id) and not AnyVoiced(id) then return end
     quest = quest or {}
     local zones = KnownZones(quest)
     if #zones > 0 then
@@ -1027,17 +1041,22 @@ end
 --- Keep what the open quest window shows, in this client's language.
 function QuestsTab:Keep(moment, text, title)
     local id = GetQuestID and VO.NotSecret(GetQuestID())
-    local kept = Kept()
-    if not kept or not id or id == 0 or not Quests()[id] then return end
+    if not id or id == 0 then return end
+    local quest = Quests()[id]
+    local hasText = type(text) == "string" and text ~= ""
+    if (quest and Locale() == "enUS") or (not quest and not hasText) then return end
+    local kept = Kept(true)
+    if not kept then return end
     kept[id] = kept[id] or {}
     if type(title) == "string" and title ~= "" then
         kept[id].title = title
         -- Asked again, not set: a pack's title comes before the client's.
         titles[id] = nil
     end
-    if type(text) == "string" and text ~= "" then
+    if hasText then
         kept[id][moment] = { text = Generalise(text, English(id)[moment]), sex = Sex() }
         voicedSeen[id] = nil
+        if not quest then self:Reindex() end
     end
 end
 
@@ -1654,9 +1673,12 @@ end
 
 function QuestsTab:Refresh(scrollToSelection)
     if not list then return end
-    ReadLog()
     local voicing = Voicing()
-    if voicing ~= voicedFor then voicedSeen, voicedFor = {}, voicing end
+    if voicing ~= voicedFor then
+        voicedSeen, voicedFor = {}, voicing
+        self:Reindex()
+    end
+    ReadLog()
     if not selection then
         LandOnPlayer()
         scrollToSelection = true
@@ -1801,8 +1823,6 @@ local function HistoryChanged(ids)
             index, following, collapsed = nil, nil, nil
         elseif index and IndexQuest(id, quests[id], true) then
             following, collapsed = nil, nil
-        elseif not quests[id] then
-            Title(id, true)
         end
     end
     if Visible() then QuestsTab:Refresh() end
