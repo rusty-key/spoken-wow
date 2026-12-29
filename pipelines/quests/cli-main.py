@@ -10,7 +10,7 @@ the corpus, and building a pack from audio/ once `make quests-sounds` has assemb
     import-npc-types   world DB -> Postgres npc, creatures it lacks   after init-db, or into production
     export-barks  Postgres -> corpus/barks.json, the Gossip pack's barks   before a build
     import-barks  npc-sounds.json + transcripts -> Postgres npc_bark   when the game's clips change
-    export-corpus Postgres -> corpus/corpus.json.gz         the committed file's only writer; no build reads it
+    export-corpus Postgres -> corpus/corpus.json.gz         the committed file's only writer; no pack is built from it
     export-locale-text  Postgres -> one language's gossip text and names   before its Gossip pack
     export-giver-names  Postgres -> the addon's translated quest-giver names   after import-locale
     export-gossip-text  Postgres -> the addon's gossip text per client locale, and aliases
@@ -246,7 +246,6 @@ elif args.mode == "export-corpus":
     from tts_cli.corpus_db import export_corpus
     same = export_corpus(args.corpus, check=args.check, team=release_team)
     if args.check and not same:
-        # The file no longer matches what the table would produce.
         raise SystemExit(1)
 
 elif args.mode == "export-locale-text":

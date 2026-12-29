@@ -51,6 +51,7 @@ def database():
     ("tools/plan_transcode.py", "--store", "{tmp}"),
     ("tools/export_quest_text.py", "--without-efficient-games", "--out", "{tmp}/QuestText.lua"),
     ("tools/export_compendium.py", "--no-db", "--without-efficient-games", "--out", "{tmp}/Compendium.lua"),
+    ("tools/export_quest_faces.py",),
 ])
 def test_without_a_database_a_build_stops_and_says_so(command, tmp_path):
     pytest.importorskip("psycopg2")
@@ -72,7 +73,6 @@ def test_the_database_reads_as_the_file_its_export_writes(database, tmp_path):
 
 
 def differing(left, right):
-    """Every path two folders do not have the same bytes at."""
     def files(root):
         return {os.path.relpath(os.path.join(folder, name), root)
                 for folder, _, names in os.walk(root) for name in names}

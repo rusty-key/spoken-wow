@@ -20,7 +20,7 @@ into a pack:
 | Stage | Input | Output | Who runs it |
 | --- | --- | --- | --- |
 | `extract` | vmangos world DB | Postgres `quest_line` | a maintainer, when vmangos ships a new dump |
-| `export-corpus` | Postgres `quest_line` | `corpus/corpus.json.gz` | when the seed and test data should move on; no build reads it |
+| `export-corpus` | Postgres `quest_line` | `corpus/corpus.json.gz` | when the seed and test data should move on; no pack is built from it |
 | `make quests-sounds` | live takes + `audio-history/` | `audio/` | before every build |
 | `build` | Postgres `quest_line` + `audio/` | `dist/SpokenQuestsAudio/` | anyone cutting a release |
 | `install` | the built module | WoW AddOns folder | to try it in game |

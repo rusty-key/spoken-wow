@@ -1116,21 +1116,14 @@ def read_corpus(team=None):
 def export_corpus(path, check=False, verbose=True, team=None):
     """read_corpus -> corpus.json.gz.
 
-    The only writer of the committed file: a new dump goes into the table (extract), and the
-    file follows from it, so the database stays the one source of truth. With `check` it
-    compares instead of writing: if an import followed by an export does not reproduce the file
-    byte for byte, the table is not carrying everything the build needs.
+    The only writer of the committed file, so the database stays the one source of truth. With
+    `check` it compares instead: an import and export that do not reproduce the file byte for byte
+    mean the table lacks something the build needs.
     """
-    if team and os.path.abspath(path) == os.path.abspath(DEFAULT_CORPUS_PATH):
-        conn = connect()
-        try:
-            with conn, conn.cursor() as cur:
-                game = team_tables(cur, team).game
-        finally:
-            conn.close()
-        if game != DEFAULT_GAME:
-            raise SystemExit(f"{path} is Classic's: write {game}'s corpus elsewhere, with --corpus")
     corpus = read_corpus(team)
+    game = corpus.get("game", DEFAULT_GAME)
+    if game != DEFAULT_GAME and os.path.abspath(path) == os.path.abspath(DEFAULT_CORPUS_PATH):
+        raise SystemExit(f"{path} is Classic's: write {game}'s corpus elsewhere, with --corpus")
 
     if check:
         existing = load_corpus(path)
@@ -1168,7 +1161,6 @@ def ignore_rows(cur, lang="enUS", team=None):
 
 
 def read_ignores(lang="enUS", team=None):
-    """ignore_rows, on a connection of its own."""
     conn = connect()
     try:
         with conn, conn.cursor() as cur:

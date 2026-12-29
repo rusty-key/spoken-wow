@@ -91,7 +91,6 @@ TITLE_FAMILY="${TITLE_FAMILY:-}"
 # kbps above which an mp3 is worth re-encoding as an mp3. See tools/plan_transcode.py.
 THRESHOLD="${THRESHOLD:-80}"
 
-# The plan and the build both read the lines from it, and make passes the one the sounds came from.
 : "${DATABASE_URL:?DATABASE_URL is not set: build with make quests-package-audio}"
 
 # The language being packaged. English builds exactly as it always has; another language

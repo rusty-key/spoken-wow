@@ -98,8 +98,8 @@ export function provingQuests(pairs, itemBook, quests) {
   return new Map([...out].map(([book, ids]) => [book, [...ids].sort((a, b) => a - b)]));
 }
 
-// The quests the corpus has a spoken English line of, by the rule its export has
-// (pipelines/quests/tts_cli/corpus_db.py _speaker_rows).
+// The quests with a spoken English line. The rule must stay the quests corpus's own
+// (_speaker_rows in pipelines/quests/tts_cli/corpus_db.py), or a readable is placed by a quest it lacks.
 export function corpusQuestsSql() {
   return `select distinct l."questId" from "quest_line" l
            where l."lang" = 'enUS' and l."isCurrent" and l."questId" is not null

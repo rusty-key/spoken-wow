@@ -447,8 +447,12 @@ def added_quests(quests, known, givers, spawns, client, seen, maps, sorts, sides
     reach the corpus. Else by its giver, and the side factions.json gives it."""
     records = {}
     for qid in sorted(quests):
+        eg, title = client.get(qid) or {}, quests[qid]["title"]
+        # corpus_quests gives a quest without a title its number.
+        if title == str(qid):
+            title = eg.get("title") or title
         records[qid] = client_record(
-            quests[qid]["title"], client.get(qid) or {}, seen.get(qid, ()), maps, sorts, dungeons,
+            title, eg, seen.get(qid, ()), maps, sorts, dungeons,
             lambda: maps.giver_zones(givers[qid], spawns) if qid in givers else [],
             SIDE_RACES.get(sides.get(str(qid)), 0))
     follow_client(records, known, client)
@@ -1037,23 +1041,21 @@ def without_db(args):
     with open(FACTIONS, encoding="utf-8") as f:
         sides = json.load(f).get("sides", {})
     maps = Maps(area_at=area_reader())
-    client, seen, sorts, dungeon_rows = {}, {}, {}, {}
+    client, seen, sorts, dungeon_rows, served = {}, {}, {}, {}, set()
     if not args.without_efficient_games:
         client, seen = forever_quests(eg_datasets("quests.enUS"), eg_datasets("npcs"))
         sorts = sort_names({locale: [table("QuestSort", locale, build) for build in (BUILD, ERA_BUILD)]
                             for locale in ["enUS"] + LOCALES})
         dungeon_rows = {int(r["ID"]): r for r in table("Map") if int(r["ID"]) in DUNGEONS}
+        served = served_quests(eg_datasets("npcs"), eg_datasets("objectives"))
     records = added_quests({qid: q for qid, q in quests.items() if qid not in quest_lines},
-                           set(quests) | set(quest_lines), givers, spawns, client, seen, maps, sorts, sides, dungeon_rows)
+                           quest_lines, givers, spawns, client, seen, maps, sorts, sides, dungeon_rows)
     # The hand corrections, for the quests added: the rest are as the last run with the DB left them.
     added = set(records)
     entries = [e for e in load_overrides()["quests"] if added & set([e["id"]] if "id" in e else e["ids"])]
     apply_overrides(records, entries)
-    unvoiced = {}
-    if not args.without_efficient_games:
-        served = served_quests(eg_datasets("npcs"), eg_datasets("objectives"))
-        unvoiced = without_text(quests, served, client, seen, maps, sorts, removed_quests(OVERRIDES), dungeon_rows)
-        records.update(unvoiced)
+    unvoiced = without_text(quests, served, client, seen, maps, sorts, removed_quests(OVERRIDES), dungeon_rows)
+    records.update(unvoiced)
     for sid in {rec["sort"] for rec in records.values() if isinstance(rec["sort"], int)} & set(sorts) - set(sort_lines):
         sort_lines[sid] = sort_line(sid, sorts[sid])
     for qid, rec in records.items():

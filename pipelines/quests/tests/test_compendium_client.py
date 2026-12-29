@@ -230,14 +230,12 @@ def test_a_served_quest_of_a_dungeon_is_filed_under_it_as_the_corpuss_are():
 
 
 class StandingMaps(DungeonMaps):
-    """Each giver stands in the zones its spawns name."""
-
     def giver_zones(self, giver, spawns):
         return spawns.get(giver, [])
 
 
 def added(quests, client=None, seen=None, givers=None, spawns=None, sides=None, listed=()):
-    return added_quests(quests, set(quests) | set(listed), givers or {}, spawns or {}, client or {}, seen or {},
+    return added_quests(quests, set(listed), givers or {}, spawns or {}, client or {}, seen or {},
                         StandingMaps(), {61: {"enUS": "Mage"}}, sides or {}, {2959: {}})
 
 
@@ -250,6 +248,12 @@ def test_a_listed_quest_keeps_its_client_record_once_the_corpus_has_its_words():
     worded = added({qid: {"title": q["title"]} for qid, q in client.items()}, client)
     assert worded == {qid: {k: v for k, v in rec.items() if k != "notext"} for qid, rec in wordless.items()}
     assert worded[96261]["classes"] and worded[96261]["prev"] == 96259
+
+
+def test_a_quest_the_corpus_has_no_title_for_takes_the_clients():
+    client = {7: {"title": "Seven"}}
+    records = added({7: {"title": "7"}, 8: {"title": "8"}}, client)
+    assert (records[7]["title"], records[8]["title"]) == ("Seven", "8")
 
 
 def test_a_quest_the_client_data_lacks_is_placed_by_its_giver_and_sided_by_the_factions():

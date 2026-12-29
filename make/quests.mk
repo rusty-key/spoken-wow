@@ -238,8 +238,7 @@ followup-lines: ## Re-export addons/Spoken_Quests/FollowupLines.lua from the wor
 
 # Each quest's words, for its page in the Quests tab of Azeroth's Compendium: the client gives
 # them only while a quest's window is open, so a quest done before the addon was installed would
-# have none. Read from the database, never from corpus.json.gz: a quest added since its last export
-# would be missing from the Compendium.
+# have none. Never from corpus.json.gz, which lacks every quest added since its last export.
 
 compendium-text: check-synced ## Re-export addons/Spoken_Quests/Data/QuestText.lua from quest_line
 	@DATABASE_URL="$(QUESTS_DB)" $(PYTHON) pipelines/quests/tools/export_quest_text.py
@@ -362,10 +361,10 @@ endif
 
 # The corpus, which lives in Postgres now.
 #
-# corpus/corpus.json.gz is an EXPORT of quest_line that seeds an empty database (CI's, a new local
-# one) and feeds tests. No pack and no Compendium file is built from it: it lags the site, and a
-# quest it lacks would be silent or missing in game with nothing to say so. The check that proves the
-# table carries everything is that an import followed by an export leaves the file byte-identical.
+# corpus/corpus.json.gz is an EXPORT of quest_line that seeds an empty database and feeds tests. No
+# pack or Compendium file is built from it: it lags the site, and a quest it lacks would be silent or
+# missing in game with nothing to say so. An import followed by an export leaves it byte-identical,
+# which proves the table carries everything.
 
 # Run from the pipeline's directory, because the CLI's default paths are relative to it.
 #
