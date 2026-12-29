@@ -77,14 +77,17 @@ export default function QuestTextDialog({ line, onSaved, onCancel }: Props) {
     onSaved(answer.version.lines);
   }
 
-  async function restore(version: number) {
+  async function restore(version: QuestTextVersion) {
     setBusy(true);
     setError(null);
-    const answer = await restoreQuestText(place, { lineId, variant }, version);
+    const answer = await restoreQuestText(place, { lineId: version.lineId, variant }, version.version);
     setBusy(false);
     if ("error" in answer) return setError(answer.error);
     onSaved([answer.version.lineId]);
   }
+
+  // A split starts its own version numbers, so a side can list two of the same number.
+  const unsplit = (version: QuestTextVersion) => version.lineId !== live?.lineId;
 
   const changed = live !== undefined && draft.trim() !== "" && draft.trim() !== live.text;
 
@@ -142,19 +145,22 @@ export default function QuestTextDialog({ line, onSaved, onCancel }: Props) {
             </summary>
             <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-xs">
               {versions.map((version) => (
-                <li key={version.version} className="text-muted-foreground flex items-baseline gap-2">
+                <li key={`${version.lineId}|${version.version}`} className="text-muted-foreground flex items-baseline gap-2">
                   <span className="w-8 shrink-0 font-mono">v{version.version}</span>
                   <span className="min-w-0 truncate" title={version.text}>
                     {version.note ?? version.text}
                   </span>
+                  {unsplit(version) && (
+                    <span className="shrink-0">({words.translate.unsplit})</span>
+                  )}
                   {version.isCurrent ? (
                     <span className="ml-auto shrink-0 text-emerald-400">{words.live}</span>
                   ) : (
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => void restore(version.version)}
-                      aria-label={`${catalogue.row.makeLiveText}: v${version.version}`}
+                      onClick={() => void restore(version)}
+                      aria-label={`${catalogue.row.makeLiveText}: v${version.version}${unsplit(version) ? ` (${words.translate.unsplit})` : ""}`}
                       className="hover:text-foreground ml-auto shrink-0 underline underline-offset-2"
                     >
                       {catalogue.row.makeLiveText}

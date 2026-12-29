@@ -536,7 +536,8 @@ both…**: theirs for female players or for male players, ours for the other, wh
 says. Either sends only the side (`split`); the server builds the template from the line as it
 then stands and writes it as the correction, which splits the moment as below, and the row keeps
 what the player's client showed. Otherwise a moderator splits it by writing the `$G` back in the explorer: the plain line stops being
-current and `:m` and `:f` take its place, both holding the template. English splits the same way,
+current and `:m` and `:f` take its place, both holding the template. In a translation, the version
+list of either side also shows the plain line's versions, and putting one back undoes the split. English splits the same way,
 except that each side holds its own reader's words. On a moment already split, a rewrite holding a
 `$G` overrides both sides and an accepted correction writes both (`apps/web/src/lib/quests/moment-rewrite.ts`). The site decides the shape: `extract` leaves out a dump
 line the site split and gives its speakers to both sides (`split_here` in

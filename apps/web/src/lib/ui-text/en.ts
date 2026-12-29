@@ -538,6 +538,8 @@ export const EN = {
       translate: {
         note: "Why this wording? (optional, kept with the version)",
         versions: "{n} versions",
+        /** Marks a version from before the line was split by player gender. */
+        unsplit: "one line for every player",
       },
       /** What a team's audio says for a place, readable or boss line, in place of its text. */
       teamOverride: {

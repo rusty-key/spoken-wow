@@ -513,6 +513,7 @@ const frFR: Dictionary = {
       translate: {
         note: "Pourquoi cette formulation ? (facultatif, conservé avec la version)",
         versions: "{n} versions",
+        unsplit: "une seule ligne pour tous les joueurs",
       },
       regenerate: {
         reasons: {

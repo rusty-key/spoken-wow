@@ -515,6 +515,7 @@ const deDE: Dictionary = {
       translate: {
         note: "Warum diese Formulierung? (optional, wird bei der Version gespeichert)",
         versions: "{n} Versionen",
+        unsplit: "eine Zeile für alle Spieler",
       },
       regenerate: {
         reasons: {

@@ -507,6 +507,7 @@ const zhTW: Dictionary = {
       translate: {
         note: "為什麼這樣措辭？（選填，會隨版本保存）",
         versions: "{n} 個版本",
+        unsplit: "所有玩家共用一句",
       },
       regenerate: {
         reasons: {

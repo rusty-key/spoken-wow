@@ -213,6 +213,17 @@ describe("a line split by the player's gender", () => {
     );
   });
 
+  it("lists the plain line's versions under a side, so a split can be undone from it", async () => {
+    await save(english.lineId, "Olá.");
+    await save(english.lineId, "Olá, $gsenhor:senhora;.");
+
+    const history = await questTextHistory(`${english.lineId}:f`, english.variant, LANG);
+    expect(history.map(({ lineId, version, isCurrent }) => ({ lineId, version, isCurrent }))).toEqual([
+      { lineId: `${english.lineId}:f`, version: 1, isCurrent: true },
+      { lineId: english.lineId, version: 1, isCurrent: false },
+    ]);
+  });
+
   it("is one plain line when English's is two and the translation has no $G", async () => {
     const [gendered] = await query<{ lineId: string; fileName: string }>(
       `select "lineId", "fileName" from "quest_line"

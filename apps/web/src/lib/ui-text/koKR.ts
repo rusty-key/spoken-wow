@@ -513,6 +513,7 @@ const koKR: Dictionary = {
       translate: {
         note: "왜 이렇게 옮겼나요? (선택, 버전과 함께 저장됨)",
         versions: "버전 {n}개",
+        unsplit: "모든 플레이어에게 같은 대사",
       },
       regenerate: {
         reasons: {

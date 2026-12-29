@@ -513,6 +513,7 @@ const ruRU: Dictionary = {
       translate: {
         note: "Почему так сформулировано? (необязательно, хранится вместе с версией)",
         versions: "Версий: {n}",
+        unsplit: "одна реплика для всех игроков",
       },
       regenerate: {
         reasons: {
