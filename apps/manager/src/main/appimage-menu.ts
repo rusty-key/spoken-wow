@@ -6,14 +6,15 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 
 const OWNER_KEY = 'X-Spoken-AppImage-Launcher'
+const DESKTOP_ID = /^[a-z0-9][a-z0-9._-]*$/i
 
 function desktopValue(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\r/g, '\\r').replace(/\n/g, '\\n')
 }
 
-function quoteExec(path: string): string {
+function desktopExec(path: string): string {
   // The desktop parser unescapes the string before parsing the quoted Exec command.
-  return desktopValue('"' + path.replace(/["\x60$\\]/g, '\\$&').replace(/%/g, '%%') + '"')
+  return 'Exec=' + desktopValue('"' + path.replace(/["\x60$\\]/g, '\\$&').replace(/%/g, '%%') + '"') + ' %U'
 }
 
 function desktopField(entry: string, key: string): string | undefined {
@@ -41,6 +42,30 @@ function desktopEntryExists(dataDir: string, desktopFile: string): boolean {
     .some((name) => name === desktopFile || name.endsWith('-' + desktopFile))
 }
 
+function appImageDataDir({ XDG_DATA_HOME: dataHome }: NodeJS.ProcessEnv): string {
+  return dataHome && isAbsolute(dataHome) ? dataHome : join(homedir(), '.local', 'share')
+}
+
+function ownedDesktopEntry(file: string): string | undefined {
+  if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) return
+  const entry = readFileSync(file, 'utf8')
+  if (desktopField(entry, OWNER_KEY) === 'true') return entry
+}
+
+export function updateAppImageMenuPath(desktopId: string, image: string, env = process.env): void {
+  if (!DESKTOP_ID.test(desktopId) || !isAbsolute(image)) return
+  const directory = join(appImageDataDir(env), 'applications')
+  const file = join(directory, desktopId + '.desktop')
+  const existing = ownedDesktopEntry(file)
+  if (!existing) return
+
+  const groups = existing.split(/(\r?\n)(?=\[)/)
+  const index = groups.findIndex((group) => group.startsWith('[Desktop Entry]'))
+  groups[index] = groups[index]!.replace(/^Exec=[^\r\n]*/m, () => desktopExec(image))
+  const entry = groups.join('')
+  if (entry !== existing && ownedDesktopEntry(file) === existing) writeDesktop(directory, file, entry, true)
+}
+
 export async function offerAppImageMenu(
   desktopId: string,
   userData: string,
@@ -48,9 +73,9 @@ export async function offerAppImageMenu(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform
 ): Promise<void> {
-  const { APPIMAGE: image, APPDIR: appDir, XDG_DATA_HOME: dataHome } = env
+  const { APPIMAGE: image, APPDIR: appDir } = env
   if (platform !== 'linux' || !image || !appDir || !isAbsolute(image) || !isAbsolute(appDir) ||
-      resolve(image) === join(appDir, 'AppRun') || !/^[a-z0-9][a-z0-9._-]*$/i.test(desktopId)) return
+      resolve(image) === join(appDir, 'AppRun') || !DESKTOP_ID.test(desktopId)) return
 
   const desktopFile = desktopId + '.desktop'
   const bundledEntry = join(appDir, desktopFile)
@@ -58,7 +83,7 @@ export async function offerAppImageMenu(
   if (!existsSync(bundledEntry) || !existsSync(bundledIcon) || !statSync(image).isFile()) return
   accessSync(image, constants.X_OK)
 
-  const dataDir = dataHome && isAbsolute(dataHome) ? dataHome : join(homedir(), '.local', 'share')
+  const dataDir = appImageDataDir(env)
   const appsDir = join(dataDir, 'applications')
   const file = join(appsDir, desktopFile)
   const iconFolder = join(dataDir, desktopId)
@@ -91,7 +116,7 @@ export async function offerAppImageMenu(
     '[Desktop Entry]',
     'Type=Application',
     'Name=' + name,
-    'Exec=' + quoteExec(image) + ' %U',
+    desktopExec(image),
     'Icon=' + desktopValue(icon),
     'Terminal=false',
     ...['Comment', 'Categories', 'StartupWMClass'].flatMap((key) => {

@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, it } from 'vitest'
-import { offerAppImageMenu } from '../src/main/appimage-menu'
+import { offerAppImageMenu, updateAppImageMenuPath } from '../src/main/appimage-menu'
+import { ManagerUpdater } from '../src/main/updater'
 
 describe('AppImage application menu', () => {
   const id = 'spoken-manager'
@@ -70,6 +71,42 @@ describe('AppImage application menu', () => {
     await offer()
     assert.equal(prompts, 1)
     assert.equal(existsSync(desktop), false)
+  })
+
+  it('updates the owned launcher when an install on quit renames the AppImage', async () => {
+    await offer()
+    const before = readFileSync(desktop, 'utf8')
+    const handlers: Record<string, (arg: unknown) => void> = {}
+    const updater = new ManagerUpdater({
+      isPackaged: true,
+      appVersion: '0.4.0',
+      autoUpdateManager: () => true,
+      send: () => undefined,
+      platform: 'linux',
+      env,
+      onAppImageFilenameUpdated: (image) => updateAppImageMenuPath(id, image, env),
+      loadUpdater: async () => ({
+        setFeedURL: () => undefined,
+        autoDownload: true,
+        autoInstallOnAppQuit: true,
+        logger: null,
+        on: (event, listener) => { handlers[event] = listener as (arg: unknown) => void },
+        checkForUpdates: async () => undefined,
+        quitAndInstall: () => undefined
+      })
+    })
+    await updater.start()
+    const updatedImage = join(root, 'Spoken Manager 0.4.1 100%.AppImage')
+    renameSync(env.APPIMAGE!, updatedImage)
+    handlers['appimage-filename-updated']?.(updatedImage)
+    assert.equal(readFileSync(desktop, 'utf8'),
+      before.replace(/^Exec=.*$/m, `Exec="${root}/Spoken Manager 0.4.1 100%%.AppImage" %U`))
+    assert.equal(prompts, 1)
+
+    const external = '[Desktop Entry]\nName=Test App\nExec=/my/wrapper %U\n'
+    writeFileSync(desktop, external)
+    handlers['appimage-filename-updated']?.(updatedImage)
+    assert.equal(readFileSync(desktop, 'utf8'), external)
   })
 
   it('leaves externally registered launchers in place', async () => {

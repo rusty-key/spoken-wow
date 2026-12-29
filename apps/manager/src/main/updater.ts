@@ -24,6 +24,7 @@ export interface UpdaterOptions {
   appVersion: string
   autoUpdateManager: () => boolean
   send: (state: UpdaterState) => void
+  onAppImageFilenameUpdated?: (path: string) => void
   /** Default: the running platform. */
   platform?: NodeJS.Platform
   /** Default: the process environment (the AppImage runtime sets APPIMAGE). */
@@ -142,6 +143,15 @@ export class ManagerUpdater {
     u.on('download-progress', (p: { percent: number }) => this.publish({ state: 'downloading', percent: Math.round(p.percent) }))
     u.on('update-downloaded', (info: { version: unknown }) => this.publish({ state: 'ready', version: String(info.version) }))
     u.on('error', (err: unknown) => this.failed(err))
+    if (this.platform === 'linux') {
+      u.on('appimage-filename-updated', (path: string) => {
+        try {
+          this.opts.onAppImageFilenameUpdated?.(path)
+        } catch (err) {
+          log('Could not update the AppImage launcher:', err)
+        }
+      })
+    }
     this.updater = u
     return u
   }

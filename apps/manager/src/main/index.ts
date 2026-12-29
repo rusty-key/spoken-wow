@@ -6,7 +6,7 @@ import path from 'node:path'
 import { app, BrowserWindow, dialog, Menu, nativeImage, net, safeStorage, session, shell, Tray, type NativeImage } from 'electron'
 import { CHANNELS, type UpdaterState } from '../shared/api'
 import type { Settings } from '../shared/types'
-import { offerAppImageMenu } from './appimage-menu'
+import { offerAppImageMenu, updateAppImageMenuPath } from './appimage-menu'
 import { windowChrome } from './chrome'
 import type { SecretBox } from './contributor-store'
 import { shouldUseAppImageLibsecret } from './desktop'
@@ -21,6 +21,7 @@ import { isOurPage as isOurPageUrl, type AppPage } from './trust'
 import { fetchWithLimit, managerUpdateOnTheWire, startUpdater } from './updater'
 import { t } from './i18n'
 
+const DESKTOP_ID = 'spoken-manager'
 app.setName('Spoken Manager')
 if (process.platform === 'win32') app.setAppUserModelId('one.rusty.spoken.manager')
 
@@ -233,7 +234,7 @@ function createWindow(startHidden = false): BrowserWindow {
   win.once('show', () => {
     if (!app.isPackaged || appImageMenuChecked) return
     appImageMenuChecked = true
-    void offerAppImageMenu('spoken-manager', app.getPath('userData'), async () => {
+    void offerAppImageMenu(DESKTOP_ID, app.getPath('userData'), async () => {
       const { response } = await dialog.showMessageBox(win, {
         type: 'question',
         title: 'Spoken Manager',
@@ -345,6 +346,7 @@ if (!app.requestSingleInstanceLock()) {
       isPackaged: app.isPackaged,
       appVersion: app.getVersion(),
       autoUpdateManager: () => svc.settings.autoUpdateManager,
+      onAppImageFilenameUpdated: (image) => updateAppImageMenuPath(DESKTOP_ID, image),
       // Chromium's fetch, so the feed read follows the proxy too.
       fetchText: (url) => fetchWithLimit(url, chromiumFetch),
       // electron-updater sends through a session of its own, so it has to wait for the proxy separately.
