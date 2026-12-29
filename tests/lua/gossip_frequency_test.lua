@@ -57,6 +57,11 @@ local function Played(played)
     return text ~= "" and text or "(nothing)"
 end
 
+local function CurrentFile()
+    local current = _G.Spoken:GetCurrent()
+    return current and current.fileName
+end
+
 local function Talk(text)
     stub.ShowGossip(text or GREETING, { BANK })
     stub.FireEvent("GOSSIP_SHOW")
@@ -264,8 +269,7 @@ for _, client in ipairs({ "11509", "16001" }) do
             end
             stub.FireEvent(case.from)
             stub.Advance(0.3)
-            local current = _G.Spoken:GetCurrent()
-            Expect(tag .. ": the greeting is playing", current and current.fileName, "long-hash")
+            Expect(tag .. ": the greeting is playing", CurrentFile(), "long-hash")
             world.gossipText = nil
             world.questID = 101
             stub.ShowPanel(page.panel)
@@ -273,8 +277,7 @@ for _, client in ipairs({ "11509", "16001" }) do
                 stub.FireEvent(event == "page" and page.event or event)
             end
             stub.Advance(1)
-            current = _G.Spoken:GetCurrent()
-            Expect(tag .. ": the quest is read instead", current and current.fileName, page.line)
+            Expect(tag .. ": the quest is read instead", CurrentFile(), page.line)
             _G.Spoken:StopAll()
             stub.HidePanels()
             stub.FireEvent("QUEST_FINISHED")
@@ -285,23 +288,14 @@ for _, client in ipairs({ "11509", "16001" }) do
     world.questID = 0
 
     -- The next gossip page replaces the text, so its line does not wait behind the last page's.
-    local function CurrentFile()
-        local current = _G.Spoken:GetCurrent()
-        return current and current.fileName
-    end
-    local function TalkBriefly()
-        stub.ShowGossip(LONG, { BANK })
-        stub.FireEvent("GOSSIP_SHOW")
-        stub.Advance(0.6)
-    end
-    TalkBriefly()
+    Talk(LONG)
     Expect(client .. ": a long page is playing", CurrentFile(), "long-hash")
     stub.PickGossipOption(BANK, DIRECTIONS)
     stub.Advance(0.3)
     Expect(client .. ": the next gossip page is read instead of it", CurrentFile(), "directions-hash")
     Leave()
     -- Text that no pack reads replaces it all the same.
-    TalkBriefly()
+    Talk(LONG)
     stub.PickGossipOption(BANK, "No pack reads this.")
     stub.Advance(0.3)
     Expect(client .. ": a page with no line stops the last page's too", CurrentFile(), nil)
@@ -310,11 +304,11 @@ for _, client in ipairs({ "11509", "16001" }) do
 
     -- Back from the trainer the greeting is still playing, and its page is open again.
     for _, leave in ipairs({ "quest", "close" }) do
-        TalkBriefly()
+        Talk(LONG)
         stub.ShowPanel("ClassTrainerFrame")
         stub.FireEvent("GOSSIP_CLOSED")
         stub.Advance(1)
-        TalkBriefly()
+        Talk(LONG)
         Expect(client .. ": the greeting plays on through the trainer and back", CurrentFile(), "long-hash")
         Expect(client .. ": ...and is not started again", Played(played), "long-hash")
         if leave == "quest" then
@@ -338,8 +332,7 @@ for _, client in ipairs({ "11509", "16001" }) do
     end
     VO.Addon.db.profile.Audio.StopAudioOnDisengage = false
 
-    -- With the setting off, each page's line waits its turn.
-    TalkBriefly()
+    Talk(LONG)
     stub.PickGossipOption(BANK, DIRECTIONS)
     stub.Advance(0.3)
     Expect(client .. ": without Stop When Window Closes the first page plays on", CurrentFile(), "long-hash")

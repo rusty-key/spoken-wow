@@ -781,9 +781,6 @@ local currentQuestSoundData
 local currentGossipSoundData
 -- Gossip and greeting lines whose window closed, until the grace period decides if they stop.
 local closingGossipLines = setmetatable({}, { __mode = "k" })
--- Every gossip or greeting line read from an NPC's window. The current one is not enough: a page
--- can still be speaking after the next page took its place, or after a trainer's window did.
-local windowGossipLines = setmetatable({}, { __mode = "k" })
 -- Once per Session reads this instead of hasSeenGossipForNPC, which still records every
 -- greeting. In memory only, so every NPC greets again after a reload or relog.
 local sessionGreetingsHeard = {}
@@ -1291,18 +1288,11 @@ function Addon:OnInitialize()
         end
     end)
 
-    -- Greeting globals can have the same synchronous-event race. Coalesce the
-    -- event/frame signals and read them on a later frame after Blizzard has
-    -- populated the new NPC and text.
-    local deferredSpeechEvents = {
-        QUEST_GREETING = true,
-        GOSSIP_SHOW = true,
-    }
     local directEventLookup = {}
     local lastDispatch = {}
     local dispatching = {}
     local function DispatchDirectEvent(event, source)
-        if deferredSpeechEvents[event] then
+        if SPEECH_EVENTS[event] then
             self:StopReplacedLines(event)
         end
         local now = GetTime()
@@ -1336,6 +1326,13 @@ function Addon:OnInitialize()
         return DispatchDirectEvent(event, source or "manual dispatch")
     end
 
+    -- Greeting globals can have the same synchronous-event race. Coalesce the
+    -- event/frame signals and read them on a later frame after Blizzard has
+    -- populated the new NPC and text.
+    local deferredSpeechEvents = {
+        QUEST_GREETING = true,
+        GOSSIP_SHOW = true,
+    }
     local deferredEventGeneration = {}
     -- The last read asked for an event wins, and a close of its window cancels it.
     local function DispatchLater(event, source, delay)
@@ -1529,7 +1526,6 @@ end
 local function GossipSoundDataAdded(soundData)
     -- Save current gossip sound data for dialog/frame sync option
     currentGossipSoundData = soundData
-    windowGossipLines[soundData] = true
 end
 
 --- Whether `soundData` is the open quest or gossip page's line, not one played from the quest log
@@ -1602,6 +1598,16 @@ function Addon:MarkQuestTurnedIn(questID)
     Player:RefreshConfig()
 end
 
+local function TurnInOf(soundData)
+    for _, record in ipairs(QuestTurnInRecords()) do
+        for _, line in ipairs(record.soundData) do
+            if line == soundData then
+                return record
+            end
+        end
+    end
+end
+
 --- Whether closing the window stops `soundData`, at once or after the accept grace, as
 --- QUEST_FINISHED and GOSSIP_CLOSED do. DialogueUI tells the game only after hiding its window, and
 --- the narrator must not show the line in between.
@@ -1614,55 +1620,44 @@ function Addon:EndsWithWindow(soundData)
     if offer and offer.soundData == soundData then
         return audio.StopOnAccept or not offer.accepted
     end
-    for _, record in ipairs(QuestTurnInRecords()) do
-        for _, line in ipairs(record.soundData) do
-            if line == soundData then
-                return audio.StopOnAccept or not record.turnedIn
-            end
-        end
+    local turnIn = TurnInOf(soundData)
+    if turnIn then
+        return audio.StopOnAccept or not turnIn.turnedIn
     end
     return self:IsPageLine(soundData) or soundData ~= nil and closingGossipLines[soundData] == true
 end
 
---- With Stop When Window Closes on, a line ends as its text leaves the NPC's window, and `event`
---- has just put new text there. A trainer's or vendor's window has no text, so nothing calls this
---- for it and the line plays on.
+--- With Stop When Window Closes on, stops the lines whose text `event`'s page has just replaced.
+--- A trainer's or vendor's window has no text to replace them, so they play on there.
 ---@param event string
 function Addon:StopReplacedLines(event)
     if not self.db.profile.Audio.StopAudioOnDisengage then
         return
     end
-    local replaced = {}
     local speech = SPEECH_EVENTS[event]
     local shown = speech and speech.text()
     -- Gossip text can arrive after its event, and until then it replaces nothing.
-    if not speech or shown and shown:find("%S") then
-        for _, line in ipairs(Player:Queued()) do
-            if windowGossipLines[line] then
-                if speech and line.text == shown then
-                    -- Back on the page it was read from, so it ends with this window again.
-                    currentGossipSoundData = line
-                else
-                    table.insert(replaced, line)
-                end
-            end
-        end
+    if speech and not (shown and shown:find("%S")) then
+        return
     end
-    if event == "QUEST_COMPLETE" then
-        for _, record in ipairs(QuestTurnInRecords()) do
-            -- After a hand-in, Stop Narration When Accepting decides.
-            if not record.turnedIn then
-                for _, line in ipairs(record.soundData) do
-                    if line.event == Enums.SoundEvent.QuestProgress then
-                        table.insert(replaced, line)
-                    end
-                end
-            end
-        end
-    end
+    local queued = Player:Queued()
     -- From the last, so a waiting line does not start as the speaking one goes.
-    for i = #replaced, 1, -1 do
-        Player:Remove(replaced[i])
+    for i = #queued, 1, -1 do
+        local line = queued[i]
+        if Enums.SoundEvent:IsGossipEvent(line.event) then
+            if speech and line.text == shown then
+                -- Back on the page it was read from, so it ends with this window again.
+                currentGossipSoundData = line
+            else
+                Player:Remove(line)
+            end
+        elseif event == "QUEST_COMPLETE" and line.event == Enums.SoundEvent.QuestProgress then
+            local turnIn = TurnInOf(line)
+            -- After a hand-in, Stop Narration When Accepting decides.
+            if turnIn and not turnIn.turnedIn then
+                Player:Remove(line)
+            end
+        end
     end
 end
 
