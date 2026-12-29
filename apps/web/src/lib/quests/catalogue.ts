@@ -38,8 +38,8 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { baseLineId, momentOf, momentSql, variantFileName, variantLineId } from "@/lib/contributions/naming";
 import { newVoiceName, type Roster } from "@/lib/voices/roster";
 import { tableOf } from "@/lib/tables";
-import { gameOf, scopeKey, teamOrEnglish } from "@/lib/teams/store";
-import { loadBaseRoster, loadRoster, ROSTER_STAMP } from "@/lib/voices/roster-store";
+import { gameOf, gameOfTeam, scopeKey, teamOrEnglish } from "@/lib/teams/store";
+import { loadBaseRoster, loadRoster, rosterStamp } from "@/lib/voices/roster-store";
 import { markClients, subjectOfLine, type LineClientFacts } from "@/lib/quests/line-client";
 
 
@@ -79,20 +79,22 @@ export function isCorpusEmpty(error: unknown): boolean {
  * updated in place, so its latest write is. Both voice every catalogue, and so does the roster
  * (migration 0071), which an admin edits without touching either.
  */
-const speakerStamp = (game: Game) => `(select coalesce(max("id"), 0) || ':' || count(*) from ${tableOf(game, "quest_line_speaker")}) || '/' ||
+const speakerStamp = (game: Game, rosterGame: Game) => `(select coalesce(max("id"), 0) || ':' || count(*) from ${tableOf(game, "quest_line_speaker")}) || '/' ||
   (select coalesce(max("updatedAt")::text, '') || ':' || count(*) from ${tableOf(game, "npc")}) || '/' ||
   (select coalesce(max("updatedAt")::text, '') || ':' || count(*) from ${tableOf(game, "npc_body")}) || '/' ||
-  ${ROSTER_STAMP}`;
+  ${rosterStamp(rosterGame)}`;
 
 async function stampOf(game: Game, lang: Lang): Promise<string> {
+  // As the roster's team, whose voices and assignments rosterStamp reads. Its game can be another
+  // than the lines': a Retail team reads Classic's corpus for its default flavors.
+  const team = await teamOrEnglish(lang);
   // Speakers and NPCs are every language's, so every catalogue moves when any of them do, and so
   // do English NPC names, which name another language's speakers (SPEAKER_NAME). Another language
   // also reads English's rows for display, and its own names.
-  const english = `${versionStamp(tableOf(game, "quest_line"), `"lang" = '${BASE_LANG}'`)} || '/' || ${speakerStamp(game)} || '/' ||
+  const english = `${versionStamp(tableOf(game, "quest_line"), `"lang" = '${BASE_LANG}'`)} || '/' || ${speakerStamp(game, await gameOfTeam(team))} || '/' ||
     ${versionStamp(tableOf(game, "entity_name"), `"lang" = '${BASE_LANG}' and "kind" in ('creature', 'gameobject', 'item')`)}`;
-  // As the roster's team, whose voices and assignments ROSTER_STAMP reads.
   const rows = await queryIn<{ stamp: string }>(
-    await teamOrEnglish(lang),
+    team,
     lang === BASE_LANG
       ? `select ${english} as "stamp"`
       : `select ${english} || '|' || ${versionStamp(tableOf(game, "quest_line"), `"lang" = $1`)} || '/' ||
@@ -559,7 +561,7 @@ export async function lineIndex(lang: Lang = BASE_LANG): Promise<Map<string, Cor
  */
 export async function defaultFlavorFor(race: string, gender: string): Promise<string | null> {
   // A race-gender the corpus has no flavored line for yet falls back to the roster's first.
-  // Flavors are every team's, and the answer is for the npc table, which is every language's.
+  // English's, since the answer is for the npc table, which is every language's.
   return (
     (await flavorDefaults()).get(`${race}-${gender}`) ??
     (await loadBaseRoster()).flavorsOf(race, gender)[0] ??
@@ -572,7 +574,7 @@ const flavorTalliesKey = Symbol.for("spoken.quests-flavor-tallies");
 // race-gender -> flavor -> how many corpus lines carry it. Shared by flavorDefaults and
 // flavorsFor, which ask the identical question of the identical data, and tied to the
 // catalogue's own array so it re-tallies exactly when the tables move. Classic's in either game:
-// its extract says who speaks each line, and the roster these are the defaults of is shared.
+// its extract says who speaks each line, where Retail's lines name few flavors.
 async function flavorTallies(): Promise<Map<string, Map<string, number>>> {
   const lines = (await corpus(BASE_LANG, DEFAULT_GAME)).lines;
   return memoOn(flavorTalliesKey, lines, () => {

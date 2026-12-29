@@ -50,7 +50,7 @@ export function wordStarts(alignment: Alignment, breaks: readonly number[] = [])
 }
 
 /** Letters and digits only, lowercased: enough to tell a title word from a page word. */
-function bare(word: string): string {
+export function bare(word: string): string {
   return word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 

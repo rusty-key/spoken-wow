@@ -353,6 +353,58 @@ do
     env.print = print_
 end
 
+---------------------------------------------------------------- /sp is the game's /summonpet too
+-- OPie sends a macro's command under its shortest alias, so "/summonpet Ashmaw Cub" in a ring
+-- reaches the client as "/sp Ashmaw Cub".
+do
+    local GUID = "BattlePet-0-000012345678"
+    local summoned, said
+    _G.C_PetJournal = {
+        FindPetIDByName = function(name) if name == "Ashmaw Cub" then return 1155, GUID end end,
+        SummonPetByGUID = function(pet) table.insert(summoned, pet) end,
+    }
+    -- No modifier is held, so [mod] never matches; any other condition does.
+    _G.SecureCmdOptionParse = function(msg)
+        if msg:sub(1, 5) == "[mod]" then return nil end
+        return (msg:gsub("^%[[^%]]*%]%s*", "")), nil
+    end
+    SlashCmdList.SUMMON_BATTLE_PET = function(msg)
+        local pet = _G.SecureCmdOptionParse(msg)
+        if type(pet) == "string" then
+            local _, petID = _G.C_PetJournal.FindPetIDByName(_G.strtrim(pet))
+            _G.C_PetJournal.SummonPetByGUID(petID or pet)
+        end
+    end
+    local function Run(msg)
+        summoned, said = {}, {}
+        SlashCmdList.SPOKEN(msg)
+    end
+    local print_ = env.print
+    env.print = function(text) table.insert(said, text) end
+
+    Expect("Spoken takes the game's /sp", _G.SLASH_SPOKEN2, "/sp")
+    Run("Ashmaw Cub")
+    Expect("OPie's /summonpet by name summons the pet", summoned[1], GUID)
+    Expect("...and Spoken prints nothing", #said, 0)
+    Run(GUID)
+    Expect("...and by GUID", summoned[1], GUID)
+    Run("[@player] Ashmaw Cub")
+    Expect("...and with a condition", summoned[1], GUID)
+    Run("[mod] Ashmaw Cub")
+    Expect("a condition that is not met summons nothing", #summoned, 0)
+    Expect("...and prints nothing", #said, 0)
+    Run("skpi")
+    Expect("a word nobody knows still lists the commands", #summoned == 0 and #said > 1, true)
+    Run("mute off")
+    Expect("Spoken's own words stay Spoken's", #summoned == 0 and said[1], "Spoken: " .. L.BIND_MUTE .. " " .. L.OFF)
+    SlashCmdList.SUMMON_BATTLE_PET = nil
+    Run("Ashmaw Cub")
+    Expect("a client without the pet command lists Spoken's", #said > 1, true)
+
+    env.print = print_
+    _G.C_PetJournal, _G.SecureCmdOptionParse = nil, nil
+end
+
 ---------------------------------------------------------------- collected lines
 -- Contributing has a page of its own under Spoken's, beside the modules'.
 Expect("Contribute is a page of its own", _G.SpokenContributeOptionsPanel ~= nil, true)

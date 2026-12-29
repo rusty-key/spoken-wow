@@ -54,10 +54,8 @@ export async function questsSteps(lang, { root, plan, run }) {
   const version = plan.folders.some((p) => p.version === null)
     ? englishVersion(await readFile(join(root, "docs/quests/CHANGELOG.md"), "utf8"))
     : null;
-  // The corpus and ignore list the build reads by default are committed files, and Classic's.
-  const own = plan.game === DEFAULT_GAME ? null : join(root, "build/quests", plan.game, lang);
-  const corpus = own ? ["--corpus", join(own, "corpus.json.gz")] : [];
-  const ignored = own ? ["--ignored", join(own, "ignored.json")] : [];
+  // The ignore list the build reads by default is a committed file, and Classic's.
+  const ignored = plan.game === DEFAULT_GAME ? [] : ["--ignored", join(root, "build/quests", plan.game, lang, "ignored.json")];
   const badge = existsSync(join(quests, "assets/icon", `spoken-quests-${lang}.tga`));
   const venv = join(quests, ".venv/bin/python");
   const env = {
@@ -66,7 +64,6 @@ export async function questsSteps(lang, { root, plan, run }) {
   };
   const python = (args) => run(existsSync(venv) ? venv : "python3", ["cli-main.py", ...args], { cwd: quests, env, label: `cli-main.py ${args[0]}` });
   return [
-    ["export the corpus", () => python(["export-corpus", ...corpus])],
     ["export the ignore list", () => python(["export-ignores", "--lang", lang, ...ignored])],
     ...(localeText
       ? [["export the gossip text", async () => {
@@ -80,7 +77,7 @@ export async function questsSteps(lang, { root, plan, run }) {
           ["quieten the barks", () => run(process.execPath, [join(root, "scripts/audio/quiet-barks.mjs"), store], { cwd: root, label: "quiet-barks.mjs" })],
         ]
       : []),
-    ...buildArgs(lang, plan, { changelogVersion: version, localeText, barks, badge, inputs: [...corpus, ...ignored] }).map(({ folder, args }) => [
+    ...buildArgs(lang, plan, { changelogVersion: version, localeText, barks, badge, inputs: ignored }).map(({ folder, args }) => [
       `build ${folder}`,
       () => python(["build", "--store", store, "--dist", join(root, "dist"), ...args]),
     ]),

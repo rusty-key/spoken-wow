@@ -80,7 +80,7 @@ reproduced. Never prune those.
 
 **The database is the source of truth; committed data files are exports of it.** Text and
 structure live in Postgres (`quest_line`, `book_page`/`book_line`, `lore_line` and the rest), and
-the site edits them. `corpus.json.gz`, `Books.lua`, the Places `Zones.lua`/`Subzones.lua` and
+the site edits them, and the packs and the Compendium are built from them there. `corpus.json.gz` (seed and test data only), `Books.lua`, the Places `Zones.lua`/`Subzones.lua` and
 every file headed "AUTO-GENERATED" come out of a database or a generator through a make target.
 Never edit one by hand, merge rows into one, or fill one from the site's public API: the next
 export overwrites the change, and until then the repo and the site disagree. Fix a wrong line

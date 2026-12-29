@@ -5,6 +5,7 @@
 import type { Game } from "@/lib/game";
 import { playerGenderSides, speakQuestTokens } from "@/lib/player-words";
 import { withoutDirections } from "@/lib/text-gate";
+import { bare } from "@/lib/generation/word-times";
 
 export const CLASSES = ["druid", "hunter", "mage", "paladin", "priest", "rogue", "shaman", "warlock", "warrior"] as const;
 
@@ -36,7 +37,6 @@ const TOKEN = /\$([rc])(?![a-z])/i;
 
 /** Every word number here, and every `wordTimes`, counts these. */
 export const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
-const bare = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 const kindOf = (letter: string): Kind => (letter.toLowerCase() === "r" ? "race" : "class");
 

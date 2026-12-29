@@ -133,6 +133,16 @@ team, keep the original. A page's spoken title keeps the book's original name. T
 override under the page, and says when the original has changed since, with Keep and Drop. A minted
 page's override moves with it when the page is absorbed.
 
+### A page or the whole book
+
+A book of several pages can be regenerated a page at a time or whole. Pages made one by one each
+start in a new tone. **Regenerate book**, in the book's heading on `/readables`, sends every
+voiceable page in one request, running a page that stops mid-sentence on into the next, and cuts the
+reading at the first word of each page (`apps/web/src/lib/generation/page-cuts.ts`). Every page
+still gets its own take, so one can be put back or redone alone. The cut needs word times, which
+ElevenLabs and fish.audio give and VoiceStudio does not. A reading whose pages cannot be told apart
+replaces nothing, though it has been paid for. The queue's batches still go page by page.
+
 ## Running it locally
 
 The databases are OrbStack containers and a native Postgres. Nothing here touches the
@@ -379,7 +389,7 @@ stops without them). A minted book is placed from the item or object a player re
 nothing places is listed under the origin not known. Without the repack, `make readables-book-info
 ARGS=--no-db` needs only `DATABASE_URL`: every book keeps the place `book-info.json` has, and a new
 minted book is under the origin not known until the next run with the repack. `Data/BookInfo.lua` holds the books with an English
-page; `pipelines/readables/book-info.json` holds every book's place, for the packs. A quest places a readable only when the quests corpus or the
+page; `pipelines/readables/book-info.json` holds every book's place, for the packs. A quest places a readable only when the quests corpus (`quest_line`) or the
 client's QuestV2 has it: the repack also carries Cataclysm's quest rows.
 
 **The list.** A banner for each continent, Kalimdor and the Eastern Kingdoms, each opening and

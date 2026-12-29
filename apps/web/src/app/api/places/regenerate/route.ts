@@ -10,7 +10,7 @@
  * it contains colons ('s:1411:razor hill'), and round-tripping those through a dynamic
  * segment is encoding risk for no benefit.
  */
-import { requireIn, requireSpeaker } from "@/lib/generation/authz";
+import { requireIn, requireSpeakerToKeep } from "@/lib/generation/authz";
 import { regenerateZoneLine } from "@/lib/places/regenerate";
 
 export const dynamic = "force-dynamic";
@@ -20,8 +20,8 @@ export async function POST(request: Request) {
   if (denied) return denied;
 
   // After the role check, never instead of it: a key is a credential, not a permission.
-  const { speaker, denied: noKey } = await requireSpeaker(session.user.id, lang);
-  if (noKey) return noKey;
+  const { speaker, denied: refused } = await requireSpeakerToKeep(session.user.id, lang);
+  if (refused) return refused;
 
   const body = (await request.json().catch(() => ({}))) as { lineId?: unknown };
   if (typeof body.lineId !== "string" || !body.lineId) {

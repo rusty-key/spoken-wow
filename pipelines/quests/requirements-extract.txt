@@ -1,11 +1,7 @@
-# The two database paths, and neither is the everyday one: vmangos MySQL -> the corpus,
-# and the corpus <-> Postgres round trip that makes the table its source of truth.
+# The vmangos MySQL -> Postgres path, needed by a maintainer refreshing the corpus and by nobody
+# else.
 #
-# Needed by a maintainer refreshing or exporting the corpus, and by nobody else. The corpus
-# is committed, so producing audio and building a pack still touch no database at all --
-# which is the promise requirements.txt makes and this file exists to keep.
-#
-# psycopg2 rather than a Node exporter, because the check that proves the table carries
+# export-corpus is Python rather than a Node exporter, because the check that proves the table carries
 # everything is that an import followed by an export leaves corpus.json.gz BYTE-identical.
 # Python and Node do not produce identical gzip streams for identical input (different
 # header flags, different deflate output), so the exporter has to be the same write_corpus
@@ -15,4 +11,3 @@ pandas==1.5.3
 numpy==1.24.2
 PyMySQL==1.0.2
 cryptography
-psycopg2-binary==2.9.12

@@ -21,7 +21,7 @@ vi.mock("@/lib/grants/store", async (importOriginal) => ({
 }));
 vi.mock("@/lib/generation/authz", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/generation/authz")>()),
-  requireSpeaker: async () => ({
+  requireSpeakerToKeep: async () => ({
     speaker: {
       provider: "elevenlabs",
       modelId: "test-model",

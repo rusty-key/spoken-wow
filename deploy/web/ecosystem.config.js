@@ -82,9 +82,10 @@ module.exports = {
       // what lets it. pm2's default of 1600 ms is shorter than a single generation, so
       // without this every reload SIGKILLs mid-take and the handover degrades to waiting
       // out a five-minute lease. The voice designer's held-open answers (lib/held-open.ts) run
-      // up to their routes' maxDuration of 300 s, and a reload that cut one sent the browser a
-      // 200 with no body; this outlasts them, so a deploy can wait that long on a worker.
-      kill_timeout: 310_000,
+      // up to their routes' maxDuration, 660 s for a whole book (api/readables/regenerate/book),
+      // and a reload that cut one sent the browser a 200 with no body; this outlasts them, so a
+      // deploy can wait that long on a worker.
+      kill_timeout: 670_000,
 
       env: {
         NODE_ENV: "production",
