@@ -65,6 +65,11 @@ function refuseEnglish(lang: Lang): void {
   }
 }
 
+/**
+ * A line's versions, newest first. For a side of a moment split by player gender, the plain
+ * line's follow: they are what a split replaced, and no page shows that line to restore them from.
+ * Not its live one, or a side whose split was undone would open as the plain line.
+ */
 export async function questTextHistory(
   lineId: string,
   variant: number,
@@ -74,9 +79,9 @@ export async function questTextHistory(
   lineId = baseLineId(lineId);
   const rows = await query<Row>(
     `select ${COLUMNS} from ${tableOf(game, "quest_line")}
-      where "lineId" = $1 and "variant" = $2 and "lang" = $3
-      order by "version" desc`,
-    [lineId, variant, lang],
+      where ("lineId" = $1 or ("lineId" = $4 and not "isCurrent")) and "variant" = $2 and "lang" = $3
+      order by "lineId" = $1 desc, "version" desc`,
+    [lineId, variant, lang, momentOf(lineId)],
   );
   return rows.map(toVersion);
 }

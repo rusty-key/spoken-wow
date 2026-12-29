@@ -513,6 +513,7 @@ const esES: Dictionary = {
       translate: {
         note: "¿Por qué esta redacción? (opcional, se guarda con la versión)",
         versions: "{n} versiones",
+        unsplit: "una línea para todos los jugadores",
       },
       regenerate: {
         reasons: {

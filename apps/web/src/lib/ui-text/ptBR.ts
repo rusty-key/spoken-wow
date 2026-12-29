@@ -513,6 +513,7 @@ const ptBR: Dictionary = {
       translate: {
         note: "Por que esta redação? (opcional, guardada com a versão)",
         versions: "{n} versões",
+        unsplit: "uma fala para todos os jogadores",
       },
       regenerate: {
         reasons: {

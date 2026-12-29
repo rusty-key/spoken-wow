@@ -494,6 +494,7 @@ const zhCN: Dictionary = {
       translate: {
         note: "为什么这样措辞？（可选，会随版本保存）",
         versions: "{n} 个版本",
+        unsplit: "所有玩家共用一句",
       },
       regenerate: {
         reasons: {
