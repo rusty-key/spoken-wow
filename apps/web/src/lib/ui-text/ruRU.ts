@@ -361,6 +361,8 @@ const ruRU: Dictionary = {
       makeLiveText: "Сделать этот текст действующим",
       generate: "Озвучить",
       regenerate: "Переозвучить",
+      regeneratePage: "Переозвучить страницу",
+      regenerateBook: "Переозвучить книгу",
       generatingAlready: "Уже создаётся",
       edit: "Изменить",
       report: "Сообщить о проблеме",
@@ -448,6 +450,7 @@ const ruRU: Dictionary = {
         regenerateForPlace: "Переозвучить {subject}",
         generateForPage: "Озвучить страницу {page} из {title}",
         regenerateForPage: "Переозвучить страницу {page} из {title}",
+        regenerateForBook: "Переозвучить все страницы {title} одним чтением",
         cannotVoice: "Это нельзя озвучить: {reason}",
       },
       batch: {

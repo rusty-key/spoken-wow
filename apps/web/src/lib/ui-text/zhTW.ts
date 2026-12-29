@@ -356,6 +356,8 @@ const zhTW: Dictionary = {
       makeLiveText: "把這段文字設為上線版本",
       generate: "產生",
       regenerate: "重新產生",
+      regeneratePage: "重新產生本頁",
+      regenerateBook: "重新產生整本書",
       generatingAlready: "已在產生",
       edit: "編輯",
       report: "檢舉問題",
@@ -442,6 +444,7 @@ const zhTW: Dictionary = {
         regenerateForPlace: "重新產生{subject}",
         generateForPage: "產生《{title}》第 {page} 頁",
         regenerateForPage: "重新產生《{title}》第 {page} 頁",
+        regenerateForBook: "一次朗讀重新產生《{title}》的所有頁",
         cannotVoice: "此項無法配音：{reason}",
       },
       batch: {

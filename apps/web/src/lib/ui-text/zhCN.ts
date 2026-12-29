@@ -348,6 +348,8 @@ const zhCN: Dictionary = {
       makeLiveText: "把这段设为当前文本",
       generate: "生成",
       regenerate: "重新生成",
+      regeneratePage: "重新生成本页",
+      regenerateBook: "重新生成整本书",
       generatingAlready: "已在生成",
       edit: "编辑",
       report: "报告问题",
@@ -431,6 +433,7 @@ const zhCN: Dictionary = {
         regenerateForPlace: "重新生成{subject}",
         generateForPage: "生成《{title}》第 {page} 页",
         regenerateForPage: "重新生成《{title}》第 {page} 页",
+        regenerateForBook: "一次朗读重新生成《{title}》的所有页",
         cannotVoice: "此项无法配音：{reason}",
       },
       batch: {

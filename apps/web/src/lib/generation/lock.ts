@@ -35,23 +35,35 @@ export const BUSY = Symbol("busy");
  * watching it, and "that file is being regenerated, try again" is a better answer than a
  * request that hangs for however long an ElevenLabs call takes.
  */
-export async function withFileLock<T>(
-  key: string,
+export function withFileLock<T>(key: string, work: () => Promise<T>): Promise<T | typeof BUSY> {
+  return withFileLocks([key], work);
+}
+
+/**
+ * Run `work` holding every key's lock, or return BUSY holding none of them.
+ *
+ * On one connection however many keys there are: a twenty-page book taking one each would
+ * empty the pool that its own takes are then written through.
+ */
+export async function withFileLocks<T>(
+  keys: readonly string[],
   work: () => Promise<T>,
 ): Promise<T | typeof BUSY> {
   const client = await db().connect();
-  let held = false;
+  const held: string[] = [];
   try {
-    const { rows } = await client.query<{ locked: boolean }>(
-      "select pg_try_advisory_lock($1, hashtext($2)) as locked",
-      [LOCK_NAMESPACE, key],
-    );
-    held = rows[0]?.locked === true;
-    if (!held) return BUSY;
+    for (const key of keys) {
+      const { rows } = await client.query<{ locked: boolean }>(
+        "select pg_try_advisory_lock($1, hashtext($2)) as locked",
+        [LOCK_NAMESPACE, key],
+      );
+      if (rows[0]?.locked !== true) return BUSY;
+      held.push(key);
+    }
 
     return await work();
   } finally {
-    if (held) {
+    for (const key of held) {
       // Best effort: if the unlock itself fails the connection is broken, and Postgres
       // releases session locks when the connection goes away.
       await client
@@ -84,6 +96,16 @@ export function withTakeLock<T>(
   work: () => Promise<T>,
   lang: Lang = BASE_LANG,
 ): Promise<T | typeof BUSY> {
-  const key = lang === BASE_LANG ? `${source}:${file}` : `${source}:${lang}:${file}`;
-  return withFileLock(key, work);
+  return withTakeLocks(source, [file], work, lang);
+}
+
+/** withTakeLock over several of a section's files at once: all of them, or BUSY. */
+export function withTakeLocks<T>(
+  source: Source,
+  files: readonly string[],
+  work: () => Promise<T>,
+  lang: Lang = BASE_LANG,
+): Promise<T | typeof BUSY> {
+  const prefix = lang === BASE_LANG ? source : `${source}:${lang}`;
+  return withFileLocks(files.map((file) => `${prefix}:${file}`), work);
 }

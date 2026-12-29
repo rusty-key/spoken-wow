@@ -12,7 +12,12 @@ import "server-only";
 import { failure } from "@/lib/generation/errors";
 import { layoutOf } from "@/lib/generation/layout";
 import { markTextOverrideSpoken } from "@/lib/text-overrides/store";
-import { regenerateNarrated } from "@/lib/generation/narrated";
+import {
+  regenerateNarrated,
+  regenerateTogether,
+  type NarratedLine,
+  type TogetherResult,
+} from "@/lib/generation/narrated";
 import type { RegenerateResult } from "@/lib/generation/regenerate";
 
 import { catalogue, type BookPage } from "./catalogue";
@@ -51,24 +56,59 @@ export async function regenerateBookLine(
     };
   }
 
-  // An S3 model reads the page whole, its breaks for pauses; every other is sent it flowing.
-  const lines = layoutOf(options.speaker.provider, options.speaker.modelId) === "fish-s3";
-  const hash = lines ? page.hashLines : page.hash;
+  const line = await narratedPage(page, options.speaker, lang);
   const result = await regenerateNarrated(
     "readables",
-    // Word times count on whitespace, so this form's paragraphs change nothing.
-    {
-      lineId: page.id,
-      file: page.file,
-      spoken: lines ? page.spokenLines : page.spoken,
-      shown: shownPage(page.text, lang, await gameOf(lang)),
-      hash,
-    },
+    line,
     createdBy,
     { ...options, lang },
   );
-  if (result.ok && page.override) {
-    await markTextOverrideSpoken({ source: "readables", lang, lineId: page.id, text: page.override.text, hash });
+  if (result.ok) await markOverride(page, line, lang);
+  return result;
+}
+
+/** An S3 model reads a page's breaks for pauses; every other is sent it flowing. */
+function keepsLines(speaker: Speaker): boolean {
+  return layoutOf(speaker.provider, speaker.modelId) === "fish-s3";
+}
+
+async function narratedPage(page: BookPage, speaker: Speaker, lang: Lang): Promise<NarratedLine> {
+  const lines = keepsLines(speaker);
+  return {
+    lineId: page.id,
+    file: page.file,
+    spoken: lines ? page.spokenLines : page.spoken,
+    // Word times count on whitespace, so the paragraphs of an S3 model's form change nothing.
+    shown: shownPage(page.text, lang, await gameOf(lang)),
+    hash: lines ? page.hashLines : page.hash,
+  };
+}
+
+async function markOverride(page: BookPage, { hash }: NarratedLine, lang: Lang): Promise<void> {
+  if (!page.override) return;
+  await markTextOverrideSpoken({ source: "readables", lang, lineId: page.id, text: page.override.text, hash });
+}
+
+/**
+ * Every voiceable page of a book in one reading, a take each. Pages nothing can speak are left out
+ * and the reading goes on past them.
+ */
+export async function regenerateBook(
+  bookId: string,
+  createdBy: string,
+  options: { speaker: Speaker; lang?: Lang },
+): Promise<TogetherResult> {
+  const lang = options.lang ?? BASE_LANG;
+  const pages = (await catalogue(lang))
+    .filter((page) => page.bookId === bookId && page.generatable && page.spoken.trim())
+    .sort((a, b) => a.pageNumber - b.pageNumber);
+  if (pages.length === 0) {
+    return { ok: false, failure: { ...failure("bad-request", `no page of book ${bookId} can be voiced`), status: 404 } };
   }
+
+  const lines = await Promise.all(pages.map((page) => narratedPage(page, options.speaker, lang)));
+  const pause = keepsLines(options.speaker) ? "\n\n" : "\n";
+  const result = await regenerateTogether("readables", lines, pause, createdBy, { ...options, lang });
+  if (result.ok) await Promise.all(pages.map((page, i) => markOverride(page, lines[i], lang)));
   return result;
 }

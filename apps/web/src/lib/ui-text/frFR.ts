@@ -361,6 +361,8 @@ const frFR: Dictionary = {
       makeLiveText: "Faire de ce texte la version en direct",
       generate: "Générer",
       regenerate: "Régénérer",
+      regeneratePage: "Régénérer la page",
+      regenerateBook: "Régénérer le livre",
       generatingAlready: "Génération en cours",
       edit: "Modifier",
       report: "Signaler un problème",
@@ -448,6 +450,7 @@ const frFR: Dictionary = {
         regenerateForPlace: "Régénérer {subject}",
         generateForPage: "Générer la page {page} de {title}",
         regenerateForPage: "Régénérer la page {page} de {title}",
+        regenerateForBook: "Régénérer toutes les pages de {title} en une seule lecture",
         cannotVoice: "Ceci ne peut pas être doublé : {reason}",
       },
       batch: {

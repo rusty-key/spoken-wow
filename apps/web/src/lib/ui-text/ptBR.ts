@@ -361,6 +361,8 @@ const ptBR: Dictionary = {
       makeLiveText: "Fazer deste o texto ao vivo",
       generate: "Gerar",
       regenerate: "Regerar",
+      regeneratePage: "Gerar página novamente",
+      regenerateBook: "Gerar livro novamente",
       generatingAlready: "Já gerando",
       edit: "Editar",
       report: "Denunciar um problema",
@@ -448,6 +450,7 @@ const ptBR: Dictionary = {
         regenerateForPlace: "Gerar novamente {subject}",
         generateForPage: "Gerar a página {page} de {title}",
         regenerateForPage: "Gerar novamente a página {page} de {title}",
+        regenerateForBook: "Gerar novamente todas as páginas de {title} em uma só leitura",
         cannotVoice: "Isto não pode ser dublado: {reason}",
       },
       batch: {

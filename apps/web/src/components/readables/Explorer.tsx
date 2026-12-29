@@ -58,7 +58,11 @@ import { triages } from "@/lib/reports/reports";
 // the pause after the last one rather than a rate limit. Enter fires the search immediately.
 const DEBOUNCE_MS = 500;
 
-type Batch = PendingBatch & { lineIds: string[] };
+type Batch = PendingBatch & {
+  lineIds: string[];
+  /** Set for one book read whole, which is one request and never the queue's. */
+  bookId?: string;
+};
 
 /** `ai`: whether the team worked in may use AI tools; a voice actor team regenerates nothing. */
 export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
@@ -393,24 +397,19 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
       .catch(() => {});
   }, [clearDirty, place]);
 
-  const askToRegenerateAll = useCallback(() => {
-    if (!result || result.total === 0) return;
+  /** Open the quote on the click under `label`, and fill it in when the pages `search` matches land. */
+  const quote = useCallback((search: URLSearchParams, label: (pages: number) => string, matched: number, bookId?: string) => {
     const request = ++batchRequest.current;
-    // Open on the click, with the button's count, and fill it in when the ids land.
-    setPendingBatch({
-      label: `all ${result.total.toLocaleString()} voiceable pages`,
-      estimate: null,
-      lineIds: [],
-    });
+    setPendingBatch({ label: label(matched), estimate: null, lineIds: [], bookId });
     const settle = (next: (open: Batch) => Batch) =>
       setPendingBatch((open) => (open && request === batchRequest.current ? next(open) : open));
 
-    fetch(withLang(place, `/api/readables/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
+    fetch(withLang(place, `/api/readables/search?${search}&ids=1`))
       .then((response) => response.json())
       .then(({ ids, totalChars }: { ids: string[]; totalChars: number }) => {
         const rate = status?.rate ?? { rate: LIST_RATE, samples: 0, modelId: null };
         settle(() => ({
-          label: `all ${ids.length.toLocaleString()} voiceable pages`,
+          label: label(ids.length),
           // Pages and files are the same count: one page is one file. The quests side has
           // to tell them apart because many of its files are spoken by several NPCs.
           estimate: estimateTotals(
@@ -418,16 +417,86 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
             rate,
           ),
           lineIds: ids,
+          bookId,
         }));
       })
       .catch(() => settle((open) => ({ ...open, failed: true })));
-  }, [result, status, place]);
+  }, [status, place]);
+
+  const askToRegenerateAll = useCallback(() => {
+    if (!result || result.total === 0) return;
+    quote(
+      new URLSearchParams(filterQueryRef.current),
+      (pages) => `all ${pages.toLocaleString()} voiceable pages`,
+      result.total,
+    );
+  }, [result, quote]);
+
+  /** Every page of the book, whatever the filter shows of it. */
+  const askToRegenerateBook = useCallback(
+    (line: ResultLine) => quote(filterParams({ bookId: line.bookId }), () => line.title, line.pageCount, line.bookId),
+    [quote],
+  );
+
+  /** A book in one reading, awaited like a page. */
+  const regenerateWhole = useCallback(
+    async (bookId: string, lineIds: string[]) => {
+      const mark = (state: RowState | null) =>
+        setRowStates((states) => {
+          const next = { ...states };
+          for (const id of lineIds) {
+            if (state) next[id] = state;
+            else delete next[id];
+          }
+          return next;
+        });
+      mark({ phase: "busy" });
+      try {
+        const response = await fetch(withLang(place, "/api/readables/regenerate/book"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ bookId }),
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          ok?: boolean;
+          pages?: { lineId: string; version: number }[];
+          error?: string;
+          code?: string;
+        };
+        const needsKey = noApiKeyMessage(response.status, data);
+        if (needsKey) {
+          setKeyRequired(needsKey);
+          mark(null);
+        } else if (!data.ok || !data.pages) {
+          mark({ phase: "error", message: data.error ?? "failed" });
+          // Storing can fail part way, with the first pages already replaced.
+          void refreshRows(lineIds);
+        } else {
+          const made = data.pages;
+          mark(null);
+          setRowStates((states) => ({
+            ...states,
+            ...Object.fromEntries(made.map(({ lineId, version }) => [lineId, { phase: "done" as const, version }])),
+          }));
+          setVersions((versions) => ({
+            ...versions,
+            ...Object.fromEntries(made.map(({ lineId, version }) => [lineId, version])),
+          }));
+          void refreshRows(made.map(({ lineId }) => lineId));
+        }
+      } catch (error) {
+        mark({ phase: "error", message: error instanceof Error ? error.message : String(error) });
+      }
+    },
+    [refreshRows, place],
+  );
 
   /** Hand the batch to the queue. The ids are the ones the estimate was built from. */
   const startBatch = useCallback(async () => {
     if (!pendingBatch?.estimate) return;
-    const { lineIds, label } = pendingBatch;
+    const { lineIds, label, bookId } = pendingBatch;
     setPendingBatch(null);
+    if (bookId) return regenerateWhole(bookId, lineIds);
     setQueueNote(null);
 
     const queued = await queueBatch({ source: "readables", lineIds }, label, place);
@@ -449,7 +518,7 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
       cursor.current = snapshot.cursor;
       setQueue(snapshot);
     }
-  }, [pendingBatch, place]);
+  }, [pendingBatch, place, regenerateWhole]);
 
   /**
    * The queue, polled.
@@ -635,6 +704,7 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
                     }))
                 }
                 onRegenerate={regenerateOne}
+                onRegenerateBook={askToRegenerateBook}
                 onSelectBook={(line) => updateFilters({ bookId: line.bookId })}
                 bookHref={(line) => filtersHref({ bookId: line.bookId })}
                 onReport={setReportFor}

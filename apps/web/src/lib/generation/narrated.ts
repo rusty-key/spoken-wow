@@ -20,9 +20,11 @@ import "server-only";
 import { commitTake } from "@/lib/takes/commit";
 import { durationOf } from "@/lib/places/tools";
 
-import { busy, failure } from "./errors";
-import { BUSY, withTakeLock } from "./lock";
+import { busy, failure, type Failure } from "./errors";
+import { BUSY, withTakeLock, withTakeLocks } from "./lock";
 import { NARRATOR_VOICE } from "./narration";
+import { CUT_FORMAT, cutPages, joinPages, pageStarts } from "./page-cuts";
+import { PROVIDER_NAME, TIMES_WORDS } from "./providers";
 import type { RegenerateResult } from "./regenerate";
 import type { Speaker, Spoken } from "./speakers/speaker";
 import { timesFor } from "./word-times";
@@ -150,4 +152,132 @@ export async function regenerateNarrated(
   }, lang);
 
   return outcome === BUSY ? { ok: false, failure: busy(line.file) } : outcome;
+}
+
+/** A book read whole: every page's new version, and what the one request cost. */
+export type TogetherResult =
+  | {
+      ok: true;
+      pages: { lineId: string; version: number }[];
+      credits: number | null;
+      costUsd: number | null;
+    }
+  | { ok: false; failure: Failure };
+
+/** `total` shared out by length, in whole numbers that add up to it. */
+export function shareOut(total: number, lengths: readonly number[]): number[] {
+  const all = lengths.reduce((sum, length) => sum + length, 0);
+  let length = 0;
+  let given = 0;
+  return lengths.map((own) => {
+    length += own;
+    const share = Math.round((total * length) / all) - given;
+    given += share;
+    return share;
+  });
+}
+
+/**
+ * Several lines read by the narrator in one request, then cut into a take each, so the voice does
+ * not start over at every page.
+ *
+ * Every page is cut before any is stored, so a reading that cannot be cut replaces nothing.
+ * `pause` is what goes between two pages where the first ends its sentence.
+ */
+export async function regenerateTogether(
+  source: Source,
+  lines: readonly NarratedLine[],
+  pause: string,
+  createdBy: string,
+  options: { speaker: Speaker; lang?: Lang },
+): Promise<TogetherResult> {
+  const lang = options.lang ?? BASE_LANG;
+  const { speaker } = options;
+  if (!TIMES_WORDS[speaker.provider]) {
+    return {
+      ok: false,
+      failure: failure(
+        "bad-request",
+        `${PROVIDER_NAME[speaker.provider]} does not say when each word starts, so a whole book cannot be cut ` +
+          "into its pages. Regenerate the pages one by one.",
+      ),
+    };
+  }
+
+  const voices = await speaker.voices(lang);
+  const voiceId = voices.ids.get(NARRATOR_VOICE);
+  if (!voiceId) {
+    return {
+      ok: false,
+      failure: failure(
+        "voice-missing",
+        `${speaker.missing(NARRATOR_VOICE)} on this account. Create it on /voices before generating ${source} lines.`,
+      ),
+    };
+  }
+
+  const texts = lines.map((line) => line.spoken);
+  const work = async (): Promise<TogetherResult> => {
+    try {
+      const speech = await speaker.speak({
+        turns: [{ text: joinPages(texts, pause), voiceId }],
+        lang,
+        dialogue: false,
+      });
+      if (!speech.ok) return { ok: false, failure: speech.failure };
+
+      const starts = speech.words && pageStarts(texts, speech.words);
+      if (!speech.words || !starts) {
+        return {
+          ok: false,
+          failure: failure(
+            "upstream",
+            `${PROVIDER_NAME[speaker.provider]} read the book, but its word times do not show where every page ` +
+              "starts, so no page was changed. Try again, or regenerate the pages one by one.",
+          ),
+        };
+      }
+      const cut = await cutPages(speech.audio, speech.words, starts);
+      const lengths = texts.map((text) => text.length);
+      const all = lengths.reduce((sum, length) => sum + length, 0);
+      const credits = speech.credits === null ? null : shareOut(speech.credits, lengths);
+
+      const pages: { lineId: string; version: number }[] = [];
+      for (const [i, line] of lines.entries()) {
+        const committed = await commitTake(
+          source,
+          line.file,
+          cut[i].audio,
+          {
+            lineId: line.lineId,
+            voiceId,
+            modelId: speech.made.modelId,
+            outputFormat: lines.length > 1 ? CUT_FORMAT : speech.made.outputFormat,
+            settings: speech.made.settings,
+            characters: lengths[i],
+            credits: credits && credits[i],
+            provider: speaker.provider,
+            costUsd: speech.costUsd === null ? null : (speech.costUsd * lengths[i]) / all,
+            spokenHash: line.hash,
+            dictionaryId: speech.made.dictionaryId,
+            dictionaryVersion: speech.made.dictionaryVersion,
+            // Only the first page had one to cut.
+            leadIn: i === 0 && speech.leadIn,
+            leadInSec: i === 0 ? speech.leadInSec : null,
+            createdBy,
+            wordTimes: timesFor(line.shown, cut[i].words),
+            shownText: line.shown,
+          },
+          { lang, measure: durationOf },
+        );
+        pages.push({ lineId: line.lineId, version: committed.version });
+      }
+      return { ok: true, pages, credits: speech.credits, costUsd: speech.costUsd };
+    } catch (error) {
+      return { ok: false, failure: asFailure(error) };
+    }
+  };
+
+  const outcome = await withTakeLocks(source, lines.map((line) => line.file), work, lang);
+  return outcome === BUSY ? { ok: false, failure: busy("a page of this book") } : outcome;
 }

@@ -361,6 +361,8 @@ const koKR: Dictionary = {
       makeLiveText: "이 텍스트를 공개 버전으로 지정",
       generate: "생성",
       regenerate: "재생성",
+      regeneratePage: "쪽 다시 생성",
+      regenerateBook: "책 다시 생성",
       generatingAlready: "이미 생성 중",
       edit: "편집",
       report: "문제 신고",
@@ -448,6 +450,7 @@ const koKR: Dictionary = {
         regenerateForPlace: "{subject} 다시 생성",
         generateForPage: "{title}의 {page}쪽 생성",
         regenerateForPage: "{title}의 {page}쪽 다시 생성",
+        regenerateForBook: "{title}의 모든 쪽을 한 번에 읽어 다시 생성",
         cannotVoice: "이 항목은 더빙할 수 없습니다: {reason}",
       },
       batch: {

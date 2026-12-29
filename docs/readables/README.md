@@ -130,6 +130,16 @@ team, keep the original. A page's spoken title keeps the book's original name. T
 override under the page, and says when the original has changed since, with Keep and Drop. A minted
 page's override moves with it when the page is absorbed.
 
+### A page or the whole book
+
+A book of several pages can be regenerated a page at a time or whole. Pages made one by one each
+start in a new tone. **Regenerate book**, in the book's heading on `/readables`, sends every
+voiceable page in one request, running a page that stops mid-sentence on into the next, and cuts the
+reading at the first word of each page (`apps/web/src/lib/generation/page-cuts.ts`). Every page
+still gets its own take, so one can be put back or redone alone. The cut needs word times, which
+ElevenLabs and fish.audio give and VoiceStudio does not. A reading whose pages cannot be told apart
+replaces nothing, though it has been paid for. The queue's batches still go page by page.
+
 ## Running it locally
 
 The databases are OrbStack containers and a native Postgres. Nothing here touches the

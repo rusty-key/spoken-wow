@@ -362,6 +362,8 @@ const deDE: Dictionary = {
       makeLiveText: "Diesen Text live schalten",
       generate: "Erzeugen",
       regenerate: "Neu erzeugen",
+      regeneratePage: "Seite neu erzeugen",
+      regenerateBook: "Buch neu erzeugen",
       generatingAlready: "Läuft schon",
       edit: "Bearbeiten",
       report: "Problem melden",
@@ -450,6 +452,7 @@ const deDE: Dictionary = {
         regenerateForPlace: "{subject} neu erzeugen",
         generateForPage: "Seite {page} aus {title} erzeugen",
         regenerateForPage: "Seite {page} aus {title} neu erzeugen",
+        regenerateForBook: "Alle Seiten aus {title} in einem Zug neu erzeugen",
         cannotVoice: "Das kann nicht vertont werden: {reason}",
       },
       batch: {
