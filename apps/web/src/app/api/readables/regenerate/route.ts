@@ -14,6 +14,7 @@
  * when the pack is packaged, against a database synced from production, so the site has no
  * addon artifact to keep up to date.
  */
+import { storageRefusalResponse } from "@/lib/blobs/keep";
 import { regenerateBookLine } from "@/lib/readables/regenerate";
 import { requireIn, requireSpeaker } from "@/lib/generation/authz";
 
@@ -26,6 +27,10 @@ export async function POST(request: Request) {
   // After the role check, never instead of it: a key is a credential, not a permission.
   const { speaker, denied: noKey } = await requireSpeaker(session.user.id, lang);
   if (noKey) return noKey;
+
+  // Before the reading is paid for: a team with nowhere to keep it would lose it.
+  const refused = await storageRefusalResponse(lang);
+  if (refused) return refused;
 
   const body = (await request.json().catch(() => ({}))) as { lineId?: unknown };
   if (typeof body.lineId !== "string" || !body.lineId) {

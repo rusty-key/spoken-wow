@@ -23,7 +23,7 @@ import { durationOf } from "@/lib/places/tools";
 import { busy, failure, type Failure } from "./errors";
 import { BUSY, withTakeLock, withTakeLocks } from "./lock";
 import { NARRATOR_VOICE } from "./narration";
-import { cutPages, joinPages, pageStarts } from "./page-cuts";
+import { cutPages, pageStarts } from "./page-cuts";
 import { PROVIDER_NAME, TIMES_WORDS } from "./providers";
 import type { RegenerateResult } from "./regenerate";
 import type { Speaker, Spoken } from "./speakers/speaker";
@@ -212,11 +212,12 @@ export function shareOut(total: number, lengths: readonly number[]): number[] {
 /**
  * Several lines read in one request and cut into a take each, so the voice does not start over at
  * every page. All are cut before any is stored, so a reading that cannot be cut replaces nothing.
+ * `text` is the lines' own words, joined.
  */
 export async function regenerateTogether(
   source: Source,
   lines: readonly NarratedLine[],
-  pause: string,
+  text: string,
   createdBy: string,
   options: { speaker: Speaker; lang?: Lang },
 ): Promise<TogetherResult> {
@@ -241,9 +242,10 @@ export async function regenerateTogether(
   const work = async (): Promise<TogetherResult> => {
     try {
       const speech = await speaker.speak({
-        turns: [{ text: joinPages(texts, pause), voiceId }],
+        turns: [{ text, voiceId }],
         lang,
         dialogue: false,
+        long: true,
       });
       if (!speech.ok) return { ok: false, failure: speech.failure };
 

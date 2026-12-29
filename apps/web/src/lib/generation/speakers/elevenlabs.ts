@@ -14,6 +14,7 @@ import type { ElevenLabsOptions } from "@/lib/voices/elevenlabs";
 import { sentVoiceSettings } from "../config";
 import { dictionaryFor } from "../dictionary";
 import { failure } from "../errors";
+import { longFetch } from "../long-fetch";
 import type { ElevenLabsSettings } from "../preference";
 import { generationStatus } from "../status";
 import { message, textToDialogue, textToSpeech } from "../tts";
@@ -59,6 +60,7 @@ export function elevenLabsSpeaker(
 
     async speak(request: SpeakRequest): Promise<Spoken> {
       const { turns, lang, dialogue } = request;
+      const sending = request.long ? { ...options, fetchImpl: options.fetchImpl ?? longFetch } : options;
       // Read per request, not per batch: an admin saving the lexicon mid-batch should affect
       // the lines after the save, and pinning one locator for a whole batch would record a
       // version that some of its takes were not made with.
@@ -85,7 +87,7 @@ export function elevenLabsSpeaker(
               dictionary,
               languageCode,
             },
-            options,
+            sending,
           )
         : await textToSpeech(
             {
@@ -96,7 +98,7 @@ export function elevenLabsSpeaker(
               dictionary,
               languageCode,
             },
-            options,
+            sending,
           );
       if (!speech.ok) return speech;
 

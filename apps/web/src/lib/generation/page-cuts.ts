@@ -13,13 +13,35 @@ const CUT_FORMAT = "mp3_44100_192";
 const BITRATE = "192k";
 
 const SENTENCE_END = /[.!?…。！？:：]["'”’»)\]」』]*$/u;
+const LOWERCASE_START = /^[^\p{L}]*\p{Ll}/u;
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+/**
+ * Whether a page stops mid-sentence. No closing punctuation is not enough: about half of such pages
+ * end in a signature, a rank or a heading, which a short last line gives away. Every English last
+ * line of 40 characters or fewer was one, and every Chinese one of 20.
+ */
+function runsOn(page: string, next: string): boolean {
+  if (SENTENCE_END.test(page)) return false;
+  if (LOWERCASE_START.test(next)) return true;
+  const last = page.slice(page.lastIndexOf("\n") + 1);
+  return last.length > (CJK.test(last) ? 20 : 40);
+}
+
+/** A page as it is sent, and with its own line breaks, which say how it ends. */
+export type PageText = { spoken: string; lines: string };
 
 /**
  * Several pages as one text. A page that stops mid-sentence runs on into the next, or the
  * narrator would end the sentence there; any other gets `pause`, the layout's paragraph break.
  */
-export function joinPages(pages: readonly string[], pause: string): string {
-  return pages.reduce((text, page) => `${text}${SENTENCE_END.test(text) ? pause : " "}${page}`);
+export function joinPages(pages: readonly PageText[], pause: string): string {
+  return pages
+    .map(({ spoken, lines }, i) => {
+      const next = pages[i + 1];
+      return next ? spoken + (runsOn(lines, next.lines) ? " " : pause) : spoken;
+    })
+    .join("");
 }
 
 /** Chinese, Japanese and Korean go by character: fish.audio's segments do not follow their spaces. */
@@ -101,6 +123,8 @@ export function pageStarts(pages: readonly string[], words: readonly WordStart[]
     const token = same(first - 1) ? at[first - 1] + 1 : at[first];
     if (token < 0 || token >= heard.length) return null;
     const start = wordOf[token];
+    // fish.audio may time characters from both pages as one piece, which no cut can part.
+    if (start === wordOf[token - 1]) return null;
     if (start <= starts[starts.length - 1]) return null;
     starts.push(start);
   }

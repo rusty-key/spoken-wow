@@ -13,10 +13,21 @@ import type { WordStart } from "./word-times";
 const said = (text: string): WordStart[] => text.split(/\s+/).map((word, index) => ({ word, start: index }));
 
 describe("joinPages", () => {
+  const join = (...pages: string[]) =>
+    joinPages(pages.map((lines) => ({ spoken: lines.replace(/\n+/g, " "), lines })), "\n");
+
   it("runs a page that stops mid-sentence on into the next, and pauses after one that ends", () => {
-    expect(joinPages(["when war broke out in", "Lordaeron. He said \"go.\"", "Then he left."], "\n")).toBe(
-      "when war broke out in Lordaeron. He said \"go.\"\nThen he left.",
+    expect(join("Morgan was thirty-two when war broke out in", "Lordaeron. He said \"go.\"", "Then he left.")).toBe(
+      "Morgan was thirty-two when war broke out in Lordaeron. He said \"go.\"\nThen he left.",
     );
+    expect(join("and he hoped", "his wife was well.")).toBe("and he hoped his wife was well.");
+  });
+
+  it("pauses after a signature or a heading, which closes a page with no full stop", () => {
+    expect(join("Good luck, warrior.\n-Furen Longbeard", "Scorched Spider Fangs")).toBe(
+      "Good luck, warrior. -Furen Longbeard\nScorched Spider Fangs",
+    );
+    expect(join("祝你好运。\n- 弗伦·长须", "烧焦的蜘蛛牙")).toBe("祝你好运。 - 弗伦·长须\n烧焦的蜘蛛牙");
   });
 });
 
@@ -39,6 +50,11 @@ describe("pageStarts", () => {
   it("places Chinese pages, timed in pieces that follow no spaces", () => {
     const words = ["战争", "爆发", "了。", "他", "回到", "家乡。"].map((word, index) => ({ word, start: index }));
     expect(pageStarts(["战争爆发了。", "他回到家乡。"], words)).toEqual([0, 3]);
+  });
+
+  it("refuses a break inside one timed piece, which would move words to the other page", () => {
+    const words = ["战争", "爆发", "了。他", "回到", "家乡。"].map((word, index) => ({ word, start: index }));
+    expect(pageStarts(["战争爆发了。", "他回到家乡。"], words)).toBeNull();
   });
 
   it("refuses words that are not these pages'", () => {

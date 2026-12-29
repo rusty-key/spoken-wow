@@ -10,7 +10,8 @@
 import "server-only";
 
 import { failure } from "@/lib/generation/errors";
-import { layoutOf } from "@/lib/generation/layout";
+import { layoutOf, type Layout } from "@/lib/generation/layout";
+import { joinPages } from "@/lib/generation/page-cuts";
 import { markTextOverrideSpoken } from "@/lib/text-overrides/store";
 import {
   regenerateNarrated,
@@ -89,6 +90,12 @@ async function markOverride(page: BookPage, { hash }: NarratedLine, lang: Lang):
   await markTextOverrideSpoken({ source: "readables", lang, lineId: page.id, text: page.override.text, hash });
 }
 
+/**
+ * What goes between two pages where the first is complete. A space on fish.audio's S2 models, which
+ * are sent each paragraph on its own: a break would start the voice over at the next page.
+ */
+const PAGE_PAUSE: Record<Layout, string> = { elevenlabs: "\n", fish: " ", "fish-s3": "\n\n", voicestudio: "\n" };
+
 /** Pages nothing can speak are left out, and the reading goes on past them. */
 export async function regenerateBook(
   bookId: string,
@@ -104,8 +111,11 @@ export async function regenerateBook(
   }
 
   const lines = await Promise.all(pages.map((page) => narratedPage(page, options.speaker, lang)));
-  const pause = keepsLines(options.speaker) ? "\n\n" : "\n";
-  const result = await regenerateTogether("readables", lines, pause, createdBy, { ...options, lang });
+  const text = joinPages(
+    pages.map((page, i) => ({ spoken: lines[i].spoken, lines: page.spokenLines })),
+    PAGE_PAUSE[layoutOf(options.speaker.provider, options.speaker.modelId)],
+  );
+  const result = await regenerateTogether("readables", lines, text, createdBy, { ...options, lang });
   if (result.ok) await Promise.all(pages.map((page, i) => markOverride(page, lines[i], lang)));
   return result;
 }

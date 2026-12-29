@@ -25,6 +25,7 @@ vi.mock("./page-cuts", async (original) => ({
 const { regenerateTogether, shareOut } = await import("./narrated");
 
 const line = (n: number, spoken: string) => ({ lineId: `b:${n}`, file: `${n}`, spoken, shown: spoken, hash: `h${n}` });
+const TEXT = "The war broke out in Lordaeron. He went home.";
 const book = [line(1, "The war broke out in"), line(2, "Lordaeron. He went home.")];
 
 function speaker(words: string, provider: Speaker["provider"] = "elevenlabs") {
@@ -56,10 +57,10 @@ beforeEach(() => {
 
 it("reads the pages in one request and keeps a take of each, sharing the cost", async () => {
   const { made, speak } = speaker("The war broke out in Lordaeron. He went home.");
-  const result = await regenerateTogether("readables", book, "\n", "u1", { speaker: made });
+  const result = await regenerateTogether("readables", book, TEXT, "u1", { speaker: made });
 
   expect(speak).toHaveBeenCalledTimes(1);
-  expect(speak.mock.calls[0]).toMatchObject([{ turns: [{ text: "The war broke out in Lordaeron. He went home." }] }]);
+  expect(speak.mock.calls[0]).toMatchObject([{ turns: [{ text: TEXT }] }]);
   expect(mocked.locked).toEqual([["1", "2"]]);
   expect(result).toEqual({
     ok: true,
@@ -74,19 +75,19 @@ it("reads the pages in one request and keeps a take of each, sharing the cost", 
 
 it("replaces no page when it cannot tell where they start", async () => {
   const { made } = speaker("something else was read here entirely for some reason");
-  const result = await regenerateTogether("readables", book, "\n", "u1", { speaker: made });
+  const result = await regenerateTogether("readables", book, TEXT, "u1", { speaker: made });
   expect(result.ok).toBe(false);
   expect(mocked.commit).not.toHaveBeenCalled();
 });
 
 it("spends nothing on a provider that times no words, or on a book already being made", async () => {
   const untimed = speaker("", "voicestudio");
-  expect((await regenerateTogether("readables", book, "\n", "u1", { speaker: untimed.made })).ok).toBe(false);
+  expect((await regenerateTogether("readables", book, TEXT, "u1", { speaker: untimed.made })).ok).toBe(false);
   expect(untimed.speak).not.toHaveBeenCalled();
 
   mocked.busy = true;
   const taken = speaker("The war broke out in Lordaeron. He went home.");
-  expect((await regenerateTogether("readables", book, "\n", "u1", { speaker: taken.made })).ok).toBe(false);
+  expect((await regenerateTogether("readables", book, TEXT, "u1", { speaker: taken.made })).ok).toBe(false);
   expect(taken.speak).not.toHaveBeenCalled();
 });
 
