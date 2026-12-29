@@ -119,6 +119,9 @@ plays (`pipelines/readables/tools/lib/absorb.mjs`).
 | export | `book_line` | `addons/Spoken_Readables/Data/Books.lua` | a maintainer, before a release |
 | `make compendium-languages` | `quest_line`, `entity_name` and `book_line` | `addons/Spoken_Quests/Text/<lang>.lua` and `addons/Spoken_Readables/Text/<lang>.lua` | a maintainer, before a release |
 
+`make addon-text` runs the last two, with every other text export the addon ships, against
+production.
+
 ### A team's own wording
 
 On `/readables`, the override control beside a page's edit control changes what the viewer's team

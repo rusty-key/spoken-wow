@@ -1922,8 +1922,8 @@ the quest.
 
 The same chat events carry what NPCs say with no quest behind it: a guard's warning, a farmer's complaint, a
 town crier. They are corpus lines of source `chatter`, and `ChatterLines.lua` is their export
-(`make quests-export-chatter-lines`, `tts_cli/chatter_lines.py`, read from the corpus, so run after
-export-corpus), keyed by the speaker's creature entry. `Chatter.lua` reads it. Nothing is armed: a message is looked up by
+(`make quests-export-chatter-lines`, `tts_cli/chatter_lines.py`, read from the
+database), keyed by the speaker's creature entry. `Chatter.lua` reads it. Nothing is armed: a message is looked up by
 the creature id in the event's GUID, so chat from a speaker with no lines costs one table lookup. The text must
 equal a line once `$n`, `$r`, `$c` and `$g...;` are filled in for the local player, so only English clients
 match: on any other the text is translated, and an NPC says more than its exported lines (lines the game
@@ -2361,7 +2361,8 @@ respellings for the voice live in the lexicon. Forever's `.toc` lists each file 
 `[AllowLoadTextLocale <lang>]`, as it does the gossip text, so the client loads only its own; the
 classic `.toc` files load `Names.xml`. The export stops with the lines to add or remove when
 Forever's `.toc` does not list exactly the files it wrote. Only
-names that differ from the English are written, since vmangos leaves untranslated names empty;
+the languages a client runs in get a file, and only names that differ from the English are
+written, since vmangos leaves untranslated names empty;
 a giver missing from a file is read in English.
 
 That log's details view gets a button of its own, beside Back, which says `Play` and says
