@@ -700,7 +700,7 @@ describe("snapshot", () => {
       await client.query("rollback");
       client.release();
     }
-    // The last day's jobs by when they were queued, not every job since the last dismissal.
+    // The primary key would do too, but reads every job since the last dismissal.
     expect(plans.join("\n")).toContain("Bitmap Index Scan on regeneration_job_queued");
     expect(plans.filter((step) => /Seq Scan on regeneration_job\b/.test(step))).toEqual([]);
   });
