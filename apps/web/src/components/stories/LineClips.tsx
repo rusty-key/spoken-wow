@@ -16,7 +16,7 @@ const TONES: Record<ClipState, StateTone> = { ready: "current", outdated: "stale
 
 export type Voicing = {
   audio: StoryAudio;
-  /** Null for whoever may only listen. */
+  /** False for whoever may only listen. */
   mayVoice: boolean;
   /** The text on the page is not the stored one, which is what would be voiced. */
   unsaved: boolean;

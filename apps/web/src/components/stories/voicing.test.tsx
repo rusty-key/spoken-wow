@@ -103,9 +103,9 @@ const polls = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).in
 
 it("shows where each teller's clip of a spoken line stands", async () => {
   await show();
-  expect(screen.getByText("1 of 3 clips ready, 1 not voiced, 1 no voice")).toBeTruthy();
+  expect(screen.getByText("1 of 3 clips ready, 1 not voiced, 1 without a voice")).toBeTruthy();
   const chips = within(screen.getByRole("group", { name: "Audio of line 1 of part 1" })).getAllByRole("button");
-  expect(chips.map((chip) => chip.title)).toEqual(["Orc, male: ready", "Troll, male: not voiced", "Tauren, male: no voice"]);
+  expect(chips.map((chip) => chip.title)).toEqual(["Orc, male: ready", "Troll, male: not voiced", "Tauren, male: without a voice"]);
   expect(screen.queryByRole("group", { name: "Audio of line 2 of part 1" })).toBeNull();
 });
 
@@ -127,7 +127,7 @@ it("voices one clip and reads the clips again", async () => {
   };
   await user.click(button("Voice it"));
   expect(posted).toEqual([{ url: "/api/stories/regenerate", body: { lineId: TROLL.id } }]);
-  expect(await screen.findByText("2 of 3 clips ready, 1 no voice")).toBeTruthy();
+  expect(await screen.findByText("2 of 3 clips ready, 1 without a voice")).toBeTruthy();
   expect(button("Voice again").disabled).toBe(false);
 });
 
@@ -163,7 +163,7 @@ it("quotes what is needed, and queues exactly that once agreed", async () => {
   await waitFor(() => expect(posted).toHaveLength(2));
   expect(posted[1]).toEqual({
     url: "/api/regenerate/queue",
-    body: { source: "stories", lineIds: [TROLL.id], label: "Old Hatreds: what needs voicing" },
+    body: { source: "stories", lineIds: [TROLL.id], label: "1 clip of Old Hatreds" },
   });
   await waitFor(() => expect(polls()).toBeGreaterThan(before));
 });

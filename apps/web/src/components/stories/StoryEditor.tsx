@@ -247,50 +247,50 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
 
         {/* One stack, so the queue never covers Save. */}
         <div className="sticky bottom-4 z-10 grid gap-2">
-        {mayVoice && (
-          <RegenerationPanel queue={audio.queue} note={audio.note} onStop={() => void stopQueue(place)} onDismiss={audio.dropNote} />
-        )}
-        {!readOnly && (
-          <div className="bs-panel flex flex-wrap items-center gap-3 p-3 shadow-lg">
-            <button type="button" className="bs-btn bs-btn-primary" disabled={saving || moving || (!unsaved && stored !== null)} onClick={() => void save()}>
-              {saving ? "Saving…" : "Save"}
-            </button>
-            <input
-              className="cat-select max-w-sm flex-1"
-              aria-label="Note for this version"
-              placeholder="Note for this version (optional)"
-              value={note}
-              disabled={saving}
-              onChange={(event) => setNote(event.target.value)}
-            />
-            <span role="status" className="text-muted-foreground text-sm">
-              {moving ? "Saved" : saved && !unsaved ? `Saved as version ${stored?.version}` : unsaved ? "Unsaved changes" : ""}
-            </span>
-            {problems.length > 0 || badId ? (
-              <span role="alert" className="text-destructive text-sm">
-                Not saved: fix what is marked in red.
-              </span>
-            ) : null}
-            {failure && !failure.problems && (
-              <span role="alert" className="text-destructive text-sm">
-                {newer
-                  ? `Somebody saved version ${newer} while you were editing. Your text is still here, unsaved.`
-                  : !stored && failure.status === 409
-                    ? `A story with the id ${id} exists already. Choose another id.`
-                    : failure.error}
-              </span>
-            )}
-            {newer && (
-              <button
-                type="button"
-                className="bs-btn bs-btn-danger"
-                onClick={() => window.confirm("Drop your changes and load the newer version?") && void loadCurrent()}
-              >
-                Drop mine, load version {newer}
+          {mayVoice && (
+            <RegenerationPanel queue={audio.queue} note={audio.note} onStop={() => void stopQueue(place)} onDismiss={audio.dropNote} />
+          )}
+          {!readOnly && (
+            <div className="bs-panel flex flex-wrap items-center gap-3 p-3 shadow-lg">
+              <button type="button" className="bs-btn bs-btn-primary" disabled={saving || moving || (!unsaved && stored !== null)} onClick={() => void save()}>
+                {saving ? "Saving…" : "Save"}
               </button>
-            )}
-          </div>
-        )}
+              <input
+                className="cat-select max-w-sm flex-1"
+                aria-label="Note for this version"
+                placeholder="Note for this version (optional)"
+                value={note}
+                disabled={saving}
+                onChange={(event) => setNote(event.target.value)}
+              />
+              <span role="status" className="text-muted-foreground text-sm">
+                {moving ? "Saved" : saved && !unsaved ? `Saved as version ${stored?.version}` : unsaved ? "Unsaved changes" : ""}
+              </span>
+              {problems.length > 0 || badId ? (
+                <span role="alert" className="text-destructive text-sm">
+                  Not saved: fix what is marked in red.
+                </span>
+              ) : null}
+              {failure && !failure.problems && (
+                <span role="alert" className="text-destructive text-sm">
+                  {newer
+                    ? `Somebody saved version ${newer} while you were editing. Your text is still here, unsaved.`
+                    : !stored && failure.status === 409
+                      ? `A story with the id ${id} exists already. Choose another id.`
+                      : failure.error}
+                </span>
+              )}
+              {newer && (
+                <button
+                  type="button"
+                  className="bs-btn bs-btn-danger"
+                  onClick={() => window.confirm("Drop your changes and load the newer version?") && void loadCurrent()}
+                >
+                  Drop mine, load version {newer}
+                </button>
+              )}
+            </div>
+          )}
         </div>
         {readOnly && failure && (
           <p role="alert" className="text-destructive text-sm">

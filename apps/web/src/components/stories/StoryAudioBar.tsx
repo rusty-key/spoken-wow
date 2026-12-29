@@ -17,10 +17,10 @@ export function StoryAudioBar({ audio, mayVoice, unsaved, title }: { audio: Stor
         {read === "reading"
           ? "Reading the audio…"
           : read === "failed"
-          ? "Could not read where the audio stands."
-          : clips.length === 0
-            ? "Nothing to voice: no line is spoken, or no teller is switched on."
-            : [`${count.ready} of ${clips.length} clips ready`, ...rest].join(", ")}
+            ? "Could not read where the audio stands."
+            : clips.length === 0
+              ? "Nothing to voice: no line is spoken, or no teller is switched on."
+              : [`${count.ready} of ${clips.length} clips ready`, ...rest].join(", ")}
       </span>
       {mayVoice && needed > 0 && (
         <button
@@ -28,7 +28,7 @@ export function StoryAudioBar({ audio, mayVoice, unsaved, title }: { audio: Stor
           className="bs-btn ml-auto"
           disabled={unsaved}
           title={unsaved ? "Save your changes first" : undefined}
-          onClick={() => void audio.ask(`${title}: what needs voicing`)}
+          onClick={() => void audio.ask(`${needed} ${needed === 1 ? "clip" : "clips"} of ${title}`)}
         >
           Voice what is needed ({needed})…
         </button>
