@@ -1242,7 +1242,7 @@ function SoundQueue:PauseQueue()
     local head = self:GetCurrentSound()
     -- Stopped in the pause after a line has spoken to its end: that line is over, and it is the
     -- next one Stop holds. Replay then plays the next line rather than the one already heard.
-    if head and head.nextSoundTimer and head.spokenAt and GetTime() >= head.spokenAt then
+    if head.nextSoundTimer and head.spokenAt and GetTime() >= head.spokenAt then
         self:RemoveSoundFromQueue(head, true)
         -- It was the last: there is nothing left to hold, and the removal took the stop off.
         if self:IsEmpty() then
@@ -1250,7 +1250,7 @@ function SoundQueue:PauseQueue()
         end
         head = self:GetCurrentSound()
     end
-    if head and self:CanBePaused() then
+    if self:CanBePaused() then
         if head.nextSoundTimer then
             -- Where the voice was, for a Stop that follows: once stopped, VoiceElapsed runs on.
             head.haltedAt = self:VoiceElapsed(head)

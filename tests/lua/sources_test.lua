@@ -167,16 +167,9 @@ _G.Spoken:StopAll()
 _G.Spoken:EndMuteGameDialogueAhead()
 Expect("...and with no mute ahead it does nothing", GetCVar("Sound_EnableDialog"), "1")
 
--- Paused, a line queues and does not speak: the greeting has nothing to make way for.
 env, quests, places = H.Fresh(stub, SPOKEN)
 env.Addon.db.profile.Audio.AutoToggleDialog = true
 env.Addon.db.profile.Audio.SoundChannel = "Master"
-quests:Enqueue(H.Clip({ length = 5 }))
-stub.Advance(0.6)
-_G.Spoken:Pause()
-_G.Spoken:MuteGameDialogueAhead(quests)
-Expect("paused, muting ahead does nothing", GetCVar("Sound_EnableDialog"), "1")
-_G.Spoken:StopAll()
 
 -- Pausing a line gives the game its dialogue back; resuming takes it again.
 quests:Enqueue(H.Clip({ length = 5 }))
@@ -184,6 +177,9 @@ stub.Advance(0.6)
 Expect("a speaking line mutes dialog", GetCVar("Sound_EnableDialog"), "0")
 _G.Spoken:Pause()
 Expect("...stopping it lifts the mute", GetCVar("Sound_EnableDialog"), "1")
+-- Paused, a line queues and does not speak: the greeting has nothing to make way for.
+_G.Spoken:MuteGameDialogueAhead(quests)
+Expect("paused, muting ahead does nothing", GetCVar("Sound_EnableDialog"), "1")
 _G.Spoken:Resume()
 stub.Advance(0.6)
 Expect("...replaying mutes again", GetCVar("Sound_EnableDialog"), "0")

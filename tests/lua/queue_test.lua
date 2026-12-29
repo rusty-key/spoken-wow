@@ -653,8 +653,7 @@ quests:Remove(first)
 Expect("a stopped line taken out with another waiting leaves the queue stopped", Q:IsPaused(), true)
 Expect("...the waiting line held, not played", Q:IsPlaying(), false)
 
--- The play, pause and minimap keys pressed once the last line has ended: there is no line to stop,
--- and a stop taken then holds every line after it in silence.
+-- A stop taken once the last line has ended would hold every line after it in silence.
 for name, press in pairs({
     play = function() _G.SlashCmdList.SPOKEN("play") end,
     pause = function() _G.SlashCmdList.SPOKEN("pause") end,
