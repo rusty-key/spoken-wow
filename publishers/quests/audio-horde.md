@@ -50,7 +50,11 @@ If you would rather have one install and not think about it, take **[All](https:
 
 ## Why the pack is split
 
-The whole thing is a large download, and a good part of it is dialogue your character can never reach. A quest belongs to a side when its questgiver does: an NPC hostile to the Alliance and friendly to the Horde hands out Horde quests. Neutral givers land in the Shared pack, so their quests play for everyone.
+The whole thing is a large download, and a good part of it is dialogue your character can never reach. Quests only one side can take are in that side's pack. Quests both sides can take, such as those in Booty Bay, Gadgetzan and other neutral hubs, are in Shared.
+
+## Compatibility
+
+For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.15.0 or later. This pack does not load on Retail, where Spoken plays packs made by the community.
 
 ## What this is
 
