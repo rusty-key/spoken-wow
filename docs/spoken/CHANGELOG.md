@@ -6,6 +6,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **`/summonpet` macros in an OPie ring summon the pet again,** and so does the game's own
   `/sp` followed by a pet's name. *([rusty-key](https://github.com/rusty-key))*
+- **In Korean, Chinese and Russian, discovering an area reads that area's story** instead of the zone's
+  story again. *([rusty-key](https://github.com/rusty-key))*
 - **The game no longer freezes when you talk to an NPC with many lines and no voice yet,** such as the
   Undercity Guardians, on a client that is not in English. *([rusty-key](https://github.com/rusty-key))*
 - **With a controller, choosing a quest reward no longer jumps to the Open in Azeroth's Compendium

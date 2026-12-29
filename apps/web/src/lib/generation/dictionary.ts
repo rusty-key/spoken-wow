@@ -407,53 +407,17 @@ async function readOrBring(
   return bringAccountUpToDate(team, lang, account, row, mine, options);
 }
 
-/**
- * Store the entries, then try to upload them.
- *
- * In that order, and not in a transaction spanning the upload. A save that survives a failed
- * upload can be retried from the editor; an upload that survives a failed save would leave
- * ElevenLabs holding rules that no row describes, and generation would apply pronunciations
- * that nothing in this app can show anyone.
- */
-export async function writeLexicon(
-  entries: LexiconEntry[],
-  updatedBy: string,
-  options: ElevenLabsOptions = {},
-  lang: Lang = BASE_LANG,
-): Promise<{ lexicon: EffectiveLexicon; syncError: string | null }> {
-  // Picked once: a second pick after the save could refuse an edit that is already stored.
-  const team = await teamOf(lang);
-  // Read before writing, because the diff is the only moment the previous rules exist: the
-  // row holds one lexicon and the save overwrites it. What the diff is for is audio - a take
-  // made before a word's rule moved no longer says what this lexicon would say - and
-  // lexicon_change is the record nothing else in the schema keeps. See lib/generation/dirty.
-  const before = (await readRow(lang, team))?.entries ?? [];
-
-  await insertRow(
-    team,
-    lang,
-    entries,
-    updatedBy,
-    `do update set
-       "entries"   = excluded."entries",
-       "updatedAt" = excluded."updatedAt",
-       "updatedBy" = excluded."updatedBy"`,
-  );
-
-  return afterSave(team, before, entries, updatedBy, options, lang);
-}
-
 export const NO_KEY_TO_SYNC = "saved, but not uploaded: there is no ElevenLabs key to upload with";
 
-/** `onConflict` is what a row already there gets. */
-function insertRow(team: TeamId, lang: Lang, entries: LexiconEntry[], updatedBy: string, onConflict: string) {
+/** A language's first row, as its team. A row someone else just made is left alone. */
+function insertRow(team: TeamId, lang: Lang, entries: LexiconEntry[], updatedBy: string) {
   const json = JSON.stringify(entries);
   return withTeam(team, (client) => client.query(
     lang === BASE_LANG
       ? `insert into "pronunciation_lexicon" ("entries", "updatedAt", "updatedBy")
-         values ($1, now(), $2) on conflict ("teamId") ${onConflict}`
+         values ($1, now(), $2) on conflict ("teamId") do nothing`
       : `insert into "pronunciation_lexicon_locale" ("lang", "entries", "updatedAt", "updatedBy")
-         values ($3, $1, now(), $2) on conflict ("teamId", "lang") ${onConflict}`,
+         values ($3, $1, now(), $2) on conflict ("teamId", "lang") do nothing`,
     lang === BASE_LANG ? [json, updatedBy] : [json, updatedBy, lang],
   ));
 }
@@ -467,9 +431,13 @@ async function afterSave(
   lang: Lang,
 ): Promise<{ lexicon: EffectiveLexicon; syncError: string | null }> {
   // Without a key the save stays pending, and the corpus scan rulesFor makes is skipped.
-  const syncError = options.apiKey ? await sync(team, entries, options, lang) : NO_KEY_TO_SYNC;
+  const uploadError = options.apiKey ? await sync(team, entries, options, lang) : NO_KEY_TO_SYNC;
   const lexicon = await readLexicon(lang);
+  const syncError = !options.apiKey && lexicon.sync === "synced" ? null : uploadError;
 
+  // The diff is the only record of what a rule was before the save overwrote it, and it is what
+  // marks takes made with the old rule for a redo.
+  //
   // After the sync, so the row can carry the version that shipped it - and unconditionally,
   // because a change whose upload failed still happened. A logging failure must not turn a
   // save the admin can see into a 500: the entries are in Postgres either way, and the worst
@@ -478,7 +446,8 @@ async function afterSave(
     await logSoundChanges(
       soundChanges(before, entries),
       updatedBy,
-      lexicon.locator?.versionId ?? null,
+      // Null while pending: the locator is still the version from before this change.
+      lexicon.sync === "synced" ? (lexicon.locator?.versionId ?? null) : null,
       lang,
     );
   } catch (error) {
@@ -506,20 +475,38 @@ export class LexiconConflict extends Error {
 async function storeIf(
   team: TeamId,
   lang: Lang,
+  before: LexiconEntry[],
   entries: LexiconEntry[],
   updatedBy: string,
   digest: string | null,
 ): Promise<boolean> {
   if (digest === null) {
-    return (await insertRow(team, lang, entries, updatedBy, "do nothing")).rowCount === 1;
+    return (await insertRow(team, lang, entries, updatedBy)).rowCount === 1;
   }
   const at = rowOf(lang);
-  const { rowCount } = await withTeam(team, (client) => client.query(
-    `update ${at.table} set "entries" = $2, "updatedAt" = now(), "updatedBy" = $3
-      where ${at.where} and md5("entries"::text) = $4`,
-    [lang, JSON.stringify(entries), updatedBy, digest],
-  ));
-  return rowCount === 1;
+  const json = JSON.stringify(entries);
+  // A confirmation or a note changes no rule, so what is uploaded still holds: its digest moves
+  // to the new entries, here and for every account's copy, instead of uploading the same rules.
+  const sameRules = JSON.stringify(toRules(before)) === JSON.stringify(toRules(entries));
+  return withTeam(team, async (client) => {
+    const { rowCount } = await client.query(
+      `update ${at.table}
+          set "entries" = $2, "updatedAt" = now(), "updatedBy" = $3,
+              "syncedDigest" = case when $5 and "syncedDigest" = $4 then md5(($2::jsonb)::text)
+                                    else "syncedDigest" end
+        where ${at.where} and md5("entries"::text) = $4`,
+      [lang, json, updatedBy, digest, sameRules],
+    );
+    if (rowCount !== 1) return false;
+    if (sameRules) {
+      await client.query(
+        `update "team_lexicon_dictionary" set "syncedDigest" = md5(($3::jsonb)::text)
+          where "teamId" = $1 and "lang" = $2 and "syncedDigest" = $4`,
+        [team, lang, json, digest],
+      );
+    }
+    return true;
+  });
 }
 
 const EDIT_ATTEMPTS = 3;
@@ -532,6 +519,10 @@ const EDIT_ATTEMPTS = 3;
  * there is no redo: the caller is saying what it based the edit on, and a miss is a 409.
  *
  * An edit that returns the entries it was given writes nothing and uploads nothing.
+ *
+ * Stored first and uploaded after, not in one transaction. A save that survives a failed upload
+ * can be retried from the editor; an upload that survives a failed save would leave ElevenLabs
+ * holding rules no row describes.
  */
 export async function editLexicon<T>(
   lang: Lang,
@@ -551,7 +542,7 @@ export async function editLexicon<T>(
     const before = row?.entries ?? [];
     const { entries, result } = edit(before);
     if (entries === before) return { lexicon: effective(row, await pinned(lang, team)), syncError: null, result };
-    if (await storeIf(team, lang, entries, updatedBy, digest)) {
+    if (await storeIf(team, lang, before, entries, updatedBy, digest)) {
       return { ...(await afterSave(team, before, entries, updatedBy, options, lang)), result };
     }
   }

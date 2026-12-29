@@ -485,7 +485,7 @@ export default function LineRow({
       </td>
 
       {showTakes && (
-        <td className="whitespace-nowrap">
+        <td className="cat-cell-state whitespace-nowrap">
           {/* What just happened replaces the state: after a regeneration "no audio" is wrong. */}
           {state?.phase === "busy" ? (
             <StateWord tone="skip">{t.generating}</StateWord>

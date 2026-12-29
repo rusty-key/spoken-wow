@@ -239,7 +239,7 @@ export function PageRow({
           column is that it lines up down the page, and "which of these has no clip yet" is
           the question this screen is most often asked. */}
       {showTakes && (
-        <td className="whitespace-nowrap">
+        <td className="cat-cell-state whitespace-nowrap">
           {state?.phase === "busy" ? (
             <StateWord tone="skip">{t.catalogue.row.generating}</StateWord>
           ) : state?.phase === "error" ? (
