@@ -1922,8 +1922,8 @@ the quest.
 
 The same chat events carry what NPCs say with no quest behind it: a guard's warning, a farmer's complaint, a
 town crier. They are corpus lines of source `chatter`, and `ChatterLines.lua` is their export
-(`make quests-export-chatter-lines`, `tts_cli/chatter_lines.py`, read from the corpus, so run after
-export-corpus), keyed by the speaker's creature entry. `Chatter.lua` reads it. Nothing is armed: a message is looked up by
+(`make quests-export-chatter-lines`, `tts_cli/chatter_lines.py`, read from the
+database), keyed by the speaker's creature entry. `Chatter.lua` reads it. Nothing is armed: a message is looked up by
 the creature id in the event's GUID, so chat from a speaker with no lines costs one table lookup. The text must
 equal a line once `$n`, `$r`, `$c` and `$g...;` are filled in for the local player, so only English clients
 match: on any other the text is translated, and an NPC says more than its exported lines (lines the game
