@@ -9,9 +9,10 @@
  * Needs DATABASE_URL and migrations applied:
  *   docker compose up -d postgres && deploy/bin/migrate.sh "$PWD/web"
  */
+import { Client } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { closeDb, db, withTeam } from "@/lib/db";
+import { ALL_TEAMS, closeDb, db, withTeam } from "@/lib/db";
 import { asSystem, ownTeam } from "@/lib/teams/testing";
 import { teamOf } from "@/lib/teams/store";
 
@@ -653,6 +654,58 @@ describe("snapshot", () => {
     }
 
     expect(calls).toBe(2);
+  });
+
+  it("reads the queue's table by index, however many finished jobs it holds", async () => {
+    const batch = await newBatch();
+    await enqueue(batch, [line(1)], "quests");
+    const asked: { text: string; params: unknown[] }[] = [];
+    const run = Client.prototype.query;
+    const spy = vi.spyOn(Client.prototype, "query").mockImplementation(function (this: Client, ...args: unknown[]) {
+      const [text, params] = args;
+      if (typeof text === "string" && text.includes(`"regeneration_job"`)) asked.push({ text, params: params as unknown[] });
+      return Reflect.apply(run, this, args);
+    });
+    try {
+      await snapshot(null);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(asked).toHaveLength(2);
+
+    const client = await db().connect();
+    const plans: string[] = [];
+    try {
+      await client.query("begin");
+      // Out of the app role, which may not analyze.
+      await client.query("set local role none");
+      await client.query(`select set_config('spoken.team', $1, true)`, [ALL_TEAMS]);
+      // A backlog of many batches, because Postgres rightly scans a table of a few rows.
+      await client.query(
+        `with "old" as (
+           insert into "regeneration_batch" ("id", "teamId", "label", "source", "lang", "createdAt")
+           select gen_random_uuid(), "teamId", "label", "source", "lang", now() - interval '30 days'
+             from "regeneration_batch", generate_series(1, 200) where "id" = $2
+           returning *
+         )
+         insert into "regeneration_job"
+           ("batchId", "teamId", "source", "lang", "provider", "lineId", "npcName", "characters", "preview", "file", "state", "queuedAt")
+         select "id", "teamId", "source", "lang", 'elevenlabs', 'q:1:accept', 'NPC', 100, 'line', $1 || n, 'done', "createdAt"
+           from "old", generate_series(1, 100) n`,
+        [prefix, batch],
+      );
+      await client.query(`analyze "regeneration_job"`);
+      for (const { text, params } of asked) {
+        const { rows } = await client.query<{ "QUERY PLAN": string }>(`explain ${text}`, params);
+        plans.push(...rows.map((row) => row["QUERY PLAN"]));
+      }
+    } finally {
+      await client.query("rollback");
+      client.release();
+    }
+    // The last day's jobs by when they were queued, not every job since the last dismissal.
+    expect(plans.join("\n")).toContain("Bitmap Index Scan on regeneration_job_queued");
+    expect(plans.filter((step) => /Seq Scan on regeneration_job\b/.test(step))).toEqual([]);
   });
 
   it("carries a failure's message rather than just a count", async () => {
