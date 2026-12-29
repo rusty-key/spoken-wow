@@ -14,7 +14,7 @@ import type { MadeBy } from "@/lib/takes/made-by";
 /** The model on top, the author under it, then the day. Empty for a line with no take. */
 export function MadeByCell({ madeBy }: { madeBy: MadeBy | null }) {
   return (
-    <td className="px-2 py-2 text-xs">
+    <td className="cat-cell-made text-xs">
       {madeBy && (
         <>
           <div className="truncate font-mono" title={madeBy.model}>

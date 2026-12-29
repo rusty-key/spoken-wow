@@ -24,7 +24,7 @@ import type { LexiconEntry } from "./lexicon";
 
 export type FishRule = { grapheme: string; replacement: string };
 
-/** How fish.audio will use an entry, which the lexicon editor shows beside it. */
+/** How fish.audio will use an entry. */
 export type FishUse = "phoneme" | "respelling" | "unused";
 
 export function fishUse(entry: LexiconEntry, lang: Lang): FishUse {

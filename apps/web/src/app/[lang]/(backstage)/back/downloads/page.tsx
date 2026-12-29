@@ -86,7 +86,7 @@ export default async function Page({
                 </thead>
                 <tbody className="divide-y">
                   {zips.map((zip) => (
-                    <tr key={zip.path}>
+                    <tr key={zip.path} className="align-top">
                       <th scope="row" className="py-2 pr-4 text-left font-normal tabular-nums">
                         {zip.label.replace(/^spoken /, "")}
                       </th>
@@ -114,7 +114,7 @@ export default async function Page({
                   </thead>
                   <tbody className="divide-y">
                     {languages.map((row) => (
-                      <tr key={`${row.lang}/${row.team ?? ""}`} className="hover:bg-muted/30">
+                      <tr key={`${row.lang}/${row.team ?? ""}`} className="hover:bg-muted/30 align-top">
                         <th scope="row" className="py-2 pr-4 text-left font-normal">
                           {langName(row.lang)}
                           {row.team && <span className="text-muted-foreground ml-2 text-xs">{row.team}</span>}
