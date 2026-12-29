@@ -78,6 +78,7 @@ stub.Advance(0.06)
 Expect("...then opens on our button", stub.openDropDown, _G.SpokenMinimapDropDown)
 Expect("...never on the compartment's frame", _G.SpokenMinimapDropDown.dropdownAnchor, button)
 _G.CloseDropDownMenus()
+env.Sources:Register("test", { title = "Test" }):Enqueue(H.Clip({ length = 30 }))
 local pausedBefore = env.Addon.db.char.IsPaused
 ldb.OnClick(compartmentMenu, "MiddleButton")
 Expect("a compartment command waits too", env.Addon.db.char.IsPaused, pausedBefore)
