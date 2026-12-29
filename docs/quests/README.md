@@ -20,13 +20,15 @@ into a pack:
 | Stage | Input | Output | Who runs it |
 | --- | --- | --- | --- |
 | `extract` | vmangos world DB | Postgres `quest_line` | a maintainer, when vmangos ships a new dump |
-| `export-corpus` | Postgres `quest_line` | `corpus/corpus.json.gz` | before every build (`package-audio` runs it) |
+| `export-corpus` | Postgres `quest_line` | `corpus/corpus.json.gz` | when the seed and test data should move on; no pack is built from it |
 | `make quests-sounds` | live takes + `audio-history/` | `audio/` | before every build |
-| `build` | corpus + `audio/` | `dist/SpokenQuestsAudio/` | anyone cutting a release |
+| `build` | Postgres `quest_line` + `audio/` | `dist/SpokenQuestsAudio/` | anyone cutting a release |
 | `install` | the built module | WoW AddOns folder | to try it in game |
 
-The corpus is **committed** — 17,507 lines, 2 MB gzipped — so building a pack from a given
-`audio/` needs no dump and no Docker.
+**Every build reads the corpus from Postgres** (`DATABASE_URL`): the packs, and the Compendium's
+`Compendium.lua`, `QuestText.lua` and the readables' `BookInfo.lua`. With no database they stop and
+say so. `corpus/corpus.json.gz` is a committed export that seeds an empty database, such as CI's,
+and feeds tests; it lags the site, so nothing falls back to it.
 
 ## Below is for developers only. Go to [releases](https://github.com/rusty-key/spoken-wow/releases) if you are looking to install the addon.
 
@@ -42,8 +44,7 @@ The corpus is **committed** — 17,507 lines, 2 MB gzipped — so building a pac
 ```bash
 python -m venv .venv && source .venv/bin/activate
 ```
-2. Install the everyday dependencies — five pure-Python packages, no compiled extensions
-   and no database client:
+2. Install the everyday dependencies, the Postgres client among them:
 ```bash
 pip install -r requirements.txt
 ```
@@ -56,7 +57,8 @@ cp ../../.env.example ../../.env
    vmangos `MYSQL_*` block, the CurseForge token. `pipelines/quests/.env` still exists for
    anything that is this pipeline's alone, and is read after it.
 
-That's it. The committed corpus already contains every line's text, voice and metadata.
+The corpus itself is in Postgres: `make quests-sync` brings production's home, and
+`python cli-main.py import-corpus` seeds a new, empty database from the committed export.
 
 ## Refreshing the corpus
 
@@ -71,7 +73,7 @@ DATABASE_URL=… python cli-main.py extract # into Postgres, as import-corpus wo
 make quests-export-corpus                 # then the committed file, from the database
 ```
 
-Commit the re-exported corpus; the diff is reviewable. **The database is the corpus, and
+Commit the re-exported corpus. **The database is the corpus, and
 `corpus/corpus.json.gz` is its export:** `export-corpus` is the only thing that writes it, and
 the file says so in `producedBy`. Never edit it by hand or write it from an extract, a merge
 or a script: change the database, then export. `import-corpus` is **dangerous** and for one use: seeding
@@ -172,12 +174,13 @@ python cli-main.py --help
 Selecting what to voice used to mean dragging a rectangle over a map image, which filtered
 NPCs by world coordinates. That picker is gone — selection is now a filter over the corpus,
 by NPC, quest, or spawn area. Spawn positions are carried in the corpus, so area selection
-still works with no GUI and no database:
+still works with no GUI:
 
 ```python
-from tts_cli.corpus import load_corpus, lines_in_area
+from tts_cli.corpus import lines_in_area
+from tts_cli.corpus_db import read_corpus
 
-corpus = load_corpus()
+corpus = read_corpus()  # DATABASE_URL
 elwynn = lines_in_area(corpus, map_id=0, x_range=(-9900, -9000), y_range=(-600, 900))
 ```
 
@@ -187,7 +190,7 @@ elwynn = lines_in_area(corpus, map_id=0, x_range=(-9900, -9000), y_range=(-600, 
 make quests-sync                                      # production's corpus and take rows
 make quests-pull-live                                 # the live takes those rows name, and no others
 make quests-sounds                                    # audio/ from the live takes
-python cli-main.py build                              # dist/SpokenQuestsAudio/
+DATABASE_URL=… python cli-main.py build               # dist/SpokenQuestsAudio/
 python cli-main.py install --force                    # into the AddOns folder
 ```
 
@@ -345,9 +348,9 @@ list, each written by
 corpus's; one with neither is left out. Its `text` is `SpokenQuestsText`'s shape, written by
 `quest_text`'s own `text_entries`, for each of those quests and each listed quest `QuestText.lua` has
 no words for: each moment's take text, else its line text, the moment's own file before a player
-gender's, a wording's or a voice's. The build reads no database, so such a quest has no zone, races
-or chain: export_compendium's sources (the English corpus, the world DB, Forever's client data) do
-not have it, and the Compendium lists it under Place Unknown, for anyone. The file loads only where
+gender's, a wording's or a voice's. Such a quest has no zone, races
+or chain: the committed `Data/Compendium.lua`, which has them from the world DB and Forever's client
+data, does not have it, and the Compendium lists it under Place Unknown, for anyone. The file loads only where
 the pack's language is the Text Language, as the text tables do, and is not written where the pack
 lacks nothing the addon has. A quest only another language has lines for is in no faction pack's
 share (`pack_stems` reads the English corpus), so only an All pack carries it today.
@@ -423,7 +426,7 @@ whose `races` are all one side's is that side's, and one open to both is shared.
 Forever's own quests, which the vmangos world DB lacks (528 more one-side quests than the export
 below). A quest the Compendium does not list takes its side from `corpus/factions.json`, exported by
 `make factions` from the world DB and committed beside the corpus, so building a pack never
-needs a database. `tools/export_factions.py` explains the derivation, and the short version is
+needs the world DB. `tools/export_factions.py` explains the derivation, and the short version is
 that `quest_template.RequiredRaces` is nearly useless — vanilla sets it on race and class
 starting chains and little else — while the questgiver's faction template is decisive: a giver
 hostile to Horde and not to Alliance is an Alliance questgiver. That classifies 1,419 Alliance
@@ -1112,7 +1115,7 @@ An ignored line disappears from searches unless **ignored only** is ticked, is r
 regeneration before a request is spent, and is left out of the addon's lookup tables so no
 entry resolves to a sound that will never exist.
 
-The pack build reads no database, so the list is exported:
+The pack build reads the list from a file, so it is exported (`package-audio` does it):
 
 ```bash
 make quests-export-ignores    # database -> corpus/ignored.json; commit it
@@ -1977,7 +1980,8 @@ in Spoken's `UI/TextView.lua`). `UI/QuestsTab.lua` adds a Quests tab to it once 
 first, before Places and Readables; it needs Spoken and no other module. `Compendium.xml` loads
 the tab and its data from every `.toc` file (Forever, Classic Era and TBC Anniversary).
 
-Two generated files feed it, both committed so the addon never needs a database:
+Two generated files feed it, both committed so the addon never needs a database, and both made from
+the corpus and `line_ignore` in Postgres (`DATABASE_URL`, else `LOCAL_DB`):
 
 - `Data/Compendium.lua` (`make quests-compendium`, `tools/export_compendium.py`): every corpus
   quest with its English title, its zone as uiMapIDs (the quest log's zone, a dungeon counting as
@@ -1991,9 +1995,10 @@ Two generated files feed it, both committed so the addon never needs a database:
   have Forever's zones and sorts (Zephras Isle, Darkspear Islands,
   Camping, The High Order); Era's (1.15.9.69109) fill in anything they lack. The
   zone and who may take it come from the Forever repack's TrinityCore world DB
-  (`COMPENDIUM_MYSQL_*`), since the vmangos extraction keeps neither. `ARGS=--no-db` keeps the
-  quests already listed and adds the corpus's new ones, placed by their giver's spawn and open to
-  the races of the side `corpus/factions.json` gives them.
+  (`COMPENDIUM_MYSQL_*`), since the vmangos extraction keeps neither. `ARGS=--no-db` does without that
+  world DB: it keeps the quests already listed and adds the corpus's new ones, placed, limited and
+  linked by their client record (below), else placed by their giver's spawn and open to
+  the races of the side `corpus/factions.json` gives them (`added_quests`).
   A quest the quest log files under a dungeon or a raid (`DUNGEONS`) is placed in the zone of its
   entrance, wherever its giver stands, with `dungeon`, the dungeon's map: its QuestSortID is the
   dungeon's own area, an area of its map, or an area of its name (Gnomeregan's quests are under
@@ -2094,7 +2099,7 @@ Two generated files feed it, both committed so the addon never needs a database:
   Craftsman's Writ's `$2oa`, is written in from Efficient Games' objectives (the same cache as
   `Data/Compendium.lua`'s; `--without-efficient-games` leaves it). A gendered pair is one
   text; where givers' texts differ, the one most of the moment's lines have, ties to the first in
-  the corpus; ignored lines, and the quests the hand corrections `remove`, are left out. About 3.3 MB, parsed at every login on those clients.
+  the corpus; ignored lines, and the quests the hand corrections `remove`, are left out. About 4.1 MB, parsed at every login on those clients.
 
 A voice pack in the Text Language adds to both what they lack (`content.lua`, above): `UI/QuestsTab.lua`
 hands them to `Spoken:ApplyContent("quests", ...)` as it loads (`Addon:TakeContent`), and builds its

@@ -1,4 +1,4 @@
-// book_page + a TrinityCore world DB + the client's map tables + the quests corpus ->
+// book_page + a TrinityCore world DB + the client's map tables + quest_line ->
 // addons/Spoken_Readables/Data/BookInfo.lua and pipelines/readables/book-info.json.
 //
 // Where each readable is, for Azeroth's Compendium: those standing in the world (a plaque, a
@@ -33,9 +33,6 @@
 // has contributed since is listed under the origin not known until a run with the world DB.
 
 import { execFileSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
 
 import mysql from "mysql2/promise";
 import pg from "pg";
@@ -47,8 +44,8 @@ import { areaReader } from "./lib/area.mjs";
 import { corpusSql } from "./lib/corpus.mjs";
 import { booksOf, compareIds, luaTableId } from "./lib/lua.mjs";
 import {
-  bookOwners, cannotBeHad, foreverQuests, isTemplateCopy, keptPlaces, placeBook, provingQuests,
-  typeOf, unplacedPlace,
+  bookOwners, cannotBeHad, corpusQuestsSql, foreverQuests, isTemplateCopy, keptPlaces, placeBook,
+  provingQuests, typeOf, unplacedPlace,
 } from "./lib/book-info.mjs";
 import { readBookInfo } from "./lib/book-info-json.mjs";
 import { spokenText } from "./lib/text.mjs";
@@ -56,7 +53,6 @@ import { writeBookInfo } from "./lib/write-book-info.mjs";
 
 await loadEnv("readables");
 
-const CORPUS = fileURLToPath(new URL("../../quests/corpus/corpus.json.gz", import.meta.url));
 // Forever's client, not Era's: Era's 1.15.9 also carries Season of Discovery and anniversary
 // items, and one that shares a vanilla page id lent that book its sources and zones.
 const BUILD = process.env.PLACES_BUILD ?? FOREVER_BUILD;
@@ -144,10 +140,14 @@ function table(name) {
 // ---------------------------------------------------------------- the readables
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set -- the readables corpus lives in Postgres");
+const keepPlaces = process.argv.includes("--no-db");
 const corpus = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 let rows;
+let corpusQuests = [];
 try {
   ({ rows } = await corpus.query(corpusSql(undefined, { anyLanguage: true })));
+  // Not for --no-db, which places nothing by a quest and must run where only the books are.
+  if (!keepPlaces) ({ rows: corpusQuests } = await corpus.query(corpusQuestsSql()));
 } finally {
   await corpus.end();
 }
@@ -156,7 +156,7 @@ const books = booksOf(rows.map((row) => ({ ...row, pageId: luaTableId(row.pageId
   text: spokenText(row.text ?? "") })));
 const textsOf = (book) => book.rows.map((row) => row.text);
 
-if (process.argv.includes("--no-db")) {
+if (keepPlaces) {
   const { places, added, left } = keptPlaces(books, await readBookInfo());
   await writeBookInfo(books, places);
   console.log(`${places.size} readables: ${added.length} new, their origin not known until a run with the world DB; ` +
@@ -215,8 +215,9 @@ function boxAt(map, x, y) {
 
 // ---------------------------------------------------------------- the quests Forever has
 
-const corpusLines = JSON.parse(gunzipSync(await readFile(CORPUS)).toString("utf8")).lines;
-const FOREVER_QUESTS = foreverQuests(corpusLines, await table("QuestV2"));
+// With none, every quest QuestV2 lacks would pass for Cataclysm's, and its readables lose their zones.
+if (!corpusQuests.length) throw new Error("quest_line has no quests -- run: make quests-sync, or make quests-import-corpus for a new database");
+const FOREVER_QUESTS = foreverQuests(corpusQuests, await table("QuestV2"));
 const notForever = new Set();
 
 // ---------------------------------------------------------------- what each is (lib/book-info.mjs)

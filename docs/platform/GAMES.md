@@ -123,12 +123,12 @@ game. A build that names no team is Classic's. `pipelines/lib/games.mjs` and
 `pipelines/quests/tts_cli/games.py` name the tables, as `lib/tables.ts` does for the site, and
 `pipelines/lib/games.test.mjs` fails when the three disagree.
 
-The files a build reads from the repo are Classic's: `corpus.json.gz`, `ignored.json`, the quest
+The files a build reads from the repo are Classic's: `ignored.json`, the quest
 sides, gossip aliases and Compendium corrections, the places' Lua and `Books.lua`. So a Retail
 release:
 
-- exports its corpus and ignore list to `build/quests/retail/<lang>/`, and its corpus says
-  `"game": "retail"`, which tells the build to use none of the above;
+- exports its ignore list to `build/quests/retail/<lang>/`, and reads its corpus from Retail's
+  tables, which says `"game": "retail"` and so tells the build to use none of the above;
 - reads its places from `retail.lore_line`;
 - indexes every page it has in its readables pack, since `Books.lua` does not;
 - leaves out only the lines its own team ignored;

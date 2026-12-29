@@ -98,12 +98,21 @@ export function provingQuests(pairs, itemBook, quests) {
   return new Map([...out].map(([book, ids]) => [book, [...ids].sort((a, b) => a - b)]));
 }
 
+// The quests with a spoken English line. The rule must stay the quests corpus's own
+// (_speaker_rows in pipelines/quests/tts_cli/corpus_db.py), or a readable is placed by a quest it lacks.
+export function corpusQuestsSql() {
+  return `select distinct l."questId" from "quest_line" l
+           where l."lang" = 'enUS' and l."isCurrent" and l."questId" is not null
+             and exists (select 1 from "quest_line_speaker" s
+                          where s."lineId" = l."lineId" and s."variant" = l."variant")`;
+}
+
 // The quests Forever has: one the corpus voices or the client's QuestV2 lists. The repack's
 // quest_template also carries Cataclysm's rows (24900-29021), whose items gave readables zones
 // Forever never hands them out in. QuestV2 alone will not do: it lacks hundreds of quests the corpus
 // shows live, Stormwind Library (579) and the Fishing Flier's (8228, 8229) among them.
-export function foreverQuests(corpusLines, questV2) {
-  return new Set([...corpusLines.map((line) => Number(line.questId)), ...questV2.map((row) => Number(row.ID))].filter(Boolean));
+export function foreverQuests(corpusQuests, questV2) {
+  return new Set([...corpusQuests.map((row) => Number(row.questId)), ...questV2.map((row) => Number(row.ID))].filter(Boolean));
 }
 
 // A book's owners, its way into the world database where its pages are in no item's PageID, as a
