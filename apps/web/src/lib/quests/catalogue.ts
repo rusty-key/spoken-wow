@@ -374,7 +374,8 @@ async function buildTranslated(game: Game, lang: Lang, around?: string[]): Promi
             e."questTitle" as "englishTitle", s."npcName" as "englishName"
        from "lines" ln
        join ${speakers} s on s."key" = ln."moment" and s."variant" = 0
-       left join ${tableOf(game, "quest_line")} t on t."id" = ln."ownId"
+       -- The id implies the language, but without it Postgres reads every language's rows.
+       left join ${tableOf(game, "quest_line")} t on t."id" = ln."ownId" and t."lang" = $1
        -- The English it translates: the same line, else the moment's plain one, else its male one.
        left join lateral (
          select * from ${tableOf(game, "quest_line")} e
