@@ -825,6 +825,8 @@ const zhCN: Dictionary = {
       textEditedVersion: "编辑了文本（v{version}）",
       textRestored: "恢复了 v{version} 版文本",
       textRetired: "撤回了 v{version} 版文本",
+      storyArchived: "归档了故事",
+      storyUnarchived: "将故事移出了归档",
       lineDeleted: "删除了这句",
       playerWordsChanged: "修改了玩家的称谓",
       playerWordsRemoved: "移除了玩家的称谓",

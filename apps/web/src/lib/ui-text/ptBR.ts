@@ -1292,6 +1292,8 @@ const ptBR: Dictionary = {
       textEditedVersion: "editou o texto (v{version})",
       textRestored: "restaurou o texto v{version}",
       textRetired: "retirou o texto v{version}",
+      storyArchived: "arquivou a história",
+      storyUnarchived: "tirou a história do arquivo",
       lineDeleted: "excluiu a fala",
       playerWordsChanged: "mudou as palavras ditas para o jogador",
       playerWordsRemoved: "removeu as palavras ditas para o jogador",

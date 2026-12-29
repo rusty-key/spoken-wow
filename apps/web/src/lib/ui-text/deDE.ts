@@ -866,6 +866,8 @@ const deDE: Dictionary = {
       textEditedVersion: "bearbeitete den Text (v{version})",
       textRestored: "stellte Text v{version} wieder her",
       textRetired: "zog Text v{version} zurück",
+      storyArchived: "archivierte die Geschichte",
+      storyUnarchived: "holte die Geschichte aus dem Archiv",
       lineDeleted: "löschte die Zeile",
       playerWordsChanged: "änderte die Worte, die für den Spieler gesagt werden",
       playerWordsRemoved: "entfernte die Worte, die für den Spieler gesagt werden",

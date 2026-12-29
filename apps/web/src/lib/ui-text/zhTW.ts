@@ -855,6 +855,8 @@ const zhTW: Dictionary = {
       textEditedVersion: "編輯了文本（v{version}）",
       textRestored: "還原了 v{version} 版文本",
       textRetired: "撤回了 v{version} 版文本",
+      storyArchived: "封存了故事",
+      storyUnarchived: "將故事移出了封存",
       lineDeleted: "刪除了這句",
       playerWordsChanged: "修改了玩家的稱呼",
       playerWordsRemoved: "移除了玩家的稱呼",
