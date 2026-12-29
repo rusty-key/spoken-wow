@@ -73,6 +73,19 @@ describe('AppImage application menu', () => {
     assert.equal(existsSync(desktop), false)
   })
 
+  it('remembers Add when writing the launcher fails', async () => {
+    mkdirSync(dataDir)
+    const iconDir = join(dataDir, id)
+    writeFileSync(iconDir, 'blocks creation of the icon directory')
+    await assert.rejects(offer(), { code: 'EEXIST' })
+    assert.ok(existsSync(join(userData, id + '.appimage-menu-answered')))
+
+    renameSync(iconDir, join(root, 'blocked-directory'))
+    await offer()
+    assert.equal(prompts, 1)
+    assert.equal(existsSync(desktop), false)
+  })
+
   it('updates the owned launcher when an install on quit renames the AppImage', async () => {
     await offer()
     const before = readFileSync(desktop, 'utf8')

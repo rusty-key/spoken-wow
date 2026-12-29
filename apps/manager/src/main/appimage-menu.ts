@@ -106,10 +106,9 @@ export async function offerAppImageMenu(
         .filter((dir) => isAbsolute(dir) && !resolve(dir).startsWith(resolve(appDir) + '/'))
       if ([dataDir, ...systemDirs].some((dir) => desktopEntryExists(dir, desktopFile))) return
     }
-    if (!(await confirm())) {
-      writeFileSync(answered, '')
-      return
-    }
+    const add = await confirm()
+    writeFileSync(answered, '')
+    if (!add) return
   }
 
   const fields = [
@@ -135,5 +134,4 @@ export async function offerAppImageMenu(
     if (existing !== undefined && readFileSync(file, 'utf8') !== existing) return
     writeDesktop(appsDir, file, entry, existing !== undefined)
   }
-  if (!owned) writeFileSync(answered, '')
 }
