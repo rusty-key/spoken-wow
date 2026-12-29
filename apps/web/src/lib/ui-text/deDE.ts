@@ -25,7 +25,6 @@ const deDE: Dictionary = {
       places: "Orte",
       bosses: "Bosse",
       readables: "Lesetexte",
-      stories: "Geschichten",
       contribute: "Beitragen",
     },
   },

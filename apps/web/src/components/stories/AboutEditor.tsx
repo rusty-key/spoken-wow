@@ -73,7 +73,7 @@ export function AboutEditor({
       </Field>
       {children}
       <Field label="Teaser" hint="Shown in lists. It is never spoken." problems={problemsAt("teaser")}>
-        <textarea className="bs-textarea" rows={2} value={draft.teaser} onChange={(event) => onChange({ teaser: event.target.value })} />
+        <textarea className="bs-textarea bs-textarea-quiet" rows={2} value={draft.teaser} onChange={(event) => onChange({ teaser: event.target.value })} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-3">
         <Choice label="Who can tell it" value={draft.teller} options={TELLERS} words={TELLER_WORDS} onChange={(teller) => onChange({ teller })} />

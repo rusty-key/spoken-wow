@@ -15,7 +15,6 @@ import { useUiText } from "@/components/UiTextProvider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { signOut, useSession } from "@/lib/auth-client";
 import { signInHref } from "@/lib/auth-return";
-import { seesFeature } from "@/lib/features";
 import { BASE_LANG, localeHref, stripLang, type Lang, type Place } from "@/lib/lang";
 import { isAdmin, langsWhere, roleLabel, seesBackstage, worksIn } from "@/lib/permissions";
 import { triages } from "@/lib/reports/reports";
@@ -28,8 +27,6 @@ const EXPLORERS = [
   { href: "/bosses", key: "bosses" },
   { href: "/readables", key: "readables" },
 ] as const;
-
-const STORIES = { href: "/stories", key: "stories" } as const;
 
 /**
  * What every visitor gets, signed in or not: the page an addon's Contribute button leads to,
@@ -119,8 +116,7 @@ export default function UserMenu() {
   const place = usePlace();
   const t = useUiText().menu;
   const staff = Boolean(session) && seesBackstage({ role: session?.user.role, grants });
-  const stories = staff && seesFeature(session?.user.role, "stories") ? [STORIES] : [];
-  const sections = [...(staff ? EXPLORERS : []), ...stories, CONTRIBUTE].map((each) => ({
+  const sections = [...(staff ? EXPLORERS : []), CONTRIBUTE].map((each) => ({
     href: each.href,
     label: t.sectionsNav[each.key],
   }));

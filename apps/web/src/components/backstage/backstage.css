@@ -447,6 +447,11 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   line-height: 21px;
   resize: vertical;
 }
+/* For a page of many fields, where every one in gold would mark none. */
+.bs-textarea-quiet {
+  background: var(--bs-field);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
 
 /* ---------- Review rows ---------- */
 

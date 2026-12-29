@@ -83,7 +83,7 @@ export function TellersDialog({ onClose }: { onClose: () => void }) {
                           {name}
                         </label>
                       </td>
-                      <td>{TELLER_WORDS[teller.side]}</td>
+                      <td className="leading-7">{TELLER_WORDS[teller.side]}</td>
                       <td>
                         <select
                           className="cat-select"

@@ -25,7 +25,6 @@ const ptBR: Dictionary = {
       places: "Lugares",
       bosses: "Chefes",
       readables: "Livros",
-      stories: "Histórias",
       contribute: "Contribuir",
     },
   },

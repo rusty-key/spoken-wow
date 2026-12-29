@@ -58,20 +58,22 @@ function LineRow({
   return (
     <li id={line.id ?? undefined} className="grid scroll-mt-24 gap-1 px-4 py-3">
       <div className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
-        <select
-          className="cat-select w-24 flex-none"
-          aria-label={`How ${name} is told`}
-          value={line.kind}
-          onChange={(event) => onChange({ ...line, kind: event.target.value as LineKind })}
-        >
-          {LINE_KINDS.map((kind) => (
-            <option key={kind} value={kind}>
-              {VERBS[kind]}
-            </option>
-          ))}
-        </select>
+        <span className="w-24 flex-none">
+          <select
+            className="cat-select"
+            aria-label={`How ${name} is told`}
+            value={line.kind}
+            onChange={(event) => onChange({ ...line, kind: event.target.value as LineKind })}
+          >
+            {LINE_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {VERBS[kind]}
+              </option>
+            ))}
+          </select>
+        </span>
         <textarea
-          className="bs-textarea order-last min-w-0 flex-1 basis-full sm:order-none sm:basis-0"
+          className="bs-textarea bs-textarea-quiet order-last min-w-0 flex-1 basis-full sm:order-none sm:basis-0"
           aria-label={name}
           rows={2}
           value={line.text}
@@ -109,9 +111,9 @@ export function PartsEditor({
         return (
           <section key={part.uid} className="bs-panel" aria-label={`Part ${p + 1}`}>
             <div className="bs-panel-head flex-nowrap!">
-              <div className="min-w-0 flex-1">
+              <div className="max-w-md min-w-0 flex-1">
                 <input
-                  className="cat-select w-full max-w-md"
+                  className="cat-select"
                   aria-label={`Title of part ${p + 1}`}
                   placeholder={`Title of part ${p + 1}`}
                   value={part.title}

@@ -25,7 +25,6 @@ const ruRU: Dictionary = {
       places: "Локации",
       bosses: "Боссы",
       readables: "Книги",
-      stories: "Истории",
       contribute: "Прислать текст",
     },
   },

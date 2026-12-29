@@ -129,130 +129,132 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
   const newer = failure?.status === 409 && stored && failure.currentVersion !== stored.version ? failure.currentVersion : null;
 
   return (
-    <div className="bs-wide grid gap-4 pt-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Link className="bs-btn bs-btn-text" href="/stories">
-          All stories
-        </Link>
-        {stored && (
-          <>
-            <span className="text-muted-foreground text-sm">
-              <code>{stored.id}</code>, version {stored.version}
-            </span>
-            <span className="ml-auto flex gap-2">
-              <button type="button" className="bs-btn" onClick={() => setHistory(true)}>
-                Versions
-              </button>
-              {mayEdit && (
-                <button
-                  type="button"
-                  className={archived ? "bs-btn" : "bs-btn bs-btn-danger"}
-                  disabled={saving || unsaved}
-                  title={unsaved ? "Save your changes first" : undefined}
-                  onClick={() => void archive(!archived)}
-                >
-                  {archived ? "Unarchive" : "Archive"}
+    <div className="bs-wide">
+      <div className="grid gap-4 pt-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link className="bs-btn bs-btn-text" href="/stories">
+            All stories
+          </Link>
+          {stored && (
+            <>
+              <span className="text-muted-foreground text-sm">
+                <code>{stored.id}</code>, version {stored.version}
+              </span>
+              <span className="ml-auto flex gap-2">
+                <button type="button" className="bs-btn" onClick={() => setHistory(true)}>
+                  Versions
                 </button>
-              )}
-            </span>
-          </>
-        )}
-      </div>
-
-      {archived && <p className="bs-panel p-4 text-sm">This story is archived. Unarchive it to edit it.</p>}
-      {!mayEdit && <p className="text-muted-foreground text-sm">Editing needs the text permission in English.</p>}
-
-      <fieldset disabled={saving || readOnly} className="grid min-w-0 gap-4">
-        <AboutEditor draft={draft} zones={zoneNames} problemsAt={problemsAt} onChange={edit}>
-          {!stored && (
-            <div>
-              <label className="cat-field">
-                <span className="cat-field-label">Id</span>
-                <input
-                  className="cat-select font-mono"
-                  value={id}
-                  onChange={(event) => {
-                    setTypedId(event.target.value);
-                    setFailure(null);
-                  }}
-                />
-              </label>
-              <p className="text-muted-foreground mt-1 text-xs">The story&apos;s address and its audio&apos;s name. It cannot change after the first save.</p>
-              {badId && (
-                <p className="text-destructive mt-1 text-xs">Use lowercase words joined by dashes, at most 64 characters.</p>
-              )}
-            </div>
-          )}
-        </AboutEditor>
-        <PartsEditor parts={draft.parts} problemsAt={problemsAt} onChange={(parts) => edit({ parts })} />
-      </fieldset>
-
-      {!readOnly && (
-        <div className="bs-panel sticky bottom-4 z-10 flex flex-wrap items-center gap-3 p-3 shadow-lg">
-          <button type="button" className="bs-btn bs-btn-primary" disabled={saving || (!unsaved && stored !== null)} onClick={() => void save()}>
-            {saving ? "Saving…" : "Save"}
-          </button>
-          <input
-            className="cat-select max-w-sm flex-1"
-            aria-label="Note for this version"
-            placeholder="Note for this version (optional)"
-            value={note}
-            disabled={saving}
-            onChange={(event) => setNote(event.target.value)}
-          />
-          <span role="status" className="text-muted-foreground text-sm">
-            {saved && !unsaved ? `Saved as version ${stored?.version}` : unsaved ? "Unsaved changes" : ""}
-          </span>
-          {problems.length > 0 || badId ? (
-            <span role="alert" className="text-destructive text-sm">
-              Not saved: fix what is marked in red.
-            </span>
-          ) : null}
-          {failure && !failure.problems && (
-            <span role="alert" className="text-destructive text-sm">
-              {newer
-                ? `Somebody saved version ${newer} while you were editing. Your text is still here, unsaved.`
-                : !stored && failure.status === 409
-                  ? `A story with the id ${id} exists already. Choose another id.`
-                  : failure.error}
-            </span>
-          )}
-          {newer && (
-            <button
-              type="button"
-              className="bs-btn bs-btn-danger"
-              onClick={() => window.confirm("Drop your changes and load the newer version?") && void loadCurrent()}
-            >
-              Drop mine, load version {newer}
-            </button>
+                {mayEdit && (
+                  <button
+                    type="button"
+                    className={archived ? "bs-btn" : "bs-btn bs-btn-danger"}
+                    disabled={saving || unsaved}
+                    title={unsaved ? "Save your changes first" : undefined}
+                    onClick={() => void archive(!archived)}
+                  >
+                    {archived ? "Unarchive" : "Archive"}
+                  </button>
+                )}
+              </span>
+            </>
           )}
         </div>
-      )}
-      {readOnly && failure && (
-        <p role="alert" className="text-destructive text-sm">
-          {failure.error}
-        </p>
-      )}
 
-      {history && stored && (
-        <HistoryDialog
-          id={stored.id}
-          blocked={
-            !mayEdit
-              ? "Restoring needs the text permission in English."
-              : archived
-                ? "Unarchive the story to restore a version."
-                : unsaved
-                  ? "Save or undo your changes to restore a version."
-                  : null
-          }
-          onRestored={(answer) => {
-            take(answer, draftOf(answer.story));
-            setHistory(false);
-          }}
-          onClose={() => setHistory(false)}
-        />
-      )}
+        {archived && <p className="bs-panel p-4 text-sm">This story is archived. Unarchive it to edit it.</p>}
+        {!mayEdit && <p className="text-muted-foreground text-sm">Editing needs the text permission in English.</p>}
+
+        <fieldset disabled={saving || readOnly} className="grid min-w-0 gap-4">
+          <AboutEditor draft={draft} zones={zoneNames} problemsAt={problemsAt} onChange={edit}>
+            {!stored && (
+              <div>
+                <label className="cat-field">
+                  <span className="cat-field-label">Id</span>
+                  <input
+                    className="cat-select font-mono"
+                    value={id}
+                    onChange={(event) => {
+                      setTypedId(event.target.value);
+                      setFailure(null);
+                    }}
+                  />
+                </label>
+                <p className="text-muted-foreground mt-1 text-xs">The story&apos;s address and its audio&apos;s name. It cannot change after the first save.</p>
+                {badId && (
+                  <p className="text-destructive mt-1 text-xs">Use lowercase words joined by dashes, at most 64 characters.</p>
+                )}
+              </div>
+            )}
+          </AboutEditor>
+          <PartsEditor parts={draft.parts} problemsAt={problemsAt} onChange={(parts) => edit({ parts })} />
+        </fieldset>
+
+        {!readOnly && (
+          <div className="bs-panel sticky bottom-4 z-10 flex flex-wrap items-center gap-3 p-3 shadow-lg">
+            <button type="button" className="bs-btn bs-btn-primary" disabled={saving || (!unsaved && stored !== null)} onClick={() => void save()}>
+              {saving ? "Saving…" : "Save"}
+            </button>
+            <input
+              className="cat-select max-w-sm flex-1"
+              aria-label="Note for this version"
+              placeholder="Note for this version (optional)"
+              value={note}
+              disabled={saving}
+              onChange={(event) => setNote(event.target.value)}
+            />
+            <span role="status" className="text-muted-foreground text-sm">
+              {saved && !unsaved ? `Saved as version ${stored?.version}` : unsaved ? "Unsaved changes" : ""}
+            </span>
+            {problems.length > 0 || badId ? (
+              <span role="alert" className="text-destructive text-sm">
+                Not saved: fix what is marked in red.
+              </span>
+            ) : null}
+            {failure && !failure.problems && (
+              <span role="alert" className="text-destructive text-sm">
+                {newer
+                  ? `Somebody saved version ${newer} while you were editing. Your text is still here, unsaved.`
+                  : !stored && failure.status === 409
+                    ? `A story with the id ${id} exists already. Choose another id.`
+                    : failure.error}
+              </span>
+            )}
+            {newer && (
+              <button
+                type="button"
+                className="bs-btn bs-btn-danger"
+                onClick={() => window.confirm("Drop your changes and load the newer version?") && void loadCurrent()}
+              >
+                Drop mine, load version {newer}
+              </button>
+            )}
+          </div>
+        )}
+        {readOnly && failure && (
+          <p role="alert" className="text-destructive text-sm">
+            {failure.error}
+          </p>
+        )}
+
+        {history && stored && (
+          <HistoryDialog
+            id={stored.id}
+            blocked={
+              !mayEdit
+                ? "Restoring needs the text permission in English."
+                : archived
+                  ? "Unarchive the story to restore a version."
+                  : unsaved
+                    ? "Save or undo your changes to restore a version."
+                    : null
+            }
+            onRestored={(answer) => {
+              take(answer, draftOf(answer.story));
+              setHistory(false);
+            }}
+            onClose={() => setHistory(false)}
+          />
+        )}
+      </div>
     </div>
   );
 }

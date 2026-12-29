@@ -25,7 +25,6 @@ const zhTW: Dictionary = {
       places: "地點",
       bosses: "首領",
       readables: "書籍",
-      stories: "故事",
       contribute: "投稿",
     },
   },

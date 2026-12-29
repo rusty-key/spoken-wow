@@ -25,7 +25,6 @@ const koKR: Dictionary = {
       places: "지역",
       bosses: "우두머리",
       readables: "책",
-      stories: "이야기",
       contribute: "기여",
     },
   },

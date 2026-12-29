@@ -25,7 +25,6 @@ const frFR: Dictionary = {
       places: "Zones",
       bosses: "Boss",
       readables: "Livres",
-      stories: "Récits",
       contribute: "Contribuer",
     },
   },
