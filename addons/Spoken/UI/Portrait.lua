@@ -99,7 +99,7 @@ local function CreateModelFrame(portrait)
     model:SetAllPoints()
     model:HookScript("OnHide", function(self)
         self:ClearModel()
-        self.oldCreatureID = nil
+        self.oldCreatureID, self.oldDisplayID = nil, nil
         self.animation = nil
         self.animDuration = nil
         self.animtimer = nil
@@ -107,7 +107,11 @@ local function CreateModelFrame(portrait)
     model:HookScript("OnUpdate", function(self, elapsed)
         -- If the creature was not cached, keep retrying until it is.
         if self.oldCreatureID and not self:GetModelFileID() then
-            self:SetCreature(self.oldCreatureID)
+            if self.oldDisplayID then
+                self:SetDisplayInfo(self.oldDisplayID)
+            else
+                self:SetCreature(self.oldCreatureID)
+            end
             if not self:GetModelFileID() then return end
         end
         Portrait:FrameHead(self)
@@ -180,7 +184,7 @@ Renderers["model"] = {
     Update = function(model, clip, spec)
         local creatureID = spec.creatureID
         if not creatureID then return false end
-        if creatureID ~= model.oldCreatureID then
+        if creatureID ~= model.oldCreatureID or spec.displayID ~= model.oldDisplayID then
             model:ClearModel()
             if spec.displayID then
                 model:SetDisplayInfo(spec.displayID)
@@ -192,7 +196,7 @@ Renderers["model"] = {
             model.animation = spec.animation or 60
             model.animDuration = nil
             model.animtimer = nil
-            model.oldCreatureID = creatureID
+            model.oldCreatureID, model.oldDisplayID = creatureID, spec.displayID
         elseif model.wasPaused and SoundQueue:IsPlaying() then
             model.animation = spec.animation or 60
             model.animDuration = nil

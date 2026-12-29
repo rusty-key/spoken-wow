@@ -162,4 +162,36 @@ stub.Secrets()
 Expect("a secret GUID raises nothing and asks for nothing", stub.SetUnitCount(), calls)
 world.npcGUID = "Creature-0-0-0-0-1234-0"
 
+-- The portrait is a 3D model where the look of the NPC met is certain, and their captured face where
+-- it is not: an id alone draws any of its looks.
+do
+    local HUMAN_MAN, HUMAN_WOMAN = 119940, 119563
+    world.displayFiles = { [3167] = HUMAN_MAN, [5446] = HUMAN_WOMAN, [7001] = HUMAN_MAN, [7002] = HUMAN_MAN }
+    world.ownDisplay = 49
+    local spawn = 0
+    local function Shown(creature, displays, modelFile)
+        spawn = spawn + 1
+        local guid = "Creature-0-1-0-1-" .. creature .. "-000000000" .. spawn
+        world.creatureDisplays[creature] = displays
+        world.modelFileID = modelFile
+        if modelFile then VO.NPCModel:Prime(guid, "npc"); stub.FinishModelLoad() end
+        calls = stub.SetUnitCount()
+        local clip = { event = VO.Enums.SoundEvent.Gossip, unitGUID = guid, name = "Guard", text = "Hail." }
+        VO.Player:Prepare(clip)
+        Expect("...with no 3D load of its own", stub.SetUnitCount(), calls)
+        return clip.present.portrait.displayID
+    end
+    Expect("a guard met as a man is drawn as the man", Shown(9068, { 3167, 5446 }, HUMAN_MAN), 3167)
+    Expect("...and one met as a woman as the woman", Shown(9068, { 3167, 5446 }, HUMAN_WOMAN), 5446)
+    Expect("one whose model is not read has no certain look", Shown(9068, { 3167, 5446 }), nil)
+    Expect("two men it could be are no certain look", Shown(9069, { 7001, 7002, 5446 }, HUMAN_MAN), nil)
+    Expect("a creature of one look needs no model read", Shown(9070, { 7001 }), 7001)
+    world.displaysUncached = true
+    Expect("a creature the client has not cached has none yet", Shown(9071, { 7002 }), nil)
+    world.displaysUncached = false
+    Expect("...and has it once cached", Shown(9071, { 7002 }), 7002)
+    Expect("a stand-in, the player's own look, is not taken for the creature's", Shown(9072, { 49 }), nil)
+    world.displayFiles, world.ownDisplay, world.modelFileID = nil, nil, nil
+end
+
 os.exit(Failures() == 0 and 0 or 1)

@@ -11,12 +11,15 @@ local UNITS = { "npc", "target", "mouseover", "focus" }
 local function Faceless(guid)
     return string.find(guid, "^GameObject%-") or string.find(guid, "^Item%-")
 end
+-- Quest-log playback can carry a made-up GUID rather than a world unit's.
+local function Synthetic(guid)
+    return string.find(guid, "^Creature%-0%-0%-0%-0%-") ~= nil
+end
 local function Identity(clip)
     local spec = clip and clip.present and clip.present.portrait
     if not spec or spec.kind ~= "model" then return end
     local guid = spec.unitGUID or clip.unitGUID
-    -- Quest-log playback can carry a synthetic GUID rather than a world unit.
-    if guid and string.find(guid, "^Creature%-0%-0%-0%-0%-") then guid = nil end
+    if guid and Synthetic(guid) then guid = nil end
     -- Only a creature has a face to capture. The game paints a wanted poster or any other object
     -- as an empty black disc, so such a line takes its own picture (Portrait) instead.
     if guid and Faceless(guid) then return end
@@ -182,6 +185,53 @@ local function DisplayFor(creature)
         model.sent, model.fresh, model.answered = now, true, display
         model:SetCreature(creature)
     end
+end
+
+-- SetCreature picks one of a creature's looks by its chance, so enough picks see them all: one of a
+-- 10% chance is missed 3% of the time.
+local LOOK_ROLLS = 32
+local looks, roller = {}, nil
+
+-- Every look of `creature` as {appearance = its model's file, or false}, or nil until the client has it.
+local function Looks(creature)
+    if looks[creature] then return looks[creature] end
+    roller = roller or NewModel()
+    if not (roller and roller.SetCreature) then return end
+    local own, blank = Defaults()
+    if roller.ClearModel then roller:ClearModel() end
+    -- The model may still answer with the creature asked about before this one.
+    local before = roller.lastAsked ~= creature and NotSecret(roller:GetDisplayInfo()) or nil
+    roller.lastAsked = creature
+    local found = {}
+    for _ = 1, LOOK_ROLLS do
+        roller:SetCreature(creature)
+        local display = NotSecret(roller:GetDisplayInfo())
+        -- A stand-in is not one of its looks, and would pass for its only one.
+        if type(display) ~= "number" or display <= 0 or display == own or display == blank
+            or display == before then return end
+        found[display] = found[display] or NotSecret(roller:GetModelFileID()) or false
+    end
+    looks[creature] = found
+    return found
+end
+
+--- The appearance of the NPC met as `guid`: its creature's only look, else the only one drawn with
+--- `modelFile`, the NPC's own model where it is known. Nil where two looks fit: they may differ in
+--- hair or armour, and a guess shows somebody else.
+function StaticPortrait:LookOf(guid, modelFile)
+    local creature = guid and not Synthetic(guid) and CreatureID(guid)
+    local found = creature and Looks(creature)
+    if not found then return end
+    local only = next(found)
+    if next(found, only) == nil then return only end
+    local match
+    for display, file in pairs(found) do
+        if modelFile and file == modelFile then
+            if match then return end
+            match = display
+        end
+    end
+    return match
 end
 
 --- Start the client's round trip for a creature a portrait may soon be drawn from. Quest-log

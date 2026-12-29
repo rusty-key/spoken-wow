@@ -710,6 +710,11 @@ function _G.CreateFrame(kind, name, parent, template)
             end
         end
         function f:ClearModel() self.creature, self.model = nil, nil end
+        -- world.displayFiles: an appearance's model file, where a test tells them apart.
+        function f:GetModelFileID()
+            local file = world.displayFiles and world.displayFiles[self.display]
+            return self.model and (file or 119940) or nil
+        end
         function f:GetDisplayInfo()
             if world.displaysUncached then return 0 end
             if not self.touched then return world.blankDisplay or 0 end

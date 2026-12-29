@@ -358,7 +358,16 @@ do
 
     world.npcGUID = FIRST
     quests:Enqueue(Line(FIRST, 68, 12923))
-    Expect("a creature with a shipped appearance stays a 3D model", Drawn(), "model")
+    Expect("a creature whose appearance is known is a 3D model", Drawn(), "model")
+    local setDisplay, setCreature = portrait.model.SetDisplayInfo, portrait.model.SetCreature
+    portrait.model.SetDisplayInfo = function(model, id) model.loaded = id; setDisplay(model, id) end
+    portrait.model.SetCreature = function(model, id) model.loaded = "any"; setCreature(model, id) end
+    env.Portrait:Configure(portrait, Line(SECOND, 68, 5446))
+    Expect("...and another of its id with another appearance is drawn anew", portrait.model.loaded, 5446)
+    portrait.model.model, portrait.model.loaded = nil, nil
+    portrait.model.hooks.OnUpdate[1](portrait.model, 0.1)
+    Expect("...asked for again by appearance, not by id, while it loads", portrait.model.loaded, 5446)
+    portrait.model.SetDisplayInfo, portrait.model.SetCreature = setDisplay, setCreature
     env.SoundQueue:RemoveAllSoundsFromQueue()
 
     world.npcGUID = nil
