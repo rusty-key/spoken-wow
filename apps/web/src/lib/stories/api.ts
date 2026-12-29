@@ -21,7 +21,7 @@ export const noStory = (id: string) => Response.json({ error: `no story ${id}` }
 
 export async function withStoriesToken(
   request: Request,
-  need: "read" | "write",
+  need: "read" | "write" | "generate",
   work: (context: TokenContext) => Promise<Response>,
 ): Promise<Response> {
   return withToken(request, { need }, async (context) => {

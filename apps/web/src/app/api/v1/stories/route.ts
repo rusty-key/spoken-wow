@@ -1,4 +1,5 @@
 import { withStoriesToken } from "@/lib/stories/api";
+import { clipCounts } from "@/lib/stories/clips";
 import { listStories } from "@/lib/stories/store";
 import { invalid } from "@/lib/text-api/respond";
 
@@ -11,6 +12,7 @@ export async function GET(request: Request) {
       if (name !== "archived") return invalid(`unknown parameter ${name}: this takes archived`);
       if (value !== "1") return invalid("archived must be 1, or left out");
     }
-    return Response.json({ lang, items: await listStories({ archived: params.has("archived") }) });
+    const [items, counts] = await Promise.all([listStories({ archived: params.has("archived") }), clipCounts()]);
+    return Response.json({ lang, items: items.map((item) => ({ ...item, clips: counts.get(item.id) ?? null })) });
   });
 }

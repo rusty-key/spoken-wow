@@ -11,6 +11,7 @@
  * Keyed on files, not lines. What is dirty is a recording, and 1,076 quests files are
  * addressed by several lines apiece -- see migration 0029.
  */
+import { sourceDenied } from "@/lib/backstage";
 import { acknowledge } from "@/lib/generation/dirty";
 import { requireIn } from "@/lib/generation/authz";
 import { isSource } from "@/lib/sections";
@@ -31,6 +32,8 @@ export async function POST(request: Request) {
   if (!isSource(source)) {
     return Response.json({ error: "source must be 'quests', 'places', 'readables' or 'bosses'" }, { status: 400 });
   }
+  const hidden = await sourceDenied(source);
+  if (hidden) return hidden;
   if (!Array.isArray(files) || files.some((file) => typeof file !== "string" || file === "")) {
     return Response.json({ error: "files must be an array of paths" }, { status: 400 });
   }

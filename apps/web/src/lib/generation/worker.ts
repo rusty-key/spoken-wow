@@ -29,6 +29,7 @@ import { regenerateLine, type RegenerateResult } from "./regenerate";
 import { regenerateBookLine } from "@/lib/readables/regenerate";
 import { regenerateZoneLine } from "@/lib/places/regenerate";
 import { regenerateBossLine } from "@/lib/bosses/regenerate";
+import { regenerateStoryClip } from "@/lib/stories/regenerate";
 import { generationStatus } from "./status";
 import type { Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
@@ -198,7 +199,7 @@ export function startWorker(isLeader: () => boolean, options: WorkerOptions = {}
     places: options.regenerate?.places ?? regenerateZoneLine,
     readables: options.regenerate?.readables ?? regenerateBookLine,
     bosses: options.regenerate?.bosses ?? regenerateBossLine,
-    stories: options.regenerate?.stories ?? null,
+    stories: options.regenerate?.stories ?? regenerateStoryClip,
   };
 
   const budget = options.budget ?? currentBudget;

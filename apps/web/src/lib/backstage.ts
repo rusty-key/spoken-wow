@@ -13,6 +13,7 @@ import { viewerOf } from "@/lib/grants/store";
 import { localeHref, type Lang } from "@/lib/lang";
 import { pagePlace, redirectToSignIn, requireSeenTeam } from "@/lib/lang-server";
 import { seesBackstage } from "@/lib/permissions";
+import type { Source } from "@/lib/sections";
 import { currentSession } from "@/lib/session";
 
 /**
@@ -44,4 +45,9 @@ export async function requireFeature(feature: Feature): Promise<void> {
 export async function featureDenied(feature: Feature): Promise<Response | null> {
   if (seesFeature((await currentSession())?.user.role, feature)) return null;
   return Response.json({ error: "not allowed" }, { status: 403 });
+}
+
+/** featureDenied for a route that takes any section, null for a released one. */
+export async function sourceDenied(source: Source): Promise<Response | null> {
+  return source === "stories" ? featureDenied("stories") : null;
 }

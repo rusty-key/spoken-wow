@@ -1,0 +1,49 @@
+/** Voicing one clip, on the shared queue's terms. */
+import "server-only";
+
+import { spokenFor } from "@/lib/barks/catalogue";
+import { failure } from "@/lib/generation/errors";
+import { layoutOf } from "@/lib/generation/layout";
+import { regenerateNarrated } from "@/lib/generation/narrated";
+import type { RegenerateResult } from "@/lib/generation/regenerate";
+import { currentConfig } from "@/lib/generation/settings";
+import type { Speaker } from "@/lib/generation/speakers/speaker";
+import { spokenHash } from "@/lib/generation/spoken-hash";
+import { BASE_LANG, type Lang } from "@/lib/lang";
+
+import { currentClips } from "./clips";
+import { parseStoryLineId } from "./naming";
+
+const refused = (message: string, status: number): RegenerateResult => ({
+  ok: false,
+  failure: { ...failure("bad-request", message), status, fatal: false },
+});
+
+export async function regenerateStoryClip(
+  id: string,
+  createdBy: string,
+  options: { speaker: Speaker; lang?: Lang; batchId?: string },
+): Promise<RegenerateResult> {
+  const lang = options.lang ?? BASE_LANG;
+  const { speaker } = options;
+  const parsed = parseStoryLineId(id);
+  // Read as the job runs: the story may have been archived, or its line or teller taken out, since
+  // it was queued.
+  const clip = parsed && (await currentClips(lang, [parsed.story])).find((each) => each.id === id);
+  if (!clip) return refused(`no clip ${id} in a current story`, 404);
+  if (!clip.voice) return refused(`${clip.race} ${clip.gender} has no voice to tell stories in`, 409);
+
+  const { raceTags } = await currentConfig(lang);
+  const spoken = spokenFor(clip, lang, layoutOf(speaker.provider, speaker.modelId), raceTags);
+  const result = await regenerateNarrated(
+    "stories",
+    { lineId: id, file: clip.file, voice: clip.voice, spoken, shown: clip.text, hash: spokenHash(spoken) },
+    createdBy,
+    { ...options, lang },
+  );
+  // Stopping there would leave the other tellers' clips of the batch unvoiced, and their voices exist.
+  if (!result.ok && result.failure.kind === "voice-missing") {
+    return { ok: false, failure: { ...result.failure, fatal: false } };
+  }
+  return result;
+}

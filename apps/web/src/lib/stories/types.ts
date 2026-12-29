@@ -46,3 +46,7 @@ export function textOf(line: StoryLine<unknown>): string {
 export function linePath(part: number, line: number): string {
   return `parts[${part}].lines[${line}]`;
 }
+
+export const CLIP_STATES = ["ready", "outdated", "missing", "no-voice"] as const;
+export type ClipState = (typeof CLIP_STATES)[number];
+export type ClipCounts = Record<ClipState | "total", number>;

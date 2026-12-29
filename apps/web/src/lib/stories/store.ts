@@ -100,6 +100,16 @@ export async function readStory(id: string, version?: number): Promise<StoredSto
   return row ? toStory(row) : null;
 }
 
+/** The stories that are not archived as they stand now, or those of them that are named. */
+export async function currentStories(ids?: string[]): Promise<StoredStory[]> {
+  const rows = await query<Row>(
+    `${SELECT} where v."isCurrent" and s."archivedAt" is null and ($1::text[] is null or s."id" = any($1))
+      order by lower(v."doc"->>'title'), s."id"`,
+    [ids ?? null],
+  );
+  return rows.map(toStory);
+}
+
 /** Newest first. */
 export async function storyVersions(id: string): Promise<StoryVersionInfo[]> {
   const rows = await query<Omit<StoryVersionInfo, "createdAt"> & { createdAt: Date }>(

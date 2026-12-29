@@ -21,6 +21,7 @@
  * Behind regenerate, unlike the live audio: a signed-out visitor has no business
  * enumerating takes that were rejected.
  */
+import { sourceDenied } from "@/lib/backstage";
 import { NextRequest } from "next/server";
 
 import { requireIn } from "@/lib/generation/authz";
@@ -43,6 +44,8 @@ export async function GET(request: NextRequest) {
   if (!isSource(source) || !file || !Number.isInteger(version) || version < 1) {
     return new Response("bad take", { status: 400 });
   }
+  const hidden = await sourceDenied(source);
+  if (hidden) return hidden;
   if (!(await isAddressableFile(source, file, lang))) {
     return new Response("unknown file", { status: 404 });
   }

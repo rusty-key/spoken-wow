@@ -23,6 +23,7 @@ import { AUDIO_STATES } from "@/lib/audio-state";
 import { CLIENT_FILTERS } from "@/lib/contributions/client";
 import { filtersFromParams, needsDirty, needsLevels, needsStale } from "@/lib/search-request";
 import type { Source } from "@/lib/sections";
+import { planStories } from "@/lib/stories/plan";
 import { deletingResponse } from "@/lib/teams/deleting";
 import { pinnedVoices } from "@/lib/voices/pins";
 
@@ -307,9 +308,8 @@ export async function planCatalogue(
         };
       });
     }
-    // Nothing voices a story yet.
     case "stories":
-      return { jobs: [], matched: 0, dropped: {}, unknown: [...new Set(ids)] };
+      return planStories({ ids, only: "all" }, lang, provider, userId);
     case "bosses":
       return planEntries(await bossCatalogue(lang), ids, (entry) => {
         if (entry.text === null || entry.spoken === null || entry.spoken.trim() === "") return { drop: "no-text" };

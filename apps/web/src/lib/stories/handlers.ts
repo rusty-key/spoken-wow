@@ -2,10 +2,12 @@
 import "server-only";
 
 import type { ApiAudit } from "@/lib/activity/kinds";
+import { BASE_LANG } from "@/lib/lang";
 import { noteError } from "@/lib/text-api/apply";
 import { invalid } from "@/lib/text-api/respond";
 
 import { fieldsOf, isVersion, noStory, storyAnswer } from "./api";
+import { currentClips, withAudio } from "./clips";
 import { isStoryId } from "./naming";
 import { readStory, restoreStory, saveStory, setArchived, storyVersions } from "./store";
 
@@ -16,6 +18,22 @@ export type Writer = { userId: string; origin: "uploaded" | "edited"; audit?: Ap
 export async function getStory(id: string): Promise<Response> {
   const story = isStoryId(id) ? await readStory(id) : null;
   return story ? Response.json(storyAnswer(story)) : noStory(id);
+}
+
+/** Where the audio of each of a story's clips stands. None for an archived story. */
+export async function clipsAnswer(id: string) {
+  return (await withAudio(await currentClips(BASE_LANG, [id]))).map(
+    ({ id: clip, key, race, gender, file, state, dirty, version, takes }) => ({
+      id: clip,
+      line: key,
+      teller: `${race}-${gender}`,
+      file,
+      state,
+      dirty,
+      version,
+      takes,
+    }),
+  );
 }
 
 export async function putStory(request: Request, id: string, writer: Writer): Promise<Response> {
