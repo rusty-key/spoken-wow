@@ -253,7 +253,7 @@ export function LineRow<L extends ExplorerLine>({
           page, and "which of these has no clip yet" is the question this screen is most
           often asked. It holds what the clip's state is, and which take that clip is. */}
       {showTakes && (
-        <td className="whitespace-nowrap">
+        <td className="cat-cell-state whitespace-nowrap">
           {/* The regeneration outcome replaces the state: once a line has just been made,
               "no audio" is stale and confusing rather than merely redundant. */}
           {state?.phase === "busy" ? (
