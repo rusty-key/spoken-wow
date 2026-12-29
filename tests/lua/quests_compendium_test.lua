@@ -1732,23 +1732,14 @@ do
     Expect("learning an unvoiced wording disables Play", PartButton(L.QUEST_PART_ACCEPT, "play"):IsEnabled(), false)
     Expect("...and removes the quest from Voiced Only", Has(Shown(), "Onu"), false)
 
-    local SPARK, LEAD, ALTERNATIVE, NUMBER_ONLY, DUPLICATE = 87491, 94484, 94493, 55296, 908
-    local choices = { [LEAD] = { ALTERNATIVE }, [ALTERNATIVE] = { LEAD } }
-    local function None() return 0 end
-    _G.GetLibQuestieDB = function(contract, addon)
-        if contract ~= 6 or addon ~= "Spoken_Quests" then return nil end
-        return { Quest = {
-            exclusiveTo = function(id) return choices[id] end,
-            requiredClasses = None, requiredRaces = None, questFlags = None, specialFlags = None,
-        } }
-    end
+    local SPARK, NUMBER_ONLY, DUPLICATE = 87491, 55296, 908
     local ready, requests, bulkReads = false, 0, 0
     _G.GetQuestsCompleted = nil
     _G.C_QuestLog = {
         GetAllCompletedQuestIDs = function()
             bulkReads = bulkReads + 1
             return ready and stub.StartCharacter ~= "AnotherCharacter - Realm"
-                and { SPARK, LEAD, SPARK, NUMBER_ONLY, DUPLICATE } or {}
+                and { SPARK, SPARK, NUMBER_ONLY, DUPLICATE } or {}
         end,
         GetTitleForQuestID = function(id)
             if id == SPARK and requests > 0 then return "Spark of Freedom" end
@@ -1791,23 +1782,15 @@ do
     Expect("repeated native IDs yield one quest row", count, 1)
     Expect("the missing recording does not lock the quest", RowFor("Spark of Freedom").row.locked, false)
     Expect("the actual completion still gets its tick", RowFor("Spark of Freedom").row.done, true)
-    Expect("the known choice opens under Started Only", Has(HistorySearch(tostring(ALTERNATIVE)), "A Sacrifice in Vain"), true)
-    Expect("the alternative is open but not completed",
-        tostring(RowFor("A Sacrifice in Vain").row.locked) .. "|" .. tostring(RowFor("A Sacrifice in Vain").row.done),
-        "false|false")
-    Expect("the alternative does not create a saved completion list", VO.Addon.db.char.QuestHistory, nil)
-    Expect("an ordinary follow-up remains locked", Tab:Has(94485), false)
+    Expect("reading native history does not create a saved completion list", VO.Addon.db.char.QuestHistory, nil)
 
     Reload("2.1.0", {
-        SoundLengthLookupByFileName = { ["87491-complete"] = 2, ["94493-complete"] = 2, ["55296-complete"] = 2 },
-        TextByFileName = { ["87491-complete"] = "La libertad.", ["94493-complete"] = "El sacrificio." },
+        SoundLengthLookupByFileName = { ["87491-complete"] = 2, ["55296-complete"] = 2 },
+        TextByFileName = { ["87491-complete"] = "La libertad." },
     }, SPARK)
     Expect("the game's historical completion plays a newly installed recording",
         Play(L.QUEST_PART_COMPLETE), [[Interface\AddOns\Alliance\2.1.0\87491-complete.ogg]])
     Expect("a recording alone lists a completed quest outside the catalogue", Tab:Lists(NUMBER_ONLY), true)
-    Tab:Open(ALTERNATIVE)
-    Expect("the exclusive alternative can play its hand-in without a completion flag",
-        Play(L.QUEST_PART_COMPLETE), [[Interface\AddOns\Alliance\2.1.0\94493-complete.ogg]])
     Reload("2.2.0", {
         SoundLengthLookupByFileName = { ["87491-complete"] = 2 },
     }, SPARK)
@@ -1816,19 +1799,13 @@ do
     Reload("2.3.0", { SoundLengthLookupByFileName = {} }, SPARK)
     Expect("removing the recording keeps a historical entry with saved text open", Tab:Has(SPARK), true)
     Expect("removing the only recording hides an entry with no saved text", Tab:Lists(NUMBER_ONLY), false)
-    Expect("removing the alternative recording keeps its entry open", Tab:Has(ALTERNATIVE), true)
 
     stub.StartCharacter = "AnotherCharacter - Realm"
     Reload("2.4.0", { SoundLengthLookupByFileName = {} }, SPARK)
     Expect("another character does not inherit the historical discovery", Tab:Lists(SPARK), false)
-    Expect("another character does not inherit the exclusive discovery", Tab:Has(ALTERNATIVE), false)
     stub.StartCharacter = "Tester - Realm"
     Reload("2.5.0", { SoundLengthLookupByFileName = {} }, SPARK)
     Expect("returning to the original character reads their own history", Tab:Has(SPARK), true)
-    _G.GetLibQuestieDB = nil
-    Reload("2.5.0", { SoundLengthLookupByFileName = {} }, SPARK)
-    Expect("removing QuestieDB keeps real completions", Tab:Has(SPARK), true)
-    Expect("removing QuestieDB leaves undiscovered alternatives locked", Tab:Has(ALTERNATIVE), false)
     stub.StartCharacter = nil
 end
 

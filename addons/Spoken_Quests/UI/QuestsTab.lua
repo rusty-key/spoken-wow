@@ -1,6 +1,4 @@
--- The quests in Azeroth's Compendium, Spoken's window: every quest
--- this character can discover. Completed quests, logged quests and alternatives to completed
--- choices open under Started Only. Only completions and logged quests contribute to progress.
+-- The quests in Azeroth's Compendium, Spoken's window: every quest this character can discover.
 --
 -- The list is the Compendium's banners and lines. Banners are for continents and types:
 -- one for each continent, Other Lands for the zones on no continent, Battlegrounds, then the
@@ -14,8 +12,7 @@
 --
 -- The page shows what is chosen. A quest's is its title, where it is and its words, its offer and
 -- its hand-in each under the face and name of who says it, with Play where a voice pack has it,
--- or L.QUEST_NOT_FOUND where it does not open. The hand-in also opens for discovered alternatives.
--- A banner's or line's is its name,
+-- or L.QUEST_NOT_FOUND where it does not open. A banner's or line's is its name,
 -- what holds it and its count on one line, and an empty page with its mark, the quests being on the left to
 -- choose. A place is "In" its holder; a section, a class, profession or event and Place Unknown
 -- are no place and are named as they are. The sections have nothing above them: their line is the
@@ -214,9 +211,6 @@ local function Title(id, ask)
             end
         end
     end
-    if not quest and (type(title) ~= "string" or title == "") then
-        return History.Title(id) or tostring(id)
-    end
     if type(title) == "string" and title ~= "" then
         titles[id] = title
         return title
@@ -251,10 +245,6 @@ local function Allowed(quest)
         if not Has(quest.classes, class) then return false end
     end
     return true
-end
-
-local function AllowsAlternative(id, provider)
-    return Allowed({ races = provider.requiredRaces(id), classes = provider.requiredClasses(id) })
 end
 
 local function OnThisClient(id)
@@ -314,7 +304,7 @@ local function InProgress(id)
 end
 
 local function Found(id)
-    return Completed(id) or inLog[id] == true or History.alternatives[id] == true
+    return Completed(id) or inLog[id] == true
 end
 
 local function Matches(text)
@@ -435,7 +425,6 @@ function Index()
         if OnThisClient(id) and Allowed(quest) then IndexQuest(id, quest) end
     end
     for id in pairs(History.completed) do IndexQuest(id, quests[id], true) end
-    for id in pairs(History.alternatives) do IndexQuest(id, quests[id], true) end
     return index
 end
 
@@ -500,7 +489,6 @@ local function SetOf(ids)
     return set
 end
 
--- An alternative opens its group under Started Only without increasing its completion count.
 local function Tally(set)
     local found, total, going, done = 0, 0, 0, 0
     local voicedOnly = OnlyVoiced()
@@ -1081,7 +1069,7 @@ end
 -- Unstarted Quests on, where the player chose to see everything. `now` asks the game: with the
 -- window shut, the tab's last refresh may predate the hand-in.
 local function Shows(id, moment, now)
-    return moment ~= "complete" or History.alternatives[id] or (now and History.IsCompleted or Completed)(id) or Unlocked()
+    return moment ~= "complete" or (now and History.IsCompleted or Completed)(id) or Unlocked()
 end
 
 -- Reads stored text only, so a row can ask it on every render.
@@ -1742,7 +1730,7 @@ end
 -- Whether this character has started `id`, asked now: what the tab last read may be from before
 -- the quest was handed in.
 local function StartedNow(id)
-    if History.alternatives[id] or History.IsCompleted(id) then return true end
+    if History.IsCompleted(id) then return true end
     if C_QuestLog and C_QuestLog.IsOnQuest then return C_QuestLog.IsOnQuest(id) and true or false end
     return GetQuestLogIndexByID ~= nil and (GetQuestLogIndexByID(id) or 0) > 0
 end
@@ -1819,7 +1807,7 @@ end
 local function HistoryChanged(ids)
     local quests = Quests()
     for id in pairs(ids) do
-        if not History.completed[id] and not History.alternatives[id] then
+        if not History.completed[id] then
             index, following, collapsed = nil, nil, nil
         elseif index and IndexQuest(id, quests[id], true) then
             following, collapsed = nil, nil
@@ -1875,7 +1863,7 @@ end
 function QuestsTab:Setup()
     C = _G.SpokenCompendium
     if not C or C:Tab("quests") or not _G.SpokenQuestsCompendium then return end
-    History.Start(Quests(), AllowsAlternative, HistoryChanged)
+    History.Start(Quests(), HistoryChanged)
     History.EnterWorld()
     C:Register("quests", {
         label = L.COMPENDIUM_QUESTS,

@@ -1928,7 +1928,7 @@ Two generated files feed it, both committed so the addon never needs a database:
 
 Search by quest name or exact quest ID. A completed quest outside Spoken's catalogue appears
 under Other → Place Unknown if an installed pack has a recording or Spoken has saved its text.
-Its name can come from the game, a pack, or the optional quest database. A title alone does not
+Its name can come from the game or a pack. A title alone does not
 add a row. Add missing catalogue entries through the Compendium export described above.
 
 `QuestHistory.lua` reads `C_QuestLog.GetAllCompletedQuestIDs` after entering the world and
@@ -1941,21 +1941,8 @@ Quests omitted entirely by the client, including old repeatable quests whose fla
 cannot be recovered from native history. The API can also report flags the game awarded without
 a separate turn-in.
 
-With [QuestieDB](https://github.com/Questie/QuestieDB/blob/master/docs/api.md) enabled,
-Spoken asks `GetLibQuestieDB(6, addonName)` for the active client's quest data. Both quests
-must list each other in `Quest.exclusiveTo`, be one-time quests, and the alternative must
-match the character's race and class. A prerequisite, follow-up, or one-way lockout alone
-never reveals a quest. Only actual completions reveal alternatives. Their offer, progress,
-and hand-in can play without adding to the character's completion count.
-
-Spoken rebuilds alternatives from current completions in batches on login and checks new
-turn-ins as they arrive. When QuestieDB supports correction notifications (contract 7),
-quest corrections also refresh the choices. On contract 6, reload to pick up later corrections.
-Without a compatible QuestieDB, completed quests remain searchable and playable, and Spoken
-does not automatically unlock alternatives. Questie itself is optional.
-
 The catalogue is filtered by character race and class. Quests in the current log show as in
-progress until completed. Started Only also shows revealed alternatives. Unlock Unstarted Quests
+progress until completed. Unlock Unstarted Quests
 opens the remaining entries. Voiced Only keeps entries with at least one recording in the
 installed packs. Those settings live in `SpokenQuestsSettings.global.Compendium`.
 
@@ -2052,8 +2039,7 @@ Another addon plays a quest through Spoken's `HasStory`, `PlayStory`, `IsPlaying
 `VoiceOver.QuestsTab`, whose methods are not frozen. The tab registers the teller as it is added;
 `StoryClip` in `UI/QuestsTab.lua` builds the clip: what shift-click on the quest's row would queue,
 the first part shown that a pack voices, with Quests on, for a quest whose page shows its words
-(`QuestsTab:Has`: it is started, is a revealed choice, or Unlock Unstarted Quests is on).
-The hand-in is available for completed quests and revealed alternatives. Every part a pack
+(`QuestsTab:Has`: it is started or Unlock Unstarted Quests is on). Every part a pack
 voices is the story's to `IsPlayingStory` and `StopStory`, so a
 part played from the page counts too.
 
