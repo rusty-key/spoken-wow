@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# What scripts/db/sync-section.sh and check-synced.sh share: how to reach production, and
-# which table holds each section's corpus. Sourced, not run.
+# What the scripts that read production share: how to reach it, and which table holds each
+# section's corpus. Sourced, not run.
 #
 # Environment, as the Makefiles pass it (make/droplet.mk's DB_ENV):
 #   DROPLET, SSH, REMOTE_ROOT   how to reach production
@@ -28,6 +28,33 @@ upstream() {
     # shellcheck disable=SC2086 -- SSH carries its own flags
     $SSH "$DROPLET" "bash -c 'eval \"\$(printf %s $script | base64 -d)\"'"
   fi
+}
+
+# Reach production's Postgres through an ssh tunnel, and set DATABASE_URL to this end of it, for
+# a tool only a workstation can run. The credentials are read from the droplet for the length of
+# the script and never written down. The caller traps close_tunnel on EXIT.
+tunnel=""
+close_tunnel() { [ -z "$tunnel" ] || kill "$tunnel" 2>/dev/null || true; }
+open_tunnel() {
+  local port=${TUNNEL_PORT:-55432} remote
+  : "${DROPLET:?no droplet configured: export SPOKEN_DROPLET=deploy@<host>}"
+  # A port already taken would answer the wait below in the tunnel's place.
+  ! nc -z 127.0.0.1 "$port" 2>/dev/null || {
+    echo "error: port $port is in use; set TUNNEL_PORT to a free one" >&2; exit 1; }
+  # -n: a backgrounded ssh with a terminal on stdin eats the keystrokes a later prompt waits for.
+  # shellcheck disable=SC2086 -- SSH carries its own flags
+  $SSH -n -N -o ExitOnForwardFailure=yes -L "$port:127.0.0.1:5432" "$DROPLET" &
+  tunnel=$!
+  for _ in $(seq 1 50); do
+    nc -z 127.0.0.1 "$port" 2>/dev/null && break
+    kill -0 "$tunnel" 2>/dev/null || break
+    sleep 0.2
+  done
+  nc -z 127.0.0.1 "$port" 2>/dev/null || { echo "error: the tunnel did not come up" >&2; exit 1; }
+  remote=$(upstream 'printf %s "$DATABASE_URL"' </dev/null)
+  # The droplet's own address for its database, re-aimed at this end of the tunnel.
+  DATABASE_URL=$(printf %s "$remote" | sed -E "s#@[^/]+/#@127.0.0.1:$port/#")
+  export DATABASE_URL
 }
 
 # The table a section's text lives in.

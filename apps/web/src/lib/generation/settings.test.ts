@@ -169,7 +169,9 @@ describe("validateConfig", () => {
 const { closeDb } = await import("@/lib/db");
 const { readSettings, writeRaceTags } = await import("./settings");
 const { asSystem, dropTeam, newTeamIn, plainTeam, unowned } = await import("@/lib/teams/testing");
-const { asTeam } = await import("@/lib/teams/acting");
+const { asTeam, asTeams } = await import("@/lib/teams/acting");
+const { siteOwnerTeams } = await import("@/lib/teams/address-team");
+const { NoTeamError } = await import("@/lib/teams/store");
 
 /**
  * The settings row, put back after every case.
@@ -288,15 +290,28 @@ describe("base settings across teams", () => {
     }
   });
 
-  it("go to the plain English team for someone acting in no English team", async () => {
-    // A second English team leaves the caller in none of them.
+  it("go to the plain English team for a site owner in no English team", async () => {
     const other = await newTeamIn("enUS", false);
     try {
-      await writeRaceTags({ dwarf: "[gruff]" }, null);
+      await asTeams(await siteOwnerTeams(new Map()), () => writeRaceTags({ dwarf: "[gruff]" }, null));
 
       const { rows } = await asSystem.query(`select "raceTags" from "generation_setting" where "teamId" = $1`, [
         await plainTeam("enUS"),
       ]);
+      expect(rows[0].raceTags).toEqual({ dwarf: "[gruff]" });
+    } finally {
+      await dropTeam(other);
+    }
+  });
+
+  it("are not written by somebody in none of English's teams", async () => {
+    const english = await plainTeam("enUS");
+    await asTeam("enUS", english, () => writeRaceTags({ dwarf: "[gruff]" }, null));
+    const other = await newTeamIn("enUS", false);
+    try {
+      await expect(writeRaceTags({ orc: "[theirs]" }, null)).rejects.toBeInstanceOf(NoTeamError);
+
+      const { rows } = await asSystem.query(`select "raceTags" from "generation_setting" where "teamId" = $1`, [english]);
       expect(rows[0].raceTags).toEqual({ dwarf: "[gruff]" });
     } finally {
       await dropTeam(other);

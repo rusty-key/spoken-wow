@@ -831,9 +831,11 @@ local lineBottom = Skin.headerDivider:GetHeight() * 0.8
 Expect("...as far under the divider's line as the words are under it",
     math.abs((pictureTop - lineBottom) - (-WordsTop() - (pictureTop + Skin.picture:GetHeight()))) < 1, true)
 Spoken:StopAll()
-quests:Enqueue(H.Clip({ length = 30, present = { header = "Mulgore", label = "Mulgore", portrait = { kind = "none" } } }))
+quests:Enqueue(H.Clip({ length = 30, present = { header = "Beached Sea Turtle", label = "Beached Sea Turtle",
+    portrait = { kind = "none" } } }))
 Skin:Update()
-Expect("a name the same as the line's own is said once, in the title", Skin.name:GetText() .. "|" .. Skin.title.text:GetText(), "|Mulgore")
+Expect("a giver named as its quest is still named over the title", Skin.name:GetText() .. "|" .. Skin.title.text:GetText(),
+    "Beached Sea Turtle|Beached Sea Turtle")
 Spoken:StopAll()
 
 ---------------------------------------------------------------- the words' edges

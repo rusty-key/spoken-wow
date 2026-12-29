@@ -698,9 +698,12 @@ Expect("...with a link to the Bosses page, which has the download", opened, stor
 Expect("...noted for the character", SpokenBossesCharacter.storiesRead["36:edwin vancleef"], true)
 Clear()
 SpokenBossesCharacter.found["36:edwin vancleef"] = nil
+local stopped = H.Clip({ priority = "low", length = 30 })
+SpokenEnv.Sources:Register("stopped", { title = "Stopped" }):Enqueue(stopped)
 Q:PauseQueue()
 Bosses:ForgetStories()
 Bosses:EncounterEnded(edwin.id, 1)
+stopped.source:Remove(stopped)
 Expect("a story waiting behind a stop is queued", Showing(), EDWIN)
 Expect("...as low as gossip", Q:GetCurrentSound().priority, "low")
 Expect("...and not noted until it shows", SpokenBossesCharacter.storiesRead["36:edwin vancleef"], nil)

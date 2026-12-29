@@ -117,17 +117,25 @@ test("English builds its Gossip pack with the barks and their quieter copies, an
   assert.ok(!(await calls("koKR")).flat().some((arg) => /bark/.test(arg)));
 });
 
-test("a Retail release exports to files of its own and builds from them, never Classic's committed ones", async () => {
+test("a Retail release exports its ignore list to a file of its own and builds from it, never Classic's committed one", async () => {
   const root = fileURLToPath(new URL("../..", import.meta.url));
   const team = { ...plain("enUS"), slug: "stories", packName: "slug", game: "retail" };
   const calls = [];
   for (const [, step] of await questsSteps("enUS", { root, plan: releasePlan("quests", "enUS", team), run: (_tool, args) => calls.push(args) })) await step();
-  const own = ["--corpus", `${root}build/quests/retail/enUS/corpus.json.gz`];
   const ignored = ["--ignored", `${root}build/quests/retail/enUS/ignored.json`];
-  assert.deepEqual(calls[0], ["cli-main.py", "export-corpus", ...own]);
-  assert.deepEqual(calls[1], ["cli-main.py", "export-ignores", "--lang", "enUS", ...ignored]);
+  assert.deepEqual(calls[0], ["cli-main.py", "export-ignores", "--lang", "enUS", ...ignored]);
   const builds = calls.filter(([, command]) => command === "build");
   assert.ok(builds.length > 0);
-  for (const args of builds) for (const flags of [own, ignored]) assert.deepEqual(args.slice(args.indexOf(flags[0]), args.indexOf(flags[0]) + 2), flags);
+  for (const args of builds) assert.deepEqual(args.slice(args.indexOf("--ignored"), args.indexOf("--ignored") + 2), ignored);
   assert.ok(!calls.flat().some((arg) => /bark/.test(arg)));
+});
+
+test("a release builds from the database, with no corpus file between", async () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  for (const team of [plain("enUS"), { ...plain("enUS"), slug: "stories", packName: "slug", game: "retail" }]) {
+    const calls = [];
+    for (const [, step] of await questsSteps("enUS", { root, plan: releasePlan("quests", "enUS", team), run: (_tool, args) => calls.push(args) })) await step();
+    assert.ok(calls.some(([, command]) => command === "build"));
+    assert.ok(!calls.flat().some((arg) => /corpus\.json|^--corpus$|^export-corpus$/.test(arg)));
+  }
 });

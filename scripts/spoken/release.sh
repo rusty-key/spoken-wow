@@ -38,4 +38,13 @@ node "$REPO/scripts/lib/changelog.mjs" section "$CHANGELOG" "$version" >/dev/nul
   exit 1
 }
 
+# The tag's workflow needs this to work, and runs after the stores have the zip. A failure there
+# is on a pushed tag, which a rerun cannot fix.
+zip_path="${DIST:-$REPO/dist}/Spoken-$version.zip"
+[ -f "$zip_path" ] || { echo "error: $zip_path not found; run make package-spoken first" >&2; exit 1; }
+node "$REPO/scripts/spoken/release-json.mjs" "$zip_path" >/dev/null || {
+  echo "error: cannot list the clients of $(basename "$zip_path") for WowUp; nothing was released" >&2
+  exit 1
+}
+
 exec "$REPO/scripts/quests/release.sh" ${passed[@]+"${passed[@]}"} spoken

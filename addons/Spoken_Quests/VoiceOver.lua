@@ -695,6 +695,8 @@ local defaults = {
             -- reads, so they are Spoken's settings now.
             StopAudioOnDisengage = false,
             StopOnAccept = true,
+            -- Off, the progress text plays to its end on the reward page, and the reward's waits.
+            StopProgressOnReward = true,
             -- On, the NPC's own greeting is heard and what Spoken reads waits for it
             -- (GreetingFirst.lua); off, Silence NPC Voices cuts it where a pack has one.
             GreetingFirst = false,
@@ -1160,8 +1162,10 @@ function Addon:OnInitialize()
                 tostring(questID)))
             local visibleEvent = GetVisibleQuestEvent()
             -- An auto turn-in shows the progress page for less than the 0.4 s above: read it
-            -- before the reward page marks it passed over. Read After Accepting never reads it.
-            if visibleEvent == "QUEST_COMPLETE" and not self.db.profile.Audio.ReadAfterAccept then
+            -- before the reward page marks it passed over. Read After Accepting never reads it, and
+            -- under Stop Progress Text on Reward Page it would be stopped already.
+            if visibleEvent == "QUEST_COMPLETE" and not self.db.profile.Audio.ReadAfterAccept
+                and not self:StopsProgressOnReward() then
                 ReplayQuestSnapshots("the reward page replaced it before it could stabilize", questID,
                     PROGRESS_ONLY, true)
             end
@@ -1280,6 +1284,7 @@ function Addon:OnInitialize()
             -- Through pcall because a snapshot is a fallback, and a client that refuses one
             -- of these globals must not stop the event from being recorded.
             pcall(CaptureQuestSnapshot, event)
+            pcall(self.StopReplacedLines, self, event)
             pcall(self.MuteGreetingAhead, self, event)
             pcall(HoldForBody)
         end
@@ -1289,6 +1294,9 @@ function Addon:OnInitialize()
     local lastDispatch = {}
     local dispatching = {}
     local function DispatchDirectEvent(event, source)
+        if SPEECH_EVENTS[event] then
+            self:StopReplacedLines(event)
+        end
         local now = GetTime()
         if dispatching[event] or lastDispatch[event] and now - lastDispatch[event] < 0.5 then
             return
@@ -1592,6 +1600,16 @@ function Addon:MarkQuestTurnedIn(questID)
     Player:RefreshConfig()
 end
 
+local function TurnInOf(soundData)
+    for _, record in ipairs(QuestTurnInRecords()) do
+        for _, line in ipairs(record.soundData) do
+            if line == soundData then
+                return record
+            end
+        end
+    end
+end
+
 --- Whether closing the window stops `soundData`, at once or after the accept grace, as
 --- QUEST_FINISHED and GOSSIP_CLOSED do. DialogueUI tells the game only after hiding its window, and
 --- the narrator must not show the line in between.
@@ -1604,14 +1622,51 @@ function Addon:EndsWithWindow(soundData)
     if offer and offer.soundData == soundData then
         return audio.StopOnAccept or not offer.accepted
     end
-    for _, record in ipairs(QuestTurnInRecords()) do
-        for _, line in ipairs(record.soundData) do
-            if line == soundData then
-                return audio.StopOnAccept or not record.turnedIn
+    local turnIn = TurnInOf(soundData)
+    if turnIn then
+        return audio.StopOnAccept or not turnIn.turnedIn
+    end
+    return self:IsPageLine(soundData) or soundData ~= nil and closingGossipLines[soundData] == true
+end
+
+function Addon:StopsProgressOnReward()
+    local audio = self.db.profile.Audio
+    return audio.StopAudioOnDisengage and audio.StopProgressOnReward
+end
+
+--- With Stop When Window Closes on, stops the lines whose text `event`'s page has just replaced.
+--- A trainer's or vendor's window has no text to replace them, so they play on there.
+---@param event string
+function Addon:StopReplacedLines(event)
+    if not self.db.profile.Audio.StopAudioOnDisengage then
+        return
+    end
+    local speech = SPEECH_EVENTS[event]
+    local shown = speech and speech.text()
+    -- Gossip text can arrive after its event, and until then it replaces nothing.
+    if speech and not (shown and shown:find("%S")) then
+        return
+    end
+    local queued = Player:Queued()
+    -- From the last, so a waiting line does not start as the speaking one goes.
+    for i = #queued, 1, -1 do
+        local line = queued[i]
+        if Enums.SoundEvent:IsGossipEvent(line.event) then
+            if speech and line.text == shown then
+                -- Back on the page it was read from, so it ends with this window again.
+                currentGossipSoundData = line
+            else
+                Player:Remove(line)
+            end
+        elseif event == "QUEST_COMPLETE" and line.event == Enums.SoundEvent.QuestProgress
+            and self:StopsProgressOnReward() then
+            local turnIn = TurnInOf(line)
+            -- After a hand-in, Stop Narration When Accepting decides.
+            if turnIn and not turnIn.turnedIn then
+                Player:Remove(line)
             end
         end
     end
-    return self:IsPageLine(soundData) or soundData ~= nil and closingGossipLines[soundData] == true
 end
 
 function ResolveQuestID(source, questID, questTitle, targetName, questText, quiet)
@@ -2369,8 +2424,8 @@ function Addon:GOSSIP_SHOW(event, manual)
 end
 
 --- Stops a gossip or greeting line whose window closed, unless the player is still with its NPC.
---- An option that opens the NPC's trainer, vendor or quest closes the gossip or greeting window
---- too; the "npc" unit lasts while any of that NPC's windows is open, so it tells the two apart.
+--- An option that opens the NPC's trainer or vendor closes the gossip or greeting window too; the
+--- "npc" unit lasts while any of that NPC's windows is open, so it tells the two apart.
 function Addon:StopGossipOnceNPCLeft(soundData)
     closingGossipLines[soundData] = true
     self:ScheduleTimer(function()

@@ -65,7 +65,7 @@ Bridge:Setup()
 local driver = Bridge.driver
 Expect("with Immersion's talk box the bridge is built", driver ~= nil, true)
 VO.DataModules:Register("TestPack", {
-    SoundLengthLookupByFileName = { ["101-accept"] = 12, ["101-progress"] = 12 },
+    SoundLengthLookupByFileName = { ["101-accept"] = 12, ["101-progress"] = 12, ["101-complete"] = 12 },
     GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
 })
 stub.Advance(2)
@@ -164,10 +164,11 @@ Expect("Immersion closing gives its timer back", fs.ticking, true)
 ---------------------------------------------------------------- the reward page
 -- Continue fires QUEST_FINISHED between the progress and reward pages. Immersion keeps the game's
 -- quest frame hidden, so its window is the only sign the dialog is still open.
-do
+for _, stops in ipairs({ true, false }) do
     local audio = VO.Addon.db.profile.Audio
-    audio.StopAudioOnDisengage = true
+    audio.StopAudioOnDisengage, audio.StopProgressOnReward = true, stops
     Spoken:StopAll()
+    Immersion.fadeState = nil
     Immersion:Show()
     world.questID = 101
     world.progressText = "Have you thinned out the wolves yet?"
@@ -185,7 +186,9 @@ do
     Show("QUEST_COMPLETE", world.rewardText)
     stub.FireEvent("QUEST_COMPLETE")
     Tick(0.6)
-    Expect("...which plays on over the reward page", Spoken:GetCurrent(), progress)
+    local reward = Spoken:GetCurrent()
+    Expect("...which " .. (stops and "gives way to the reward page's" or "plays on over the reward page"),
+        reward and reward.fileName, stops and "101-complete" or "101-progress")
     -- The window hides only after a half-second fade, so it is still shown when the close timer runs.
     Immersion.fadeState = "out"
     world.questID = 0
