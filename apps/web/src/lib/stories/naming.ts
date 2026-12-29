@@ -33,7 +33,7 @@ export function storyClipId(story: string, key: string, race: string, gender: st
   return `${storyLineId(story, key)}:${race}-${gender}`;
 }
 
-/** Store-relative and extension-less, as a place's is. */
+/** Store-relative and extension-less. */
 export function storyClipFile(story: string, key: string, race: string, gender: string): string {
   return `${story}/${key}-${race}-${gender}`;
 }

@@ -19,7 +19,6 @@ export const isVersion = (value: unknown): value is number =>
 
 export const noStory = (id: string) => Response.json({ error: `no story ${id}` }, { status: 404 });
 
-/** Runs `work` for a token that may use stories, and answers what the store refuses. */
 export async function withStoriesToken(
   request: Request,
   need: "read" | "write",
@@ -64,7 +63,7 @@ export async function fieldsOf(request: Request, fields: string[]): Promise<Reco
   return unknown === undefined ? body : invalid(`unknown field ${unknown}: this takes ${fields.join(", ")}`);
 }
 
-/** A stored story as the API gives it. `story` can be sent back as it is. */
+/** `story` can be sent back as it is. */
 export function storyAnswer({ id, version, doc, archivedAt, note, createdAt }: StoredStory) {
   return { id, version, story: doc, archivedAt, note, createdAt };
 }

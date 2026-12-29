@@ -1,5 +1,3 @@
-// Stories in Postgres: one document per version, and the writes that change which is current.
-//
 // SERVER ONLY. English is the only language stories have; the column is there for the others.
 
 import "server-only";
@@ -274,7 +272,7 @@ export async function saveStory(args: {
   }
 }
 
-/** Makes an earlier version current again, as restoring a take does: nothing new is written. */
+/** Makes an earlier version current again without writing a new one. */
 export async function restoreStory(args: {
   id: string;
   version: number;
