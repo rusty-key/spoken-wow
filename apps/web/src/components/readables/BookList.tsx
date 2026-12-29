@@ -32,6 +32,7 @@ type Props = {
   sounding: boolean;
   onPlay: (line: ResultLine) => void;
   onRegenerate: (line: ResultLine) => void;
+  onRegenerateBook: (line: ResultLine) => void;
   /** Narrowing to one book, from its name. */
   onSelectBook: (line: ResultLine) => void;
   bookHref: (line: ResultLine) => string;
@@ -88,6 +89,7 @@ export function BookList({
   sounding,
   onPlay,
   onRegenerate,
+  onRegenerateBook,
   onSelectBook,
   bookHref,
   onClearDirty,
@@ -141,6 +143,8 @@ export function BookList({
                   onSelectBook={onSelectBook}
                   bookHref={bookHref}
                   onRename={onRename}
+                  onRegenerate={canRegenerate ? onRegenerateBook : null}
+                  busy={lines.some((other) => other.bookId === line.bookId && rowStates[other.id]?.phase === "busy")}
                 />
               )}
               <PageRow

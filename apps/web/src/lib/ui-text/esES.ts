@@ -361,6 +361,8 @@ const esES: Dictionary = {
       makeLiveText: "Convertir este en el texto activo",
       generate: "Generar",
       regenerate: "Regenerar",
+      regeneratePage: "Regenerar página",
+      regenerateBook: "Regenerar libro",
       generatingAlready: "Ya se está generando",
       edit: "Editar",
       report: "Informar de un problema",
@@ -448,6 +450,7 @@ const esES: Dictionary = {
         regenerateForPlace: "Regenerar {subject}",
         generateForPage: "Generar la página {page} de {title}",
         regenerateForPage: "Regenerar la página {page} de {title}",
+        regenerateForBook: "Regenerar todas las páginas de {title} en una sola lectura",
         cannotVoice: "Esto no se puede doblar: {reason}",
       },
       batch: {

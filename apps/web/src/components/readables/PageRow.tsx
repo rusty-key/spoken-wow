@@ -76,12 +76,17 @@ export function BookHeader({
   onSelectBook,
   bookHref,
   onRename,
+  onRegenerate,
+  busy,
 }: {
   line: ResultLine;
   columns: number;
   onSelectBook: (line: ResultLine) => void;
   bookHref: (line: ResultLine) => string;
   onRename: ((line: ResultLine) => void) | null;
+  /** Null for a viewer who may not regenerate. */
+  onRegenerate: ((line: ResultLine) => void) | null;
+  busy: boolean;
 }) {
   const t = useUiText();
   return (
@@ -98,6 +103,19 @@ export function BookHeader({
           {/* Which object or item opens it: two objects sharing a name is why the addon needs a checksum. */}
           <span className="cat-ids"> · {line.ownerIds.join(", ")}</span>
         </span>
+        {/* A one-page book is its page, whose row has the button. */}
+        {onRegenerate && line.pageCount > 1 && (
+          <button
+            type="button"
+            className="bs-btn bs-btn-text cat-act float-right"
+            aria-label={fill(t.catalogue.row.actions.regenerateForBook, { title: line.title })}
+            title={busy ? t.catalogue.row.generatingAlready : fill(t.catalogue.row.actions.regenerateForBook, { title: line.title })}
+            disabled={busy}
+            onClick={() => onRegenerate(line)}
+          >
+            {t.catalogue.row.regenerateBook}
+          </button>
+        )}
       </th>
     </tr>
   );
@@ -133,7 +151,11 @@ export function PageRow({
   const subject = fill(t.catalogue.row.actions.pageSubject, { page: line.pageNumber, title: line.title });
   const needsTake = canRegenerate && line.generatable && (!playable || line.state === "stale");
   const generate: RowAction = {
-    label: playable ? t.catalogue.row.regenerate : t.catalogue.row.generate,
+    label: !playable
+      ? t.catalogue.row.generate
+      : line.pageCount > 1
+        ? t.catalogue.row.regeneratePage
+        : t.catalogue.row.regenerate,
     aria: fill(
       playable ? t.catalogue.row.actions.regenerateForPage : t.catalogue.row.actions.generateForPage,
       { page: line.pageNumber, title: line.title },

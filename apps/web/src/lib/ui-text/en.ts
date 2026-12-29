@@ -382,6 +382,8 @@ export const EN = {
       makeLiveText: "Make this the live text",
       generate: "Generate",
       regenerate: "Regenerate",
+      regeneratePage: "Regenerate page",
+      regenerateBook: "Regenerate book",
       generatingAlready: "Generating already",
       edit: "Edit",
       report: "Report a problem",
@@ -470,6 +472,7 @@ export const EN = {
         regenerateForPlace: "Regenerate {subject}",
         generateForPage: "Generate page {page} of {title}",
         regenerateForPage: "Regenerate page {page} of {title}",
+        regenerateForBook: "Regenerate every page of {title} in one reading",
         cannotVoice: "This cannot be voiced: {reason}",
       },
       batch: {

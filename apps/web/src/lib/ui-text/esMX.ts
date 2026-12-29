@@ -361,6 +361,8 @@ const esMX: Dictionary = {
       makeLiveText: "Convertir este en el texto activo",
       generate: "Generar",
       regenerate: "Regenerar",
+      regeneratePage: "Regenerar página",
+      regenerateBook: "Regenerar libro",
       generatingAlready: "Ya se está generando",
       edit: "Editar",
       report: "Reportar un problema",
@@ -448,6 +450,7 @@ const esMX: Dictionary = {
         regenerateForPlace: "Regenerar {subject}",
         generateForPage: "Generar la página {page} de {title}",
         regenerateForPage: "Regenerar la página {page} de {title}",
+        regenerateForBook: "Regenerar todas las páginas de {title} en una sola lectura",
         cannotVoice: "Esto no se puede doblar: {reason}",
       },
       batch: {
