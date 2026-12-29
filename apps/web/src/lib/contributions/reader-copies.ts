@@ -73,7 +73,7 @@ const casings = (word: string) => {
   return [word, lower, lower.charAt(0).toUpperCase() + lower.slice(1)];
 };
 
-/** A race includes its short word, so two branches that both say 天裔 (koKR 스카이본) count as one race. */
+/** A race includes its short word, which both Skyborne branches show (zhCN 天裔, koKR 스카이본). */
 function readerOf(fields: Record<string, string>): Reader {
   const answered = (...keys: string[]) => keys.flatMap((key) => (fields[key] ? [fields[key]] : []));
   const race = answered("readerRace").flatMap(raceWordsOf);
@@ -116,7 +116,6 @@ export function judgeReaderWords(
   const words = readerWords(own);
   if (words.length === 0 || words.length > MOST_WORDS) return null;
 
-  const mine = readerOf(own.fields);
   const seen = words.map(() => ({ asWritten: [] as string[], asTheirs: [] as string[] }));
   for (const copy of copies) {
     if (copy.id === row.id) continue;
@@ -127,8 +126,9 @@ export function judgeReaderWords(
     if (!match) continue;
     words.forEach((word, index) => {
       const their = theirs[word.kind];
-      // A reader of the same class or race sees the same word either way.
-      if (their.length === 0 || their.some((one) => mine[word.kind].includes(one))) return;
+      // A reader the game calls by this word sees it whether it is theirs or the line's own. Read off
+      // the word, not the race: the Skyborne branches share the short word but not their full names.
+      if (their.length === 0 || their.includes(word.word.toLowerCase())) return;
       const shown = match[index + 1].toLowerCase();
       if (shown === word.word.toLowerCase()) seen[index].asWritten.push(theirs.label[word.kind]);
       else if (their.includes(shown)) seen[index].asTheirs.push(theirs.label[word.kind]);
