@@ -14,7 +14,7 @@ the corpus, and building a pack from audio/ once `make quests-sounds` has assemb
     export-locale-text  Postgres -> one language's gossip text and names   before its Gossip pack
     export-giver-names  Postgres -> the addon's translated quest-giver names   after import-locale
     export-gossip-text  Postgres -> the addon's gossip text per client locale, and aliases
-    export-chatter-lines  corpus -> the addon's World Chatter lines             after export-corpus
+    export-chatter-lines  Postgres -> the addon's World Chatter lines
     build         Postgres + audio/ -> dist/<module>        per release
     install       dist/<module> -> WoW AddOns               per release
 """
@@ -110,7 +110,6 @@ lxt.add_argument("--out", required=True, help="e.g. build/quests/esMX/locale-tex
 gvn = subparsers.add_parser(
     "export-giver-names",
     help="Every other language's quest-giver names -> the addon's Locale/Names/<lang>.lua.")
-gvn.add_argument("--corpus", default=DEFAULT_CORPUS_PATH)
 gvn.add_argument("--out-dir", required=True, help="e.g. ../../addons/Spoken_Quests/Locale/Names")
 
 gst = subparsers.add_parser(
@@ -123,7 +122,6 @@ gst.add_argument("--aliases", default=DEFAULT_ALIASES_PATH,
 chl = subparsers.add_parser(
     "export-chatter-lines",
     help="What NPCs say in the world (source chatter) -> the addon's ChatterLines.lua.")
-chl.add_argument("--corpus", default=DEFAULT_CORPUS_PATH)
 chl.add_argument("--out", default=None, help="default: addons/Spoken_Quests/ChatterLines.lua")
 
 bld = subparsers.add_parser(
@@ -254,7 +252,7 @@ elif args.mode == "export-locale-text":
 
 elif args.mode == "export-giver-names":
     from tts_cli.corpus_db import export_giver_names
-    export_giver_names(args.corpus, args.out_dir)
+    export_giver_names(args.out_dir)
 
 elif args.mode == "export-gossip-text":
     from tts_cli.corpus_db import export_gossip_text
@@ -262,7 +260,8 @@ elif args.mode == "export-gossip-text":
 
 elif args.mode == "export-chatter-lines":
     from tts_cli.chatter_lines import DEFAULT_OUT, export_chatter_lines
-    lines, speakers = export_chatter_lines(load_corpus(args.corpus), args.out or DEFAULT_OUT)
+    from tts_cli.corpus_db import read_corpus
+    lines, speakers = export_chatter_lines(read_corpus(), args.out or DEFAULT_OUT)
     print(f"wrote {lines} lines across {speakers} speakers")
 
 elif args.mode == "build":

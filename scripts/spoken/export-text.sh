@@ -25,7 +25,6 @@ WRITES=(addons pipelines/quests/corpus pipelines/readables/book-info.json)
 
 # In this order: each step reads files the ones before it wrote.
 STEPS=(
-  "quests-export-corpus"
   "quests-export-ignores"
   "quests-compendium ARGS=--no-db"
   "quests-compendium-text"
@@ -49,9 +48,9 @@ fi
 
 python=pipelines/quests/.venv/bin/python
 [ -x "$python" ] || python=python3
-"$python" -c 'import psycopg2, pymysql' 2>/dev/null || {
-  echo "error: the quests exports need psycopg2 and PyMySQL in pipelines/quests/.venv:" >&2
-  echo "  pipelines/quests/.venv/bin/pip install -r pipelines/quests/requirements-extract.txt" >&2
+"$python" -c 'import psycopg2' 2>/dev/null || {
+  echo "error: the quests exports need psycopg2 in pipelines/quests/.venv:" >&2
+  echo "  pipelines/quests/.venv/bin/pip install -r pipelines/quests/requirements.txt" >&2
   exit 1
 }
 
@@ -70,7 +69,7 @@ for i in "${!STEPS[@]}"; do
   eta=""
   [ "$i" -eq 0 ] || eta=", about $((SECONDS * (total - i) / i))s left"
   echo "==> [$((i + 1))/$total] ${STEPS[$i]} (${SECONDS}s$eta)"
-  # DROPLET is emptied because export-corpus compares LOCAL_DB with production and asks when they
+  # DROPLET is emptied because check-synced compares LOCAL_DB with production and asks when they
   # differ; this run reads production itself.
   # shellcheck disable=SC2086 -- a step is a target and its arguments
   make --no-print-directory ${STEPS[$i]} DROPLET=

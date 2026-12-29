@@ -1271,7 +1271,7 @@ def _current_names(cur, lang=None, t=CLASSIC):
     return cur.fetchall()
 
 
-def export_giver_names(corpus_path, out_dir, verbose=True):
+def export_giver_names(out_dir, verbose=True):
     """Every other client language's quest-giver names -> one addon Lua file per language.
 
     A team's language no client runs in has names too, but no client would load its file.
@@ -1281,7 +1281,7 @@ def export_giver_names(corpus_path, out_dir, verbose=True):
     from tts_cli.gossip_text import CLIENT_LOCALES
     from tts_cli.ignores import load_pack_ignored
 
-    corpus = load_corpus(corpus_path)
+    corpus = read_corpus()
     found = givers(corpus, load_pack_ignored(corpus))
     conn = connect()
     try:

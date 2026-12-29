@@ -438,8 +438,8 @@ export-gossip-text: ## quest_line, broadcast_text -> addons/Spoken_Quests/Gossip
 	@$(QUESTS_CLI) export-gossip-text --out-dir $(abspath addons/Spoken_Quests/Gossip)
 
 # What NPCs say out loud in the world, for World Chatter to match. Committed into the addon so packaging
-# it needs no database; read from the corpus, so rerun after export-corpus.
-export-chatter-lines: ## corpus chatter lines -> addons/Spoken_Quests/ChatterLines.lua
+# it needs no database.
+export-chatter-lines: ## quest_line chatter lines -> addons/Spoken_Quests/ChatterLines.lua
 	@$(QUESTS_CLI) export-chatter-lines --out $(abspath addons/Spoken_Quests/ChatterLines.lua)
 
 # The Gossip pack's barks: what plays, what the game mutes, and each creature's type, read by the

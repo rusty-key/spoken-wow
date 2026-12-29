@@ -42,7 +42,7 @@ database, so every release exports them again. On the release branch, before any
 
 1. `make addon-text`. It reads production through an ssh tunnel, in read-only sessions, and
    writes every file in the order they depend on each other. It needs `SPOKEN_DROPLET`,
-   `pnpm install` and `pipelines/quests/.venv` with psycopg2 and PyMySQL.
+   `pnpm install` and `pipelines/quests/.venv` with its `requirements.txt`.
 2. Read its report: the lines added and removed in each file. Look through the diff of anything
    that lost many lines.
 3. Commit the result alone, as `Export text from production`, so the version bump stays readable
