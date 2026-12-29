@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { StoriesPage } from "@/components/stories/StoriesPage";
 import { StoryList } from "@/components/stories/StoryList";
+import { clipCounts } from "@/lib/stories/clips";
 import { listStories } from "@/lib/stories/store";
 import { zoneIds } from "@/lib/stories/zones";
 
@@ -14,11 +15,11 @@ export default function Page({ params }: { params: Promise<{ lang: string }> }) 
   return (
     <StoriesPage params={params}>
       {async () => {
-        const stories = (await Promise.all([listStories({ archived: false }), listStories({ archived: true })])).flat();
+        const [current, archived, clips] = await Promise.all([listStories({ archived: false }), listStories({ archived: true }), clipCounts()]);
         return (
           // Suspense is required: StoryList calls useSearchParams().
           <Suspense>
-            <StoryList stories={stories} zones={[...zoneIds]} />
+            <StoryList stories={[...current, ...archived]} zones={[...zoneIds]} clips={Object.fromEntries(clips)} />
           </Suspense>
         );
       }}

@@ -43,6 +43,8 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
+      // Read beside every story. Its own tests are in voicing.test.tsx.
+      if (url.endsWith("/clips")) return Response.json({ clips: [] });
       sent.push({ method: init.method!, url, body: init.body ? JSON.parse(init.body as string) : undefined });
       const answer = answers.shift()!;
       return Response.json(answer.body, { status: answer.status });
@@ -54,7 +56,7 @@ afterEach(cleanup);
 function show(initial: StoryAnswer | null) {
   render(
     <LangProvider lang="enUS">
-      <StoryEditor initial={initial} zones={[["The Barrens", 1413], ["Durotar", 1411]]} />
+      <StoryEditor initial={initial} zones={[["The Barrens", 1413], ["Durotar", 1411]]} ai={false} />
     </LangProvider>,
   );
   return userEvent.setup();

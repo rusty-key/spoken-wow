@@ -249,7 +249,7 @@ export async function queueBatch(
     // of ids the visitor was shown, and quoting one set while queueing another is the
     // failure the quote exists to prevent.
     // The quests lines queued by id are barks.
-    | { source: "places" | "readables" | "bosses" | "quests"; lineIds: string[] },
+    | { source: "places" | "readables" | "bosses" | "quests" | "stories"; lineIds: string[] },
   label: string,
   place: Place,
 ): Promise<QueuedBatch | { error: string; noKey: boolean } | null> {

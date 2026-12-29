@@ -10,6 +10,7 @@ import { fieldsOf, isVersion, noStory, storyAnswer } from "./api";
 import { currentClips, withAudio } from "./clips";
 import { isStoryId } from "./naming";
 import { readStory, restoreStory, saveStory, setArchived, storyVersions } from "./store";
+import type { Clip } from "./types";
 
 const MAX_BYTES = 256 * 1024;
 
@@ -21,7 +22,7 @@ export async function getStory(id: string): Promise<Response> {
 }
 
 /** Where the audio of each of a story's clips stands. None for an archived story. */
-export async function clipsAnswer(id: string) {
+export async function clipsAnswer(id: string): Promise<Clip[]> {
   return (await withAudio(await currentClips(BASE_LANG, [id]))).map(
     ({ id: clip, key, race, gender, file, state, dirty, version, takes }) => ({
       id: clip,

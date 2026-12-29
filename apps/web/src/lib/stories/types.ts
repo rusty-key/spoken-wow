@@ -49,4 +49,19 @@ export function linePath(part: number, line: number): string {
 
 export const CLIP_STATES = ["ready", "outdated", "missing", "no-voice"] as const;
 export type ClipState = (typeof CLIP_STATES)[number];
+/** A clip as the routes answer with it. Its text and voice stay on the server. */
+export type Clip = {
+  id: string;
+  /** The id of the line it says. */
+  line: string;
+  /** `orc-male`. */
+  teller: string;
+  file: string;
+  state: ClipState;
+  /** A pronunciation it uses changed after it was made. */
+  dirty: boolean;
+  /** The live take's, null without one. */
+  version: number | null;
+  takes: number;
+};
 export type ClipCounts = Record<ClipState | "total", number>;

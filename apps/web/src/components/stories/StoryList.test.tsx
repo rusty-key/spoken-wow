@@ -32,6 +32,10 @@ const STORIES = [
   story("wall", { title: "The Wall", teller: "alliance" }),
   story("old", { title: "Old Tale", archivedAt: "2026-12-29T10:00:00Z" }),
 ];
+const CLIPS = {
+  wife: { total: 8, ready: 5, outdated: 2, missing: 1, "no-voice": 0 },
+  wall: { total: 8, ready: 6, outdated: 0, missing: 0, "no-voice": 2 },
+};
 
 beforeEach(() => {
   viewer.role = "admin";
@@ -42,7 +46,7 @@ function titles(query: string): string[] {
   address.query = query;
   render(
     <LangProvider lang="enUS">
-      <StoryList stories={STORIES} zones={[["The Barrens", 1413]]} />
+      <StoryList stories={STORIES} zones={[["The Barrens", 1413]]} clips={CLIPS} />
     </LangProvider>,
   );
   return screen.queryAllByRole("row").slice(1).map((row) => row.querySelector("a")!.textContent!);
@@ -52,10 +56,18 @@ it.each([
   ["", ["Mankrik's Wife", "The Wall"]],
   ["q=barrens", ["Mankrik's Wife"]],
   ["teller=alliance", ["The Wall"]],
+  ["audio=needed", ["Mankrik's Wife"]],
+  ["audio=ready", ["The Wall"]],
   ["archived=1", ["Old Tale"]],
   ["q=nothing", []],
 ])("?%s lists %j", (query, expected) => {
   expect(titles(query)).toEqual(expected);
+});
+
+it("counts each story's clips", () => {
+  titles("");
+  expect(screen.getByText("5 / 8 ready, 2 outdated")).toBeTruthy();
+  expect(screen.getByText("6 / 8 ready")).toBeTruthy();
 });
 
 it("keeps the caret in the search as the list narrows", async () => {

@@ -200,6 +200,14 @@ module.exports = {
         // directory is deleted five deploys later.
         SPOKEN_BOSSES_AUDIO_HISTORY: `${SHARED}/audio-history/bosses`,
 
+        //--------------------------------------------------------------------------
+        // Stories
+        //--------------------------------------------------------------------------
+
+        // Every campfire story take. Has to be set: lib/takes/adapters.ts falls back to a path
+        // inside the release, and a release directory is deleted five deploys later.
+        SPOKEN_STORIES_AUDIO_HISTORY: `${SHARED}/audio-history/stories`,
+
         // DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL, SPOKEN_SECRET_KEY and
         // ELEVENLABS_DICTIONARY_ID.
         ...secrets,

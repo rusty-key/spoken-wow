@@ -3,12 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import ApiKeyRequiredDialog from "@/components/ApiKeyRequiredDialog";
 import { usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
+import RegenerateDialog from "@/components/RegenerateDialog";
+import RegenerationPanel from "@/components/RegenerationPanel";
 import { useCan } from "@/components/useCan";
-import { localeHref } from "@/lib/lang";
+import { useSounding } from "@/components/useSounding";
+import { stopQueue } from "@/lib/generation/client";
+import { localeHref, withLang } from "@/lib/lang";
 import { isStoryId } from "@/lib/stories/naming";
-import type { Problem } from "@/lib/stories/types";
+import type { Clip, Problem } from "@/lib/stories/types";
 import { validateStory } from "@/lib/stories/validate";
 import { cn } from "@/lib/utils";
 
@@ -17,18 +22,24 @@ import { callStories, type Failure, type StoryAnswer } from "./client";
 import { draftOf, inputOf, settled, slugOf, type Draft } from "./draft";
 import { HistoryDialog } from "./HistoryDialog";
 import { PartsEditor } from "./PartsEditor";
+import { StoryAudioBar } from "./StoryAudioBar";
 import { useLeaveGuard } from "./useLeaveGuard";
+import { useStoryAudio } from "./useStoryAudio";
 
 const same = (a: Draft, b: Draft) => JSON.stringify(inputOf(a)) === JSON.stringify(inputOf(b));
 
 /** A new story's first save, for the page of its own that takes over from this one. */
 let firstSave: { id: string; warnings: Problem[] } | null = null;
 
-/** `initial` is null for a new story, which gets its address with its first save. */
-export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; zones: [name: string, id: number][] }) {
+/**
+ * `initial` is null for a new story, which gets its address with its first save. `ai`: whether the
+ * team worked in may use AI tools; a voice actor team voices nothing here.
+ */
+export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | null; zones: [name: string, id: number][]; ai: boolean }) {
   const place = usePlace();
   const router = useRouter();
-  const mayEdit = useCan()("text");
+  const may = useCan();
+  const mayEdit = may("text");
 
   const [stored, setStored] = useState(initial);
   const [draft, setDraft] = useState(() => draftOf(initial?.story ?? null));
@@ -48,8 +59,23 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
   const id = stored?.id ?? typedId ?? slugOf(draft.title);
   const archived = stored?.archivedAt != null;
   const readOnly = !mayEdit || archived;
+  const mayVoice = ai && may("regenerate") && !archived;
   const unsaved = !readOnly && !same(draft, clean);
   useLeaveGuard(!moving && (unsaved || saving));
+
+  // An archived story has no clips, which the version alone would not say.
+  const audio = useStoryAudio(archived ? null : (stored?.id ?? null), stored?.version ?? 0, mayVoice);
+  const player = useRef<HTMLAudioElement>(null);
+  const { sounding, events } = useSounding();
+  const [playing, setPlaying] = useState<string | null>(null);
+  const play = (clip: Clip) => {
+    const element = player.current!;
+    if (sounding && playing === clip.id) return element.pause();
+    setPlaying(clip.id);
+    // The version, since a new take has the same name and the browser would play the old one again.
+    element.src = withLang(place, `/api/stories/audio/${clip.file}.mp3?v=${clip.version}`);
+    void element.play().catch(() => {});
+  };
 
   const zoneIds = useMemo(() => new Map(zones), [zones]);
   const zoneNames = useMemo(() => new Map(zones.map(([name, zone]) => [zone, name])), [zones]);
@@ -148,6 +174,7 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
     setFailure(answer);
   }
 
+  const locked = saving || moving || readOnly;
   // Not on a new story, where the id is taken: loading that one would drop the text for another tale.
   const newer = failure?.status === 409 && stored && failure.currentVersion !== stored.version ? failure.currentVersion : null;
 
@@ -186,7 +213,7 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
         {archived && <p className="bs-panel p-4 text-sm">This story is archived. Unarchive it to edit it.</p>}
         {!mayEdit && <p className="text-muted-foreground text-sm">Editing needs the text permission in English.</p>}
 
-        <fieldset disabled={saving || moving || readOnly} className="grid min-w-0 gap-4">
+        <fieldset disabled={locked} className="grid min-w-0 gap-4">
           <AboutEditor draft={draft} zones={zoneNames} problemsAt={problemsAt} onChange={edit}>
             {!stored && (
               <div>
@@ -208,11 +235,23 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
               </div>
             )}
           </AboutEditor>
-          <PartsEditor parts={draft.parts} problemsAt={problemsAt} onChange={(parts) => edit({ parts })} />
         </fieldset>
+        {stored && !archived && <StoryAudioBar audio={audio} mayVoice={mayVoice} unsaved={unsaved} title={stored.story.title} />}
+        <PartsEditor
+          parts={draft.parts}
+          problemsAt={problemsAt}
+          disabled={locked}
+          voicing={{ audio, mayVoice, unsaved, playing: sounding ? playing : null, onPlay: play }}
+          onChange={(parts) => edit({ parts })}
+        />
 
+        {/* One stack, so the queue never covers Save. */}
+        <div className="sticky bottom-4 z-10 grid gap-2">
+        {mayVoice && (
+          <RegenerationPanel queue={audio.queue} note={audio.note} onStop={() => void stopQueue(place)} onDismiss={audio.dropNote} />
+        )}
         {!readOnly && (
-          <div className="bs-panel sticky bottom-4 z-10 flex flex-wrap items-center gap-3 p-3 shadow-lg">
+          <div className="bs-panel flex flex-wrap items-center gap-3 p-3 shadow-lg">
             <button type="button" className="bs-btn bs-btn-primary" disabled={saving || moving || (!unsaved && stored !== null)} onClick={() => void save()}>
               {saving ? "Saving…" : "Save"}
             </button>
@@ -252,12 +291,18 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
             )}
           </div>
         )}
+        </div>
         {readOnly && failure && (
           <p role="alert" className="text-destructive text-sm">
             {failure.error}
           </p>
         )}
 
+        <div {...events}>
+          <audio ref={player} className="hidden" />
+        </div>
+        <RegenerateDialog pending={audio.quote} status={audio.status} onConfirm={() => void audio.start()} onCancel={audio.forget} />
+        <ApiKeyRequiredDialog message={audio.keyRequired} onClose={audio.dropKeyRequired} />
         {history && stored && (
           <HistoryDialog
             id={stored.id}

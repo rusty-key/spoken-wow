@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { Teller } from "@/lib/stories/tellers";
 
 import { callStories } from "./client";
-import { TELLER_WORDS } from "./words";
+import { TELLER_WORDS, tellerName } from "./words";
 
 /** Which races and genders stories are voiced for, and in which voice. Site admins only. */
 export function TellersDialog({ onClose }: { onClose: () => void }) {
@@ -70,7 +70,7 @@ export function TellersDialog({ onClose }: { onClose: () => void }) {
               </thead>
               <tbody>
                 {tellers.map((teller) => {
-                  const name = `${names.race[teller.race] ?? teller.race}, ${names.gender[teller.gender].toLowerCase()}`;
+                  const name = tellerName(`${teller.race}-${teller.gender}`, names);
                   return (
                     <tr key={`${teller.race}-${teller.gender}`}>
                       <td>
