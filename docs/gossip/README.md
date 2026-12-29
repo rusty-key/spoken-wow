@@ -119,7 +119,8 @@ Spoken's own page. Gossip adds no saved variable.
 - Stop When Window Closes is on the Quests page and covers the quest, gossip and greeting windows.
   A greeting is treated as gossip: closing its window stops it the same way. For both, the stop
   waits half a second and skips a line whose NPC is still being talked to, so moving on to the
-  NPC's trainer, vendor or quest window keeps the line playing.
+  NPC's trainer or vendor window keeps the line playing. New text in the window (another gossip page,
+  or one of the NPC's quests) stops it at once, whether or not the new text has a line.
 
 ## Commands
 

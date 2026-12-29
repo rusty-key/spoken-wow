@@ -32,6 +32,7 @@ Expect("background darkness 60%", D.Transcript.SubtitleShadow, 0.6)
 Expect("the volume follows Master", D.Audio.SoundChannel, "Master")
 Expect("Stop When Window Closes off", VO.Addon.db.profile.Audio.StopAudioOnDisengage, false)
 Expect("Stop Narration When Accepting on", VO.Addon.db.profile.Audio.StopOnAccept, true)
+Expect("Stop Progress Text on Reward Page on", VO.Addon.db.profile.Audio.StopProgressOnReward, true)
 Expect("NPC voices silenced while a line plays", D.Audio.AutoToggleDialog, true)
 Expect("other sounds turned down", D.Audio.LowerOthers.Enabled, true)
 Expect("...music to 30%, ambience 40%, effects 60%",
