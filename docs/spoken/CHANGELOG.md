@@ -2,7 +2,7 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
-## 3.19.0 — 2026-12-29
+## 3.19.0-beta.1 — 2026-12-29
 
 - **Pressing Stop or Replay with nothing playing no longer silences the lines that come next.**
   *([rusty-key](https://github.com/rusty-key))*
