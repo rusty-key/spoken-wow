@@ -1,0 +1,76 @@
+{
+  "id": "mankriks-wife",
+  "title": "Mankrik's Wife",
+  "teaser": "An orc at the Crossroads asks every stranger about his wife. One evening somebody sat down, listened, and went looking.",
+  "teller": "horde",
+  "kind": "local",
+  "length": "short",
+  "places": [
+    "The Barrens"
+  ],
+  "races": [
+    "orc"
+  ],
+  "sources": [
+    {
+      "title": "Mankrik",
+      "url": "https://warcraft.wiki.gg/wiki/Mankrik"
+    },
+    {
+      "title": "Olgra",
+      "url": "https://warcraft.wiki.gg/wiki/Olgra"
+    },
+    {
+      "title": "Lost in Battle",
+      "url": "https://warcraft.wiki.gg/wiki/Lost_in_Battle"
+    }
+  ],
+  "parts": [
+    {
+      "title": "He Asks Everybody",
+      "lines": [
+        {
+          "say": "Stopped at the Crossroads lately? There's a big orc by the road there, staring out at the grass. Mankrik. He's asked you about his wife, hasn't he? He asks everybody."
+        },
+        {
+          "say": "Most folk nod and keep walking. One evening I sat down with him and let him tell it."
+        },
+        {
+          "say": "They'd been fighting quilboar at a little tauren camp, him and his wife, Olgra. She held off three Bristlebacks by herself. You could hear how proud he still was of that."
+        },
+        {
+          "say": "Then more came. He drew some away, looked back, and saw her go under. He turned on them in a rage, and there were just too many."
+        },
+        {
+          "emote": "pokes at the embers with a stick."
+        },
+        {
+          "say": "He woke up with a tauren druid tending his wounds. The druid had found him lying on the Gold Road. He was alive. He had no idea if she was."
+        },
+        {
+          "say": "When he asked for help at the Crossroads, they told him his rage was clouding his judgment. So he asks strangers. Find some sign of her, he asked me. Please."
+        }
+      ]
+    },
+    {
+      "title": "Two Huts by the Road",
+      "lines": [
+        {
+          "say": "He said the pain in his chest told him the worst. But he still hoped. So I went south, down the road and over the bridge."
+        },
+        {
+          "say": "There are two huts off to the west there. She was lying in front of one. Armor all but gone, hair matted to her face, marks of blades and spells all over her."
+        },
+        {
+          "emote": "is quiet for a moment."
+        },
+        {
+          "say": "When I told him, he just said, I understand. Thank you. That was all."
+        },
+        {
+          "say": "He's still out by that road, staring at the grass. I used to think he was watching for her. He's watching for quilboar. Here's to Olgra, who held off three of them alone."
+        }
+      ]
+    }
+  ]
+}
