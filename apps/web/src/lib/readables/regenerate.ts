@@ -89,10 +89,7 @@ async function markOverride(page: BookPage, { hash }: NarratedLine, lang: Lang):
   await markTextOverrideSpoken({ source: "readables", lang, lineId: page.id, text: page.override.text, hash });
 }
 
-/**
- * Every voiceable page of a book in one reading, a take each. Pages nothing can speak are left out
- * and the reading goes on past them.
- */
+/** Pages nothing can speak are left out, and the reading goes on past them. */
 export async function regenerateBook(
   bookId: string,
   createdBy: string,

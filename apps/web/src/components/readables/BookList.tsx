@@ -32,7 +32,6 @@ type Props = {
   sounding: boolean;
   onPlay: (line: ResultLine) => void;
   onRegenerate: (line: ResultLine) => void;
-  /** Every page of the line's book in one reading. */
   onRegenerateBook: (line: ResultLine) => void;
   /** Narrowing to one book, from its name. */
   onSelectBook: (line: ResultLine) => void;

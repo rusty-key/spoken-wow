@@ -1,9 +1,7 @@
 /**
- * fetch for a request a provider answers only once all its audio is made.
- *
- * Node's own fetch gives up on the headers after five minutes. ElevenLabs sends none until
- * the last word is spoken: a 4,200-character book took 100 seconds, and the longest are over
- * 10,000, so the default would drop audio already paid for.
+ * Node's own fetch gives up after five minutes without headers, and ElevenLabs may send none until
+ * the last word is spoken. A 4,200-character book took 100 seconds and the longest pass 10,000, so
+ * the default could drop audio already paid for.
  */
 import "server-only";
 

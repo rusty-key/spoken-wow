@@ -84,9 +84,8 @@ export function BookHeader({
   onSelectBook: (line: ResultLine) => void;
   bookHref: (line: ResultLine) => string;
   onRename: ((line: ResultLine) => void) | null;
-  /** Read the whole book again in one go; null for a viewer who may not regenerate. */
+  /** Null for a viewer who may not regenerate. */
   onRegenerate: ((line: ResultLine) => void) | null;
-  /** One of its pages is being generated. */
   busy: boolean;
 }) {
   const t = useUiText();

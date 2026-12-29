@@ -17,13 +17,13 @@
 import { BASE_LANG } from "@/lib/lang";
 import "server-only";
 
-import { commitTake } from "@/lib/takes/commit";
+import { commitTake, type Committed } from "@/lib/takes/commit";
 import { durationOf } from "@/lib/places/tools";
 
 import { busy, failure, type Failure } from "./errors";
 import { BUSY, withTakeLock, withTakeLocks } from "./lock";
 import { NARRATOR_VOICE } from "./narration";
-import { CUT_FORMAT, cutPages, joinPages, pageStarts } from "./page-cuts";
+import { cutPages, joinPages, pageStarts } from "./page-cuts";
 import { PROVIDER_NAME, TIMES_WORDS } from "./providers";
 import type { RegenerateResult } from "./regenerate";
 import type { Speaker, Spoken } from "./speakers/speaker";
@@ -51,6 +51,72 @@ function asFailure(error: unknown) {
   return failure("upstream", error instanceof Error ? error.message : String(error));
 }
 
+async function voiceFor(
+  speaker: Speaker,
+  voice: string,
+  lang: Lang,
+  source: Source,
+): Promise<{ ok: true; voiceId: string } | { ok: false; failure: Failure }> {
+  // Each language has its own narrator, like every other voice.
+  const voiceId = (await speaker.voices(lang)).ids.get(voice);
+  if (voiceId) return { ok: true, voiceId };
+  return {
+    ok: false,
+    failure: failure(
+      "voice-missing",
+      `${speaker.missing(voice)} on this account. ` +
+        `Create it on /voices before generating ${source} lines.`,
+    ),
+  };
+}
+
+type Speech = Extract<Spoken, { ok: true }>;
+
+function keepTake(
+  source: Source,
+  line: NarratedLine,
+  speech: Speech,
+  options: {
+    speaker: Speaker;
+    voiceId: string;
+    createdBy: string;
+    lang: Lang;
+    batchId?: string;
+    measure?: (clip: string) => Promise<number | null>;
+  },
+): Promise<Committed> {
+  const { made } = speech;
+  return commitTake(
+    source,
+    line.file,
+    // Already trimmed of its lead-in: what is written here is what the addon plays.
+    speech.audio,
+    {
+      lineId: line.lineId,
+      voice: line.voice,
+      voiceId: options.voiceId,
+      modelId: made.modelId,
+      outputFormat: made.outputFormat,
+      // Unlike an imported take, this one knows exactly what it was made with, so a
+      // version that sounded right can be reproduced after the settings have moved on.
+      settings: made.settings,
+      characters: line.spoken.length,
+      credits: speech.credits,
+      provider: options.speaker.provider,
+      costUsd: speech.costUsd,
+      spokenHash: line.hash,
+      dictionaryId: made.dictionaryId,
+      dictionaryVersion: made.dictionaryVersion,
+      leadIn: speech.leadIn,
+      leadInSec: speech.leadInSec,
+      createdBy: options.createdBy,
+      wordTimes: timesFor(line.shown, speech.words),
+      shownText: line.shown,
+    },
+    { lang: options.lang, measure: options.measure ?? durationOf, batchId: options.batchId },
+  );
+}
+
 export async function regenerateNarrated(
   source: Source,
   line: NarratedLine,
@@ -66,19 +132,9 @@ export async function regenerateNarrated(
   const { speaker } = options;
   const voice = line.voice ?? NARRATOR_VOICE;
 
-  // Each language has its own narrator, like every other voice.
-  const voices = await speaker.voices(lang);
-  const voiceId = voices.ids.get(voice);
-  if (!voiceId) {
-    return {
-      ok: false,
-      failure: failure(
-        "voice-missing",
-        `${speaker.missing(voice)} on this account. ` +
-          `Create it on /voices before generating ${source} lines.`,
-      ),
-    };
-  }
+  const found = await voiceFor(speaker, voice, lang, source);
+  if (!found.ok) return found;
+  const { voiceId } = found;
 
   // Held across the request, not just the write: two requests for one line must not both
   // spend credits, and a restore must not interleave with the commit.
@@ -96,38 +152,15 @@ export async function regenerateNarrated(
       return { ok: false, failure: asFailure(error) };
     }
     if (!speech.ok) return { ok: false, failure: speech.failure };
-    // Already trimmed of its lead-in: what is written here is what the addon plays.
-    const { audio, credits, costUsd, made } = speech;
+    const { credits, costUsd, made } = speech;
 
     try {
-      const committed = await commitTake(
-        source,
-        line.file,
-        audio,
-        {
-          lineId: line.lineId,
-          voice: line.voice,
-          voiceId,
-          modelId: made.modelId,
-          outputFormat: made.outputFormat,
-          // Unlike an imported take, this one knows exactly what it was made with, so a
-          // version that sounded right can be reproduced after the settings have moved on.
-          settings: made.settings,
-          characters: line.spoken.length,
-          credits,
-          provider: speaker.provider,
-          costUsd,
-          spokenHash: line.hash,
-          dictionaryId: made.dictionaryId,
-          dictionaryVersion: made.dictionaryVersion,
-          leadIn: speech.leadIn,
-          leadInSec: speech.leadInSec,
-          createdBy,
-          wordTimes: timesFor(line.shown, speech.words),
-          shownText: line.shown,
-        },
-        { lang, measure: options.measure ?? durationOf, batchId: options.batchId },
-      );
+      const committed = await keepTake(source, line, speech, {
+        ...options,
+        lang,
+        voiceId,
+        createdBy,
+      });
 
       return {
         ok: true,
@@ -154,7 +187,6 @@ export async function regenerateNarrated(
   return outcome === BUSY ? { ok: false, failure: busy(line.file) } : outcome;
 }
 
-/** A book read whole: every page's new version, and what the one request cost. */
 export type TogetherResult =
   | {
       ok: true;
@@ -178,11 +210,8 @@ export function shareOut(total: number, lengths: readonly number[]): number[] {
 }
 
 /**
- * Several lines read by the narrator in one request, then cut into a take each, so the voice does
- * not start over at every page.
- *
- * Every page is cut before any is stored, so a reading that cannot be cut replaces nothing.
- * `pause` is what goes between two pages where the first ends its sentence.
+ * Several lines read in one request and cut into a take each, so the voice does not start over at
+ * every page. All are cut before any is stored, so a reading that cannot be cut replaces nothing.
  */
 export async function regenerateTogether(
   source: Source,
@@ -204,17 +233,9 @@ export async function regenerateTogether(
     };
   }
 
-  const voices = await speaker.voices(lang);
-  const voiceId = voices.ids.get(NARRATOR_VOICE);
-  if (!voiceId) {
-    return {
-      ok: false,
-      failure: failure(
-        "voice-missing",
-        `${speaker.missing(NARRATOR_VOICE)} on this account. Create it on /voices before generating ${source} lines.`,
-      ),
-    };
-  }
+  const found = await voiceFor(speaker, NARRATOR_VOICE, lang, source);
+  if (!found.ok) return found;
+  const { voiceId } = found;
 
   const texts = lines.map((line) => line.spoken);
   const work = async (): Promise<TogetherResult> => {
@@ -244,32 +265,19 @@ export async function regenerateTogether(
 
       const pages: { lineId: string; version: number }[] = [];
       for (const [i, line] of lines.entries()) {
-        const committed = await commitTake(
-          source,
-          line.file,
-          cut[i].audio,
-          {
-            lineId: line.lineId,
-            voiceId,
-            modelId: speech.made.modelId,
-            outputFormat: lines.length > 1 ? CUT_FORMAT : speech.made.outputFormat,
-            settings: speech.made.settings,
-            characters: lengths[i],
-            credits: credits && credits[i],
-            provider: speaker.provider,
-            costUsd: speech.costUsd === null ? null : (speech.costUsd * lengths[i]) / all,
-            spokenHash: line.hash,
-            dictionaryId: speech.made.dictionaryId,
-            dictionaryVersion: speech.made.dictionaryVersion,
-            // Only the first page had one to cut.
-            leadIn: i === 0 && speech.leadIn,
-            leadInSec: i === 0 ? speech.leadInSec : null,
-            createdBy,
-            wordTimes: timesFor(line.shown, cut[i].words),
-            shownText: line.shown,
-          },
-          { lang, measure: durationOf },
-        );
+        const { audio, words, outputFormat } = cut[i];
+        const page: Speech = {
+          ...speech,
+          audio,
+          words,
+          credits: credits && credits[i],
+          costUsd: speech.costUsd === null ? null : (speech.costUsd * lengths[i]) / all,
+          // Only the first page had one to cut.
+          leadIn: i === 0 && speech.leadIn,
+          leadInSec: i === 0 ? speech.leadInSec : null,
+          made: { ...speech.made, outputFormat: outputFormat ?? speech.made.outputFormat },
+        };
+        const committed = await keepTake(source, line, page, { speaker, lang, voiceId, createdBy });
         pages.push({ lineId: line.lineId, version: committed.version });
       }
       return { ok: true, pages, credits: speech.credits, costUsd: speech.costUsd };

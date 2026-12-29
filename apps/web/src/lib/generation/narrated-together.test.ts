@@ -19,7 +19,7 @@ vi.mock("./lock", async (original) => {
 vi.mock("./page-cuts", async (original) => ({
   ...(await original<typeof import("./page-cuts")>()),
   cutPages: async (_audio: Buffer, words: { word: string; start: number }[], starts: number[]) =>
-    starts.map((from, i) => ({ audio: Buffer.from(`page ${i}`), words: words.slice(from, starts[i + 1]) })),
+    starts.map((from, i) => ({ audio: Buffer.from(`page ${i}`), words: words.slice(from, starts[i + 1]), outputFormat: "cut" })),
 }));
 
 const { regenerateTogether, shareOut } = await import("./narrated");

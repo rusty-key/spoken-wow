@@ -40,10 +40,8 @@ export function withFileLock<T>(key: string, work: () => Promise<T>): Promise<T 
 }
 
 /**
- * Run `work` holding every key's lock, or return BUSY holding none of them.
- *
- * On one connection however many keys there are: a twenty-page book taking one each would
- * empty the pool that its own takes are then written through.
+ * Run `work` holding every key's lock, or return BUSY holding none. One connection for all of
+ * them: one each for a twenty-page book would empty the pool its takes are written through.
  */
 export async function withFileLocks<T>(
   keys: readonly string[],
@@ -99,7 +97,6 @@ export function withTakeLock<T>(
   return withTakeLocks(source, [file], work, lang);
 }
 
-/** withTakeLock over several of a section's files at once: all of them, or BUSY. */
 export function withTakeLocks<T>(
   source: Source,
   files: readonly string[],
