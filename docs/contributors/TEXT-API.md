@@ -10,7 +10,7 @@ line reads as "audio outdated" until someone regenerates it, which a generate to
 
 ## Getting a token
 
-Open your **Profile**. If you are a text maintainer, or hold regenerate, in a language, there is
+Open your **Profile**. If you are a text maintainer, a story writer, or hold regenerate, in a language, there is
 an **API tokens** section. Choose a label, a language, no text, read or read-and-write access, and
 an expiry. What a write changes depends on what you hold (see *Original or override*). Tick **Generate audio on my key** to let the
 token queue audio too; that needs regenerate, spends your own ElevenLabs or fish.audio key, and
@@ -431,8 +431,9 @@ Nothing here makes audio.
 
 ## Stories
 
-Campfire stories are for site admins until they are released; anybody else gets a 404. They are in
-English and for Classic only, so use an `enUS` token. Writing needs **text**.
+Campfire stories are for site admins and story writers (**stories**, which a site admin gives) until
+they are released, and for text maintainers after that; anybody else gets a 404. They are in English
+and for Classic only, so use an `enUS` token. Queueing audio needs **regenerate** as well.
 
 A story is one document. You send it whole, and each save is a version:
 

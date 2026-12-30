@@ -39,7 +39,6 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
   const place = usePlace();
   const router = useRouter();
   const may = useCan();
-  const mayEdit = may("text");
 
   const [stored, setStored] = useState(initial);
   const [draft, setDraft] = useState(() => draftOf(initial?.story ?? null));
@@ -58,9 +57,8 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
 
   const id = stored?.id ?? typedId ?? slugOf(draft.title);
   const archived = stored?.archivedAt != null;
-  const readOnly = !mayEdit || archived;
   const mayVoice = ai && may("regenerate") && !archived;
-  const unsaved = !readOnly && !same(draft, clean);
+  const unsaved = !archived && !same(draft, clean);
   useLeaveGuard(!moving && (unsaved || saving));
 
   // An archived story has no clips, which the version alone would not say.
@@ -174,7 +172,7 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
     setFailure(answer);
   }
 
-  const locked = saving || moving || readOnly;
+  const locked = saving || moving || archived;
   // Not on a new story, where the id is taken: loading that one would drop the text for another tale.
   const newer = failure?.status === 409 && stored && failure.currentVersion !== stored.version ? failure.currentVersion : null;
 
@@ -197,24 +195,21 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
                 <button type="button" className="bs-btn" onClick={() => setHistory(true)}>
                   Versions
                 </button>
-                {mayEdit && (
-                  <button
-                    type="button"
-                    className={archived ? "bs-btn" : "bs-btn bs-btn-danger"}
-                    disabled={saving || unsaved}
-                    title={unsaved ? "Save your changes first" : undefined}
-                    onClick={() => void archive(!archived)}
-                  >
-                    {archived ? "Unarchive" : "Archive"}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className={archived ? "bs-btn" : "bs-btn bs-btn-danger"}
+                  disabled={saving || unsaved}
+                  title={unsaved ? "Save your changes first" : undefined}
+                  onClick={() => void archive(!archived)}
+                >
+                  {archived ? "Unarchive" : "Archive"}
+                </button>
               </span>
             </>
           )}
         </div>
 
         {archived && <p className="bs-panel p-4 text-sm">This story is archived. Unarchive it to edit it.</p>}
-        {!mayEdit && <p className="text-muted-foreground text-sm">Editing needs the text permission in English.</p>}
 
         {audioBar}
         <fieldset disabled={locked} className="grid min-w-0 gap-4">
@@ -255,7 +250,7 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
           {mayVoice && (
             <RegenerationPanel queue={audio.batch.queue} note={audio.batch.note} onStop={() => void stopQueue(place)} onDismiss={audio.batch.dropNote} />
           )}
-          {!readOnly && (
+          {!archived && (
             <div className="bs-panel flex flex-wrap items-center gap-3 p-3 shadow-lg">
               <button type="button" className="bs-btn bs-btn-primary" disabled={saving || moving || (!unsaved && stored !== null)} onClick={() => void save()}>
                 {saving ? "Saving…" : "Save"}
@@ -297,7 +292,7 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
             </div>
           )}
         </div>
-        {readOnly && failure && (
+        {archived && failure && (
           <p role="alert" className="text-destructive text-sm">
             {failure.error}
           </p>
@@ -311,13 +306,11 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
           <HistoryDialog
             id={stored.id}
             blocked={
-              !mayEdit
-                ? "Restoring needs the text permission in English."
-                : archived
-                  ? "Unarchive the story to restore a version."
-                  : unsaved
-                    ? "Save or undo your changes to restore a version."
-                    : null
+              archived
+                ? "Unarchive the story to restore a version."
+                : unsaved
+                  ? "Save or undo your changes to restore a version."
+                  : null
             }
             onRestored={(answer) => {
               take(answer, draftOf(answer.story));

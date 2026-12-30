@@ -54,18 +54,21 @@ const cleanups: (() => Promise<void>)[] = [];
 let admin: Viewer;
 /** Holds regenerate in English, and nothing else. */
 let voicer: Viewer;
-let reader: Viewer;
+let writer: Viewer;
+/** A story writer who may voice too. */
+let both: Viewer;
 let id: string;
 let file: string;
 
 beforeAll(async () => {
-  const people = await Promise.all(["admin", "voicer", "reader"].map((name) => testUser(`test-stories-${name}`)));
+  const people = await Promise.all(["admin", "voicer", "writer", "both"].map((name) => testUser(`test-stories-${name}`)));
   cleanups.push(...people.map((person) => person.cleanup));
   await asSystem.query(`update "user" set "role" = 'admin' where "id" = $1`, [people[0].id]);
   await addGrants(people[1].id, "enUS", ["regenerate"], people[0].id);
-  await addGrants(people[2].id, "enUS", ["text"], people[0].id);
+  await addGrants(people[2].id, "enUS", ["stories"], people[0].id);
+  await addGrants(people[3].id, "enUS", ["stories", "regenerate"], people[0].id);
   admin = { user: { id: people[0].id, role: "admin" } };
-  [voicer, reader] = [people[1], people[2]].map((person) => ({ user: { id: person.id, role: null } }));
+  [voicer, writer, both] = people.slice(1).map((person) => ({ user: { id: person.id, role: null } }));
   id = newStoryId();
   const { story } = await saveStory({ id, input: { ...storyInput("One.", "Two."), teller: "horde" }, expectedVersion: null, note: null, by: people[0].id, origin: "edited" });
   file = `${id}/${story.doc.parts[0].lines[0].id}-orc-male`;
@@ -101,22 +104,22 @@ const others: [string, () => Promise<Response>][] = [
 ];
 
 describe("who may use them", () => {
-  it.each([...voices, ...others])("%s: 403 to a maintainer while unreleased", async (_name, call) => {
+  it.each([...voices, ...others])("%s: 403 to who only regenerates, released or not", async (_name, call) => {
     mocks.viewer = voicer;
     expect((await call()).status).toBe(403);
-  });
-  it.each(voices)("%s: once released, for who holds regenerate only", async (_name, call) => {
     mocks.released = true;
-    mocks.viewer = reader;
+    expect((await call()).status).toBe(403);
+  });
+  it.each(voices)("%s: for a story writer who holds regenerate", async (_name, call) => {
+    mocks.viewer = writer;
     expect((await call()).status).toBe(403);
     expect(mocks.regenerate).not.toHaveBeenCalled();
     expect(mocks.enqueue).not.toHaveBeenCalled();
-    mocks.viewer = voicer;
+    mocks.viewer = both;
     expect((await call()).status).toBe(200);
   });
-  it("once released: a reader sees the clips, and picks no take", async () => {
-    mocks.released = true;
-    mocks.viewer = reader;
+  it("lets a story writer without regenerate hear the clips, and pick no take", async () => {
+    mocks.viewer = writer;
     const status = async (name: string) => (await others.find(([each]) => each === name)![1]()).status;
     expect(await status("clips")).toBe(200);
     // Let in, and the clip has no take yet.

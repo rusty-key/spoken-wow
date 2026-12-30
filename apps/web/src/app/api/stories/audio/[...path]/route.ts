@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const EXTENSION = ".mp3";
 
 export async function GET(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
-  return withStoriesSession(request, "read", async () => {
+  return withStoriesSession(request, "work", async () => {
     const path = (await params).path.join("/");
     const file = path.slice(0, -EXTENSION.length);
     if (!path.endsWith(EXTENSION) || !(await isAddressableFile("stories", file, BASE_LANG))) {

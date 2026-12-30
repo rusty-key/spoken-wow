@@ -20,6 +20,7 @@ vi.mock("@/lib/teams/store", async (importOriginal) => ({
   gameOf: async () => game,
 }));
 
+import { PATCH as editSection } from "../[section]/route";
 import { GET as about } from "../route";
 import { POST as archive } from "./[id]/archive/route";
 import { POST as restore } from "./[id]/restore/route";
@@ -32,6 +33,7 @@ let admin: string;
 let reader: string;
 let german: string;
 let outsider: string;
+let writer: string;
 
 async function tokenOf(userId: string, access: TokenAccess = "write", lang: Lang = "enUS"): Promise<string> {
   const { token } = await createToken({
@@ -55,6 +57,10 @@ beforeAll(async () => {
   reader = await tokenOf(owner.id, "read");
   german = await tokenOf(owner.id, "write", "deDE");
   outsider = await tokenOf(member.id);
+  const author = await testUser("test-stories-author");
+  cleanups.push(author.cleanup);
+  await addGrants(author.id, "enUS", ["stories"], owner.id);
+  writer = await tokenOf(author.id);
 });
 
 beforeEach(() => {
@@ -103,7 +109,7 @@ const everyRoute: [string, (auth?: string | null) => Promise<Response>][] = [
 const writes = everyRoute.filter(([name]) => ["save", "restore", "archive"].includes(name));
 
 describe("who may use the story routes", () => {
-  it.each(everyRoute)("%s: 404 to an owner who is no site admin", async (_name, call) => {
+  it.each(everyRoute)("%s: 404 to a text maintainer while unreleased", async (_name, call) => {
     expect((await call(outsider)).status).toBe(404);
   });
   it.each(everyRoute)("%s: 401 with no token", async (_name, call) => {
@@ -118,6 +124,15 @@ describe("who may use the story routes", () => {
   });
   it.each(writes)("%s: 403 to a read-only token", async (_name, call) => {
     expect((await call(reader)).status).toBe(403);
+  });
+  it("lets a story writer in, and into no other section's text", async () => {
+    expect((await listed("", writer)).status).toBe(200);
+    expect((await send(newStoryId(), { story: storyInput("Hello.") }, writer)).status).toBe(201);
+    const described = await json(await about(request("", { auth: writer })));
+    expect(described.endpoints).toHaveProperty(["GET /api/v1/stories"]);
+    expect(described.token.layers).toEqual({ original: false, override: false });
+    const edit = request("", { auth: writer, method: "PATCH", body: { items: [{ id: "z:1411", text: "No." }] } });
+    expect((await editSection(edit as never, { params: Promise.resolve({ section: "places" }) })).status).toBe(403);
   });
 });
 

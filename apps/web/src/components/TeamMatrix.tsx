@@ -16,6 +16,7 @@ import { langName, type Lang } from "@/lib/lang";
 import {
   administersText,
   AI_CAPABILITIES,
+  APPOINTED,
   canGrant,
   isAdmin,
   removesOwnAdmin,
@@ -27,7 +28,7 @@ import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
 
 /** Lightest to heaviest, so admin closes the row as the one that covers the rest. */
-const COLUMNS: readonly Capability[] = ["text", "edit", "regenerate", "configure", "ignore", "record", "admin"];
+const COLUMNS: readonly Capability[] = ["text", "edit", "regenerate", "configure", "ignore", "record", "stories", "admin"];
 
 type Person = { id: string; name: string | null; email: string };
 
@@ -95,7 +96,8 @@ function Matrix({
   const columns = COLUMNS.filter(
     (capability) =>
       (teamKind === "ai" || !AI_CAPABILITIES.includes(capability)) &&
-      (capability !== "text" || administersText(viewer, lang)),
+      (capability !== "text" || administersText(viewer, lang)) &&
+      (capability !== "stories" || canGrant(viewer, capability, lang, textByTeam, teamKind)),
   );
   const offered = columns.filter((capability) => canGrant(viewer, capability, lang, textByTeam, teamKind));
   const [chosen, setChosen] = useState<Capability[]>(["edit"]);
@@ -119,9 +121,9 @@ function Matrix({
   const holds = (userId: string, capability: Capability) =>
     grants.some((grant) => grant.userId === userId && grant.capability === capability);
 
-  /** `admin` in a language is every capability there but `text`, as permissions.ts `can` reads it. */
+  /** `admin` in a language is every capability there but APPOINTED, as permissions.ts `can` reads it. */
   const implied = (userId: string, capability: Capability) =>
-    capability !== "admin" && capability !== "text" && holds(userId, "admin");
+    capability !== "admin" && !APPOINTED.includes(capability) && holds(userId, "admin");
 
   /** Why a cell cannot be changed here, or null when it can. The server holds the same rules. */
   function lockOf(person: Person, capability: Capability): string | null {

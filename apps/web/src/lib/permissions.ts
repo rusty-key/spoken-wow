@@ -82,9 +82,9 @@ export function canConfigureGeneration(role: string | null | undefined): boolean
  *
  * `admin` in a language is every team capability there and hands them out, `admin` included.
  * It is not `text`: only a global admin appoints a text maintainer, because the original text is
- * what every team in the language voices.
+ * what every team in the language voices. Nor is it `stories`, whose text every team shares too.
  */
-export const CAPABILITIES = ["text", "edit", "regenerate", "configure", "ignore", "admin", "record"] as const;
+export const CAPABILITIES = ["text", "edit", "regenerate", "configure", "ignore", "admin", "record", "stories"] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -100,6 +100,7 @@ const CAPABILITY_LABELS: Record<Capability, string> = {
   ignore: "ignore",
   admin: "admin",
   record: "voice actor",
+  stories: "story writer",
 };
 
 export function capabilityLabel(capability: Capability): string {
@@ -118,6 +119,7 @@ const CAPABILITY_HINTS: Record<Capability, string> = {
   ignore: "Marks a line as never voiced in this language.",
   admin: "Everything the team may do here, and hands out access in this language.",
   record: "Records takes in their own voice.",
+  stories: "Writes the campfire stories, which every team shares. Voicing them needs regenerate too.",
 };
 
 export function capabilityHint(capability: Capability): string {
@@ -127,6 +129,9 @@ export function capabilityHint(capability: Capability): string {
 export function isCapability(value: unknown): value is Capability {
   return typeof value === "string" && (CAPABILITIES as readonly string[]).includes(value);
 }
+
+/** What holding `admin` in a language does not bring with it: a site admin appoints these. */
+export const APPOINTED: readonly Capability[] = ["text", "stories"];
 
 export type TeamKind = "ai" | "va";
 
@@ -147,7 +152,7 @@ export type Viewer = { role: string | null | undefined; grants: readonly Grant[]
  * The one definition of whether somebody may do something in a language.
  *
  * A global admin may do anything anywhere. Everybody else holds what their grants for that
- * language say, `admin` there standing for all of them but `text` -- English no differently
+ * language say, `admin` there standing for all of them but APPOINTED -- English no differently
  * from the rest, since 0045 turned the old collaborator role into English grants.
  */
 export function can(viewer: Viewer | null, capability: Capability, lang: Lang): boolean {
@@ -158,7 +163,7 @@ export function can(viewer: Viewer | null, capability: Capability, lang: Lang): 
       grant.lang === lang &&
       (grant.capability === capability ||
         (grant.capability === "admin" &&
-          capability !== "text" &&
+          !APPOINTED.includes(capability) &&
           !(grant.teamKind === "va" && AI_CAPABILITIES.includes(capability)))),
   );
 }
@@ -222,7 +227,10 @@ export function canGrant(
 ): boolean {
   // Even a site admin: a voice actor team holds nothing generated, and its table refuses the row.
   if (teamKind === "va" && AI_CAPABILITIES.includes(capability)) return false;
+  // Stories are in English only.
+  if (capability === "stories" && lang !== BASE_LANG) return false;
   if (viewer?.role === "admin") return true;
+  if (capability === "stories") return false;
   if (capability === "text") return textByTeam && administersText(viewer, lang);
   return can(viewer, "admin", lang);
 }

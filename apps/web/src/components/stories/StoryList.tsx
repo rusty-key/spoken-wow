@@ -47,7 +47,6 @@ export function StoryList({
   const place = usePlace();
   const router = useRouter();
   const may = useCan();
-  const mayEdit = may("text");
   const mayVoice = ai && may("regenerate");
   // The counts come with the page.
   const batch = useStoryBatch(mayVoice, useCallback(() => router.refresh(), [router]));
@@ -132,11 +131,9 @@ export function StoryList({
                 Tellers
               </button>
             )}
-            {mayEdit && (
-              <Link className="bs-btn bs-btn-primary" href="/stories/new">
-                New story
-              </Link>
-            )}
+            <Link className="bs-btn bs-btn-primary" href="/stories/new">
+              New story
+            </Link>
           </span>
         </div>
 

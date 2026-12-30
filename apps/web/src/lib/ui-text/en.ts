@@ -204,6 +204,7 @@ export const EN = {
       ignore: "ignore",
       admin: "admin",
       record: "voice actor",
+      stories: "story writer",
     },
   },
   /**
@@ -1152,6 +1153,7 @@ export const EN = {
       ignore: "Marks a line as never voiced in this language.",
       admin: "Everything the team may do here, and hands out access in this language.",
       record: "Records takes in their own voice.",
+      stories: "Writes the campfire stories, which every team shares. Voicing them needs regenerate too.",
     } as Record<string, string>,
     addSomeoneTo: "Add someone to {name}",
     theirEmail: "their email",

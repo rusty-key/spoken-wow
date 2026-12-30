@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import AudioPage, { AudioPageEmpty } from "@/components/catalogue/AudioPage";
-import { requireBackstage, requireFeature } from "@/lib/backstage";
+import { requireBackstage, requireStories } from "@/lib/backstage";
 import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
 import { pageLang } from "@/lib/lang-server";
@@ -17,7 +17,7 @@ export async function StoriesPage({
 }) {
   const lang = await pageLang(params);
   await requireBackstage(lang);
-  await requireFeature("stories");
+  await requireStories(lang);
   return (
     <AudioPage lang={lang} section="stories">
       {lang !== BASE_LANG ? (

@@ -15,6 +15,7 @@ import { pagePlace, redirectToSignIn, requireSeenTeam } from "@/lib/lang-server"
 import { seesBackstage } from "@/lib/permissions";
 import type { Source } from "@/lib/sections";
 import { currentSession } from "@/lib/session";
+import { mayWorkOnStories } from "@/lib/stories/access";
 
 /**
  * Sends somebody signed out to sign in, and a member without a grant to their profile. Checks
@@ -47,8 +48,20 @@ export async function featureDenied(feature: Feature): Promise<Response | null> 
   return Response.json({ error: "not allowed" }, { status: 403 });
 }
 
-/** featureDenied for a route that takes any section, null for a released one. */
-export async function sourceDenied(source: Source): Promise<Response | null> {
+/** The 403 a route returns to somebody who does not work on stories in `lang`, or null to go on. */
+export async function storiesDenied(lang: Lang): Promise<Response | null> {
+  if (mayWorkOnStories(await viewerOf(await currentSession()), lang)) return null;
+  return Response.json({ error: "not allowed" }, { status: 403 });
+}
+
+/** A 404 for a story page, to somebody who does not work on stories in `lang`. */
+export async function requireStories(lang: Lang): Promise<void> {
+  if (!mayWorkOnStories(await viewerOf(await currentSession()), lang)) notFound();
+}
+
+/** The refusal of a route that takes any section, null for one open to everybody in Backstage. */
+export async function sourceDenied(source: Source, lang: Lang): Promise<Response | null> {
+  if (source === "stories") return storiesDenied(lang);
   const feature = featureOf(source);
   return feature ? featureDenied(feature) : null;
 }

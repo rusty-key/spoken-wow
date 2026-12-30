@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
   if (!isSource(source) || !file || !Number.isInteger(version) || version < 1) {
     return new Response("bad take", { status: 400 });
   }
-  const hidden = await sourceDenied(source);
+  const hidden = await sourceDenied(source, lang);
   if (hidden) return hidden;
   if (!(await isAddressableFile(source, file, lang))) {
     return new Response("unknown file", { status: 404 });

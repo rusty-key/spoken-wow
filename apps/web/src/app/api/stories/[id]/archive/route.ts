@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, { params }: Params) {
-  return withStoriesSession(request, "text", async (userId) => postArchive(request, await storyIdOf(params), { userId }));
+  return withStoriesSession(request, "work", async (userId) => postArchive(request, await storyIdOf(params), { userId }));
 }

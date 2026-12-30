@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
       );
     }
     // The quests lines queued by id are barks.
-    const hidden = source === "quests" ? await featureDenied("barks") : await sourceDenied(source);
+    const hidden = source === "quests" ? await featureDenied("barks") : await sourceDenied(source, lang);
     if (hidden) return hidden;
     plan = await planCatalogue(source, body.lineIds as string[], lang, provider, userId);
   }

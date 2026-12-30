@@ -171,3 +171,14 @@ test("a site owner sees each person's team when the language has two, a language
   view(DE_ADMIN);
   expect(screen.queryByText(/second-team/)).toBeNull();
 });
+
+test("only a site admin sees who writes stories, and only in English", () => {
+  const show = (viewer: Viewer, lang: "enUS" | "deDE") => {
+    cleanup();
+    render(<TeamMatrix lang={lang} grants={[]} invites={[]} viewer={viewer} textByTeam={false} currentUserId="me" />);
+    return screen.queryByLabelText("story writer") !== null;
+  };
+  expect(show(SITE_ADMIN, "enUS")).toBe(true);
+  expect(show(SITE_ADMIN, "deDE")).toBe(false);
+  expect(show({ role: null, grants: [{ lang: "enUS", capability: "admin" }] }, "enUS")).toBe(false);
+});

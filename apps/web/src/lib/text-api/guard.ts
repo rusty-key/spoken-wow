@@ -10,6 +10,7 @@ import type { TeamId } from "@/lib/db";
 import { grantsInTeam, viewerOf } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
 import { AI_CAPABILITIES, can, isAdmin, type Capability, type Viewer } from "@/lib/permissions";
+import { mayWorkOnStories } from "@/lib/stories/access";
 import { asTeams, memberTeams } from "@/lib/teams/acting";
 import { aiAllowedIn, canOverride } from "@/lib/teams/kind";
 import { defaultTeamOf, sharedLangs } from "@/lib/teams/store";
@@ -87,6 +88,8 @@ export function writeLayer(context: TokenContext, requested: unknown): Layer | R
  * `also` is a grant a route needs on top: lexicon writes need `configure`, as on the site.
  * `ai` marks a route of AI tooling, refused in a voice actor team even to a token that may read;
  * generating and an AI `also` imply it.
+ * `stories` lets text access through for whoever works on stories, who may hold neither text nor
+ * regenerate: only for routes that hand out nothing else.
  * `noQuery` refuses a query string with a 400, worded as given or a default.
  */
 export async function requireToken(
@@ -112,7 +115,7 @@ export async function withToken(
   return asTeams(teams ?? new Map(), () => work(context, viewer));
 }
 
-type TokenOptions = { need?: TokenNeed; also?: Capability; ai?: true; noQuery?: true | string };
+type TokenOptions = { need?: TokenNeed; also?: Capability; ai?: true; noQuery?: true | string; stories?: true };
 
 /**
  * The owner where the language has several teams, with only the grants of the team they act as.
@@ -159,7 +162,8 @@ async function checkToken(
     Promise.all([aiAllowedIn(lang), canOverride(viewer, lang)]),
   );
   const backed = backedScopes(viewer, lang, token.access, token.generate, overrideOk);
-  const { text: textOk, generate: generateOk } = backed;
+  const textOk = backed.text || (options.stories === true && hasText && mayWorkOnStories(viewer, lang));
+  const generateOk = backed.generate;
 
   const noText = () =>
     hasText
