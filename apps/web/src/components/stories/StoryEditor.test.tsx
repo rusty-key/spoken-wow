@@ -197,16 +197,11 @@ describe("a stored story", () => {
     expect(window.confirm).toHaveBeenCalledOnce();
   });
 
-  it("cannot be edited while archived, or without the text permission", () => {
+  it("cannot be edited while archived", () => {
     show({ ...STORED, archivedAt: "2026-12-29T10:00:00Z" });
     expect(box("Title").matches(":disabled")).toBe(true);
     expect(button("Unarchive")).toBeTruthy();
-    cleanup();
-    viewer.role = "member";
-    show(STORED);
-    expect(box("Title").matches(":disabled")).toBe(true);
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
   });
 
   it("scrolls to the line its address names", () => {

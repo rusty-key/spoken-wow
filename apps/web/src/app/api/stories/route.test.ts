@@ -33,8 +33,10 @@ import { GET as tellers, PUT as saveTellers } from "./tellers/route";
 const cleanups: (() => Promise<void>)[] = [];
 let admin: Viewer;
 let maintainer: Viewer;
-/** Works in English without the text grant. */
+let writer: Viewer;
+/** Hold grants in English that do not open stories, released or not. */
 let regenerator: Viewer;
+let lead: Viewer;
 
 beforeAll(async () => {
   const owner = await testUser("test-stories-site");
@@ -46,6 +48,13 @@ beforeAll(async () => {
   cleanups.push(other.cleanup);
   await addGrants(other.id, "enUS", ["regenerate"], owner.id);
   regenerator = { user: { id: other.id, role: null } };
+  const writes = await testUser("test-stories-writer");
+  const leads = await testUser("test-stories-lead");
+  cleanups.push(writes.cleanup, leads.cleanup);
+  await addGrants(writes.id, "enUS", ["stories"], owner.id);
+  await addGrants(leads.id, "enUS", ["admin"], owner.id);
+  writer = { user: { id: writes.id, role: null } };
+  lead = { user: { id: leads.id, role: null } };
   admin = { user: { id: owner.id, role: "admin" } };
   maintainer = { user: { id: member.id, role: null } };
 });
@@ -84,27 +93,33 @@ describe("who may use them", () => {
     viewer = null;
     expect((await call()).status).toBe(401);
   });
-  it.each(everyRoute)("%s: 403 to a maintainer while unreleased", async (_name, call) => {
-    viewer = maintainer;
-    expect((await call()).status).toBe(403);
+  it.each(everyRoute)("%s: 403 to every other grant while unreleased", async (_name, call) => {
+    for (const each of [maintainer, regenerator, lead]) {
+      viewer = each;
+      expect((await call()).status).toBe(403);
+    }
   });
   it.each([
-    ["read", 404, 404],
-    ["versions", 404, 404],
-    ["tellers", 200, 200],
-    ["save", 422, 403],
-    ["restore", 404, 403],
-    ["archive", 404, 403],
-    ["save tellers", 403, 403],
-  ])("%s: once released, answers %i to who holds text and %i to who does not", async (name, withText, without) => {
-    released.stories = true;
+    ["read", 404],
+    ["versions", 404],
+    ["tellers", 200],
+    ["save", 422],
+    ["restore", 404],
+    ["archive", 404],
+    ["save tellers", 403],
+  ])("%s: answers a story writer %i, and a text maintainer once released", async (name, status) => {
     const call = everyRoute.find(([each]) => each === name)![1];
-    viewer = maintainer;
     // Text the store refuses, so that nothing is saved.
-    const asked = name === "save" ? put(request("PUT", { story: {} }), at("some-story")) : call();
-    expect((await asked).status).toBe(withText);
-    viewer = regenerator;
-    expect((await call()).status).toBe(without);
+    const ask = () => (name === "save" ? put(request("PUT", { story: {} }), at("some-story")) : call());
+    viewer = writer;
+    expect((await ask()).status).toBe(status);
+    released.stories = true;
+    viewer = maintainer;
+    expect((await ask()).status).toBe(status);
+    for (const each of [regenerator, lead]) {
+      viewer = each;
+      expect((await ask()).status).toBe(403);
+    }
   });
   it.each(everyRoute)("%s: 404 at an address naming a team the request does not act in", async (_name, call) => {
     shared = true;

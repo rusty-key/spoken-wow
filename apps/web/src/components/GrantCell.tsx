@@ -10,9 +10,12 @@ import { useUiText } from "@/components/UiTextProvider";
 import { GAME_LABELS, GAMES } from "@/lib/game";
 import type { GrantRow } from "@/lib/grants/store";
 import { allLangs, isLang, langName, type Lang } from "@/lib/lang";
-import { CAPABILITIES, type Capability } from "@/lib/permissions";
+import { CAPABILITIES, canGrant, type Capability, type Viewer } from "@/lib/permissions";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
+
+/** Only a site admin opens the users page. */
+const SITE_ADMIN: Viewer = { role: "admin", grants: [] };
 
 /**
  * A tint per capability, so who can do what reads down the column without reading the
@@ -23,6 +26,7 @@ export const CAPABILITY_COLOURS: Record<Capability, string> = {
   edit: "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300",
   regenerate: "border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300",
   record: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  stories: "border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300",
   ignore: "border-zinc-500/40 bg-zinc-500/10 text-zinc-700 dark:text-zinc-300",
   configure: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
   admin: "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300",
@@ -71,7 +75,7 @@ export default function GrantCell({
   }
   const offer = (lang: Lang) => {
     const held = new Set(byLang.get(lang)?.map(keyOf));
-    return CHOICES.filter((choice) => !held.has(keyOf(choice)));
+    return CHOICES.filter((choice) => !held.has(keyOf(choice)) && canGrant(SITE_ADMIN, choice.capability, lang, true));
   };
 
   return (

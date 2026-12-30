@@ -204,6 +204,7 @@ export const EN = {
       ignore: "ignore",
       admin: "admin",
       record: "voice actor",
+      stories: "story writer",
     },
   },
   /**
@@ -1152,6 +1153,7 @@ export const EN = {
       ignore: "Marks a line as never voiced in this language.",
       admin: "Everything the team may do here, and hands out access in this language.",
       record: "Records takes in their own voice.",
+      stories: "Writes the campfire stories, which every team shares. Voicing them needs regenerate too.",
     } as Record<string, string>,
     addSomeoneTo: "Add someone to {name}",
     theirEmail: "their email",
@@ -1176,6 +1178,7 @@ export const EN = {
     legendImplied: "comes with their admin",
     legendHint: "Point at a column for what it allows. A tick saves at once, and you can undo it.",
     lockTextByAdmin: "Only a site admin appoints a text maintainer",
+    lockStoriesByAdmin: "Only a site admin appoints a story writer",
     lockImplied: "Included in their admin",
     lockOwnAdmin: "You cannot remove your own admin; another admin can",
     saveFailed: "That did not save.",

@@ -12,7 +12,9 @@ import { charactersOf, memberTeams } from "@/lib/developer-characters/store";
 import { viewerOf } from "@/lib/grants/store";
 import { pageLang, pagePlace, readingLang, redirectToSignIn } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
+import { allLangs } from "@/lib/lang";
 import { langsWhere, roleLabel } from "@/lib/permissions";
+import { mayWorkOnStories } from "@/lib/stories/access";
 import { currentSession } from "@/lib/session";
 import { aiLangs, spendsHere } from "@/lib/teams/kind";
 import { listTokens } from "@/lib/tokens/store";
@@ -44,8 +46,9 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   const textLangs = langsWhere(viewer, "text");
   const regenerateLangs = langsWhere(viewer, "regenerate");
   const generateLangs = await aiLangs(regenerateLangs);
-  // Either grant backs text access.
-  const tokenLangs: TokenLang[] = [...new Set([...textLangs, ...regenerateLangs])].map((code) => ({
+  const storyLangs = allLangs().filter((code) => mayWorkOnStories(viewer, code));
+  // Any of them backs text access.
+  const tokenLangs: TokenLang[] = [...new Set([...textLangs, ...regenerateLangs, ...storyLangs])].map((code) => ({
     lang: code,
     generate: generateLangs.includes(code),
   }));

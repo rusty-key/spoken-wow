@@ -1,7 +1,6 @@
 /** What every story route of /api/v1 checks and answers the same way. */
 import "server-only";
 
-import { seesFeature } from "@/lib/features";
 import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
 import { INT32_MAX } from "@/lib/npc/npc";
@@ -9,6 +8,7 @@ import { gameOf } from "@/lib/teams/store";
 import { withToken, type TokenContext } from "@/lib/text-api/guard";
 import { decodeId, invalid } from "@/lib/text-api/respond";
 
+import { mayWorkOnStories } from "./access";
 import { StoryConflict, StoryInvalid, StoryMissing, type StoredStory } from "./store";
 
 /** A version Postgres can compare: a larger number would fail the query and not just miss. */
@@ -22,14 +22,11 @@ export async function withStoriesToken(
   need: "read" | "write" | "generate",
   work: (context: TokenContext) => Promise<Response>,
 ): Promise<Response> {
-  return withToken(request, { need }, async (context) => {
+  return withToken(request, { need, stories: true }, async (context, viewer) => {
     // The same answer as a section that does not exist, so nobody learns of it before its release.
-    if (!seesFeature(context.role, "stories")) return Response.json({ error: "no section stories" }, { status: 404 });
+    if (!mayWorkOnStories(viewer, context.lang)) return Response.json({ error: "no section stories" }, { status: 404 });
     if (context.lang !== BASE_LANG) return invalid("stories are in English only: use an enUS token");
     if ((await gameOf(context.lang)) !== DEFAULT_GAME) return invalid("stories are for Classic teams only");
-    if (need === "write" && !context.layers.original) {
-      return Response.json({ error: `this token's owner does not hold text in ${context.lang}` }, { status: 403 });
-    }
     try {
       return await work(context);
     } catch (error) {

@@ -154,6 +154,8 @@ in every team, and the original text only under `text`.
   capability). `team_member` holds every team capability, `edit` included; `language_grant` holds
   only text maintainers. Like `team_language`, `team_member` is read before any team is set, so it
   has no row-level security.
+- `stories` is held in a team and given by a site admin only: `admin` neither includes it nor gives
+  it, because every team in English shares the stories' text.
 
 ## Text: original and overrides
 

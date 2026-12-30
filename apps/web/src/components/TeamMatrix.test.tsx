@@ -171,3 +171,25 @@ test("a site owner sees each person's team when the language has two, a language
   view(DE_ADMIN);
   expect(screen.queryByText(/second-team/)).toBeNull();
 });
+
+test("a site admin alone gives stories, in an English Classic team", () => {
+  const show = (viewer: Viewer, lang: "enUS" | "deDE", game?: "retail") => {
+    cleanup();
+    render(<TeamMatrix lang={lang} grants={[]} invites={[]} viewer={viewer} textByTeam={false} currentUserId="me" game={game} />);
+    return screen.queryByLabelText("story writer") !== null;
+  };
+  expect(show(SITE_ADMIN, "enUS")).toBe(true);
+  expect(show(SITE_ADMIN, "deDE")).toBe(false);
+  expect(show(SITE_ADMIN, "enUS", "retail")).toBe(false);
+  expect(show({ role: null, grants: [{ lang: "enUS", capability: "admin" }] }, "enUS")).toBe(false);
+});
+
+test("a team admin sees who is a story writer, and cannot change it", () => {
+  const writer = { userId: "u2", email: "ana@example.com", name: "Ana", lang: "enUS", capability: "stories", grantedAt: "2026-12-30", teamSlug: "t", game: null } as const;
+  render(
+    <TeamMatrix lang="enUS" grants={[writer]} invites={[]} viewer={{ role: null, grants: [{ lang: "enUS", capability: "admin" }] }} textByTeam={false} currentUserId="me" />,
+  );
+  expect(screen.getByRole("columnheader", { name: /story writer/ })).toBeTruthy();
+  expect(screen.getByTitle("Only a site admin appoints a story writer")).toBeTruthy();
+  expect(within(screen.getByRole("form", { name: /Add someone/ })).queryByLabelText("story writer")).toBeNull();
+});

@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import ActivityTable from "@/components/ActivityTable";
 import { isCategory } from "@/lib/activity/kinds";
 import { activityActors, isDay, listActivity, type Cursor } from "@/lib/activity/store";
-import { seesSection } from "@/lib/features";
 import { viewerOf } from "@/lib/grants/store";
 import { pageLang, readingLang, requireSeenTeam } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { can, isAdmin } from "@/lib/permissions";
 import { isSource, SOURCES } from "@/lib/sections";
 import { currentSession } from "@/lib/session";
+import { seesSectionIn } from "@/lib/stories/access";
 import { Contained, Wide } from "@/components/Width";
 
 export const metadata: Metadata = { title: "Activity · Spoken" };
@@ -86,7 +86,7 @@ export default async function Page({
           paged={Boolean(raw.before)}
           filter={filter}
           actors={actors}
-          sources={SOURCES.filter((source) => seesSection(viewer?.role, source))}
+          sources={SOURCES.filter((source) => seesSectionIn(viewer, source, lang))}
         />
       </Wide>
     </main>

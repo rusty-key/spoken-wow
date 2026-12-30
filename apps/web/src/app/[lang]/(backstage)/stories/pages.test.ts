@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const viewer = vi.hoisted(() => ({ role: "admin", game: "classic" }));
+const viewer = vi.hoisted(() => ({ role: "admin", game: "classic", capability: "admin" }));
 vi.mock("@/lib/session", () => ({ currentSession: async () => ({ user: { id: "u1", role: viewer.role } }) }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -13,7 +13,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 vi.mock("@/lib/grants/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/grants/store")>()),
-  viewerOf: async () => ({ role: viewer.role, grants: [{ lang: "enUS", capability: "admin" }] }),
+  viewerOf: async () => ({ role: viewer.role, grants: [{ lang: "enUS", capability: viewer.capability }] }),
 }));
 vi.mock("@/lib/users/ui-language", () => ({ uiLangOf: async () => null }));
 vi.mock("@/lib/teams/store", async (importOriginal) => ({
@@ -42,11 +42,12 @@ const PAGES: [string, (lang: string) => unknown][] = [
 beforeEach(() => {
   viewer.role = "admin";
   viewer.game = "classic";
+  viewer.capability = "admin";
 });
 afterAll(closeDb);
 
 describe.each(PAGES)("%s", (_name, page) => {
-  it("is not found for a maintainer while unreleased", async () => {
+  it("is not found for a team admin", async () => {
     viewer.role = "member";
     await expect(draw(page("enUS"))).rejects.toMatchObject({ digest: expect.stringContaining("404") });
   });
@@ -64,4 +65,10 @@ it("draws the list and the empty editor", async () => {
 
 it.each(["no-such-story", "a%00b", "a\u0000b", "tellers"])("finds no story at %j", async (id) => {
   await expect(draw(Story(at("enUS", id)))).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+});
+
+it("opens for a story writer", async () => {
+  viewer.role = "member";
+  viewer.capability = "stories";
+  expect(await draw(List(at("enUS")))).toContain("Search stories");
 });

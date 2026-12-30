@@ -83,14 +83,14 @@ it("keeps the caret in the search as the list narrows", async () => {
   window.history.replaceState(null, "", "/");
 });
 
-it("offers tellers to a site admin, and a new story to who may write", () => {
+it("offers tellers to a site admin only", () => {
   titles("");
   expect(screen.getByRole("link", { name: "New story" }).getAttribute("href")).toBe("/stories/new");
   expect(screen.getByRole("button", { name: "Tellers" })).toBeTruthy();
   cleanup();
   viewer.role = "member";
   titles("");
-  expect(screen.queryByRole("link", { name: "New story" })).toBeNull();
+  expect(screen.getByRole("link", { name: "New story" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tellers" })).toBeNull();
 });
 

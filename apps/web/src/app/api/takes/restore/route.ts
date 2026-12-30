@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "source must be quests, places, readables or bosses" }, { status: 400 });
   }
   const source = body.source;
-  const hidden = await sourceDenied(source);
+  const hidden = await sourceDenied(source, lang);
   if (hidden) return hidden;
 
   if (typeof body.file !== "string" || !(await isAddressableFile(source, body.file, lang))) {

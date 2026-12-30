@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   if (!isSource(source)) {
     return Response.json({ error: "source must be 'quests', 'places', 'readables' or 'bosses'" }, { status: 400 });
   }
-  const hidden = await sourceDenied(source);
+  const hidden = await sourceDenied(source, lang);
   if (hidden) return hidden;
   if (!Array.isArray(files) || files.some((file) => typeof file !== "string" || file === "")) {
     return Response.json({ error: "files must be an array of paths" }, { status: 400 });

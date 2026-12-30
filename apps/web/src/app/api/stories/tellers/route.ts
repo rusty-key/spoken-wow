@@ -7,7 +7,7 @@ import { fieldsOf } from "@/lib/text-api/triage";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  return withStoriesSession(request, "read", async () => Response.json({ tellers: await readTellers() }));
+  return withStoriesSession(request, "work", async () => Response.json({ tellers: await readTellers() }));
 }
 
 export async function PUT(request: Request) {

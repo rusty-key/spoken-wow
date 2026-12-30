@@ -5,10 +5,10 @@ import type { ReactNode } from "react";
 import { Tabs } from "@/components/backstage/Tabs";
 import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
-import { useSession } from "@/lib/auth-client";
-import { seesSection } from "@/lib/features";
+import { useViewer } from "@/components/useCan";
 import { langName, localeHref, type Lang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
+import { seesSectionIn } from "@/lib/stories/access";
 
 export type AudioSection = "quests" | "barks" | "places" | "bosses" | "readables" | "stories";
 
@@ -30,8 +30,8 @@ export default function AudioPage({
 }) {
   const t = useUiText().pages;
   const place = usePlace();
-  const { data: session } = useSession();
-  const sections = SECTIONS.filter((each) => seesSection(session?.user.role, each));
+  const viewer = useViewer();
+  const sections = SECTIONS.filter((each) => seesSectionIn(viewer, each, lang));
   return (
     <main className="bs pb-36">
       <div className="bs-wide">

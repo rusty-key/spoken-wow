@@ -54,7 +54,8 @@ export async function POST(request: Request) {
   if (lang) {
     const viewer = await viewerOf(session);
     const backed = backedScopes(viewer, lang, body.access, generate, await canOverride(viewer, lang));
-    if (backed.text !== (body.access !== "none") || backed.generate !== generate) return FORBIDDEN();
+    const text = backed.text || backed.stories;
+    if (text !== (body.access !== "none") || backed.generate !== generate) return FORBIDDEN();
   }
 
   return Response.json(

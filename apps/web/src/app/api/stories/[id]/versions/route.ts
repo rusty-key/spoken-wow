@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Params) {
-  return withStoriesSession(request, "read", async () => getVersions(request, await storyIdOf(params), true));
+  return withStoriesSession(request, "work", async () => getVersions(request, await storyIdOf(params), true));
 }

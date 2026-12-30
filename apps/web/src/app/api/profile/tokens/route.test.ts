@@ -68,6 +68,13 @@ afterAll(async () => {
 });
 
 describe("POST /api/profile/tokens", () => {
+  it("creates a text token for a story writer, and none that generates", async () => {
+    viewer.grants = [{ lang: "enUS", capability: "stories" }];
+    expect((await post({ ...VALID(), lang: "enUS" })).status).toBe(200);
+    expect((await post({ ...VALID(), lang: "enUS", generate: true })).status).toBe(403);
+    expect((await post(VALID())).status).toBe(403);
+  });
+
   it("creates a token where the session holds text", async () => {
     const response = await post(VALID());
     expect(response.status).toBe(200);

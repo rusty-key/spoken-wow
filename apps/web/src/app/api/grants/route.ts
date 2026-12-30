@@ -27,7 +27,7 @@ import type { Lang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { isAdmin, isCapability, removesOwnAdmin, type Viewer } from "@/lib/permissions";
 import { teamIn } from "@/lib/teams/acting";
-import { gameOf, ownerOf, teamKindOf } from "@/lib/teams/store";
+import { gameOf, gameOfTeam, ownerOf, teamKindOf } from "@/lib/teams/store";
 import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 export const dynamic = "force-dynamic";
@@ -95,8 +95,8 @@ export async function PUT(request: Request) {
     ? ((user && (await teamIn(user.id, lang))) ?? (await ownerOf(lang)))
     : await teamIn(who.userId, lang);
   if (team === null) return notAllowed();
-  const kind = team ? await teamKindOf(team) : undefined;
-  if (await refusedGrant(who.viewer, capabilities, lang, kind)) return notAllowed();
+  const landsIn = team ? { teamKind: await teamKindOf(team), teamGame: await gameOfTeam(team) } : {};
+  if (await refusedGrant(who.viewer, capabilities, lang, landsIn)) return notAllowed();
 
   if (user) {
     try {
@@ -161,8 +161,8 @@ export async function DELETE(request: Request) {
   // removed since their grants were read.
   const team = siteOwner ? (theirs ?? (await ownerOf(lang))) : await teamIn(who.userId, lang);
   if (team === null) return notAllowed();
-  const kind = team ? await teamKindOf(team) : undefined;
-  if (await refusedGrant(who.viewer, [capability], lang, kind)) return notAllowed();
+  const teamKind = team ? await teamKindOf(team) : undefined;
+  if (await refusedGrant(who.viewer, [capability], lang, { teamKind })) return notAllowed();
   if (removesOwnAdmin(who.viewer, who.userId, userId, capability)) {
     return Response.json({ error: "you cannot remove your own admin" }, { status: 403 });
   }

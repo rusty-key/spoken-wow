@@ -17,15 +17,15 @@ function dateInDays(days: number): string {
   return new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** A language where the person holds `text` or `regenerate`, either of which backs text access. */
+/** A language where the person holds `text`, `regenerate` or `stories`, any of which backs text access. */
 export type TokenLang = { lang: Lang; generate: boolean };
 
 const SELECT = "border-input bg-background h-9 rounded-md border px-2 text-sm";
 
 /**
  * A member's API tokens. A new token is drawn once, from the response that made it, and leaving
- * the page loses it: nothing can read it back. `langs` is empty for a member with no text or
- * regenerate grant, who can still make a community packs token.
+ * the page loses it: nothing can read it back. `langs` is empty for a member with none of
+ * those, who can still make a community packs token.
  */
 export default function ApiTokenSection({ langs, initial }: { langs: TokenLang[]; initial: ApiToken[] }) {
   const { tokens, setTokens, busy, error, run, revoke } = useApiTokens(
