@@ -184,6 +184,7 @@ function MinimalPlayer:Initialize(original)
         self:HideTooltip()
         Actions.DropWheel(frame)
     end)
+    Addon:WatchPlayerFrames()
 end
 
 function MinimalPlayer:BuildPortrait()

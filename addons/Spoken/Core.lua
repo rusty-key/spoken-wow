@@ -610,8 +610,15 @@ function Addon:PlayerWindows()
 end
 
 local watched = setmetatable({}, { __mode = "k" })
+local telling = false
+-- A frame later: the windows are shown before they are laid out, and have no size of their own yet.
 local function Changed(frame)
-    if not frame.spokenSwitching then Callbacks:Fire("PLAYER_FRAMES_CHANGED") end
+    if frame.spokenSwitching or telling then return end
+    telling = true
+    C_Timer.After(0, function()
+        telling = false
+        Callbacks:Fire("PLAYER_FRAMES_CHANGED")
+    end)
 end
 function Addon:WatchPlayerFrames()
     local list = { PlayerFrame.frame, MinimalPlayer.frame, Subtitle.frame, MinimalPlayer.menu,

@@ -680,12 +680,16 @@ do
     local images, told = 0, 0
     local setBuffer = Skin.frame.SetIsFrameBuffer
     Skin.frame.SetIsFrameBuffer = function(f, on) if on then images = images + 1 end return setBuffer(f, on) end
+    -- The clock too: other addons are told a frame after a change.
+    local function Frames()
+        for _ = 1, 30 do Skin:Tick(0.05); stub.Advance(0.001) end
+    end
     local function FadeOutAndIn()
         Skin:Tick(1); Skin:SetVisible(false)
-        for _ = 1, 30 do Skin:Tick(0.05) end
+        Frames()
         local gone = Skin.frame:IsShown()
         Skin:SetVisible(true)
-        for _ = 1, 30 do Skin:Tick(0.05) end
+        Frames()
         return tostring(gone) .. " " .. tostring(Skin.frame:IsShown()) .. " " .. Skin.frame:GetAlpha()
     end
     _G.Spoken:AddPlayerButton("Shelf.queue", { addon = "Shelf", label = "Queue", icon = "book", onClick = function() end })
@@ -699,6 +703,27 @@ do
     Expect("...switched into and out of it, other addons hear only that it was shown", told, 1)
     _G.Spoken:UnregisterCallback(handle)
     Skin.frame.SetIsFrameBuffer = setBuffer
+
+    -- A button added or taken away while the window fades as one image, which crashes if it changes.
+    Skin:Tick(1); Skin:SetVisible(false)
+    Skin:Tick(0.02); Skin:Tick(0.02)
+    Expect("fading out as one image", Skin.frame:IsFrameBuffer(), true)
+    local ring, whileImage, after = Skin.skip.ring, 0, 0
+    local setColor = ring.SetVertexColor
+    ring.SetVertexColor = function(self, ...)
+        if Skin.frame:IsFrameBuffer() then whileImage = whileImage + 1 else after = after + 1 end
+        return setColor(self, ...)
+    end
+    local children = #{ Skin.controls:GetChildren() }
+    _G.Spoken:AddPlayerButton("Shelf.queue", { addon = "Shelf", label = "Queue", icon = "book", onClick = function() end })
+    Expect("...a button added then is not made in it yet", #{ Skin.controls:GetChildren() }, children)
+    _G.Spoken:RemovePlayerButton("Shelf.queue")
+    Expect("...nor are its rings tinted, for the one added or taken away", whileImage, 0)
+    Frames()
+    Expect("...but once it is itself again", tostring(whileImage) .. " " .. tostring(after > 0), "0 true")
+    ring.SetVertexColor = setColor
+    Skin:SetVisible(true)
+    Frames()
 end
 -- The window takes the wheel only while Ctrl is held over it, unlocked, and never once it is deaf to
 -- the pointer for becoming one image: the camera zooms otherwise.
@@ -1517,6 +1542,14 @@ env.Addon.db.profile.Frame.Style = "dialogueui"
 env.PlayerFrame:RefreshConfig()
 Expect("DialogueUI gone, the window stands down", Skin.frame:IsShown(), false)
 Expect("...for the small one", Spoken:GetPlayerStyle(), "minimal")
+
+-- Built mid-session, by a change of style.
+loaded = true
+env, quests = Boot("minimal")
+Expect("no DialogueUI window is built while the small one is the style", env.DialogueUIPlayer.frame, nil)
+SlashCmdList.SPOKEN("player dialogueui")
+Expect("...changed to, its shows and hides are watched from the first",
+    #(env.DialogueUIPlayer.frame.hooks.OnShow or {}) > 0, true)
 
 if Failures() > 0 then
     print(string.format("\n%d DialogueUI style test(s) failed", Failures()))

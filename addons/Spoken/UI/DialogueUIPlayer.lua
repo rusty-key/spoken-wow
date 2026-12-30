@@ -383,6 +383,7 @@ function Skin:Initialize()
     self.eject = Actions.EjectButton(self.controls)
     self.buttons = { self.previous, self.play, self.skip, self.eject }
     Actions:Build(frame)
+    Addon:WatchPlayerFrames()
 
     -- No scrollbar: the captions scroll themselves on the wheel.
 end
@@ -761,6 +762,7 @@ function Skin:Unbuffer()
     SwitchHidden(self.frame, false)
     self:Undeafen()
     self:SetLevel(self.level or 0)
+    Actions.RefreshRings()
     -- A move onto or off DialogueUI's window that waited happens now.
     self.frame.spokenFrozen = nil
     if self.frame.spokenHostPending then

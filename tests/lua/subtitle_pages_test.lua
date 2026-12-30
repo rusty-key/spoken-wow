@@ -368,6 +368,7 @@ do
     end
     -- The sample the settings show is built and shown as a line's subtitles are.
     env.Subtitle:ShowSample(true)
+    stub.Advance(0.05)
     Expect("other addons hear of the first subtitles", tostring(env.Subtitle.frame ~= nil) .. " " .. tostring(told > 0), "true true")
     Expect("...where they are", _G.Spoken:GetPlayerWindows().subtitles ~= nil, true)
 end

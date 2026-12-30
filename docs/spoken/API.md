@@ -264,8 +264,8 @@ The player's own place always comes first: a window they dragged stays there, an
 player at Reset Positions in Spoken's settings. `PLAYER_OPTIONS_CHANGED` (no payload) fires when one
 of `GetPlayerOptions`' options changes, so a window dressed from them can follow at once.
 
-`PLAYER_FRAMES_CHANGED` (no payload) fires when one of `GetPlayerWindows`' windows is shown or hidden,
-not while the player drags one.
+`PLAYER_FRAMES_CHANGED` (no payload) fires a frame after one of `GetPlayerWindows`' windows is shown or
+hidden, once it has its size, and not while the player drags one.
 
 ## Books
 

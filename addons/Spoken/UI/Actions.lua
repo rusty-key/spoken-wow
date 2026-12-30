@@ -65,8 +65,10 @@ local function TintRing(ring)
     end
 end
 
---- Every round button's ring in the bronze, or out of it, as Bronze Border now says.
+--- Every round button's ring in the bronze, or out of it, as Bronze Border now says. Not while the
+--- DialogueUI window is one image, which crashes if its rings change: Skin:Unbuffer calls it again.
 function Actions.RefreshRings()
+    if DialogueUIPlayer and DialogueUIPlayer:Frozen() then return end
     for ring in pairs(rings) do TintRing(ring) end
 end
 
@@ -411,7 +413,10 @@ local function RefreshRows()
     if Subtitle.controls then Subtitle:LayOutControls() end
 end
 
-function Actions:AddAddonButton(id, spec)
+function Actions:AddAddonButton(id, given)
+    -- A copy: the addon may change its table and add it again, and the same table would look unchanged.
+    local spec = {}
+    for key, value in pairs(given) do spec[key] = value end
     local at = AddonButtonAt(id)
     if at then
         Developer:Log("api", "player button %q added again; the new one replaces it", id)

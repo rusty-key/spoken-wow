@@ -384,6 +384,14 @@ end
 
 local function Is(kind, value) return value == nil or type(value) == kind end
 
+-- Checked here: SetTexCoord raises for anything else, and it would in the layout of Spoken's own window.
+local function IsCoords(value)
+    if value == nil then return true end
+    if type(value) ~= "table" then return false end
+    for i = 1, 4 do if type(value[i]) ~= "number" then return false end end
+    return #value == 4
+end
+
 --- Public. A round button of yours at the start of the row of buttons of each of Spoken's windows and
 --- of the subtitles, before Spoken's own: { addon = your addon's folder, label = its name, icon =
 --- texture, iconCoords = { l, r, t, b }?, iconSize = n?, onClick = function(button, mouse), onEnter =
@@ -400,8 +408,8 @@ function Spoken:AddPlayerButton(id, spec)
     Require(type(spec.addon) == "string" and type(spec.label) == "string" and type(spec.onClick) == "function"
         and (type(spec.icon) == "string" or type(spec.icon) == "number"),
         "AddPlayerButton needs addon, label, icon and an onClick function")
-    Require(Is("table", spec.iconCoords) and Is("number", spec.iconSize) and Is("function", spec.onEnter)
-        and Is("function", spec.setup), "AddPlayerButton: iconCoords is a table, iconSize a number, onEnter and setup functions")
+    Require(IsCoords(spec.iconCoords) and Is("number", spec.iconSize) and Is("function", spec.onEnter)
+        and Is("function", spec.setup), "AddPlayerButton: iconCoords is four numbers, iconSize a number, onEnter and setup functions")
     Actions:AddAddonButton(id, spec)
 end
 
@@ -416,7 +424,7 @@ end
 --- Public. Where the player is on screen now: window (the window in use, or Voice Only's controls;
 --- nil for a narrator, whose window is its addon's), subtitles and menu (the small window's queue menu), each { left, bottom, width, height } in UIParent's units from its
 --- bottom left, or nil while hidden, the whole interface included. New tables each call, yours to keep. PLAYER_FRAMES_CHANGED
---- fires when one of them is shown or hidden, not as the player drags it.
+--- fires a frame after one of them is shown or hidden, once it has its size, not as the player drags it.
 ---@return table windows
 function Spoken:GetPlayerWindows()
     return Addon:PlayerWindows()

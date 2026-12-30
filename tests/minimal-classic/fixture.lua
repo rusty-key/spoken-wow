@@ -156,6 +156,7 @@ function timerMethods:ScheduleRepeatingTimer(fn,delay)
     local id=self:ScheduleTimer(fn,delay);timers[id].interval=delay;return id
 end
 function timerMethods:CancelTimer(id) timers[id]=nil end
+C_Timer={After=function(delay,fn) timerMethods:ScheduleTimer(fn,delay) end}
 function LibStub() return {Embed=function(_,object) for key,fn in pairs(timerMethods) do object[key]=fn end;return object end} end
 function Advance(seconds)
     clock=clock+seconds

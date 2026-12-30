@@ -95,6 +95,7 @@ function PlayerFrame:Initialize()
         local window = self:Skin() or self
         return window.WillTurn ~= nil and window:WillTurn(clip)
     end
+    Addon:WatchPlayerFrames()
     self:RefreshConfig()
     Callbacks:Register("AUDIO_CHANGED", function() PlayerFrame:Update() end)
     Actions.WatchDialogs(function() PlayerFrame:Update(); Subtitle:Update() end)
@@ -294,7 +295,6 @@ function PlayerFrame:ApplyArt()
 end
 
 function PlayerFrame:RefreshConfig()
-    Addon:WatchPlayerFrames()
     -- Bronze Border tints every round button, whichever way lines are shown.
     Actions.RefreshRings()
     local skin = self:Skin()
