@@ -212,13 +212,29 @@ function corpusTablesLua(sorted, books, tab) {
 }
 
 /**
+ * `merged = {...}`: old id -> the id it was merged into, for the pages and the whole books (mergedSql)
+ * merged into one of these rows. The addon renames what a player already has by it.
+ */
+function mergedLua(sorted, merged) {
+  const kept = new Set(sorted.map((entry) => entry.pageId));
+  const rows = merged.filter((row) => kept.has(luaTableId(row.to)));
+  const pages = new Map(rows.map((row) => [luaTableId(row.from), luaTableId(row.to)]));
+  const books = new Map(rows.filter((row) => row.bookId !== null && row.bookId !== row.toBookId)
+    .map((row) => [luaTableId(row.bookId), luaTableId(row.toBookId)]));
+  const table = (name, ids) => [`\t\t${name} = {`,
+    ...[...ids].sort(([a], [b]) => compareIds(a, b)).map(([from, to]) => `\t\t\t[${luaId(from)}] = ${luaId(to)},`), "\t\t},"];
+  return ["\tmerged = {", ...table("pages", pages), ...table("books", books), "\t},"];
+}
+
+/**
  * @param entries corpus rows: pageId, bookId, pageNumber, pageCount, title, text, and
  *   optionally bookTitle, ownerKind and ownerIds
+ * @param merged the pages merged into another, as mergedSql gives them
  */
-export function booksLua(entries) {
+export function booksLua(entries, merged = []) {
   const sorted = sortedRows(entries);
   return [HEADER, "SpokenReadablesData = {", "\tversion = 1,", "", ...indexLua(pageIndex(sorted)), "",
-    ...corpusTablesLua(sorted, booksOf(sorted), "\t"), "}", ""].join("\n");
+    ...corpusTablesLua(sorted, booksOf(sorted), "\t"), "", ...mergedLua(sorted, merged), "}", ""].join("\n");
 }
 
 /**

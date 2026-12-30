@@ -61,17 +61,16 @@ local defaults = {
 	highlightOpacity = 0,
 	-- Off, so Azeroth's Compendium opens only the places this character has found (Discovery.lua).
 	showUndiscovered = false,
-	-- Azeroth's Compendium's Discovered Only, in its filter menu.
-	loreDiscoveredOnly = true,
+	-- Azeroth's Compendium's Discovered Only and Undiscovered Only, in its filter menu.
+	loreDiscoveredOnly = false,
+	loreUndiscoveredOnly = false,
 	loreVoicedOnly = false,
 	voiceEnabled = true,
 	autoplay = true,
 	autoplaySubzones = true,
-	-- On, because the game announces a discovery once per character: off, a character who
-	-- explored before installing hears nothing there, and Forget Visited Places reads nothing again.
-	-- A new character hears its zone right after its valley at login, and a place it has heard,
-	-- from the Play button too, is not read again when the game announces its discovery.
-	autoplayExplored = true,
+	-- Off, so a place is read only when the game announces its discovery, once per character.
+	-- On, a character who explored before installing hears each place once too.
+	autoplayExplored = false,
 	-- Off, so a story that started on its own plays through a fight. On, it stops and replays after.
 	autoplayStopInCombat = false,
 	-- Off, so players used to hearing a place once are not read it again unasked.
@@ -117,18 +116,11 @@ local function MergeDefaults()
 			SpokenPlacesSettings[key] = value
 		end
 	end
-	-- `autoplayExplored` was off by default, and the loop above stored that off in every
-	-- profile, where it reads the same as a player's choice. Turned on once per profile; the
-	-- marker, kept outside the defaults, leaves a later choice of off alone.
-	if not SpokenPlacesSettings.autoplayExploredTurnedOn then
-		SpokenPlacesSettings.autoplayExplored = true
-		SpokenPlacesSettings.autoplayExploredTurnedOn = true
-	end
-	-- A Discovered Only saved off before it was on by default would read as the player's choice:
-	-- turned on once behind this marker. An off set after that is kept.
-	if not SpokenPlacesSettings.discoveredOnlyDefaultOn then
-		SpokenPlacesSettings.discoveredOnlyDefaultOn = true
-		SpokenPlacesSettings.loreDiscoveredOnly = true
+	-- A Discovered Only saved while it was on by default cannot be told from the player's choice: turned off
+	-- once behind this marker. An on set after that is kept.
+	if not SpokenPlacesSettings.discoveredOnlyDefaultOff then
+		SpokenPlacesSettings.discoveredOnlyDefaultOff, SpokenPlacesSettings.discoveredOnlyDefaultOn = true, nil
+		SpokenPlacesSettings.loreDiscoveredOnly = false
 	end
 
 	SpokenPlaces.db = SpokenPlacesSettings
@@ -145,7 +137,8 @@ end
 function SpokenPlaces:OnSettingsBound()
 	if not SpokenPlaces.db then return end
 	MergeDefaults()
-	-- The stories' language was settled at load: say when this profile wants another.
+	self:SettleLanguage()
+	-- The stories' language is settled by now: say when this profile wants another.
 	local wanted = self:ResolveLanguage()
 	if wanted ~= self:GetLanguage() then
 		self:Print("%s", string.format(self.L.OPT_LANG_PROFILE_FMT, self:GetLanguageName(wanted)))

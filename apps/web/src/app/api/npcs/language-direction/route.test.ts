@@ -96,9 +96,12 @@ describe("POST /api/npcs/language-direction", () => {
     expect((await post({ direction: "pirate accent" })).status).toBe(403);
   });
 
-  it("refuses English, whose direction is the global one", async () => {
+  it("overrides the global direction in English too, for the English team alone", async () => {
+    await setDirection("classic", "creature", npcId, "[pirate accent]");
     viewer.grants = [{ lang: "enUS", capability: "configure" }];
-    expect((await post({ direction: "pirate accent" }, "enUS")).status).toBe(400);
+    expect((await post({ direction: "sailor's drawl" }, "enUS")).status).toBe(200);
+    expect((await directionsIn("enUS")).get(key)).toBe("[sailor's drawl]");
+    expect((await directionsIn("deDE")).get(key)).toBe("[pirate accent]");
   });
 
   it("refuses an angle bracket, which the narrator would read", async () => {

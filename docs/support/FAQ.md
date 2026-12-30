@@ -17,7 +17,7 @@ Restart the game afterwards.
 
 ## I installed Spoken but nothing is read aloud
 
-Spoken is only the player: the voices are not included. Install the voice pack for each part you want to hear (Quests, Places, Readables, Bosses), or the addon stays silent. The Manager and the meta addons such as **Spoken: English** install the packs for you; a download of Spoken on its own does not.
+Spoken is only the player: the voices are not included. Install the voice pack for each part you want to hear (Quests, Places, Readables, Bosses), or the addon stays silent. The Manager and the meta addons such as **Spoken: English** install the packs for you; a download of Spoken on its own does not. After you install or update Spoken or a voice pack, restart the game: a pack that was just installed or updated can stay silent until you do.
 
 If the window or subtitles show but you hear nothing, Spoken may be muted: type `/sp mute off`. If you pressed the game's Toggle Sound key (Ctrl+S), press it again: on Spoken 3.14.0 and 3.15.0 it always mutes Spoken, and on 3.15.1 only with "Toggle Sound Key Mutes Spoken" turned on (under Keys in Spoken's settings). On versions after 3.15.1, that setting is **Mute With the Game's Sound** (under Playback): with it on, Spoken is muted while the game's Sound Effects are off, so turn them back on.
 
@@ -48,7 +48,7 @@ Unzip every folder into the `Interface/AddOns` folder of the game you play: `Wor
 
 ## Which game versions does Spoken support?
 
-WoW: Forever, Classic Era and TBC Anniversary. Spoken is made and tested on WoW: Forever. On TBC Anniversary only the classic zones are voiced: Outland and the other zones TBC added have no voices. Spoken itself loads on Retail (Midnight), but no Retail voice packs exist, so it has nothing to read there. The later Classic expansions are not supported.
+WoW: Forever, Classic Era and TBC Anniversary. Spoken is made and tested on WoW: Forever. On TBC Anniversary only the classic zones are voiced: Outland and the other zones TBC added have no voices. Spoken itself loads on Retail (Midnight), but there are no official Retail voice packs. Retail's voices come from community packs, which the Spoken Manager lists on its **Community** page for a Retail game folder. The later Classic expansions are not supported.
 
 ## Does Spoken work on 1.12 or WotLK 3.3.5 private servers?
 
@@ -72,6 +72,14 @@ Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_
 ## How do I update Spoken and the voice packs?
 
 In the Spoken Manager, a game's card shows an **Update** button when Spoken or any installed voice pack has a newer version; one press updates them all. Turn on **Keep Spoken Up to Date** in the Manager's settings and it installs these updates by itself. If you move from CurseForge to the Manager, it finds the addons already installed and updates over them; turn off the CurseForge app's updates for Spoken so the Manager handles them all. Otherwise, the CurseForge app updates its own installs. By hand, download the new zips and unzip them over the old folders.
+
+## Spoken says my voice packs are out of date, but CurseForge has no update
+
+New voice pack versions come out in the Spoken Manager first. CurseForge gets them about once a week, and some hours later than the Manager, since every upload there passes CurseForge's moderation. Until then Spoken's notice points at the newer version, and nothing is broken. Update through the Spoken Manager, wait for CurseForge, or turn the notice off with **Hide Voice Pack Update Notice** on the **Contribute & Report** page of Spoken's settings.
+
+## How do I see which version of Spoken I have?
+
+In the game, open the AddOns list from the Game Menu and hover over Spoken or a voice pack: it shows the version. Spoken's settings show it too. In the CurseForge app, the version is in the file names; the Game Version column there is the version of WoW, not of Spoken.
 
 ## The game freezes for many seconds on /reload
 
@@ -99,7 +107,10 @@ The search box at the top of the game's Options only searches Blizzard's own set
 
 ## I get "No usable voice packs were loaded"
 
-That message comes from Spoken Quests: it found no quest voice pack. Install the quest packs for your faction (or **All**) and restart the game. `/spq diagnostics` prints which packs it detected and why one did not load.
+That message is about quest voice packs. What to do depends on what you want to hear:
+
+- You want quests read aloud: install the quest packs for your faction (or **All**) and restart the game. If they are already installed, `/spq diagnostics` prints which packs were detected and why one did not load.
+- You only want **Places**, **Readables** or **Bosses**: nothing is wrong, and you do not need a quest pack. Up to Spoken 3.17.1 the message shows at every login without a quest pack, even though your other packs work. Close it, or turn off Spoken Quests in the game's AddOns list if you do not want quests or gossip. Versions after 3.17.1 do not show it when another voice pack is installed, unless a quest pack is installed and did not load.
 
 ## Spoken says "Spoken is stopped, so new lines wait"
 
@@ -119,7 +130,7 @@ Spoken has no recording of that line yet. This is common for quests and NPCs tha
 
 ## Quests do not start reading by themselves
 
-Turn on **Read Automatically** on the **Quests** page of Spoken's settings. **Read After Accepting** waits until you accept or hand in the quest, and reads nothing for a quest you close without either. **Stop When Window Closes** stops a quest's reading as its window closes; it does not stop gossip, and progress text keeps reading as the quest moves on to its reward page. **Read Quest Progress Text** decides whether the "not done yet" page reads itself. If what the NPC says is gossip rather than a quest, check the **Gossip** page instead. Every quest in the Quest Log, Blizzard's objective tracker and, on WoW: Forever, Kaliel's Tracker has a Play button either way (**Show Play Button**); Questie's tracker has a Play button of its own, switched in Questie's tracker options.
+Turn on **Read Automatically** on the **Quests** page of Spoken's settings. **Read After Accepting** waits until you accept or hand in the quest, and reads nothing for a quest you close without either. **Stop When Window Closes** stops a line as its window closes or its text gives way to another page: the NPC's next gossip page, one of its quests, or a quest's reward page (untick **Stop Progress Text on Reward Page** under it to hear the progress text to its end). Gossip and greetings read on while the NPC's trainer or vendor window is open. **Read Quest Progress Text** decides whether the "not done yet" page reads itself. If what the NPC says is gossip rather than a quest, check the **Gossip** page instead. Every quest in the Quest Log, Blizzard's objective tracker and, on WoW: Forever, Kaliel's Tracker has a Play button either way (**Show Play Button**); Questie's tracker has a Play button of its own, switched in Questie's tracker options.
 
 ## Why does an NPC only greet me once?
 
@@ -155,7 +166,7 @@ Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoke
 
 ## Places are only read once
 
-Places reads each zone and area once per character by default. To hear them again, set **Read Each Place** under When to Read on the **Places** page to **Once a Day**, **Once a Week** or **Once a Month**. **Forget Visited Places** (`/spp forget`) clears this character's list.
+By default, Places reads a zone or area only when your character discovers it. To hear places you explored before installing Spoken, set **Read Each Place** under When to Read on the **Places** page to **Once**. To hear them again and again, choose **Once a Day**, **Once a Week** or **Once a Month**. **Forget Visited Places** (`/spp forget`) clears this character's list, and **Forget This Zone** only the zone you are in, so with **Once** each place is read again.
 
 ## What are the slash commands?
 

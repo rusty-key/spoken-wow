@@ -316,7 +316,13 @@ export function matchBook(row: BookMatchInput, corpus: BookCorpus): BookMatchRes
   // 1. What the client read it from.
   for (const { kind, id } of sentOwners(row.meta)) {
     const books = corpus.byOwner.get(`${kind}:${id}`);
-    if (books?.size === 1) return inBook(corpus, [...books][0], pageNumber, said, row, "owner");
+    if (books?.size === 1) {
+      const [bookId] = books;
+      // The words before the number: a server that skips a page numbers every later one early.
+      const same = said === "" ? [] : (corpus.byText.get(said) ?? []).filter((p) => p.bookId === bookId);
+      if (same.length === 1) return onPage(same[0], said, row, corpus, "owner");
+      return inBook(corpus, bookId, pageNumber, said, row, "owner");
+    }
   }
 
   // 2. The same words, in any language.

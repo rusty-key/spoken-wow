@@ -353,6 +353,58 @@ do
     env.print = print_
 end
 
+---------------------------------------------------------------- /sp is the game's /summonpet too
+-- OPie sends a macro's command under its shortest alias, so "/summonpet Ashmaw Cub" in a ring
+-- reaches the client as "/sp Ashmaw Cub".
+do
+    local GUID = "BattlePet-0-000012345678"
+    local summoned, said
+    _G.C_PetJournal = {
+        FindPetIDByName = function(name) if name == "Ashmaw Cub" then return 1155, GUID end end,
+        SummonPetByGUID = function(pet) table.insert(summoned, pet) end,
+    }
+    -- No modifier is held, so [mod] never matches; any other condition does.
+    _G.SecureCmdOptionParse = function(msg)
+        if msg:sub(1, 5) == "[mod]" then return nil end
+        return (msg:gsub("^%[[^%]]*%]%s*", "")), nil
+    end
+    SlashCmdList.SUMMON_BATTLE_PET = function(msg)
+        local pet = _G.SecureCmdOptionParse(msg)
+        if type(pet) == "string" then
+            local _, petID = _G.C_PetJournal.FindPetIDByName(_G.strtrim(pet))
+            _G.C_PetJournal.SummonPetByGUID(petID or pet)
+        end
+    end
+    local function Run(msg)
+        summoned, said = {}, {}
+        SlashCmdList.SPOKEN(msg)
+    end
+    local print_ = env.print
+    env.print = function(text) table.insert(said, text) end
+
+    Expect("Spoken takes the game's /sp", _G.SLASH_SPOKEN2, "/sp")
+    Run("Ashmaw Cub")
+    Expect("OPie's /summonpet by name summons the pet", summoned[1], GUID)
+    Expect("...and Spoken prints nothing", #said, 0)
+    Run(GUID)
+    Expect("...and by GUID", summoned[1], GUID)
+    Run("[@player] Ashmaw Cub")
+    Expect("...and with a condition", summoned[1], GUID)
+    Run("[mod] Ashmaw Cub")
+    Expect("a condition that is not met summons nothing", #summoned, 0)
+    Expect("...and prints nothing", #said, 0)
+    Run("skpi")
+    Expect("a word nobody knows still lists the commands", #summoned == 0 and #said > 1, true)
+    Run("mute off")
+    Expect("Spoken's own words stay Spoken's", #summoned == 0 and said[1], "Spoken: " .. L.BIND_MUTE .. " " .. L.OFF)
+    SlashCmdList.SUMMON_BATTLE_PET = nil
+    Run("Ashmaw Cub")
+    Expect("a client without the pet command lists Spoken's", #said > 1, true)
+
+    env.print = print_
+    _G.C_PetJournal, _G.SecureCmdOptionParse = nil, nil
+end
+
 ---------------------------------------------------------------- collected lines
 -- Contributing has a page of its own under Spoken's, beside the modules'.
 Expect("Contribute is a page of its own", _G.SpokenContributeOptionsPanel ~= nil, true)
@@ -818,6 +870,48 @@ Expect("...the action's old key let go", bound["CTRL-P"], nil)
 play.scripts.OnClick(play, "RightButton")
 Expect("a right click clears it", bound.W, nil)
 Expect("...and the field says so", play.message, L.OPT_KEY_NONE)
+do
+    -- The client sends these as clicks and scrolls, never as keys, to whichever of the row and
+    -- its field is under the cursor.
+    _G.IsAltKeyDown, _G.IsShiftKeyDown = _G.IsControlKeyDown, _G.IsControlKeyDown
+    play:PressMouse("Button4")
+    Expect("a side button on a field not listening does nothing", not play.listening and bound.BUTTON4, nil)
+    for _, case in ipairs({ { "MiddleButton", "BUTTON3" }, { "Button4", "BUTTON4" }, { "Button5", "BUTTON5" },
+        { "Button12", "BUTTON12" } }) do
+        play:PressMouse("LeftButton")
+        play:PressMouse(case[1])
+        Expect(case[1] .. " is bound as the game names it", bound[case[2]], "SPOKEN_PLAYPAUSE")
+        Expect("...and it stops listening", play.listening, false)
+    end
+    local row = play.layoutHit
+    row:PressMouse("LeftButton")
+    ctrl = true
+    row:PressMouse("Button4")
+    ctrl = false
+    Expect("...over the row too, its modifiers in the game's order", bound["ALT-CTRL-SHIFT-BUTTON4"], "SPOKEN_PLAYPAUSE")
+    Expect("the wheel scrolls the page while no key is awaited", play:TurnWheel(1) or row:TurnWheel(1), false)
+    play:PressMouse("LeftButton")
+    play:TurnWheel(1)
+    Expect("while one is, the wheel up is bound", bound.MOUSEWHEELUP, "SPOKEN_PLAYPAUSE")
+    Expect("...and then scrolls the page again", play:TurnWheel(1) or row:TurnWheel(1), false)
+    row:PressMouse("LeftButton")
+    row:TurnWheel(-1)
+    Expect("...and the wheel down, over the row", bound.MOUSEWHEELDOWN, "SPOKEN_PLAYPAUSE")
+    play:PressMouse("LeftButton")
+    play:PressMouse("LeftButton")
+    Expect("a second left click stops listening and changes nothing", not play.listening and bound.MOUSEWHEELDOWN,
+        "SPOKEN_PLAYPAUSE")
+    local combat = _G.InCombatLockdown
+    function _G.InCombatLockdown() return true end
+    play:PressMouse("LeftButton")
+    play:PressMouse("Button4")
+    Expect("in combat a mouse button is not bound", bound.BUTTON4, nil)
+    Expect("...the old one kept", bound.MOUSEWHEELDOWN, "SPOKEN_PLAYPAUSE")
+    _G.InCombatLockdown = combat
+    play:PressMouse("LeftButton")
+    play:PressMouse("RightButton")
+    Expect("a right click clears it while listening too", not play.listening and bound.MOUSEWHEELDOWN, nil)
+end
 
 ---------------------------------------------------------------- another profile applies at once
 -- Switched, copied over or reset, from Spoken's page or anywhere else: the player's settings

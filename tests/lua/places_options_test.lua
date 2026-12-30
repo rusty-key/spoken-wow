@@ -153,6 +153,34 @@ do
     Expect("one place is said as one", stub.popups[#stub.popups].args[1], "You will forget 1 place.")
     Z.ForgetAutoplayHistory, Z.HeardCount = forgetAll, count
 
+    local forgetZone = Row(Z.L.OPT_FORGET_ZONE)
+    local zone, places, forgot, current = 1411, 3, nil, Z.CurrentZone
+    Z.CurrentZone = function() return zone end
+    Z.HeardCount = function(_, of) return of == 1411 and places or 12 end
+    Z.ForgetAutoplayHistory = function(_, of) forgot = of end
+    layout:Refresh()
+    Expect("Forget This Zone counts the zone's places alone", forgetZone:GetText(), "Forget This Zone (3)")
+    Z:Set("autoplay", false); layout:Refresh()
+    Expect("...and greys out with Read Automatically off", forgetZone.layoutReason, Z.L.REASON_DISCOVERY)
+    Z:Set("autoplay", true); layout:Refresh()
+    forgetZone:Click()
+    Expect("it asks first, naming the zone", stub.popups[#stub.popups].args[1],
+        "In Durotar, you will forget 3 places.")
+    Expect("...and forgets nothing until answered", forgot, nil)
+    zone = 1426
+    stub.popups[#stub.popups].dialog.OnAccept()
+    Expect("...then forgets the zone it named, though the player has left it", forgot, 1411)
+    zone, places = 1411, 1
+    forgetZone:Click()
+    Expect("one place is said as one", stub.popups[#stub.popups].args[1], "In Durotar, you will forget 1 place.")
+    zone = nil
+    for _, changed in ipairs(Z.zoneChanged) do changed() end
+    Expect("with no known zone it is disabled, saying why", forgetZone.layoutReason, Z.L.REASON_ZONE)
+    Expect("...and shows no count", forgetZone:GetText(), "Forget This Zone")
+    Expect("...while Forget Visited Places is not", forget.layoutReason, nil)
+    Z.CurrentZone, Z.HeardCount, Z.ForgetAutoplayHistory = current, count, forgetAll
+    layout:Refresh()
+
     local often = Row(Z.L.OPT_AUTOPLAY_OFTEN)
     Expect("Read Each Place is on the page", often ~= nil, true)
     local function Entries(ticked)

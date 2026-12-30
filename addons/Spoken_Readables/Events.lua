@@ -234,7 +234,7 @@ frame:SetScript("OnEvent", function(_, name, payload, second)
 					data[kind] = data[kind] or {}
 				end
 				places.books = places.books or {}
-				Spoken:DropBuiltinContent(data.index, data.loose, data.pages, data.books, data.owners, places.books)
+				Spoken:DropBuiltinContent(data.index, data.loose, data.pages, data.books, data.owners, places.books, data.merged)
 				Spoken:ApplyContent("readables", { index = data.index, loose = data.loose, pages = data.pages,
 					books = data.books, owners = data.owners, places = places.books },
 					function() SpokenReadables:OnContentAdded() end)

@@ -276,6 +276,13 @@ describe("foundTeam, a known language", () => {
     expect(await voices(founded.teamId)).toEqual(await voices(a));
   });
 
+  it("does not start a Classic team from a Retail one", async () => {
+    const lang = code();
+    await known(lang);
+    const retail = await found(input(lang, { game: "retail", adminId: null }));
+    await expect(found(input(lang, { settings: "copy", source: retail.teamId }))).rejects.toThrow(/no longer voices/);
+  });
+
   it("starts a team joining English from its first team's model settings and lexicon when asked to copy", async () => {
     const english = await plainTeam("enUS");
     const founded = await found(input("enUS", { language: null, settings: "copy" }));

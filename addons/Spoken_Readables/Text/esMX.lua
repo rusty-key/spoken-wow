@@ -2,7 +2,7 @@
 -- Book pages and titles in esMX, for Azeroth's Compendium and the captions, from the database. Regenerate with:
 --   make compendium-languages
 
-if Spoken:TextLanguage() ~= "esMX" or not Spoken:HasBuiltinContent() then return end
+if not Spoken:KeepsText("esMX") or not Spoken:HasBuiltinContent() then return end
 
 Spoken:RegisterText("esMX", "readables", {
 	pages = {

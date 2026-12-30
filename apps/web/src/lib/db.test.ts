@@ -16,6 +16,10 @@ afterAll(async () => {
   await closeDb();
 });
 
+it("never compiles a query, which costs a catalogue build more than running it", async () => {
+  expect((await db().query("show jit")).rows).toEqual([{ jit: "off" }]);
+});
+
 describe("withTeam", () => {
   it("sets spoken.team for the transaction", async () => {
     const id = "11111111-1111-1111-1111-111111111111";

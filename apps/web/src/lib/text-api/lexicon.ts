@@ -5,21 +5,11 @@
  * replaced whole, so a note left out of an update is dropped. Matching ignores case, as the
  * rules do, and the grapheme sent becomes the stored spelling.
  */
-import { ruleKey as keyOf, type LexiconEntry } from "@/lib/generation/lexicon";
+import { ruleKey as keyOf, sameEntry, type LexiconEntry } from "@/lib/generation/lexicon";
 
 export type EntryStatus = "created" | "updated" | "unchanged";
 
 export type EntryResult = { grapheme: string; status: EntryStatus };
-
-function sameEntry(a: LexiconEntry, b: LexiconEntry): boolean {
-  return (
-    a.grapheme === b.grapheme &&
-    a.ipa === b.ipa &&
-    a.alias === b.alias &&
-    a.confidence === b.confidence &&
-    a.note === b.note
-  );
-}
 
 /**
  * The lexicon with `incoming` written into it: replaced in place, or appended when new. When

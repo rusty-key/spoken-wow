@@ -22,7 +22,7 @@ manager: true
 
 Narrated books, letters and notes for **[Spoken](https://www.curseforge.com/wow/addons/spoken)**'s Readables module. This addon is data only — it does nothing on its own.
 
-One clip per page, covering every readable book, letter, note and plaque in the world that can be spoken at all.
+It covers most of the books, letters, notes and plaques in the world.
 
 ## Installing
 
@@ -34,6 +34,10 @@ Install this beside Spoken.
 <!-- /only -->
 
 There is one version of the audio — one folder, and one answer to "which do I install".
+
+## Compatibility
+
+For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.15.0 or later. This pack does not load on Retail, where Spoken plays packs made by the community.
 
 ## The voice
 

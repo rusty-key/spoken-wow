@@ -143,12 +143,16 @@ function Bosses:IsRevealed(map, key)
 end
 
 local function OnlyFound()
-	return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumFoundOnly == true and not Unlocked()
+	return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumFoundOnly == true
 end
 
--- Whether Found Only keeps what holds `found` bosses met.
-local function Listed(found)
-	return not OnlyFound() or found > 0
+local function OnlyUnfound()
+	return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumUnfoundOnly == true
+end
+
+-- Whether the filters keep what holds `found` bosses met of `total`.
+local function Listed(found, total)
+	return not (OnlyFound() and found == 0) and not (OnlyUnfound() and found == total)
 end
 
 local function Matches(text)
@@ -296,14 +300,14 @@ local function DungeonRows(zone, map, nest, whole)
 	local name = world and "" or DungeonName(map)
 	whole = whole or (filter ~= "" and not world and Matches(name))
 	local found, total = TallyOf(map, zone)
-	if not Listed(found) then return {} end
+	if not Listed(found, total) then return {} end
 	local open = world or dungeonOpen[map] == true or filter ~= ""
 	local inside = {}
 	local at = world and nest or nest + 1
 	for _, boss in ipairs(open and Index().zones[zone][map] or {}) do
 		local met = Found(map, boss.key)
 		local name = ShownName(map, boss)
-		if (met or not OnlyFound()) and (whole or Matches(name)) then
+		if (met or not OnlyFound()) and not (met and OnlyUnfound()) and (whole or Matches(name)) then
 			table.insert(inside, { kind = "boss", leaf = true, map = map, key = boss.key, label = name, nest = at,
 				locked = not met and not Unlocked(), done = met,
 				missing = (met or Unlocked()) and not Complete(map, boss.key) })
@@ -357,7 +361,7 @@ local function Banner(item, continent, opened)
 	local rows = open and RowsOn(continent, 0, whole) or {}
 	if filter ~= "" and #rows == 0 then return {} end
 	local found, total = Tally(ZonesOn(continent))
-	if not Listed(found) then return {} end
+	if not Listed(found, total) then return {} end
 	Group(item, found, total).style = "banner"
 	item.open = open and #rows > 0
 	return Holding(item, rows, open)
@@ -611,7 +615,7 @@ end
 local function OpenAround(zone) C.OpenAround(zone, continentOpen, bannerOpen) end
 
 -- Choose where the player stands: the line of the dungeon they are in, opened, else their
--- continent's banner. Never a line Found Only leaves out: the tab would show a page for no row.
+-- continent's banner. Never a line a filter leaves out: the tab would show a page for no row.
 local function LandOnPlayer()
 	local map, zone = PlayerDungeon()
 	if map and Listed(TallyOf(map, zone)) then
@@ -661,8 +665,11 @@ local function Build(panel)
 		only = L.BOSSES_FOUND_ONLY,
 		onlyGet = OnlyFound,
 		onlySet = function(on) if SpokenBossesSettings then SpokenBossesSettings.compendiumFoundOnly = on end end,
+		unfound = L.BOSSES_UNFOUND_ONLY,
+		unfoundGet = OnlyUnfound,
+		unfoundSet = function(on) if SpokenBossesSettings then SpokenBossesSettings.compendiumUnfoundOnly = on end end,
 		locked = function() return SpokenCompendium.LockedReason("OPT_UNLOCK_BOSSES") end,
-		-- Found Only left the chosen row out: back to where the player stands.
+		-- A filter left the chosen row out: back to where the player stands.
 		onHidden = function()
 			selection = nil
 			Bosses:RefreshBosses(true)
@@ -729,7 +736,11 @@ function Bosses:SetupBosses()
 		unlock = {
 			get = function() return Unlocked() end,
 			set = function(value)
-				if SpokenBossesSettings then SpokenBossesSettings.unlockUnfound = value end
+				if SpokenBossesSettings then
+					SpokenBossesSettings.unlockUnfound = value
+					-- Found Only would hide what was just unlocked, and the switch would seem to do nothing.
+					if value then SpokenBossesSettings.compendiumFoundOnly = false end
+				end
 				Bosses:RefreshBosses()
 			end,
 		},

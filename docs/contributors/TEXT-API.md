@@ -330,9 +330,8 @@ An NPC's id is its kind and number: `creature:1747`, `gameobject:â€¦` or `item:â
 like text, with `cursor` and `limit`; `directed=true` keeps only NPCs with a direction. Each NPC
 gives its `name`, `race`, `gender` and `flavor`, its global `direction`, and the
 `languageDirection` your language speaks it with in place of the global one. A `PATCH` sets
-`languageDirection`; an empty or `null` direction clears it back to the global one. English has
-no language direction: the global direction, and who the NPC is, are set by the site's admin on
-the NPCs page.
+`languageDirection`; an empty or `null` direction clears it back to the global one. The
+global direction, and who the NPC is, are set by the site's admin on the NPCs page.
 
 ## Contributions
 

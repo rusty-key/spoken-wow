@@ -1002,6 +1002,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                         line={line}
                         columns={4 + (showTakes ? 1 : 0) + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
                         onRename={lang !== BASE_LANG && canEditText ? rename : null}
+                        showDirection={ai}
                         showNpcPage={isAdmin(session?.user.role)}
                         onNarrowToNpc={narrowToNpc}
                         npcHref={npcHref}

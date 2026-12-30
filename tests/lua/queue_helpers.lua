@@ -165,6 +165,8 @@ function M.NewZoneLore()
         for key in pairs(self.Subzones[zone] or {}) do table.insert(list, { mapID = zone, key = key }) end
         return list
     end
+    function Z:CurrentZone() return 1411 end
+    function Z:HeardCount() return 0 end
     function Z:ShowCopyLink(url) self.copied = url end
     function Z:ShowReport(mapID, areaKey, language) self.copied = self:ReportURL(mapID, areaKey, language) end
     function Z:MarkHeard(mapID, areaKey) table.insert(self.heard, tostring(mapID) .. "/" .. tostring(areaKey)) end

@@ -57,14 +57,14 @@ for _, file in ipairs({ "Locale/enUS", "Checksum", "Core", "Language", "Reader",
     assert(loadfile(READABLES .. file .. ".lua"))("Spoken_Readables", B)
 end
 B:InitDB()
-Expect("Found Only is on in a fresh profile", SpokenReadablesSettings.compendiumFoundOnly, true)
+Expect("Found Only is off in a fresh profile", SpokenReadablesSettings.compendiumFoundOnly, false)
 Expect("Unlock Unfound Readables is off in a fresh profile", SpokenReadablesSettings.unlockUnfound, false)
-SpokenReadablesSettings.compendiumFoundOnly = false
+SpokenReadablesSettings.compendiumFoundOnly = true
 B:InitDB()
-Expect("...and an explicit off stays off", SpokenReadablesSettings.compendiumFoundOnly, false)
-SpokenReadablesSettings.foundOnlyDefaultOn = nil
+Expect("...and an explicit on stays on", SpokenReadablesSettings.compendiumFoundOnly, true)
+SpokenReadablesSettings.foundOnlyDefaultOff, SpokenReadablesSettings.foundOnlyDefaultOn = nil, true
 B:InitDB()
-Expect("an off stored before it was on by default is turned on once", SpokenReadablesSettings.compendiumFoundOnly, true)
+Expect("an on stored while it was on by default is turned off once", SpokenReadablesSettings.compendiumFoundOnly, false)
 SpokenReadablesSettings.compendiumFoundOnly = false
 -- The tests below are about the unfiltered list, so Found Only stays off.
 B:SetupSource()
@@ -724,7 +724,23 @@ Expect("Found Only leaves out what is not found", Has(list, "Ranger Captain Alle
 Expect("...Other Lands' and Battlegrounds' banners too, holding nothing found",
     Has(list, L.GROUP_LANDS) or Has(list, L.GROUP_BATTLEGROUNDS), false)
 Expect("...and keeps what is", Has(list, "Westfall") and Has(list, "Elwynn Forest"), true)
-SpokenReadablesSettings.compendiumFoundOnly = false
+do
+    local unlock, menu = SpokenCompendium:Tab("readables").unlock, panel.filterMenu
+    local function Ticked(n) return stub.OpenDropdown(menu)[n].checked end
+    unlock.set(true)
+    list = Shown()
+    Expect("Unlock Unfound Readables lists every one at once, the menu on All",
+        Has(list, L.GROUP_UNKNOWN) and Has(list, L.GROUP_LANDS) and Has(list, L.GROUP_BATTLEGROUNDS) and Ticked(1), true)
+    stub.PickDropdown(menu, L.READABLES_FOUND_ONLY)
+    Expect("...Found Only picked after it filters", Has(Shown(), L.GROUP_UNKNOWN), false)
+    unlock.set(false)
+    Expect("...and stays picked with the switch off", Ticked(2), true)
+    stub.PickDropdown(menu, L.READABLES_UNFOUND_ONLY)
+    unlock.set(true)
+    Expect("...Unfound Only is left as it was", Ticked(3), true)
+    unlock.set(false)
+    stub.PickDropdown(menu, "All")
+end
 
 -- Opening one in the world finds it, and the tab open meanwhile says so at once.
 Click("Elwynn Forest")
@@ -761,10 +777,49 @@ local function Menu()
     end
     return table.concat(entries, "|"), stub.OpenDropdown(panel.filterMenu)
 end
-Expect("the filter menu holds Found Only and Voiced Only, then By Zone and By Type", (Menu()),
-    L.READABLES_FOUND_ONLY .. "|" .. L.READABLES_VOICED_ONLY .. "|--|" .. L.READABLES_BY_ZONE .. "|" .. L.READABLES_BY_TYPE)
+Expect("the filter menu holds All, Found Only and Unfound Only, then Voiced Only, then By Zone and By Type", (Menu()),
+    "All|" .. L.READABLES_FOUND_ONLY .. "|" .. L.READABLES_UNFOUND_ONLY .. "|--|" .. L.READABLES_VOICED_ONLY .. "|--|" .. L.READABLES_BY_ZONE .. "|" .. L.READABLES_BY_TYPE)
 local _, choices = Menu()
-Expect("...By Zone the one chosen", choices[4].checked and not choices[5].checked, true)
+Expect("...By Zone the one chosen", choices[7].checked and not choices[8].checked, true)
+
+-- Unfound Only: the readables found left out, and what holds nothing else.
+do
+    local function Pick(text) stub.PickDropdown(panel.filterMenu, text) end
+    local function Saved()
+        return tostring(SpokenReadablesSettings.compendiumFoundOnly) .. "|" .. tostring(SpokenReadablesSettings.compendiumUnfoundOnly)
+    end
+    local isFound = B.IsBookFound
+    B.IsBookFound = function(_, id) return id == ALLERIA end
+    B:RefreshReadables()
+    local westfall = RowFor("Westfall").count.text
+    Pick(L.READABLES_FOUND_ONLY)
+    Expect("(Found Only on)", Saved(), "true|false")
+    Pick(L.READABLES_UNFOUND_ONLY)
+    Expect("Unfound Only turns Found Only off", Saved(), "false|true")
+    list = Shown()
+    Expect("...it leaves out what is found", Has(list, "Ranger Captain Alleria Windrunner"), false)
+    Expect("...and keeps what is not, locked as ever", RowFor("Kurdran Wildhammer").row.locked, true)
+    Expect("...with a banner holding nothing found", Has(list, L.GROUP_UNKNOWN), true)
+    Expect("...and a zone's count unchanged", RowFor("Westfall").count.text, westfall)
+    B.IsBookFound = function(_, id) return id ~= ALLERIA end
+    B:RefreshReadables()
+    list = Shown()
+    Expect("...a zone, a continent and a group with everything found are left out",
+        Has(list, "Westfall") or Has(list, "Kalimdor") or Has(list, L.GROUP_UNKNOWN), false)
+    Expect("...and what holds the one left is kept", Has(list, "Eastern Kingdoms") and Has(list, "Elwynn Forest"), true)
+    Pick(L.READABLES_BY_TYPE)
+    list = Shown()
+    Expect("...By Type the same: only the kind holding it", Has(list, L.TYPE_PLAQUE) and not Has(list, L.TYPE_LETTER), true)
+    Pick(L.READABLES_BY_ZONE)
+    B.IsBookFound = function() return true end
+    B:RefreshReadables()
+    Expect("...with everything found, nothing is listed and the list says so", panel.noMatch:IsShown(), true)
+    B.IsBookFound = isFound
+    Pick(L.READABLES_FOUND_ONLY)
+    Expect("Found Only turns Unfound Only off", Saved(), "true|false")
+    Pick("All")
+    Expect("...and All takes the filter off", Saved(), "false|false")
+end
 
 -- Voiced Only: what no installed voice pack reads is left out, with what holds nothing else.
 local hasAudio = B.HasAudio
@@ -773,7 +828,7 @@ B.HasAudio = function(_, page) return page == alleriaPage end
 Click("Kurdran Wildhammer")
 Expect("a readable's page has a round portrait left of the title, with the book badge",
     panel.page.headFace.speaker.bullet == "book" and panel.page.shift > 0, true)
-choices[2].func()
+stub.PickDropdown(panel.filterMenu, L.READABLES_VOICED_ONLY)
 list = Shown()
 local chosen
 for _, row in ipairs(rows) do if row.shown ~= false and row.row and row.selected then chosen = row.row.label end end
@@ -784,8 +839,7 @@ Expect("...and keeps what has one, with the zone that holds it", Has(list, "Rang
     and Has(list, "Elwynn Forest"), true)
 Expect("...counting only what it lists", RowFor("Elwynn Forest").count.text, "1/1")
 Expect("...and is remembered", SpokenReadablesSettings.compendiumVoicedOnly, true)
-_, choices = Menu()
-choices[2].func()
+stub.PickDropdown(panel.filterMenu, L.READABLES_VOICED_ONLY)
 Expect("...off, everything again", Has(Shown(), "Westfall"), true)
 
 -- Report on a readable's page, in the heading's corner with Play beside it, as the places' page.
@@ -1546,8 +1600,7 @@ end
 local placed = 0
 for _ in pairs(SpokenReadablesBookInfo.books) do placed = placed + 1 end
 
-_, choices = Menu()
-choices[5].func()
+stub.PickDropdown(panel.filterMenu, L.READABLES_BY_TYPE)
 list = Shown()
 local counted = 0
 for _, row in ipairs(rows) do if row.shown ~= false and row.row and row.row.kind == "type" then counted = counted + row.row.total end end
@@ -1557,7 +1610,7 @@ Expect("By Type does not list one the places leave out", RowFor("Test Language I
 Click(L.TYPE_OTHER)
 Expect("By Type: the list is a card for each kind alone", Has(list, L.TYPE_PLAQUE) and Has(list, L.TYPE_LETTER) and not Has(list, "Elwynn Forest"), true)
 _, choices = Menu()
-Expect("...and the menu says so", choices[5].checked and not choices[4].checked, true)
+Expect("...and the menu says so", choices[8].checked and not choices[7].checked, true)
 Expect("...a search naming a kind lists every one of it", Has(Search(L.TYPE_PLAQUE:lower()), "Kurdran Wildhammer"), true)
 Search("")
 Click(L.TYPE_PLAQUE)
@@ -1576,8 +1629,7 @@ Click(L.TYPE_JOURNAL)
 Click(L.TYPE_PICTURE)
 Expect("...the Snapshot of Gammerita among the pictures", Has(Shown(), "Snapshot of Gammerita"), true)
 Click(L.TYPE_PICTURE)
-_, choices = Menu()
-choices[4].func()
+stub.PickDropdown(panel.filterMenu, L.READABLES_BY_ZONE)
 Expect("...and By Zone again, the zones", Has(Shown(), "Elwynn Forest"), true)
 
 -- The groups after the continents: a card for each kind inside, the writings under it.

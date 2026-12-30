@@ -117,6 +117,12 @@ function Spoken:ShowsNarratorFor(key)
         and true or false
 end
 
+--- Ask after PLAYER_ENTERING_WORLD has run: some modules register on it, and their packs are not
+--- counted before.
+function Spoken:NoVoicePacks()
+    return Options:NoVoicePacks()
+end
+
 function Spoken:GetSource(key)
     return Sources:Get(key)
 end
@@ -1049,6 +1055,19 @@ function Spoken:TextLanguage()
     return Texts:Reading()
 end
 
+--- Whether words in `code` are worth building at load: it is the language this session reads, or one
+--- it may still turn out to read (OpenTextLanguages).
+function Spoken:KeepsText(code)
+    return Texts:Keeps(code)
+end
+
+--- On WoW Forever the character can be unknown until login, and its Text Language with it. Until then,
+--- the codes it may be, a set to read only, and TextLanguage's answer can change. Nil once it is
+--- settled, which is before a module's settings are bound again (BindModuleSettings).
+function Spoken:OpenTextLanguages()
+    return Texts:Open()
+end
+
 --- The Text Language as stored: a code, or nil for Auto.
 function Spoken:TextLanguageChoice()
     return Texts:Choice()
@@ -1313,7 +1332,7 @@ end
 
 --- Public. Pause the queue. The client has no seek, so the line stops and Resume replays it
 --- from its start, or from its sentence where the line is kept as pieces. Returns false where it
---- was already paused.
+--- was already paused, or where nothing is queued.
 ---@return boolean
 function Spoken:Pause()
     return SoundQueue:PauseQueue()

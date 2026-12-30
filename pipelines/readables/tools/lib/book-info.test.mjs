@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { randomInt } from "node:crypto";
 import { test } from "node:test";
 
+import pg from "pg";
+
+import { seedDatabase } from "../../../lib/test-db.mjs";
 import {
-  bookOwners, cannotBeHad, dungeonsOf, foreverQuests, isTemplateCopy, keptPlaces, placeBook, infoLua, provingQuests,
+  bookOwners, cannotBeHad, corpusQuestsSql, dungeonsOf, foreverQuests, isTemplateCopy, keptPlaces, placeBook, infoLua, provingQuests,
   typeOf, unplacedPlace,
 } from "./book-info.mjs";
 
@@ -115,6 +119,41 @@ test("a quest is Forever's when the corpus voices it or the client's QuestV2 lis
   assert.equal(quests.has(26855), false);
 });
 
+// Needs DATABASE_URL naming a migrated test database; skipped without one.
+test("the corpus's quests are the database's with a current, spoken English line", {
+  skip: process.env.DATABASE_URL ? false : "DATABASE_URL is not set",
+}, async () => {
+  const seed = seedDatabase();
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    const { sql, lit } = seed;
+    const first = 900_000_000 + randomInt(1e7) * 10;
+    const quest = { spoken: first, german: first + 1, retired: first + 2, silent: first + 3 };
+    const ids = Object.values(quest).map((id) => lit(`q:${id}:accept`)).join(", ");
+    seed.onCleanup(`delete from "quest_line" where "lineId" in (${ids})`);
+    seed.onCleanup(`delete from "quest_line_speaker" where "lineId" in (${ids})`);
+    const line = (id, { lang = "enUS", current = true, speaker = true } = {}) => {
+      const lineId = lit(`q:${id}:accept`);
+      sql(`insert into "quest_line" ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+             "questTitle", "fileName", "text", "originalText", "generatable")
+           values (${lineId}, 0, ${lit(lang)}, 1, ${current}, 'extracted', 'accept', ${id}, 'Xq', ${lineId}, 'Xq.', 'Xq.', true)`);
+      if (speaker) sql(`insert into "quest_line_speaker" ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName",
+             "race", "gender", "flavor", "voice")
+           values (${lineId}, 0, ${lit(lang)}, ${id}, 'creature', 1, 'Xq', 'human', 'male', 'warrior', 'human-male-warrior')`);
+    };
+    line(quest.spoken);
+    line(quest.german, { lang: "deDE" });
+    line(quest.retired, { current: false });
+    line(quest.silent, { speaker: false });
+    const { rows } = await pool.query(corpusQuestsSql());
+    const ours = Object.values(quest);
+    assert.deepEqual(rows.map((row) => Number(row.questId)).filter((id) => ours.includes(id)), [quest.spoken]);
+  } finally {
+    await pool.end();
+    seed.cleanup();
+  }
+});
+
 const ROWS = [
   { pageId: "nminted", bookId: "nbook", ownerKind: "object", ownerIds: [990001] },
   { pageId: "nminted2", bookId: "nbook", ownerKind: "object", ownerIds: [990001] },
@@ -164,4 +203,13 @@ test("a book is proved by every Forever quest that gives or takes one of its ite
   const pairs = [[30, 745], [4, 746], [30, 746], [97277, 277976], [25000, 745], [4, 999]];
   assert.deepEqual([...provingQuests(pairs, itemBook, new Set([4, 30, 97277]))],
     [[209, [4, 30]], ["nc0bf109d", [97277]]]);
+});
+
+test("a merged book's quests go to the book it is part of now", () => {
+  const book = { title: "Scroll", rows: [{ text: "Words." }] };
+  const known = new Map([["nkept", { type: "scroll", quests: [9] }], ["nold", { type: "other", quests: [4, 9] }], ["nhalf", { type: "other", quests: [1] }]]);
+  const merged = [{ bookId: "nold", toBookId: "nkept" }, { bookId: null, toBookId: "nkept" }];
+  const { places } = keptPlaces(new Map([["nkept", book]]), known, merged);
+  assert.deepEqual([...places], [["nkept", { type: "scroll", quests: [4, 9] }]]);
+  assert.deepEqual(known.get("nkept").quests, [9]);
 });
