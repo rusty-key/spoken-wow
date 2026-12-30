@@ -400,7 +400,7 @@ found out of all with the share), a city a line inside the zone around it, and
 after the city the line of each dungeon or raid whose entrance is in the zone (a zone with several
 has a Dungeons and Raids line holding them, as on Quests). Several can be open at once. An
 opened zone or dungeon has a line for each kind of readable it holds, closed until chosen, and the
-readables under it, each once: a city's under the city, a dungeon's under its line. After the
+readables under it: a city's under the city, a dungeon's under its line. After the
 continents come Other Lands' banner (zones on no continent) and Battlegrounds'; then a banner for
 the seasonal events, for the readables had in more than eight zones (Across Azeroth) and for those
 whose origin is not known. Holidays and Events holds a line for each event (Feast of Winter Veil,
@@ -409,11 +409,12 @@ Harvest Festival, Stranglethorn Fishing Extravaganza, Scourge Invasion; `event` 
 event the data does not name is listed under its kind alone. A banner shows only for a continent or
 a kind; everything else is a line. A readable is listed in every zone it is had in: a lore book
 shelved in Stormwind and in Scholomance is under both zones, because a player looking through
-either place expects to find it there. Inside a zone it is listed once: under the city where it
-is also in the zone around it, under the dungeon's line where it is had only from inside a
-dungeon whose entrance is in that zone (`dungeons` in `Data/BookInfo.lua`, the instance maps of
-Spoken's `Data/Dungeons.lua`). A continent's banner counts each readable once, so its count can
-be less than the sum of its zones'.
+either place expects to find it there. One in a city and in the zone around it is
+listed under the city alone. One inside a dungeon is under the dungeon's line in the zone of its
+entrance, and among the zone's own or its city's too where it is also had there. In
+`Data/BookInfo.lua`, `dungeons` are those the zone has it only inside of and `alsoDungeons` those the
+zone also has it outside of, both instance maps of Spoken's `Data/Dungeons.lua`. A continent's
+banner counts each readable once, so its count can be less than the sum of its zones'.
 
 **What the list keeps.** The search box looks in names only: a search naming a place lists
 everything under it, a title lists itself under its place. The filter menu has one choice of All (the
