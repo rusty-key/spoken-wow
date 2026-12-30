@@ -2,7 +2,7 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
-## 3.19.0 — 2026-12-29
+## 3.19.0 — 2026-12-30
 
 - **Pressing Stop or Replay with nothing playing no longer silences the lines that come next.**
   *([rusty-key](https://github.com/rusty-key))*
@@ -22,6 +22,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 - **The Compendium now lists everything until you filter it.** Turning on an Unlock switch also shows
   everything, and Started Only, Discovered Only and Found Only work while it is on.
   *([rusty-key](https://github.com/rusty-key))*
+- **Find a quest in the Compendium by its ID:** type the exact number in the Quests tab's search box.
+  *([anon1231823](https://github.com/anon1231823))*
 - **With a controller, press right on a quest in the quest log to play it, and again to stop it,** on
   WoW Forever, outside combat. *([rusty-key](https://github.com/rusty-key))*
 - **The Small Window and the DialogueUI window name who starts a quest even when the quest has the same

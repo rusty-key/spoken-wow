@@ -23,7 +23,8 @@
 -- count.
 --
 -- A search lists what matches under what holds it. Where it matches the name of a banner, a line
--- or a chain, everything inside that one is listed.
+-- or a chain, everything inside that one is listed. A quest also matches by its id, whole: part of
+-- one would list hundreds of unrelated quests.
 --
 -- On a client in another language, the words and title each quest's window showed are kept for
 -- the whole account and shown over the English.
@@ -637,7 +638,7 @@ local function Shows(id)
     local english = Quests()[id] and Quests()[id][1]
     return not (OnlyFound() and not Found(id)) and not (OnlyUnfound() and Found(id))
         and not (OnlyVoiced() and not AnyVoiced(id))
-        and (not Filtering() or Matches(Title(id)) or Matches(english))
+        and (not Filtering() or filter == tostring(id) or Matches(Title(id)) or Matches(english))
 end
 
 -- A line counts its completed quests; those under way are counted apart.

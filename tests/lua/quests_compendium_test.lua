@@ -723,6 +723,20 @@ Expect("...and another opens it again", Has(Shown(), "The Killing Fields"), true
 Click("Westfall")
 list = Search("killing field")
 Expect("...a new search opening all it finds again", Has(list, "The Killing Fields"), true)
+list = Search("600")
+Expect("a search for a quest's id lists it", Has(list, "Venture Company Mining"), true)
+list = Search("60")
+Expect("...the exact id alone, not every id that contains it", Has(list, "Kobold Candles")
+    and not Has(list, "Venture Company Mining"), true)
+Expect("...with the titles that contain the number", Has(list, "Super Reaper 6000"), true)
+list = Search("86")
+Expect("...and a chain's quest without the rest of its chain", Has(list, "Pie for Billy")
+    and not Has(list, "Back to Billy"), true)
+Expect("...and never a quest of the other side", Has(Search(tostring(SHARPTALON)), "Sharptalon's Claw"), false)
+VO.Addon.db.global.Compendium.FoundOnly = true
+Expect("...and under Started Only a started quest alone", Has(Search(tostring(KOBOLDS)), "Kobold Camp Cleanup")
+    and not Has(Search("600"), "Venture Company Mining"), true)
+VO.Addon.db.global.Compendium.FoundOnly = false
 box:SetText("")
 box.hooks.OnTextChanged[1](box)
 

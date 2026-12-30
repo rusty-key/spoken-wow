@@ -194,12 +194,18 @@ the code.
 
 - Title: one short imperative sentence saying what changes ("Time words in fish.audio takes").
 - Body: under 120 words, in this order:
-  1. What changes and why, in plain words. Name code only where the reviewer must look at it.
-  2. Risk: the one place to look, or what was not checked (for example, "not tried in game").
-  3. `## How to test`: numbered steps on the site or in game. For a bug fix: where to go, what
+  1. Motivation, always. Someone with no context must see why the change is worth having.
+     - Feature: who needs it, and what they can't do or what goes wrong for them today.
+     - Bug fix: what the player or maintainer experienced before the fix, not only which code
+       was wrong.
+     - Anything else: what problem it removes, and for whom.
+  2. What changes, in plain words. Name code only where the reviewer must look at it.
+  3. Risk: the one place to look, or what was not checked (for example, "not tried in game").
+  4. `## How to test`: numbered steps on the site or in game. For a bug fix: where to go, what
      to do, what went wrong before and what happens now.
 - Leave out how it works, test counts, file lists, history (review rounds, earlier versions,
   stacking), and tool attribution such as "Generated with Claude Code". Commit trailers stay.
+- `.github/pull_request_template.md` has the same parts in the same order. Change both together.
 
 Write short sentences in active voice. No em dashes, no filler.
 
