@@ -1,0 +1,182 @@
+"use client";
+
+import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { byteLength, MAX_LINE_BYTES } from "@/lib/stories/validate";
+import { LINE_KINDS, linePath, type LineKind } from "@/lib/stories/types";
+import { cn } from "@/lib/utils";
+
+import { moved, newLine, newPart, type DraftLine, type DraftPart } from "./draft";
+
+export type ProblemsAt = (path: string) => ReactNode;
+
+const VERBS: Record<LineKind, string> = { say: "Says", yell: "Yells", emote: "Emotes" };
+
+function RowButtons({
+  name,
+  index,
+  count,
+  onMove,
+  onRemove,
+}: {
+  name: string;
+  index: number;
+  count: number;
+  onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <span className="flex flex-none">
+      <button type="button" className="bs-btn bs-btn-text px-2" aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => onMove(-1)}>
+        <ArrowUp className="size-4" aria-hidden />
+      </button>
+      <button type="button" className="bs-btn bs-btn-text px-2" aria-label={`Move ${name} down`} disabled={index === count - 1} onClick={() => onMove(1)}>
+        <ArrowDown className="size-4" aria-hidden />
+      </button>
+      <button type="button" className="bs-btn bs-btn-text px-2" aria-label={`Remove ${name}`} disabled={count === 1} onClick={onRemove}>
+        <Trash2 className="size-4" aria-hidden />
+      </button>
+    </span>
+  );
+}
+
+function LineRow({
+  line,
+  name,
+  problems,
+  buttons,
+  onChange,
+}: {
+  line: DraftLine;
+  name: string;
+  problems: ReactNode;
+  buttons: ReactNode;
+  onChange: (line: DraftLine) => void;
+}) {
+  const bytes = byteLength(line.text.trim());
+  return (
+    <li id={line.id ?? undefined} className="grid scroll-mt-24 gap-1 px-4 py-3">
+      <div className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
+        <span className="w-24 flex-none">
+          <select
+            className="cat-select"
+            aria-label={`How ${name} is told`}
+            value={line.kind}
+            onChange={(event) => onChange({ ...line, kind: event.target.value as LineKind })}
+          >
+            {LINE_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {VERBS[kind]}
+              </option>
+            ))}
+          </select>
+        </span>
+        <textarea
+          className="bs-textarea bs-textarea-quiet field-sizing-content order-last min-w-0 flex-1 basis-full sm:order-none sm:basis-0"
+          aria-label={name}
+          rows={2}
+          value={line.text}
+          // Chat takes no line breaks, and a paste often ends in one.
+          onChange={(event) => onChange({ ...line, text: event.target.value.replace(/\s*[\r\n]+\s*/g, " ") })}
+        />
+        <span
+          className={cn("w-14 flex-none pt-1.5 text-right text-xs tabular-nums", bytes > MAX_LINE_BYTES ? "text-destructive" : "text-muted-foreground")}
+          title="Bytes of the longest message chat takes"
+        >
+          {bytes}/{MAX_LINE_BYTES}
+        </span>
+        {buttons}
+      </div>
+      {problems}
+    </li>
+  );
+}
+
+export function PartsEditor({
+  parts,
+  problemsAt,
+  onChange,
+}: {
+  parts: DraftPart[];
+  problemsAt: ProblemsAt;
+  onChange: (parts: DraftPart[]) => void;
+}) {
+  const setPart = (index: number, part: DraftPart) => onChange(parts.map((each, p) => (p === index ? part : each)));
+
+  return (
+    <>
+      {parts.map((part, p) => {
+        const setLines = (lines: DraftLine[]) => setPart(p, { ...part, lines });
+        return (
+          <section key={part.uid} className="bs-panel" aria-label={`Part ${p + 1}`}>
+            <div className="bs-panel-head flex-nowrap!">
+              <div className="max-w-md min-w-0 flex-1">
+                <input
+                  className="cat-select"
+                  aria-label={`Title of part ${p + 1}`}
+                  placeholder={`Title of part ${p + 1}`}
+                  value={part.title}
+                  onChange={(event) => setPart(p, { ...part, title: event.target.value })}
+                />
+                {problemsAt(`parts[${p}].title`)}
+              </div>
+              <RowButtons
+                name={`part ${p + 1}`}
+                index={p}
+                count={parts.length}
+                onMove={(by) => onChange(moved(parts, p, by))}
+                onRemove={() => {
+                  const written = part.lines.some((line) => line.text.trim());
+                  if (!written || window.confirm(`Remove part ${p + 1} and its lines?`)) onChange(parts.filter((each) => each !== part));
+                }}
+              />
+            </div>
+            <ol className="bs-rows">
+              {part.lines.map((line, l) => {
+                const name = `line ${l + 1} of part ${p + 1}`;
+                const path = linePath(p, l);
+                return (
+                  <LineRow
+                    key={line.uid}
+                    line={line}
+                    name={name}
+                    problems={
+                      <>
+                        {problemsAt(path)}
+                        {problemsAt(`${path}.id`)}
+                      </>
+                    }
+                    onChange={(next) => setLines(part.lines.map((each, i) => (i === l ? next : each)))}
+                    buttons={
+                      <RowButtons
+                        name={name}
+                        index={l}
+                        count={part.lines.length}
+                        onMove={(by) => setLines(moved(part.lines, l, by))}
+                        onRemove={() => {
+                          if (!line.text.trim() || window.confirm(`Remove ${name}?`)) setLines(part.lines.filter((each) => each !== line));
+                        }}
+                      />
+                    }
+                  />
+                );
+              })}
+            </ol>
+            <div className="px-4 pb-3">
+              <button type="button" className="bs-btn" onClick={() => setLines([...part.lines, newLine()])}>
+                Add line
+              </button>
+            </div>
+          </section>
+        );
+      })}
+      {problemsAt("parts")}
+      <div>
+        <button type="button" className="bs-btn" onClick={() => onChange([...parts, newPart()])}>
+          Add part
+        </button>
+      </div>
+    </>
+  );
+}

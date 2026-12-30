@@ -769,6 +769,7 @@ const esMX: Dictionary = {
       readables: "Libros",
       names: "Nombres",
       barks: "Frases",
+      stories: "Historias",
     },
     ledes: {
       quests:
@@ -780,6 +781,7 @@ const esMX: Dictionary = {
       readables:
         "Cada libro, carta y placa, página por página. Las palabras de Blizzard, corregidas solo donde un narrador tropezaría.",
       barks: "Lo que dicen los PNJ al abrir su ventana, cerrarla o seguir haciéndoles clic, para que nuestras voces sustituyan a las del juego.",
+      stories: "Historias de fogata que un personaje cuenta en el chat, línea por línea. Escritas para Spoken, con voz para cada raza que puede contarlas.",
     },
   },
   /** El registro de actividad: sus filtros, su estado vacío y su barra de reproducción. */

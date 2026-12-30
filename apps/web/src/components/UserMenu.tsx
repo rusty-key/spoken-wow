@@ -16,6 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { signOut, useSession } from "@/lib/auth-client";
 import { signInHref } from "@/lib/auth-return";
 import { BASE_LANG, localeHref, stripLang, type Lang, type Place } from "@/lib/lang";
+import { mayLeave } from "@/lib/leave-guard";
 import { isAdmin, langsWhere, roleLabel, seesBackstage, worksIn } from "@/lib/permissions";
 import { triages } from "@/lib/reports/reports";
 import { cn } from "@/lib/utils";
@@ -221,6 +222,7 @@ export default function UserMenu() {
   ] as (MenuLink | false)[]).filter((link): link is MenuLink => Boolean(link));
 
   function signOutAndRefresh() {
+    if (!mayLeave()) return;
     setOpen(false);
     setBurger(false);
     signOut().then(() => router.refresh());

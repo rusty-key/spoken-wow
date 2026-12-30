@@ -770,6 +770,7 @@ const ptBR: Dictionary = {
       readables: "Livros",
       names: "Nomes",
       barks: "Falas",
+      stories: "Histórias",
     },
     ledes: {
       quests:
@@ -781,6 +782,7 @@ const ptBR: Dictionary = {
       readables:
         "Cada livro, carta e placa, página por página. As palavras da Blizzard, corrigidas só onde um narrador tropeçaria.",
       barks: "O que os PNJs dizem quando você abre a janela deles, fecha ou continua clicando, para que nossas vozes substituam as do jogo.",
+      stories: "Histórias de fogueira que um personagem conta no bate-papo, linha por linha. Escritas para o Spoken, com voz para cada raça que pode contá-las.",
     },
   },
   /** A página de relatórios: a fila de queixas dos jogadores, e a fila de ordem. */

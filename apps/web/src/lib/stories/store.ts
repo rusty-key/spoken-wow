@@ -56,6 +56,8 @@ export type StoryVersionInfo = {
   isCurrent: boolean;
   origin: "uploaded" | "edited";
   editedBy: string | null;
+  /** Null for an account since removed. */
+  editedByName: string | null;
   note: string | null;
   createdAt: string;
 };
@@ -101,8 +103,9 @@ export async function readStory(id: string, version?: number): Promise<StoredSto
 /** Newest first. */
 export async function storyVersions(id: string): Promise<StoryVersionInfo[]> {
   const rows = await query<Omit<StoryVersionInfo, "createdAt"> & { createdAt: Date }>(
-    `select "version", "isCurrent", "origin", "editedBy", "note", "createdAt"
-       from "story_version" where "storyId" = $1 and "lang" = $2 order by "version" desc`,
+    `select v."version", v."isCurrent", v."origin", v."editedBy", u."name" as "editedByName", v."note", v."createdAt"
+       from "story_version" v left join "user" u on u."id" = v."editedBy"
+      where v."storyId" = $1 and v."lang" = $2 order by v."version" desc`,
     [id, BASE_LANG],
   );
   return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));

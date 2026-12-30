@@ -772,6 +772,7 @@ const deDE: Dictionary = {
       readables: "Lesetexte",
       names: "Namen",
       barks: "Ausrufe",
+      stories: "Geschichten",
     },
     ledes: {
       quests:
@@ -783,6 +784,7 @@ const deDE: Dictionary = {
       readables:
         "Jedes Buch, jeder Brief und jede Tafel, Seite für Seite. Blizzards Worte, nur dort korrigiert, wo ein Sprecher stolpern würde.",
       barks: "Was NPCs sagen, wenn du ihr Fenster öffnest, schließt oder sie immer wieder anklickst, damit unsere Stimmen die des Spiels ersetzen können.",
+      stories: "Lagerfeuergeschichten, die ein Charakter Zeile für Zeile im Chat erzählt. Für Spoken geschrieben und für jedes Volk vertont, das sie erzählen kann.",
     },
   },
   /** Das Aktivitätsprotokoll: seine Filter, sein Leerzustand und seine Leiste. */
