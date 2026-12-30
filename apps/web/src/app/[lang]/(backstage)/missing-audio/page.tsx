@@ -11,7 +11,7 @@ import { langName, localeHref } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang, requireSeenTeam } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { fill } from "@/lib/site-text/format";
-import { explorerHref } from "@/lib/links";
+import { everyVoiceHref, explorerHref } from "@/lib/links";
 import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Missing audio · Spoken" };
@@ -60,7 +60,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
                   <td className="py-1 pr-3 font-mono whitespace-nowrap">
                     <Link
                       className="underline"
-                      href={localeHref(place, explorerHref(row.lineId.startsWith("b:") ? "readables" : "quests", row.lineId))}
+                      href={localeHref(place, row.lineId.startsWith("b:") ? explorerHref("readables", row.lineId) : everyVoiceHref(row.lineId))}
                     >
                       {row.lineId}
                     </Link>

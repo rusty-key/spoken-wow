@@ -1453,6 +1453,7 @@ const zhTW: Dictionary = {
     openLine: "開啟該台詞",
     oursNow: "我們目前的",
     pickWording: "我們目前的 · 選擇它要改哪一段措辭",
+    pickSide: "我們目前的 · 玩家性別未知，請選擇它要改哪一個版本",
     classWordKept: "這個任務保留了自己的職業名 · 復原",
     classWordOwn: "$c 是這個任務自己的詞",
     stopPuttingBack: "不再把這個任務的職業名放回投稿裡",

@@ -18,7 +18,7 @@ import { useLocalDates } from "@/components/useLocalDates";
 import { clientsLabel, type ClientSummary } from "@/lib/contributions/client";
 import { genderSplit, hasClassSlot, readerSide, wordDiff, type DiffPart } from "@/lib/contributions/compare";
 import type { ContributionStatus } from "@/lib/contributions/contributions";
-import { otherGender, readingWord, sexWord, type ReaderGender } from "@/lib/contributions/gender";
+import { needsSide, otherGender, readingWord, sexWord, sideWord, type ReaderGender } from "@/lib/contributions/gender";
 import type { QuestStage } from "@/lib/contributions/query";
 // `import type`: triage.ts is server-only.
 import type { BookSummary, NpcSummary } from "@/lib/contributions/triage";
@@ -291,6 +291,7 @@ export default function CorrectionTable({
         const after = afterOf(row);
         const diff = wordDiff(wording.before, after);
         const editing = drafts[row.id] !== undefined;
+        const sideless = picked[row.id] === undefined && needsSide(row.wordings, chosen, after);
         const classWord = classWordOf(row);
         // A speaker still saving would refuse Keep both as unset.
         const hold = busy.has(row.id) || answers.busyId === row.id;
@@ -328,14 +329,16 @@ export default function CorrectionTable({
 
             <div className="min-w-0">
               <p className="bs-label">
-                {row.wordings.length > 1 ? t.corrections.pickWording : t.corrections.oursNow}
+                {sideless ? t.corrections.pickSide : row.wordings.length > 1 ? t.corrections.pickWording : t.corrections.oursNow}
+                {row.wordings.length === 1 && sideWord(t, row.locale, wording.lineId) ? <> · {sideWord(t, row.locale, wording.lineId)}</> : null}
                 {row.book ? <> · <OwnerLinks owners={row.book.matchedOwners} /></> : null}
               </p>
               {row.wordings.length > 1 ? (
                 <ul className="flex flex-col gap-2">
                   {row.wordings.map((line, index) => (
                     <li key={`${line.lineId}|${line.variant}`}>
-                      {index === chosen ? (
+                      {sideWord(t, row.locale, line.lineId) ? <p className="bs-label">{sideWord(t, row.locale, line.lineId)}</p> : null}
+                      {index === chosen && !sideless ? (
                         <Marked parts={diff.before} tone="removed" />
                       ) : (
                         <button
@@ -409,8 +412,8 @@ export default function CorrectionTable({
                   <button
                     type="button"
                     className="bs-btn"
-                    disabled={hold}
-                    title={source === "readables" ? t.corrections.takeAsPage : t.corrections.takeAsText}
+                    disabled={hold || sideless}
+                    title={sideless ? t.corrections.pickSide : source === "readables" ? t.corrections.takeAsPage : t.corrections.takeAsText}
                     onClick={() => void resolve(row.id, "accepted", fixOf(row))}
                   >
                     {t.corrections.replaceOurs}

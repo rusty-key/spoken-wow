@@ -351,7 +351,7 @@ asked. Who sent a contribution is never included.
 | Field | Meaning |
 |---|---|
 | `kind` | `new`: the site has no such line. `correction`: it has other text, listed in `wordings`. `known`: it already says this, so there is nothing to do |
-| `wordings`, `closest` | what the site says now (`text`), the game's own text the player's was compared with (`printed`), and the index of the wording nearest the player's text. Where `text` and `printed` differ, someone edited the line |
+| `wordings`, `closest` | what the site says now (`text`), the game's own text the player's was compared with (`printed`), and the index of the wording nearest the player's text. A translation's line split by player gender lists the reader's side (`:m` or `:f`), or both sides where `readerGender` is null. Where `text` and `printed` differ, someone edited the line |
 | `englishText` | the English line it translates, where there is one |
 | `book` | for `readables`, the page it was matched to, and the candidates when that is ambiguous |
 | `waiting` | why accepting would be refused until an admin acts, such as an NPC with no known voice |
@@ -379,8 +379,9 @@ With `accepted` you may send:
 - `as`: `new` (the default), `fix` to replace our text, or `wording` to keep ours and add the
   player's beside it (quests only). A `correction` is accepted only with `fix` or `wording`, so a line
   that gained text since you read it is never overwritten by accident.
-- With `fix`: `lineId` and `variant`, the wording to replace, else the closest; `split`, `m` or `f`,
-  to keep both, the player's text for that player gender; and `drops`, the tokens a refusal listed in
+- With `fix`: `lineId` and `variant`, the wording to replace, else the closest. They are required where
+  `wordings` lists both the `:m` and the `:f` side, unless the text has a `$G`, which replaces both.
+  Also `split`, `m` or `f`, to keep both, the player's text for that player gender; and `drops`, the tokens a refusal listed in
   `dropped` that our line has wrongly.
 - `bookMatch`: the `book.match` you read. Accepting is refused if the row matches another page by then.
 

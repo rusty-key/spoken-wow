@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
 
-import { lineStates, tabOf, type LineState } from "./known";
+import { lineStates, stateOfMoment, tabOf, type LineState } from "./known";
 
 const quest = 2_000_000_000 - Math.floor(Math.random() * 1_000_000);
 const npc = quest;
@@ -30,6 +30,8 @@ beforeAll(async () => {
   await line(`q:${quest}:complete:m`, "enUS", "complete", "Thank you, sir.", null);
   await line(`q:${quest}:accept:w1`, "enUS", "accept", "Oh, you are back.", null);
   await line(`q:${quest}:accept`, "deDE", "accept", "Hello, $n.", "Hallo, $N. $B $B Biegt rechts ab.");
+  await line(`q:${quest}:complete:m`, "deDE", "complete", "Thank you.", "Danke, Held.");
+  await line(`q:${quest}:complete:f`, "deDE", "complete", "Thank you.", "Danke, Heldin.");
   await line(gossipId, "enUS", "gossip", "Well met, traveler.", null);
   await db().query(
     `insert into "quest_line_speaker"
@@ -42,7 +44,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await db().query(`delete from "quest_line_speaker" where "lineId" = $1`, [gossipId]);
   await db().query(`delete from "quest_line" where "lineId" = any($1::text[])`, [
-    [`q:${quest}:accept`, `q:${quest}:complete:m`, `q:${quest}:accept:w1`, gossipId],
+    [`q:${quest}:accept`, `q:${quest}:complete:m`, `q:${quest}:complete:f`, `q:${quest}:accept:w1`, gossipId],
   ]);
   await closeDb();
 });
@@ -56,6 +58,43 @@ function greeting(id: number, text: string) {
 }
 
 describe("lineStates", () => {
+  it("compares a reader's text with their own side of a split moment", async () => {
+    const read = (text: string, readerSex: string) => {
+      const row = moment("complete", text, "deDE");
+      return { ...row, meta: { ...row.meta, readerSex } };
+    };
+    const [own, others] = await lineStates("classic", [read("Danke, Held.", "2"), read("Danke, Heldin.", "2")]);
+    expect(own).toEqual({ kind: "known", lineId: `q:${quest}:complete:m`, variant: 0 });
+    expect(others).toEqual({
+      kind: "changed",
+      wordings: [{ lineId: `q:${quest}:complete:m`, variant: 0, text: "Danke, Held." }],
+      closest: 0,
+    });
+  });
+
+  it("lists both sides of a split moment when the reader is unknown, and one in English", async () => {
+    const [german] = await lineStates("classic", [moment("complete", "Danke, Freund.", "deDE")]);
+    expect(german.kind === "changed" && german.wordings.map((line) => line.lineId)).toEqual([
+      `q:${quest}:complete:f`,
+      `q:${quest}:complete:m`,
+    ]);
+    const sides = ["f", "m"].map((side) => ({ lineId: `q:${quest}:complete:${side}`, variant: 0, text: "Thanks." }));
+    expect(stateOfMoment(sides, "Thank you.", "enUS", null)).toEqual({ kind: "changed", wordings: [sides[0]], closest: 0 });
+  });
+
+  it("compares a reader with the only side a moment has", async () => {
+    const row = moment("complete", "Thank you, sir.");
+    expect(await lineStates("classic", [{ ...row, meta: { ...row.meta, readerSex: "3" } }])).toEqual([
+      { kind: "known", lineId: `q:${quest}:complete:m`, variant: 0 },
+    ]);
+  });
+
+  it("knows a text either side has when its reader is unknown", async () => {
+    expect(await lineStates("classic", [moment("complete", "Danke, Heldin.", "deDE")])).toEqual([
+      { kind: "known", lineId: `q:${quest}:complete:f`, variant: 0 },
+    ]);
+  });
+
   it("knows a quest line the corpus has, written the client's way", async () => {
     expect(await lineStates("classic", [moment("accept", "Hello, $N.\n\nTurn right at the tree.")])).toEqual([{ kind: "known", lineId: `q:${quest}:accept`, variant: 0 }]);
   });

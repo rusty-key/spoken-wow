@@ -1459,6 +1459,7 @@ const esMX: Dictionary = {
     openLine: "Abrir la línea",
     oursNow: "La nuestra ahora",
     pickWording: "La nuestra ahora · elige la redacción que cambia",
+    pickSide: "La nuestra ahora · no se sabe el género del jugador: elige la versión que cambia",
     classWordKept: "Palabra de clase conservada para esta misión · deshacer",
     classWordOwn: "$c es la palabra propia de esta misión",
     stopPuttingBack: "Dejar de regresar la palabra de clase de esta misión a las contribuciones",

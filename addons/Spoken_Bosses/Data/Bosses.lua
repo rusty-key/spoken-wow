@@ -4,7 +4,7 @@
 -- the client's encounter, `ids` every encounter the client has for it, one for each difficulty
 -- (the ids ENCOUNTER_START gives), `key` the boss's English name lowercased without punctuation (how its
 -- story is filed), then its name, and in every other language where it differs (Forever
--- 1.60.1.70959, else retail 12.1.5.70448, wago.tools). Regenerate with:
+-- 1.60.1.70959, wago.tools). Regenerate with:
 --   make bosses-export
 --
 -- A global rather than a private namespace: a data file cannot reach into the addon's environment.
@@ -116,7 +116,7 @@ SpokenBosses = {
 			{ id = 593, ids = { 593 }, key = "hydromancer velratha", "Hydromancer Velratha", deDE = "Wasserbeschwörerin Velratha", esES = "Hidromántica Velratha", esMX = "Hidromántica Velratha", frFR = "Hydromancienne Velratha", ptBR = "Hidromante Velratha", ruRU = "Гидромантка Велрата", koKR = "유체술사 벨라타", zhCN = "水占师维蕾萨", zhTW = "水占師維蕾薩" },
 			{ id = 594, ids = { 594 }, key = "gahzrilla", "Gahz'rilla", frFR = "Gahz’rilla", ruRU = "Газ'рилла", koKR = "가즈릴라", zhCN = "加兹瑞拉", zhTW = "加茲瑞拉" },
 			{ id = 595, ids = { 595 }, key = "antusul", "Antu'sul", frFR = "Antu’sul", ruRU = "Анту'сул", koKR = "안투술", zhCN = "安图苏尔", zhTW = "安圖蘇爾" },
-			{ id = 596, ids = { 596 }, key = "theka the martyr", "Theka the Martyr", deDE = "Theka der Märtyrer", esES = "Theka la Mártir", esMX = "Theka el Mártir", frFR = "Theka le Martyr", ptBR = "Theka, o Mártir", ruRU = "Тека Мученик", koKR = "순교자 데카", zhCN = "殉教者塞卡", zhTW = "殉教者塞卡" },
+			{ id = 596, ids = { 596 }, key = "theka the martyr", "Theka the Martyr", deDE = "Theka der Märtyrer", esES = "Theka el Mártir", esMX = "Theka el Mártir", frFR = "Theka le Martyr", ptBR = "Theka, o Mártir", ruRU = "Тека Мученик", koKR = "순교자 데카", zhCN = "殉教者塞卡", zhTW = "殉教者塞卡" },
 			{ id = 597, ids = { 597 }, key = "witch doctor zumrah", "Witch Doctor Zum'rah", deDE = "Hexendoktor Zum'rah", esES = "Médico brujo Zum'rah", esMX = "Médico brujo Zum'rah", frFR = "Féticheur Zum’rah", ptBR = "Mandingueiro Zum'rah", ruRU = "Знахарь Зум'рах", koKR = "의술사 줌라", zhCN = "巫医祖穆拉恩", zhTW = "巫醫祖穆拉恩" },
 			{ id = 598, ids = { 598 }, key = "nekrum gutchewer", "Nekrum Gutchewer", deDE = "Nekrum der Ausweider", esES = "Nekrum Cometripas", esMX = "Nekrum Cometripas", frFR = "Nekrum Mâchentrailles", ptBR = "Nekrum Cometripas", ruRU = "Некрум Кишкожуй", koKR = "네크룸 거트츄어", zhCN = "耐克鲁姆", zhTW = "耐克魯姆" },
 			{ id = 599, ids = { 599 }, key = "shadowpriest sezzziz", "Shadowpriest Sezz'ziz", deDE = "Schattenpriester Sezz'ziz", esES = "Sacerdote oscuro Sezz'ziz", esMX = "Sacerdote oscuro Sezz'ziz", frFR = "Prêtre des ombres Sezz’ziz", ptBR = "Sacerdote Sombrio Diz'ieh", ruRU = "Жрец Тьмы Шезз'зиз", koKR = "어둠의사제 세즈지즈", zhCN = "暗影祭司塞瑟斯", zhTW = "暗影祭司塞瑟斯" },
@@ -131,7 +131,7 @@ SpokenBosses = {
 			{ id = 272, ids = { 272 }, key = "quartermaster zigris", "Quartermaster Zigris", deDE = "Rüstmeister Zigris", esES = "Intendente Zigris", esMX = "Intendente Zigris", frFR = "Intendant Zigris", ptBR = "Intendente Zigris", ruRU = "Интендант Зигрис", koKR = "병참장교 지그리스", zhCN = "军需官兹格雷斯", zhTW = "軍需官茲格雷斯" },
 			{ id = 274, ids = { 274 }, key = "halycon", "Halycon", ruRU = "Халикон", koKR = "할리콘", zhCN = "哈雷肯", zhTW = "哈雷肯" },
 			{ id = 273, ids = { 273 }, key = "gizrul the slavener", "Gizrul the Slavener", deDE = "Gizrul der Geifernde", esES = "Gizrul el esclavista", esMX = "Gizrul el Esclavista", frFR = "Gizrul l’esclavagiste", ptBR = "Gizrul, o Subjugador", ruRU = "Гизрул Поработитель", koKR = "흉포한 기즈룰", zhCN = "奴役者基兹鲁尔", zhTW = "奴役者基茲盧爾" },
-			{ id = 275, ids = { 275 }, key = "overlord wyrmthalak", "Overlord Wyrmthalak", deDE = "Oberanführer Wyrmthalak", esES = "Señor Supremo Vermiothalak", esMX = "Señor supremo Vermiothalak", frFR = "Seigneur Wyrmthalak", ptBR = "Lorde Supremo Wyrmthalak", ruRU = "Властитель Змейталак", koKR = "대군주 웜타라크", zhCN = "维姆萨拉克", zhTW = "維姆薩拉克主宰" },
+			{ id = 275, ids = { 275 }, key = "overlord wyrmthalak", "Overlord Wyrmthalak", deDE = "Oberanführer Wyrmthalak", esES = "Señor supremo Vermiothalak", esMX = "Señor supremo Vermiothalak", frFR = "Seigneur Wyrmthalak", ptBR = "Lorde Supremo Wyrmthalak", ruRU = "Властитель Змейталак", koKR = "대군주 웜타라크", zhCN = "维姆萨拉克", zhTW = "維姆薩拉克主宰" },
 			{ id = 3062, ids = { 3062 }, key = "pyroguard emberseer", "Pyroguard Emberseer", deDE = "Feuerwache Glutseher", esES = "Piroguardián brasadivino", esMX = "Piroguardia Brasadivino", frFR = "Pyrogarde Prophète ardent", ptBR = "Piroguarda Mirabrasa", ruRU = "Пиростраж Углевзор", koKR = "불의수호자 엠버시어", zhCN = "烈焰卫士艾博希尔", zhTW = "烈焰衛士艾博希爾" },
 			{ id = 3063, ids = { 3063 }, key = "warchief rend blackhand", "Warchief Rend Blackhand", deDE = "Kriegshäuptling Rend Blackhand", esES = "Jefe de Guerra Rend Puño Negro", esMX = "Jefe de Guerra Rend Puño Negro", frFR = "Chef de guerre Rend Main-noire", ptBR = "Chefe Guerreiro Laceral Mão Negra", ruRU = "Вождь Ренд Чернорук", koKR = "대족장 렌드 블랙핸드", zhCN = "大酋长雷德·黑手", zhTW = "大酋長雷德·黑手" },
 			{ id = 3068, ids = { 3068 }, key = "the beast", "The Beast", deDE = "Die Bestie", esES = "La Bestia", esMX = "La Bestia", frFR = "La Bête", ptBR = "A Fera", ruRU = "Зверь", koKR = "괴수", zhCN = "比斯巨兽", zhTW = "比斯巨獸" },
@@ -214,7 +214,7 @@ SpokenBosses = {
 		},
 		[349] = {
 			{ id = 422, ids = { 422 }, key = "noxxion", "Noxxion", frFR = "Noxcion", ptBR = "Tóxxico", ruRU = "Ноксион", koKR = "녹시온", zhCN = "诺克赛恩", zhTW = "諾克賽恩" },
-			{ id = 423, ids = { 423 }, key = "razorlash", "Razorlash", deDE = "Schlingwurzler", esES = "Lativaja", esMX = "Latisable", frFR = "Tranchefouet", ptBR = "Azorrague", ruRU = "Бритвохлест", koKR = "칼날채찍", zhCN = "锐刺鞭笞者", zhTW = "銳刺鞭笞者" },
+			{ id = 423, ids = { 423 }, key = "razorlash", "Razorlash", deDE = "Schlingwurzler", esES = "Latisable", esMX = "Latisable", frFR = "Tranchefouet", ptBR = "Azorrague", ruRU = "Бритвохлест", koKR = "칼날채찍", zhCN = "锐刺鞭笞者", zhTW = "銳刺鞭笞者" },
 			{ id = 427, ids = { 427 }, key = "tinkerer gizlock", "Tinkerer Gizlock", deDE = "Tüftler Gizlock", esES = "Manitas Gizlock", esMX = "Manitas Gizlock", frFR = "Bricoleur Kadenaz", ptBR = "Engenhoqueiro Bugitranca", ruRU = "Ремонтник Гизлок", koKR = "땜장이 기즐록", zhCN = "工匠吉兹洛克", zhTW = "技工吉茲洛克" },
 			{ id = 424, ids = { 424 }, key = "lord vyletongue", "Lord Vyletongue", deDE = "Lord Schlangenzunge", esES = "Lord Lenguavil", esMX = "Lord Lenguavil", frFR = "Seigneur Vylelangue", ptBR = "Lorde Torpelíngua", ruRU = "Лорд Злоязыкий", koKR = "군주 바일텅", zhCN = "维利塔恩", zhTW = "維利塔恩領主" },
 			{ id = 425, ids = { 425 }, key = "celebras the cursed", "Celebras the Cursed", deDE = "Celebras der Verfluchte", esES = "Celebras el Maldito", esMX = "Celebras el Maldito", frFR = "Celebras le Maudit", ptBR = "Celebras, o Amaldiçoado", ruRU = "Келебрас Проклятый", koKR = "저주받은 셀레브라스", zhCN = "被诅咒的塞雷布拉斯", zhTW = "被詛咒的塞雷布拉斯" },
@@ -225,7 +225,7 @@ SpokenBosses = {
 		[389] = {
 			{ id = 2732, ids = { 2732 }, key = "oggleflint", "Oggleflint", deDE = "Flintauge", esES = "Ogglesílex", esMX = "Ogglesílex", frFR = "Lorgnesilex", ptBR = "Pederneiro", ruRU = "Огглфлинт", koKR = "오글플린트", zhCN = "奥格弗林特", zhTW = "奧格弗林特" },
 			{ id = 2733, ids = { 2733 }, key = "taragaman the hungerer", "Taragaman the Hungerer", deDE = "Taragaman der Hungerleider", esES = "Taragaman el Hambriento", esMX = "Taragaman el Hambriento", frFR = "Taragaman l’Affameur", ptBR = "Taragaman, o Famélico", ruRU = "Тарагаман Ненасытный", koKR = "욕망의 타라가만", zhCN = "饥饿者塔拉加曼", zhTW = "『飢餓者』塔拉加曼" },
-			{ id = 2734, ids = { 2734 }, key = "jergosh the invoker", "Jergosh the Invoker", deDE = "Jergosh der Herbeirufer", esES = "Jergosh el Conjurador", esMX = "Jergosh el Convocador", frFR = "Jergosh l’Invocateur", ptBR = "Jergosh, o Invocador", ruRU = "Жергош Призыватель Духов", koKR = "기원사 제로쉬", zhCN = "祈求者耶戈什", zhTW = "『塑能師』耶戈什" },
+			{ id = 2734, ids = { 2734 }, key = "jergosh the invoker", "Jergosh the Invoker", deDE = "Jergosh der Herbeirufer", esES = "Jergosh el Convacador", esMX = "Jergosh el Convocador", frFR = "Jergosh l’Invocateur", ptBR = "Jergosh, o Invocador", ruRU = "Жергош Призыватель Духов", koKR = "기원사 제로쉬", zhCN = "祈求者耶戈什", zhTW = "『塑能師』耶戈什" },
 			{ id = 2735, ids = { 2735 }, key = "bazzalan", "Bazzalan", ruRU = "Баззалан", koKR = "바잘란", zhCN = "巴扎兰", zhTW = "巴札蘭" },
 		},
 		[409] = {
@@ -248,7 +248,7 @@ SpokenBosses = {
 			{ id = 346, ids = { 346 }, key = "alzzin the wildshaper", "Alzzin the Wildshaper", deDE = "Alzzin der Wildformer", esES = "Alzzin el Formaferal", esMX = "Alzzin el Formaferal", frFR = "Alzzin le Modeleur", ptBR = "Azzin, o Selvamorfo", ruRU = "Алззин Перевертень", koKR = "칼날바람 알진", zhCN = "奥兹恩", zhTW = "奧茲恩" },
 			{ id = 350, ids = { 350 }, key = "tendris warpwood", "Tendris Warpwood", deDE = "Tendris Wucherborke", esES = "Tendris Madeguerra", esMX = "Tendris Alabeo", frFR = "Tendris Crochebois", ptBR = "Gavíneo Lenhatorta", ruRU = "Тендрис Криводрев", koKR = "굽이나무 텐드리스", zhCN = "特迪斯·扭木", zhTW = "特迪斯·扭木" },
 			{ id = 347, ids = { 347 }, key = "illyanna ravenoak", "Illyanna Ravenoak", deDE = "Illyanna Rabeneiche", esES = "Illyanna Roblecuervo", esMX = "Illyanna Roblecuervo", frFR = "Illyanna Corvichêne", ptBR = "Illyanna Corvalho", ruRU = "Иллиана Воронья Ольха", koKR = "일샨나 레이븐오크", zhCN = "伊琳娜·暗木", zhTW = "伊琳娜·鴉橡" },
-			{ id = 348, ids = { 348 }, key = "magister kalendris", "Magister Kalendris", esES = "Magistral Kalendris", frFR = "Magistère Kalendris", ptBR = "Magíster Kalendris", ruRU = "Магистр Календрис", koKR = "마법학자 칼렌드리스", zhCN = "卡雷迪斯镇长", zhTW = "博學者卡雷迪斯" },
+			{ id = 348, ids = { 348 }, key = "magister kalendris", "Magister Kalendris", frFR = "Magistère Kalendris", ptBR = "Magíster Kalendris", ruRU = "Магистр Календрис", koKR = "마법학자 칼렌드리스", zhCN = "卡雷迪斯镇长", zhTW = "博學者卡雷迪斯" },
 			{ id = 349, ids = { 349 }, key = "immolthar", "Immol'thar", frFR = "Immol’thar", ruRU = "Бессмер'тер", koKR = "이몰타르", zhCN = "伊莫塔尔", zhTW = "伊莫塔爾" },
 			{ id = 361, ids = { 361 }, key = "prince tortheldrin", "Prince Tortheldrin", deDE = "Prinz Tortheldrin", esES = "Príncipe Tortheldrin", esMX = "Príncipe Tortheldrin", ptBR = "Príncipe Tortheldrin", ruRU = "Принц Тортелдрин", koKR = "왕자 토르텔드린", zhCN = "托塞德林王子", zhTW = "托塞德林王子" },
 			{ id = 362, ids = { 362 }, key = "guard moldar", "Guard Mol'dar", deDE = "Wache Mol'dar", esES = "Guardia Mol'dar", esMX = "Guardia Mol'dar", frFR = "Garde Mol’dar", ptBR = "Guarda Mol'dar", ruRU = "Стражник Мол'дар", koKR = "경비병 몰다르", zhCN = "卫兵摩尔达", zhTW = "衛兵摩爾達" },
@@ -357,7 +357,7 @@ SpokenBosses = {
 			{ id = 3298, ids = { 3298 }, key = "arcane anomaly", "Arcane Anomaly", deDE = "Arkananomalie", esES = "Anomalía Arcana", esMX = "Anomalía Arcana", frFR = "Anomalie arcanique", ptBR = "Anomalia Arcana", ruRU = "Волшебная аномалия", koKR = "비전 변형물", zhCN = "奥术畸体", zhTW = "秘法異象" },
 			{ id = 3299, ids = { 3299 }, key = "fel ancient", "Fel Ancient", deDE = "Teufelsurtum", esES = "Anciano vil", esMX = "Anciano vil", frFR = "Ancien gangrené", ptBR = "Anciente Vil", ruRU = "Древень Скверны", koKR = "지옥의 고대정령", zhCN = "邪能古树", zhTW = "魔化古樹" },
 			{ id = 3300, ids = { 3300 }, key = "mana devourer", "Mana Devourer", deDE = "Manaschlinger", esES = "Devorador de maná", esMX = "Devorador de maná", frFR = "Dévoreur de mana", ptBR = "Devorador de Mana", ruRU = "Пожиратель маны", koKR = "마나 포식자", zhCN = "法力吞噬者", zhTW = "法力吞噬者" },
-			{ id = 3301, ids = { 3301 }, key = "mana elemental", "Mana Elemental", deDE = "Manaelementar", esES = "Elemental de maná", esMX = "Elemental de maná", frFR = "Élémentaire de mana", ptBR = "Elemental de Mana", ruRU = "Элементаль маны", koKR = "마나 정령", zhCN = "法力元素", zhTW = "法力元素" },
+			{ id = 3301, ids = { 3301 }, key = "mana elemental", "Mana Elemental", deDE = "Manaelementar", esES = "Enigma Arcano", esMX = "Elemental de maná", frFR = "Élémentaire de mana", ptBR = "Elemental de Mana", ruRU = "Элементаль маны", koKR = "마나 정령", zhCN = "法力元素", zhTW = "法力元素" },
 			{ id = 3302, ids = { 3302 }, key = "unstable sentinel", "Unstable Sentinel", deDE = "Instabile Schildwache", esES = "Centinela inestable", esMX = "Centinela inestable", frFR = "Sentinelle instable", ptBR = "Sentinela Oscilante", ruRU = "Нестабильный часовой", koKR = "불안정한 파수꾼", zhCN = "不稳定的哨兵", zhTW = "不穩定的哨兵" },
 			{ id = 3310, ids = { 3310 }, key = "lyn the ignored", "Lyn the Ignored", deDE = "Lyn der Ignorierte", esES = "Lyn el Ignorado", esMX = "Lyn, el Ignorado", frFR = "Lyn l’Ignoré", ptBR = "Lyn, o Ignorado", ruRU = "Лин Забытый", koKR = "외면받는 린", zhCN = "被无视的琳恩", zhTW = "『忽視者』林恩" },
 			{ id = 3311, ids = { 3311 }, key = "atrexis the grave knight", "Atrexis the Grave Knight", deDE = "Atrexis der Grabritter", esES = "Atrexis el Caballero de la Tumba", esMX = "Atrexis, el Caballero de la tumba", frFR = "Atrexis le Chevalier de la tombe", ptBR = "Atrexis, o Cavaleiro da Sepultura", ruRU = "Атрексий Могильный Рыцарь", koKR = "무덤 기사 아트렉시스", zhCN = "墓穴骑士阿特雷克斯", zhTW = "『墓地騎士』亞崔希斯" },
@@ -367,7 +367,7 @@ SpokenBosses = {
 			{ id = 3474, ids = { 3474 }, key = "zulalai", "Zul'Alai", frFR = "Zul’Alai", ruRU = "Зул'алай", koKR = "줄알라이", zhCN = "祖拉莱", zhTW = "祖爾阿萊" },
 			{ id = 3475, ids = { 3475 }, key = "vartaka", "Var'Taka", frFR = "Var’Taka", ruRU = "Вар'така", koKR = "바르타카", zhCN = "瓦尔塔卡", zhTW = "伐塔卡" },
 			{ id = 3476, ids = { 3476 }, key = "captain dreadrise", "Captain Dreadrise", esES = "Capitán Alzapavor", esMX = "Capitán Alzapavor", frFR = "Capitaine Lèveffroi", ptBR = "Capitão Pavoral", ruRU = "Капитан Морожад", koKR = "대장 드레드라이즈", zhCN = "德雷德莱斯船长", zhTW = "懼湧船長" },
-			{ id = 3478, ids = { 3478 }, key = "deathless guardians", "Deathless Guardians", deDE = "Unsterbliche Wächter", esES = "Guardianes inextinguibles", esMX = "Guardianes inextinguibles", frFR = "Gardiens impérissables", ptBR = "Guardiões Imorredouros", ruRU = "Неумирающие стражи", koKR = "죽지 않는 수호자", zhCN = "不死守护者", zhTW = "不滅的守護者" },
+			{ id = 3478, ids = { 3478 }, key = "deathless guardians", "Deathless Guardians", deDE = "Unsterbliche Wächter", esES = "Tuétano Inextinguible", esMX = "Guardianes inextinguibles", frFR = "Gardiens impérissables", ptBR = "Guardiões Imorredouros", ruRU = "Неумирающие стражи", koKR = "죽지 않는 수호자", zhCN = "不死守护者", zhTW = "不滅的守護者" },
 			{ id = 3511, ids = { 3511 }, key = "primeval elemental", "Primeval Elemental", deDE = "Urtümlicher Elementar", esES = "Elemental primigenio", esMX = "Elemental primitivo", frFR = "Élémentaire primitif", ptBR = "Elemental Primevo", ruRU = "Первородный элементаль", koKR = "태고의 정령", zhCN = "原始元素", zhTW = "原初元素" },
 			{ id = 3479, ids = { 3479 }, key = "minloth the serpent", "Min'loth the Serpent", deDE = "Min'loth die Schlange", esES = "Min'loth la Serpiente", esMX = "Min'loth, la Serpiente", frFR = "Min’loth le Serpent", ptBR = "Min'loth, a Serpente", ruRU = "Мин'лот-Змей", koKR = "독사 민로스", zhCN = "毒蛇明洛斯", zhTW = "聖蛇米洛斯" },
 		},
@@ -396,7 +396,7 @@ SpokenBosses = {
 		[2999] = {
 			{ id = 3353, ids = { 3353 }, key = "witherfang", "Witherfang", deDE = "Welkzahn", esES = "Colmimarchito", esMX = "Marchitacolmillos", frFR = "Croc-Flétri", ptBR = "Sugapresa", ruRU = "Сухожвал", koKR = "쇠퇴송곳니", zhCN = "枯牙", zhTW = "枯萎之牙" },
 			{ id = 3357, ids = { 3357 }, key = "the abandoned", "The Abandoned", deDE = "Der Verlassene", esES = "El Abandonado", esMX = "El Abandonado", frFR = "L’Abandonné", ptBR = "O Abandonado", ruRU = "Покинутый", koKR = "버려진 자", zhCN = "被遗弃者", zhTW = "被棄者" },
-			{ id = 3355, ids = { 3355 }, key = "the butcher", "The Baron", deDE = "Der Baron" },
+			{ id = 3355, ids = { 3355 }, key = "the butcher", "The Baron", deDE = "Der Baron", esES = "El barón", frFR = "Le Baron" },
 			{ id = 3408, ids = { 3408 }, key = "lordaeron captain", "Lordaeron Captain", deDE = "Hauptmann von Lordaeron", esES = "Capitán de Lordaeron", esMX = "Capitán de Lordaeron", frFR = "Capitaine de Lordaeron", ptBR = "Capitão de Lordaeron", ruRU = "Лордеронский капитан", koKR = "로데론 부대장", zhCN = "洛丹伦上尉", zhTW = "羅德隆隊長" },
 			{ id = 3411, ids = { 3411 }, key = "viktor the vile", "Viktor the Vile", deDE = "Viktor der Üble", esES = "Viktor el Abyecto", esMX = "Viktor, el Vil", frFR = "Viktor le Vil", ptBR = "Viktor, o Vil", ruRU = "Виктор Вероломный", koKR = "비열한 빅토르", zhCN = "邪恶的维克多", zhTW = "邪惡的維多" },
 			{ id = 3412, ids = { 3412 }, key = "bjork", "Bjork", ruRU = "Бьорк", koKR = "비요크", zhCN = "比约克", zhTW = "布喬克" },
@@ -405,7 +405,7 @@ SpokenBosses = {
 		[3001] = {
 			{ id = 3498, ids = { 3498 }, key = "titanosaur", "Titanosaur", deDE = "Titanosaurus", esES = "Titanosaurio", esMX = "Titanosaurio", frFR = "Titanosaure", ptBR = "Titanossauro", ruRU = "Титанозавр", koKR = "티타노사우루스", zhCN = "泰坦巨龙", zhTW = "泰坦龍" },
 			{ id = 3499, ids = { 3499 }, key = "ravasaur hunters", "Ravasaur Hunters", deDE = "Ravasaurusjäger", esES = "Ravasaurios cazadores", esMX = "Cazadores ravasaurios", frFR = "Ravasaures chasseurs", ptBR = "Ravassauros Caçadores", ruRU = "Равазавры-охотники", koKR = "갈퀴발톱 라바사우루스", zhCN = "暴掠龙猎手", zhTW = "狩獵暴掠龍" },
-			{ id = 3500, ids = { 3500 }, key = "thunderhoof", "Thunderhoof", esES = "Pezuñatrueno", esMX = "Pezuña Trueno", frFR = "Sabot-Tonnerre", ptBR = "Casco do Trovão", ruRU = "Громокопыт", koKR = "천둥발굽", zhCN = "雷蹄", zhTW = "雷蹄" },
+			{ id = 3500, ids = { 3500 }, key = "thunderhoof", "Thunderhoof", esES = "Pezuña Trueno", esMX = "Pezuña Trueno", frFR = "Sabot-Tonnerre", ptBR = "Casco do Trovão", ruRU = "Громокопыт", koKR = "천둥발굽", zhCN = "雷蹄", zhTW = "雷蹄" },
 			{ id = 3501, ids = { 3501 }, key = "venomridge", "Venomridge", deDE = "Giftkamm", esES = "Crestaveneno", esMX = "Cimaveneno", frFR = "Crête-venin", ptBR = "Peçonhalta", ruRU = "Ядогорб", koKR = "맹독마루", zhCN = "毒脊", zhTW = "毒脊" },
 			{ id = 3507, ids = { 3507 }, key = "direhorn matriarch", "Direhorn Matriarch", deDE = "Terrorhornmatriarchin", esES = "Matriarca Cuernoatroz", esMX = "Matriarca cuernoatroz", frFR = "Matriarche navrecorne", ptBR = "Matriarca Escornante", ruRU = "Дикорог-матриарх", koKR = "암컷 공포뿔", zhCN = "恐角龙母", zhTW = "恐角龍族母" },
 			{ id = 3503, ids = { 3503 }, key = "cinder", "Cinder", deDE = "Zunder", esES = "Cenizas", esMX = "Ceniza", frFR = "Braise", ptBR = "Brasa", ruRU = "Пепел", koKR = "잉걸불", zhCN = "烈火", zhTW = "燼火" },
@@ -418,14 +418,14 @@ SpokenBosses = {
 		[3039] = {
 			{ id = 3450, ids = { 3450 }, key = "slavecrusher grox", "Slavecrusher Grox", deDE = "Sklavenbrecher Grox", esES = "Machacaesclavos Grox", esMX = "Muelesclavos Grox", frFR = "Brise-esclave Grox", ptBR = "Grox Esmaga-escravos", ruRU = "Рабомучитель Грокс", koKR = "노예파괴자 그록스", zhCN = "碎奴者格罗克斯", zhTW = "碎奴者古羅斯" },
 			{ id = 3452, ids = { 3452 }, key = "twilight commander zarmok", "Twilight Commander Zarmok", deDE = "Twilight-Kommandant Zarmok", esES = "Comandante Crepuscular Zarmok", esMX = "Comandante Crepuscular Zarmok", frFR = "Commandant du Crépuscule Zarmok", ptBR = "Comandante do Crepúsculo Zarmok", ruRU = "Сумеречный командир Зармок", koKR = "황혼의 사령관 자르모크", zhCN = "暮光指挥官扎尔莫克", zhTW = "暮光指揮官札莫克" },
-			{ id = 3453, ids = { 3453 }, key = "handler ashka", "Handler Ashka", deDE = "Tierführerin Ashka", esES = "Cuidadora Ashka", esMX = "Líder bélica Ashka", frFR = "Dresseuse Ashka", ptBR = "Domadora Ashka", ruRU = "Укротительница Ашка", koKR = "조련사 아쉬카", zhCN = "驯兽师阿什卡", zhTW = "管理員艾絲卡" },
+			{ id = 3453, ids = { 3453 }, key = "handler ashka", "Handler Ashka", deDE = "Tierführerin Ashka", esES = "Cuidadora de guerra Ashka", esMX = "Líder bélica Ashka", frFR = "Dresseuse Ashka", ptBR = "Domadora Ashka", ruRU = "Укротительница Ашка", koKR = "조련사 아쉬카", zhCN = "驯兽师阿什卡", zhTW = "管理員艾絲卡" },
 			{ id = 3449, ids = { 3449 }, key = "nargurk", "Nar'gurk", frFR = "Nar’gurk", ruRU = "Нар'гурк", koKR = "나르구르크", zhCN = "纳古克", zhTW = "納古克" },
-			{ id = 3451, ids = { 3451 }, key = "overseer mugg", "Overseer Mugg", deDE = "Aufseher Mugg", esES = "Sobrestante Mugg", esMX = "Sobrestante Mugg", frFR = "Suzerain Mugg", ptBR = "Feitor Mugg", ruRU = "Надзиратель Магг", koKR = "감독관 머그", zhCN = "监工莫格", zhTW = "監督者馬戈" },
+			{ id = 3451, ids = { 3451 }, key = "overseer mugg", "Overseer Mugg", deDE = "Aufseher Mugg", esES = "Señor supremo Mugg", esMX = "Sobrestante Mugg", frFR = "Suzerain Mugg", ptBR = "Feitor Mugg", ruRU = "Надзиратель Магг", koKR = "감독관 머그", zhCN = "监工莫格", zhTW = "監督者馬戈" },
 		},
 		[3065] = {
 			{ id = 3493, ids = { 3493 }, key = "faldrim anvilmar", "Faldrim Anvilmar", esES = "Faldrim Yunquemar", esMX = "Faldrim Yunquemar", frFR = "Faldrim Courbenclume", ptBR = "Faldrim Sidermar", ruRU = "Фалдрим Старая Наковальня", koKR = "팔드림 앤빌마", zhCN = "法德林·安威玛尔", zhTW = "法爾椎‧安威瑪" },
 			{ id = 3495, ids = { 3495 }, key = "infurnus", "Magmatus" },
-			{ id = 3494, ids = { 3494 }, key = "plunder", "Plunder", deDE = "Plünderung", esES = "Saqueo", esMX = "Saqueador", frFR = "Pillage", ptBR = "Butim", ruRU = "Крад", koKR = "약탈골렘", zhCN = "劫掠者", zhTW = "掠奪者" },
+			{ id = 3494, ids = { 3494 }, key = "plunder", "Plunder", deDE = "Plünderung", esES = "Pillaje", esMX = "Saqueador", frFR = "Pillage", ptBR = "Butim", ruRU = "Крад", koKR = "약탈골렘", zhCN = "劫掠者", zhTW = "掠奪者" },
 			{ id = 3496, ids = { 3496 }, key = "durgen dirgehammer", "Durgen Dirgehammer", esES = "Durgen Martillo Funesto", esMX = "Durgen Martillo de Endecha", frFR = "Durgen Mornemartel", ptBR = "Durgen Martelúgubre", ruRU = "Дарген Сокрушающий Молот", koKR = "드루겐 더지해머", zhCN = "杜根·挽锤", zhTW = "杜爾根‧戴格哈默" },
 		},
 	},

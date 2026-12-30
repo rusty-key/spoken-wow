@@ -39,6 +39,13 @@ Fedora users can install the `.rpm` with `sudo dnf install ./Spoken-Manager-*-li
 `.tar.gz`, `.deb` and `.rpm` builds work without the AppImage updater and should be updated through
 their package manager or by downloading a newer release.
 
+### Add the AppImage to your Linux application menu
+
+Choose **Add to Applications** when Spoken Manager asks on its first visible launch. You can
+then search for **Spoken Manager** or pin its icon from your desktop's application menu. To remove
+the launcher, delete `spoken-manager.desktop` from `$XDG_DATA_HOME/applications` (usually
+`~/.local/share/applications`).
+
 ## Where it looks for the game
 
 Windows: the registry, Battle.net's install list, the usual `Program Files` folders and every fixed

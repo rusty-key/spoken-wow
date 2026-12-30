@@ -10,7 +10,8 @@ import { closeDb, db } from "@/lib/db";
 
 import type { Submission } from "./contributions";
 import { intakeStates } from "./intake";
-import { readersOf } from "./readers";
+import type { LineState } from "./known";
+import { dedupFor, readersOf } from "./readers";
 
 const quest = 2_000_000_000 - Math.floor(Math.random() * 1_000_000);
 const lineId = `q:${quest}:accept`;
@@ -70,5 +71,30 @@ describe("intakeStates", () => {
       [other],
     );
     expect(rows[0].readerGenders).toEqual([]);
+  });
+});
+
+describe("dedupFor", () => {
+  const sent = (text: string, readerSex?: string, locale = "deDE") => ({ ...copy("accept", text, readerSex), locale });
+  const against = (...lineIds: string[]): LineState => ({
+    kind: "changed",
+    wordings: lineIds.map((id) => ({ lineId: id, variant: 0, text: "Alt." })),
+    closest: 0,
+  });
+  const side = against(`${lineId}:m`);
+
+  it("files the same text once per reader's gender where each has a line", () => {
+    const [male, female, unknown] = ["2", "3", undefined].map((sex) => dedupFor(sent("Neu.", sex), side));
+    expect(new Set([male, female, unknown]).size).toBe(3);
+    expect(dedupFor(sent("Neu.", "2"), { kind: "known", lineId: `${lineId}:m`, variant: 0 })).toBe(male);
+  });
+
+  it("files it once for both where accepting it fixes both", () => {
+    const once = (text: string, state: LineState, locale?: string) =>
+      expect(dedupFor(sent(text, "2", locale), state)).toBe(dedupFor(sent(text, "3", locale), state));
+    once("Neu.", against(lineId));
+    once("Neu.", { kind: "missing" });
+    once("Neu, $gHeld:Heldin;.", side);
+    once("New.", side, "enUS");
   });
 });

@@ -155,7 +155,10 @@ window.__spoken = (({ lang, doneModels } = {}) => {
         // A row carries `wordings` (every wording of the corpus line) and `closest` (the most
         // similar) instead of `lineId`/`before` (PR #577). The old shape stays as a fallback.
         const w = r.wordings?.[r.closest ?? 0];
-        out.push({ section: s, id: r.id, lineId: w?.lineId ?? r.lineId, wordings: r.wordings?.length ?? null, quest: r.quest?.title, npc: r.npc?.npcName, count: r.count, before: w?.before ?? r.before, after: r.after });
+        // Both sides of a split line are listed only where the player's gender is unknown.
+        const base = w?.lineId?.replace(/:[mf]$/, "");
+        const sides = (r.wordings ?? []).filter((l) => l.variant === w.variant && [`${base}:m`, `${base}:f`].includes(l.lineId));
+        out.push({ section: s, id: r.id, lineId: w?.lineId ?? r.lineId, sides: sides.length > 1 ? sides.map(({ lineId, variant, before }) => ({ lineId, variant, before })) : null, wordings: r.wordings?.length ?? null, quest: r.quest?.title, npc: r.npc?.npcName, count: r.count, before: w?.before ?? r.before, after: r.after });
       }
     }
     return out;
@@ -177,8 +180,10 @@ window.__spoken = (({ lang, doneModels } = {}) => {
     return { accepted, refused };
   }
 
-  async function acceptCorrection(id) {
-    const r = await post("/api/contributions/correction", { id, status: "accepted" });
+  /** `side`, one of the row's `sides`, is the line it fixes; the site refuses a row with sides and none. */
+  async function acceptCorrection(id, side) {
+    const pick = side ? { lineId: side.lineId, variant: side.variant } : {};
+    const r = await post("/api/contributions/correction", { id, status: "accepted", ...pick });
     return r.ok ? { ok: true } : { ok: false, error: r.body?.error ?? `HTTP ${r.status}` };
   }
 

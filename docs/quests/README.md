@@ -551,6 +551,15 @@ correction with those words is accepted. While the correction is the line's text
 client shows under a later edit, the contribution can't be reopened or dropped: restore the line's
 earlier version in the explorer first.
 
+Where a translation's moment is split, a contribution is compared with its reader's side alone, and
+a correction is written to that side: a male player's text is never called known for matching `:f`,
+nor saved there. An older addon does not say the reader's gender. Its text is known if either side
+has it, and otherwise the corrections tab lists both sides and refuses Accept until the moderator
+picks one (`gender.ts` `needsSide`). A text with a `$G` needs no pick and replaces both sides. A
+correction to one side is also stored once per reader's gender (`readers.ts` `dedupFor`), because
+accepting the male copy leaves the female side as it was, and the same text from a female player
+must come up for review rather than count on the accepted row.
+
 Accepting a translation's correction refuses one with fewer player tokens than a line it would
 overwrite (`correction.ts` `droppedTokens`): a `$N`, `$C` or `$R` the client filled in and intake
 did not put back, or a `$G` the client resolved. It compares the text that would be written, a
@@ -668,7 +677,8 @@ lines are accepted and kept, but the explorer, a queued batch and the Missing au
 (`/missing-audio` and its dashboard tile) leave them out unless the client filter asks for
 them. The filter takes the Contributions pages' bins (`?client=low-effort`, `?client=anniversary`,
 `?client=all`; absent is `focus`, Era + Forever). A lookup by `?line=` finds a line whatever its
-client.
+client. It matches that exact id; `&voices=1`, which the Missing audio links carry, finds the line in
+every voice (`{lineId}~{voice}`).
 
 **A line can be in several clients,** and shows under each. No range of ids says which: Forever's
 quests are both below and above TBC's. What the Classic extract has is in Era and Forever. A quest
@@ -1391,7 +1401,10 @@ mountains") is marked from its row on the corrections tab, per language (`quest_
 migration 0105). From then on that language's intake puts the word back wherever a `$c` (frFR's
 `$cs` too) lines up with one to three plain words in the corpus line, before the row is
 deduplicated, and marking does the same to the quest's rows in that language still waiting
-(`lib/contributions/class-words.ts`). A `$c` in a sentence the corpus lacks stays. On that tab a
+(`lib/contributions/class-words.ts`). A `$c` in a sentence the corpus lacks stays. Where koKR glues an
+ending to the slot (`$C들`, `$C를`, `$C|1이여;여;`), the slot stands for a word with that ending, a
+particle in either form, both here and where intake decides whether the corpus already has the line
+(`lib/contributions/compare.ts`). On that tab a
 moderator can also edit the player's text in place before accepting it; `raw` keeps the paste as
 sent, and a refused accept puts the text back. The contribution's id on its speaker row, or its note on the first
 version of a line it wrote without one, is the mark, not the line's origin, because an edit

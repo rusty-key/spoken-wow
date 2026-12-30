@@ -10,15 +10,19 @@
  *
  * Server-side only: it writes.
  */
+import { audioRelPath } from "@/lib/audio";
+import type { CorpusLine } from "@/lib/corpus";
 import { db, queryIn } from "@/lib/db";
 import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { memoOn } from "@/lib/memo";
 import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
+import { liveQuestTakes } from "@/lib/quests/live-takes";
 import { matchingLines } from "@/lib/search";
 import { tableOf } from "@/lib/tables";
 import { gameOf, ownerOrAll } from "@/lib/teams/store";
+import { loadRoster } from "@/lib/voices/roster-store";
 
 import type { Submission } from "./contributions";
 import { baseLineId } from "./naming";
@@ -78,7 +82,7 @@ export type MissingAudioRow = {
   packVersions: string[];
   /** The line's words, in the pack's language where the corpus has them, else English. */
   text: string | null;
-  /** A current take exists in that language: the players' packs are what is behind. */
+  /** Every voice that can be generated has a current take: the players' packs are what is behind. */
   voiced: boolean;
 };
 
@@ -118,13 +122,40 @@ async function hiddenLines(packLang: string): Promise<string[]> {
   }
 }
 
+/**
+ * By file, not the take's lineId: a take in another voice carries `{lineId}~{voice}`, and one in a
+ * voice no NPC has any more stays live. The catalogue lists no books, so theirs keep the lineId answer.
+ */
+async function voicedByFile(packLang: string, rows: MissingAudioRow[]): Promise<MissingAudioRow[]> {
+  if (rows.length === 0 || !(await knownLang(packLang))) return rows;
+  try {
+    const [quests, roster, { voiced }] = await Promise.all([corpus(packLang), loadRoster(packLang), liveQuestTakes(packLang)]);
+    // Not skipReason: a model slot's row may carry none, and English's "no-voice" marks every speaker
+    // of the line. A row with no race keeps the voice it was written with, which the roster may read.
+    const hasVoice = (line: CorpusLine) => line.race !== "" && roster.isRead(line.voice);
+    const linesOf = new Map<string, CorpusLine[]>(rows.map((row) => [row.lineId, []]));
+    for (const line of quests.lines) linesOf.get(baseLineId(line.lineId))?.push(line);
+    return rows.map((row) => {
+      const lines = linesOf.get(row.lineId) ?? [];
+      if (lines.length === 0) return row;
+      // Nothing can generate a file for a speaker with no voice, so it must not hold back the others.
+      const voiceable = lines.filter(hasVoice);
+      const needed = voiceable.length > 0 ? voiceable : lines;
+      return { ...row, voiced: needed.every((line) => voiced.has(audioRelPath(line))) };
+    });
+  } catch (error) {
+    if (isCorpusEmpty(error)) return rows;
+    throw error;
+  }
+}
+
 /** The lines of one pack language, most players first, leaving out what the explorer hides by default. */
 export async function missingAudioRanking(packLang: string): Promise<MissingAudioRow[]> {
   const game = await gameOf(packLang as Lang);
   const hidden = await hiddenLines(packLang);
   // As the language's team, for the takes "voiced" reads. The hits are shared, so a language
   // nobody owns still lists them, all unvoiced.
-  return queryIn<MissingAudioRow>(
+  const rows = await queryIn<MissingAudioRow>(
     await ownerOrAll(packLang as Lang),
     `with ranked as (
        select "lineId", count(*)::int as "installs", max("lastSeen") as "lastSeen",
@@ -152,4 +183,5 @@ export async function missingAudioRanking(packLang: string): Promise<MissingAudi
       order by r."installs" desc, r."lastSeen" desc, r."lineId"`,
     [packLang, RANKING_LIMIT, BASE_LANG, hidden],
   );
+  return voicedByFile(packLang, rows);
 }
