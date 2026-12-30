@@ -21,7 +21,7 @@ vi.mock("@/lib/generation/authz", () => ({
 // The corpus scan is resolve.ts's own business and tested there; this only needs to see it asked.
 vi.mock("@/lib/npc/resolve", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/npc/resolve")>()),
-  resolveNpc: async (observed: unknown) => {
+  resolveNpc: async (_game: unknown, observed: unknown) => {
     resolved.push(observed);
     return null;
   },
@@ -43,6 +43,7 @@ afterEach(async () => {
   resolved.length = 0;
   recordActivity.mockClear();
   await db().query(`delete from "contribution" where "ip" = $1`, [ip]);
+  await db().query(`delete from "npc_client" where "npcId" = any($1)`, [[240, 247857]]);
 });
 
 afterAll(async () => {
@@ -75,9 +76,20 @@ describe("POST /api/contributions/npc-identity", () => {
     const { rows } = await db().query(`select "npcKind", "npcId", "npcName" from "contribution" where "id" = $1`, [id]);
     expect(rows[0]).toEqual({ npcKind: "creature", npcId: 240, npcName: "Marshal Dughan" });
     expect(resolved).toEqual([expect.objectContaining({ npcKind: "creature", npcId: 240, npcName: "Marshal Dughan", build: "1.15.7/1" })]);
+    const { rows: clients } = await db().query(`select "npcKind", "version" from "npc_client" where "npcId" = 240`);
+    expect(clients).toContainEqual({ npcKind: "creature", version: "1.15.7" });
     expect(recordActivity).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "contribution.edited", subject: String(id), actorId: "test" }),
     );
+  });
+
+  it("puts the NPC in every client that sent the line", async () => {
+    const id = await contribution({});
+    await db().query(`update "contribution" set "otherBuilds" = '{1.60.1/70938}' where "id" = $1`, [id]);
+    admin = true;
+    await POST(post({ id, npcKind: "item", npcId: 247857, npcName: "Nibbled-On Book" }));
+    const { rows } = await db().query(`select "version" from "npc_client" where "npcId" = 247857 order by 1`);
+    expect(rows).toEqual([{ version: "1.15.7" }, { version: "1.60.1" }]);
   });
 
   // An item starts quests too; the database refused one here before migration 0073.

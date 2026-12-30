@@ -41,6 +41,7 @@ local world = {
     stopped = {},      -- handles StopSound was asked to stop, in order
     kitSounds = {},    -- every PlaySound, as {kit, channel}: UI clicks and the item cue
     missing = {},      -- paths PlaySoundFile refuses, as a set
+    outside = {},      -- paths under Sound\ that exist, as a set: the client refuses the rest
     cvars = {},        -- overrides; anything unset reads as "1"
     cvarLog = {},      -- every SetCVar, as {key, value}, so a toggle can be asserted
 
@@ -183,7 +184,14 @@ local function Widget(kind, name)
         if self.name then world.panels[self.name] = true end
         for _, fn in ipairs(self.hooks.OnShow or {}) do fn(self) end
     end
-    function w:Hide() self.shown = false; if self.name then world.panels[self.name] = nil end end
+    -- As the client: a shown frame hidden runs OnHide.
+    function w:Hide()
+        local was = self.shown
+        self.shown = false
+        if self.name then world.panels[self.name] = nil end
+        local hide = was and self.scripts and self.scripts.OnHide
+        if hide then hide(self) end
+    end
     function w:SetShown(v) if v then self:Show() else self:Hide() end end
     function w:SetText(t) self.text = t; self.lines = { t } end
     function w:AddLine(t) self.lines = self.lines or {}; table.insert(self.lines, t) end
@@ -203,6 +211,24 @@ local function Widget(kind, name)
     function w:SetRoundLayoutToNearestPixel(v) self.roundLayoutToNearestPixel = v end
     function w:GetWidth() return self.width end
     function w:EnableMouse(v) self.mouseEnabled = v and true or false end
+    function w:EnableMouseWheel(v) self.wheelEnabled = v and true or false end
+    function w:RegisterForClicks(...) self.clicks = { ... } end
+    -- The client fires OnClick only for the clicks a button registered, the left button's release
+    -- where it registered none.
+    function w:PressMouse(button)
+        for _, click in ipairs(self.clicks or { "LeftButtonUp" }) do
+            if click == "AnyUp" or click == button .. "Up" then
+                self:Click(button)
+                return
+            end
+        end
+    end
+    -- False where the wheel goes on to the frame behind.
+    function w:TurnWheel(delta)
+        if not (self.wheelEnabled and self.scripts.OnMouseWheel) then return false end
+        self.scripts.OnMouseWheel(self, delta)
+        return true
+    end
     function w:IsMouseEnabled() return self.mouseEnabled and true or false end
     function w:GetHeight() return self.height end
     function w:GetWidth() return self.width end
@@ -269,7 +295,7 @@ local function Widget(kind, name)
     function w:GetLeft() return 0 end
     function w:GetRight() return self.width end
     function w:SetAlpha(v) self.alpha = v end
-    function w:GetAlpha() return self.alpha end
+    function w:GetAlpha() return self.alpha or 1 end
     -- Drawn as one image, and parts that take no alpha from their parent.
     function w:SetIsFrameBuffer(v) self.frameBuffer = v and true or false end
     function w:IsFrameBuffer() return self.frameBuffer or false end
@@ -342,7 +368,11 @@ local function Widget(kind, name)
     function w:Enable() self.enabled = true end
     function w:Disable() self.enabled = false end
     function w:IsEnabled() return self.enabled ~= false end
-    function w:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
+    -- As the client: an alpha given with the colour replaces the one SetAlpha set.
+    function w:SetTextColor(r, g, b, a)
+        self.textColor = { r, g, b, a }
+        if a then self.alpha = a end
+    end
     function w:GetTextColor()
         local color = self.textColor or { 1, 1, 1, 1 }
         return color[1], color[2], color[3], color[4] or 1
@@ -381,10 +411,11 @@ local function Widget(kind, name)
     function w:GetModelFileID() return self.creature and 119940 or nil end
     function w:GetOwner() return self.owner end
     function w:SetOwner(o) self.owner = o end
-    function w:Click()
+    function w:Click(button)
+        button = button or "LeftButton"
         local fn = self.enabled ~= false and self.scripts.OnClick
-        if fn then fn(self, "LeftButton") end
-        for _, h in ipairs(self.hooks.OnClick or {}) do h(self, "LeftButton") end
+        if fn then fn(self, button) end
+        for _, h in ipairs(self.hooks.OnClick or {}) do h(self, button) end
     end
     setmetatable(w, { __index = function(_, k)
         -- A method this client does not have stays missing. Everything else a real widget
@@ -489,12 +520,16 @@ function _G.GetQuestText() return world.questText end
 function _G.GetProgressText() return world.progressText end
 function _G.GetRewardText() return world.rewardText end
 function _G.UnitName(unit) return unit == "player" and (world.playerName or "Tester") or world.npcName end
+-- The player's surname is nil except on Forever.
+function _G.UnitNameUnmodified(unit) return _G.UnitName(unit), unit == "player" and world.playerSurname or nil end
+_G.strlenutf8 = _G.strlenutf8 or function(text) return select(2, text:gsub("[^\128-\191]", "")) end
 -- Nil unless a test sets them: a class or race the stub made up would be swapped out of every
 -- text a test captures, and only the tests about that swap should see it happen.
 function _G.UnitClass() return world.playerClass, world.playerClassFile, world.playerClassID end
-function _G.UnitRace() return world.playerRace, world.playerRaceFile end
+function _G.UnitRace() return world.playerRace, world.playerRaceFile, world.playerRaceID end
 function _G.GetRealmName() return "Realm" end
 function _G.UnitGUID(unit)
+    if unit == "mouseover" and world.mouseoverGUID then return world.mouseoverGUID end
     if (unit == "npc" or unit == "questnpc") and not world.npcPresent then return nil end
     return world.npcGUID
 end
@@ -502,7 +537,8 @@ function _G.UnitExists() return true end
 function _G.UnitIsPlayer() return false end
 function _G.UnitCanAttack() return not world.npcFriendly end
 function _G.UnitSex(unit) return unit == "player" and world.playerSex or world.unitSex end
-function _G.UnitIsDead() return false end
+function _G.UnitIsDead() return world.npcDead or false end
+function _G.UnitPlayerControlled() return world.npcControlled or false end
 function _G.UnitIsDeadOrGhost() return world.playerDead end
 function _G.UnitIsUnit(a, b) return a == b end
 function _G.UnitCreatureType() return world.creatureType end
@@ -527,7 +563,7 @@ function _G.Sound_ToggleSound()
     _G.SetCVar("Sound_EnableDialog", on)
 end
 function _G.PlaySoundFile(path, channel)
-    if world.missing[path] then return false end
+    if world.missing[path] or (path:find("^Sound\\") and not world.outside[path]) then return false end
     table.insert(world.played, path)
     world.playedChannels[#world.played] = channel
     return true, #world.played
@@ -1001,6 +1037,7 @@ string.format = function(fmt, ...)
 end
 _G.format = string.format
 _G.strlower = string.lower
+_G.time = os.time
 _G.strupper = string.upper
 _G.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 _G.gsub = string.gsub
@@ -1018,6 +1055,13 @@ function _G.StaticPopup_Show(key, ...)
     local dialog = _G.StaticPopupDialogs[key]
     table.insert(M.popups, { key = key, dialog = dialog, args = { ... } })
     return dialog
+end
+
+--- What the first popup raised under `key` says, or nil.
+function M.PopupText(key)
+    for _, popup in ipairs(M.popups) do
+        if popup.key == key then return popup.args[1] end
+    end
 end
 
 --- Addons enabled or disabled and UI reloads a scenario asked for. Disabling is recorded
@@ -1508,7 +1552,7 @@ function M.LoadSpoken(addonDirectory)
         "UI/MinimalPlayer", "UI/Ellesmere", "UI/DialogueUIPlayer", "UI/DialogueUITransitions", "UI/MinimapButton", "UI/History",
         -- Real LibDeflate, not a hand-faked stub library: Contribute:Encode's round trip through
         -- actual compression is the point of testing it at all.
-        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Chat", "Feedback", "VoiceNotice" }) do
+        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Data/LanguageWords", "Unreadable", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Chat", "Feedback", "VoiceNotice", "SlowReload" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     -- Azeroth's Compendium, its dungeons and its text view (Compendium.xml).
@@ -1572,7 +1616,7 @@ end
 
 --- Reset every piece of sound state a test can observe.
 function M.ResetSound()
-    for _, key in ipairs({ "played", "playedChannels", "stopped", "kitSounds", "missing", "cvars", "cvarLog" }) do
+    for _, key in ipairs({ "played", "playedChannels", "stopped", "kitSounds", "missing", "outside", "cvars", "cvarLog" }) do
         world[key] = {}
     end
 end
@@ -1728,7 +1772,7 @@ function M.LoadQuests(addonDirectory, spokenDirectory)
     end
     for _, file in ipairs({ "Version", "Enums", "Utils", "NPCModel", "Language", "Debug", "Strings", "Locale/deDE", "Locale/esES",
         "Locale/frFR", "Locale/ptBR", "Locale/ruRU", "Locale/koKR", "Locale/zhCN", "Locale/zhTW", "FuzzySearch",
-        "EasterEggs", "DataModules", "ReportButton", "Player", "GreetingFirst", "VoiceOver", "Contribute" }) do
+        "EasterEggs", "Variants", "DataModules", "ReportButton", "Player", "GreetingFirst", "Barks", "VoiceOver", "Contribute" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     return VO, env
@@ -1752,8 +1796,8 @@ function M.LoadQuestsAlone(addonDirectory)
     for _, module in ipairs({ "QuestOverlayUI", "Options" }) do
         VO[module] = setmetatable({}, { __index = function() return function() end end })
     end
-    for _, file in ipairs({ "Version", "Enums", "Utils", "NPCModel", "Language", "Debug", "Strings", "FuzzySearch", "EasterEggs",
-        "DataModules", "ReportButton", "Player", "GreetingFirst", "VoiceOver", "Contribute" }) do
+    for _, file in ipairs({ "Version", "Enums", "Utils", "NPCModel", "Language", "Debug", "Strings", "FuzzySearch", "EasterEggs", "Variants",
+        "DataModules", "ReportButton", "Player", "GreetingFirst", "Barks", "VoiceOver", "Contribute" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     return VO
@@ -1767,6 +1811,7 @@ function M.LoadQuestsPanel(addonDirectory, VO)
     -- has loaded and hooked its own already.
     if not VO.DialogueUIBridge then dofile(addonDirectory .. "UI/DialogueUIBridge.lua") end
     dofile(addonDirectory .. "UI/SettingsPanel.lua")
+    dofile(addonDirectory .. "UI/MutedList.lua")
     dofile(addonDirectory .. "UI/GossipSettingsPanel.lua")
     dofile(addonDirectory .. "UI/ChatterSettingsPanel.lua")
     return VO.SettingsPanel

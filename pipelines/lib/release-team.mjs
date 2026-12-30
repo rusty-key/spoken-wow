@@ -5,6 +5,9 @@
 // id is inlined: checked here to be a uuid, so the text inlined is never anything else.
 import { execFileSync } from "node:child_process";
 
+import { encodingKeySql } from "../../scripts/lib/encodings.mjs";
+import { DEFAULT_GAME, isGame } from "./games.mjs";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The release's team id, null outside a release; throws on anything but a uuid. */
@@ -27,11 +30,33 @@ export function releaseTeamSql(langExpr, env = process.env) {
 }
 
 /**
+ * The game whose text a build reads: its release's team's, and Classic outside a release. `query`
+ * is pg's, or anything that takes SQL and gives back `{ rows }`.
+ */
+export async function releaseGame(query, env = process.env) {
+  const team = releaseTeamId(env);
+  if (!team) return DEFAULT_GAME;
+  const { rows } = await query(`select "game" from "team" where "id" = '${team}'`);
+  if (!isGame(rows[0]?.game)) throw new Error(`no team ${team} in this database`);
+  return rows[0].game;
+}
+
+/**
  * SQL for the clips a build of `langExpr`'s pack of `sourceExpr` reads, one row per file
  * (live_clip, migration 0157): its team's current takes, or a voice actor team's live recordings.
  */
 export function releaseClipsSql(sourceExpr, langExpr, env = process.env) {
   return `live_clip(${sourceExpr}, ${langExpr}, ${releaseTeamSql(langExpr, env)})`;
+}
+
+/**
+ * SQL to join after live_clip's rows `clip` of `team`'s: "enc"."key" is what the clip is encoded as
+ * (encodings.mjs encodingKeySql), a recording always in the plain `profile`. Every argument is SQL.
+ */
+export function clipKeySql({ clip, source, lang, team, profile }) {
+  return `left join "take" keyed on not ${clip}."recorded" and keyed."teamId" = ${team} and keyed."source" = ${source}
+            and keyed."lang" = ${lang} and keyed."file" = ${clip}."file" and keyed."isCurrent"
+          cross join lateral (select ${encodingKeySql(profile, "keyed")} as "key") enc`;
 }
 
 /**

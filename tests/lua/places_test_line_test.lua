@@ -45,26 +45,20 @@ Z:ResetOptions()
 Expect("a reset brings the voice back on", _G.SpokenPlacesSettings.voiceEnabled, true)
 Expect("...and the play buttons hear the voice is on again", notified, 1)
 
--- Include Places Found Before is on by default: a character that explored before installing hears
--- each place once, and Forget Visited Places has something to read again. A profile that stored the
--- old default's off has it turned on, once.
-Expect("a reset turns Include Places Found Before on", _G.SpokenPlacesSettings.autoplayExplored, true)
+-- `autoplayExplored` is off by default: a place is read when it is discovered. Every profile stores
+-- its value, so one made while the default was on keeps it.
+_G.SpokenPlacesSettings.autoplayExplored = true
+Z:ResetOptions()
+Expect("a reset turns `autoplayExplored` off", _G.SpokenPlacesSettings.autoplayExplored, false)
 local saved = _G.SpokenPlacesSettings
 _G.SpokenPlacesSettings = {}
 Z.db = _G.SpokenPlacesSettings
 Z:OnSettingsBound()
-Expect("a profile with no value of its own takes it on", _G.SpokenPlacesSettings.autoplayExplored, true)
-_G.SpokenPlacesSettings = { autoplayExplored = false }
+Expect("a profile with no value of its own takes it off", _G.SpokenPlacesSettings.autoplayExplored, false)
+_G.SpokenPlacesSettings = { autoplayExplored = true }
 Z.db = _G.SpokenPlacesSettings
 Z:OnSettingsBound()
-Expect("...and one that stored it off has it turned on", _G.SpokenPlacesSettings.autoplayExplored, true)
-Z:Set("autoplayExplored", false)
-Z:OnSettingsBound()
-Expect("...once: turned off after that, it stays off", _G.SpokenPlacesSettings.autoplayExplored, false)
-Z:ResetOptions()
-Z:Set("autoplayExplored", false)
-Z:OnSettingsBound()
-Expect("...even after the page's Defaults", _G.SpokenPlacesSettings.autoplayExplored, false)
+Expect("...and one that stored it on keeps it on", _G.SpokenPlacesSettings.autoplayExplored, true)
 _G.SpokenPlacesSettings = saved
 Z.db = saved
 

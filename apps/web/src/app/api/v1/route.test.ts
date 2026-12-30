@@ -70,7 +70,7 @@ describe("GET /api/v1", () => {
 
   it("states the limits", async () => {
     expect(await (await get(token)).json()).toMatchObject({
-      limits: { pageSize: 500, itemsPerUpdate: 1000, textLength: 5000, questOverrideLength: 2000, nameLength: 200, itemsPerGeneration: 1000, requestBytes: 8_388_608 },
+      limits: { pageSize: 500, itemsPerUpdate: 1000, textLength: 5000, questOverrideLength: 2000, nameLength: 200, itemsPerGeneration: 1000, requestBytes: 8_388_608, contributionsPerResolve: 200 },
     });
   });
 

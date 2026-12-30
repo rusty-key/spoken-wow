@@ -51,8 +51,7 @@ export const FISH_MODELS = [
   // "For development and testing", with no latency guarantee. The same model as s2.1-pro.
   { id: "s2.1-pro-free", label: "S2.1 Pro (free)", usdPerMillionBytes: 0, preview: false },
   { id: "s2-pro", label: "S2 Pro", usdPerMillionBytes: 15, preview: false },
-  // In the TTS request schema's list of models, but on no pricing page.
-  { id: "drama-3", label: "Drama 3", usdPerMillionBytes: null, preview: false },
+  { id: "drama-3", label: "Drama 3", usdPerMillionBytes: 50, preview: false },
 ] as const;
 
 /**

@@ -13,11 +13,12 @@
 import { recordActivity } from "@/lib/activity/store";
 import { requireAdmin } from "@/lib/generation/authz";
 import { INT32_MAX, isSex, oppositeSex, SEX_GENDER, sexOf, type Sex } from "@/lib/npc/npc";
-import { splitNpc } from "@/lib/npc/split";
+import { addBody } from "@/lib/npc/split";
 import {
-  deleteBody, getBodies, getResolution, resolutionKey, unsplit, upsertBody, type NpcBodyAnswer, type NpcResolution, type NpcRowKind,
+  deleteBody, getBodies, getResolution, resolutionKey, unsplit, upsertBody, type NpcResolution, type NpcRowKind,
 } from "@/lib/npc/store";
 import { defaultFlavorFor } from "@/lib/quests/catalogue";
+import { gameOf } from "@/lib/teams/store";
 import { loadRoster } from "@/lib/voices/roster-store";
 
 export const dynamic = "force-dynamic";
@@ -25,25 +26,10 @@ export const dynamic = "force-dynamic";
 const text = (value: unknown, max: number) =>
   typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
 
-/**
- * A new body for `npc`, splitting it with its own body kept as a moderator's answer. Its own body,
- * on an NPC split without it, is that answer itself: there is nothing to split it from.
- */
-async function addBody(
-  npc: NpcResolution, race: string, sex: Sex, resolvedBy: string, bodies: NpcBodyAnswer[],
-): Promise<void> {
-  if (race === npc.race && sex === sexOf(npc.gender)) {
-    await upsertBody({
-      npcKind: npc.npcKind, npcId: npc.npcId, race, sex, weight: null, flavor: npc.flavor,
-      provenance: "moderator", confirmed: true, doubtful: false, note: null, resolvedBy,
-    });
-    return;
-  }
-  await splitNpc(npc, {
-    npcKind: npc.npcKind, npcId: npc.npcId, race, sex, weight: null,
-    flavor: await defaultFlavorFor(race, SEX_GENDER[sex]),
-    provenance: "moderator", confirmed: true, doubtful: true, note: null, resolvedBy,
-  }, { provenance: "moderator", confirmed: true, doubtful: false, resolvedBy }, bodies);
+/** The NPC's own body keeps its answer; another starts on its default flavor, to be checked. */
+async function answerFor(npc: NpcResolution, race: string, sex: Sex) {
+  const own = race === npc.race && sex === sexOf(npc.gender);
+  return { race, sex, flavor: own ? npc.flavor : await defaultFlavorFor(race, SEX_GENDER[sex]), doubtful: !own };
 }
 
 export async function POST(request: Request) {
@@ -58,15 +44,16 @@ export async function POST(request: Request) {
   if (!Number.isInteger(npcId) || npcId < 0 || npcId > INT32_MAX) {
     return Response.json({ error: "unknown npc" }, { status: 400 });
   }
-  const npc = await getResolution(npcKind, npcId);
+  const game = await gameOf(lang);
+  const npc = await getResolution(game, npcKind, npcId);
   if (!npc) return Response.json({ error: "unknown npc" }, { status: 404 });
 
   const subject = resolutionKey(npcKind, npcId);
   const actorId = session.user.id;
-  const bodies = await getBodies(npcKind, npcId);
+  const bodies = await getBodies(game, npcKind, npcId);
 
   if (body.action === "unsplit") {
-    await unsplit(npcKind, npcId);
+    await unsplit(game, npcKind, npcId);
     await recordActivity({ kind: "npc.unsplit", lang, actorId, subject, detail: { npcName: npc.npcName } });
     return Response.json({ bodies: [] });
   }
@@ -76,9 +63,9 @@ export async function POST(request: Request) {
   if (!npc.race || own === null) return Response.json({ error: "answer the NPC as a man or a woman first" }, { status: 400 });
 
   if (body.action === "split") {
-    await addBody(npc, npc.race, oppositeSex(own), actorId, bodies);
+    await addBody(game, npc, await answerFor(npc, npc.race, oppositeSex(own)), actorId, bodies);
     await recordActivity({ kind: "npc.split", lang, actorId, subject, detail: { npcName: npc.npcName } });
-    return Response.json({ bodies: await getBodies(npcKind, npcId) });
+    return Response.json({ bodies: await getBodies(game, npcKind, npcId) });
   }
 
   const sex = Number(body.sex);
@@ -93,15 +80,15 @@ export async function POST(request: Request) {
     if (exists) return Response.json({ error: "the NPC has that body already" }, { status: 400 });
     const refusal = roster.isAnswer(race, SEX_GENDER[sex], null);
     if (refusal) return Response.json({ error: refusal }, { status: 400 });
-    await addBody(npc, race, sex, actorId, bodies);
+    await addBody(game, npc, await answerFor(npc, race, sex), actorId, bodies);
     await recordActivity({ kind: "npc.split", lang, actorId, subject, detail: { npcName: npc.npcName, race, sex } });
-    return Response.json({ bodies: await getBodies(npcKind, npcId) });
+    return Response.json({ bodies: await getBodies(game, npcKind, npcId) });
   }
 
   if (body.action === "remove") {
-    await deleteBody(npcKind, npcId, race, sex);
+    await deleteBody(game, npcKind, npcId, race, sex);
     await recordActivity({ kind: "npc.unsplit", lang, actorId, subject, detail: { npcName: npc.npcName, race, sex } });
-    return Response.json({ bodies: await getBodies(npcKind, npcId) });
+    return Response.json({ bodies: await getBodies(game, npcKind, npcId) });
   }
 
   // An answer for a body the NPC does not have would leave it half split: adding comes first.
@@ -111,7 +98,7 @@ export async function POST(request: Request) {
   const flavor = text(body.flavor, 64);
   const refusal = roster.isAnswer(race, SEX_GENDER[sex], flavor);
   if (refusal) return Response.json({ error: refusal }, { status: 400 });
-  const row = await upsertBody({
+  const row = await upsertBody(game, {
     npcKind, npcId, race, sex, weight: null, flavor, provenance: "moderator", confirmed: true,
     doubtful: body.doubtful === true, note: null, resolvedBy: actorId,
   });
@@ -119,5 +106,5 @@ export async function POST(request: Request) {
     kind: "npc.resolved", lang, actorId, subject,
     detail: { npcName: npc.npcName, sex, race: row.race, gender: row.gender, flavor: row.flavor, doubtful: row.doubtful },
   });
-  return Response.json({ bodies: await getBodies(npcKind, npcId) });
+  return Response.json({ bodies: await getBodies(game, npcKind, npcId) });
 }

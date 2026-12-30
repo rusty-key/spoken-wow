@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { CommunityPack, Section } from '@shared/types'
+import { supportsGame } from '@shared/clients'
 import { LANGUAGES } from '@shared/products'
 import { api } from '../api'
-import { statusOf } from '../catalog'
+import { installedIds, statusOf } from '../catalog'
 import { RailTop } from '../components/Brand'
 import { NoGame } from '../components/EmptyGames'
 import { IconAlert } from '../components/Icons'
@@ -49,16 +50,23 @@ export function CommunityPage(): ReactNode {
     void actions.refreshCommunity()
   }, [actions])
 
+  const statuses = game ? state.statuses[game.id] : undefined
+  // A pack no longer made for the game stays while it is installed there, so it can be removed.
+  const packs = useMemo(() => {
+    const installed = installedIds(statuses)
+    return community.packs.filter((p) => !!game && (supportsGame(p, game.flavor) || installed.has(`community/${p.id}`)))
+  }, [community.packs, game, statuses])
+
   const languages = useMemo(() => {
-    const have = new Set(community.packs.map((p) => p.lang))
+    const have = new Set(packs.map((p) => p.lang))
     const known = LANGUAGES.filter((l) => have.has(l.code)).map((l) => l.code)
     return [...known, ...[...have].filter((c) => !known.includes(c)).sort()]
-  }, [community.packs])
+  }, [packs])
 
   if (!game) return <NoGame />
 
   const needle = query.trim().toLowerCase()
-  const shown = community.packs.filter(
+  const shown = packs.filter(
     (p) =>
       (!lang || p.lang === lang) &&
       (!section || p.section === section) &&
@@ -132,6 +140,10 @@ export function CommunityPage(): ReactNode {
                 {S.community.share}
               </button>
             </div>
+          ) : packs.length === 0 ? (
+            <div className="card pad state-box">
+              <h2>{S.community.noneForGame(game.label)}</h2>
+            </div>
           ) : (
             <>
               <div className="filter-bar">
@@ -169,7 +181,7 @@ export function CommunityPage(): ReactNode {
 
               <div className="list-bar">
                 <p className="count" aria-live="polite">
-                  {S.community.count(shown.length, community.packs.length)}
+                  {S.community.count(shown.length, packs.length)}
                 </p>
                 <div className="search-group">
                   <label className="sr-only" htmlFor="community-search">
@@ -225,7 +237,7 @@ function CommunityRow({ pack, gameId }: { pack: CommunityPack; gameId: string })
       gameId={gameId}
       writable={game?.writable ?? false}
       blockedReason={blocked}
-      plan={singlePlan(`community/${pack.id}`, status, true)}
+      plan={singlePlan(`community/${pack.id}`, status, !!game && supportsGame(pack, game.flavor))}
       title={pack.title}
       text={`${S.community.by(pack.author)} · ${languageName(pack.lang)} · ${S.voices.sections[pack.section].title}`}
     >

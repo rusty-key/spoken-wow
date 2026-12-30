@@ -14,7 +14,7 @@ local Expect, Failures = H.Expecter(print)
 
 local BOOK = [[Interface\AddOns\Spoken_Quests\Textures\Book]]
 
-local lookup = {}
+local lookup = { ["104-accept-dwarf-male-standard"] = 3 }
 for _, q in ipairs({ 101, 102, 103 }) do
     lookup[q .. "-accept"] = 2; lookup[q .. "-progress"] = 2; lookup[q .. "-complete"] = 2
 end
@@ -36,6 +36,8 @@ local function Boot()
         WordTimesByFileName = { ["101-accept"] = "0 .5 1.25", [GREETING_HASH] = "0 .4" },
         GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
         GossipLookupByNPCID = { [1234] = { ["Greetings, traveller."] = GREETING_HASH } },
+        -- Recorded only in its giver's voice: no plain 104-accept.
+        QuestFileLookupByNPCID = { ["104-accept"] = { [1234] = "104-accept-dwarf-male-standard" } },
     })
     stub.Advance(2)   -- the deferred pack load
     world.title = "Test Quest"; world.questText = "Go."; world.progressText = "Done?"; world.rewardText = "Done."
@@ -348,6 +350,15 @@ Expect("...and its line is read under the mute", Spoken:GetCurrent() and Spoken:
 Expect("...still muted", world.cvars.Sound_EnableDialog, "0")
 
 VO, env, Spoken = MuteBoot()
+world.questID = 104
+stub.ShowPanel("QuestFrameDetailPanel")
+Open(VO, "QUEST_DETAIL")
+Expect("a quest voiced only for its giver cuts the giver's greeting too", world.cvars.Sound_EnableDialog, "0")
+stub.Advance(1.0)
+Expect("...and is read in the giver's file", Spoken:GetCurrent() and Spoken:GetCurrent().fileName,
+    "104-accept-dwarf-male-standard")
+
+VO, env, Spoken = MuteBoot()
 world.questID = 999
 Open(VO, "QUEST_DETAIL")
 Expect("a quest no pack holds keeps its greeting", world.cvars.Sound_EnableDialog, "1")
@@ -423,6 +434,74 @@ Expect("an NPC already heard keeps its greeting under a once-per setting", Dialo
 VO.Addon.db.profile.Audio.GossipFrequency = VO.Enums.GossipFrequency.Always
 VO.Addon:MuteGreetingOnClick("RightButton")
 Expect("...and is muted when greetings always read", Dialog(), "0")
+
+-- Once for Quest Givers reads an NPC without quests on every talk, so every click has to mute it.
+local gossipQuests = 0
+local realAvailable, npcPresent = _G.GetNumGossipAvailableQuests, world.npcPresent
+_G.GetNumGossipAvailableQuests = function() return gossipQuests end
+local function Talk()
+    VO.Addon:MuteGreetingOnClick("RightButton")
+    local atClick = Dialog()
+    stub.ShowGossip("Greetings, traveller.")
+    Open(VO, "GOSSIP_SHOW")
+    stub.Advance(0.6)
+    return atClick
+end
+local function EndTalk()
+    stub.HidePanels()
+    Open(VO, "GOSSIP_CLOSED")
+    stub.Advance(3)
+    Spoken:StopAll()
+end
+VO, env, Spoken = ClickBoot()
+VO.Addon.db.profile.Audio.GossipFrequency = VO.Enums.GossipFrequency.OncePerQuestNPC
+Expect("once for quest givers: a first click mutes", Talk(), "0")
+EndTalk()
+Expect("...the talk over, the voice is back", Dialog(), "1")
+Expect("...a later click on an NPC without quests mutes too", Talk(), "0")
+Expect("...its greeting being read again", Spoken:GetCurrent() and Spoken:GetCurrent().fileName, GREETING_HASH)
+EndTalk()
+Expect("...and the voice is back once more", Dialog(), "1")
+gossipQuests = 1
+Talk()
+Expect("...a window that now lists a quest reads nothing and gives the voice back", Spoken:GetQueueSize() == 0 and Dialog(), "1")
+EndTalk()
+Expect("...and the next click leaves that quest giver its greeting", Talk(), "1")
+-- A page behind an option lists its own quests, not the ones the NPC opens with.
+gossipQuests = 0
+stub.ShowGossip("Greetings, traveller.", { "Where is the inn?" })
+stub.SelectGossipOption("Where is the inn?")
+stub.ShowGossip("You are standing in it.")
+Open(VO, "GOSSIP_SHOW")
+EndTalk()
+Expect("...a page behind an option does not change that", Talk(), "1")
+EndTalk()
+
+VO, env, Spoken = ClickBoot()
+VO.Addon.db.profile.Audio.GossipFrequency = VO.Enums.GossipFrequency.OncePerQuestNPC
+Talk()
+local greeting = Spoken:GetCurrent()
+VO.Addon:ToggleLineMuted(greeting)
+EndTalk()
+Expect("a click leaves an NPC its greeting while that line is muted", Talk(), "1")
+EndTalk()
+VO.Addon:ToggleLineMuted(greeting)
+Expect("...and mutes it again once the line is unmuted", Talk(), "0")
+EndTalk()
+
+-- The first window of an NPC the client has not cached opens before its text and quests arrive.
+VO, env, Spoken = ClickBoot()
+VO.Addon.db.profile.Audio.GossipFrequency = VO.Enums.GossipFrequency.OncePerQuestNPC
+stub.ShowGossip("")
+Open(VO, "GOSSIP_SHOW")
+gossipQuests = 1
+stub.ShowGossip("Greetings, traveller.")
+stub.Advance(0.6)
+EndTalk()
+Expect("a quest giver whose quests arrive late keeps its greeting at the next click", Talk(), "1")
+EndTalk()
+_G.GetNumGossipAvailableQuests = realAvailable
+world.npcPresent = npcPresent
 
 VO, env, Spoken = ClickBoot()
 world.npcGUID = "Creature-0-0-0-0-9999-0"

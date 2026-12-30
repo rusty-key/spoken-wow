@@ -39,8 +39,11 @@ pack calls into it.
    the queue paused nothing is muted and the window is read once. A greeting can start before the
    window's event, so a right-click on an NPC a pack voices takes the same mute first
    (`MuteGreetingOnClick`). The window that opens then decides: nothing to read lifts it at once,
-   and with no window it lifts at its 1.5 s deadline. Keyboard and controller interactions have
-   no click to hear and still mute at the window.
+   and with no window it lifts at its 1.5 s deadline. The click has no text to go by, so an NPC
+   heard before is muted only under Every Time, or under Once for Quest Givers when its last window
+   listed no quests and the greeting it showed is not a muted line (`npcsRepeatingGreeting`, that
+   line's `mutedLines` key per NPC, kept per character). Keyboard and controller interactions
+   have no click to hear and still mute at the window.
 3. `GetNPCGossipTextHash` finds the line from the speaker and the words. It looks in the
    tables written in the client's language first (`Gossip/<lang>.lua`, then the packs'), and only
    if no pack in that language knows the NPC does it try the others. The closest match by shared
@@ -53,9 +56,10 @@ pack calls into it.
    The other languages' words cannot match the screen's, so there an NPC with one line plays it,
    and an NPC with several plays one only where it clears the floor; otherwise nothing plays and
    the window offers Contribute.
-4. `PrepareSound` finds the file in the voice language, then the fallback language, trying the
-   line's aliases and the player's `m-` or `f-` variant, and applies the Thrall recording if
-   that setting is on.
+4. `PrepareSound` finds the file in the voice language, then the fallback language. Within
+   each voice, the pack's recording for the specific NPC or object takes precedence over
+   the line's original recording and its aliases. It tries the player's `m-` or `f-` variant
+   and applies the Thrall recording if that setting is on.
 5. The line is queued on the `gossip` source with priority `low`. A greeting waits for the
    NPC's own greeting to finish where NPC Voice Before Reading is on. With DialogueUI's window up,
    the read waits until the window is fully shown.
@@ -63,6 +67,11 @@ pack calls into it.
 When the player picks an option, the next page is read whatever Read Greetings says: the
 once-per settings hold back only the greeting an NPC opens with. The page is labelled with the
 option picked.
+
+After a pack update and reload, Listen and automatic playback use the updated recording.
+
+A greeting in a language the character does not know is not looked up. A notice is read instead
+(`docs/readables/README.md`, "A language the character cannot read").
 
 ## Settings
 
@@ -94,21 +103,27 @@ Spoken's own page. Gossip adds no saved variable.
   shares what was heard.
   Entries kept under a creature's or object's GUID, as they were before, move to that key as the
   addon loads. A key marked `true` dates from when only the NPC was kept, and counts as unheard.
-  The character is AceDB's `Name - Realm`. Where the client had no name or realm yet as AceDB
-  loaded, the character is put back under it, and one also saved as `Name - ` is folded in once,
-  both lists kept. A Forever client can report no realm all session: the character is then
-  `Name - <server ID>` from its GUID, or the realm's name once a login has seen both. Where another
-  character has the same name, `Name - ` stays, and only fills what each lacks (`KeepRealm` in
+  The character is AceDB's `Name - Realm`, or `First Last` on Forever, whose names are unique across
+  its rulesets and whose client reports no realm. Where the client had no name yet as AceDB loaded,
+  the character is put back under it. What was saved under the first name alone (`First - `,
+  `First - <server ID>` or `First - <realm>`) is copied to the full name once, both lists kept, and
+  the old entry stays saved: characters with the same first name shared it (`KeepFullName` in
   `addons/Spoken/Core.lua`).
-- Muted NPCs: a speaker button on a gossip or greeting window, shown only for an NPC a pack
-  voices, mutes or restores that NPC's automatic greetings for this character. They are kept in
-  `ignoredGossipNPCs` under the same key as `hasSeenGossipForNPC`, with the NPC's name. This page
-  lists them, each with Unmute, and Forget Muted NPCs clears the list. A muted NPC's window shows
-  the Listen button, which still reads its line.
+- Muted NPCs and Lines: muting an NPC covers its greetings, gossip and World Chatter, not its quests. An NPC
+  is muted by the speaker button on its gossip or greeting window (shown only for an NPC a pack
+  voices), by Mute NPC in Playback History, or by targeting it and typing `/spq mute`. Mute Line in
+  Playback History mutes one line, whoever says it, a quest's offer, progress or reward included. NPCs are kept in `ignoredGossipNPCs` under the
+  same key as `hasSeenGossipForNPC`, with the NPC's name; lines in `mutedLines`, a chatter line by
+  its broadcast text id (`f184`), as is a quest's follow-up, a quest's by id and moment (`q33:complete`), a greeting by a hash of the text on screen (`g…`), so one that
+  names the player is another line on another character. Mutes Apply To keeps both lists per
+  character (the default) or in the account's `global`; `SettleMutes` moves a character's lists
+  when the choice changes. Playback History's Muted NPCs and Lines button opens World Chatter's page. This page and that one list them, each with Unmute, and Unmute All
+  clears them. A muted window shows the Listen button, which still reads its line.
 - Stop When Window Closes is on the Quests page and covers the quest, gossip and greeting windows.
   A greeting is treated as gossip: closing its window stops it the same way. For both, the stop
   waits half a second and skips a line whose NPC is still being talked to, so moving on to the
-  NPC's trainer, vendor or quest window keeps the line playing.
+  NPC's trainer or vendor window keeps the line playing. New text in the window (another gossip page,
+  or one of the NPC's quests) stops it at once, whether or not the new text has a line.
 
 ## Commands
 

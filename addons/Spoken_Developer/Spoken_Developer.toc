@@ -38,6 +38,7 @@ Core.lua
 Log.lua
 Copy.lua
 Write.lua
+Load.lua
 Screen.lua
 Camera.lua
 UI/Box.lua

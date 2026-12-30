@@ -32,18 +32,19 @@
 // the overlay itself, where `/spz audio` lists them.
 import { execFileSync } from "node:child_process";
 import { copyFile, mkdir } from "node:fs/promises";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { basename, dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { DEFAULT_GAME, interfaceOf } from "../../pipelines/lib/games.mjs";
 import { BASE_LOCALE, CODES } from "../../pipelines/lib/locales.mjs";
 import { scriptTeam } from "../../pipelines/lib/release-team.mjs";
 import { luaString } from "../../pipelines/places/tools/lib/wiki.mjs";
 import { archiveOf, sourceOf } from "../lib/archives.mjs";
 import { eachParallel } from "../lib/download.mjs";
 import { encodeOgg } from "../lib/ogg.mjs";
-import { actedFolder, audioFamily, englishFolder } from "../lib/packs.mjs";
+import { actedFolder, audioFamily } from "../lib/packs.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -214,18 +215,6 @@ export function questsLua(module, clips, credits) {
   return { "Module.lua": moduleLua, "generated/sound_length_table.lua": lengths.join("\n") };
 }
 
-/** The `## Interface:` line the section's generated packs ship with, so both load on the same clients. */
-function interfaceOf(section) {
-  const source =
-    section === "quests"
-      ? join(ROOT, "pipelines/quests/tts_cli/build.py")
-      : join(ROOT, "addons", englishFolder(section), `${englishFolder(section)}.toc`);
-  // Not anchored: in build.py the line opens a string literal, `TOC_HEADER = """## Interface: …`.
-  const found = readFileSync(source, "utf8").match(/## Interface: (.+)$/m);
-  if (!found) throw new Error(`no ## Interface line in ${source}`);
-  return found[1].trim();
-}
-
 export function toc({ section, lang, version, credits, iface }) {
   const title = `${audioFamily(lang)}: ${TITLES[section]} - Voice Actors`;
   const lines = [
@@ -361,7 +350,7 @@ async function main(args) {
       lang,
       version,
       credits,
-      iface: interfaceOf(section),
+      iface: interfaceOf(DEFAULT_GAME),
     });
     for (const [name, text] of Object.entries(files)) {
       mkdirSync(dirname(join(out, name)), { recursive: true });

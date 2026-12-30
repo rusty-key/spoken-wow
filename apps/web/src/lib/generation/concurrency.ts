@@ -28,12 +28,19 @@ const LIMITS: Record<string, Record<ModelFamily, number>> = {
   creator: { standard: 5, flash: 10 },
   pro: { standard: 10, flash: 20 },
   scale: { standard: 15, flash: 30 },
+  // What the account API calls the Scale plan. Without it a Scale account gets the free limit.
+  growing_business: { standard: 15, flash: 30 },
   business: { standard: 15, flash: 30 },
   // The docs say "elevated" rather than a number. Business is the highest figure they do
   // publish, and the cool-down below turns an over-estimate into a slower batch, not a
   // failed one.
   enterprise: { standard: 15, flash: 30 },
 };
+
+const limitsOf = (tier: string) => LIMITS[tier.trim().toLowerCase()];
+
+/** Whether the table has this tier, so a caller can report one that is about to get the free limit. */
+export const isKnownTier = (tier: string): boolean => limitsOf(tier) !== undefined;
 
 /**
  * The published limit for a tier, or the smallest one.
@@ -44,7 +51,7 @@ const LIMITS: Record<string, Record<ModelFamily, number>> = {
  */
 export function tierLimit(tier: string | null, family: ModelFamily): number {
   if (!tier) return 2;
-  const known = LIMITS[tier.trim().toLowerCase()];
+  const known = limitsOf(tier);
   if (!known) return 2;
   return known[family];
 }

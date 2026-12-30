@@ -24,8 +24,13 @@ local KINDS = {
     places = { zones = true, subzones = true },
 }
 
--- [code][section][kind] = the tables registered, merged.
-local registered = {}
+-- [code][section][kind] = the tables registered, merged: the text packs', and those Spoken ships.
+-- Apart, because what the client showed comes between the two.
+local registered, shippedWords = {}, {}
+
+-- Until the character is known (Addon:WaitsForName), the languages it may turn out to read, as a
+-- set: the text files run only once, before that. Nil once the language is settled.
+local open
 
 --- The Text Language the player chose: a code, or nil for Auto.
 function Texts:Choice()
@@ -61,6 +66,16 @@ function Texts:Reading()
     return self.loaded, self.chosen
 end
 
+--- Whether words in `code` are kept: the language this session reads, or one it may still settle on.
+function Texts:Keeps(code)
+    if open then return open[code] == true end
+    return code == self:Reading()
+end
+
+function Texts:Open()
+    return open
+end
+
 --- `into` with `from` laid over it, table by table, so two packs (or two files of one) can each
 --- bring part of a section, as Places' subzones are split by zone. Only for the second: the first
 --- pack's table is taken as it is, as copying a corpus of quest lines key by key at load is the
@@ -77,8 +92,8 @@ end
 
 --- Take a text pack's words. Kept only for the language the player reads: a pack loaded by the
 --- client before Spoken could ask (one without LoadOnDemand) costs nothing more than its parsing.
---- Returns whether they were kept.
-function Texts:Register(code, section, data)
+--- `shipped` marks the words Spoken's own modules bring. Returns whether they were kept.
+function Texts:Register(code, section, data, shipped)
     if not (Languages:IsCode(code) and KINDS[section] and type(data) == "table") then
         Developer:Log("texts", "refused text for %s/%s: not a language and a section", tostring(code), tostring(section))
         return false
@@ -89,13 +104,14 @@ function Texts:Register(code, section, data)
         Developer:Log("texts", "refused text for enUS/%s: English is Spoken's own", section)
         return false
     end
-    if code ~= self:Reading() then return false end
+    if not self:Keeps(code) then return false end
     for kind, value in pairs(data) do
         if not KINDS[section][kind] or type(value) ~= "table" then
             Developer:Log("texts", "refused %s %s.%s: no such kind", code, section, tostring(kind))
         else
-            registered[code] = registered[code] or {}
-            local tables = registered[code]
+            local from = shipped and shippedWords or registered
+            from[code] = from[code] or {}
+            local tables = from[code]
             tables[section] = tables[section] or {}
             if tables[section][kind] then Merge(tables[section][kind], value) else tables[section][kind] = value end
         end
@@ -111,10 +127,8 @@ local function Words(value)
     return nil
 end
 
---- The words a text pack gives, under `section`, `kind` and then each key in turn:
---- Texts:Get("plPL", "bosses", "stories", 33, "archmage arugal"). Nil where none does.
-function Texts:Get(code, section, kind, ...)
-    local node = registered[code] and registered[code][section] and registered[code][section][kind]
+local function Find(from, code, section, kind, ...)
+    local node = from[code] and from[code][section] and from[code][section][kind]
     for i = 1, select("#", ...) do
         if type(node) ~= "table" then return nil end
         node = node[(select(i, ...))]
@@ -122,41 +136,86 @@ function Texts:Get(code, section, kind, ...)
     return Words(node)
 end
 
---- A section's tables in `code`, as registered and merged, or nil: for a module that takes them
+--- The words a text pack gives, else those Spoken ships, under `section`, `kind` and then each key
+--- in turn: Texts:Get("plPL", "bosses", "stories", 33, "archmage arugal"). Nil where neither has
+--- them. The second value says whether they are Spoken's own.
+function Texts:Get(code, section, kind, ...)
+    local packed = Find(registered, code, section, kind, ...)
+    if packed then return packed, false end
+    local shipped = Find(shippedWords, code, section, kind, ...)
+    return shipped, shipped ~= nil
+end
+
+--- A section's tables in `code`, as text packs registered them, merged, or nil: for a module that takes them
 --- whole (Places' zones and subzones).
 function Texts:Section(code, section)
     return registered[code] and registered[code][section]
 end
 
---- Load the text packs of the language the player reads. At Spoken's own load, after its
---- settings and before its modules, so a module finds the words there as its own files run.
---- The Text Language was the Places page's: a profile whose Places settings still hold a choice,
---- and whose Spoken ones have none, takes it before the session's language is fixed, so the first
---- login after the update reads it everywhere. Places drops its copy as it loads
+--- The Text Language a saved profile reads, unchecked, or nil. It was the Places page's: a profile
+--- with none of its own takes its Places settings' choice, or the one from before those were in profiles.
+local function ProfileChoice(profile)
+    local language, modules = profile.Language, profile.Modules
+    if type(language) == "table" and language.Text ~= nil then return language.Text end
+    local places = type(modules) == "table" and modules.Places
+    if type(places) ~= "table" then
+        local legacy = Addon.db.global.ModulesLegacy
+        places = type(legacy) == "table" and legacy.Places
+    end
+    return type(places) == "table" and places.language or nil
+end
+
+--- Store a choice still in the Places settings as the profile's own, before the session's language is
+--- fixed, so the first login after the update reads it everywhere. Places drops its copy as it loads
 --- (SpokenPlaces:MoveLanguageToSpoken), and moves one this cannot see, from before its settings
 --- were kept in Spoken's profile.
 function Texts:TakePlacesChoice()
-    local db = Addon.db
-    local language = db and db.profile.Language
-    if not language or language.Text ~= nil then return end
-    local places = type(db.profile.Modules) == "table" and db.profile.Modules.Places
-    if type(places) ~= "table" then
-        places = type(db.global.ModulesLegacy) == "table" and db.global.ModulesLegacy.Places
-    end
-    local pref = type(places) == "table" and places.language
-    if Languages:IsCode(pref) then language.Text = pref end
+    local profile = Addon.db and Addon.db.profile
+    if not (profile and profile.Language) then return end
+    local choice = ProfileChoice(profile)
+    if Languages:IsCode(choice) then profile.Language.Text = choice end
 end
 
+-- ProfileChoice({}) is what a character with no profile yet would read.
+local function SavedLanguages()
+    local found = { [Languages:Client()] = true }
+    local function Add(code)
+        if Languages:IsCode(code) then found[code] = true end
+    end
+    Add(ProfileChoice({}))
+    for _, profile in pairs(Addon.db.sv.profiles or {}) do Add(ProfileChoice(profile)) end
+    return found
+end
+
+--- Load the text packs of the language the player reads. At Spoken's own load, after its
+--- settings and before its modules, so a module finds the words there as its own files run.
 function Texts:Load()
     self:TakePlacesChoice()
+    self.loaded, self.chosen = self:Language()
+    open = Addon:WaitsForName() and SavedLanguages() or nil
+    for code in pairs(open or { [self.loaded] = true }) do Languages:LoadPacks(code, "texts", "texts") end
+end
+
+--- Fix the session's language once the current profile is the character's own.
+function Texts:Settle()
+    if not open then return end
+    self:TakePlacesChoice()
     local code, chosen = self:Language()
-    self.loaded, self.chosen = code, chosen
-    Languages:LoadPacks(code, "texts", "texts")
+    -- One no profile had at load has no words here: it waits for a reload, as a new choice does.
+    if open[code] then self.loaded, self.chosen = code, chosen end
+    open = nil
+    for _, from in ipairs({ registered, shippedWords }) do
+        for other in pairs(from) do
+            if other ~= self.loaded then from[other] = nil end
+        end
+    end
+    -- Voice packs' words waited for the language too.
+    Content:TakePacks()
 end
 
 --- For tests: forget every pack's words.
 function Texts:Reset()
-    registered = {}
+    registered, shippedWords, open = {}, {}, nil
 end
 
 --------------------------------------------------------------------------------

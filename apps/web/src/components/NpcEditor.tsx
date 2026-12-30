@@ -23,6 +23,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import Pagination from "@/components/Pagination";
 import ClientSelect from "@/components/ClientSelect";
 import { DEFAULT_CLIENT_FILTER, type ClientFilter } from "@/lib/contributions/client";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { summaryFromResolution, summaryFromBody } from "@/lib/contributions/speaker";
 import { bareDirection } from "@/lib/generation/narration";
 import { fill } from "@/lib/site-text/format";
@@ -380,10 +381,12 @@ export default function NpcEditor({
   unnamed,
   defaultName,
   anyDirection,
+  anyLanguageDirection,
   roster: rosterData,
   readOnly,
   renames,
   ownDirections,
+  game,
 }: {
   initial: NpcRow[];
   /** How many NPCs the view matches, and how many there are. */
@@ -396,14 +399,16 @@ export default function NpcEditor({
   /** The name filter an absent `?name=` means. */
   defaultName: NameFilter;
   anyDirection: boolean;
+  anyLanguageDirection: boolean;
   /** The roster, for SpeakerCell's pickers, and grown by their "New" entries. */
   roster: RosterData;
   /** No controls but the names and the language's own directions: who an NPC is is the admin's to answer. */
   readOnly: boolean;
   /** Whether names can be edited, in the page's language: its text maintainers' as well as the admin's. */
   renames: boolean;
-  /** Whether to show and set the page language's own directions. */
+  /** Whether the page language's own directions can be set, not only read. */
   ownDirections: boolean;
+  game: Game;
 }) {
   const lang = useLang();
   const place = usePlace();
@@ -591,6 +596,7 @@ export default function NpcEditor({
   const allTicked = shown.length > 0 && selectedRows.length === shown.length;
   // Read-only, the global direction is a column of blanks unless some NPC has one.
   const globalDirections = !readOnly || anyDirection;
+  const languageDirections = ownDirections || anyLanguageDirection;
   /**
    * After a name is saved, on to the next row's, so a run of names needs no pointer. A tick
    * later, as the saved row remounts first.
@@ -647,10 +653,12 @@ export default function NpcEditor({
           {fill(words.shownOf, { n: total, all })}
           {renames ? ` · ${fill(words.namesLeft, { n: unnamed, lang: language })}` : null}
         </span>
-        <ClientSelect
-          value={client}
-          onChange={(next) => setParam("client", next === DEFAULT_CLIENT_FILTER ? undefined : next)}
-        />
+        {game === DEFAULT_GAME ? (
+          <ClientSelect
+            value={client}
+            onChange={(next) => setParam("client", next === DEFAULT_CLIENT_FILTER ? undefined : next)}
+          />
+        ) : null}
       </div>
 
       {total > 0 && !readOnly ? (
@@ -754,7 +762,7 @@ export default function NpcEditor({
               </SortHeader>
               <th className="border-b py-2 pr-3 font-normal">{words.columnSpeaker}</th>
               {globalDirections ? <th className="border-b py-2 pr-3 font-normal">{words.columnDirection}</th> : null}
-              {ownDirections ? (
+              {languageDirections ? (
                 <th className="border-b py-2 pr-3 font-normal">{fill(words.columnLanguageDirection, { lang: language })}</th>
               ) : null}
               <th className="border-b py-2 text-right font-normal">{words.columnLines}</th>
@@ -841,14 +849,14 @@ export default function NpcEditor({
                       />
                     </td>
                   ) : null}
-                  {ownDirections ? (
+                  {languageDirections ? (
                     <td className="pr-3 text-xs">
                       <DirectionCell
                         direction={directionOf(npc, true)}
                         busy={busy === k || bulk !== null}
                         label={languageDirectionLabel}
                         title={languageDirectionTitle}
-                        onSave={(direction) => postDirection(npc, direction, true)}
+                        onSave={ownDirections ? (direction) => postDirection(npc, direction, true) : undefined}
                       />
                     </td>
                   ) : null}

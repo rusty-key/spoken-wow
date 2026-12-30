@@ -17,6 +17,7 @@ import type { Corpus, CorpusLine } from "./corpus";
 import { npcKey } from "./corpus";
 import { baseLineId } from "./contributions/naming";
 import { audioRelPath } from "./audio";
+import { memoOn, memoOnWith } from "./memo";
 import { hasNarration, narratorOnly, restoresOnlyNarration } from "./generation/narration";
 import type { NpcType, Source } from "./line-fields";
 import type { LineIgnore } from "./quests/ignores";
@@ -24,7 +25,7 @@ import { overrideOf, type LineOverride } from "./quests/override";
 import { hasDrifted } from "./quests/override-drift";
 import type { LineBroadcast } from "./broadcast/store";
 import type { BroadcastStatus } from "./broadcast/status";
-import { AUDIO_STATES, type AudioState, type StateCounts } from "./audio-state";
+import { type AudioState, type StateCounts } from "./audio-state";
 import { PAGE_SIZE } from "./page-size";
 import { isVoiceable, unvoicedReason, type UnvoicedReason } from "./text-gate";
 import { madeByFacets, madeByMatches, type MadeBy, type MadeByFacets } from "./takes/made-by";
@@ -61,6 +62,12 @@ export type LineFilters = {
    * Not the inverse of `narration`: an NPC's line with a stage direction in it stays.
    */
   noNarrator?: boolean;
+  /**
+   * Only lines the viewer's own generator can voice now: speakable text, and every voice it
+   * needs exists. `state: "missing"` alone also holds the lines still waiting for either.
+   * Needs `hasVoices` in the context; without it nothing matches.
+   */
+  voiceReady?: boolean;
   /**
    * Which clients' lines (lib/quests/line-client.ts), in the Contributions pages' bins: Era +
    * Forever when absent, the clients the site voices. A lookup by `line` finds a line whatever
@@ -192,6 +199,8 @@ export type SearchContext = {
   broadcast?: Map<string, Exclude<BroadcastStatus, "none">>;
   /** Absent means nobody asked, or the database could not be reached. */
   levels?: Map<number, number>;
+  /** Whether the viewer's generator has every voice a text needs. Absent means nobody asked. */
+  hasVoices?: (text: string, voice: string) => boolean;
   /** npcKey -> the zones players vouch an NPC stands in (lib/quests/sightings.ts), asked for by a zone filter. */
   sightings?: ReadonlyMap<string, readonly number[]>;
 };
@@ -253,6 +262,12 @@ export type ResultLine = CorpusLine & {
    * column out.
    */
   recording?: LiveRecording | null;
+  /**
+   * The speaker's direction as the reading team voices the language, stored form. The NPC's, not
+   * the file's: a file shared with an NPC directed otherwise is voiced without it. Absent when
+   * there is none, or the viewer does not work in the language.
+   */
+  npcDirection?: string;
   /** The BroadcastText ids a gossip line speaks. Absent on every other source. */
   broadcast?: LineBroadcast[];
   /** Gossip: the other lines of its moment (broadcast/store.ts momentSiblingsFor). */
@@ -296,8 +311,8 @@ export type BatchLine = {
   preview: string;
 };
 
-/** Why a matched line is not a job of its own: never voiced, or its file is already in. */
-export type BatchSkip = UnvoicedReason | "shared-file";
+/** Why a matched line is not a job of its own. */
+export type BatchSkip = UnvoicedReason | "voice-missing" | "shared-file";
 
 /**
  * The lines a batch would actually generate, plus a count of the matched lines that did not
@@ -310,6 +325,7 @@ export type BatchSkip = UnvoicedReason | "shared-file";
 export function batchPlan(
   lines: CorpusLine[],
   overrides: Map<string, LineOverride> = NO_CONTEXT.overrides,
+  missingVoice: (text: string, voice: string) => boolean = () => false,
 ): { jobs: BatchLine[]; skipped: Partial<Record<BatchSkip, number>> } {
   const byFile = new Map<string, BatchLine>();
   const skipped: Partial<Record<BatchSkip, number>> = {};
@@ -322,6 +338,10 @@ export function batchPlan(
     const unvoiced = unvoicedReason(line, text);
     if (unvoiced) {
       skip(unvoiced);
+      continue;
+    }
+    if (missingVoice(text, line.voice)) {
+      skip("voice-missing");
       continue;
     }
     if (byFile.has(audioPath)) {
@@ -388,22 +408,6 @@ function matches(line: CorpusLine, q: string, filter: Filter): boolean {
 }
 
 /**
- * A gap: a line the generator would voice, with no live take.
- *
- * Same definition as missing_lines (tts_cli/store.py) - lines the generator never voices
- * (unresolved template tokens) are expected absences, not gaps.
- */
-export function isGap(
-  line: CorpusLine,
-  store: Set<string>,
-  overrides: Map<string, LineOverride> = NO_CONTEXT.overrides,
-): boolean {
-  const audioPath = audioRelPath(line);
-  const text = overrideOf(overrides, audioPath)?.text ?? line.text;
-  return isVoiceable(line, text) && !store.has(audioPath);
-}
-
-/**
  * Display order.
  *
  * Deterministic first of all, because paging a list whose order can shift would drop and
@@ -444,6 +448,7 @@ export function matchingLines(
     client = DEFAULT_CLIENT_FILTER,
     narration = false,
     noNarrator = false,
+    voiceReady = false,
     line: lineId,
     overridden,
     dirty = false,
@@ -471,6 +476,7 @@ export function matchingLines(
     broadcast: broadcastOf,
     levels,
     sightings,
+    hasVoices,
   }: SearchContext = NO_CONTEXT,
 ): CorpusLine[] {
   const query = q.trim();
@@ -488,7 +494,10 @@ export function matchingLines(
       : lines.filter((line) => !ignores.has(baseLineId(line.lineId)));
   }
   if (query) lines = lines.filter((line) => matches(line, query, filter));
-  if (state) lines = lines.filter((line) => inState(line, state, store, overrides, stale));
+  if (state) {
+    const stateOf = audioStates(store, stale);
+    lines = lines.filter((line) => stateOf(line) === state);
+  }
   if (race) lines = lines.filter((line) => line.race === race);
   if (gender) lines = lines.filter((line) => line.gender === gender);
   if (flavor) lines = lines.filter((line) => line.flavor === flavor);
@@ -508,6 +517,12 @@ export function matchingLines(
   const textOf = (line: CorpusLine) => overrideOf(overrides, audioRelPath(line))?.text ?? line.text;
   if (narration) lines = lines.filter((line) => hasNarration(textOf(line)));
   if (noNarrator) lines = lines.filter((line) => !narratorOnly(line.voice, textOf(line)));
+  if (voiceReady) {
+    lines = lines.filter((line) => {
+      const text = textOf(line);
+      return isVoiceable(line, text) && (hasVoices?.(text, line.voice) ?? false);
+    });
+  }
   // An id the corpus no longer carries matches nothing rather than everything, because a
   // report about a dropped line must not read as "here it is".
   if (lineId) lines = lines.filter((line) => line.lineId === lineId);
@@ -568,25 +583,40 @@ export function matchingLines(
   return [...lines].sort(order);
 }
 
+const statesKey = Symbol.for("spoken.quests-audio-states");
+
 /**
- * Whether a line's audio is in `state`, for the state filter and the counts beside it alike.
+ * Each line's audio state, for the state filter and the counts beside it alike, or null for one
+ * in none: it has audio nobody asked the staleness of.
  *
  * Absent `stale` means nobody asked for it, so nothing is stale rather than everything: the
  * honest answer to "which audio is out of date?" without the data is none, not all. Current
  * needs the same set, for the same reason.
+ *
+ * Remembered per line: an unfiltered search counts the state of every line in the corpus.
  */
-function inState(
-  line: CorpusLine,
-  state: AudioState,
+function audioStates(
   store: Set<string>,
-  overrides: Map<string, LineOverride> | undefined,
   stale: Set<string> | undefined,
-): boolean {
-  if (state === "missing") return isGap(line, store, overrides);
-  const file = audioRelPath(line);
-  if (state === "stale") return stale?.has(file) ?? false;
-  return store.has(file) && stale !== undefined && !stale.has(file);
+): (line: CorpusLine) => AudioState | null {
+  // Kept on `stale` where there is one: each team has its own, so no team evicts another's.
+  const states = memoOnWith(statesKey, stale ?? store, [store], () => new WeakMap<CorpusLine, AudioState | null>());
+  return (line) => {
+    let state = states.get(line);
+    if (state === undefined) {
+      const file = audioRelPath(line);
+      if (stale?.has(file)) state = "stale";
+      else if (store.has(file)) state = stale ? "current" : null;
+      else state = line.skipReason === "untranslated" ? "untranslated" : "missing";
+      states.set(line, state);
+    }
+    return state;
+  };
 }
+
+const madeByFacetsKey = Symbol.for("spoken.quests-made-by-facets");
+
+const facetsOf = (madeBy: Map<string, MadeBy>) => memoOn(madeByFacetsKey, madeBy, () => madeByFacets(madeBy.values()));
 
 export function search(
   corpus: Corpus,
@@ -598,10 +628,12 @@ export function search(
   // keeps the order, so the corpus is neither filtered nor sorted twice.
   const unstated = matchingLines(corpus, store, { ...filters, state: undefined }, context);
   const { state } = filters;
-  const all = state ? unstated.filter((line) => inState(line, state, store, context.overrides, context.stale)) : unstated;
-  const counts: StateCounts = { all: unstated.length, missing: 0, stale: 0, current: 0 };
+  const stateOf = audioStates(store, context.stale);
+  const all = state ? unstated.filter((line) => stateOf(line) === state) : unstated;
+  const counts: StateCounts = { all: unstated.length, untranslated: 0, missing: 0, stale: 0, current: 0 };
   for (const line of unstated) {
-    for (const each of AUDIO_STATES) if (inState(line, each, store, context.overrides, context.stale)) counts[each]++;
+    const each = stateOf(line);
+    if (each) counts[each]++;
   }
   const keys = rowKeys(corpus);
 
@@ -638,7 +670,7 @@ export function search(
     counts,
     offset: start,
     limit,
-    ...(context.madeBy && { madeBy: madeByFacets(context.madeBy.values()) }),
+    ...(context.madeBy && { madeBy: facetsOf(context.madeBy) }),
     ...(context.recordings && { recordable: true as const }),
   };
 }

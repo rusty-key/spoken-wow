@@ -95,7 +95,7 @@ describe("reportContribution", () => {
   it("shows other text for a moment the corpus has as a correction, stored nowhere yet", async () => {
     const submission = reportSubmission(await report("Well met, $N."));
     if (typeof submission === "string") throw new Error(submission);
-    expect(await reportContribution(submission)).toEqual({
+    expect(await reportContribution("classic", submission)).toEqual({
       locale: "enUS",
       text: "Well met, $N.",
       state: { kind: "changed", wordings: [{ lineId, variant: 0, before: "Hello, adventurer." }], closest: 0 },
@@ -110,7 +110,7 @@ describe("reportContribution", () => {
       context: { fields: { ...fields, event: "accept" }, text: "Hello." },
     });
     if (typeof submission === "string") throw new Error(submission);
-    expect((await reportContribution(submission)).state).toEqual({ kind: "missing" });
+    expect((await reportContribution("classic", submission)).state).toEqual({ kind: "missing" });
   });
 
   it("compares on the original, whatever a team's override says", async () => {
@@ -122,11 +122,11 @@ describe("reportContribution", () => {
     try {
       const unchanged = reportSubmission(await report("Hello, $n."));
       if (typeof unchanged === "string") throw new Error(unchanged);
-      expect((await reportContribution(unchanged)).state.kind).toBe("known");
+      expect((await reportContribution("classic", unchanged)).state.kind).toBe("known");
 
       const overridden = reportSubmission(await report("Goodbye, friend."));
       if (typeof overridden === "string") throw new Error(overridden);
-      expect((await reportContribution(overridden)).state.kind).toBe("changed");
+      expect((await reportContribution("classic", overridden)).state.kind).toBe("changed");
     } finally {
       await asSystem.query(`delete from "line_override" where "file" = $1`, [file]);
     }
@@ -135,7 +135,7 @@ describe("reportContribution", () => {
   it("shows text the corpus already has as known", async () => {
     const submission = reportSubmission(await report("Hello, $n."));
     if (typeof submission === "string") throw new Error(submission);
-    expect((await reportContribution(submission)).state).toEqual({ kind: "known", lineId: expect.any(String), variant: 0 });
+    expect((await reportContribution("classic", submission)).state).toEqual({ kind: "known", lineId: expect.any(String), variant: 0 });
   });
 });
 

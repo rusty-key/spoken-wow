@@ -32,7 +32,7 @@ export default function LandingHeader({ t, home = false }: { t: SiteText; home?:
         </nav>
         <div className="bn-nav-end">
           <LanguageSelect />
-          <NavSession />
+          <NavSession home={home} />
           <NavMenu home={home} />
         </div>
       </div>

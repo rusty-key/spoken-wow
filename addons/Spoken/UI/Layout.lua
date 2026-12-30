@@ -752,6 +752,7 @@ local function Navigate(set)
     end
     set()
 end
+Layout.Navigate = Navigate
 
 local function NoStop(frame)
     Navigate(function() SmartNavigation_MarkFrameIgnored(frame) end)
@@ -1074,6 +1075,8 @@ local function BuildPrompt()
     text:SetWidth(290)
 
     local input = CreateFrame("EditBox", nil, frame, "TooltipBackdropTemplate")
+    -- It asks only for a profile's name, and AceDB raises an error on a longer one.
+    input:SetMaxLetters(50)
     input:SetFontObject(ChatFontNormal)
     input:SetTextInsets(6, 6, 0, 0)
     input:SetSize(150, 24)
@@ -1136,8 +1139,21 @@ end
 -- OnAccept differs across the clients this file loads on.
 local pendingAccept
 
+local function JustifyPopup(dialog, justify)
+    local body = dialog.text or dialog.Text or (dialog.GetName and _G[dialog:GetName() .. "Text"])
+    if body and body.SetJustifyH then body:SetJustifyH(justify) end
+end
+
+--- Left-align a StaticPopupDialogs entry's text, for one that holds a list. Every addon shares the
+--- popup frames, centred by default, so the alignment goes back as it closes.
+function Layout.LeftAlignPopup(info)
+    info.OnShow = function(dialog) JustifyPopup(dialog, "LEFT") end
+    info.OnHide = function(dialog) JustifyPopup(dialog, "CENTER") end
+end
+
 --- Ask before doing something that cannot be undone. `accept` runs on the first button.
-function Layout.Confirm(question, acceptLabel, cancelLabel, accept)
+--- `leftAlign` is for a question that holds a list; the controller UI's own dialog ignores it.
+function Layout.Confirm(question, acceptLabel, cancelLabel, accept, leftAlign)
     if GamepadUI() then
         ShowPrompt(question, acceptLabel, cancelLabel, accept, false)
         return
@@ -1156,6 +1172,7 @@ function Layout.Confirm(question, acceptLabel, cancelLabel, accept)
         OnCancel = function() pendingAccept = nil end,
         timeout = 0, whileDead = 1, hideOnEscape = 1,
     }
+    if leftAlign then Layout.LeftAlignPopup(StaticPopupDialogs.SPOKEN_LAYOUT_CONFIRM) end
     pendingAccept = accept
     StaticPopup_Show("SPOKEN_LAYOUT_CONFIRM", question)
 end
@@ -1831,6 +1848,8 @@ function Layout:Custom(frame, height, fit)
     self:AddRow(height, frame, { frame }, function(top, x)
         local reach = frame.layoutReach or 0
         if fit then fit(self:Width() + reach * 2) end
+        -- A frame with no height has no rect, and the client draws nothing anchored inside it.
+        frame:SetHeight(frame.layoutRow.height)
         Put(frame, parent, x - reach, top)
     end)
     return frame
@@ -2841,11 +2860,19 @@ function Layout:Download(label, read, buttonLabel, onClick, tooltip)
     return field
 end
 
+--- Nil for the left and right buttons: they work the field and are never bound.
+local function MouseKey(button)
+    if button == "MiddleButton" then return "BUTTON3" end
+    local number = button and button:match("^Button(%d+)$")
+    return number and "BUTTON" .. number
+end
+
 --- A key for an action, set right there: its name on the left of the row and its key on the
 --- dropdown's face, as Badge has them. A click on the row or the field listens for the next key
 --- -- `labels.press` saying so -- and hands it to `set`, with its modifiers, as the game names
---- them ("ALT-CTRL-SHIFT-P"); Escape, or another click, stops listening; a right click hands
---- `set` nil, to clear it.
+--- them ("ALT-CTRL-SHIFT-P"). Over the row, a mouse button or the wheel is a key too
+--- ("BUTTON4", "MOUSEWHEELUP"). Escape, or another left click, stops listening; a right click
+--- hands `set` nil, to clear it.
 local MODIFIER_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
     LMETA = true, RMETA = true }
 function Layout:Key(label, read, set, tooltip, labels)
@@ -2871,14 +2898,24 @@ function Layout:Key(label, read, set, tooltip, labels)
     -- frame with an OnKeyDown script every key, whether it asked for the keyboard or not, and
     -- three of them left set took every key from the game while the page was open.
     local OnKey
+    local function OnWheel(_, delta) OnKey(field, delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end
+    -- Only while listening, or the page would not scroll with the cursor over the row.
+    local function ListenToWheel(on)
+        for _, frame in ipairs({ hit, field }) do
+            Script(frame, "OnMouseWheel", on and OnWheel or nil)
+            if frame.EnableMouseWheel then frame:EnableMouseWheel(on) end
+        end
+    end
     local function Stop()
         field.listening = false
+        ListenToWheel(false)
         Script(field, "OnKeyDown", nil)
         if field.EnableKeyboard then field:EnableKeyboard(false) end
         Show()
     end
     local function Listen()
         field.listening = true
+        ListenToWheel(true)
         Script(field, "OnKeyDown", OnKey)
         if field.EnableKeyboard then field:EnableKeyboard(true) end
         -- The key is this field's: not the game's as well, nor the window's Escape.
@@ -2900,7 +2937,10 @@ function Layout:Key(label, read, set, tooltip, labels)
     end
     Script(field, "OnHide", function() if field.listening then Stop() end end)
     local function Click(_, button)
-        if button == "RightButton" then
+        local key = MouseKey(button)
+        if key then
+            OnKey(field, key)
+        elseif button == "RightButton" then
             Stop()
             set(nil)
             layout:Refresh()
@@ -2911,7 +2951,7 @@ function Layout:Key(label, read, set, tooltip, labels)
         end
     end
     for _, frame in ipairs({ hit, field }) do
-        if frame.RegisterForClicks then frame:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        if frame.RegisterForClicks then frame:RegisterForClicks("AnyUp") end
         Script(frame, "OnClick", Click)
     end
     Updater(self, Show)

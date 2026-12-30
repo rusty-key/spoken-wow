@@ -1,6 +1,7 @@
-import { listResolutions, parseResolutionKey, resolutionKey } from "@/lib/npc/store";
+import { listLanguageDirections, listResolutions, parseResolutionKey, resolutionKey } from "@/lib/npc/store";
+import { gameOf } from "@/lib/teams/store";
 import { withToken } from "@/lib/text-api/guard";
-import { languageDirectionsOf, npcItem } from "@/lib/text-api/npcs";
+import { npcItem } from "@/lib/text-api/npcs";
 import { invalid, PAGE_SIZE } from "@/lib/text-api/respond";
 
 export const dynamic = "force-dynamic";
@@ -29,8 +30,8 @@ export async function GET(request: Request) {
     }
 
     const [all, own] = await Promise.all([
-      listResolutions(),
-      languageDirectionsOf(context.lang),
+      listResolutions(await gameOf(context.lang)),
+      listLanguageDirections(context.lang),
     ]);
     // listResolutions' own order, by id then kind, so a cursor is a position in it.
     const after = cursor;

@@ -26,6 +26,7 @@ replace it.
 | Pack id | Lower-case letters and digits, with single hyphens between words. At most 48 characters. It names the pack's folder and cannot change. |
 | Language | A language code of the form `xxYY`: two lower-case letters, then two upper-case ones, such as `deDE`, `plPL` or `heIL`. |
 | Section | `quests`, `places` or `readables`. |
+| Game | `classic` or `retail`. Classic covers Forever, Classic Era and Anniversary. Spoken Manager offers the pack only for its game. |
 | Title, Author | Plain text, 1 to 80 characters. |
 | Description | Plain text, 1 to 400 characters. |
 | Version | A version such as `1.0.0` or `1.1.0-beta.1`, without spaces, at most 40 characters. Each new version must be higher than the live one, so installed copies show an update. |
@@ -35,7 +36,7 @@ replace it.
 | Homepage | Optional. An https link to a page about the pack, at most 300 characters. |
 | License | Optional. The license as you state it, up to 60 characters. |
 
-The pack id, language and section are fixed once the pack exists. A pack in another language is
+The pack id, language, section and game are fixed once the pack exists. A pack in another language is
 another pack with its own id. The Manager drops a pack that breaks a rule, so the form checks them
 before it accepts a submission.
 
@@ -139,9 +140,9 @@ create a token with Community packs ticked. It needs no language. Send it as
 - `GET /api/v1/packs` returns `{ "packs": [...] }`, the packs you own.
 - `POST /api/v1/packs` creates a pack and submits its first version. The body has the fields of the
   form: `id`, `lang`, `section`, `title`, `author`, `description`, `version`, `size`, `sha256`, `url`,
-  and optionally `homepage` and `license`. It returns the pack.
+  and optionally `game` (`classic` when left out), `homepage` and `license`. It returns the pack.
 - `POST /api/v1/packs/<id>/submissions` submits a new version of your pack. The body has the same
-  fields; `id`, `lang` and `section` are not needed. It returns the submission.
+  fields; `id`, `lang`, `section` and `game` are not needed. It returns the submission.
 
 Admins review these submissions as they review the form's. A refusal comes back as
 `{ "error": "...", "errors": { "<field>": "..." } }`, with `errors` only when a field breaks a rule:

@@ -12,9 +12,9 @@
  * is the moderator's edit of the player's text, saved on the row before it is accepted. `drops`
  * are the player tokens a refusal named (`dropped`) and the moderator says our line has wrongly.
  */
-import { acceptAsWording, acceptCorrection, editCorrectionText } from "@/lib/contributions/correction";
 import { isReaderGender } from "@/lib/contributions/gender";
-import { contributionLocale, rewriteWaitingTexts } from "@/lib/contributions/store";
+import { acceptCorrectionRequest } from "@/lib/contributions/moderate";
+import { actingContribution } from "@/lib/contributions/acting";
 import { requireCapability } from "@/lib/generation/authz";
 import { BASE_LANG } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
@@ -39,37 +39,24 @@ export async function POST(request: Request) {
 
   // The permission before the existence check, as resolve does, so a member learns nothing
   // about which ids exist.
-  const locale = await contributionLocale(id);
-  const { session, denied } = await requireCapability("text", (await knownLang(locale)) ?? BASE_LANG);
+  const place = await actingContribution(id);
+  const { session, denied } = await requireCapability("text", (await knownLang(place?.locale)) ?? BASE_LANG);
   if (denied) return denied;
-  if (locale === null) {
+  if (!place) {
     return Response.json({ error: "unknown contribution" }, { status: 404 });
-  }
-
-  let previous: string | null = null;
-  if (typeof body.text === "string") {
-    const edited = await editCorrectionText(id, body.text, session.user.id);
-    if (!edited.ok) return Response.json({ error: edited.message, kind: edited.reason }, { status: 400 });
-    previous = edited.previous;
   }
 
   const pick =
     typeof body.lineId === "string" && Number.isInteger(body.variant)
       ? { lineId: body.lineId, variant: body.variant as number }
       : undefined;
-  const split = isReaderGender(body.split) ? body.split : undefined;
-  const drops = Array.isArray(body.drops) ? body.drops.filter((token) => typeof token === "string") : [];
-  const outcome =
-    body.as === "wording"
-      ? await acceptAsWording(id, session.user.id)
-      : await acceptCorrection(id, session.user.id, pick, undefined, split, drops);
-  if (!outcome.ok) {
-    // A refused accept leaves the row as it was, the edit with it.
-    if (previous !== null) await rewriteWaitingTexts([{ id, text: previous }]);
-    if (outcome.reason === "not-found") {
-      return Response.json({ error: "unknown contribution" }, { status: 404 });
-    }
-    return Response.json({ error: outcome.message, kind: outcome.reason, dropped: outcome.dropped }, { status: 409 });
-  }
-  return Response.json({ contribution: outcome.contribution });
+  const { contribution, refused } = await acceptCorrectionRequest(place.game, id, session.user.id, {
+    wording: body.as === "wording",
+    pick,
+    split: isReaderGender(body.split) ? body.split : undefined,
+    text: typeof body.text === "string" ? body.text : undefined,
+    drops: Array.isArray(body.drops) ? body.drops.filter((token) => typeof token === "string") : [],
+  });
+  if (refused) return refused;
+  return Response.json({ contribution });
 }

@@ -20,7 +20,8 @@ nameplate: `Story.lua` keeps its GUID, as the client clears the target as the bo
 reports it, dead, on a nameplate or the soft target (`UNIT_HEALTH`, and once a second `UnitTokenFromGUID`).
 One not found is greyed with a padlock and its page says so, until Unlock Unfound Bosses is on (Spoken's page; `SpokenBossesSettings`).
 Dungeons and banners count bosses found out of all, with the share and the bar, as the other tabs
-do; Found Only, on by default, leaves out what holds none found. A found boss's page names its dungeon and zone and
+do; Found Only, off by default and taken off as Unlock Unfound Bosses is turned on, leaves out what holds none found, and Unfound Only, its opposite, the bosses found
+and what holds no other. A found boss's page names its dungeon and zone and
 tells its story, or says it is not written yet; a boss with a creature in `Data/Creatures.lua` has its portrait at the left of its name.
 The search finds bosses and dungeons by name.
 
@@ -43,11 +44,24 @@ Spoken's voice language first, else one in If a Voice Is Missing's language (non
 Between packs of one language the higher bitrate wins, then the folder name; there is no saved choice.
 The narrator times the words to the recording only where the story is shown in the pack's language.
 Where no pack has the clip, the story is words alone (`textOnly`), shown for its reading time even with
-the sound off.
+the sound off. With no bosses pack installed at all, chat says so at the first such story of the session and
+links to the Bosses page, which has the download (`addons/Spoken/VoiceNotice.lua`).
 Opened, the tab lands on the dungeon the player is in, else the continent.
 
-A pack entry may carry `text`, the words its take was voiced from, else the story's current ones.
-It wins over `Data/Stories.lua` on a client in the pack's language (`docs/spoken/CAPTIONS.md`).
+A boss's story is shown in Spoken's Text Language (Auto is the client's): a voice pack's words in it,
+else a text pack's, else `Data/Stories.lua`'s in it, else the same three in English. It is never
+shown in the client's, the clip's or another pack's language. A pack entry may carry `text`, the
+words its take was voiced from, else the story's current ones (`docs/spoken/CAPTIONS.md`).
+
+A bosses voice pack also brings every live boss, with its creature and story, as content of its own (`SpokenPackContent`, [CONTENT-PACKS.md](../contributors/CONTENT-PACKS.md)).
+Spoken only adds: a boss the addon has keeps its name and story. The bosses and their creatures
+hold no words but names, which carry every language, so they are taken from a pack in any language;
+the stories only from a pack in the Text Language. A boss is named in the Text Language, else in
+English. A new boss of a dungeon the addon has is listed after the dungeon's own. When a pack adds
+bosses after the module loaded, it rebuilds its encounter lookup, and the tab has them when next drawn.
+A pack built before a boss was retired or moved to another dungeon would bring it back, as Spoken cannot
+tell it from a new one; no boss has been retired yet, and the first will need a list of them for packs
+to be checked against.
 
 Another addon plays a boss's story through Spoken's `HasStory`, `PlayStory`, `IsPlayingStory` and
 `StopStory` with `"boss"` and the game's encounter id ([docs/spoken/API.md](../spoken/API.md)), not through

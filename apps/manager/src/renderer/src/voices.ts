@@ -1,8 +1,14 @@
 // Who made a language's voice packs, and which of them the Voice Packs page shows and Install All installs.
 import { PAGE_PACKS } from '@shared/products'
 import { ALL_AUTHORS, PAGE_AUTHOR, SECTIONS, type PackAuthor, type Product, type Section } from '@shared/types'
+import { S } from './strings'
 
 export { ALL_AUTHORS, PAGE_AUTHOR }
+
+export function packName(p: Product): string {
+  if (p.section === 'quests' && p.pack && p.pack !== 'all') return S.voices.packNames[p.pack]
+  return S.voices.sections[p.section ?? 'quests'].title
+}
 
 /** A null name is PAGE_AUTHOR's: the window names it. */
 export type Author = PackAuthor

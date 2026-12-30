@@ -616,6 +616,28 @@ do
     Skin.heightWant = height + 60
     Skin:Tick(0.05)
     Expect("a new height is eased to, not jumped to", Skin.frame:GetHeight() > height and Skin.frame:GetHeight() < height + 60, true)
+    local addon = env.Addon
+    local savedPlace = addon:Layout().DialogueUI
+    addon:Layout().DialogueUI = nil
+    addon.addonPlaces.DialogueUI = { point = "BOTTOM", x = 0, y = 100 }
+    local _, top = Skin:Home()
+    local scale = Skin.frame.spokenBaseScale
+    Expect("...an addon's place at the bottom worked out from the height it settles at",
+        string.format("%.2f", top), string.format("%.2f", (100 + Skin.settledHeight * scale) * UIParent:GetEffectiveScale()))
+    local settled = Skin.settledHeight
+    Skin.settling = { time = 0, from = scale, to = scale, left = 0, toLeft = 0, top = 0, height = 100 }
+    Skin.settledHeight = settled + 40
+    Skin:SettleStep(0.5199)
+    Expect("...and flown to at the height a line taking more room mid-flight gives it",
+        string.format("%.2f", Skin.frame.anchor.y * Skin.frame:GetScale() * UIParent:GetEffectiveScale()), string.format("%.2f", top + 40 * scale * UIParent:GetEffectiveScale()))
+    Skin.settling, Skin.settledHeight = nil, settled
+    Skin.frame:SetScale(scale)
+    addon.addonPlaces.DialogueUI = nil
+    addon:Layout().DialogueUI = savedPlace
+    Skin:PlaceHome()
+    Skin:Layout()
+    height = Skin.frame:GetHeight()
+    Skin.heightWant = height + 60
     Skin:Tick(1)
     Expect("...and reached", tostring(Skin.frame:GetHeight()) .. " " .. tostring(Skin.heightWant), (height + 60) .. " nil")
     Skin:Layout()
@@ -809,9 +831,11 @@ local lineBottom = Skin.headerDivider:GetHeight() * 0.8
 Expect("...as far under the divider's line as the words are under it",
     math.abs((pictureTop - lineBottom) - (-WordsTop() - (pictureTop + Skin.picture:GetHeight()))) < 1, true)
 Spoken:StopAll()
-quests:Enqueue(H.Clip({ length = 30, present = { header = "Mulgore", label = "Mulgore", portrait = { kind = "none" } } }))
+quests:Enqueue(H.Clip({ length = 30, present = { header = "Beached Sea Turtle", label = "Beached Sea Turtle",
+    portrait = { kind = "none" } } }))
 Skin:Update()
-Expect("a name the same as the line's own is said once, in the title", Skin.name:GetText() .. "|" .. Skin.title.text:GetText(), "|Mulgore")
+Expect("a giver named as its quest is still named over the title", Skin.name:GetText() .. "|" .. Skin.title.text:GetText(),
+    "Beached Sea Turtle|Beached Sea Turtle")
 Spoken:StopAll()
 
 ---------------------------------------------------------------- the words' edges

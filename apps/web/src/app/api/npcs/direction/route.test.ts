@@ -23,7 +23,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await upsertResolution({
+  await upsertResolution("classic", {
     npcKind: "creature", npcId, npcName: null, race: "human", gender: "male", flavor: "standard",
     provenance: "corpus", confirmed: true, doubtful: false, modelFileId: null, sex: null,
     creatureType: null, build: null, note: null, resolvedBy: null,
@@ -53,20 +53,20 @@ describe("POST /api/npcs/direction", () => {
     const response = await post({ direction: " pirate accent " });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ direction: "[pirate accent]" });
-    expect((await listDirections()).get(`creature:${npcId}`)).toBe("[pirate accent]");
+    expect((await listDirections("classic")).get(`creature:${npcId}`)).toBe("[pirate accent]");
 
     expect((await post({ direction: "" })).status).toBe(200);
-    expect((await getResolution("creature", npcId))?.direction).toBeNull();
+    expect((await getResolution("classic", "creature", npcId))?.direction).toBeNull();
   });
 
   it("survives the corpus answering again", async () => {
     await post({ direction: "pirate accent" });
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "creature", npcId, npcName: null, race: "human", gender: "male", flavor: "official",
       provenance: "corpus", confirmed: true, doubtful: false, modelFileId: null, sex: null,
       creatureType: null, build: null, note: null, resolvedBy: null,
     });
-    expect((await getResolution("creature", npcId))?.direction).toBe("[pirate accent]");
+    expect((await getResolution("classic", "creature", npcId))?.direction).toBe("[pirate accent]");
   });
 
   it("refuses an angle bracket, which the narrator would read", async () => {

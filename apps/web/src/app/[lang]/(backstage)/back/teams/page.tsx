@@ -12,7 +12,7 @@ import { readingLang } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { listTeams } from "@/lib/teams/admin";
 import { listRequests } from "@/lib/teams/requests";
-import { teamsOf } from "@/lib/teams/store";
+import { defaultTeamOf } from "@/lib/teams/store";
 
 export const metadata: Metadata = { title: "Teams · Spoken" };
 
@@ -30,7 +30,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
     (
       await Promise.all(
         requests.map(async (request) => {
-          const first = request.branch === "add-team" ? (await teamsOf(request.lang as Lang))[0] : undefined;
+          const first = request.branch === "add-team" ? await defaultTeamOf(request.lang as Lang) : undefined;
           return first ? [[request.id, { id: first.id, name: first.name }] as const] : [];
         }),
       )

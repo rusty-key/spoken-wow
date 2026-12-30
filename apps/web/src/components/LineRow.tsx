@@ -12,11 +12,12 @@ import { fill } from "@/lib/site-text/format";
 import { RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
 import { useUiText } from "@/components/UiTextProvider";
 import type { UiText } from "@/lib/ui-text/en";
-import { ChevronDownIcon, MessageSquareIcon, MessageSquareQuoteIcon, PlayIcon } from "lucide-react";
+import { ChevronDownIcon, MessageSquareIcon, MessageSquareQuoteIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
 
 import ReportsBadge from "./ReportsBadge";
 import TakeSelector from "./TakeSelector";
+import { bareDirection } from "@/lib/generation/narration";
 import { targetForLine } from "@/lib/reports/line-target";
 import { cn, endsSelection } from "@/lib/utils";
 import type { LineState } from "./Explorer";
@@ -103,6 +104,8 @@ function SourceMark({ source, t }: { source: string; t: UiText["catalogue"]["row
 type Props = {
   line: ResultLine;
   current: boolean;
+  /** This row's clip is sounding now, so its button pauses it. */
+  playing: boolean;
   /** Whether to draw the "Made by" cell: the search sent it, so the viewer works here. */
   showTakes: boolean;
   showMadeBy: boolean;
@@ -164,6 +167,7 @@ export function SpeakerHeader({
   line,
   columns,
   onRename,
+  showDirection,
   showNpcPage,
   onNarrowToNpc,
   npcHref,
@@ -171,6 +175,8 @@ export function SpeakerHeader({
   line: ResultLine;
   columns: number;
   onRename: ((line: ResultLine, what: "npc" | "quest") => void) | null;
+  /** Off for a voice actor team, whose lines no model is directed on. */
+  showDirection: boolean;
   /** Whether the NPC's id links to its row on /npcs, which only an admin can open. */
   showNpcPage: boolean;
   onNarrowToNpc: (line: ResultLine) => void;
@@ -178,7 +184,8 @@ export function SpeakerHeader({
 }) {
   const lang = useLang();
   const place = usePlace();
-  const t = useUiText().catalogue.row;
+  const text = useUiText();
+  const t = text.catalogue.row;
   return (
     <tr className="cat-group">
       <th colSpan={columns} scope="colgroup">
@@ -205,6 +212,11 @@ export function SpeakerHeader({
             </>
           )}
         </span>
+        {showDirection && line.npcDirection && (
+          <span className="cat-group-direction" title={text.npc.directionAdd}>
+            {text.npc.columnDirection}: [{bareDirection(line.npcDirection)}]
+          </span>
+        )}
       </th>
     </tr>
   );
@@ -218,6 +230,7 @@ export function newSpeaker(line: ResultLine, previous: ResultLine | undefined): 
 export default function LineRow({
   line,
   current,
+  playing,
   showTakes,
   showMadeBy,
   showRecordings,
@@ -350,10 +363,14 @@ export default function LineRow({
           disabled={!line.hasAudio}
           onClick={() => onPlay(line)}
           title={line.hasAudio ? `Play ${line.audioPath}` : undefined}
-          aria-label={fill(text.catalogue.columns.play + " {subject}", { subject })}
+          aria-label={
+            playing
+              ? fill(text.common.pause + " {subject}", { subject })
+              : fill(text.catalogue.columns.play + " {subject}", { subject })
+          }
           className="cat-play"
         >
-          <PlayIcon />
+          {playing ? <PauseIcon className="!ml-0" /> : <PlayIcon />}
         </button>
       </td>
 
@@ -468,7 +485,7 @@ export default function LineRow({
       </td>
 
       {showTakes && (
-        <td className="whitespace-nowrap">
+        <td className="cat-cell-state whitespace-nowrap">
           {/* What just happened replaces the state: after a regeneration "no audio" is wrong. */}
           {state?.phase === "busy" ? (
             <StateWord tone="skip">{t.generating}</StateWord>

@@ -3,7 +3,8 @@
  *
  * Every section's packs ship it, in the profile the take's team picked. The recipes live in
  * scripts/lib/encodings.mjs, which the builds read too, so a clip encoded here and one encoded by a
- * build are the same file. Best effort: a zip's build encodes whatever
+ * build are the same file. What a take is encoded and recorded as, `profile` below, is its team's
+ * profile with its voice's effects (encodingKeySql). Best effort: a zip's build encodes whatever
  * scripts/audio/fetch-encodings.mjs does not find, and a Manager release stops on it.
  */
 import "server-only";
@@ -24,7 +25,8 @@ import type { Source } from "@/lib/sections";
 import { asTeam } from "@/lib/teams/acting";
 import { teamKindOf } from "@/lib/teams/store";
 
-import { filterArgs, inputFormat, isProfile, PLAIN } from "../../../../../scripts/lib/encodings.mjs";
+import { encodingKeySql, filterArgs, inputFormat, isProfile, PLAIN } from "../../../../../scripts/lib/encodings.mjs";
+import { clipKeySql } from "../../../../../pipelines/lib/release-team.mjs";
 import { recordedDirOf } from "./adapters";
 import { withLocalCopy } from "./bytes";
 
@@ -41,6 +43,30 @@ export async function profileOf(team: TeamId): Promise<string> {
   // A value the check constraint allows but this code does not know would ship unencoded clips.
   if (!isProfile(profile)) throw new Error(`team ${team} ships ${profile}, which this site cannot encode`);
   return profile;
+}
+
+export type Voiced = { voice?: string | null; narratorVoice?: string | null; origin: string };
+
+/** What a take of `team`'s about to be committed is encoded as. */
+export async function encodingKeyFor(team: TeamId, lang: Lang, take: Voiced): Promise<string> {
+  const [row] = await queryIn<{ key: string }>(
+    team,
+    `select ${encodingKeySql("$1::text", "t")} as "key"
+       from (select $2::uuid as "teamId", $3::text as "lang", $4::text as "voice", $5::text as "narratorVoice", $6::text as "origin") t`,
+    [await profileOf(team), team, lang, take.voice ?? null, take.narratorVoice ?? null, take.origin],
+  );
+  return row.key;
+}
+
+export async function encodingKeyOf(team: TeamId, source: Source, file: string, version: number, lang: Lang): Promise<string> {
+  const profile = await profileOf(team);
+  const [row] = await queryIn<{ key: string }>(
+    team,
+    `select ${encodingKeySql("$1::text", "t")} as "key" from "take" t
+      where t."teamId" = $2 and t."source" = $3 and t."file" = $4 and t."version" = $5 and t."lang" = $6`,
+    [profile, team, source, file, version, lang],
+  );
+  return row?.key ?? profile;
 }
 
 /** A stuck encoder would otherwise hold its take's lock, or a release press, forever. */
@@ -325,7 +351,7 @@ async function hashRecording(
  * Takes at most 500, and says how many it encoded and how many it tried that had not failed in the
  * past day: a caller that goes on while those are left reaches every take once.
  *
- * In the team's profile, or in `profile`: encoding a team's takes in a profile before it switches to
+ * In the team's profile, or in `profile`, with each voice's effects: encoding a team's takes in a profile before it switches to
  * it, so its next release does not stop on a whole pack of takes without one. A backfill passes
  * `jobs` above 1, since each take mostly waits on the bucket, the database and the encoder.
  */
@@ -348,18 +374,20 @@ export async function encodeMissingForPack(
     recorded: boolean;
     format: string | null;
     archiveFile: string;
+    key: string;
     failedBefore: boolean;
   }>(
     ALL_TEAMS,
-    `select "sha256", "file", "version", "lineId", "recorded", "format", "archiveFile", "failedBefore" from (
-       select distinct on (coalesce(c."sha256", c."file")) c."sha256", c."file", c."version", c."lineId",
+    `select "sha256", "file", "version", "lineId", "recorded", "format", "archiveFile", "key", "failedBefore" from (
+       select distinct on (coalesce(c."sha256", c."file"), enc."key") enc."key", c."sha256", c."file", c."version", c."lineId",
               c."recorded", c."format", c."archiveFile", c."createdAt"
          from live_clip($1, $2, $5) c
+         ${clipKeySql({ clip: "c", source: "$1", lang: "$2", team: "$5", profile: "$3::text" })}
          left join "take_encoding" e
-           on e."source" = $1 and e."sha256" = c."sha256" and e."profile" = $3
+           on e."source" = $1 and e."sha256" = c."sha256" and e."profile" = enc."key"
         where (c."sha256" is not null or c."recorded")
           and coalesce(e."durationSec", 0) <= 0
-        order by coalesce(c."sha256", c."file"), c."createdAt" desc
+        order by coalesce(c."sha256", c."file"), enc."key", c."createdAt" desc
      ) live
      cross join lateral (select exists (select 1 from "activity" a
                        where a."lang" = $2 and a."at" > now() - interval '1 day' and a."kind" = $4
@@ -375,7 +403,7 @@ export async function encodeMissingForPack(
   const encodeNext = async () => {
     const next = queue.shift();
     if (!next) return false;
-    const { sha256, failedBefore, recorded, format, archiveFile, ...take } = next;
+    const { sha256, failedBefore, recorded, format, archiveFile, key, ...take } = next;
     const left = until - Date.now();
     if (left <= 0) return false;
     let timer: NodeJS.Timeout | undefined;
@@ -383,7 +411,7 @@ export async function encodeMissingForPack(
     // As the team: where the language has several, nobody else finds where its take is kept.
     const encoded = asTeam(lang, team, async () => {
       const clip = { lang, ...take };
-      if (!recorded) return encodeFromArchive(source, sha256!, profile, clip);
+      if (!recorded) return encodeFromArchive(source, sha256!, key, clip);
       let hash = sha256;
       if (!hash) {
         try {
@@ -393,7 +421,7 @@ export async function encodeMissingForPack(
           return false;
         }
       }
-      return encodeFromArchive(source, hash, profile, clip, recordingMaster(format));
+      return encodeFromArchive(source, hash, key, clip, recordingMaster(format));
     });
     const result = await Promise.race([encoded, outOfTime]);
     clearTimeout(timer);

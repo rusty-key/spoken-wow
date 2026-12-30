@@ -4,10 +4,9 @@
  *
  * Not resolve's accept: that writes a line that is missing (accept.ts), and this line is not. It
  * writes a new version of the original text, in any language, and marks the contribution
- * accepted. A team's override stays above it, flagged as drifted. The printed text the
- * correction was compared on (originalText, localeText) is left as the extract had it: it is
- * what names the file and what the addon matches on. The row stays on the corrections tab,
- * accepted (known.ts's tabOf).
+ * accepted. A team's override stays above it, flagged as drifted. In a translation the text is
+ * also what the client shows (localeText), so the row is then known. English's printed text
+ * (originalText) names the file, so it stays unless the correction splits the line.
  *
  * Both writes say where the text came from: the activity log names the contribution, and the
  * version carries it in its note.
@@ -18,14 +17,12 @@
  * either language: saveQuestText splits a translation, and correctEnglish an English line.
  *
  * A book page is written as an editor's save of that language's text (a new 'edited' version).
- * Unlike a quest line, its text is what the row is compared on, so once accepted the row is
- * known, and tabOf lists it with the accepted contributions.
  *
  * Not one transaction with the status flip: the two writers own theirs, and both are
  * idempotent -- the same text again spends no version and logs nothing -- so an accept that
- * fails after the text is written is simply sent again. A book page so written already reads
- * as known; its current version carrying this contribution's note is what lets the resend
- * flip the status alone.
+ * fails after the text is written is simply sent again. Text so written already reads as known;
+ * its current version carrying this contribution's note is what lets the resend flip the status
+ * alone.
  *
  * A correction that is not a fix but another wording of the moment -- another giver's, or the
  * same NPC's to another player -- is accepted with acceptAsWording, which writes beside the
@@ -38,12 +35,15 @@ import { normaliseText } from "@readables-tools/lib/text.mjs";
 import { recordActivity } from "@/lib/activity/store";
 import { BookConflict, BookMissing, saveBookText } from "@/lib/readables/text";
 import { db } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { withTextTeam } from "@/lib/teams/store";
 import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
 import { branchesOnPlayerGender, playerTokenCounts } from "@/lib/player-words";
 import { momentLines, writeEnglishOriginal } from "@/lib/quests/moment-rewrite";
+import { suggestBody } from "@/lib/npc/suggestions";
 import { OverrideError } from "@/lib/quests/override";
 import { QuestTextConflict, QuestTextMissing, saveQuestText } from "@/lib/quests/text";
+import { tableOf } from "@/lib/tables";
 
 import { writeWording } from "./accept";
 import { genderSplit, readable } from "./compare";
@@ -83,6 +83,7 @@ export type WordingPick = Pick<CorpusText, "lineId" | "variant">;
  * rather than a plain yes, so losing any other token is still refused.
  */
 export async function acceptCorrection(
+  game: Game,
   id: number,
   userId: string,
   pick?: WordingPick,
@@ -91,7 +92,7 @@ export async function acceptCorrection(
   drops: readonly string[] = [],
 ): Promise<CorrectionOutcome> {
   const { rows } = await db().query<Contribution>(
-    `select ${CONTRIBUTION_COLUMNS} from "contribution" where "id" = $1`,
+    `select ${CONTRIBUTION_COLUMNS} from ${tableOf(game, "contribution")} where "id" = $1`,
     [id],
   );
   const contribution = rows[0];
@@ -105,10 +106,10 @@ export async function acceptCorrection(
     };
   }
 
-  const [state] = against ? [against] : await lineStates([contribution]);
-  if (state.kind === "known" && contribution.source === "readables" && contribution.status !== "accepted"
-      && (await bookCorrectionWritten(id, lang))) {
-    return markAccepted(contribution, lang, userId);
+  const [state] = against ? [against] : await lineStates(game, [contribution]);
+  if (state.kind === "known" && contribution.status !== "accepted"
+      && (await correctionWritten(game, contribution.source, state.lineId, id, lang))) {
+    return markAccepted(game, contribution, lang, userId);
   }
   if (state.kind !== "changed") {
     return {
@@ -142,7 +143,7 @@ export async function acceptCorrection(
     text = template;
   }
 
-  const dropped = await droppedTokens(contribution.source, lang, target, text);
+  const dropped = await droppedTokens(game, contribution.source, lang, target, text);
   if (dropped.some((token) => !drops.includes(token))) {
     return {
       ok: false,
@@ -156,7 +157,7 @@ export async function acceptCorrection(
     if (contribution.source === "readables") {
       await saveBookText({ lineId: target.lineId, text, note: correctionNote(id), editedBy: userId, lang });
     } else if (lang === BASE_LANG) {
-      const refusal = await correctEnglish(momentOf(target.lineId), target.variant, text, id, userId);
+      const refusal = await correctEnglish(game, momentOf(target.lineId), target.variant, text, id, userId);
       if (refusal) return refusal;
     } else {
       await saveQuestText({
@@ -182,7 +183,7 @@ export async function acceptCorrection(
     throw error;
   }
 
-  return markAccepted(contribution, lang, userId, {
+  return markAccepted(game, contribution, lang, userId, {
     ...(split ? { split } : {}),
     ...(dropped.length > 0 ? { dropped } : {}),
   });
@@ -194,9 +195,9 @@ export async function acceptCorrection(
  * alone and the player's text is written beside it (accept.ts writeWording). Once written the
  * row reads as known, so a resend that finds its wording only flips the status.
  */
-export async function acceptAsWording(id: number, userId: string): Promise<CorrectionOutcome> {
+export async function acceptAsWording(game: Game, id: number, userId: string): Promise<CorrectionOutcome> {
   const { rows } = await db().query<Contribution>(
-    `select ${CONTRIBUTION_COLUMNS} from "contribution" where "id" = $1`,
+    `select ${CONTRIBUTION_COLUMNS} from ${tableOf(game, "contribution")} where "id" = $1`,
     [id],
   );
   const contribution = rows[0];
@@ -210,7 +211,7 @@ export async function acceptAsWording(id: number, userId: string): Promise<Corre
     };
   }
   // Whether the text is already a wording is writeWording's to say, under the moment's lock.
-  const [state] = await lineStates([contribution]);
+  const [state] = await lineStates(game, [contribution]);
   if (state.kind === "missing") {
     return {
       ok: false,
@@ -218,9 +219,9 @@ export async function acceptAsWording(id: number, userId: string): Promise<Corre
       message: "The corpus has no line for this moment yet -- accept it on the contributions tab.",
     };
   }
-  const written = await writeWording(contribution, userId);
+  const written = await writeWording(game, contribution, userId);
   if (!written.ok) return written;
-  return markAccepted(contribution, lang, userId, { wording: written.lineId });
+  return markAccepted(game, contribution, lang, userId, { wording: written.lineId });
 }
 
 /**
@@ -230,6 +231,7 @@ export async function acceptAsWording(id: number, userId: string): Promise<Corre
  * the caller to put back if the accept after it is refused; null where nothing changed.
  */
 export async function editCorrectionText(
+  game: Game,
   id: number,
   text: string,
   userId: string,
@@ -239,7 +241,7 @@ export async function editCorrectionText(
   if (new TextEncoder().encode(normalised).length > MAX_BYTES) {
     return { ok: false, reason: "malformed", message: "The text is longer than any line the addon sends." };
   }
-  const [changed] = await rewriteWaitingTexts([{ id, text: normalised }]);
+  const [changed] = await rewriteWaitingTexts(game, [{ id, text: normalised }]);
   if (!changed) return { ok: true, previous: null };
   if (isLang(changed.locale)) {
     await recordActivity({
@@ -255,18 +257,26 @@ export async function editCorrectionText(
 }
 
 /**
- * Whether this contribution's correction is already the page's current text in its language:
+ * Whether this contribution's correction is already the line's current text in its language:
  * the text was saved and the status flip after it failed, so the row now reads as known.
  */
-async function bookCorrectionWritten(id: number, lang: string): Promise<boolean> {
+async function correctionWritten(
+  game: Game,
+  source: "quests" | "readables",
+  lineId: string,
+  id: number,
+  lang: Lang,
+): Promise<boolean> {
   const { rowCount } = await db().query(
-    `select 1 from "book_line" where "note" = $1 and "lang" = $2 and "isCurrent"`,
-    [correctionNote(id), lang],
+    `select 1 from ${tableOf(game, source === "readables" ? "book_line" : "quest_line")}
+      where "lineId" = $1 and "note" = $2 and "lang" = $3 and "isCurrent"`,
+    [lineId, correctionNote(id), lang],
   );
   return (rowCount ?? 0) > 0;
 }
 
 async function markAccepted(
+  game: Game,
   contribution: Contribution,
   lang: Lang,
   userId: string,
@@ -274,8 +284,9 @@ async function markAccepted(
 ): Promise<CorrectionOutcome> {
   const { id } = contribution;
   return withTextTeam(lang, async (client, team) => {
+    await suggestBody(game, client, contribution);
     const updated = await client.query<Contribution>(
-      `update "contribution"
+      `update ${tableOf(game, "contribution")}
           set "status" = 'accepted', "resolvedBy" = $2, "updatedAt" = now()
         where "id" = $1
         returning ${CONTRIBUTION_COLUMNS}`,
@@ -306,14 +317,14 @@ type ReadLine = { text: string; playerGender: ReaderGender | null };
  * where the game prints a name of its own, and only a moderator can tell. English quest lines
  * store spoken text, not the template: correctEnglish checks those.
  */
-async function droppedTokens(source: string, lang: Lang, target: CorpusText, text: string): Promise<string[]> {
+async function droppedTokens(game: Game, source: string, lang: Lang, target: CorpusText, text: string): Promise<string[]> {
   if (source === "quests" && lang === BASE_LANG) return [];
   const replaced: ReadLine[] =
     source === "quests" ? await questLinesReplaced(lang, target, text) : [{ text: target.text, playerGender: null }];
-  const after = playerTokenCounts(text, lang);
+  const after = playerTokenCounts(text, lang, game);
   const dropped = new Set<string>();
   for (const line of replaced) {
-    const before = playerTokenCounts(line.text, lang);
+    const before = playerTokenCounts(line.text, lang, game);
     const sides = line.playerGender ? [line.playerGender] : (["m", "f"] as const);
     for (const token of ["N", "C", "R"] as const) {
       if (sides.some((side) => after[side][token] < before[side][token])) dropped.add(`$${token}`);
@@ -344,6 +355,7 @@ async function questLinesReplaced(lang: Lang, target: CorpusText, text: string):
  * which the corrections tab uses to split a plain line (readers.ts), not a split one.
  */
 async function correctEnglish(
+  game: Game,
   moment: string,
   variant: number,
   template: string,
@@ -363,7 +375,7 @@ async function correctEnglish(
       message: "This line has a side for each player gender, and the correction is one player's words. Edit it in the explorer.",
     };
   }
-  await writeEnglishOriginal(rows, variant, text, userId, {
+  await writeEnglishOriginal(game, rows, variant, text, userId, {
     originalText: template,
     contributionId,
     note: correctionNote(contributionId),

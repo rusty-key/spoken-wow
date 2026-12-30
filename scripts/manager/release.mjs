@@ -2,10 +2,10 @@
 // One section and language onto the Manager channel, with no clips on this machine and no zip:
 // pointers for the clips, the pack's generated files from the database, then the publish.
 //
-//   node scripts/manager/release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--notes=<file>] [--icon=[<file>]] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]
+//   node scripts/manager/release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--auto-notes|--notes=<file>] [--icon=[<file>]] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]
 //
 // --notes names a markdown file of what the release tells players, which every pack it changes
-// carries on the channel for the Manager to show.
+// carries on the channel for the Manager to show. --auto-notes lists the changes when no file is given.
 //
 // --icon names the team's icon file the release writes over the packs' own, as the site recorded
 // it for the run; an empty --icon= ships the default. Without it, the icon the team has set now.
@@ -39,10 +39,10 @@ import { applyIcon, teamIcon } from "./pack-icon.mjs";
 import { BUMPS } from "./pack-version.mjs";
 import { questsSteps } from "./quests-pack.mjs";
 import { needsTeamReleases, releasePlan } from "./release-pack.mjs";
+import { NOTES_MAX } from "./release-notes.mjs";
 import { languageNames, liveActors, releaseTeam } from "./release-team.mjs";
 import { stagePack, stagedWithTakes } from "./stage-pack.mjs";
 
-const NOTES_MAX = 5000;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const LOOKUPS = {
@@ -62,7 +62,7 @@ const [section, lang, ...flags] = process.argv.slice(2);
 const quests = section === "quests";
 const bump = flags.find((flag) => flag.startsWith("--bump="))?.slice("--bump=".length) ?? "patch";
 if ((!quests && !LOOKUPS[section]) || !/^[a-z]{2}[A-Z]{2}$/.test(lang ?? "") || !BUMPS.includes(bump)) {
-  console.error("usage: release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--notes=<file>] [--icon=[<file>]] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]");
+  console.error("usage: release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--auto-notes|--notes=<file>] [--icon=[<file>]] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]");
   process.exit(2);
 }
 const stageOnly = flags.includes("--stage-only");
@@ -163,6 +163,7 @@ try {
         packs: plan.folders,
         languages,
         notes,
+        autoNotes: flags.includes("--auto-notes"),
         distDir: join(ROOT, "dist"),
         cache: new Map(),
         bump,

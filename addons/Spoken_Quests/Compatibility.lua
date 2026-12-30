@@ -134,7 +134,7 @@ do
                 button:Hide()
                 return
             end
-            if button.questID ~= questID then
+            if QuestOverlayUI:BoundQuest(button) ~= questID then
                 QuestOverlayUI:BindPlayButton(button, questID, title, "the Era objective tracker's Play button")
             end
             button:Show()
@@ -207,14 +207,13 @@ if QuestLogQuests_Update and QuestScrollFrame and QuestScrollFrame.titleFramePoo
 
     --- The client's own objective icon for this quest, drawn when "Quest objectives" is on: a
     --- small square button carrying the quest's ID, anchored to the row's top left corner and
-    --- pooled beside the rows rather than parented to them. The play button is the one frame
-    --- of that size and shape that is not it.
+    --- pooled beside the rows rather than parented to them. The play button has its size and
+    --- shape, but no questID.
     local function QuestPOIButton(row)
         local questID = row.questID
         for _, child in ipairs({ row:GetParent():GetChildren() }) do
-            if child ~= QuestOverlayUI.questPlayButtons[questID] and child.questID == questID and
-                child:IsShown() and child.GetObjectType and child:GetObjectType() == "Button" and
-                math.abs(child:GetWidth() - POI_BUTTON_SIZE) < 1 then
+            if child.questID == questID and child:IsShown() and child.GetObjectType and
+                child:GetObjectType() == "Button" and math.abs(child:GetWidth() - POI_BUTTON_SIZE) < 1 then
                 return child
             end
         end
@@ -322,6 +321,31 @@ if QuestLogQuests_Update and QuestScrollFrame and QuestScrollFrame.titleFramePoo
         end
     end
 
+    -- Each quest row and the button beside it: rows are pooled, so a redraw changes the pairs.
+    local rowButtons = setmetatable({}, { __mode = "k" })
+    local controlled = setmetatable({}, { __mode = "k" })
+
+    --- Under the controller UI, right on a quest presses the button beside it, and the cursor stays on
+    --- the quest. On the button, Y would open the game's menu for a zone header, whose entries fail there.
+    local function PressWithRight(row, button)
+        rowButtons[row] = button
+        if not controlled[button] then
+            controlled[button] = true
+            SpokenLayout.NoStop(button)
+        end
+        if controlled[row] then return end
+        controlled[row] = true
+        SpokenLayout.Navigate(function()
+            SmartNavigation_AddJumpNavigationOverride(row, SMART_NAV_INPUT_DIRECTION.RIGHT, function()
+                local beside = rowButtons[row]
+                -- The game repeats a held direction, which would play and stop the line over and over.
+                if beside and not SmartNavigation.isRepeating then beside:Click() end
+                -- Always true: without an override the game navigates on in tainted code and is blocked.
+                return true
+            end)
+        end)
+    end
+
     function QuestOverlayUI:Update()
         -- Every button, not only the ones on screen: a row released back to the pool keeps
         -- the button parented to it, and a stale button on a reused row marks the wrong quest.
@@ -329,6 +353,7 @@ if QuestLogQuests_Update and QuestScrollFrame and QuestScrollFrame.titleFramePoo
             button:Hide()
         end
         table.wipe(self.displayedButtons)
+        table.wipe(rowButtons)
         if not QuestOverlayUI:ShowsQuestLogButtons() then return end
 
         for row in QuestScrollFrame.titleFramePool:EnumerateActive() do
@@ -340,7 +365,7 @@ if QuestLogQuests_Update and QuestScrollFrame and QuestScrollFrame.titleFramePoo
                 local playButton = self.questPlayButtons[questID]
                 local shown = playButton
 
-                if DataModules:PrepareSound({ event = Enums.SoundEvent.QuestAccept, questID = questID }) then
+                if DataModules:HasQuestLogLine(questID) then
                     self:UpdatePlayButton(QuestOverlayUI:GetQuestTitle(questID, row), questID, row, row.Text,
                         row.Checkbox)
                     playButton:Enable()
@@ -366,6 +391,7 @@ if QuestLogQuests_Update and QuestScrollFrame and QuestScrollFrame.titleFramePoo
                     self:UpdatePlayButtonTexture(questID)
                 end
                 table.insert(self.displayedButtons, shown)
+                PressWithRight(row, shown)
             end
         end
     end
@@ -482,7 +508,7 @@ if QuestLogQuests_Update and QuestScrollFrame and QuestScrollFrame.titleFramePoo
             -- No sound: Contribute in the pair's place, where this client can contribute at all
             -- (Contribute:CanOfferFromLog); otherwise Play greyed out and nothing to report.
             contributeButton:Hide()
-            if DataModules:PrepareSound({ event = Enums.SoundEvent.QuestAccept, questID = questID }) then
+            if DataModules:HasQuestLogLine(questID) then
                 playButton:Enable()
                 playButton:Show()
                 report:SetShown(not (Spoken.AreReportButtonsHidden and Spoken:AreReportButtonsHidden()))
@@ -571,7 +597,7 @@ do
             buttons[block] = button
         end
         Place(block, button)
-        if button.questID ~= questID then button.soundData = nil end
+        if QuestOverlayUI:BoundQuest(button) ~= questID then button.soundData = nil end
         QuestOverlayUI:BindPlayButton(button, questID, C_QuestLog.GetTitleForQuestID(questID) or "",
             "the objective tracker's Play button")
         button:Show()

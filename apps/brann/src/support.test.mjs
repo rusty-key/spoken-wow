@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  COMPLAINT_ENTRY,
   MAX_REPLY,
   badSecrets,
   beingHelped,
   contextFor,
   dailyBudget,
   faqEntries,
+  loadFaq,
   messagesFor,
   parseAnswer,
   systemPrompt,
@@ -29,6 +31,16 @@ test("faqEntries lists the level-two headings", () => {
 test("the system prompt holds the FAQ and nothing that changes per call", () => {
   assert.equal(systemPrompt(FAQ), systemPrompt(FAQ));
   assert.match(systemPrompt(FAQ), /## Why is nothing playing\?/);
+});
+
+test("the entry the prompt answers a vague complaint from is in the FAQ", () => {
+  assert.ok(faqEntries(loadFaq()).includes(COMPLAINT_ENTRY));
+});
+
+test("that entry holds both links the prompt tells Brann to give", () => {
+  const entry = loadFaq().split(/^## /m).find((e) => e.startsWith(COMPLAINT_ENTRY));
+  assert.match(entry, /spoken\.quest\/listen[\s:]/);
+  assert.match(entry, /spoken\.quest\/listen\/offer/);
 });
 
 test("an answer is read when it is finished and well formed", () => {

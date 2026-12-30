@@ -1,5 +1,6 @@
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
-import { withLang } from "@/lib/lang";
+import type { Game } from "@/lib/game";
+import { withLang, type Lang } from "@/lib/lang";
 import type { Metadata } from "next";
 import Link from "@/components/LocaleLink";
 import { notFound } from "next/navigation";
@@ -9,6 +10,7 @@ import { packReleases } from "@/lib/releases/store";
 import ListenFirst from "@/components/reports/ListenFirst";
 import { audioRelPath } from "@/lib/readables/audio";
 import { isCorpusEmpty, loadContext, pageHashFor, teamPageById } from "@/lib/readables/catalogue";
+import { gameParam, readingGame } from "@/lib/reports/reading";
 import { Contained } from "@/components/Width";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
@@ -33,6 +35,9 @@ import { uiText } from "@/lib/ui-text";
  */
 type Params = { lang: string; pageId: string };
 
+/** `?game=retail`, from Spoken on Retail: its text and takes, not Classic's. */
+type Search = Promise<{ game?: string }>;
+
 async function resolve(params: Promise<Params>) {
   const lang = await pageLang(params);
   const { pageId } = await params;
@@ -54,10 +59,13 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<Params>;
+  searchParams: Search;
 }): Promise<Metadata> {
-  const page = await resolve(params);
+  const game = gameParam((await searchParams).game);
+  const page = await readingGame(await pageLang(params), game, () => resolve(params));
   // notFound() belongs in the page, not here; this just declines to name a title.
   if (!page) return {};
   const t = await words(params);
@@ -67,8 +75,14 @@ export async function generateMetadata({
   };
 }
 
-export default async function Page({ params }: { params: Promise<Params> }) {
+export default async function Page({ params, searchParams }: { params: Promise<Params>; searchParams: Search }) {
   const lang = await pageLang(params);
+  const game = gameParam((await searchParams).game);
+  // Null where the game has no team here, whose pack is the only one the link can come from.
+  return (await readingGame(lang, game, () => reportPage(lang, params, game))) ?? notFound();
+}
+
+async function reportPage(lang: Lang, params: Promise<Params>, game: Game | null) {
   const place = await pagePlace(lang);
   const dictionary = await uiText(await readingLang(lang));
   const t = dictionary.reports.landing;
@@ -106,7 +120,7 @@ export default async function Page({ params }: { params: Promise<Params> }) {
               className="mt-4 w-full"
               // The take version busts the browser cache after a regeneration; without it
               // somebody sent back to check a fix would hear the clip they complained about.
-              src={withLang(place, `/api/readables/audio/${audioRelPath(page.file)}?v=${take.version}`)}
+              src={withLang(place, `/api/readables/audio/${audioRelPath(page.file)}?v=${take.version}${game ? `&game=${game}` : ""}`)}
             />
           ) : (
             <p className="text-muted-foreground mt-4 text-sm">
@@ -133,7 +147,7 @@ export default async function Page({ params }: { params: Promise<Params> }) {
             {/* The target is the page id, which is what the addon put in the address and what
                 the endpoint resolves; the lineId is sent for the endpoint to ignore, exactly as
                 the places form does. */}
-            <ReportForm source="readables" target={page.key} lineId={page.id} fromGame />
+            <ReportForm source="readables" target={page.key} lineId={page.id} game={game} fromGame />
           </section>
 
           <footer className="text-muted-foreground mt-8 text-sm">

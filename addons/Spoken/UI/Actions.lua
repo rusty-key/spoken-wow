@@ -469,8 +469,9 @@ function Pulse:Step(elapsed)
     if not self.drawn then
         burst:Show()
         self.glow:Show()
-        self.text:SetAlpha(0)
     end
+    -- Every step: recolouring gives the count its alpha back, and hiding it would end the swell.
+    self.text:SetAlpha(0)
     if size ~= self.drawn or text ~= burst:GetText() then
         self.drawn = size
         burst:SetFont(self.font, size, self.flags)
@@ -662,11 +663,18 @@ function Actions.Label(clip)
     return present and (OwnLabel(present) or present.header) or ""
 end
 
---- The speaker's name over the title: the header, unless it is already the title (a line with no
---- label), and said once, so never the same as the title.
-function Actions.Speaker(clip)
+--- The speaker's name for a row of its own over the title; empty where the header is the title.
+--- A name the same as the label is kept: a quest is often named after the object that starts it,
+--- and an empty row reads as a giver with no name.
+function Actions.NameRow(clip)
     local present = clip and clip.present
-    local name = OwnLabel(present) and present.header or ""
+    return OwnLabel(present) and present.header or ""
+end
+
+--- The speaker's name where it shares a row with the title: empty where both are the same, which
+--- would read as a stutter.
+function Actions.Speaker(clip)
+    local name = Actions.NameRow(clip)
     return name ~= Actions.Label(clip) and name or ""
 end
 
@@ -721,6 +729,7 @@ function Actions.WheelSize(delta, key)
     cfg[field] = value
     PlayerFrame:RefreshConfig()
     Transcript:RefreshConfig()
+    Addon:OptionsWritten()
     if Options and Options.UpdateRows then Options:UpdateRows() end
     if shift then return format("%s: %d", L.TRANSCRIPT_SIZE, value) end
     return format("%s: %d%%", key == "SubtitleScale" and L.OPT_SUBTITLE_SIZE or L.OPT_SCALE, math.floor(value * 100 + 0.5))

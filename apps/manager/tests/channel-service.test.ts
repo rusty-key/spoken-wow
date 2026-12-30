@@ -6,8 +6,8 @@ import type { CatalogUpdate, JobProgress, Product } from '../src/shared/types'
 import { ManagerService } from '../src/main/service'
 import { loadCachedIndex } from '../src/main/packs-remote'
 import { loadPackState, savePackState } from '../src/main/packs-state'
-import { channelFixture, channelKeys, serveChannel, type PackSpec } from './channel-helpers'
-import { makeGame, serveBuffer, sha256, startServer, tmpDir, toc, write, yazlZip, type TestServer } from './helpers'
+import { channelFixture, channelKeys, githubFetch, serveChannel, type PackSpec } from './channel-helpers'
+import { makeGame, serveBuffer, sha256, startServer, tmpDir, toc, waitFor, write, yazlZip, type TestServer } from './helpers'
 
 let server: TestServer | null = null
 let extra: TestServer | null = null
@@ -21,12 +21,6 @@ afterEach(async () => {
 const keys = channelKeys()
 const PACK = 'SpokenPlacesAudio_deDE'
 const spec: PackSpec = { packId: PACK, rev: '20261018T000000Z', files: { [`${PACK}.toc`]: 'toc', 'Sounds/1.ogg': 'one' }, requires: '3.0.0' }
-
-/** A fetch whose GitHub API answers with `releases` and whose other requests go through. */
-function githubFetch(releases: unknown[] = []): typeof fetch {
-  return (async (url: string, init?: RequestInit) =>
-    String(url).startsWith('https://api.github.com/') ? new Response(JSON.stringify(releases), { status: 200, headers: { 'content-type': 'application/json' } }) : fetch(url, init)) as unknown as typeof fetch
-}
 
 async function setup(options: { spoken?: string; requires?: string; releases?: unknown[] } = {}) {
   const game = await makeGame(tmpDir())
@@ -42,22 +36,6 @@ async function setup(options: { spoken?: string; requires?: string; releases?: u
   await svc.init()
   await svc.refreshCatalog(true)
   return { svc, game, sent }
-}
-
-function waitFor(sent: { channel: string; payload: unknown }[], jobId: string): Promise<JobProgress> {
-  return new Promise((resolve, reject) => {
-    const started = Date.now()
-    const t = setInterval(() => {
-      const last = sent.filter((s) => s.channel === CHANNELS.jobProgress && (s.payload as JobProgress).jobId === jobId).map((s) => s.payload as JobProgress).at(-1)
-      if (last && ['done', 'error', 'cancelled'].includes(last.phase)) {
-        clearInterval(t)
-        resolve(last)
-      } else if (Date.now() - started > 10000) {
-        clearInterval(t)
-        reject(new Error('timeout'))
-      }
-    }, 10)
-  })
 }
 
 describe('the channel through the service', () => {

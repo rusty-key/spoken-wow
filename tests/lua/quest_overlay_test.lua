@@ -14,6 +14,7 @@ stub.SetModernQuestLog({
     { questID = 748, title = "Poison Water", level = 8 },
     { questID = 96130, title = "Chakuyak", level = 9, tag = "(Elite)",
         description = "Bring me the tusks, and be quick about it." },
+    { questID = 78830, title = "Terror of the Desert Skies", level = 40 },
 })
 
 local VO = stub.LoadQuestsOverlay(here .. "/../../addons/Spoken_Quests/", here .. "/../../addons/Spoken/")
@@ -37,10 +38,13 @@ end
 
 VO.Addon:OnInitialize()
 VO.DataModules:Register("TestPack", {
-    SoundLengthLookupByFileName = { ["748-accept"] = 1, ["176-accept"] = 1 },
+    SoundLengthLookupByFileName = { ["748-accept"] = 1, ["176-accept"] = 1,
+        ["78830-accept-dwarf-male-standard"] = 1 },
+    -- Recorded only in its giver's voice: no plain 78830-accept.
+    QuestFileLookupByNPCID = { ["78830-accept"] = { [715] = "78830-accept-dwarf-male-standard" } },
     -- The quest log has no NPC to ask who gave the quest; the pack says, in English.
-    NPCIDLookupByQuestID = { [748] = 2948 },
-    NPCNameLookupByNPCID = { [2948] = "Mull Thunderhorn" },
+    NPCIDLookupByQuestID = { [748] = 2948, [78830] = 715 },
+    NPCNameLookupByNPCID = { [2948] = "Mull Thunderhorn", [715] = "Hemet Nesingwary" },
     ObjectIDLookupByQuestID = { [176] = 5555 },
     ObjectNameLookupByObjectID = { [5555] = "Wanted Poster" },
     GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
@@ -72,20 +76,47 @@ _G.CreateFrame = function(kind, name, parent, ...)
     return createFrame(kind, name, parent, ...)
 end
 
+-- The controller UI's cursor, recorded so the test can press a direction. The game refuses these
+-- calls from an addon while combat holds addons back.
+local restricted, refused = true, 0
+_G.Enum = _G.Enum or {}
+_G.Enum.AddOnRestrictionType = { Combat = 1 }
+_G.C_RestrictedActions = { IsAddOnRestrictionActive = function() return restricted end }
+_G.SMART_NAV_INPUT_DIRECTION = { RIGHT = { dirKey = "right" } }
+_G.CreateAnchor = function() return {} end
+_G.SmartNavigation = { isRepeating = false }
+local ignored, rightOf = {}, {}
+local function Allowed()
+    if restricted then refused = refused + 1 end
+    return not restricted
+end
+_G.SmartNavigation_MarkFrameIgnored = function(frame) if Allowed() then ignored[frame] = true end end
+_G.SmartNavigation_AddJumpNavigationOverride = function(frame, dir, to)
+    if Allowed() and dir == SMART_NAV_INPUT_DIRECTION.RIGHT then rightOf[frame] = to end
+end
+
 -- What the client does when it draws the list.
 -- Only the minimal player draws a face from the giver's appearance, so only it is primed for.
 SpokenEnv.Addon.db.profile.Frame.Style = "minimal"
 local setCreatures = stub.SetCreatureCount()
 QuestLogQuests_Update()
 -- Asked while the list is read, so the portrait has the giver's appearance by the click.
-Expect("drawing the log asks the client about the giver", stub.SetCreatureCount() - setCreatures, 1)
+Expect("drawing the log asks the client about each giver", stub.SetCreatureCount() - setCreatures, 2)
 
 local buttons = VO.QuestOverlayUI.questPlayButtons
 Expect("a quest with a line has a button", buttons[748] ~= nil, true)
 Expect("...shown", buttons[748] and buttons[748]:IsShown(), true)
 Expect("...and enabled", buttons[748] and buttons[748]:IsEnabled(), true)
+Expect("a quest voiced only for its giver has its button enabled",
+    buttons[78830] and buttons[78830]:IsEnabled(), true)
 Expect("a quest with no line has one too", buttons[96130] ~= nil, true)
 Expect("...greyed out rather than absent", buttons[96130] and buttons[96130]:IsEnabled(), false)
+
+-- With the controller's cursor on a button in the list, the client's OpenQuestOptions reads its questID
+-- and opens the quest's menu, tainted if an addon wrote the field.
+for _, button in pairs(buttons) do
+    Expect("a button in the list has no questID for the client to read", rawget(button, "questID"), nil)
+end
 
 -- Nothing below can say anything useful without a button, and a hard error there reads as a
 -- broken test rather than as the missing play button it is.
@@ -245,8 +276,8 @@ Expect("with the icons off it is back beside the title", buttons[748].anchor.rel
 titleEndsAt, titleOffset = TitleEnd(row)
 Expect("...and the title has its own end back", titleEndsAt == row.StorylineTexture and titleOffset, -4)
 
-Expect("two rows drawn, two buttons displayed", table.getn(VO.QuestOverlayUI.displayedButtons), 2)
-Expect("...once, however often the log is redrawn", stub.SetCreatureCount() - setCreatures, 1)
+Expect("three rows drawn, three buttons displayed", table.getn(VO.QuestOverlayUI.displayedButtons), 3)
+Expect("...once each, however often the log is redrawn", stub.SetCreatureCount() - setCreatures, 2)
 
 -- Clicking it reads the quest's accept line, under the title the client reports rather than
 -- the one the row draws with its level prefix.
@@ -389,6 +420,14 @@ detailsButton:Click()
 stub.Advance(3)
 Expect("...and plays nothing", table.getn(played), before)
 
+QuestMapFrame_ShowQuestDetails(78830)
+Expect("the details view lights Play for a quest voiced only for its giver", detailsButton:IsEnabled(), true)
+before = table.getn(played)
+detailsButton:Click()
+stub.Advance(3)
+Expect("...and it reads the giver's file", table.getn(played) > before and played[table.getn(played)],
+    "78830-accept-dwarf-male-standard")
+
 -- Contributing on: a quest the pack has no line for offers Contribute where its Play would be.
 SpokenEnv.Addon.db.profile.Contribute.HideButtons = false
 QuestLogQuests_Update()
@@ -425,6 +464,38 @@ Expect("...in place of Play and Report", detailsButton:IsShown() or detailsRepor
 QuestMapFrame_ShowQuestDetails(748)
 Expect("...and Play and Report come back for a quest with one", detailsButton:IsShown() and detailsReport:IsShown()
     and not contributeButton:IsShown(), true)
+
+-- Right on a quest presses the button beside it.
+Expect("a log drawn in combat asks nothing of the controller's cursor", refused, 0)
+Expect("...yet", next(rightOf), nil)
+restricted = false
+stub.FireEvent("PLAYER_REGEN_ENABLED")
+QuestLogQuests_Update()
+local function RowOf(questID)
+    for r in QuestScrollFrame.titleFramePool:EnumerateActive() do
+        if r.questID == questID then return r end
+    end
+end
+Expect("the cursor does not stop on Play", ignored[buttons[748]], true)
+Expect("...nor on Contribute", ignored[contribute], true)
+local presses, contributed = 0, 0
+buttons[748]:SetScript("OnClick", function() presses = presses + 1 end)
+contribute:SetScript("OnClick", function() contributed = contributed + 1 end)
+local right = rightOf[RowOf(748)]
+Expect("right on a quest keeps the cursor there", right and right(), true)
+Expect("...and presses its Play once", presses, 1)
+SmartNavigation.isRepeating = true
+Expect("held, the cursor still stays", right and right(), true)
+Expect("...and Play is not pressed again", presses, 1)
+SmartNavigation.isRepeating = false
+rightOf[RowOf(96130)]()
+Expect("right on a quest with no line presses Contribute", contributed, 1)
+local shows = VO.QuestOverlayUI.ShowsQuestLogButtons
+VO.QuestOverlayUI.ShowsQuestLogButtons = function() return false end
+QuestLogQuests_Update()
+Expect("with the buttons off, right does nothing and the cursor stays", right() and presses, 1)
+VO.QuestOverlayUI.ShowsQuestLogButtons = shows
+QuestLogQuests_Update()
 
 _G.CreateFrame = createFrame
 Expect("no frame was created with a parent inside the open quest log", #parentedInLog, 0)

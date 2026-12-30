@@ -1,6 +1,7 @@
 "use client";
 
 import { usePlace } from "@/components/LangProvider";
+import { hasTake } from "@/lib/audio-state";
 import { withLang } from "@/lib/lang";
 import AudioPlayer from "@/components/AudioPlayer";
 import type { ResultLine } from "@/lib/readables/search";
@@ -25,7 +26,7 @@ export function Player({ line, version, audioRef }: Props) {
 
   // A page with no take has nothing to play, and passing a src that 404s would leave the
   // transport enabled over silence.
-  const playable = line !== null && line.state !== "missing";
+  const playable = line !== null && hasTake(line.state);
 
   return (
     <AudioPlayer

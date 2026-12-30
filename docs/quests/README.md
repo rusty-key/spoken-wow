@@ -20,13 +20,15 @@ into a pack:
 | Stage | Input | Output | Who runs it |
 | --- | --- | --- | --- |
 | `extract` | vmangos world DB | Postgres `quest_line` | a maintainer, when vmangos ships a new dump |
-| `export-corpus` | Postgres `quest_line` | `corpus/corpus.json.gz` | before every build (`package-audio` runs it) |
+| `export-corpus` | Postgres `quest_line` | `corpus/corpus.json.gz` | when the seed and test data should move on; no pack is built from it |
 | `make quests-sounds` | live takes + `audio-history/` | `audio/` | before every build |
-| `build` | corpus + `audio/` | `dist/SpokenQuestsAudio/` | anyone cutting a release |
+| `build` | Postgres `quest_line` + `audio/` | `dist/SpokenQuestsAudio/` | anyone cutting a release |
 | `install` | the built module | WoW AddOns folder | to try it in game |
 
-The corpus is **committed** — 17,507 lines, 2 MB gzipped — so building a pack from a given
-`audio/` needs no dump and no Docker.
+**Every build reads the corpus from Postgres** (`DATABASE_URL`): the packs, and the Compendium's
+`Compendium.lua`, `QuestText.lua` and the readables' `BookInfo.lua`. With no database they stop and
+say so. `corpus/corpus.json.gz` is a committed export that seeds an empty database, such as CI's,
+and feeds tests; it lags the site, so nothing falls back to it.
 
 ## Below is for developers only. Go to [releases](https://github.com/rusty-key/spoken-wow/releases) if you are looking to install the addon.
 
@@ -34,7 +36,7 @@ The corpus is **committed** — 17,507 lines, 2 MB gzipped — so building a pac
 
 - Python 3.10+ — the pipeline
 - Node 24 and pnpm — **only** to run the web explorer locally
-- Docker — the vmangos MySQL when refreshing the corpus, and the explorer's Postgres
+- OrbStack `ubuntu` — the vmangos MariaDB when refreshing the corpus, and the explorer's Postgres
 
 ## Installation
 
@@ -42,8 +44,7 @@ The corpus is **committed** — 17,507 lines, 2 MB gzipped — so building a pac
 ```bash
 python -m venv .venv && source .venv/bin/activate
 ```
-2. Install the everyday dependencies — five pure-Python packages, no compiled extensions
-   and no database client:
+2. Install the everyday dependencies, the Postgres client among them:
 ```bash
 pip install -r requirements.txt
 ```
@@ -56,7 +57,8 @@ cp ../../.env.example ../../.env
    vmangos `MYSQL_*` block, the CurseForge token. `pipelines/quests/.env` still exists for
    anything that is this pipeline's alone, and is read after it.
 
-That's it. The committed corpus already contains every line's text, voice and metadata.
+The corpus itself is in Postgres: `make quests-sync` brings production's home, and
+`python cli-main.py import-corpus` seeds a new, empty database from the committed export.
 
 ## Refreshing the corpus
 
@@ -65,13 +67,13 @@ column it didn't previously capture.
 
 ```bash
 pip install -r requirements-extract.txt   # adds pandas, numpy, PyMySQL
-docker compose up -d mysql                # the vmangos world DB
+orb -m ubuntu sudo systemctl enable --now mariadb   # the vmangos world DB, in OrbStack
 python cli-main.py init-db                # download and import the vmangos dump
 DATABASE_URL=… python cli-main.py extract # into Postgres, as import-corpus would take it
 make quests-export-corpus                 # then the committed file, from the database
 ```
 
-Commit the re-exported corpus; the diff is reviewable. **The database is the corpus, and
+Commit the re-exported corpus. **The database is the corpus, and
 `corpus/corpus.json.gz` is its export:** `export-corpus` is the only thing that writes it, and
 the file says so in `producedBy`. Never edit it by hand or write it from an extract, a merge
 or a script: change the database, then export. `import-corpus` is **dangerous** and for one use: seeding
@@ -106,6 +108,63 @@ The whole set is listed on `/voices`, which is also the easiest way to build it 
 `voice/seed-clips/<race-gender>/<flavor>/`, and a language other than English has its own
 set under `voice/seed-clips/<lang>/`, the layout `/<lang>/voices` seeds from. That directory is gitignored and local-only.
 
+### The game's own greetings
+
+As you open an NPC's window the game plays a short clip in the NPC's voice set (greeting), another
+as you close it (farewell), and a third when you click it again and again (pissed). A voice of ours
+that does not sound like the game's meets the game's in these clips, so a pack that voices them
+mutes the game's files with `MuteSoundFile` and plays its own at the same moments.
+`voice/npc-sounds.json` lists those files per NPCSounds row, from Forever's NPCSounds and
+SoundKitEntry tables; `make npc-sounds` rebuilds it. A shopkeeper has a row of its own, whose
+greeting holds the plain greetings and the shop lines together. A row's `voice` is the voice that
+reads it, where `apps/web/src/lib/npc/display-voices.json` names one; the rows without one are the
+named NPCs' own sets and the Skybourne ones. A file missing from the list plays the game's voice.
+
+Our text for those clips lives in two tables (migration 0160). `npc_bark_set` is the game's sets
+as `npc-sounds.json` lists them, each with the NPC type that reads it; a set with no type whose
+files all belong to one typed set takes that set's type, or muting the typed set would silence
+its NPCs. `npc_bark` holds one versioned line per game clip per type, `n:{gameFile}:{type}`, read
+by `voice_for` of its type, its file `barks/n{gameFile}-{voice}`. A bark belongs to a type, not to
+an NPC, so it has no speakers.
+
+An NPC's barks follow its type, as its quest lines do (migration 0172). `npc_bark_pair` lists the
+types each set wants: the one the set is read by (the game's, or else the type most of its
+creatures have, as for a named NPC's own set), and each type its creatures have besides. Changing
+an NPC's type anywhere, on `/npcs` or by an import, makes the database write barks of the new type
+for its set's clips (`npc_bark_fill`, from the transcripts in `npc_bark_clip`), ready to voice on
+`/barks`; a type no NPC of the set has any more keeps its rows but leaves the list. Until the new
+type's barks are voiced, the NPC plays its set's.
+
+```bash
+make quests-import-barks TRANSCRIPTS=~/.cache/npc-greetings/transcripts-enUS.json
+make quests-import-npc-types    # needs the vmangos MySQL
+```
+
+The transcript is each clip's text by file id, made locally from the game's audio; the audio
+never enters the repo or the database, the text goes into `npc_bark_clip`. `import-barks` reruns
+safely: unchanged text is skipped, a changed transcript becomes a new version of the barks read
+from it, and an edited bark is never replaced.
+`import-npc-types` gives every one-body creature of the world database that `npc` lacks its type
+from its displays, as provenance `display`, and never changes a row that exists: the vendors,
+guards and trainers with no lines greet the player too. It also writes `npc_bark_creature`, the
+voice set each creature's displays name in Forever's tables: a bark plays only for a creature
+whose own set is muted, since most named NPCs have a voice of their own that never is.
+
+The Gossip pack (and All) carries the barks. `make quests-export-barks` writes
+`corpus/barks.json` from the database: current barks with their voice, the game's sets, every
+creature's type and each race-gender's default flavor. `package-audio` exports it before an
+English build. The build turns it and the bark audio the pack carries into tables (`tts_cli/bark_tables.py`):
+each muted set's pools and each creature's set, which the addon plays by; each type's pools, each
+type-known creature and the default flavors, for a creature whose set is unknown; and the game's
+files to mute. A mute is global, silencing a file for every NPC whose set holds it, so a set is
+taken, its files muted and its NPCs given ours, only when each kind it plays has a bark with
+audio in the type it is read by, every other set holding one of its files is taken too, and its
+race-gender is whole: every set of it the game types is taken, because an NPC the pack does not
+know is matched by its body alone and plays its race-gender's default. A set its creatures name
+the type of is exempt from that last rule, since the game has no unknown NPC of it to guess. An
+NPC of a taken set whose own type differs plays its own type's barks once each kind has one with
+audio (`BarkSetByNPCID` then names `{setId}:{type}`), and the set's until then.
+
 ## Usage
 
 ```bash
@@ -115,12 +174,13 @@ python cli-main.py --help
 Selecting what to voice used to mean dragging a rectangle over a map image, which filtered
 NPCs by world coordinates. That picker is gone — selection is now a filter over the corpus,
 by NPC, quest, or spawn area. Spawn positions are carried in the corpus, so area selection
-still works with no GUI and no database:
+still works with no GUI:
 
 ```python
-from tts_cli.corpus import load_corpus, lines_in_area
+from tts_cli.corpus import lines_in_area
+from tts_cli.corpus_db import read_corpus
 
-corpus = load_corpus()
+corpus = read_corpus()  # DATABASE_URL
 elwynn = lines_in_area(corpus, map_id=0, x_range=(-9900, -9000), y_range=(-600, 900))
 ```
 
@@ -130,7 +190,7 @@ elwynn = lines_in_area(corpus, map_id=0, x_range=(-9900, -9000), y_range=(-600, 
 make quests-sync                                      # production's corpus and take rows
 make quests-pull-live                                 # the live takes those rows name, and no others
 make quests-sounds                                    # audio/ from the live takes
-python cli-main.py build                              # dist/SpokenQuestsAudio/
+DATABASE_URL=… python cli-main.py build               # dist/SpokenQuestsAudio/
 python cli-main.py install --force                    # into the AddOns folder
 ```
 
@@ -244,6 +304,14 @@ packs ship pieces the same way, their lengths in each entry's `pieces` (`docs/pl
 Spoken 3.15.0 and later finds a cut line, so every section's `MIN_SPOKEN` is 3.15.0. `SPOKEN_PIECES=0`
 ships every line whole. A zip build ships no pieces.
 
+A pack may also hold phrases said for each race and class, for lines written with `$r` or `$c`. Such a
+phrase is a piece of its own, cut at the pauses around the word, and its recordings sit beside it as
+`5-accept/03-r5.ogg` (race 5), `03-c1.ogg` (class 1) or `03-r5c1.ogg`, by the client's own ids. A line
+of one file has them as `5-accept/01-r5.ogg`. `SoundVariantsByFileName` lists them, in the form
+`addons/Spoken_Quests/Variants.lua` describes: it picks this player's and moves the captions to match.
+Pause and Stop still go back to a sentence, never into the middle of one. No
+released pack has the table yet.
+
 Each clip's words reach the build the same way, as `audio/take-text.json`: the take's `shownText`,
 else the current `quest_line` text of the line that names the file, its tokens as the voice says
 them. `build` writes `text_table.lua` (`TextByFileName`) for the clips the pack carries, and the addon
@@ -255,7 +323,7 @@ followup line's `quest_line` text, recorded or not. Its tokens are left for the 
 rewritten into the two forms it fills (`$N`, `$gmale:female;`). `build` writes the lines of the
 pack's share that have no take to `line_text_table.lua` (`LineTextByFileName`), so a quest page reads
 a line in the pack's language before anyone has voiced it, where no window of it was kept
-(`UI/QuestsTab.lua` `PartText`). Captions in a chosen Text Language read it last, after a text
+(`DataModules:TextPackText`). Captions in a chosen Text Language read it last, after a text
 pack's words, since no voice says them. Like `TextByFileName`, it loads only where the pack's
 language is the Text Language, which on Auto is the client's. For esMX it is about 3.8 MB across
 the four packs, of which 0.85 MB is gossip.
@@ -266,7 +334,26 @@ terms, since the Compendium lists quests whose lines are in packs the player did
 Compendium titles a quest with it before what the client showed (`UI/QuestsTab.lua` `Title`), on
 every client and in a chosen Text Language too. A client knows only the titles of quests it has shown,
 in its own language, and Classic's has no `C_QuestLog.GetTitleForQuestID` to ask for the rest, so
-without it a quest whose window was never opened kept its English title.
+without it a quest whose window was never opened kept its English title. A text pack's titles come
+before a voice pack's, on Auto too; those Spoken ships (`Text/<lang>.lua`) after both and after what
+the client showed.
+
+Given the addon's `Data/Compendium.lua` and `Data/QuestText.lua` (`--compendium`, `--quest-text`,
+both defaulting to the committed files; a Retail build reads neither), `build` writes
+`content.lua`: the pack's share of what the addon lacks, as a `SpokenPackContent` entry in the
+pack's language (`docs/contributors/CONTENT-PACKS.md`, `tts_cli/pack_content.py`). Its `quests` are
+the quests of the pack's share (its audio, and its lines with no take) that the Compendium does not
+list, each written by
+`export_compendium`'s own `quest_line` (`tts_cli/compendium.py`) with the pack's title, else the
+corpus's; one with neither is left out. Its `text` is `SpokenQuestsText`'s shape, written by
+`quest_text`'s own `text_entries`, for each of those quests and each listed quest `QuestText.lua` has
+no words for: each moment's take text, else its line text, the moment's own file before a player
+gender's, a wording's or a voice's. Such a quest has no zone, races
+or chain: the committed `Data/Compendium.lua`, which has them from the world DB and Forever's client
+data, does not have it, and the Compendium lists it under Place Unknown, for anyone. The file loads only where
+the pack's language is the Text Language, as the text tables do, and is not written where the pack
+lacks nothing the addon has. A quest only another language has lines for is in no faction pack's
+share (`pack_stems` reads the English corpus), so only an All pack carries it today.
 
 `install` moves any existing install aside to `<module>.replaced` rather than deleting it.
 
@@ -327,8 +414,8 @@ change to read them — `DataModules:PrepareSound` walks every registered module
 first whose `SoundLengthLookupByFileName` has the file, which is how upstream shipped a pack
 per expansion. Every pack carries the lookup tables; they map text to ids and hashes rather
 than to files, so an entry whose audio lives in a pack you did not install finds no length and
-stays quiet. The four keyed by gossip text (`GOSSIP_TEXT_TABLES` in `tts_cli/build.py`, about
-4 MB) are the exception: every entry names gossip audio, so only a pack holding gossip audio
+stays quiet. The gossip text and speaker lookups (`GOSSIP_LOOKUP_TABLES` in `tts_cli/build.py`,
+about 4 MB) are the exception: every entry names gossip audio, so only a pack holding gossip audio
 (`carries_gossip`: Gossip and All) carries them, and the three quest packs do not make the
 client parse them at every login. The price is in Contribute: `IsChanged` reads these tables to
 tell gossip Blizzard reworded, so a player with no pack holding gossip no longer reports it.
@@ -339,7 +426,7 @@ whose `races` are all one side's is that side's, and one open to both is shared.
 Forever's own quests, which the vmangos world DB lacks (528 more one-side quests than the export
 below). A quest the Compendium does not list takes its side from `corpus/factions.json`, exported by
 `make factions` from the world DB and committed beside the corpus, so building a pack never
-needs a database. `tools/export_factions.py` explains the derivation, and the short version is
+needs the world DB. `tools/export_factions.py` explains the derivation, and the short version is
 that `quest_template.RequiredRaces` is nearly useless — vanilla sets it on race and class
 starting chains and little else — while the questgiver's faction template is decisive: a giver
 hostile to Horde and not to Alliance is an Alliance questgiver. That classifies 1,419 Alliance
@@ -417,7 +504,7 @@ the addon matches those words against a table to find the line's file. A client 
 locale shows them in its language, so a language's pack also carries that language's
 gossip tables under `generated/<lang>/`, loaded only on a client in it (`tts_cli/locale_text.py`).
 They are keyed on `quest_line.localeText` — the line as the world database, and so the client,
-has it, not a correction made on the site — and `package-audio` exports it first
+has it, not an edit made on the site — and `package-audio` exports it first
 (`make export-locale-text LOCALE=esMX`, into `build/quests/esMX/`). Only the Gossip pack
 carries them, once per language; English's packs are built as before. A language with no imported text (`make import-locale LOCALE=esMX`) still builds, with
 a warning, and its gossip is matched against the English text.
@@ -449,11 +536,20 @@ both…**: theirs for female players or for male players, ours for the other, wh
 says. Either sends only the side (`split`); the server builds the template from the line as it
 then stands and writes it as the correction, which splits the moment as below, and the row keeps
 what the player's client showed. Otherwise a moderator splits it by writing the `$G` back in the explorer: the plain line stops being
-current and `:m` and `:f` take its place, both holding the template. English splits the same way,
+current and `:m` and `:f` take its place, both holding the template. In a translation, the version
+list of either side also shows the plain line's versions, and putting one back undoes the split. English splits the same way,
 except that each side holds its own reader's words. On a moment already split, a rewrite holding a
 `$G` overrides both sides and an accepted correction writes both (`apps/web/src/lib/quests/moment-rewrite.ts`). The site decides the shape: `extract` leaves out a dump
 line the site split and gives its speakers to both sides (`split_here` in
 `tts_cli/corpus_db.py`).
+
+Accepting a translation's correction writes the player's text as both what the line speaks
+(`text`) and what the client shows (`localeText`), so another copy of it is on file and intake
+drops it. **Edit** changes `text` alone: the game still shows its own words. A line whose
+`localeText` is behind its `text`, because an editor typed the game's new words, catches up when a
+correction with those words is accepted. While the correction is the line's text, or what its
+client shows under a later edit, the contribution can't be reopened or dropped: restore the line's
+earlier version in the explorer first.
 
 Accepting a translation's correction refuses one with fewer player tokens than a line it would
 overwrite (`correction.ts` `droppedTokens`): a `$N`, `$C` or `$R` the client filled in and intake
@@ -559,22 +655,29 @@ includes an NPC's line that is nothing but a stage direction. A narrator line th
 partly to an NPC's voice (`_goblin-male-zany_`) stays, and so does an NPC's line with words beside
 its stage direction.
 
+**The voice-ready filter is for voicing everything that can be voiced now.** `?ready=1` (Only
+voice-ready lines) keeps the lines with speakable text whose every voice, the narrator's included,
+exists in the viewer's own generator, or in fish.audio for a voice they pinned there. No audio
+(`?state=missing`) alone also lists lines still waiting for a voice or a text fix. The two together,
+`?state=missing&ready=1`, are what a batch can voice today. Only somebody who may regenerate has the
+filter, and it reports an error when their voices cannot be read.
+
 **Only Era and Forever lines are shown by default.** Other clients send lines too: TBC
 Anniversary, the 1.12, 2.4.3 and 3.3.5a legacy clients, retail, and Wowhead's TBC pages. Those
 lines are accepted and kept, but the explorer, a queued batch and the Missing audio ranking
 (`/missing-audio` and its dashboard tile) leave them out unless the client filter asks for
 them. The filter takes the Contributions pages' bins (`?client=low-effort`, `?client=anniversary`,
 `?client=all`; absent is `focus`, Era + Forever). A lookup by `?line=` finds a line whatever its
-client. Nothing stores the client: `lib/quests/line-client.ts` derives it per row when the
-catalogue is built. A speaker the extract wrote has none and counts as focus, and so does every
-row of a quest the extract has, whoever sent its speaker. Any other speaker a contribution wrote
-has that contribution's `build`; one with no build counts as focus. A line keeps the client of
-whoever sent it first, since a later identical upload only counts on that row. A quest the
-Classic extract has no row for,
-with an id below 13000, is TBC Anniversary whatever sent it (the extract ends at 9665, Season of
-Discovery starts at 78000, Forever's own quests at 80000), which catches the Wowhead imports and
-their Forever build. Gossip has no quest id, so gossip scraped from Wowhead's TBC pages still
-reads as Forever.
+client.
+
+**A line can be in several clients,** and shows under each. No range of ids says which: Forever's
+quests are both below and above TBC's. What the Classic extract has is in Era and Forever. A quest
+is also in every client a player has sent it from, in any language, which intake records in
+`line_client` (migration 0180, `lib/quests/record-line-clients.ts`) whether or not the corpus already has
+the line. The Wowhead import counts there as Era and Forever (`seeded`). A greeting is in its
+speaker's client and every client that sent it. No record means unknown, not absent, and a line
+nothing is known of stays in view. `lib/quests/line-client.ts` works this out when the catalogue is
+built, and a client newly recorded shows within the hour.
 
 **Gossip is a source, not an explorer of its own.** The source filter takes several values,
 written `?source=accept,gossip`, so one view holds an NPC's greetings beside their quest text.
@@ -683,7 +786,8 @@ regenerated directly — one click, one answer. Anything larger goes through a q
 
 **A batch is rows in Postgres, not a loop in a tab.** Starting one posts the *filters* rather
 than a job list, and the server re-derives the same line set the search ran, so a
-forty-thousand-line batch is a small request. Closing the tab, reloading, losing the network
+forty-thousand-line batch is a small request. A line in a voice the collaborator's generator does
+not have in that language is left out, and the confirm dialog counts it as skipped. Closing the tab, reloading, losing the network
 or deploying mid-batch changes nothing: the jobs are still there, and whichever process holds
 the queue's Postgres advisory lock keeps draining them. That leader is one of the pm2 workers,
 elected rather than configured, and a `pm2 reload` is a handover — the outgoing leader
@@ -729,13 +833,18 @@ reads, so the two can drift; the page shows which is in force.
 #### Pronunciation
 
 `/lexicon` is admin-only, and holds the names a text-to-speech reader gets wrong — Gnomeregan
-with its silent G, Kel'Thuzad, Cairne, and the 131 others it starts with. Saving
-uploads them to ElevenLabs as a pronunciation dictionary and pins every later request to that
+with its silent G, Kel'Thuzad, Cairne, and the 131 others it starts with. They are
+uploaded to ElevenLabs as a pronunciation dictionary, and every later request is pinned to that
 exact version.
 
-Every entry is one row, edited in place: the pencil turns its cells into fields of the same
-width, and the checkbox in the OK column records that somebody has listened. The All / OK /
-Not OK filter is how you find the ones still to be checked.
+Every entry is one row, edited in place: the pencil, or a click on the sound, turns its cells
+into fields of the same width, Enter saves, and the checkbox in the OK column records that somebody has listened. The All / OK /
+Not OK filter is how you find the ones still to be checked. A row you add or change keeps its
+place until the filter changes.
+
+Each change saves that one entry: Save on an open row, the OK box, Remove and Undo. The upload
+follows a moment after the last save, so a run of edits is one upload. A save made over somebody
+else's change to the same entry is refused, and the row says what the entry is now.
 
 **You do not need IPA.** An entry gives either an IPA pronunciation or a plain respelling —
 `nomeregan` — and the `ʒ` button switches between the two in one click; the slashes around an
@@ -880,11 +989,11 @@ once per stretch of speech, as before. It applies only on a file that no other N
 without the same direction: a gossip line shared with every other human man stays theirs. Setting one marks the NPC's takes **text changed**, like any change to what is
 sent.
 
-That direction is global and the admin's. Whoever configures a language other than English
-sees `/npcs` read-only there, with one more column: the NPC's direction in that language,
-which replaces the global one in that language only and outdates only its takes (migration
-0131, `npc_direction_locale`). It is the team's, like its race directions, and moves with the
-language. Clearing it falls back to the global one; there is no way to have none in one
+That direction is global and the admin's. Every maintainer of a language, English included,
+reads `/npcs` there. Whoever configures the language sets one more column: the NPC's direction in
+that language, which replaces the global one for their team only and outdates only its takes
+(migration 0131, `npc_direction_locale`). It is the team's, like its race directions, and moves
+with the language. Other maintainers see that column once their team has set a direction. Clearing it falls back to the global one; there is no way to have none in one
 language while the global one stands.
 
 Expanding one shows the clips it would be cloned from: upload, play back, delete, and
@@ -1015,11 +1124,16 @@ An ignored line disappears from searches unless **ignored only** is ticked, is r
 regeneration before a request is spent, and is left out of the addon's lookup tables so no
 entry resolves to a sound that will never exist.
 
-The pack build reads no database, so the list is exported:
+The pack build reads the list from a file, so it is exported (`package-audio` does it):
 
 ```bash
 make quests-export-ignores    # database -> corpus/ignored.json; commit it
+make quests-export-ignores LOCALE=koKR   # -> build/quests/koKR/ignored.json, for koKR's pack
 ```
+
+A language's pack leaves out the lines ignored everywhere and the ones ignored in that language,
+by the language as a whole or by the team releasing it. That team is `SPOKEN_RELEASE_TEAM` when
+set, which a release sets, and otherwise the team with the language's plain packs.
 
 That file is what `tts_cli/ignores.py` reads. `build` leaves both the audio and the lookup
 entries out of the module; the takes themselves stay in the archive. **A file is only excluded when every line addressing it is ignored**, so ignoring one
@@ -1065,6 +1179,38 @@ line of which is ignored, and the `remove` entries of `corpus/compendium_overrid
 packs follow the same rule: `build` treats every offer, progress and hand-in line of a quest left
 out as ignored (`ignores.pack_ignored`), so its audio and its quest-log giver leave the pack with
 its page. Follow-up lines, said in chat, are not touched.
+
+### Saying a real race or class (experimental)
+
+`/back/infill` lists every English line whose text holds `$r` or `$c`, for site admins only. It
+replaces the word a live take says in the token's place ("traveler", "adventurer") with a real race
+or class, through fish.audio's Drama 3 infill, on the admin's own key. The span comes from the take's
+word times and can be adjusted; a changed "a" or "an" is said again with it.
+
+Each attempt made by hand is a row of `infill_clip`, never a take: no pack, lookup table or addon reads it. It
+keeps two clips under the archive's `designs/`: the take with only the new words cut in, and
+fish.audio's whole answer, whose kept parts have been through its codec. A clip made from an older
+take than the live one is shown as outdated.
+
+**The run** at the top of the page makes them in bulk, for the packs. Nothing reads its variants yet.
+
+1. *Measure* cuts every line around its words, at the nearest pauses, so only that phrase is stored
+   once per race or class. A phrase with both is said for the class alone. It spends nothing, and
+   shows what the variants would cost and how much the packs would grow. Growth past 20% is flagged.
+2. *Make a trial* says 20 lines, spread over the voices. *Generate all* says the rest. Both spend the
+   fish.audio credit of the admin who presses them, and their other fish.audio lines go first.
+3. A variant whose length is off, or whose transcript lacks the race or class, is flagged. *Approve
+   all* leaves the flagged ones for a person to hear.
+
+A line only one side's pack carries is said for that side's races; the sides are read from the same
+files the pack build splits by. A variant belongs to the take it was made from: a new take needs its
+own. Rejecting one keeps the take as it is, and only *Make again* buys another. The run is worked by
+the process that leads the generation queue (`infill/worker.ts`), and its tables are `infill_run`,
+`infill_plan` and `infill_variant`.
+
+A take voiced from an override is placed on the override's words, and refused where they are not the
+line's. The take only records a hash of what it said, so once that override is edited or deleted the
+take is read as the line itself. The code is `apps/web/src/lib/infill/`.
 
 ### Reporting a line
 
@@ -1202,7 +1348,8 @@ the dump is older than the client that showed it.
 
 The same text pasted again — by the same player or a different one — bumps a count on the
 existing row rather than filing a second one; different text under the same key stays its own
-row. That count is the triage priority at `/contributions`, the contribution queue's own
+row. The row keeps the first sender's build and every later one (`otherBuilds`, migration 0182), so
+the client filter shows it under each client that sent it. That count is the triage priority at `/contributions`, the contribution queue's own
 `/reports`: a collaborator accepts or rejects, and **accepting never starts generation** — a
 contribution becomes corpus text and a regeneration job the same deliberate way a report
 becomes a fix, by a person reading it first.
@@ -1233,9 +1380,12 @@ written. The review page reads such a word against the other rows of the same ke
 whatever their status (`lib/contributions/reader-copies.ts`): where a player of another race or
 class saw the same word in the same place, the word is the line's own, and the row is offered
 with it put back; where copies disagree, the row asks for a look. Gossip keys a whole NPC, so a
-row counts as a copy only where its text matches with the reader words as gaps. A zhCN client answers a race by its full name (`高阶会天裔`, `塑风者天裔`) where the
-game's own lines say the short one (`天裔`), so intake swaps that word too, for the languages
-whose client answer names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A quest whose text
+row counts as a copy only where its text matches with the reader words as gaps. A zhCN
+or koKR client answers the Skyborne by their full name (`高阶会天裔`, `塑风者天裔`;
+`고등 마법원 스카이본`, `바람구체자 스카이본`) where the game's own lines say the short one
+(`天裔`, `스카이본`), so intake swaps that word too, for the languages whose client answer
+names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A koKR book page keeps the short word,
+because the English pages write out "Skyborne" there as well. A quest whose text
 names a class as a word of its own ("There's a priest out in the
 mountains") is marked from its row on the corrections tab, per language (`quest_class_word`,
 migration 0105). From then on that language's intake puts the word back wherever a `$c` (frFR's
@@ -1382,6 +1532,11 @@ with a moderator answer from the file, and lists every answer it kept over a dif
 A dump answer that knows only the creature's model (`model-77`) fills an NPC nobody answered
 and updates its own kind, and leaves every other answer, a player's client included: a race
 somebody named says more than a model, and replacing it would take the NPC's voice away.
+**An NPC can be in several clients,** and `/npcs` lists it under each. What the Classic extract has is
+in Era and Forever. An NPC is also in every client a player has sent it from, which intake records in
+`npc_client` (migration 0181, `lib/npc/clients.ts`) whether or not the corpus already has the line. The
+Wowhead import counts there as Era and Forever (`seeded`), unless players sent the NPC only from other
+clients. `npc.build` is only the client of the report that last answered who the NPC is.
 Names are per language, in `entity_name`. On `/npcs` an admin, or a text maintainer of the page's
 language, renames an NPC in that language, English included, and the page shows each NPC's name in
 it where it has one. A name from another language is marked with that language, and Keep makes it
@@ -1400,9 +1555,13 @@ in the explorer and generated like any line. Changing an NPC's voice moves it to
 voice's line. A pack points a giver at its voice's file only once that file has audio in the
 store (`tts_cli/voice_files.py`). A quest giver is found through `QuestFileLookupByNPCID` and
 `QuestFileLookupByObjectID`, and the addon falls back to the moment's own file when no
-installed pack has it; a greeting's speaker and a follow-up's are looked up per NPC already, so
-their tables simply name the speaker's own file. The greeting tables keyed by NPC name, used when
-the addon has no id, name the line's own file, since same-named NPCs can differ in voice. Progress text is split like the rest.
+installed pack has it. A gossip replacement can be stored under a localized or merged alias.
+The gossip pack maps the original stem to that recording through `GossipFileLookupByNPCID`
+and `GossipFileLookupByObjectID`. The addon asks these tables after matching the words, so
+text shipped with the addon can still find a voice recorded later. The greeting tables keyed
+by name use the line's original file, since same-named NPCs can
+differ in voice. A follow-up's lookup names the speaker's own file by NPC and BroadcastText ID.
+Progress text is split like the rest.
 
 An admin can add a speaker the game data lacks, from the explorer: the person icon under a
 speaker's id adds another NPC who says that line, by kind and id. One nobody has answered is
@@ -1446,21 +1605,36 @@ extract reads only `display_id1`. A speaking creature whose displays include mor
 is split: guards for the most part. A body's weight is the summed probability of its displays,
 and its flavor is the one its displays' greeting sounds name most; a body with no greeting
 sound gets its race-gender's default, marked doubtful, as an NPC does. vmangos has no per-spawn
-displays, so a creature that only a spawn draws two ways, such as the Brigadier General, comes
-from contributions. `make quests-import-npc-bodies` writes the same rows into a database that
+displays, so a creature that only a spawn draws two ways, such as the Brigadier General, is
+suggested by contributions. `make quests-import-npc-bodies` writes the same rows into a database that
 is already filled, production included, without a whole extract. It keeps a moderator's answer,
 and the stragglers it removes are only corpus-provenance rows nothing in the extract still
 names: a moderator's lone body stays.
 
-A contribution splits the NPCs the dump does not know. A greeting from a creature drawn as a
-body its voice is not (the envelope's model against the `npc` row, or its `sex` where the model
-is unknown) is not dropped as known, even when the NPC already says it, and storing it splits
-the NPC (`npc/split.ts`): the NPC's answer becomes its own body's, and the body the player saw
-is answered as `resolveNpc` answers from the client. The model's file id becomes a race through
+A contribution suggests the bodies the dump does not know, and changes no NPC by itself. A
+greeting from a creature drawn as a body its voice is not (the envelope's model against the `npc`
+row, or its `sex` where the model is unknown) is not dropped as known, even when the NPC already
+says it. Accepting it, or any quest line or correction that shows such a body, files the body in
+`npc_body_suggestion` (migration 0168, `npc/suggestions.ts`), whoever accepts it. The accept
+itself still writes only the words and the name. The model's file id becomes a race through
 `apps/web/src/lib/npc/character-models.json`, and where the model is unknown the body is the
-sex alone, with the NPC's own race. Once the NPC is split the row reads as known again and
-leaves the queue. On `/npcs` an admin sees each body under its NPC, answers it, and can split
-by sex, add a body, remove one or unsplit any creature by hand (`api/npcs/body`).
+sex alone, with the NPC's own race. Once suggested, the row reads as known and leaves the queue,
+whatever is decided.
+
+An NPC with no type gets its body suggested from a sighting alone (`quests/sightings.ts`). If it has
+no name either, the name the client showed waits on the suggestion (migration 0184), and the admin
+can correct or clear it. *Replace* or *Add as a body* saves it as the NPC's name in that language.
+
+The site admin decides on `/npcs` → Needs review, beside what the clients reported: model, sex,
+appearances, languages, builds and how often it was seen. The row warns where the model and the
+reported sex disagree. *Add as a body* splits the NPC, its present answer becoming its own
+body's. *Replace* makes the body the NPC's one answer, for an NPC that is not split. *Reject*
+keeps the NPC as it is. A decided body is not suggested again, even one approved and later taken
+off by hand: an admin adds it back on `/npcs`. A body waits only while a contribution that showed
+it is still accepted. An approval is refused when the
+NPC's type or gender changed since the page loaded. Nothing is generated by either. On `/npcs` an
+admin also sees each body under its NPC, answers it, and can split by sex, add a body, remove one
+or unsplit any creature by hand (`api/npcs/body`).
 
 Sex is the half of a body older addons know, so a sex with several bodies is voiced by the one
 whose race is the `npc` row's, failing that the heaviest, ties going to the earliest answer (the
@@ -1471,9 +1645,10 @@ name the file each body hears, a body being written `{race}-{sex}`, as in `gnome
 body keeps the line's own file until its voice's has audio in the store, as any NPC does. A
 follow-up is said in chat: `FollowupLookupByNPCBody[npcId][broadcastId][body]` names each
 body's file, which plays when the speaker is a unit the player has up (the dialog's NPC, the
-target, the mouseover). `NPCBodiesByNPCID` lists the bodies every speaking creature is voiced
-as, and `BodyByModelFileID` turns a model's file id into the body it draws, built from
-`character-models.json`. `GossipFileLookupByNPCSex`, `QuestFileLookupByNPCSex`,
+target, the mouseover). `NPCBodiesByNPCID` lists the bodies each creature is voiced as: every
+one that greets, and every split one that only gives quests. `BodyByModelFileID` turns a model's
+file id into the body it draws, built from `character-models.json`.
+`GossipFileLookupByNPCSex`, `QuestFileLookupByNPCSex`,
 `FollowupLookupByNPCSex`, `NPCSexByNPCID` and `FollowupLookup` still ship, derived by the sex
 rule, for an addon that predates the split, which reads only them and plays the line's own
 file where they are silent. The addon's gossip text (`gossip_text.py`) gives a
@@ -1481,13 +1656,18 @@ split NPC both forms of a BroadcastText row.
 
 The addon reads the body from the creature's model (`NPCModel.lua`) and looks a line up by body,
 then by sex, then in its own file. A model that has not loaded yet reads as no body, so a cold
-model plays the sex's file. Priming a model costs a `SetUnit`, so it is done only where the
-answer is used: on target and mouseover for creatures a pack splits (the gossip tables only),
-and on dialog open for creatures in `NPCBodiesByNPCID` only when the contribute buttons are
+model plays the sex's file. `UnitSex` can call a woman a man, so an automatic quest read of a
+split giver waits for its model, up to 1.2 seconds from the quest's event
+(`NPCModel:Hold` and `Await`). That is under the 1.5 seconds the giver's own greeting stays muted.
+A quest accepted or closed meanwhile waits the same way, and the cursor cannot take the probe from
+the giver. A greeting does not wait. Priming a model costs a `SetUnit`, so it is done only where
+the answer is used: on target and mouseover for creatures a pack splits (several bodies in
+`NPCBodiesByNPCID`, or an entry in the gossip body or sex tables), and on dialog open for creatures in `NPCBodiesByNPCID` only when the contribute buttons are
 shown or gathering is on, or when the creature is split. Every load is settled within about
 two seconds by `C_Timer` polls. A load left before its model is in (the cursor swept on, the
 target changed, two seconds passed) is not taken for a miss: the creature is loaded again when
-next asked, two loads at most, and only the second coming back empty is remembered. `DataModules:IsOtherBody` tells the addon a creature
+next asked, two loads at most, and only the second coming back empty is remembered. A split
+giver's quest page allows one load more, since cursor sweeps may have spent both. `DataModules:IsOtherBody` tells the addon a creature
 is drawn as a body its voice is not: the line still plays in the voice it has, and the
 Contribute button offers it, so the site hears that the NPC comes in more than one body.
 
@@ -1692,8 +1872,8 @@ turns to the part being read, found by matching the caption's words to the parts
 the player clicks ahead to stays until the voice reaches it, and Immersion's repeat starts the page
 over, so the next frame turns back to the part being read. With Immersion's **Disable automatic text
 progress** on, and for its toasts and books, nothing changes. While its window shows a quest page,
-Stop When Window Closes counts the dialog as open, so a progress line plays on over the reward page
-after Continue. A window fading out counts as closed. The bridge relies on Immersion internals:
+Stop When Window Closes counts the dialog as open. A window fading out counts as closed. The bridge
+relies on Immersion internals:
 `ImmersionFrame.playbackEvent` and `fadeState`, and the talk box text's `storedText`, `CreateLineData`,
 `ForceNext`, `PauseTimer`, `ResumeTimer`, `GetNumTexts` and `GetNumRemaining`. Without one of the
 methods it records `immersion-unknown` and leaves Immersion alone. Immersion's own Text To Speech
@@ -1754,8 +1934,8 @@ the quest.
 
 The same chat events carry what NPCs say with no quest behind it: a guard's warning, a farmer's complaint, a
 town crier. They are corpus lines of source `chatter`, and `ChatterLines.lua` is their export
-(`make quests-export-chatter-lines`, `tts_cli/chatter_lines.py`, read from the corpus, so run after
-export-corpus), keyed by the speaker's creature entry. `Chatter.lua` reads it. Nothing is armed: a message is looked up by
+(`make quests-export-chatter-lines`, `tts_cli/chatter_lines.py`, read from the
+database), keyed by the speaker's creature entry. `Chatter.lua` reads it. Nothing is armed: a message is looked up by
 the creature id in the event's GUID, so chat from a speaker with no lines costs one table lookup. The text must
 equal a line once `$n`, `$r`, `$c` and `$g...;` are filled in for the local player, so only English clients
 match: on any other the text is translated, and an NPC says more than its exported lines (lines the game
@@ -1787,7 +1967,11 @@ its audio ships in the Gossip pack, having no quest to side with. The broadcast 
 `DataModules:ResolveSoundFile` like any other file, so a pack that has the file plays it and one that has not is
 silent (`chatter-no-recording` in the debug log). A line is played as low priority, as gossip is: only when
 nothing else is being read, and a quest line arriving drops it. At most three lines wait behind the one
-speaking (`queueLimit`). The same line from the same NPC does not play again for two minutes. The narrator never shows these lines (`noNarrator` on the source): the game's chat
+speaking (`queueLimit`). The same line from the same NPC does not play again for two minutes. **Play Each Line Once per Session** on World
+Chatter's page (`Audio.ChatterOncePerSession`, off by default) plays each line once until a reload or relog, told by
+its words, so another NPC saying them does not repeat it. Only a line spoken to its end counts: one skipped, dropped
+from the queue or run silent while Spoken is muted plays when next said. A muted NPC or line does not play
+(`docs/gossip/README.md`, Muted NPCs and Lines); `/spq chatter` still replays it. The narrator never shows these lines (`noNarrator` on the source): the game's chat
 bubble already shows the words, so only the voice is added. `ChatBubble.lua` lights the word being read in that
 bubble's own text, as the captions light it (Spoken:GetCaption and Spoken:WordMarks do the matching): it finds
 the bubble through `C_ChatBubbles` by its text, rewrites it with the word in colour, and puts the text back when
@@ -1808,7 +1992,8 @@ in Spoken's `UI/TextView.lua`). `UI/QuestsTab.lua` adds a Quests tab to it once 
 first, before Places and Readables; it needs Spoken and no other module. `Compendium.xml` loads
 the tab and its data from every `.toc` file (Forever, Classic Era and TBC Anniversary).
 
-Two generated files feed it, both committed so the addon never needs a database:
+Two generated files feed it, both committed so the addon never needs a database, and both made from
+the corpus and `line_ignore` in Postgres (`DATABASE_URL`, else `LOCAL_DB`):
 
 - `Data/Compendium.lua` (`make quests-compendium`, `tools/export_compendium.py`): every corpus
   quest with its English title, its zone as uiMapIDs (the quest log's zone, a dungeon counting as
@@ -1822,9 +2007,10 @@ Two generated files feed it, both committed so the addon never needs a database:
   have Forever's zones and sorts (Zephras Isle, Darkspear Islands,
   Camping, The High Order); Era's (1.15.9.69109) fill in anything they lack. The
   zone and who may take it come from the Forever repack's TrinityCore world DB
-  (`COMPENDIUM_MYSQL_*`), since the vmangos extraction keeps neither. `ARGS=--no-db` keeps the
-  quests already listed and adds the corpus's new ones, placed by their giver's spawn and open to
-  the races of the side `corpus/factions.json` gives them.
+  (`COMPENDIUM_MYSQL_*`), since the vmangos extraction keeps neither. `ARGS=--no-db` does without that
+  world DB: it keeps the quests already listed and adds the corpus's new ones, placed, limited and
+  linked by their client record (below), else placed by their giver's spawn and open to
+  the races of the side `corpus/factions.json` gives them (`added_quests`).
   A quest the quest log files under a dungeon or a raid (`DUNGEONS`) is placed in the zone of its
   entrance, wherever its giver stands, with `dungeon`, the dungeon's map: its QuestSortID is the
   dungeon's own area, an area of its map, or an area of its name (Gnomeregan's quests are under
@@ -1925,7 +2111,14 @@ Two generated files feed it, both committed so the addon never needs a database:
   Craftsman's Writ's `$2oa`, is written in from Efficient Games' objectives (the same cache as
   `Data/Compendium.lua`'s; `--without-efficient-games` leaves it). A gendered pair is one
   text; where givers' texts differ, the one most of the moment's lines have, ties to the first in
-  the corpus; ignored lines, and the quests the hand corrections `remove`, are left out. About 3.3 MB, parsed at every login on those clients.
+  the corpus; ignored lines, and the quests the hand corrections `remove`, are left out. About 4.1 MB, parsed at every login on those clients.
+
+A voice pack in the Text Language adds to both what they lack (`content.lua`, above): `UI/QuestsTab.lua`
+hands them to `Spoken:ApplyContent("quests", ...)` as it loads (`Addon:TakeContent`), and builds its
+index again whenever Spoken says a pack loaded since added to them (`onAdded`). A pack's quest is then listed, titled and worded like the addon's own, and counts as
+written. A pack in another language adds nothing, so the tab never shows words in a language the
+player does not read. `DataModules:IsTextKnown` does not compare a window with a pack's words
+(`Spoken:ContentOrigin`), which are not the English the window would show.
 
 The tab lists only the quests this character's race and class may take. A quest is found once
 the client says it is completed (`C_QuestLog.GetAllCompletedQuestIDs`, else
@@ -1937,9 +2130,9 @@ after where it is on its page; zone and group counts include it, and a page's co
 are in progress. The list follows the log while it is open (`QUEST_LOG_UPDATE`,
 `QUEST_ACCEPTED`, `QUEST_REMOVED`, drawn again once a burst is over and only when the log's
 quests changed). The rest are locked unless Unlock Unstarted Quests is on, which Spoken's page
-shows in its Compendium section. The filter menu holds Started Only, on until it is turned off (`FoundOnly` unset reads as on; the setting is the account's), and Voiced Only, which leaves
+shows in its Compendium section. The filter menu offers one choice of All, Started Only and Unstarted Only, then Voiced Only as a checkbox. All is the default (`FoundOnly` unset reads as off; the setting is the account's), and turning Unlock Unstarted Quests on takes Started Only off, or it would hide what was just unlocked. Unstarted Only (`UnfoundOnly`) leaves out started quests and what holds no other. Voiced Only leaves
 out the quests no voice pack has the offer, the progress or the hand-in of, with any line or banner left with nothing, and counts
-only what it lists. That switch and both filters are kept in
+only what it lists. That switch and the filters are kept in
 `SpokenQuestsSettings.global.Compendium`.
 
 The list is the Compendium's banners and lines. Its top level is a banner for each continent, holding a line
@@ -2017,9 +2210,15 @@ not: the site's report page takes a line with no recording) and its Play (where 
 it) at the right on the face's middle. A creature the client has not cached
 shows the book until it has, one never cached or no one known keeps the book, and an object or
 an item shows the quest's item, else a posted notice. Shift-click on a quest's row hands its first part
-shown that a pack voices (its accept line, then its progress, then its complete line) to `Player:Enqueue`, behind
-what the queue holds, and leaves the selection and the page as they were; a line already queued
-is not queued again. The page shown with no quest chosen says so.
+shown that a pack voices (offer, progress, then hand-in) to `Player:EnqueuePrepared` behind
+what the queue holds. It leaves the selection and page as they were and skips a quest already queued.
+The page shown with no quest chosen says so.
+
+Play, shift-click and Voiced Only use the installed packs for the part's speaker and wording.
+A pack update can add, replace or remove a recording even for a quest completed years ago.
+After a reload the tab checks availability again as needed. Where a line has several wordings,
+the text the client showed picks the recording. If a translated client has only English text
+to display, the tab asks for the default recording.
 
 A zone's, city's, continent's or dungeon's page has no words of its own: its count under the title,
 and the faction's seal. Its story is on the Places tab.
@@ -2045,11 +2244,15 @@ in the strip under the close button, or in that corner; in Classic Era's quest l
 right of the selected quest's details; in the map's quest log (Forever), left of the details
 view's Play, Report or Contribute; and in DialogueUI's window, at the left end of Spoken's row on
 a quest page (`UI/DialogueUIBridge.lua`). DialogueUI hides the rest of the interface while it is
-up, so that one closes DialogueUI's window before the Compendium opens.
+up, so that one closes DialogueUI's window before the Compendium opens. Under Forever's controller UI
+the cursor skips Open on the quest giver's window (`SpokenLayout.NoStop`): the first d-pad press would
+land on it instead of the rewards, and A there accepts or completes the quest.
 
 On a client in another language, `QUEST_DETAIL`, `QUEST_PROGRESS` and `QUEST_COMPLETE` keep the
 window's title and words in `SpokenQuestsSettings.global.CompendiumText[locale][questID]`, shown
-over the English. The player's name, class and race go back to `$N`, `$C` and `$R` where the
+over the English where the Text Language is the client's (Auto, or chosen the same). Read in
+another language, the tab shows neither these nor the client's titles: a quest with no words in
+the Text Language shows the English. The player's name, class and race go back to `$N`, `$C` and `$R` where the
 English has them, so another character sees its own. A text kept by a character of the other sex
 is not shown where the English has a `$G`. An English client keeps nothing.
 
@@ -2117,7 +2320,8 @@ it, so the progress line plays and then the reward's, as when `QUEST_TURNED_IN` 
 That window is still open, so its close stops the progress line as it stops the reward's. A
 player who clicks Continue within 0.4 s hears the progress line too: the client does not say
 whether an addon or the player clicked. Read Quest Progress Text off, or Read After Accepting on,
-reads the reward page alone.
+reads the reward page alone, and so does Stop Progress Text on Reward Page (on by default) while Stop
+When Window Closes is on.
 
 `tests/lua/quest_overlay_test.lua` covers the other thing the quest UI owes a player: the play
 button beside each quest in the quest log. There are two quest logs to draw it in. The old one
@@ -2148,6 +2352,10 @@ the type. The row may not hold its quest yet when its title is anchored, so once
 title that disagrees with the row's own icon is moved again to match the button, after the
 client measured it. An error in the hook is logged and never reaches the client's quest log.
 
+Under Forever's controller UI, right on a quest in that list presses the button beside it, Play or
+Contribute, and the cursor stays on the quest. The cursor never stops on the buttons themselves: Y
+there would open the game's menu for a zone header. The game refuses this in combat.
+
 A quest-log play button has no NPC to ask who is speaking. The dialog names its speaker with
 `UnitName("questnpc")` in the client's own language; the log looks the giver up in the pack
 (`NPCIDLookupByQuestID` and its object and item twins) and names them from
@@ -2169,7 +2377,8 @@ respellings for the voice live in the lexicon. Forever's `.toc` lists each file 
 `[AllowLoadTextLocale <lang>]`, as it does the gossip text, so the client loads only its own; the
 classic `.toc` files load `Names.xml`. The export stops with the lines to add or remove when
 Forever's `.toc` does not list exactly the files it wrote. Only
-names that differ from the English are written, since vmangos leaves untranslated names empty;
+the languages a client runs in get a file, and only names that differ from the English are
+written, since vmangos leaves untranslated names empty;
 a giver missing from a file is read in English.
 
 That log's details view gets a button of its own, beside Back, which says `Play` and says

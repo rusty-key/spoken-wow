@@ -2,8 +2,11 @@
 
 // book_line's copy of a page's structure, read from book_page `p` by whatever writes a row:
 // the integer bookId (null for a minted book), and the page count.
+// pageCountIn takes the table quoted, since the site names a game's own with its schema.
 export const BOOK_ID_COMPAT = `case when p."bookId" ~ '^\\d+$' then p."bookId"::int end`;
-export const PAGE_COUNT = `(select count(*) from "book_page" c where c."bookId" = p."bookId" and c."aliasOf" is null)`;
+export const pageCountIn = (bookPage) =>
+  `(select count(*) from ${bookPage} c where c."bookId" = p."bookId" and c."aliasOf" is null)`;
+export const PAGE_COUNT = pageCountIn('"book_page"');
 
 /**
  * Inserts an extracted page's book_page row, or moves it where the extract now places it.

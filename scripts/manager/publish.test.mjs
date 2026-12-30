@@ -580,6 +580,104 @@ test("a release's notes are in index-v2.json with the rev they describe, and not
   assert.equal(indexV2(store).packs[folder].notes, undefined);
 });
 
+test("automatic notes describe the actual voice and text delta against the live pack", async () => {
+  const store = memoryStore();
+  const folder = packs[0].folder;
+  const files = {
+    [`${folder}.toc`]: toc("1.0.0"),
+    "Sounds/unchanged.ogg": "same",
+    "Sounds/revoiced.ogg": "old take",
+    "generated/line_text_table.lua": 'Pack.LineTextByFileName = {\n\t["12-accept"] = "Old wording",\n\t["13-accept"] = "Untouched wording"\n}',
+    "generated/esES/npc_name_lookups.lua": 'Pack.Names = {\n\t[2] = "Old name"\n}',
+  };
+  await run(store, dist({ ...files, "Sounds/removed.ogg": "removed take" }));
+  const next = dist({
+    ...files,
+    "Sounds/revoiced.ogg": "new take",
+    "Sounds/new/01.ogg": "first sentence",
+    "Sounds/new/02.ogg": "second sentence",
+    "generated/line_text_table.lua": files["generated/line_text_table.lua"].replace("Old wording", "New wording"),
+    "generated/esES/npc_name_lookups.lua": files["generated/esES/npc_name_lookups.lua"].replace("Old name", "Corrected name"),
+  });
+  await run(store, next, { autoNotes: true, bump: "patch", now: later });
+  const notes = indexV2(store).packs[folder].notes;
+  assert.match(notes, /Added voice: 1/);
+  assert.match(notes, /Updated voice: 1/);
+  assert.match(notes, /Removed voice: 1/);
+  assert.match(notes, /Quest 12, accept «New wording»/);
+  assert.match(notes, /Updated NPC name · 2 «Corrected name»/);
+  assert.doesNotMatch(notes, /untouched|unchanged|Old wording|Old name|Pack information/i);
+  assert.equal(index(store).packs[folder].notes, undefined);
+  await run(store, next, { autoNotes: true, bump: "patch", now: new Date(later.getTime() + 60_000) });
+  assert.equal(indexV2(store).packs[folder].notes, notes);
+});
+
+test("a text-only release gets notes even when the audio is unchanged", async () => {
+  const store = memoryStore();
+  const files = {
+    [`${packs[0].folder}.toc`]: toc("1.0.0"),
+    "Sounds/42.ogg": "same audio",
+  };
+  const pack = (text) => dist({
+    ...files,
+    "Data/Sounds.lua": `pack = {\n\t[42] = { file = "42", len = 2, text = "${text}" },\n}`,
+  });
+  await run(store, pack("Old text"));
+  await run(store, pack("Corrected text"), { autoNotes: true, now: later });
+  const notes = indexV2(store).packs[packs[0].folder].notes;
+  assert.match(notes, /Updated text: 1/);
+  assert.match(notes, /42 «Corrected text»/);
+  assert.doesNotMatch(notes, /voice|Old text/);
+});
+
+test("automatic notes keep full counts when the channel's text limit trims details", async () => {
+  const store = memoryStore();
+  const files = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`Sounds/${i}.ogg`, "voice"]));
+  await run(store, dist({ [`${packs[0].folder}.toc`]: toc("1.0.0"), ...files }), { autoNotes: true });
+  const notes = indexV2(store).packs[packs[0].folder].notes;
+  assert.ok(notes.length <= 5000);
+  assert.match(notes, /Added voice: 600/);
+  assert.match(notes, /\d+ more changes included in the counts above\.$/);
+});
+
+test("automatic notes count each quests side apart and list a row they share once", async () => {
+  const store = memoryStore();
+  const sides = ["SpokenQuestsAudioAlliance_deDE", "SpokenQuestsAudioHorde_deDE"];
+  const questPacks = sides.map((folder) => ({ folder, section: "quests", lang: "deDE" }));
+  const names = "generated/npc_name_lookups.lua";
+  const sideFiles = (folder, clips) => ({
+    [`${folder}.toc`]: toc("1.0.0"),
+    [names]: 'Pack.Names = {\n\t[2] = "Thrall"\n}',
+    ...Object.fromEntries(clips.map((clip) => [`Sounds/${clip}.ogg`, clip])),
+  });
+  const built = distOf({ [sides[0]]: sideFiles(sides[0], ["1-accept"]), [sides[1]]: sideFiles(sides[1], ["2-accept", "3-accept"]) });
+  await run(store, built, { packs: questPacks, autoNotes: true });
+  const [alliance, horde] = sides.map((folder) => indexV2(store).packs[folder].notes);
+  assert.equal(alliance, horde);
+  assert.match(alliance, /### Alliance\n\n- Added voice: 1\n/);
+  assert.match(alliance, /### Horde\n\n- Added voice: 2\n/);
+  assert.equal(alliance.match(/«Thrall»/g).length, 1);
+});
+
+test("notes that cannot be generated leave the release without them", async () => {
+  const store = memoryStore();
+  const lookup = (text) => ({ [`${packs[0].folder}.toc`]: toc("1.0.0"), "Data/Sounds.lua": `pack = {\n\t[42] = { file = "42", len = 2, text = "${text}" },\n}` });
+  const old = lookup("Old");
+  await run(store, dist(old));
+  store.objects.delete(`blobs/${sha256Text(old["Data/Sounds.lua"])}`);
+  const lines = [];
+  const out = await run(store, dist(lookup("New")), { autoNotes: true, now: later, log: (line) => lines.push(line) });
+  assert.deepEqual(out.changed, [packs[0].folder]);
+  assert.equal(indexV2(store).packs[packs[0].folder].notes, undefined);
+  assert.ok(lines.some((line) => line.startsWith("no release notes: Missing published data")));
+});
+
+test("notes somebody wrote are published in place of the automatic ones", async () => {
+  const store = memoryStore();
+  await run(store, dist({ [`${packs[0].folder}.toc`]: toc("1.0.0"), "Sounds/1.ogg": "one" }), { notes: "Neue Stimmen", autoNotes: true });
+  assert.equal(indexV2(store).packs[packs[0].folder].notes, "Neue Stimmen");
+});
+
 test("a publish that finds index.json behind index-v2.json brings it up to date", async () => {
   const store = memoryStore();
   const d = dist({ "SpokenPlacesAudio_deDE.toc": "toc", "s/1.ogg": "one" });
@@ -639,10 +737,15 @@ test("a staged publish leaves both indexes as they were, with its manifest and b
 
 test("a staged release carries its notes into what promoting lists", async () => {
   const store = memoryStore();
-  const out = await stage(store, { "s/1.ogg": "eins" }, { notes: "Erste Version" });
-  assert.equal(out.staged.packs[stimmenFolder].notes, "Erste Version");
+  const out = await stage(store, {
+    "Sounds/s/1.ogg": "eins",
+    "Data/Sounds.lua": 'pack = {\n\t[1] = { file = "s\\\\1", len = 2, text = "Erste Stimme" },\n}',
+  }, { autoNotes: true });
+  const notes = out.staged.packs[stimmenFolder].notes;
+  assert.match(notes, /Added voice · s\/1 «Erste Stimme»/);
+  assert.equal(out.staged.notes, notes);
   await promoting(store, out.staged);
-  assert.equal(indexV2(store).packs[stimmenFolder].notes, "Erste Version");
+  assert.equal(indexV2(store).packs[stimmenFolder].notes, notes);
 });
 
 test("a staged publish of nothing new stages nothing", async () => {
@@ -776,4 +879,56 @@ test("delisting again after index.json failed to write takes the pack out of it 
   assert.deepEqual(out.delisted, []);
   assert.equal(index(store).packs.SpokenPlacesAudio_deDE, undefined);
   assert.deepEqual(index(store).addons, SPOKEN);
+});
+
+// A Retail pack is listed where a Manager from before `clients` never looks.
+const midnight = { slug: "midnight", name: "Midnight", official: true };
+const retailFolder = "SpokenPlacesAudio_deDE_midnight";
+const retailPacks = [{ folder: retailFolder, section: "places", lang: "deDE", team: midnight, clients: ["retail"] }];
+const retailDist = (files = {}) => distOf({ [retailFolder]: { [`${retailFolder}.toc`]: toc("1.0.0"), ...files } });
+
+test("a Retail pack is listed in retailPacks alone, and Classic's packs stay as they were", async () => {
+  const store = await legacyChannel();
+  await run(store, distOf({ SpokenPlacesAudio_frFR: { "SpokenPlacesAudio_frFR.toc": "toc" } }), { packs: [{ folder: "SpokenPlacesAudio_frFR", section: "places", lang: "frFR" }], now: later });
+  const before = indexV2(store);
+  assert.ok(!("retailPacks" in before));
+  await run(store, retailDist(), { packs: retailPacks, now: new Date("2026-10-20T00:00:00Z") });
+  const v2 = indexV2(store);
+  assert.deepEqual(v2.packs, before.packs);
+  assert.deepEqual(Object.keys(v2.retailPacks), [retailFolder]);
+  assert.deepEqual(v2.retailPacks[retailFolder].clients, ["retail"]);
+  assert.equal(index(store).packs[retailFolder], undefined);
+
+  // A Classic release after it keeps it, and its own next one builds on it.
+  await run(store, distOf({ SpokenPlacesAudio_frFR: { "SpokenPlacesAudio_frFR.toc": "toc 2" } }), { packs: [{ folder: "SpokenPlacesAudio_frFR", section: "places", lang: "frFR" }], now: new Date("2026-10-21T00:00:00Z") });
+  assert.deepEqual(indexV2(store).retailPacks, v2.retailPacks);
+  const next = await run(store, retailDist({ "s/1.ogg": "eins" }), { packs: retailPacks, bump: "minor", now: new Date("2026-10-22T00:00:00Z") });
+  assert.equal(next.version, "1.1.0");
+});
+
+test("a Retail pack is staged, promoted and delisted in its own list", async () => {
+  const store = await legacyChannel();
+  const { staged } = await run(store, retailDist(), { packs: retailPacks, stage: true, now: later });
+  await promoting(store, staged);
+  assert.deepEqual(Object.keys(indexV2(store).retailPacks), [retailFolder]);
+  assert.equal(indexV2(store).packs[retailFolder], undefined);
+  await delist({ store, signingKey: keys.privateKey, folders: [retailFolder], log: quiet });
+  assert.deepEqual(indexV2(store).retailPacks, {});
+});
+
+test("a Retail pack never takes a Classic folder, nor a Classic pack a Retail one", async () => {
+  const store = await legacyChannel();
+  const plain = "SpokenPlacesAudio_deDE";
+  const retailPlain = [{ ...retailPacks[0], folder: plain }];
+  await assert.rejects(run(store, distOf({ [plain]: { [`${plain}.toc`]: "toc" } }), { packs: retailPlain, now: later }), /a folder with no team slug is Classic's/);
+  await run(store, retailDist(), { packs: retailPacks, now: later });
+  const { clients: _, ...classic } = retailPacks[0];
+  await assert.rejects(run(store, retailDist({ "s/1.ogg": "eins" }), { packs: [classic], now: new Date("2026-10-20T00:00:00Z") }), /is a Retail pack on the channel/);
+  await assert.rejects(run(store, retailDist(), { packs: [{ ...retailPacks[0], clients: ["retail", "forever"] }], now: new Date("2026-10-20T00:00:00Z") }), /is Retail's alone/);
+
+  const other = await legacyChannel();
+  await run(other, retailDist(), { packs: [classic], now: later });
+  await assert.rejects(run(other, retailDist({ "s/1.ogg": "eins" }), { packs: retailPacks, now: new Date("2026-10-20T00:00:00Z") }), /is a Classic pack on the channel/);
+  const { staged } = await run(memoryStore(), retailDist(), { packs: retailPacks, stage: true, now: later });
+  await assert.rejects(promoting(other, staged), /is a Classic pack on the channel/);
 });

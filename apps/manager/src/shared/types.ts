@@ -1,7 +1,7 @@
 // The one file the main process and the window both import: what the app talks about.
 
-/** The game versions Spoken runs on, by their folder: `_forever_` (Forever), `_classic_era_`, `_anniversary_`. */
-export type Flavor = 'forever' | 'classic_era' | 'anniversary'
+/** The game versions Spoken runs on, by their folder: `_forever_` (Forever), `_classic_era_`, `_anniversary_`, `_retail_`. */
+export type Flavor = 'forever' | 'classic_era' | 'anniversary' | 'retail'
 
 /** One World of Warcraft install: a flavor folder such as `...\World of Warcraft\_forever_`. */
 export interface GameInstall {
@@ -16,7 +16,7 @@ export interface GameInstall {
   flavor: Flavor
   /** The Blizzard product code from `.build.info` / `.flavor.info`, e.g. `wow_forever`. */
   product: string
-  /** What the player calls it: "WoW: Forever", "WoW: Classic Era", "WoW: Anniversary". */
+  /** What the player calls it: "WoW: Forever", "WoW: Classic Era", "WoW: Anniversary", "WoW: Retail". */
   label: string
   /** `1.60.1.70450`, when `.build.info` says. */
   gameVersion?: string
@@ -28,11 +28,12 @@ export interface GameInstall {
 
 /**
  * The game versions Spoken runs on, as publishers/spoken/spoken.md says: made and tested on
- * Forever (`_forever_`), and installs on Classic Era and Anniversary. The scan lists no other.
+ * Forever (`_forever_`), and installs on Classic Era, Anniversary and Retail. The scan lists no other. Which voice
+ * packs a game gets is a matter of each pack (shared/clients.ts).
  */
-export const SUPPORTED_FLAVORS: Flavor[] = ['forever', 'classic_era', 'anniversary']
+export const SUPPORTED_FLAVORS: Flavor[] = ['forever', 'classic_era', 'anniversary', 'retail']
 
-/** `_forever_, _classic_era_ or _anniversary_`, for the texts that tell the player which folder to pick. */
+/** `_forever_, _classic_era_, _anniversary_ or _retail_`, for the texts that tell the player which folder to pick. */
 export const FLAVOR_FOLDER_LIST = SUPPORTED_FLAVORS.map((f) => `_${f}_`).join(', ').replace(/, ([^,]*)$/, ' or $1')
 
 export function isSupportedFlavor(flavor: Flavor): boolean {
@@ -100,6 +101,8 @@ export interface Product {
   icon?: string
   /** The donation page of the team that released a voice pack, as the channel names it. */
   donation?: string
+  /** Read through supportsGame: a missing list does not mean every game. */
+  clients?: readonly Flavor[]
 }
 
 /**
@@ -154,6 +157,8 @@ export interface CommunityPack {
   license?: string
   /** `2026-10-18`. */
   addedAt: string
+  /** Read through supportsGame: a missing list does not mean every game. */
+  clients?: readonly Flavor[]
 }
 
 /** The folder a community pack installs as. */
@@ -196,7 +201,7 @@ export type InstallState =
   | 'update-available'
   /** Installed, newer than anything released (a development build, or a pre-release not offered). */
   | 'ahead'
-  /** Its folders are junctions or symlinks: a developer's checkout. Never touched. */
+  /** One of its folders is a junction or symlink, or the AddOns folder is a link into a git checkout. Never touched. */
   | 'linked'
   /** Installed by hand, or by another tool, and no release is known to compare. */
   | 'unknown'
@@ -284,6 +289,24 @@ export interface Settings {
   /** The last announcement the player closed; one with a new id shows again. */
   dismissedAnnouncement: string
 }
+
+export interface AudioOutside {
+  on: boolean
+  /** The position a waiting or running move leads to; null with no move under way. */
+  wanted: boolean | null
+  /** Why it cannot be turned on, in plain words; null when it can, and while it is on, since it can always go off. */
+  blocked: string | null
+  /** The name of the AddOns or Interface folder when it is a link: a game the manager does not list may use it too. */
+  linked: string | null
+  /** With it on, the pack folders whose sound files are still in AddOns: only packs the manager installed move. */
+  left: string[]
+}
+
+/** The product id of the job that moves voice files. */
+export const VOICE_FILES = 'voice-files'
+
+/** The first Spoken that looks for a pack's clips outside AddOns. */
+export const AUDIO_OUTSIDE_SPOKEN = '3.17.0'
 
 export const SHARING_CHOICES = ['unset', 'on', 'off'] as const
 export const CONTRIBUTION_NAME_MAX_LENGTH = 200
@@ -374,16 +397,24 @@ export type JobPhase =
   | 'error'
   | 'cancelled'
 
+export function jobEnded(job: JobProgress): boolean {
+  return job.phase === 'done' || job.phase === 'error' || job.phase === 'cancelled'
+}
+
 export interface JobProgress {
   jobId: string
   gameId: string
+  /** Jobs with the same one run one at a time. Set by the queue. */
+  lane?: string
   productId: string
   /** A repair is an install of the version already there. */
-  action: 'install' | 'repair' | 'uninstall' | 'publish'
+  action: 'install' | 'repair' | 'uninstall' | 'publish' | 'move'
   phase: JobPhase
-  /** Bytes of the download or upload so far and its total. */
+  /** Bytes of the download or upload so far and its total, unless `unit` says otherwise. */
   received: number
   total: number
+  /** What `received` and `total` count when that is not bytes. */
+  unit?: 'files'
   bytesPerSecond: number
   /** The version being installed. */
   version?: string
@@ -407,6 +438,8 @@ export interface Snapshot {
   /** The manager's own update, as last sent: a window opened later still shows it. */
   updater?: import('./api').UpdaterState
   sharingStatus?: SharingStatus
+  /** The last progress of each job under way, and how each game's last move of voice files ended. */
+  jobs?: JobProgress[]
 }
 
 export type StoreId = 'curseforge' | 'github'

@@ -198,6 +198,35 @@ describe('syncPacks', () => {
   })
 })
 
+describe('syncPacks downloads at once', () => {
+  /** The most blob requests open together while a pack of `count` clips of `size` bytes installs. */
+  async function peak(count: number, size: number): Promise<number> {
+    const files: Record<string, string> = { [`${PACK}.toc`]: 'toc' }
+    for (let i = 0; i < count; i++) files[`Sounds/${i}.ogg`] = String(i).padEnd(size, '.')
+    const { manifest, base } = await channel({ ...v1, files })
+    let open = 0
+    let most = 0
+    const fetchImpl: typeof fetch = async (input, init) => {
+      most = Math.max(most, ++open)
+      await new Promise((r) => setTimeout(r, 50))
+      open--
+      return fetch(input, init)
+    }
+    const game = await makeGame(tmpDir())
+    await syncPacks(game, { product, manifests: [manifest], baseUrl: base }, ctx(tmpDir(), { fetchImpl }))
+    expect(folderFiles(game)).toEqual(files)
+    return most
+  }
+
+  it('fetches many small clips at once, so the round trips do not cap the speed', async () => {
+    expect(await peak(150, 30)).toBe(64)
+  })
+
+  it('fetches fewer large clips at once, so a slow line does not starve one of them', async () => {
+    expect(await peak(30, 600 * 1024)).toBe(12)
+  })
+})
+
 describe('syncPacks backup removal', () => {
   it('a backup the game holds open fails with nothing changed and the live folder intact', async () => {
     const game = await makeGame(tmpDir())

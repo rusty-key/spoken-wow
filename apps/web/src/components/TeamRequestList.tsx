@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useUiText } from "@/components/UiTextProvider";
 import { localeHref, type Lang } from "@/lib/lang";
+import { GAME_LABELS } from "@/lib/game";
 import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
 import { requestLangName as label } from "@/lib/teams/branch-text";
@@ -47,6 +48,7 @@ export default function TeamRequestList({ initial }: { initial: TeamRequest[] })
             <div className="flex items-baseline gap-2">
               <span className="font-medium">{request.teamName}</span>
               <span className="text-muted-foreground font-mono text-xs">{request.lang}</span>
+              <span className="text-muted-foreground text-xs">{GAME_LABELS[request.game]}</span>
               <span className="rounded border px-1.5 text-xs uppercase">{t.stateWords[request.state] ?? request.state}</span>
               <span className="text-muted-foreground text-xs">{request.createdAt.slice(0, 10)}</span>
             </div>

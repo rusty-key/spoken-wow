@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +7,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { seedDatabase } from "../../../lib/test-db.mjs";
-import { buildLookup, localeEntries, lookupPath, packLua } from "./lookup.mjs";
+import { buildLookup, contentRows, localeEntries, lookupPath, packLua } from "./lookup.mjs";
+import { bookIdsIn, booksLua } from "./lua.mjs";
 import { pageChecksum } from "./naming.mjs";
 
 test("English's lookup stays in the pack folder", () => {
@@ -95,6 +96,13 @@ test("English's pack carries no index: the addon's own is English", () => {
 
 const MINTED = "n0b8f4e2a-1c1d-4f7e-9a51-2a0c9d6c7e11";
 
+/** An empty book info file, as book-info.mjs writes one. */
+function placed() {
+  const path = join(mkdtempSync(join(tmpdir(), "readables-book-info-")), "book-info.json");
+  writeFileSync(path, '{ "books": {} }\n');
+  return path;
+}
+
 test("a pack keeps pages English lacks out of the index older addons read", () => {
   const lua = packLua("esES", [
     { pageId: 38, file: "38", durationSec: 3 },
@@ -137,6 +145,31 @@ test("an absorbed page keeps the file its take was cut to under the real numeric
   assert.match(lua, /\[38\] = \{ file = "n1b2c", len = /);
 });
 
+test("a pack's content is the books Books.lua does not have, pages of its books left out", () => {
+  const rows = [
+    { pageId: "15", bookId: "15" },
+    { pageId: MINTED, bookId: "15" },
+    { pageId: "16", bookId: "16" },
+    { pageId: "n2page", bookId: "n2" },
+  ];
+  const books = bookIdsIn(booksLua([{ pageId: 15, bookId: 15, pageNumber: 1, title: "Crates", text: "Three." }]));
+  assert.deepEqual([...books], [15]);
+  assert.deepEqual(contentRows(rows, books).map((row) => row.pageId), [16, "n2page"]);
+  assert.equal(contentRows(rows, books)[0].bookId, 16);
+  assert.deepEqual(contentRows(rows, books, "retail").map((row) => row.pageId), [15, MINTED, 16, "n2page"]);
+});
+
+test("a minted book id is read back from Books.lua", () => {
+  const lua = booksLua([{ pageId: MINTED, bookId: "n1", pageNumber: 1, title: "Instructions", text: "Wanderer." }]);
+  assert.deepEqual([...bookIdsIn(lua)], ["n1"]);
+});
+
+test("a pack's content follows its registration, in the pack's file", () => {
+  const lua = packLua("esMX", CLIPS, null, ["SpokenPackContent = SpokenPackContent or {}"]);
+  assert.match(lua, /SpokenReadablesAudioPacks\[ADDON_NAME\] = pack\n\nSpokenPackContent = SpokenPackContent or \{\}\n$/);
+  assert.doesNotMatch(packLua("esMX", CLIPS), /SpokenPackContent/);
+});
+
 // Needs DATABASE_URL naming a migrated test database (spoken_ci_pin), as an owner that bypasses
 // row-level security; skipped without one.
 test("a release's lookup lists its own team's live take of a page, and a build outside one the plain team's", {
@@ -161,13 +194,52 @@ test("a release's lookup lists its own team's live take of a page, and a build o
 
     const out = join(mkdtempSync(join(tmpdir(), "readables-lookup-")), "Sounds.lua");
     process.env.SPOKEN_RELEASE_TEAM = b.id;
-    await buildLookup({ lang, out });
+    await buildLookup({ lang, out, bookInfo: placed() });
     assert.match(readFileSync(out, "utf8"), /Words of B\./);
     assert.doesNotMatch(readFileSync(out, "utf8"), /Words of A\./);
     delete process.env.SPOKEN_RELEASE_TEAM;
-    await buildLookup({ lang, out });
+    await buildLookup({ lang, out, bookInfo: placed() });
     assert.match(readFileSync(out, "utf8"), /Words of A\./);
     assert.doesNotMatch(readFileSync(out, "utf8"), /Words of B\./);
+  } finally {
+    delete process.env.SPOKEN_RELEASE_TEAM;
+    seed?.cleanup();
+  }
+});
+
+test("a Retail team's lookup has Retail's words of a page both games have, a book Classic never gave out, and its own index", {
+  skip: process.env.DATABASE_URL ? false : "DATABASE_URL is not set",
+}, async () => {
+  const seed = seedDatabase();
+  try {
+    const { sql, lit } = seed;
+    // Only a language Spoken builds in has an index, and those are the real ones.
+    const lang = "enUS";
+    const teams = { public: seed.team(lang, { packName: "slug" }), retail: seed.team(lang, { packName: "slug", game: "retail" }) };
+    const page = 900_000_000 + randomInt(1e8);
+    const lineId = `b:${page}`;
+    const neverHad = 691;
+    for (const [schema, words] of [["public", "Classic page."], ["retail", "Retail page."]]) {
+      seed.onCleanup(`delete from "${schema}"."entity_name" where "name" = 'Xq ${page}'`);
+      seed.onCleanup(`delete from "${schema}"."book_line" where "lineId" = ${lit(lineId)}`);
+      seed.onCleanup(`delete from "${schema}"."book_page" where "lineId" = ${lit(lineId)}`);
+      sql(`insert into "${schema}"."book_page" ("lineId", "pageTextId", "bookId", "pageNumber") values (${lit(lineId)}, ${page}, '${neverHad}', ${page})`);
+      sql(`insert into "${schema}"."book_line" ("lineId", "lang", "version", "isCurrent", "origin", "title", "text")
+           values (${lit(lineId)}, ${lit(lang)}, 1, true, 'extracted', 'Xq ${page}', ${lit(words)})`);
+      seed.take({ team: teams[schema].id, source: "readables", lang, file: String(page), lineId, sha256: "a".repeat(64) });
+    }
+    const out = join(mkdtempSync(join(tmpdir(), "readables-lookup-")), "Sounds.lua");
+    const built = async (team) => {
+      process.env.SPOKEN_RELEASE_TEAM = team.id;
+      await buildLookup({ lang, out, bookInfo: placed() });
+      return readFileSync(out, "utf8");
+    };
+    const retail = await built(teams.retail);
+    assert.match(retail, new RegExp(`\\[${page}\\] = \\{ file = "${page}", len = 1\\.5, text = "Retail page\\." \\}`));
+    assert.doesNotMatch(retail, /Classic page/);
+    assert.ok(retail.includes(`[${pageChecksum("Retail page.")}] = ${page}`));
+    assert.match(retail, /\textraIndex = \{/);
+    assert.doesNotMatch(await built(teams.public), new RegExp(`file = "${page}"`));
   } finally {
     delete process.env.SPOKEN_RELEASE_TEAM;
     seed?.cleanup();
@@ -194,9 +266,44 @@ test("a voice actor team's lookup lists its recording of a page, with the page's
 
     const out = join(mkdtempSync(join(tmpdir(), "readables-lookup-")), "Sounds.lua");
     process.env.SPOKEN_RELEASE_TEAM = actors.id;
-    await buildLookup({ lang, out });
+    await buildLookup({ lang, out, bookInfo: placed() });
     const lua = readFileSync(out, "utf8");
     assert.match(lua, new RegExp(`\\[${page}\\] = \\{ file = "${page}", len = 2\\.5, text = "Words today\\." \\}`));
+  } finally {
+    delete process.env.SPOKEN_RELEASE_TEAM;
+    seed?.cleanup();
+  }
+});
+
+test("a language's pack carries, as content, a book contributed in that language alone", {
+  skip: process.env.DATABASE_URL ? false : "DATABASE_URL is not set",
+}, async () => {
+  const seed = seedDatabase();
+  try {
+    const { sql, lit } = seed;
+    const lang = seed.language();
+    const team = seed.team(lang);
+    const book = `n${randomInt(1e8)}-0000-4000-8000-000000000000`;
+    const pages = [`${book.slice(0, 9)}-1111-4000-8000-000000000001`, `${book.slice(0, 9)}-1111-4000-8000-000000000002`];
+    seed.onCleanup(`delete from "book_line" where "lineId" in (${pages.map((page) => lit(`b:${page}`)).join(", ")})`);
+    seed.onCleanup(`delete from "book_page" where "bookId" = ${lit(book)}`);
+    pages.forEach((page, i) => {
+      sql(`insert into "book_page" ("lineId", "bookId", "pageNumber") values (${lit(`b:${page}`)}, ${lit(book)}, ${i + 1})`);
+      sql(`insert into "book_line" ("lineId", "lang", "version", "isCurrent", "origin", "title", "text")
+           values (${lit(`b:${page}`)}, ${lit(lang)}, 1, true, 'contributed', 'Informe Xq', ${lit(`Página ${i + 1}.`)})`);
+    });
+    seed.take({ team: team.id, source: "readables", lang, file: pages[0], lineId: `b:${pages[0]}`, sha256: "c".repeat(64) });
+
+    const out = join(mkdtempSync(join(tmpdir(), "readables-lookup-")), "Sounds.lua");
+    process.env.SPOKEN_RELEASE_TEAM = team.id;
+    await buildLookup({ lang, out, bookInfo: placed() });
+    const lua = readFileSync(out, "utf8");
+    const content = lua.slice(lua.indexOf("SpokenPackContent ="));
+    assert.ok(content.includes(`addon = ADDON_NAME, language = "${lang}", section = "readables",`));
+    assert.ok(content.includes(`["${book}"] = { title = "Informe Xq", pages = { "${pages[0]}", "${pages[1]}" } },`));
+    assert.ok(content.includes(`["${pages[1]}"] = { book = "${book}", number = 2, text = "Página 2." },`));
+    await assert.rejects(buildLookup({ lang, out, bookInfo: join(tmpdir(), "no-such-book-info.json") }),
+      /make readables-book-info/);
   } finally {
     delete process.env.SPOKEN_RELEASE_TEAM;
     seed?.cleanup();

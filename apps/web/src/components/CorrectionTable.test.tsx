@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -9,13 +9,15 @@ import type { NpcSummary } from "@/lib/contributions/triage";
 
 vi.mock("next/navigation", async (actual) => ({
   ...(await actual<typeof import("next/navigation")>()),
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: refreshMock }),
 }));
 
 const fetchMock = vi.fn();
+const refreshMock = vi.fn();
 
 beforeEach(() => {
   fetchMock.mockReset();
+  refreshMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(cleanup);
@@ -28,12 +30,13 @@ const row: CorrectionRow = {
   closest: 0,
   quest: { title: "Domina el raptor", questId: 197, stage: "progress", classWord: false },
   npc: { npcId: 715, npcName: "Hemet Nesingwary" },
-  client: { family: "forever", label: "Forever 1.60.1", version: "1.60.1", buildNumber: "70638" },
+  clients: [{ family: "forever", label: "Forever 1.60.1", version: "1.60.1", buildNumber: "70638" }],
   locale: "esMX",
   count: 1,
   createdAt: "2026-11-24T05:54:00Z",
   status: "new",
   title: null,
+  book: null,
   after: "¿Cómo va la cacería de Tethis?",
   readerGender: null,
   body: null,
@@ -227,4 +230,146 @@ test("a search that finds nothing says to enter the speaker by hand", async () =
   fetchMock.mockResolvedValueOnce(Response.json({ matches: [] }));
   await user.type(screen.getByPlaceholderText("Find by name or id"), "Nobody");
   expect(await screen.findByText("Nothing by that name or id. Enter it below.")).toBeTruthy();
+});
+
+const pageRow: CorrectionRow = {
+  ...row,
+  quest: null,
+  npc: null,
+  title: "Translated Tale p.4",
+  wordings: [{ ...row.wordings[0], lineId: "b:n2", editHref: "/readables", before: "The city was broken" }],
+  after: "A plan asunder",
+  book: {
+    title: "Translated Tale",
+    number: 4,
+    match: { kind: "correction", lineId: "b:n2", current: "The city was broken", via: "moderator" },
+    label: "Correction · Translated Tale p.4",
+    href: "/readables/r/n2",
+    sentOwners: [{ kind: "item", id: 270312 }],
+    matchedOwners: [{ kind: "item", id: 272124 }],
+    candidates: [
+      {
+        key: "verse",
+        answer: { bookId: "verse", pageNumber: 4 },
+        label: "Translated Tale p.4",
+        bookId: "verse",
+        lineId: "b:v3",
+        excerpt: "El plan hecho añicos",
+        owner: { kind: "item", id: 270312 },
+        href: "/readables/r/v3",
+      },
+    ],
+  },
+};
+
+test("a page's correction can be moved to another book of its title", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[pageRow]} />
+    </LangProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Wrong book?" }));
+  await user.click(screen.getByRole("button", { name: "This one" }));
+
+  expect(fetchMock.mock.calls[0][0]).toBe("/api/contributions/page?lang=esMX");
+  expect(sent(0)).toEqual({ id: 7, bookId: "verse", pageNumber: 4 });
+  expect(refreshMock).toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "This one" })).toBeNull();
+});
+
+test("a page's correction links the ids of both books to Wowhead", () => {
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[pageRow, { ...pageRow, id: 8, book: { ...pageRow.book!, sentOwners: [] } }]} />
+    </LangProvider>,
+  );
+  expect(screen.getAllByRole("link", { name: "item #272124" })[0].getAttribute("href")).toBe("https://www.wowhead.com/forever/mx/item=272124");
+  expect(screen.getAllByRole("link", { name: "item #270312" })).toHaveLength(1);
+  expect(screen.getAllByText("no id")).toHaveLength(1);
+});
+
+test("a page's correction can start a new book, under the client's id or another", async () => {
+  fetchMock.mockImplementation(async () => Response.json({ ok: true }));
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[pageRow]} />
+    </LangProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Wrong book?" }));
+  await user.click(screen.getByRole("button", { name: "New book" }));
+  const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Item or object id" });
+  expect(field.value).toBe("270312");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Kind of id" }), "object");
+  await user.clear(field);
+  await user.type(field, "175084");
+  expect(screen.getByRole("link", { name: "object #175084" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Start a new book" }));
+  expect(sent(0)).toEqual({ id: 7, newBook: true, owner: { kind: "object", id: 175084 } });
+});
+
+test("a new book is not offered the id that opens the book being left", async () => {
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[{ ...pageRow, book: { ...pageRow.book!, matchedOwners: pageRow.book!.sentOwners } }]} />
+    </LangProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Wrong book?" }));
+  await user.click(screen.getByRole("button", { name: "New book" }));
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Item or object id" }).value).toBe("");
+});
+
+test("a refused move says why and keeps the choices open", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ error: "its page is already written" }, { status: 409 }));
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[pageRow]} />
+    </LangProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Wrong book?" }));
+  await user.click(screen.getByRole("button", { name: "This one" }));
+
+  expect(await screen.findByText("its page is already written")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "This one" })).toBeTruthy();
+  expect(refreshMock).not.toHaveBeenCalled();
+});
+
+test("a move that lands leaves another row's open choices alone", async () => {
+  let land = (_: Response) => {};
+  fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (land = resolve)));
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[pageRow, { ...pageRow, id: 8 }]} />
+    </LangProvider>,
+  );
+  const [first, second] = screen.getAllByRole("button", { name: "Wrong book?" });
+  await user.click(first);
+  await user.click(screen.getByRole("button", { name: "This one" }));
+  await user.click(second);
+  await user.type(screen.getByRole("combobox", { name: "Book" }), "Tale");
+
+  land(Response.json({ ok: true }));
+  await waitFor(() => expect(refreshMock).toHaveBeenCalled());
+  expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Book" }).value).toBe("Tale");
+});
+
+test("a row open for editing is not moved, as the move would lose the edit", async () => {
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="esMX">
+      <CorrectionTable source="readables" initial={[pageRow]} />
+    </LangProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Edit text" }));
+  await user.click(screen.getByRole("button", { name: "Wrong book?" }));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "This one" }).disabled).toBe(true);
+  expect(screen.getByText(/Cancel the edit first/)).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Cancel edit" }));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "This one" }).disabled).toBe(false);
 });

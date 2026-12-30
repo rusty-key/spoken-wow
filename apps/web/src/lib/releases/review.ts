@@ -45,7 +45,7 @@ async function waitingRun(client: PoolClient, runId: string): Promise<ReleaseRun
   const run = rows[0];
   if (!run) throw none;
   if (run.state === "superseded") throw new ReviewError("A newer version of this pack replaced it; review that one.", 409);
-  if (run.state === "approved") throw new ReviewError("It is approved already, and being listed.", 409);
+  if (run.state === "approved") throw new ReviewError("It is approved already.", 409);
   if (run.state !== "awaiting_review") throw new ReviewError("It is not waiting for review.", 409);
   return run;
 }
@@ -210,7 +210,7 @@ export async function waitingReviews(): Promise<WaitingVersion[]> {
   const rows = await withTeam(ALL_TEAMS, async (client) => {
     const { rows } = await client.query<WaitingRow>(
       `select r."id", r."teamId", t."slug", t."name", r."lang", r."section", r."version", r."requestedBy",
-              r."createdAt", r."error", r."notes", r."state" = 'approved' as "approving", ${SINCE} as "since",
+              r."createdAt", r."error", coalesce(r."notes", r."staged"->>'notes') as "notes", r."state" = 'approved' as "approving", ${SINCE} as "since",
               ${STARTED} as "startedAt", ${SELECTED} as "selected", had."id" as "hadId", r."icon"
          ${waitingFrom(HAD)} order by r."createdAt"`,
     );

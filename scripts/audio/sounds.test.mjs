@@ -5,7 +5,7 @@
 // holds its own team's take alone, and a build outside a release the plain packs' team's.
 import { execFile, execFileSync } from "node:child_process";
 import { randomInt } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -16,6 +16,7 @@ import assert from "node:assert/strict";
 
 import { readPieceLengths, writePieceLengths } from "../../pipelines/lib/pieces.mjs";
 import { seedDatabase } from "../../pipelines/lib/test-db.mjs";
+import { cacheSuffix } from "../lib/encodings.mjs";
 
 const SOUNDS = join(dirname(fileURLToPath(import.meta.url)), "sounds.mjs");
 const seed = seedDatabase();
@@ -181,6 +182,45 @@ test("a release's pointers record the takes they hold, by version and hash", { s
   }
 });
 
+test("a take whose voice has effects ships the Ogg made with them, and a local build is told to make it", { skip }, async () => {
+  const { sql, lit } = seed;
+  const effects = "lowshelf=120:-1.5";
+  const key = `ogg-q0-44k+${effects}`;
+  const [spoken, wet] = ["5".repeat(64), "6".repeat(64)];
+  const fileName = `xq-${randomInt(1e9)}`;
+  const history = mkdtempSync(join(tmpdir(), "history-"));
+  sql(`insert into "quest_line" ("lineId", "lang", "version", "isCurrent", "origin", "source", "fileName", "text", "originalText")
+       values ('q:2:accept', ${lit(lang)}, 1, true, 'extracted', 'quest', ${lit(fileName)}, 'Hi.', 'Hi.')`);
+  seed.take({ source: "quests", lang, file: `quests/${fileName}.mp3`, lineId: "q:2:accept", team: b.id, sha256: spoken, origin: "generated", voice: "scourge-male-dark" });
+  sql(`insert into "voice_effect" ("teamId", "lang", "key", "effects") values (${lit(b.id)}, ${lit(lang)}, 'scourge', ${lit(effects)})`);
+  encoded("quests", B_SHA);
+  encoded("quests", spoken);
+  sql(`insert into "take_encoding" ("source", "sha256", "profile", "encodedSha256", "bytes", "durationSec")
+       values ('quests', ${lit(spoken)}, ${lit(key)}, ${lit(wet)}, 9, 2.5)`);
+  const env = {
+    PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_RELEASE_TEAM: b.id, SPOKEN_ARCHIVE_URL: "https://archive.invalid/", SPOKEN_QUESTS_AUDIO_HISTORY: history,
+  };
+  const store = join(ROOT, "build", "quests", lang, "audio");
+  const run = (more) => promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "quests"], { env: { ...env, ...more } });
+  try {
+    await run({ SPOKEN_CLIP_POINTERS: "1" });
+    assert.equal(readFileSync(join(store, "quests", `${fileName}.ogg`), "utf8"), `spoken-clip-pointer encodings/${wet} 9\n`);
+    assert.equal(JSON.parse(readFileSync(join(store, "durations.json"), "utf8"))[`quests/${fileName}`], 2.5);
+
+    mkdirSync(join(history, "blobs", "takes"), { recursive: true });
+    for (const sha of [B_SHA, spoken]) writeFileSync(join(history, "blobs", "takes", sha), "master");
+    await run({});
+    assert.equal(readFileSync(join(store, "voice-effects.tsv"), "utf8"), `quests/${fileName}.mp3\t${cacheSuffix(key)}\t${key}\n`);
+  } finally {
+    sql(`delete from "voice_effect" where "lang" = ${lit(lang)}`);
+    sql(`delete from "take_encoding" where "source" = 'quests' and "sha256" in (${lit(B_SHA)}, ${lit(spoken)})`);
+    sql(`delete from "take" where "lang" = ${lit(lang)} and "file" = ${lit(`quests/${fileName}.mp3`)}`);
+    sql(`delete from "quest_line" where "lang" = ${lit(lang)} and "lineId" = 'q:2:accept'`);
+    rmSync(history, { recursive: true, force: true });
+    removeBuild("quests");
+  }
+});
+
 const encoders = (() => {
   try {
     execFileSync("ffmpeg", ["-version"], { stdio: "ignore" });
@@ -298,6 +338,34 @@ test("a release ships a quests line cut into pieces as a folder of pointers, and
         break;
       }
     }
+  }
+});
+
+test("a bark ships whole though its take was cut, as the addon plays its one file", { skip }, async () => {
+  const { sql, lit } = seed;
+  const [sha, whole] = ["3".repeat(64), "4".repeat(64)];
+  const gameFile = 900_000_000 + randomInt(1e8);
+  const [[race, gender, flavor, voice]] = sql(`select "race", "gender", "flavor", "voice_for"("race", "gender", "flavor") from "flavor"
+       where "voice_for"("race", "gender", "flavor") is not null limit 1`);
+  const stem = `barks/n${gameFile}-${voice}`;
+  sql(`insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version", "isCurrent", "origin", "text")
+       values (${gameFile}, ${lit(race)}, ${lit(gender)}, ${lit(flavor)}, 'greeting', ${lit(lang)}, 1, true, 'extracted', 'Hi. You.')`);
+  seed.take({ team: b.id, source: "quests", lang, file: `${stem}.mp3`, lineId: `n:${gameFile}:${race}-${gender}-${flavor}`, sha256: sha });
+  sql(`insert into "take_encoding" ("source", "sha256", "profile", "encodedSha256", "bytes", "durationSec")
+       values ('quests', ${lit(B_SHA)}, 'ogg-q0-44k', ${lit(OGG_SHA)}, 7, 1.4), ('quests', ${lit(sha)}, 'ogg-q0-44k', ${lit(whole)}, 9, 2)`);
+  sql(`insert into "take_pieces" ("source", "sha256", "profile", "method", "encodedSha256s", "bytes", "lengthsSec")
+       values ('quests', ${lit(sha)}, 'ogg-q0-44k', 'pauses', array[${lit("5".repeat(64))}, ${lit("6".repeat(64))}], '{4, 5}', '{1, 1}')`);
+  const out = join(ROOT, "build", "quests", lang, "audio");
+  const env = { PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id, SPOKEN_ARCHIVE_URL: "https://archive.invalid/" };
+  try {
+    await promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "quests"], { env });
+    assert.equal(readFileSync(join(out, `${stem}.ogg`), "utf8"), `spoken-clip-pointer encodings/${whole} 9\n`);
+  } finally {
+    sql(`delete from "npc_bark" where "gameFile" = ${gameFile}`);
+    sql(`delete from "take" where "sha256" = ${lit(sha)}`);
+    sql(`delete from "take_pieces" where "sha256" = ${lit(sha)}`);
+    sql(`delete from "take_encoding" where "sha256" in (${lit(sha)}, ${lit(B_SHA)})`);
+    removeBuild("quests");
   }
 });
 

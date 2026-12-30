@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Explorer } from "@/components/readables/Explorer";
-import { bookFacets, isCorpusEmpty } from "@/lib/readables/catalogue";
+import { listedBookFacets, isCorpusEmpty } from "@/lib/readables/catalogue";
 import AudioPage, { AudioPageEmpty } from "@/components/catalogue/AudioPage";
 
 export const metadata: Metadata = { title: "Readables · Spoken" };
@@ -25,7 +25,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   await requireBackstage(lang);
   let books;
   try {
-    books = await bookFacets(lang);
+    books = await listedBookFacets(lang);
   } catch (error) {
     // Said on the page rather than thrown at it. On any database that has the migration and
     // no rows this is the normal state, and a stack trace is the wrong way to tell somebody

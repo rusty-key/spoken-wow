@@ -8,9 +8,11 @@
  * show which ones landed. English regenerate, matching that route.
  */
 import { requireRegenerate } from "@/lib/generation/authz";
+import { BASE_LANG } from "@/lib/lang";
 import type { CachedCreature } from "@/lib/npc/creature-cache";
 import { voiceForDisplay, type DisplayVoice } from "@/lib/npc/display-voices";
 import { getResolutions, resolutionKey } from "@/lib/npc/store";
+import { gameOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +44,9 @@ export async function POST(request: Request) {
       c.displays.every((d) => Number.isInteger(d?.displayId) && typeof d.probability === "number"),
   );
 
-  const rows = await getResolutions(valid.map((c) => ({ npcKind: "creature" as const, npcId: c.npcId })));
+  // English, whose right it was checked by.
+  const game = await gameOf(BASE_LANG);
+  const rows = await getResolutions(game, valid.map((c) => ({ npcKind: "creature" as const, npcId: c.npcId })));
   const memo = new Map<number, Promise<DisplayVoice>>();
   const resolve = (displayId: number) => {
     if (!memo.has(displayId)) memo.set(displayId, voiceForDisplay(displayId));

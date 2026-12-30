@@ -77,7 +77,7 @@ describe("teamsVoicing", () => {
     const teams = await teamsVoicing(lang);
     // "test-view-0d-…" sorts before "test-view-b-…", the reverse of the order they were made in.
     expect(teams.map((team) => team.id)).toEqual([a, d, b]);
-    expect(teams[2]).toEqual({ id: b, slug: slugs.get(b), name: slugs.get(b) });
+    expect(teams[2]).toEqual({ id: b, slug: slugs.get(b), name: slugs.get(b), game: "classic" });
   });
 
   it("lists every team of a language none of whose teams has plain packs, by name", async () => {

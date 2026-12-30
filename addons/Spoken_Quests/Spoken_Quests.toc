@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 120105, 120107
 ## Title: |cffb48cffSpoken|r |cff6cb8ffQuests|r
 ## Notes: Quest and gossip dialogue read aloud through Spoken. Restores quest and gossip voiceovers on supported clients.
 ## Notes-deDE: Quest- und Gesprächsdialoge, vorgelesen durch Spoken. Stellt die Quest- und Gesprächs-Vertonungen auf unterstützten Clients wieder her.
@@ -10,7 +10,7 @@
 ## Notes-koKR: Spoken으로 퀘스트와 잡담 대사를 소리 내어 읽습니다. 지원되는 클라이언트에서 퀘스트와 잡담 음성을 복원합니다.
 ## Notes-zhCN: 通过 Spoken 朗读任务和闲聊对话。在受支持的客户端上恢复任务和闲聊语音。
 ## Notes-zhTW: 透過 Spoken 朗讀任務和閒聊對話。在受支援的客戶端上恢復任務和閒聊語音。
-## Version: 3.15.1
+## Version: 3.19.0
 ## IconTexture: Interface\AddOns\Spoken_Quests\icon.tga
 ## SavedVariables: SpokenQuestsSettings
 ## Dependencies: Spoken
@@ -44,6 +44,7 @@ Locale\Names\deDE.lua [AllowLoadTextLocale deDE]
 Locale\Names\esES.lua [AllowLoadTextLocale esES]
 Locale\Names\esMX.lua [AllowLoadTextLocale esMX]
 Locale\Names\frFR.lua [AllowLoadTextLocale frFR]
+Locale\Names\koKR.lua [AllowLoadTextLocale koKR]
 Locale\Names\ptBR.lua [AllowLoadTextLocale ptBR]
 Locale\Names\ruRU.lua [AllowLoadTextLocale ruRU]
 Locale\Names\zhCN.lua [AllowLoadTextLocale zhCN]

@@ -66,8 +66,7 @@ export function jobCommand(runDir, { kind = "release", section, lang, bump = "pa
     "release.mjs",
     [
       section, lang, `--bump=${bump}`, ...(team ? [`--team=${team}`] : []), ...(stage ? [`--stage=${join(runDir, "staged.json")}`] : []),
-      // A file, as notes run to many lines.
-      ...(notes ? [`--notes=${join(runDir, "notes.md")}`] : []),
+      ...(notes ? [`--notes=${join(runDir, "notes.md")}`] : ["--auto-notes"]),
       // The site recorded the icon the run builds with; a job.json from before it did has none.
       ...(icon === undefined ? [] : [`--icon=${icon ? join(runDir, "icon.tga") : ""}`]),
     ],

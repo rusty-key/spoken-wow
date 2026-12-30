@@ -5,10 +5,10 @@
 import { ALL_TEAMS, queryIn, type TeamId } from "@/lib/db";
 import { PROFILE } from "@/lib/takes/encode";
 
-import { isProfile, PROFILES } from "../../../scripts/lib/encodings.mjs";
+import { encodingKeySql, isProfile, PROFILES } from "../../../scripts/lib/encodings.mjs";
 
-/** A take row `t`'s profile: $3 when given, else its team's. */
-export const PROFILE_SQL = `coalesce($3::text, (select tm."packProfile" from "team" tm where tm."id" = t."teamId"), '${PROFILE}')`;
+/** What a take row `t` is encoded as: in the profile $3 when given, else in its team's. */
+export const KEY_SQL = encodingKeySql(`coalesce($3::text, (select tm."packProfile" from "team" tm where tm."id" = t."teamId"), '${PROFILE}')`, "t");
 
 export async function profileOption(args: string[]): Promise<{ team: TeamId; profile: string } | null> {
   const value = (name: string) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);

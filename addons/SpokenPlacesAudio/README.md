@@ -2,15 +2,15 @@
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
+## Made a better voice? Send it to us: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+
 Narrated zone lore for **[Spoken](https://www.curseforge.com/wow/addons/spoken)**'s Places module. This addon is data only — it does nothing on its own.
 
-## The voice, as of 0.3.0
+## The voice
 
-Every line was re-recorded with a new narrator — picked for the tone the lore deserves rather than for getting a first pass made cheaply — and the names of NPCs and places now go through a pronunciation dictionary, so Lordaeron sounds the same in every line it appears in.
+With this many lines, some readings will land flat and some names will come out wrong. If a line reads badly, report it: the Report button beside a playing story opens that line on [spoken.quest](https://spoken.quest), and per-line re-rolls follow what comes in.
 
-That doesn't make it finished. With this many lines, some readings will still land flat and some names will still come out wrong. If a line reads badly, report it: the Report button beside a playing story opens that line on [spoken.rusty.one](https://spoken.rusty.one), and per-line re-rolls follow what comes in.
-
-The **lore text** was rewritten in the same release to describe the world as a vanilla character finds it. Where a line's text gets fixed, its narration is regenerated — so an occasional re-download is expected.
+The lore describes the world as a vanilla character finds it. Where a line's text gets fixed, its narration is regenerated — so an occasional re-download is expected.
 
 ## Installing
 
@@ -18,7 +18,7 @@ Install **Spoken** first; this pack is inert without it. Extract into `Interface
 
 ## Compatibility
 
-For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.0.0 or later.
+For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.15.0 or later. Outland is not covered. This pack does not load on Retail, where Spoken plays packs made by the community.
 
 ## Support
 

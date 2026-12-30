@@ -7,6 +7,7 @@
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 
 vi.mock("@/lib/session", () => ({ currentSession: async () => null }));
@@ -30,7 +31,7 @@ let boss: { id: string; file: string };
 let fx: Awaited<ReturnType<typeof createFixtures>>;
 
 beforeEach(async () => {
-  fx = await createFixtures();
+  fx = await createFixtures(DEFAULT_GAME);
   lang = await uniqueLang();
   await asSystem.query(`update "language" set "enabled" = true where "code" = $1`, [lang]);
   forgetLanguages();

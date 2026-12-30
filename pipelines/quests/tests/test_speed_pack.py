@@ -357,8 +357,16 @@ def test_a_new_pack_is_created_with_its_language_and_section(tmp_path, monkeypat
     [(method, path, body)] = calls
     assert (method, path) == ("POST", "/api/v1/packs")
     assert body["id"] == "maker-quests-enus-x200" and body["lang"] == "enUS" and body["section"] == "quests"
+    assert body["game"] == "classic"
     assert body["url"].endswith("/maker-quests-enus-x200-v2.5.0/SpokenCommunity_maker-quests-enus-x200.zip")
     assert body["version"] == "2.5.0" and len(body["sha256"]) == 64
+
+
+def test_a_copy_is_listed_for_its_sources_game():
+    assert speed_pack.game_of("## Interface: 120105, 120107\n") == "retail"
+    assert speed_pack.game_of("## Interface: 11509, 20506, 16001\n") == "classic"
+    assert speed_pack.game_of("## Interface: 11509, 120105\n") == "classic"
+    assert speed_pack.game_of("## Title: x\n") == "classic"
 
 
 def test_a_listed_pack_gets_a_newer_version(tmp_path, monkeypatch):

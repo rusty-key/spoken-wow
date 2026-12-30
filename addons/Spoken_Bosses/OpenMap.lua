@@ -67,8 +67,9 @@ local function RowBossName(item)
 	return name, tonumber(index)
 end
 
+local function ReadItem(frame) return frame.item end
 local function RowItem(frame)
-	local ok, item = pcall(function() return frame.item end)
+	local ok, item = pcall(ReadItem, frame)
 	return ok and item or nil
 end
 
@@ -84,7 +85,13 @@ end
 
 -- Hooks the boss rows under `parent`, and its other buttons to look again once a click has filled
 -- the list: OpenMap draws rows from a pool as a tab opens.
-local function Scan(parent)
+local Scan
+local function ScanChildren(ok, ...)
+	if not ok then return end
+	for i = 1, select("#", ...) do Scan(select(i, ...)) end
+end
+
+Scan = function(parent)
 	if not hooked[parent] and parent.HookScript then
 		local item = RowItem(parent)
 		if type(item) == "table" and item.kind == "row" then
@@ -96,9 +103,7 @@ local function Scan(parent)
 		end
 	end
 	if not parent.GetChildren then return end
-	local ok, children = pcall(function() return { parent:GetChildren() } end)
-	if not ok then return end
-	for _, child in ipairs(children) do Scan(child) end
+	ScanChildren(pcall(parent.GetChildren, parent))
 end
 
 local pending
@@ -158,6 +163,15 @@ local function OpenMapLoaded()
 	return IsAddOnLoaded and IsAddOnLoaded("OpenMap") or false
 end
 
+-- OpenMap builds its view from a click on the world map, so no other click matters.
+local function SyncMouseWatch()
+	if view or not WorldMapFrame or (WorldMapFrame.IsShown and not WorldMapFrame:IsShown()) then
+		events:UnregisterEvent("GLOBAL_MOUSE_UP")
+	else
+		events:RegisterEvent("GLOBAL_MOUSE_UP")
+	end
+end
+
 local setup
 local function Setup()
 	if setup or not OpenMapLoaded() then return end
@@ -168,7 +182,14 @@ local function Setup()
 		OpenMapAPI.RegisterCallback(Bosses, "OpenMap_DungeonMapHidden", "OpenMapDungeonMapHidden")
 	end
 	FindView()
-	if not view then events:RegisterEvent("GLOBAL_MOUSE_UP") end
+	if not view and WorldMapFrame and WorldMapFrame.HookScript then
+		WorldMapFrame:HookScript("OnShow", function()
+			C_Timer.After(0, FindView)
+			SyncMouseWatch()
+		end)
+		WorldMapFrame:HookScript("OnHide", SyncMouseWatch)
+	end
+	SyncMouseWatch()
 end
 
 events:RegisterEvent("PLAYER_ENTERING_WORLD")

@@ -18,6 +18,8 @@ manager: true
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
+## Made a better voice? Send it to us: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+
 <!-- only:curseforge -->
 **Install this and get the lot.** It holds no audio itself — it is a few kilobytes that pulls in all four sound packs as dependencies, so your addon manager fetches them for you.
 <!-- /only -->
@@ -50,7 +52,11 @@ Most players want less than this. An Alliance character only ever hears Alliance
 
 ## Why the audio is split at all
 
-A quest belongs to a side when its questgiver does: an NPC hostile to the Horde and friendly to the Alliance hands out Alliance quests. Givers who talk to both sides — the goblins in Booty Bay and Gadgetzan, and every other neutral hub — land in Shared Quests, so their lines play for everyone.
+Quests only one side can take are in that side's pack. Quests both sides can take, such as those in Booty Bay, Gadgetzan and other neutral hubs, are in Shared Quests.
+
+## Compatibility
+
+For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.15.0 or later. These packs do not load on Retail, where Spoken plays packs made by the community.
 
 ## What this is
 
@@ -62,5 +68,3 @@ A rework of the original [AI VoiceOver](https://github.com/mrthinger/wow-voiceov
 - proper voicing of sounds — `<hic>` produces the sound of a hiccup, not the word
 - tons of pronunciation fixes
 - more natural-sounding performance
-
-The audio is Ogg Vorbis rather than MP3 as of 1.2.0, which is most of why the packs are a fraction of the size they used to be for the same lines. Nothing was re-recorded.

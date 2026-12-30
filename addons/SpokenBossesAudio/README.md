@@ -2,6 +2,8 @@
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
+## Made a better voice? Send it to us: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+
 Narrated boss stories for **[Spoken](https://www.curseforge.com/wow/addons/spoken)**'s Bosses module. This addon is data only: it does nothing on its own.
 
 ## Installing
@@ -10,7 +12,7 @@ Install **Spoken** first; this pack is inert without it. Extract into `Interface
 
 ## Compatibility
 
-For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.7.0 or later.
+For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.15.0 or later. This pack does not load on Retail, where Spoken plays packs made by the community.
 
 ## Credits
 

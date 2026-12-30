@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { useUiText } from "@/components/UiTextProvider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { AudioState } from "@/lib/audio-state";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
 
@@ -123,12 +124,13 @@ export function BatchGenerate({
   onClick,
 }: {
   total: number;
-  state: "missing" | "stale" | "current" | undefined;
+  state: AudioState | undefined;
   /** Which word the count is of: lines, or pages. */
   noun: "line" | "page";
   onClick: () => void;
 }) {
   const t = useUiText().catalogue.row.batch;
+  if (state === "untranslated") return null;
   const count = total.toLocaleString();
   const what =
     noun === "page" ? (total === 1 ? t.pageOne : t.pageMany) : total === 1 ? t.one : t.many;

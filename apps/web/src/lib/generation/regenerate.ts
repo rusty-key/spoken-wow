@@ -14,12 +14,13 @@
  * a property of the text that will be sent. The corpus's `generatable` flag cannot answer it,
  * having been computed in Python from text that nobody could edit yet.
  */
+import { regenerateBark } from "@/lib/barks/regenerate";
 import { durationOf } from "@/lib/places/tools";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { audioRelPath } from "@/lib/audio";
 import type { CorpusLine } from "@/lib/corpus";
 import { lineIndex } from "@/lib/quests/catalogue";
-import { baseLineId } from "@/lib/contributions/naming";
+import { baseLineId, isBarkLineId } from "@/lib/contributions/naming";
 import { readIgnores } from "@/lib/quests/ignores";
 import { overrideOf } from "@/lib/quests/override";
 import { markSpoken, readOverrides } from "@/lib/quests/overrides";
@@ -32,7 +33,7 @@ import { directedTurns, shapedText, takeHash } from "./files";
 import { layoutOf } from "./layout";
 import { PROVIDER_NAME } from "./providers";
 import { currentConfig } from "./settings";
-import { NARRATOR_VOICE } from "./narration";
+import { NARRATOR_VOICE, slotsOf } from "./narration";
 import { npcDirections } from "./npc-direction";
 import type { Speaker } from "./speakers/speaker";
 import { BUSY, withTakeLock } from "./lock";
@@ -83,6 +84,8 @@ export async function regenerateLine(
   createdBy: string,
   options: { speaker: Speaker; lang?: Lang; batchId?: string },
 ): Promise<RegenerateResult> {
+  // A bark belongs to an NPC type, not to the corpus's speakers, so it is never in the line index.
+  if (isBarkLineId(lineId)) return regenerateBark(lineId, createdBy, options);
   const lang = options.lang ?? BASE_LANG;
   const { speaker } = options;
   const group = await resolve(lineId, lang);
@@ -144,17 +147,6 @@ export async function regenerateLine(
     return { ok: false, failure: failure("auth", voices.error) };
   }
 
-  const voiceId = voices.ids.get(line.voice);
-  if (!voiceId) {
-    return {
-      ok: false,
-      failure: failure(
-        "voice-missing",
-        `${speaker.missing(line.voice)}. Create it on /voices before generating this line.`,
-      ),
-    };
-  }
-
   const outcome = await withTakeLock("quests", file, async (): Promise<RegenerateResult> => {
     const [config, npcDirectionOf] = await Promise.all([currentConfig(lang), npcDirections(lang)]);
     // Inside spokenText and not bolted on at the request, because these are characters the
@@ -166,11 +158,16 @@ export async function regenerateLine(
     const npc = npcDirectionOf(line);
     const layout = layoutOf(speaker.provider, speaker.modelId);
     const spokenText = shapedText(source, lang, line, layout, config.raceTags, npc);
-    // VoiceStudio is sent no sounds, so a line that is only one has nothing left to say.
-    if (spokenText.trim() === "") {
+    // Empty for a rewrite that is only a voice marker, whose name would otherwise be read aloud,
+    // and for a line that is only a sound on VoiceStudio, which is sent none.
+    const slots = slotsOf(spokenText, line.voice);
+    if (slots.length === 0) {
       return {
         ok: false,
-        failure: failure("bad-request", `nothing for ${PROVIDER_NAME[speaker.provider]} to say: the line is only a sound`),
+        failure: failure(
+          "bad-request",
+          `nothing for ${PROVIDER_NAME[speaker.provider]} to say: the line is only a sound or a voice marker`,
+        ),
       };
     }
     // A capitalised <stage direction> is the game narrating, not the NPC talking, and a
@@ -181,12 +178,14 @@ export async function regenerateLine(
     const narrated = parts.some((part) => part.speaker === "narrator");
     const multi = narrated || parts.some((part) => part.voice);
 
-    for (const slot of new Set(parts.map((part) => part.slot))) {
+    for (const slot of slots) {
       if (voices.ids.has(slot)) continue;
       const why =
-        slot === NARRATOR_VOICE && narrated
-          ? "a line with stage directions"
-          : "a line that hands a stretch to it";
+        slot === line.voice
+          ? "this line"
+          : slot === NARRATOR_VOICE && narrated
+            ? "a line with stage directions"
+            : "a line that hands a stretch to it";
       return {
         ok: false,
         failure: failure(
@@ -196,6 +195,8 @@ export async function regenerateLine(
       };
     }
 
+    const voiceId = voices.ids.get(line.voice) ?? voices.ids.get(slots[0])!;
+
     const speech = await speaker.speak({
       turns: multi
         ? parts.map((part) => ({
@@ -203,7 +204,7 @@ export async function regenerateLine(
             voiceId: voices.ids.get(part.slot)!,
             instructions: part.instructions,
           }))
-        : [{ text: spokenText, voiceId, instructions: parts[0]?.instructions }],
+        : [{ text: spokenText, voiceId, instructions: parts[0].instructions }],
       lang,
       dialogue: multi,
     });
@@ -238,7 +239,7 @@ export async function regenerateLine(
         // `line.text`, not `source`: code cannot tell a rewrite's respellings from a real change of
         // wording, and a respelling must never reach the screen. Tokens as the voice said them, or
         // a subtitle names the player over a voice saying "adventurer".
-        shownText: speakQuestTokens(line.text, lang, line.playerGender),
+        shownText: speakQuestTokens(line.text, lang, line.playerGender, line.game),
       },
       // A clip ffprobe cannot read still commits, with no length: the pack build measures
       // what is missing.

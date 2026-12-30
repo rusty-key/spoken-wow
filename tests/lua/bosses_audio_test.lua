@@ -34,6 +34,8 @@ local function Pack(addon, language, bitrate, bosses)
 end
 local function Setup(locale, voice, fallback, packs, story)
     stub.SetLocale(locale)
+    -- Auto: the Text Language is the client's, as read at load.
+    H.ReadText(nil)
     local language = _G.SpokenEnv.Addon.db.profile.Language
     language.Voice, language.Fallback = voice, fallback
     _G.SpokenBossesAudioPacks = packs
@@ -72,7 +74,8 @@ do
     clip = Setup("enUS", "auto", "enUS", { SpokenBossesAudio = Pack("SpokenBossesAudio", "enUS", 128, WORDED) })
     Expect("a pack's words in the client's language caption the story", clip.present.transcript, "Pack words.")
     clip = Setup("deDE", "auto", "enUS", { SpokenBossesAudio = Pack("SpokenBossesAudio", "enUS", 128, WORDED) })
-    Expect("an English pack on a German client leaves the story as it was", clip.present.transcript, "He led the Brotherhood.")
+    Expect("an English pack on a German client, no German story: the words its voice says", clip.present.transcript, "Pack words.")
+    Expect("...timed, those being the recording's", clip.present.timings, "0 1")
     clip = Setup("deDE", "auto", "enUS", { SpokenBossesAudio_deDE = Pack("SpokenBossesAudio_deDE", "deDE", 128, WORDED) })
     Expect("a German pack on a German client captions its words, over an English-only story", clip.present.transcript, "Pack words.")
     Expect("...timed, those being the recording's", clip.present.timings, "0 1")
@@ -85,9 +88,24 @@ do
     Expect("...and so are the times", clip.present.timings, "0 1")
     Setup("enUS", "auto", "enUS", { SpokenBossesAudio = Pack("SpokenBossesAudio", "enUS", 128, WORDED) })
     _G.SpokenBossStories[36]["edwin vancleef"] = nil
-    Expect("a boss with no story in core still has no clip: new content needs a core release",
-        Bosses:StoryClip(36, "edwin vancleef"), nil)
+    clip = Bosses:StoryClip(36, "edwin vancleef")
+    Expect("a boss with no story in core is told in its pack's words, in the Text Language",
+        clip and clip.present.transcript, "Pack words.")
+    Setup("deDE", "auto", "enUS", { SpokenBossesAudio = Pack("SpokenBossesAudio", "enUS", 128, WORDED) })
+    _G.SpokenBossStories[36]["edwin vancleef"] = nil
+    clip = Bosses:StoryClip(36, "edwin vancleef")
+    Expect("...else in an English pack's", clip and clip.present.transcript, "Pack words.")
+    Setup("deDE", "frFR", "enUS", { SpokenBossesAudio_frFR = Pack("SpokenBossesAudio_frFR", "frFR", 128, WORDED) })
+    _G.SpokenBossStories[36]["edwin vancleef"] = nil
+    Expect("...but not in a pack's words in a third language", Bosses:StoryClip(36, "edwin vancleef"), nil)
 end
+
+-- On Auto, the Text Language is the client's, and a text pack in it is read as one chosen would be.
+Setup("deDE", "auto", "enUS", nil, { "He led the Brotherhood.", deDE = "Er führte die Bruderschaft." })
+_G.Spoken:RegisterText("deDE", "bosses", { stories = { [36] = { ["edwin vancleef"] = "Er war ihr Anführer." } } })
+clip = Bosses:StoryClip(36, "edwin vancleef")
+Expect("Auto on a German client: a German text pack's story", clip.present.transcript, "Er war ihr Anführer.")
+_G.SpokenEnv.Texts:Reset()
 
 clip = Setup("deDE", "auto", "none", { SpokenBossesAudio = Pack("SpokenBossesAudio", "enUS", 128) })
 Expect("German client, English pack, fallback none: text only", tostring(clip.path) .. "|" .. tostring(clip.textOnly), "nil|true")

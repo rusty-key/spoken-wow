@@ -15,7 +15,7 @@
  * addon artifact to keep up to date.
  */
 import { regenerateBookLine } from "@/lib/readables/regenerate";
-import { requireIn, requireSpeaker } from "@/lib/generation/authz";
+import { requireIn, requireSpeakerToKeep } from "@/lib/generation/authz";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +24,8 @@ export async function POST(request: Request) {
   if (denied) return denied;
 
   // After the role check, never instead of it: a key is a credential, not a permission.
-  const { speaker, denied: noKey } = await requireSpeaker(session.user.id, lang);
-  if (noKey) return noKey;
+  const { speaker, denied: refused } = await requireSpeakerToKeep(session.user.id, lang);
+  if (refused) return refused;
 
   const body = (await request.json().catch(() => ({}))) as { lineId?: unknown };
   if (typeof body.lineId !== "string" || !body.lineId) {

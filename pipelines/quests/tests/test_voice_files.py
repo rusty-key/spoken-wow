@@ -143,6 +143,54 @@ def test_a_languages_greeting_reaches_each_speakers_own_file():
     assert tables["npc_gossip_file_lookups"][1] == {5: {"Geh zu Gryan.": "abc-human-male-warrior"}}
 
 
+def test_gossip_voice_replacements_are_addressable_by_the_original_stem():
+    lines = [
+        line(5, "human-male-official", line_id="g:abc:m", file_name="m-abc", source="gossip"),
+        line(1, "human-male-official", line_id="g:abc:m", file_name="m-abc", source="gossip"),
+        line(5, "human-male-official", line_id="g:abc:m", file_name="m-abc",
+             source="gossip", npc_type="gameobject"),
+    ]
+    corpus = {"lines": lines, "npcs": [
+        *CORPUS["npcs"], dict(npc(5, None, None, None, npc_type="gameobject"), voice="narrator-male"),
+    ]}
+    before = build_tables(with_voice_files(corpus, stored_stems(["gossip/m-abc.ogg"])))
+    after = build_tables(with_voice_files(corpus, stored_stems([
+        "gossip/m-abc.ogg", "gossip/m-abc-human-male-warrior.ogg", "gossip/m-abc-narrator-male.ogg",
+    ])))
+    assert before["npc_gossip_voice_lookups"][1] == {}
+    assert after["npc_gossip_voice_lookups"][1] == {5: {"abc": "abc-human-male-warrior"}}
+    assert after["object_gossip_voice_lookups"][1] == {5: {"abc": "abc-narrator-male"}}
+    ignored = build_tables(with_voice_files(corpus, stored_stems(["gossip/m-abc-human-male-warrior.ogg"])),
+                           {"g:abc:m"})
+    assert ignored["npc_gossip_voice_lookups"][1] == {}
+
+
+def test_a_gossip_voice_uses_one_reachable_alias_for_every_player_gender():
+    rows = [line(5, "human-male-official", line_id=f"g:abc:{gender}", file_name=f"{gender}-abc",
+                 source="gossip") for gender in ("m", "f")]
+    corpus = {"lines": rows, "npcs": CORPUS["npcs"]}
+    aliases = {"abc": ["deDE-local"]}
+    partial = stored_stems(["gossip/m-abc-human-male-warrior.ogg",
+                            "gossip/f-deDE-local-human-male-warrior.ogg"])
+    assert with_voice_files(corpus, partial, aliases)["lines"] == rows
+
+    complete = partial | {"gossip/m-deDE-local-human-male-warrior"}
+    voiced = with_voice_files(corpus, complete, aliases)
+    assert [row["fileName"] for row in voiced["lines"]] == [
+        "m-deDE-local-human-male-warrior", "f-deDE-local-human-male-warrior",
+    ]
+    tables = build_tables(voiced)
+    assert tables["npc_gossip_voice_lookups"][1] == {5: {"abc": "deDE-local-human-male-warrior"}}
+    locale = [{"lineId": "g:abc", "originalText": "Go to Gryan.", "localeText": "Geh zu Gryan."}]
+    assert locale_tables(voiced, locale)["npc_gossip_file_lookups"][1] == {
+        5: {"Geh zu Gryan.": "deDE-local-human-male-warrior"},
+    }
+
+    both = complete | {"gossip/f-abc-human-male-warrior"}
+    assert [row["fileName"] for row in with_voice_files(corpus, both, aliases)["lines"]] == [
+        "m-abc-human-male-warrior", "f-abc-human-male-warrior",
+    ]
+
 
 def test_a_gendered_greeting_keeps_one_file_for_both_players_until_both_have_the_voice():
     rows = [line(5, "human-male-official", line_id="g:abc:m", file_name="m-abc", source="gossip"),
@@ -347,3 +395,16 @@ def test_the_model_map_names_bodies():
     tables = build_tables(GUARD)
     assert tables["body_model_lookups"][1][119159] == "gnome-male"
     assert tables["body_model_lookups"][1][119563] == "human-female"
+
+
+def test_a_split_npc_that_only_gives_quests_lists_its_bodies():
+    corpus = {**REVELER, "lines": [line(15906, "dwarf-male-standard")]}
+    stems = stored_stems(["quests/109-accept.mp3", "quests/109-accept-gnome-male-standard.mp3"])
+    tables = build_tables(with_voice_files(corpus, stems))
+    assert set(tables["npc_bodies_lookups"][1][15906]) == {"dwarf-male", "gnome-male", "gnome-female"}
+
+
+def test_an_unsplit_npc_that_only_gives_quests_lists_no_bodies():
+    corpus = {**REVELER, "lines": [line(15906, "dwarf-male-standard")], "npcBodies": []}
+    tables = build_tables(with_voice_files(corpus, stored_stems(["quests/109-accept.mp3"])))
+    assert tables["npc_bodies_lookups"][1] == {}

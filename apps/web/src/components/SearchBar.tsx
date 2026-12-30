@@ -18,6 +18,7 @@ import {
 import { CLIENT_FILTER_OPTIONS } from "@/components/ClientSelect";
 import LevelBound from "@/components/LevelBound";
 import { useUiText } from "@/components/UiTextProvider";
+import { DEFAULT_GAME } from "@/lib/game";
 import { DEFAULT_CLIENT_FILTER, type ClientFilter } from "@/lib/contributions/client";
 import { BROADCAST_OPTIONS, type BroadcastStatus } from "@/lib/broadcast/status";
 import type { MadeByFacets } from "@/lib/takes/made-by";
@@ -37,6 +38,8 @@ type Props = {
   onClearAll: () => void;
   /** Editor and up: the ones who act on reports, so the ones who filter by them. */
   canTriage: boolean;
+  /** May generate here, so has voices of their own to filter by. */
+  canVoice: boolean;
   /** The model and author options; present only for somebody working in the language. */
   madeBy?: MadeByFacets;
   /** The viewer records here, so the search answers whether each line is recorded. */
@@ -63,7 +66,7 @@ const labelOf = (options: readonly Option[], value: string) =>
 const capital = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
-  { query, filters, facets, onQuery, onFilters, onClearAll, canTriage, madeBy, recordable, counts },
+  { query, filters, facets, onQuery, onFilters, onClearAll, canTriage, canVoice, madeBy, recordable, counts },
   ref,
 ) {
   const text = useUiText();
@@ -167,6 +170,7 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
   add("flavor", f.flavor, filters.flavor && capital(filters.flavor), { flavor: undefined });
   add("voice", f.voice, filters.voice && capital(filters.voice), { voice: undefined });
   add("noNarrator", f.noNarrator, filters.noNarrator ? v.hidden : undefined, { noNarrator: undefined });
+  add("voiceReady", f.voiceReady, filters.voiceReady ? v.yes : undefined, { voiceReady: undefined });
   add("playerGender", f.playerGender, filters.playerGender ? labelOf(playerOptions, filters.playerGender) : undefined, { playerGender: undefined });
   add("model", f.model, filters.model, { model: undefined });
   add("author", f.author, filters.author && labelOf(authors, filters.author), { author: undefined });
@@ -252,6 +256,14 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
             )}
             <FilterSelect label={l.character} value={filters.flavor} options={plain(flavorOptions)} onChange={(flavor) => onFilters({ flavor })} />
             <FilterSelect label={f.voice} value={filters.voice} options={plain(facets.voices)} onChange={(voice) => onFilters({ voice })} />
+            {canVoice && (
+              <FilterToggle
+                label={l.voiceReady}
+                hint={fill(l.voiceReadyHint, { missing: facetsText.audio.missing })}
+                checked={filters.voiceReady ?? false}
+                onChange={(voiceReady) => onFilters({ voiceReady })}
+              />
+            )}
             <FilterToggle label={l.noNarrator} checked={filters.noNarrator ?? false} onChange={(noNarrator) => onFilters({ noNarrator })} />
             <FilterSegments
               label={l.playerVersion}
@@ -288,13 +300,15 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
             <FilterToggle label={l.hasNarration} checked={filters.narration ?? false} onChange={(narration) => onFilters({ narration })} />
             {/* Shows only the ignored lines: mixing nobody-will-voice-these back in is not a view anyone asked for. */}
             <FilterToggle label={l.onlyIgnored} checked={filters.ignored ?? false} onChange={(ignored) => onFilters({ ignored })} />
-            <FilterSelect
-              label={f.client}
-              any={facetsText.client[DEFAULT_CLIENT_FILTER]}
-              value={filters.client && filters.client !== DEFAULT_CLIENT_FILTER ? filters.client : undefined}
-              options={clientOptions}
-              onChange={(client) => onFilters({ client: (client ?? DEFAULT_CLIENT_FILTER) as ClientFilter })}
-            />
+            {facets.game === DEFAULT_GAME ? (
+              <FilterSelect
+                label={f.client}
+                any={facetsText.client[DEFAULT_CLIENT_FILTER]}
+                value={filters.client && filters.client !== DEFAULT_CLIENT_FILTER ? filters.client : undefined}
+                options={clientOptions}
+                onChange={(client) => onFilters({ client: (client ?? DEFAULT_CLIENT_FILTER) as ClientFilter })}
+              />
+            ) : null}
           </FilterGroup>
         </>
       }

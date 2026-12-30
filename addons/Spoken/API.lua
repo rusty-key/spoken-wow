@@ -36,13 +36,14 @@ local LAST_VANILLA_DUNGEON = 533
 -- Demon Fall Canyon, Scarlet Enclave and Karazhan Crypts.
 local SOD_DUNGEONS = { [2784] = true, [2856] = true, [2875] = true }
 
---- Whether the client can have the dungeon instance map `map`.
+--- Whether the client can have the dungeon instance map `map`. On Retail the list is only what
+--- content packs made for it bring.
 ---
 --- The data lists instances a client may not have, and the clients without them expose no
 --- C_Map for them, so callers apply this to shared Compendium data themselves.
 function Spoken:IsDungeonOnClient(map)
     local variant = Version and Version.Variant
-    if variant == "forever" or type(map) ~= "number" or map <= LAST_VANILLA_DUNGEON then
+    if variant == "forever" or variant == "retail" or type(map) ~= "number" or map <= LAST_VANILLA_DUNGEON then
         return true
     end
     return variant == "sod" and SOD_DUNGEONS[map] or false
@@ -56,8 +57,13 @@ local RAIDS = {
 }
 local SOD_RAIDS = { [48] = true, [90] = true, [109] = true }
 
---- Whether the instance map `map` is a raid on this client.
+--- Whether the instance map `map` is a raid on this client. A content pack says so of its own
+--- with `raid` in the dungeon's entry.
 function Spoken:IsRaid(map)
+    local dungeon = _G.SpokenDungeons and SpokenDungeons.dungeons and SpokenDungeons.dungeons[map]
+    if dungeon and dungeon.raid ~= nil then return dungeon.raid end
+    -- Classic's list: Retail's map 309 is a dungeon.
+    if not Content:HasBuiltin() then return false end
     return RAIDS[map] or (Version and Version.Variant == "sod" and SOD_RAIDS[map]) or false
 end
 
@@ -70,16 +76,18 @@ Spoken.SITE_URL = "https://spoken.quest"
 --- line's address under it, `language` the language the line was read in. English goes
 --- unprefixed, the address the site serves it at; any other language keeps its prefix, so the
 --- report lands beside that language's line. tests/lua/report_url_contract_test.lua holds
---- these addresses to the site's routes.
+--- these addresses to the site's routes. On Retail it carries `?game=retail`, as a quest or a map
+--- can have one of Classic's ids; add to it with "&" where it has a "?".
 ---@param section string
 ---@param path string
 ---@param language? string
 ---@return string url
 function Spoken:ReportURL(section, path, language)
+    local game = Version.Variant == "retail" and "?game=retail" or ""
     if language and language ~= "enUS" then
-        return ("%s/%s/%s/r/%s"):format(self.SITE_URL, language, section, path)
+        return ("%s/%s/%s/r/%s%s"):format(self.SITE_URL, language, section, path, game)
     end
-    return ("%s/%s/r/%s"):format(self.SITE_URL, section, path)
+    return ("%s/%s/r/%s%s"):format(self.SITE_URL, section, path, game)
 end
 
 --- Public. Whether this Spoken keeps the contract of `required`, the API_VERSION the caller was
@@ -107,6 +115,12 @@ end
 function Spoken:ShowsNarratorFor(key)
     return Addon:PlayerStyle() ~= "none" and Addon:ShowsNarrator({ source = Sources:Get(key) or { key = key } })
         and true or false
+end
+
+--- Ask after PLAYER_ENTERING_WORLD has run: some modules register on it, and their packs are not
+--- counted before.
+function Spoken:NoVoicePacks()
+    return Options:NoVoicePacks()
 end
 
 function Spoken:GetSource(key)
@@ -142,6 +156,8 @@ end
 --       font     = [[Interface\AddOns\...\x.ttf]], -- optional; draws this clip's header, label
 --                                             -- and text, for a script the game's font has no
 --                                             -- glyphs for; the player's size stays
+--       historyActions = { { label = fun(clip), onClick = fun(clip), visible = fun(clip)? } },
+--                                             -- optional; buttons on its Playback History row
 --       timings  = { 0, .42, .61, ... },      -- optional; when each word of the transcript starts,
 --                                             -- in seconds, one per Spoken:CaptionWords(transcript),
 --                                             -- or the same as one string, "0 .42 .61"
@@ -314,6 +330,56 @@ end
 --- draggable, and the subtitles pass clicks through to the host. Additive: guard on the field.
 function Spoken:SetPlayerHost(frame)
     Addon:SetPlayerHost(frame)
+end
+
+--- Public. The player's display options, for an addon that dresses or places its own windows as
+--- Spoken's: style ("subtitle", "minimal", "classic", "dialogueui", "none" or a narrator's id, as
+--- shown now, a preview included), scale (Window Size), locked (Lock Windows), hidePortrait, lines
+--- (caption lines, 1 or 2), subtitleScale (Subtitle Size) and subtitleShadow (its shadow, 0 to 1).
+--- A new table each call, yours to keep. PLAYER_OPTIONS_CHANGED fires when one of them changes.
+---@return table options
+function Spoken:GetPlayerOptions()
+    return Addon:PlayerOptions()
+end
+
+local PLACE_KEYS = { minimal = "Minimal", classic = "Player", dialogueui = "DialogueUI" }
+local POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true,
+    BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
+
+--- Public. Where a window ("minimal", "classic" or "dialogueui") rests while the player has not
+--- placed it: its `point` x, y from the same point of UIParent, in UIParent's units, whatever the
+--- window's size. The player's own place always comes first, and a drag still saves one. Nil for
+--- point gives the window Spoken's default back. One place per window, for every addon: the last
+--- call wins. False for a window Spoken does not have.
+---@param window string
+---@param point string?
+---@param x number?
+---@param y number?
+---@return boolean
+function Spoken:SetPlayerDefaultPlace(window, point, x, y)
+    local key = PLACE_KEYS[window]
+    if not key then return false end
+    if point == nil then
+        Addon.addonPlaces[key] = nil
+    else
+        if not POINTS[point] or type(x) ~= "number" or type(y) ~= "number" then return false end
+        Addon.addonPlaces[key] = { point = point, x = x, y = y }
+    end
+    -- Also when `point` is nil: the window goes back to Spoken's default at once.
+    if not Addon:IsPlayerPlaced(key) and Addon.enabled then
+        if key == "Minimal" then MinimalPlayer:Reset()
+        elseif key == "DialogueUI" then if DialogueUIPlayer and DialogueUIPlayer.Reset then DialogueUIPlayer:Reset() end
+        elseif PlayerFrame.frame then PlayerFrame.frame:Reset() end
+    end
+    return true
+end
+
+--- Public. Whether the player placed a window ("minimal", "classic" or "dialogueui") themselves.
+---@param window string
+---@return boolean
+function Spoken:IsPlayerPlaced(window)
+    local key = PLACE_KEYS[window]
+    return key ~= nil and Addon:IsPlayerPlaced(key)
 end
 
 --- Add a feature addon's rows to Spoken's page, after the narrator style's. build(layout) runs once,
@@ -514,6 +580,14 @@ function Spoken:SuggestNarrator(id)
     if type(id) == "string" then Narrators:Suggest(id) end
 end
 
+--- Public. Ask the player, once ever, whether to turn on a setting of another addon's, where it is
+--- available and not already on: in the welcome window if that is yet to be seen, in a window of
+--- its own if not. `offer` is { title, text, accept, decline, isAvailable, isOn, set(on) }.
+---@param id string
+function Spoken:SuggestOption(id, offer)
+    if type(id) == "string" and type(offer) == "table" then OptionOffer:Suggest(id, offer) end
+end
+
 --- Re-read the speaking clip's presentation -- after a setting changed an action's
 --- label, say. Cheap; the frame rebuilds from the queue every time anyway.
 function Spoken:RefreshPlayer()
@@ -631,6 +705,8 @@ end
 local ZONE_ART = [[Interface\AddOns\Spoken\Textures\Zones\]]
 local ZONE_ICONS = {
     [947] = "Azeroth", [1414] = "Kalimdor", [1415] = "EasternKingdoms",
+    -- Retail's ids for the two.
+    [12] = "Kalimdor", [13] = "EasternKingdoms",
     [1411] = "Durotar", [1412] = "Mulgore", [1413] = "Barrens", [1416] = "AlteracMountains",
     [1417] = "ArathiHighlands", [1418] = "Badlands", [1419] = "BlastedLands", [1420] = "TirisfalGlades",
     [1421] = "Silverpine", [1422] = "WesternPlaguelands", [1423] = "EasternPlaguelands",
@@ -979,6 +1055,19 @@ function Spoken:TextLanguage()
     return Texts:Reading()
 end
 
+--- Whether words in `code` are worth building at load: it is the language this session reads, or one
+--- it may still turn out to read (OpenTextLanguages).
+function Spoken:KeepsText(code)
+    return Texts:Keeps(code)
+end
+
+--- On WoW Forever the character can be unknown until login, and its Text Language with it. Until then,
+--- the codes it may be, a set to read only, and TextLanguage's answer can change. Nil once it is
+--- settled, which is before a module's settings are bound again (BindModuleSettings).
+function Spoken:OpenTextLanguages()
+    return Texts:Open()
+end
+
 --- The Text Language as stored: a code, or nil for Auto.
 function Spoken:TextLanguageChoice()
     return Texts:Choice()
@@ -994,18 +1083,21 @@ end
 
 --- Public. For a text pack (docs/contributors/TEXT-PACKS.md): the words of `section` ("quests",
 --- "readables", "bosses" or "places") in the language `code`. Kept only where `code` is the Text
---- Language; returns whether they were.
+--- Language; returns whether they were. `shipped` is for Spoken's own modules: their words are
+--- read where no pack has any.
 ---@param code string
 ---@param section string
 ---@param data table
+---@param shipped? boolean
 ---@return boolean kept
-function Spoken:RegisterText(code, section, data)
-    return Texts:Register(code, section, data)
+function Spoken:RegisterText(code, section, data, shipped)
+    return Texts:Register(code, section, data, shipped)
 end
 
---- Public. Take a content pack's tables for `section` ("dungeons", "bosses", "readables" or
---- "places"), merged by id over Spoken's own and every other pack's. Returns whether any of them
---- was taken; never raises, so a pack never breaks a login (docs/contributors/CONTENT-PACKS.md).
+--- Public. Take a content pack's tables for `section` ("dungeons", "bosses", "readables",
+--- "places" or "quests"), merged by id over Spoken's own and every other pack's. Returns whether any
+--- of them was taken; never raises, so a pack never breaks a login
+--- (docs/contributors/CONTENT-PACKS.md).
 ---@param section string
 ---@param data table
 ---@return boolean taken
@@ -1018,14 +1110,33 @@ function Spoken:ContentIn(section, kind)
     return Content:Get(section, kind)
 end
 
---- Lay every content pack's `section` over a module's own tables (`tables` keyed by kind), once its
---- data files have run.
-function Spoken:ApplyContent(section, tables)
-    Content:Apply(section, tables)
+--- False on Retail, where the modules' own data is Classic's.
+function Spoken:HasBuiltinContent()
+    return Content:HasBuiltin()
 end
 
---- A text pack's words in `code`, under `section`, `kind` and each key in turn, or nil:
---- Spoken:TextIn("plPL", "readables", "pages", 1234).
+--- Empty a module's own data tables on Retail, and return whether it did. Call it once the data files
+--- have run and before ApplyContent.
+function Spoken:DropBuiltinContent(...)
+    return Content:DropBuiltin(...)
+end
+
+--- Lay every content pack's `section` over a module's own tables (`tables` keyed by kind), once its
+--- data files have run. Voice packs' content arrives later too; `onAdded()` is then called for the
+--- module to rebuild what it built from its tables.
+function Spoken:ApplyContent(section, tables, onAdded)
+    Content:Apply(section, tables, onAdded)
+end
+
+--- The voice pack that added `id`, or something under it, to `section`'s `kind`, or nil where the
+--- id is the module's own or a content pack's.
+function Spoken:ContentOrigin(section, kind, id)
+    return Content:Origin(section, kind, id)
+end
+
+--- A text pack's words in `code`, else those Spoken ships, under `section`, `kind` and each key in
+--- turn, or nil: Spoken:TextIn("plPL", "readables", "pages", 1234). The second value says whether
+--- they are Spoken's own, which a module puts after what the client showed.
 function Spoken:TextIn(code, section, kind, ...)
     return Texts:Get(code, section, kind, ...)
 end
@@ -1108,10 +1219,10 @@ function Spoken:NewCharacterStartProfile()
     return Addon.newCharacterProfile
 end
 
---- AceDB-3.0's New for a feature addon's settings, keeping the character under its realm where the
---- client had none yet as AceDB loaded. Same arguments, same database.
+--- AceDB-3.0's New for a feature addon's settings, keeping the character under its full name
+--- where the client did not know it yet as AceDB loaded. Same arguments, same database.
 function Spoken:NewSettingsDB(name, defaults, defaultProfile)
-    return Addon:NewSettingsDB(name, defaults, defaultProfile)
+    return (Addon:NewSettingsDB(name, defaults, defaultProfile))
 end
 
 --- Whether Spoken's page and minimap menu open Azeroth's Compendium and hold its Unlock switches,
@@ -1221,7 +1332,7 @@ end
 
 --- Public. Pause the queue. The client has no seek, so the line stops and Resume replays it
 --- from its start, or from its sentence where the line is kept as pieces. Returns false where it
---- was already paused.
+--- was already paused, or where nothing is queued.
 ---@return boolean
 function Spoken:Pause()
     return SoundQueue:PauseQueue()
@@ -1293,6 +1404,17 @@ end
 --- yourself. Play, Previous and Skip grey out while disabled.
 function Spoken:CreateRoundButton(parent, kind, name, icon)
     return Actions.NewRound(parent, kind, name, icon)
+end
+
+--- A button at the top of Playback History that opens a module's settings page. Call it before the
+--- window is first opened.
+function Spoken:SetHistoryLink(label, onClick)
+    History.link = { label = label, onClick = onClick }
+end
+
+--- Redraw Playback History if it is open: for a module whose `present.historyActions` labels changed.
+function Spoken:RefreshHistory()
+    History:Refresh()
 end
 
 --- `button`, a Button the caller made, dressed as a square Play button with the game's checkbox for
@@ -1579,6 +1701,7 @@ end
 local FEATURES = {
     stories = true, captions = true, callbacks = true, log = true, narrators = true,
     ["text-packs"] = true, ["interface-packs"] = true, ["content-packs"] = true,
+    ["content-quests"] = true, ["pack-content"] = true,
 }
 
 --- Public. Whether this Spoken has `feature`: a name from docs/spoken/API.md, or "story:<kind>"
@@ -1628,7 +1751,7 @@ local caption = {}
 ---@field totalWeight number   the words' span; the clip's length when `timed`
 ---@field progress? number     the share of the recording played, 0 to 1; nil for a clip with no length
 ---@field speaking boolean
----@field activeWord? integer  the word being read, set only while speaking
+---@field activeWord? integer  the word being read, set only while speaking; nil until the voice reaches the first word
 ---@field timed boolean        the words' times come from the clip's present.timings, not an estimate
 ---@field highlight boolean    the player's Highlight Words, false with Show Words off
 ---@field typewriter boolean   the player's Type Words Out, false with Show Words off
@@ -1720,6 +1843,7 @@ end
 --   SOURCE_REGISTERED  (source)
 --   CONTRIBUTE_SETTINGS_CHANGED ()          the hide-Contribute-buttons setting was toggled
 --   REPORT_SETTINGS_CHANGED     ()          the hide-Report-buttons setting was toggled
+--   PLAYER_OPTIONS_CHANGED      ()          one of GetPlayerOptions' options changed
 --   VOICE_PACKS_LOADED          ()          Spoken_Quests: the quest and gossip voice packs found at login have loaded
 --   COMPENDIUM_FONT_CHANGED     ()          the Compendium's Text Size changed (Spoken:CompendiumFontSize)
 --   DEVELOPER_REGISTERED        ()          Spoken_Developer registered (Spoken:RegisterDeveloper)

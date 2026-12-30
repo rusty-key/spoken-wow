@@ -11,12 +11,14 @@
  * Server-side only: it writes.
  */
 import { db, queryIn } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { memoOn } from "@/lib/memo";
 import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import { matchingLines } from "@/lib/search";
-import { ownerOrAll } from "@/lib/teams/store";
+import { tableOf } from "@/lib/tables";
+import { gameOf, ownerOrAll } from "@/lib/teams/store";
 
 import type { Submission } from "./contributions";
 import { baseLineId } from "./naming";
@@ -48,14 +50,18 @@ export async function hitFrom(submission: Submission, lineId: string): Promise<M
 }
 
 /** One row per line, language and install; a repeat moves lastSeen and takes the newer version. */
-export async function recordMissingAudio(installId: string, hits: readonly MissingAudioHit[]): Promise<void> {
+export async function recordMissingAudio(
+  game: Game,
+  installId: string,
+  hits: readonly MissingAudioHit[],
+): Promise<void> {
   // Deduped first: one statement may not touch the same row twice.
   const unique = new Map<string, MissingAudioHit>();
   for (const hit of hits) unique.set(`${hit.lineId}\u0000${hit.packLang}`, hit);
   if (unique.size === 0) return;
   const rows = [...unique.values()];
   await db().query(
-    `insert into "missing_audio_hit" ("lineId", "packLang", "packVersion", "installId")
+    `insert into ${tableOf(game, "missing_audio_hit")} ("lineId", "packLang", "packVersion", "installId")
      select h."lineId", h."packLang", h."packVersion", $4::uuid
        from unnest($1::text[], $2::text[], $3::text[]) as h ("lineId", "packLang", "packVersion")
      on conflict ("packLang", "lineId", "installId")
@@ -114,6 +120,7 @@ async function hiddenLines(packLang: string): Promise<string[]> {
 
 /** The lines of one pack language, most players first, leaving out what the explorer hides by default. */
 export async function missingAudioRanking(packLang: string): Promise<MissingAudioRow[]> {
+  const game = await gameOf(packLang as Lang);
   const hidden = await hiddenLines(packLang);
   // As the language's team, for the takes "voiced" reads. The hits are shared, so a language
   // nobody owns still lists them, all unvoiced.
@@ -122,7 +129,7 @@ export async function missingAudioRanking(packLang: string): Promise<MissingAudi
     `with ranked as (
        select "lineId", count(*)::int as "installs", max("lastSeen") as "lastSeen",
               array_remove(array_agg(distinct "packVersion"), null) as "packVersions"
-         from "missing_audio_hit"
+         from ${tableOf(game, "missing_audio_hit")}
         where "packLang" = $1 and not ("lineId" = any($4::text[]))
         group by "lineId"
         order by count(*) desc, max("lastSeen") desc, "lineId"
@@ -130,10 +137,10 @@ export async function missingAudioRanking(packLang: string): Promise<MissingAudi
      )
      select r."lineId", r."installs", r."lastSeen"::text as "lastSeen", r."packVersions",
             coalesce(
-              (select coalesce(q."localeText", q."text") from "quest_line" q
+              (select coalesce(q."localeText", q."text") from ${tableOf(game, "quest_line")} q
                 where q."lineId" = r."lineId" and q."isCurrent" and q."lang" in ($1, $3)
                 order by q."lang" = $1 desc, q."variant" limit 1),
-              (select b."text" from "book_line" b
+              (select b."text" from ${tableOf(game, "book_line")} b
                 where b."lineId" = r."lineId" and b."isCurrent" and b."lang" in ($1, $3)
                 order by b."lang" = $1 desc limit 1)
             ) as "text",

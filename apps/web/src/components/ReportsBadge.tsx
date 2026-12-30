@@ -38,6 +38,9 @@ function when(at: string): string {
   });
 }
 
+/** A line can carry a hundred reports; a request for each at once could use up the database pool. */
+const AT_ONCE = 4;
+
 type Props = {
   source: Source;
   lineId: string;
@@ -53,15 +56,16 @@ export default function ReportsBadge({ source, lineId, count, canTriage }: Props
   /** Undefined until fetched; the reports, open first, once they are. */
   const [reports, setReports] = useState<Report[] | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<number | null>(null);
+  const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
 
   // What has been fetched outranks what the search said: resolving from here has to take
   // the chip down without re-running the search the row came from.
   const t = useUiText().catalogue.reports;
   const words = useUiText().catalogue.dialogs;
-  const reopen = useUiText().reports.reopen;
+  const { reopen, allFixed } = useUiText().reports;
   const plural = (n: number) => fill(n === 1 ? t.one : t.many, { n });
-  const openCount = reports ? reports.filter((report) => report.status === "open").length : count;
+  const openIds = reports?.filter((report) => report.status === "open").map((report) => report.id);
+  const openCount = openIds?.length ?? count;
 
   // Kept on screen while the popover is up even at zero, so closing the last report does not
   // pull the anchor out from under the panel that is showing it.
@@ -85,14 +89,20 @@ export default function ReportsBadge({ source, lineId, count, canTriage }: Props
     setReports(body.reports);
   }
 
-  async function resolve(id: number, status: Status) {
-    setBusy(id);
+  async function resolve(ids: number[], status: Status) {
+    setBusy((current) => new Set([...current, ...ids]));
     setError(null);
-    const report = await resolveReport(id, status);
-    setBusy(null);
-
-    if (!report) return setError(t.resolveFailed);
-    setReports((current) => current?.map((known) => (known.id === report.id ? report : known)));
+    const waiting = [...ids];
+    async function work() {
+      for (let id = waiting.shift(); id !== undefined; id = waiting.shift()) {
+        const done = id;
+        const report = await resolveReport(place, done, status);
+        if (report) setReports((current) => current?.map((known) => (known.id === done ? report : known)));
+        else setError(t.resolveFailed);
+        setBusy((current) => new Set([...current].filter((other) => other !== done)));
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(AT_ONCE, ids.length) }, work));
   }
 
   return (
@@ -120,6 +130,19 @@ export default function ReportsBadge({ source, lineId, count, canTriage }: Props
         // Portalled, but React still bubbles the click to the row, whose handler toggles it.
         onClick={(event) => event.stopPropagation()}
       >
+        {openIds && openIds.length > 1 ? (
+          <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+            <span className="text-muted-foreground text-xs">{plural(openIds.length)}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy.size > 0}
+              onClick={() => void resolve(openIds, "fixed")}
+            >
+              {allFixed}
+            </Button>
+          </div>
+        ) : null}
         <div className="max-h-96 overflow-y-auto">
           {reports === undefined && !error ? (
             <p className="text-muted-foreground px-3 py-3 text-xs">{words.loading}</p>
@@ -155,24 +178,24 @@ export default function ReportsBadge({ source, lineId, count, canTriage }: Props
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={busy === report.id}
-                        onClick={() => void resolve(report.id, "fixed")}
+                        disabled={busy.has(report.id)}
+                        onClick={() => void resolve([report.id], "fixed")}
                       >
                         {t.fixed}
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={busy === report.id}
-                        onClick={() => void resolve(report.id, "not_an_issue")}
+                        disabled={busy.has(report.id)}
+                        onClick={() => void resolve([report.id], "not_an_issue")}
                       >
                         {t.notAProblem}
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={busy === report.id}
-                        onClick={() => void resolve(report.id, "minor")}
+                        disabled={busy.has(report.id)}
+                        onClick={() => void resolve([report.id], "minor")}
                       >
                         {t.minor}
                       </Button>
@@ -181,8 +204,8 @@ export default function ReportsBadge({ source, lineId, count, canTriage }: Props
                     <Button
                       size="sm"
                       variant="ghost"
-                      disabled={busy === report.id}
-                      onClick={() => void resolve(report.id, "open")}
+                      disabled={busy.has(report.id)}
+                      onClick={() => void resolve([report.id], "open")}
                     >
                       {reopen}
                     </Button>

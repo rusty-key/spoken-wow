@@ -3,7 +3,9 @@
  * uploaded them.
  */
 import { query } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
+import { tableOf } from "@/lib/tables";
 
 import type { BroadcastStatus } from "./status";
 
@@ -27,6 +29,7 @@ export function uniqueById(rows: BroadcastRow[]): BroadcastRow[] {
  * counts are taken against. `rows` must already be unique by id.
  */
 export async function recordUpload(
+  game: Game,
   userId: string,
   lang: Lang,
   build: number | null,
@@ -38,10 +41,10 @@ export async function recordUpload(
        select * from unnest($3::int[], $4::text[], $5::text[]) as t("id", "text", "text1")
      ),
      prior as (
-       select b.* from "broadcast_text" b join incoming i on b."broadcastTextId" = i."id" where b."lang" = $1
+       select b.* from ${tableOf(game, "broadcast_text")} b join incoming i on b."broadcastTextId" = i."id" where b."lang" = $1
      ),
      upserted as (
-       insert into "broadcast_text" ("lang", "broadcastTextId", "text", "text1", "build")
+       insert into ${tableOf(game, "broadcast_text")} ("lang", "broadcastTextId", "text", "text1", "build")
        select $1, i."id", i."text", i."text1", $2 from incoming i
        on conflict ("lang", "broadcastTextId") do update set
          "observations" = "broadcast_text"."observations" + 1,
@@ -59,7 +62,7 @@ export async function recordUpload(
                 where ${newer(`p."build"`)} and (p."text", p."text1") is distinct from (i."text", i."text1"))::int as "changed"
      ),
      logged as (
-       insert into "broadcast_text_upload" ("userId", "lang", "build", "texts", "added", "changed")
+       insert into ${tableOf(game, "broadcast_text_upload")} ("userId", "lang", "build", "texts", "added", "changed")
        select $6, $1, $2, "texts", "added", "changed" from counted
      )
      select * from counted`,
@@ -72,9 +75,9 @@ export async function recordUpload(
 export type LineBroadcast = { id: number; matchedBy: "extract" | "text" };
 
 /** The ids each of these lines speaks, lowest first. Lines with none are absent. */
-export async function broadcastIdsFor(lineIds: string[]): Promise<Map<string, LineBroadcast[]>> {
+export async function broadcastIdsFor(game: Game, lineIds: string[]): Promise<Map<string, LineBroadcast[]>> {
   const rows = await query<{ lineId: string; id: number; matchedBy: LineBroadcast["matchedBy"] }>(
-    `select "lineId", "broadcastTextId" as "id", "matchedBy" from "gossip_broadcast"
+    `select "lineId", "broadcastTextId" as "id", "matchedBy" from ${tableOf(game, "gossip_broadcast")}
       where "lineId" = any($1) order by "lineId", "broadcastTextId"`,
     [lineIds],
   );
@@ -88,16 +91,16 @@ export async function broadcastIdsFor(lineIds: string[]): Promise<Map<string, Li
  * same race and gender, and not its own player-gender rows. Lines merged into it are not
  * listed: they are no longer lines anyone browses.
  */
-export async function momentSiblingsFor(lineIds: string[]): Promise<Map<string, string[]>> {
+export async function momentSiblingsFor(game: Game, lineIds: string[]): Promise<Map<string, string[]>> {
   const rows = await query<{ lineId: string; siblings: string[] }>(
     `select a."lineId", array_agg(distinct b."lineId" order by b."lineId") as "siblings"
-       from "gossip_broadcast" a
-       join "gossip_broadcast" b
+       from ${tableOf(game, "gossip_broadcast")} a
+       join ${tableOf(game, "gossip_broadcast")} b
          on b."broadcastTextId" = a."broadcastTextId"
         and regexp_replace(b."lineId", ':[mf]$', '') <> regexp_replace(a."lineId", ':[mf]$', '')
       where a."lineId" = any($1)
-        and exists (select 1 from "quest_line" l where l."lineId" = b."lineId" and l."isCurrent")
-        and exists (select 1 from "quest_line_speaker" sa join "quest_line_speaker" sb
+        and exists (select 1 from ${tableOf(game, "quest_line")} l where l."lineId" = b."lineId" and l."isCurrent")
+        and exists (select 1 from ${tableOf(game, "quest_line_speaker")} sa join ${tableOf(game, "quest_line_speaker")} sb
                        on sb."race" = sa."race" and sb."gender" = sa."gender"
                      where sa."lineId" = a."lineId" and sb."lineId" = b."lineId")
       group by a."lineId"`,
@@ -107,9 +110,9 @@ export async function momentSiblingsFor(lineIds: string[]): Promise<Map<string, 
 }
 
 /** The line a merged gossip line went into (migration 0068), or null. */
-export async function mergedInto(lineId: string): Promise<string | null> {
+export async function mergedInto(game: Game, lineId: string): Promise<string | null> {
   const [row] = await query<{ mergedInto: string }>(
-    `select "mergedInto" from "gossip_merge" where "lineId" = $1`,
+    `select "mergedInto" from ${tableOf(game, "gossip_merge")} where "lineId" = $1`,
     [lineId],
   );
   return row?.mergedInto ?? null;
@@ -119,9 +122,9 @@ export async function mergedInto(lineId: string): Promise<string | null> {
  * Each gossip line with an id, and whether the world database named one (extract) or only its
  * English text matched (text). A line absent from the map has none.
  */
-export async function broadcastStatuses(): Promise<Map<string, Exclude<BroadcastStatus, "none">>> {
+export async function broadcastStatuses(game: Game): Promise<Map<string, Exclude<BroadcastStatus, "none">>> {
   const rows = await query<{ lineId: string; extract: boolean }>(
-    `select "lineId", bool_or("matchedBy" = 'extract') as "extract" from "gossip_broadcast" group by "lineId"`,
+    `select "lineId", bool_or("matchedBy" = 'extract') as "extract" from ${tableOf(game, "gossip_broadcast")} group by "lineId"`,
   );
   return new Map(rows.map(({ lineId, extract }) => [lineId, extract ? "extract" : "text"]));
 }
@@ -133,12 +136,12 @@ export async function broadcastStatuses(): Promise<Map<string, Exclude<Broadcast
  * English cache sent as German would file English text as German's. Rows that read
  * identically in both languages are rare outside names and punctuation.
  */
-export async function sameAsEnglish(rows: BroadcastRow[]): Promise<{ compared: number; same: number }> {
+export async function sameAsEnglish(game: Game, rows: BroadcastRow[]): Promise<{ compared: number; same: number }> {
   const found = await query<{ compared: number; same: number }>(
     `select count(*)::int as "compared",
             count(*) filter (where e."text" = t."text" and e."text1" = t."text1")::int as "same"
        from unnest($1::int[], $2::text[], $3::text[]) as t("id", "text", "text1")
-       join "broadcast_text" e on e."lang" = $4 and e."broadcastTextId" = t."id"`,
+       join ${tableOf(game, "broadcast_text")} e on e."lang" = $4 and e."broadcastTextId" = t."id"`,
     [rows.map((r) => r.id), rows.map((r) => r.text), rows.map((r) => r.text1), BASE_LANG],
   );
   return found[0] ?? { compared: 0, same: 0 };

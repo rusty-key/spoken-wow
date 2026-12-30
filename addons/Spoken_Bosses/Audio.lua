@@ -42,13 +42,17 @@ function Bosses:GetVoiceOrder()
 	return { voice }
 end
 
+local function Readable(pack)
+	return type(pack) == "table" and pack.version == PACK_FORMAT
+end
+
 --- Every installed pack this build reads, best first: the voice language's, then the client's,
 --- then by bitrate, then by folder name, so two copies of one pack resolve the same way every time.
 --- `lang` narrows the list to one language.
 function Bosses:GetAudioPacks(lang)
 	local packs = {}
 	for name, pack in pairs(_G.SpokenBossesAudioPacks or {}) do
-		if type(pack) == "table" and pack.version == PACK_FORMAT then
+		if Readable(pack) then
 			pack.addon = pack.addon or name
 			pack.language = pack.language or "enUS"
 			pack.voice = Bosses:PackVoice(pack)
@@ -77,12 +81,31 @@ function Bosses:PackNames()
 	return names
 end
 
+local function PackEntry(pack, map, key)
+	return pack.bosses and pack.bosses[map] and pack.bosses[map][key]
+end
+
+local function PackWords(pack, map, key)
+	local entry = PackEntry(pack, map, key)
+	return entry and type(entry.text) == "string" and entry.text ~= "" and entry.text or nil
+end
+
 function Bosses:PackStoryText(map, key, language)
 	for _, pack in ipairs(self:GetAudioPacks(language)) do
-		local entry = pack.bosses and pack.bosses[map] and pack.bosses[map][key]
-		if entry and type(entry.text) == "string" and entry.text ~= "" then return entry.text end
+		local words = PackWords(pack, map, key)
+		if words then return words end
 	end
 	return nil
+end
+
+--- Unranked, as the list asks it of every row on each keystroke of a search.
+function Bosses:HasPackStoryText(map, key, language)
+	for _, pack in pairs(_G.SpokenBossesAudioPacks or {}) do
+		if Readable(pack) and (pack.language or "enUS") == language and PackWords(pack, map, key) then
+			return true
+		end
+	end
+	return false
 end
 
 --- The recording of the boss `key` of `map`: `{ path, len, times, pieces, text, language, packFolder,
@@ -98,14 +121,14 @@ function Bosses:GetAudioClip(map, key)
 		end
 	end
 	for _, pack in ipairs(candidates) do
-		local entry = pack.bosses and pack.bosses[map] and pack.bosses[map][key]
+		local entry = PackEntry(pack, map, key)
 		if entry and entry.file then
 			-- A pack built before packs shipped Ogg names no format, and its clips are mp3.
 			return {
 				path = "Interface\\AddOns\\" .. pack.addon .. "\\Sounds\\" .. entry.file .. (pack.format == "ogg" and ".ogg" or ".mp3"),
 				len = entry.len,
 				times = entry.times,
-				text = type(entry.text) == "string" and entry.text ~= "" and entry.text or nil,
+				text = PackWords(pack, map, key),
 				pieces = entry.pieces,
 				language = pack.language,
 				packFolder = pack.addon,

@@ -57,10 +57,10 @@ describe("cost", () => {
   it("is list price per byte", () => {
     expect(fishCost("s2.1-pro", 1_000_000)).toBe(15);
     expect(fishCost("s2.1-pro-free", 1_000_000)).toBe(0);
+    expect(fishCost("drama-3", 1_000_000)).toBe(50);
   });
 
   it("is unknown for a model fish.audio has not priced, rather than a guess", () => {
-    expect(fishCost("drama-3", 1000)).toBeNull();
     expect(fishCost("no-such-model", 1000)).toBeNull();
   });
 

@@ -24,6 +24,7 @@ import { listSampleSettings, priced } from "@/lib/voice-design/sample-settings";
 import { forViewer, sentDesigns } from "@/lib/voice-design/sent";
 import { listDesigns } from "@/lib/voice-design/store";
 import type { Design } from "@/lib/voice-design/types";
+import { openOffers } from "@/lib/voice-offers/store";
 import { cloneName } from "@/lib/voices/clone-name";
 import { pointersOf } from "@/lib/voices/pointers";
 import { listReferences, referenceText } from "@/lib/voices/references";
@@ -39,11 +40,11 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ status?: string; q?: string; players?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; players?: string; offers?: string }>;
 }) {
   const lang = await pageLang(params);
   const place = await pagePlace(lang);
-  const { status, q, players } = await searchParams;
+  const { status, q, players, offers: offered } = await searchParams;
   const ui = await uiText(await readingLang(lang));
   const t = ui.voiceDesign;
   const session = await currentSession();
@@ -51,8 +52,9 @@ export default async function Page({
   const viewer = session ? await viewerOf(session) : null;
   if (!session || !canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) notFound();
   const userId = session.user.id;
+  const designer = can(viewer, "configure", lang);
 
-  const [all, designs, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers, { raceTags }] = await Promise.all([
+  const [all, designs, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers, { raceTags }, offers] = await Promise.all([
     slots(lang),
     listDesigns(lang),
     listReferences(lang),
@@ -65,6 +67,7 @@ export default async function Page({
     listSampleSettings(lang),
     pointersOf(lang, userId),
     currentConfig(lang),
+    openOffers(lang, designer),
   ]);
   const [own, ...slotSettings] = await priced([
     { modelId: preference.elevenlabs.modelId, voiceSettings: preference.elevenlabs.voiceSettings, slot: "" },
@@ -91,7 +94,6 @@ export default async function Page({
     return file ? withLang(place, `/api/voices/${slot}/samples/${encodeURIComponent(file)}`) : null;
   };
 
-  const designer = can(viewer, "configure", lang);
   const bySlot = new Map<string, Design[]>();
   for (const found of designs) {
     const design = forViewer(found, designer);
@@ -124,6 +126,7 @@ export default async function Page({
       previewLines,
       designs: sent.designs,
       partial: sent.partial,
+      offers: offers.get(slot.name) ?? [],
       pointedVoiceId: pointers.get(slot.name) ?? null,
     };
   };
@@ -141,6 +144,7 @@ export default async function Page({
         initialFilter={status}
         initialQuery={q}
         initialPlayers={players}
+        initialOffered={offered === "1"}
       />
     </BackstagePage>
   );

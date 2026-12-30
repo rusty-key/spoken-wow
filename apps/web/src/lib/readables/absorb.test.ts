@@ -181,8 +181,15 @@ describe("absorb", () => {
 
   it("still finds the folded page by its minted key", async () => {
     await fold();
-    const page = await pageById(MINTED.slice(2), "esES");
+    const page = await pageById("classic", MINTED.slice(2), "esES");
     expect(page?.id).toBe(REAL);
+  });
+
+  it("still finds a page by its key when the page it folded into folds as well", async () => {
+    await asSystem.query(`insert into "book_page" ("lineId", "bookId", "pageNumber") values ($1, $1, 1)`, [MINTED_THREE]);
+    await inTx((client) => absorb(client, { from: MINTED_THREE, to: MINTED }));
+    await fold();
+    expect((await pageById("classic", MINTED_THREE.slice(2), "esES"))?.id).toBe(REAL);
   });
 
   it("moves an answer naming the minted book to the real page's book once the minted book is empty", async () => {
@@ -285,6 +292,27 @@ describe("absorb, for a team's overrides", () => {
       { teamId: a, lineId: REAL, text: "Another team's rewrite." },
       { teamId: b, lineId: REAL, text: "The real page, rewritten." },
     ]);
+  });
+
+  it("keeps each team's take current where both pages had one", async () => {
+    const teamTake = (team: string, lineId: string, file: string) =>
+      asSystem.query(
+        `insert into "take" ("source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes", "teamId")
+         values ('readables', $1, $2, $3, 1, true, 'generated', 1, $4)`,
+        [lang, file, lineId, team],
+      );
+    await teamTake(a, REAL, String(n));
+    await teamTake(b, MINTED, MINTED_FILE);
+    await fold();
+    const { rows } = await asSystem.query(
+      `select "teamId", "file", "isCurrent" from "take" where "lineId" = $1 and "lang" = $2 order by "id"`,
+      [REAL, lang],
+    );
+    expect(rows).toEqual([
+      { teamId: a, file: String(n), isCurrent: true },
+      { teamId: b, file: MINTED_FILE, isCurrent: true },
+    ]);
+    await asSystem.query(`delete from "take" where "lang" = $1`, [lang]);
   });
 
   it("is seen by a worker that read the overrides before the fold", async () => {

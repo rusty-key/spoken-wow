@@ -86,6 +86,8 @@ function Bosses:StoryClip(map, key)
     return { present = { transcript = map .. ":" .. key .. " lore" } }
 end
 function Bosses:IsBossFound() return met end
+local forget
+function Bosses:OnContentAdded(fn) forget = fn end
 local function Model(map, key)
     local entry = SpokenBossCreatures[map] and SpokenBossCreatures[map][key]
     return entry and entry.display and { creatureID = entry.creature, displayID = entry.display }
@@ -168,6 +170,12 @@ shown = nil
 pin.row = { "boss", 0.5, 0.5, 999999, "Unknown" }
 pin:Click()
 Expect("an unmapped pin is ignored", shown, nil)
+-- A voice pack loaded after the pins were first clicked brings a boss, named otherwise on the pin.
+table.insert(SpokenBosses.maps[36], { id = 90001, ids = { 90001 }, key = "late boss", "Late Boss" })
+SpokenBossCreatures[36]["late boss"] = { creature = 999999, display = 1 }
+forget()
+pin:Click()
+Expect("...until a voice pack brings its boss", shown and shown.entry.text, "36:late boss lore")
 WorldMapFrame.mapID = 36
 
 -- Leatrix creates its overlay before the dungeon pins and fills the pins when the overlay shows.
@@ -289,6 +297,35 @@ pin:Click()
 Expect("...with Unlock Unfound Bosses on, its model drawn", shown and shown.entry.model and shown.entry.model.displayID, 2029)
 _G.SpokenBossesSettings = nil
 Bosses.IsBossFound = found
+
+WorldMapFrame.ScrollContainer.Child = CreateFrame("Frame", nil, WorldMapFrame.ScrollContainer)
+local canvasPin = CreateFrame("Button", nil, WorldMapFrame.ScrollContainer.Child)
+for _, hook in ipairs(WorldMapFrame.hooks.OnShow or {}) do hook(WorldMapFrame) end
+stub.Advance(0.01)
+Expect("canvas pins under ScrollContainer.Child are never hooked with OnShow", canvasPin.hooks.OnShow, nil)
+
+-- Leatrix can add pins while its preview stays open; showing a pin it already had looks for them.
+local latePin = CreateFrame("Button", nil, overlay)
+latePin.row = { "boss", 0.5, 0.5, 639, "Edwin VanCleef" }
+WorldMapFrame.mapID = 36
+previewEntrance:Hide()
+previewEntrance:Show()
+stub.Advance(0.01)
+shown = nil
+latePin:Click()
+Expect("a boss pin added while the preview is open opens its story", shown and shown.entry.title, "Edwin VanCleef")
+
+-- A preview Leatrix builds on the click itself shows no frame that was there before.
+local newOverlay = CreateFrame("Frame", nil, WorldMapFrame.ScrollContainer)
+local newPin = CreateFrame("Button", nil, newOverlay)
+newPin.row = { "entrance", 0.5, 0.5 }
+WorldMapFrame.mapID = 1426
+dungeonMenuRow:Click()
+stub.Advance(0.01)
+stub.Advance(0.01)
+shown = nil
+newPin:Click()
+Expect("a pin of a preview built on the click opens its story", shown and shown.entry.title, "Gnomeregan")
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll Leatrix boss map tests passed")

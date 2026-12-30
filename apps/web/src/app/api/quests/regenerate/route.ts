@@ -13,7 +13,9 @@
  * `g:{hash}:m`), and round-tripping those through a dynamic segment is encoding risk for no
  * benefit.
  */
-import { requireIn, requireSpeaker } from "@/lib/generation/authz";
+import { featureDenied } from "@/lib/backstage";
+import { isBarkLineId } from "@/lib/contributions/naming";
+import { requireIn, requireSpeakerToKeep } from "@/lib/generation/authz";
 import { pinnedProvider } from "@/lib/generation/pinned";
 import { regenerateLine } from "@/lib/generation/regenerate";
 
@@ -28,14 +30,17 @@ export async function POST(request: Request) {
     return Response.json({ error: "lineId is required", kind: "bad-request" }, { status: 400 });
   }
 
+  const hidden = isBarkLineId(body.lineId) ? await featureDenied("barks") : null;
+  if (hidden) return hidden;
+
   // After the role check, never instead of it: a key is a credential, not a permission. After
   // the line is known, because a pinned voice decides whose key that is.
-  const { speaker, denied: noKey } = await requireSpeaker(
+  const { speaker, denied: refused } = await requireSpeakerToKeep(
     session.user.id,
     lang,
-    await pinnedProvider(body.lineId, lang),
+    await pinnedProvider(body.lineId, lang, session.user.id),
   );
-  if (noKey) return noKey;
+  if (refused) return refused;
 
   const result = await regenerateLine(body.lineId, session.user.id, { speaker, lang });
 

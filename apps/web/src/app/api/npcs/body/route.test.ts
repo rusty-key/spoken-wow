@@ -29,7 +29,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await upsertResolution({
+  await upsertResolution("classic", {
     npcKind: "creature", npcId, npcName: null, race: "human", gender: "male", flavor: "official",
     provenance: "corpus", confirmed: true, doubtful: false, modelFileId: null, sex: null,
     creatureType: null, build: null, note: null, resolvedBy: null,
@@ -58,7 +58,7 @@ describe("POST /api/npcs/body", () => {
   it("splits an NPC, its own sex keeping its answer and the other doubtful", async () => {
     const response = await post({ action: "split" });
     expect(response.status).toBe(200);
-    expect((await getBodies("creature", npcId)).map((row) => [row.race, row.sex, row.provenance, row.doubtful])).toEqual([
+    expect((await getBodies("classic", "creature", npcId)).map((row) => [row.race, row.sex, row.provenance, row.doubtful])).toEqual([
       ["human", 2, "moderator", false],
       ["human", 3, "moderator", true],
     ]);
@@ -67,25 +67,25 @@ describe("POST /api/npcs/body", () => {
   it("answers one sex, and refuses a flavor the roster has no voice for", async () => {
     await post({ action: "split" });
     expect((await post({ sex: 3, race: "human", flavor: "warrior" })).status).toBe(200);
-    expect((await getBodies("creature", npcId))[1]).toMatchObject({ gender: "female", flavor: "warrior", doubtful: false });
+    expect((await getBodies("classic", "creature", npcId))[1]).toMatchObject({ gender: "female", flavor: "warrior", doubtful: false });
     expect((await post({ sex: 3, race: "human", flavor: "nonsense" })).status).toBe(400);
   });
 
   it("unsplits an NPC", async () => {
     await post({ action: "split" });
     await post({ action: "unsplit" });
-    expect(await getBodies("creature", npcId)).toEqual([]);
+    expect(await getBodies("classic", "creature", npcId)).toEqual([]);
   });
 
   it("refuses an answer for one sex of an NPC that is not split", async () => {
     expect((await post({ sex: 3, race: "human", flavor: "warrior" })).status).toBe(400);
-    expect(await getBodies("creature", npcId)).toEqual([]);
+    expect(await getBodies("classic", "creature", npcId)).toEqual([]);
   });
 
   it("refuses to split an NPC that is neither a man nor a woman", async () => {
     await asSystem.query(`update "npc" set "race" = 'beast', "gender" = null where "npcId" = $1`, [npcId]);
     expect((await post({ action: "split" })).status).toBe(400);
-    expect(await getBodies("creature", npcId)).toEqual([]);
+    expect(await getBodies("classic", "creature", npcId)).toEqual([]);
   });
 
   it("refuses a gameobject and a sex that is not a man's or a woman's", async () => {
@@ -95,7 +95,7 @@ describe("POST /api/npcs/body", () => {
 
   it("adds a body of another race, splitting the NPC with its own kept", async () => {
     expect((await post({ action: "add", race: "gnome", sex: 2 })).status).toBe(200);
-    expect((await getBodies("creature", npcId)).map((row) => [row.race, row.sex, row.provenance])).toEqual([
+    expect((await getBodies("classic", "creature", npcId)).map((row) => [row.race, row.sex, row.provenance])).toEqual([
       ["human", 2, "moderator"],
       ["gnome", 2, "moderator"],
     ]);
@@ -114,7 +114,7 @@ describe("POST /api/npcs/body", () => {
       [npcId],
     );
     expect((await post({ action: "add", race: "human", sex: 2 })).status).toBe(200);
-    expect((await getBodies("creature", npcId)).map((row) => [row.race, row.sex, row.provenance])).toEqual([
+    expect((await getBodies("classic", "creature", npcId)).map((row) => [row.race, row.sex, row.provenance])).toEqual([
       ["gnome", 2, "corpus"],
       ["human", 2, "moderator"],
       ["gnome", 3, "corpus"],
@@ -125,7 +125,7 @@ describe("POST /api/npcs/body", () => {
     await post({ action: "add", race: "gnome", sex: 2 });
     await post({ action: "add", race: "gnome", sex: 3 });
     expect((await post({ action: "remove", race: "gnome", sex: 3 })).status).toBe(200);
-    expect((await getBodies("creature", npcId)).length).toBe(2);
+    expect((await getBodies("classic", "creature", npcId)).length).toBe(2);
     const response = await post({ action: "remove", race: "gnome", sex: 2 });
     expect(await response.json()).toEqual({ bodies: [] });
   });

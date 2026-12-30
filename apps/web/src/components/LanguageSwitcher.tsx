@@ -4,14 +4,15 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Refreshing } from "@/components/Loading";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { localeHref, stripLang, type Lang } from "@/lib/lang";
+import { DEFAULT_GAME, GAME_LABELS, GAMES, type Game } from "@/lib/game";
 import type { TeamKind } from "@/lib/permissions";
 
 import { useLang, usePlace } from "./LangProvider";
 import { usePendingPush } from "./usePendingPush";
 
-export type OfferedTeam = { slug: string; name: string; core: boolean; kind: TeamKind };
+export type OfferedTeam = { slug: string; name: string; core: boolean; kind: TeamKind; game: Game };
 
 /** `teams` only for a language with several teams: those the visitor may see, the core one marked. */
 export type Offered = { code: Lang; name: string; enabled: boolean; teams?: OfferedTeam[] };
@@ -124,14 +125,18 @@ export default function LanguageSwitcher({ languages }: { languages: Pick<Offere
   const choices = languages.offered.flatMap((language) => {
     const off = language.enabled ? "" : " (off)";
     // No team to offer (one team, or none the visitor works in): the language's own pages, which are public.
-    if (!language.teams?.length) return [{ value: language.code, label: `${language.name}${off}` }];
+    if (!language.teams?.length) return [{ value: language.code, label: `${language.name}${off}`, game: DEFAULT_GAME }];
     return language.teams.map((team) => ({
       value: choiceOf(language.code, team.slug),
       label: `${language.name} (${team.name})${off}`,
+      game: team.game,
     }));
   });
 
   if (choices.length < 2) return null;
+  const groups = GAMES.map((game) => ({ game, choices: choices.filter((choice) => choice.game === game) })).filter(
+    (group) => group.choices.length > 0,
+  );
 
   return (
     <div className="flex items-center gap-1.5">
@@ -141,10 +146,15 @@ export default function LanguageSwitcher({ languages }: { languages: Pick<Offere
           <SelectValue />
         </SelectTrigger>
         <SelectContent position="popper" align="end" className="bn-theme bn-lang-menu">
-          {choices.map((choice) => (
-            <SelectItem key={choice.value} value={choice.value}>
-              {choice.label}
-            </SelectItem>
+          {groups.map(({ game, choices: inGame }) => (
+            <SelectGroup key={game}>
+              {groups.length > 1 && <SelectLabel>{GAME_LABELS[game]}</SelectLabel>}
+              {inGame.map((choice) => (
+                <SelectItem key={choice.value} value={choice.value}>
+                  {choice.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           ))}
         </SelectContent>
       </Select>

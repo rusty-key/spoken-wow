@@ -12,6 +12,7 @@
  * a lexicon change with no before or after, a text edit with no previous version -- so
  * every field a backfill could not supply is optional.
  */
+import type { Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import type { Capability } from "@/lib/permissions";
 import type { Branch, Settings } from "@/lib/teams/found";
@@ -112,6 +113,7 @@ export type ActivityDetail = {
   "reference.set": { sample?: string; transcript?: string | null };
   "reference.edited": { transcript?: string | null };
   "reference.deleted": Record<string, never>;
+  // Only older rows: a personal pin is not logged.
   "reference.pinned": Record<string, never>;
   "reference.unpinned": Record<string, never>;
   "sample.added": { files: string[] };
@@ -128,6 +130,7 @@ export type ActivityDetail = {
     doubtful?: boolean;
   };
   "npc.split": { npcName?: string | null; race?: string; sex?: number };
+  "npc.body_rejected": { npcName?: string | null; race: string; sex: number };
   "npc.unsplit": { npcName?: string | null; race?: string; sex?: number };
   /** An NPC made one more speaker of a line by hand, or taken off it. Subject: the line. */
   "npc.speaker_added": { npcName?: string | null; npcType: string; npcId: number };
@@ -176,6 +179,7 @@ export type ActivityDetail = {
   "team.own_storage": { ownStorage: boolean };
   /** Whether the team's releases skip review and its packs go unlabelled. */
   "team.official": { official: boolean };
+  "team.game": { game: Game };
   /** A language handed to another team, by team slug. Only older rows: a language is no longer handed over. */
   "team.language_moved": { from: string; to: string };
   /** A team made beside the team `beside`, by slug; filed under the new team. Only older rows. */

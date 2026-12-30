@@ -60,9 +60,82 @@ export async function isLinked(p: string): Promise<boolean> {
   }
 }
 
+/** AddOns, or else Interface, when it is a link; null when neither is. */
+export async function addOnsLink(addOnsPath: string): Promise<string | null> {
+  for (const dir of [addOnsPath, path.dirname(addOnsPath)]) if (await isLinked(dir)) return dir
+  return null
+}
+
+/**
+ * True when AddOns or Interface is a link into a git checkout. The addon folders there look like
+ * plain ones, so an install would overwrite the developer's work.
+ */
+export async function isLinkedCheckout(addOnsPath: string): Promise<boolean> {
+  // AddOns may not exist yet in a linked Interface, so resolve the link and not the path through it.
+  const link = await addOnsLink(addOnsPath)
+  if (!link) return false
+  let dir: string
+  try {
+    dir = await fs.promises.realpath(link)
+  } catch {
+    return false // a link to a folder that is gone: there is nothing to overwrite
+  }
+  for (;;) {
+    // A folder in a clone, a file in a worktree.
+    if (await fs.promises.access(path.join(dir, '.git')).then(() => true, () => false)) return true
+    const up = path.dirname(dir)
+    if (up === dir) return false
+    dir = up
+  }
+}
+
+/** A missing folder is placed under its nearest existing parent, so its path stays the same once it is created. */
+function realPath(p: string): string {
+  try {
+    return fs.realpathSync.native(p)
+  } catch {
+    const up = path.dirname(p)
+    return up === p ? p : path.join(realPath(up), path.basename(p))
+  }
+}
+
+/**
+ * A Linux bind mount shows one folder at two real paths, and only the mount table tells they are one. Inode numbers
+ * would not do: a folder that does not exist yet has none.
+ */
+function placeOnDisk(real: string): string {
+  let table: string
+  try {
+    table = fs.readFileSync('/proc/self/mountinfo', 'utf8')
+  } catch {
+    return real
+  }
+  const plain = (s: string): string => s.replace(/\\([0-7]{3})/g, (_m, code: string) => String.fromCharCode(parseInt(code, 8)))
+  let best = { at: '', device: '', root: '' }
+  for (const line of table.split('\n')) {
+    const [, , device, root, at] = line.split(' ')
+    if (!device || !root || !at) continue
+    const mount = { at: plain(at), device, root: plain(root) }
+    // On equal length the later mount wins: it covers the earlier one.
+    if (mount.at.length >= best.at.length && isInside(mount.at, real, 'linux')) best = mount
+  }
+  return best.at ? `${best.device}:${path.posix.join(best.root, path.posix.relative(best.at, real))}` : real
+}
+
+/** One key per folder on disk, whatever links or bind mounts lead to it, the same before and after the folder is created. */
+export function folderKey(p: string, platform: NodeJS.Platform = process.platform): string {
+  const real = realPath(path.resolve(p))
+  if (platform === 'linux') return placeOnDisk(real)
+  return foldsCase(platform) ? real.toLowerCase() : real
+}
+
 /** A function, not a constant, so it follows a language change. */
 export function linkedMessage(): string {
   return t('guard.linked')
+}
+
+export function linkedCheckoutMessage(): string {
+  return t('guard.linkedCheckout')
 }
 
 // ---------------------------------------------------------------- allowed names

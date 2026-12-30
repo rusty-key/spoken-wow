@@ -57,7 +57,7 @@ describe("GET /api/reports/line", () => {
   it("returns the line's reports and no other section's", async () => {
     const lineId = `line-route-${Date.now()}`;
     for (const source of ["quests", "places"] as const) {
-      await createReport({
+      await createReport({ game: "classic",
         source,
         lineId,
         target: null,

@@ -12,6 +12,7 @@
 import { requireIn } from "@/lib/generation/authz";
 import { isKnownLine } from "@/lib/bosses/catalogue";
 import { restoreStory, saveStory, StoryConflict, StoryMissing, storyHistory } from "@/lib/bosses/story";
+import { gameOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +64,7 @@ export async function PUT(request: Request) {
     return Response.json({ error: "expectedVersion must be an integer" }, { status: 400 });
   }
   // A retired boss is no line on the site, so it cannot be written to either.
-  if (!(await isKnownLine(body.lineId))) {
+  if (!(await isKnownLine(await gameOf(lang), body.lineId))) {
     return Response.json({ error: `unknown lineId ${body.lineId}` }, { status: 404 });
   }
 

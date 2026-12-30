@@ -640,7 +640,7 @@ end
 --------------------------------------------------------------------------------
 
 function SpokenPlaces:SetupMapPanel()
-	if panel then
+	if panel or not WorldMapFrame then
 		return
 	end
 

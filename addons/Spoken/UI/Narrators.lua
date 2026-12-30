@@ -11,6 +11,8 @@ function Narrators:Register(id, info)
     self.byId[id] = info
     self:PlaceSettings(id)
     if Addon.enabled then Options:UpdateRows() end
+    -- A player who chose it sees it now, not the window that stood in for it.
+    Addon:OptionsWritten()
 end
 
 --- The title of the addon that registered the narrator `id`.
@@ -114,6 +116,10 @@ function Narrators:AskPending()
     if InCombatLockdown and InCombatLockdown() then
         self.gathering = true
         return SpokenLayout.AfterCombat(function() self:AskPending() end)
+    end
+    if OptionOffer and OptionOffer.frame and OptionOffer.frame:IsShown() then
+        self.gathering = true
+        return C_Timer.After(5, function() self:AskPending() end)
     end
     local pending = self.pending
     self.pending = {}

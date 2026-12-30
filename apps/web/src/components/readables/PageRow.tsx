@@ -5,11 +5,12 @@ import { MadeByCell } from "@/components/MadeBy";
 import { RenameButton } from "@/components/RenameButton";
 import { Untranslated, UntranslatedMark } from "@/components/Untranslated";
 import FilterLink from "@/components/FilterLink";
-import { ChevronDownIcon, PlayIcon } from "lucide-react";
+import { ChevronDownIcon, PauseIcon, PlayIcon } from "lucide-react";
 
 import { RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
 import { useUiText } from "@/components/UiTextProvider";
 import { plural } from "@/lib/plural";
+import { hasTake } from "@/lib/audio-state";
 import { fill } from "@/lib/site-text/format";
 import { useState } from "react";
 
@@ -29,6 +30,8 @@ export type RowState =
 type Props = {
   line: ResultLine;
   current: boolean;
+  /** This row's clip is sounding now, so its button pauses it. */
+  playing: boolean;
   /** Whether to draw the "Made by" cell: the search sent it, so the viewer works here. */
   showTakes: boolean;
   showMadeBy: boolean;
@@ -73,12 +76,17 @@ export function BookHeader({
   onSelectBook,
   bookHref,
   onRename,
+  onRegenerate,
+  busy,
 }: {
   line: ResultLine;
   columns: number;
   onSelectBook: (line: ResultLine) => void;
   bookHref: (line: ResultLine) => string;
   onRename: ((line: ResultLine) => void) | null;
+  /** Null for a viewer who may not regenerate. */
+  onRegenerate: ((line: ResultLine) => void) | null;
+  busy: boolean;
 }) {
   const t = useUiText();
   return (
@@ -95,6 +103,19 @@ export function BookHeader({
           {/* Which object or item opens it: two objects sharing a name is why the addon needs a checksum. */}
           <span className="cat-ids"> · {line.ownerIds.join(", ")}</span>
         </span>
+        {/* A one-page book is its page, whose row has the button. */}
+        {onRegenerate && line.pageCount > 1 && (
+          <button
+            type="button"
+            className="bs-btn bs-btn-text cat-act float-right"
+            aria-label={fill(t.catalogue.row.actions.regenerateForBook, { title: line.title })}
+            title={busy ? t.catalogue.row.generatingAlready : fill(t.catalogue.row.actions.regenerateForBook, { title: line.title })}
+            disabled={busy}
+            onClick={() => onRegenerate(line)}
+          >
+            {t.catalogue.row.regenerateBook}
+          </button>
+        )}
       </th>
     </tr>
   );
@@ -103,6 +124,7 @@ export function BookHeader({
 export function PageRow({
   line,
   current,
+  playing,
   showTakes,
   showMadeBy,
   showRecordings,
@@ -122,16 +144,20 @@ export function PageRow({
   onOverride,
   onOverrideAnswered,
 }: Props) {
-  const playable = line.state !== "missing";
+  const playable = hasTake(line.state);
   const t = useUiText();
   const [expanded, setExpanded] = useState(false);
   // Missing or outdated audio makes generating the row's task: a gold button, not a menu item.
   const subject = fill(t.catalogue.row.actions.pageSubject, { page: line.pageNumber, title: line.title });
-  const needsTake = canRegenerate && line.generatable && (line.state === "missing" || line.state === "stale");
+  const needsTake = canRegenerate && line.generatable && (!playable || line.state === "stale");
   const generate: RowAction = {
-    label: line.state === "missing" ? t.catalogue.row.generate : t.catalogue.row.regenerate,
+    label: !playable
+      ? t.catalogue.row.generate
+      : line.pageCount > 1
+        ? t.catalogue.row.regeneratePage
+        : t.catalogue.row.regenerate,
     aria: fill(
-      line.state === "missing" ? t.catalogue.row.actions.generateForPage : t.catalogue.row.actions.regenerateForPage,
+      playable ? t.catalogue.row.actions.regenerateForPage : t.catalogue.row.actions.generateForPage,
       { page: line.pageNumber, title: line.title },
     ),
     disabled: !line.generatable
@@ -170,10 +196,14 @@ export function PageRow({
           disabled={!playable}
           onClick={() => onPlay(line)}
           title={playable ? `${line.file}.mp3` : undefined}
-          aria-label={fill(t.catalogue.row.actions.playForPage, { page: line.pageNumber, title: line.title })}
+          aria-label={
+            playing
+              ? fill(t.common.pause + " {subject}", { subject })
+              : fill(t.catalogue.row.actions.playForPage, { page: line.pageNumber, title: line.title })
+          }
           className="cat-play"
         >
-          <PlayIcon />
+          {playing ? <PauseIcon className="!ml-0" /> : <PlayIcon />}
         </button>
       </td>
 
@@ -231,7 +261,7 @@ export function PageRow({
           column is that it lines up down the page, and "which of these has no clip yet" is
           the question this screen is most often asked. */}
       {showTakes && (
-        <td className="whitespace-nowrap">
+        <td className="cat-cell-state whitespace-nowrap">
           {state?.phase === "busy" ? (
             <StateWord tone="skip">{t.catalogue.row.generating}</StateWord>
           ) : state?.phase === "error" ? (
@@ -243,8 +273,8 @@ export function PageRow({
             // is in the corpus because the game has it.
             <span className="text-muted-foreground italic">{line.skipReason}</span>
           ) : line.state !== "current" ? (
-            <StateWord tone={line.state}>
-              {line.state === "missing" ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
+            <StateWord tone={playable ? "stale" : "missing"}>
+              {playable ? t.catalogue.row.outdated : t.catalogue.row.noAudio}
             </StateWord>
           ) : (
             // Which take is live, and the way to any other. The label IS the control: the

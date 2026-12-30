@@ -38,7 +38,9 @@ end
 
 VO.Addon:OnInitialize()
 VO.DataModules:Register("TestPack", {
-    SoundLengthLookupByFileName = { ["748-accept"] = 1 },
+    -- Recorded only in its giver's voice: no plain 748-accept.
+    SoundLengthLookupByFileName = { ["748-accept-tauren-male-standard"] = 1 },
+    QuestFileLookupByNPCID = { ["748-accept"] = { [2948] = "748-accept-tauren-male-standard" } },
     NPCIDLookupByQuestID = { [748] = 2948 },
     NPCNameLookupByNPCID = { [2948] = "Mull Thunderhorn" },
     GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,

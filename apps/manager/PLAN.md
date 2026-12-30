@@ -10,8 +10,8 @@ reports, CurseForge catalog, other addons).
 
 ## What it does
 
-1. Finds the World of Warcraft installs Spoken runs on (Forever, Classic Era, Anniversary) and lets
-   the player add a folder by hand. Retail, Classic, the PTRs and betas are never listed.
+1. Finds the World of Warcraft installs Spoken runs on (Forever, Classic Era, Anniversary, Retail) and
+   lets the player add a folder by hand. Classic, the PTRs and betas are never listed.
 2. For each install, shows whether Spoken is installed, which version, and whether a newer one
    exists on GitHub.
 3. Installs, updates, repairs and removes Spoken (one zip: Spoken and its modules).
@@ -50,12 +50,16 @@ opens with the last catalog and says so.
 ## Which games
 
 From `publishers/spoken/spoken.md`: Spoken is made and tested on Forever (`_forever_`) and
-installs on Classic Era (`_classic_era_`) and Anniversary (`_anniversary_`). Those three are
+installs on Classic Era (`_classic_era_`), Anniversary (`_anniversary_`) and Retail (`_retail_`,
+product code `wow`). Those four are
 `SUPPORTED_FLAVORS` in `src/shared/types.ts`, and the only ones the scan looks for. Any other
-flavor folder (Retail, Classic, PTRs, betas) is not listed; adding one by hand is refused with
-"Spoken runs on WoW: Forever, Classic Era and Anniversary. <folder> is not one of them.", and a
+flavor folder (Classic, PTRs, betas) is not listed; adding one by hand is refused with
+"Spoken runs on WoW: Forever, Classic Era, Anniversary and Retail. <folder> is not one of them.", and a
 saved game of such a flavor from an earlier run is dropped on load (nothing on disk is touched).
 The service keeps a cheap refusal as a second check.
+
+Which voice packs a game gets is up to each pack: `src/shared/clients.ts` holds the `clients` list and
+what a missing one means (README, "Voice packs").
 
 ## Community voice packs
 
@@ -134,8 +138,8 @@ apps/manager/
 
 Rules the installer keeps:
 
-- A folder that is a junction or a symlink is a developer's checkout: refuse, say so, never
-  replace it. (This machine has one: `AddOns\spoken-wow` and the Spoken folders link into a
+- An addon folder that is a junction or a symlink is usually a developer's checkout: refuse, say
+  so, never replace it. (This machine has one: `AddOns\spoken-wow` and the Spoken folders link into a
   repo.)
 - Extract to `AddOns\.spoken-manager\staging\<id>`, then move each folder in. The old folder
   moves to `.spoken-manager\backup\<id>` first and comes back if anything fails. Every step is
@@ -234,8 +238,11 @@ system), so the tests run all three on one machine.
   so `interface/addons` on Linux is used as it is. When the folders are missing they are created
   as `Interface/AddOns`.
 - A symlink (macOS, Linux) or a junction (Windows) in the AddOns folder is refused with the usual
-  message ("This folder is linked to a development checkout"). The same goes for an AddOns or
-  Interface folder that is itself a link.
+  message ("This folder is a link to another folder").
+- An AddOns or Interface folder that is itself a link is used like a plain one: players keep it on
+  another drive or a network share. It is refused only when it leads into a git checkout.
+- Games whose AddOns folders are the same folder on disk share one job queue, and automatic updates
+  treat them as one.
 
 ### Manager updates
 

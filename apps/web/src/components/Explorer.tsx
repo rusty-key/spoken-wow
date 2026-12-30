@@ -1,5 +1,6 @@
 "use client";
 
+import { useSounding } from "@/components/useSounding";
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
 import { isTypingTarget } from "@/lib/keyboard";
 import { useLang, usePlace } from "@/components/LangProvider";
@@ -33,8 +34,9 @@ import { BROADCAST_STATUSES } from "@/lib/broadcast/status";
 import type { Facets } from "@/lib/facets";
 import { levelFromParam, sourcesFromParam } from "@/lib/line-fields";
 import { NARRATOR_VOICE } from "@/lib/generation/narration";
+import { absentVoice } from "@/lib/generation/needed-voice";
 import { PROVIDER_NAME } from "@/lib/generation/providers";
-import { isS3FishModel } from "@/lib/generation/layout";
+import { isS3FishModel, layoutOf } from "@/lib/generation/layout";
 import {
   fetchBatchJobs,
   fetchGenerationStatus,
@@ -82,6 +84,7 @@ function filterParams(filters: LineFilters): URLSearchParams {
   if (filters.client && filters.client !== DEFAULT_CLIENT_FILTER) params.set("client", filters.client);
   if (filters.narration) params.set("narration", "1");
   if (filters.noNarrator) params.set("nonarrator", "1");
+  if (filters.voiceReady) params.set("ready", "1");
   if (filters.line) params.set("line", filters.line);
   if (filters.overridden) params.set("overridden", "1");
   if (filters.ignored) params.set("ignored", "1");
@@ -182,6 +185,8 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       client: clientFilterOf(params.get("client")),
       narration: params.get("narration") === "1",
       noNarrator: params.get("nonarrator") === "1",
+      // The server drops it for anybody else, and a pill must not claim otherwise.
+      voiceReady: showRegenerate && params.get("ready") === "1",
       line: params.get("line") ?? undefined,
       overridden: params.get("overridden") === "1",
       ignored: params.get("ignored") === "1",
@@ -197,7 +202,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       maxLevel: levelFromParam(params.get("maxLevel")),
       playerGender: (["m", "f"] as const).find((value) => value === params.get("playerGender")),
     }),
-    [params, urlQuery, facets.zones],
+    [params, urlQuery, facets.zones, showRegenerate],
   );
 
   const [query, setQuery] = useState(urlQuery);
@@ -205,6 +210,8 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
   // True from the start: the first search runs in an effect, after the first paint, and
   // until it answers the table has nothing to show but this.
   const [loading, setLoading] = useState(true);
+  /** The voice-ready filter could not be answered: said, or the page would only go blank. */
+  const [voicesUnread, setVoicesUnread] = useState(false);
   const [current, setCurrent] = useState<ResultLine | null>(null);
 
   // Which voices exist and what is left of the character budget. Read once, and only for
@@ -284,6 +291,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
 
   const searchInput = useRef<HTMLInputElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
+  const { sounding, events } = useSounding();
 
   // Query values written to the URL and not yet echoed back. See lib/url-echo: the input
   // runs ahead of the URL, so an echo that arrives mid-word must not be adopted.
@@ -348,6 +356,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
         ...("zone" in next ? { zone: next.zone === undefined ? undefined : String(next.zone) } : {}),
         ...("narration" in next ? { narration: next.narration ? "1" : undefined } : {}),
         ...("noNarrator" in next ? { nonarrator: next.noNarrator ? "1" : undefined } : {}),
+        ...("voiceReady" in next ? { ready: next.voiceReady ? "1" : undefined } : {}),
         ...("client" in next ? { client: next.client === DEFAULT_CLIENT_FILTER ? undefined : next.client } : {}),
         ...("line" in next ? { line: next.line } : {}),
         ...("overridden" in next ? { overridden: next.overridden ? "1" : undefined } : {}),
@@ -415,7 +424,9 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
     fetch(withLang(place, `/api/quests/search?${search}`), { signal: controller.signal })
       .then(async (r) => {
         // An error body is no result: a team renamed since the page loaded answers 404.
-        setResult(r.ok ? ((await r.json()) as SearchResult) : null);
+        const body = await r.json().catch(() => null);
+        setResult(r.ok ? (body as SearchResult) : null);
+        setVoicesUnread(!r.ok && body?.code === "voices_unread");
         setLoading(false);
       })
       .catch((error) => {
@@ -596,14 +607,12 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       if (pinned ? pinned.noApiKey : status.noApiKey) {
         return `${pinned ? `${line.voice} is pinned to fish.audio: n` : "N"}o ${provider} ${target === "voicestudio" ? "connection" : "key"} on your account — set one in your profile`;
       }
-      if (!voices.includes(line.voice)) {
-        return missing(line.voice);
-      }
-      // A narrated line needs both voices, and the server refuses it for the same reason.
-      if (line.narration && !voices.includes(NARRATOR_VOICE)) {
-        return `Narrated line: ${missing(NARRATOR_VOICE)}`;
-      }
-      return null;
+      const layout = layoutOf(target, (pinned ?? status).rate.modelId);
+      // The line's own voice is needed only if it reads part of the line.
+      const absent = absentVoice(line.override ?? line.text, line.voice, layout, (slot) => voices.includes(slot));
+      if (!absent) return null;
+      if (absent === line.voice) return missing(absent);
+      return `${absent === NARRATOR_VOICE ? "Narrated line" : "Marked line"}: ${missing(absent)}`;
     },
     [status],
   );
@@ -801,6 +810,12 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
     queueMicrotask(() => void audio.current?.play().catch(() => {}));
   }, []);
 
+  /** A row's button. Not `play` itself, which j and k also call, and must never pause. */
+  const toggle = (line: ResultLine) => {
+    if (sounding && line.key === current?.key) audio.current?.pause();
+    else play(line);
+  };
+
   const narrowTo = useCallback(
     (next: { q: string } & Record<string, string | undefined>) => {
       setQuery(next.q);
@@ -896,6 +911,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
           onFilters={updateFilters}
           onClearAll={clearAll}
           canTriage={canTriage}
+          canVoice={showRegenerate}
           madeBy={result?.madeBy}
           recordable={showRecordings}
           counts={result?.counts}
@@ -942,6 +958,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
 
       <div className="bs-wide">
         {loading && !result && <Loading />}
+        {voicesUnread && !loading && <p role="alert" className="cat-empty">{t.voicesUnread}</p>}
 
         {result && result.lines.length > 0 && (
           <div className="cat-list">
@@ -983,6 +1000,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                         line={line}
                         columns={4 + (showTakes ? 1 : 0) + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
                         onRename={lang !== BASE_LANG && canEditText ? rename : null}
+                        showDirection={ai}
                         showNpcPage={isAdmin(session?.user.role)}
                         onNarrowToNpc={narrowToNpc}
                         npcHref={npcHref}
@@ -991,6 +1009,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                     <LineRow
                       line={line}
                       current={line.key === current?.key}
+                      playing={sounding && line.key === current?.key}
                       showTakes={showTakes}
                       showMadeBy={showMadeBy}
                       showRecordings={showRecordings}
@@ -1008,7 +1027,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                       stale={line.stale}
                       dirty={line.dirty && !cleared.has(line.audioPath)}
                       onClearDirty={(l) => clearDirty([l.audioPath])}
-                      onPlay={play}
+                      onPlay={toggle}
                       onEditText={lang !== BASE_LANG && canEditText ? setEditing : null}
                       onOverride={setOverriding}
                       onRename={lang !== BASE_LANG && canEditText ? rename : null}
@@ -1120,7 +1139,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
 
       {/* Panel and player are stacked in one fixed container so the panel sits flush on top of
           the player, whatever height the player happens to be. */}
-      <div className="fixed inset-x-0 bottom-0 z-40">
+      <div className="fixed inset-x-0 bottom-0 z-40" {...events}>
         <RegenerationPanel
           queue={queue}
           note={queueNote}

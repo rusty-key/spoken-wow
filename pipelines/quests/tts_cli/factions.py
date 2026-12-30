@@ -12,7 +12,7 @@ walks every registered module and takes the first whose SoundLengthLookupByFileN
 file, which is how upstream shipped one pack per expansion.
 
 WHICH SIDE A QUEST IS ON IS NOT DERIVED HERE. It is read from two committed files, so building a
-pack needs no database. First the Compendium's own data (addons/Spoken_Quests/Data/Compendium.lua,
+pack needs no world DB. First the Compendium's own data (addons/Spoken_Quests/Data/Compendium.lua,
 tools/export_compendium.py): a quest whose `races` are all one side's is that side's. It has
 Forever's quests, which the vmangos world DB lacks, and Forever's client's race masks. Then, for
 a quest the Compendium does not list, corpus/factions.json, the export tools/export_factions.py
@@ -26,7 +26,7 @@ import json
 import os
 import re
 
-from tts_cli.naming import CHATTER, subfolder_from_line_id
+from tts_cli.naming import CHATTER, split_player_gender_prefix, subfolder_from_line_id
 
 DEFAULT_FACTIONS_PATH = "corpus/factions.json"
 DEFAULT_COMPENDIUM_PATH = os.path.normpath(os.path.join(
@@ -149,7 +149,7 @@ def pack_stems(corpus: dict, sides: dict, pack: str, aliases: dict = None) -> se
         stems = {stem for stem, found in packs_by_stem.items() if found == pack}
     for stem in list(stems):
         folder, name = stem.split("/", 1)
-        plain = re.sub(r"^[mf]-", "", name)
+        plain = split_player_gender_prefix(name)[1]
         files = [plain, *((aliases or {}).get(plain, ()) if folder == "gossip" else ())]
         stems.update(f"{folder}/{prefix}{file}" for file in files for prefix in ("", "m-", "f-"))
     return stems

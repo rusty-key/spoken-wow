@@ -142,7 +142,7 @@ and optionally a Craftsman's Writ's `$2oa` (`pipelines/lib/player-words.mjs`), a
 token: the text gate refuses it. Its text maintainers set them on `/<lang>/player-words`
 (`PUT /api/languages/player-words?lang=`, `text`). A built-in language has default words in code;
 its row's words, once saved, replace them, and clearing the row returns to them. They reach the registry with the rest of the row, and a pack build run by hand
-registers them from the table (`PLAYER_WORDS_SQL` in `pipelines/lib/player-words.mjs`).
+registers them from the table (`playerWordsSql` in `pipelines/lib/player-words.mjs`).
 
 **Built in are the ten languages a game client runs in, and no others.** Italian, Vietnamese and
 Polish were the project's until 2026-11-20, and are their teams' now: they left `locales.mjs`,

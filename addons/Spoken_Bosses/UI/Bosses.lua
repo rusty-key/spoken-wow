@@ -25,7 +25,7 @@ local selection          -- { boss = true, map = map, key = key } | { dungeon = 
                          -- | { mapID = continent } | { lands = true } | nil
 local landed             -- the selection made for the player, where they stood; any other they chose
 local dungeonOpen = {}   -- [map] = true: a dungeon's line, opened
-local continentOpen = { [1414] = true, [1415] = true }
+local continentOpen = C.OpenContinents()
 local bannerOpen = {}    -- .lands = true: Other Lands' banner, opened
 local filter = ""
 
@@ -39,12 +39,6 @@ local function Name(entry)
 	return entry[GetLocale and GetLocale() or "enUS"] or entry[1]
 end
 
--- The Text Language where the player chose one, else nil: on Auto every page reads as it always did.
-local function ChosenLanguage()
-	local code, chosen = Spoken:TextLanguage()
-	return chosen and code or nil
-end
-
 -- What a data entry (Data/Bosses.lua's boss, Data/Stories.lua's story) has in `language`: English
 -- is its first, or the whole of a story that is only English; any other is under its code.
 local function In(entry, language)
@@ -53,23 +47,17 @@ local function In(entry, language)
 end
 
 -- The boss `boss` of `map` as a page and a list name it: in the Text Language, a text pack's name
--- else the one Data/Bosses.lua has in it, and the client's otherwise.
+-- else the one Data/Bosses.lua has in it, else its English, never the client's when it differs.
 local function ShownName(map, boss)
-	local language = ChosenLanguage()
-	if language then
-		local known = Spoken:TextIn(language, "bosses", "names", map, boss.key) or In(boss, language)
-		if known then return known end
-	end
-	return Name(boss)
+	local language = Spoken:TextLanguage()
+	return Spoken:TextIn(language, "bosses", "names", map, boss.key) or In(boss, language) or boss[1]
 end
 
 local index
 -- zones[zone][map] = the bosses of the dungeon `map` whose entrance is in `zone`, a city's
--- dungeons filed under the zone around it; zoneOf[map] = zone; world[map] = true for the map of
--- a world boss, which has no line of its own (the map of world bosses in different zones files
--- each under its own, `bossZone["map:key"]`); byKey["map:key"] = the boss, whatever zone it stands
--- in; count = every boss listed. on[continent or "lands"], the zones, and under[continent or
--- "lands"], the banner's maps, are kept once worked out.
+-- dungeons filed under the zone around it (the map of world bosses in different zones files each
+-- under its own); zoneOf[map] = zone; count = every boss listed. on[continent or "lands"], the
+-- zones, and under[continent or "lands"], the banner's maps, are kept once worked out.
 
 local function ClientHasMap(map)
 	-- Spoken Bosses shares its boss data between clients. The shared API knows which instances this
@@ -77,42 +65,64 @@ local function ClientHasMap(map)
 	return not Spoken or not Spoken.IsDungeonOnClient or Spoken:IsDungeonOnClient(map)
 end
 
+local function WorldInfo(map)
+	local worlds = _G.SpokenDungeons and SpokenDungeons.worldBosses
+	return worlds and worlds[map] or nil
+end
+
+local function IsWorldMap(map)
+	return WorldInfo(map) ~= nil and Dungeon(map) == nil
+end
+
+local function HomeZone(map)
+	local place = Dungeon(map) or WorldInfo(map)
+	return place and place.zone
+end
+
+-- The zone a boss is filed under: its own where the map's bosses stand in several, else the map's.
+-- Nil for a dungeon this client does not have.
+local function BossZone(map, key)
+	local home = HomeZone(map)
+	if not home or (Dungeon(map) and not ClientHasMap(map)) then return nil end
+	local zones = key and IsWorldMap(map) and WorldInfo(map).bossZones
+	home = zones and zones[key] or home
+	return CITY_IN[home] or home
+end
+
+-- Not from Index: a boss kill would build it whole, and the game would hitch. Finds a boss of a
+-- dungeon this client lacks too, so its story still plays.
+local function Boss(map, key)
+	if not HomeZone(map) then return nil end
+	for _, boss in ipairs(_G.SpokenBosses and SpokenBosses.maps and SpokenBosses.maps[map] or {}) do
+		if boss.key == key then return boss end
+	end
+end
+
 local function Index()
 	if index then return index end
-	index = { zones = {}, zoneOf = {}, world = {}, bossZone = {}, byKey = {}, on = {}, under = {}, count = 0 }
-	local maps = _G.SpokenBosses and SpokenBosses.maps or {}
-	local worlds = _G.SpokenDungeons and SpokenDungeons.worldBosses or {}
-	for map, bosses in pairs(maps) do
-		local dungeon = Dungeon(map)
-		local world = worlds[map]
-		local home = (dungeon or world) and (dungeon or world).zone
-		if home and #bosses > 0 then
-			-- Keep the complete lookup for encounters and stories. Only the lists below are
-			-- client-visible, so a shared Forever boss entry remains usable by the module.
-			for _, boss in ipairs(bosses) do index.byKey[map .. ":" .. boss.key] = boss end
-			if not dungeon or ClientHasMap(map) then
-				local zone = CITY_IN[home] or home
-				if world and dungeon == nil and world.bossZones then
-					for _, boss in ipairs(bosses) do
-						local at = world.bossZones[boss.key] or home
-						at = CITY_IN[at] or at
-						index.zones[at] = index.zones[at] or {}
-						index.zones[at][map] = index.zones[at][map] or {}
-						table.insert(index.zones[at][map], boss)
-						index.bossZone[map .. ":" .. boss.key] = at
-					end
-				else
-					index.zones[zone] = index.zones[zone] or {}
-					index.zones[zone][map] = bosses
+	index = { zones = {}, zoneOf = {}, on = {}, under = {}, count = 0 }
+	for map, bosses in pairs(_G.SpokenBosses and SpokenBosses.maps or {}) do
+		local zone = BossZone(map)
+		if zone and #bosses > 0 then
+			if IsWorldMap(map) and WorldInfo(map).bossZones then
+				for _, boss in ipairs(bosses) do
+					local at = BossZone(map, boss.key)
+					index.zones[at] = index.zones[at] or {}
+					index.zones[at][map] = index.zones[at][map] or {}
+					table.insert(index.zones[at][map], boss)
 				end
-				index.zoneOf[map] = zone
-				index.world[map] = world ~= nil and dungeon == nil or nil
-				index.count = index.count + #bosses
+			else
+				index.zones[zone] = index.zones[zone] or {}
+				index.zones[zone][map] = bosses
 			end
+			index.zoneOf[map] = zone
+			index.count = index.count + #bosses
 		end
 	end
 	return index
 end
+
+Bosses:OnContentAdded(function() index = nil end)
 
 local function Found(map, key)
 	return Bosses:IsBossFound(map, key)
@@ -133,12 +143,16 @@ function Bosses:IsRevealed(map, key)
 end
 
 local function OnlyFound()
-	return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumFoundOnly == true and not Unlocked()
+	return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumFoundOnly == true
 end
 
--- Whether Found Only keeps what holds `found` bosses met.
-local function Listed(found)
-	return not OnlyFound() or found > 0
+local function OnlyUnfound()
+	return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumUnfoundOnly == true
+end
+
+-- Whether the filters keep what holds `found` bosses met of `total`.
+local function Listed(found, total)
+	return not (OnlyFound() and found == 0) and not (OnlyUnfound() and found == total)
 end
 
 local function Matches(text)
@@ -191,27 +205,9 @@ local function Tally(zones)
 	return found, total
 end
 
--- A boss's story (key = its key) and the language it is in: a string, or the client's language
--- beside the English that is its first.
-local function CoreStory(map, key)
-	local stories = _G.SpokenBossStories
-	local text = stories and stories[map] and stories[map][key]
-	local language = "enUS"
-	if type(text) == "table" then
-		local locale = GetLocale and GetLocale()
-		if locale and text[locale] then language = locale end
-		text = Name(text)
-	end
-	if type(text) ~= "string" or text == "" then return nil end
-	return text, language
-end
-
--- The story in the Text Language the player chose: a voice pack's words in it, which are what its
--- voice says, else a text pack's, else Data/Stories.lua's own. Nil where none has it. The second
--- value is true for a text pack's, which no recording says, the third for a voice pack's.
-local function ChosenStory(map, key, language)
-	local voiced = Bosses.PackStoryText and Bosses:PackStoryText(map, key, language)
-	if voiced then return voiced, nil, true end
+-- The story in `language` that no voice pack brings: a text pack's, else Data/Stories.lua's own. The
+-- second value is true for a text pack's, which no recording says.
+local function WrittenStory(map, key, language)
 	local packed = Spoken:TextIn(language, "bosses", "stories", map, key)
 	if packed then return packed, true end
 	local stories = _G.SpokenBossStories
@@ -220,20 +216,26 @@ local function ChosenStory(map, key, language)
 	return nil
 end
 
--- A pack's words win only on a boss core already has, but for the Text Language the player chose,
--- whose words may be the only ones. The third value is true where they are a text pack's, the
--- fourth where they are a voice pack's.
+-- The story in `language`, a voice pack's first, as its words are what its voice says. The third
+-- value is true for a voice pack's.
+local function StoryIn(map, key, language)
+	local voiced = Bosses:PackStoryText(map, key, language)
+	if voiced then return voiced, nil, true end
+	return WrittenStory(map, key, language)
+end
+
+-- The languages a story is told in, most wanted first: never the client's or another pack's.
+local function StoryLanguages()
+	return { Spoken:TextLanguage(), "enUS" }
+end
+
+-- A boss's story, with its language, then whether it is a text pack's and whether a voice pack's.
 local function Story(map, key)
-	local chosen = ChosenLanguage()
-	local words, unsaid, voiced
-	if chosen then words, unsaid, voiced = ChosenStory(map, key, chosen) end
-	if words then return words, chosen, unsaid, voiced end
-	local text, language = CoreStory(map, key)
-	if not text then return nil end
-	local locale = GetLocale and GetLocale()
-	local packed = locale and Bosses:PackStoryText(map, key, locale)
-	if packed then return packed, locale, nil, true end
-	return text, language
+	for _, language in ipairs(StoryLanguages()) do
+		local words, unsaid, voiced = StoryIn(map, key, language)
+		if words then return words, language, unsaid, voiced end
+	end
+	return nil
 end
 
 -- What Data/Creatures.lua knows of a boss (its creature and appearance), or nil.
@@ -248,10 +250,18 @@ local function Model(map, key)
 	return entry and entry.display and { creatureID = entry.creature, displayID = entry.display }
 end
 
+-- Does not rank the packs as Story does: a search asks it of every row on each keystroke.
+local function HasStory(map, key)
+	for _, language in ipairs(StoryLanguages()) do
+		if WrittenStory(map, key, language) or Bosses:HasPackStoryText(map, key, language) then return true end
+	end
+	return false
+end
+
 -- Whether a boss has a story and a known appearance.
 local function Complete(map, key)
 	local entry = Creature(map, key)
-	return CoreStory(map, key) ~= nil and entry ~= nil and entry.display ~= nil
+	return entry ~= nil and entry.display ~= nil and HasStory(map, key)
 end
 
 -- Every zone that has a dungeon or a raid.
@@ -286,18 +296,18 @@ end
 -- A dungeon's or a raid's line and, opened (or a search finds a boss in it), its bosses. `whole`:
 -- what holds it was named by the search, so every boss is listed.
 local function DungeonRows(zone, map, nest, whole)
-	local world = Index().world[map] == true
+	local world = IsWorldMap(map)
 	local name = world and "" or DungeonName(map)
 	whole = whole or (filter ~= "" and not world and Matches(name))
 	local found, total = TallyOf(map, zone)
-	if not Listed(found) then return {} end
+	if not Listed(found, total) then return {} end
 	local open = world or dungeonOpen[map] == true or filter ~= ""
 	local inside = {}
 	local at = world and nest or nest + 1
 	for _, boss in ipairs(open and Index().zones[zone][map] or {}) do
 		local met = Found(map, boss.key)
 		local name = ShownName(map, boss)
-		if (met or not OnlyFound()) and (whole or Matches(name)) then
+		if (met or not OnlyFound()) and not (met and OnlyUnfound()) and (whole or Matches(name)) then
 			table.insert(inside, { kind = "boss", leaf = true, map = map, key = boss.key, label = name, nest = at,
 				locked = not met and not Unlocked(), done = met,
 				missing = (met or Unlocked()) and not Complete(map, boss.key) })
@@ -318,7 +328,7 @@ local function MapsOn(continent)
 	local dungeons, worlds = {}, {}
 	for _, zone in ipairs(ZonesOn(continent)) do
 		for map in pairs(Index().zones[zone]) do
-			if Index().world[map] then
+			if IsWorldMap(map) then
 				table.insert(worlds, { zone = zone, map = map })
 			else
 				table.insert(dungeons, map)
@@ -351,7 +361,7 @@ local function Banner(item, continent, opened)
 	local rows = open and RowsOn(continent, 0, whole) or {}
 	if filter ~= "" and #rows == 0 then return {} end
 	local found, total = Tally(ZonesOn(continent))
-	if not Listed(found) then return {} end
+	if not Listed(found, total) then return {} end
 	Group(item, found, total).style = "banner"
 	item.open = open and #rows > 0
 	return Holding(item, rows, open)
@@ -432,15 +442,6 @@ local NARRATOR_REPORT = {
 	onClick = function(clip) Bosses:ShowReport(clip.mapID, clip.bossKey, clip.language, clip) end,
 }
 
-local function Boss(map, key)
-	return Index().byKey[map .. ":" .. key]
-end
-
--- The zone a boss is filed under: its own where the map's bosses stand in several, else the map's.
-local function BossZone(map, key)
-	return Index().bossZone[map .. ":" .. key] or Index().zoneOf[map]
-end
-
 -- How fast a story is read, in words a second, and the least time one stays in the narrator.
 local READING_SPEED, LEAST_SECONDS = 2.5, 6
 
@@ -451,7 +452,7 @@ local SKULLS = {
 }
 
 local function BossBullet(map)
-	return (Spoken:IsRaid(map) or Index().world[map]) and "boss-raid" or "boss"
+	return (Spoken:IsRaid(map) or IsWorldMap(map)) and "boss-raid" or "boss"
 end
 
 -- No boss is selected yet, so there is no creature portrait to show.
@@ -466,18 +467,19 @@ function Bosses:StoryClip(map, key)
 	if not boss then return nil end
 	local _, words = story:gsub("%S+", "")
 	local model = Model(map, key)
+	local bullet = BossBullet(map)
 	local clip = {
 		key = "boss:" .. map .. ":" .. key,
 		mapID = map,
 		bossKey = key,
 		length = math.max(LEAST_SECONDS, words / READING_SPEED),
 		present = {
-			header = Index().world[map] and MapName(BossZone(map, key)) or DungeonName(map),
+			header = IsWorldMap(map) and MapName(BossZone(map, key)) or DungeonName(map),
 			label = ShownName(map, boss),
 			transcript = story,
-			bullet = BossBullet(map),
+			bullet = bullet,
 			portrait = model and { kind = "model", creatureID = model.creatureID, displayID = model.displayID }
-				or { kind = "texture", texture = SKULLS[BossBullet(map)] },
+				or { kind = "texture", texture = SKULLS[bullet] },
 			actions = { NARRATOR_REPORT },
 		},
 	}
@@ -545,7 +547,7 @@ end
 function Bosses:Where(map, key)
 	local dungeon = DungeonName(map)
 	local zone = BossZone(map, key)
-	if zone and Index().world[map] then return L.BOSS_IN_FMT:format(MapName(zone)) end
+	if zone and IsWorldMap(map) then return L.BOSS_IN_FMT:format(MapName(zone)) end
 	if not dungeon then return "" end
 	local where = L.BOSS_IN_FMT:format(dungeon)
 	return zone and (where .. " " .. SEPARATOR .. " " .. MapName(zone)) or where
@@ -613,7 +615,7 @@ end
 local function OpenAround(zone) C.OpenAround(zone, continentOpen, bannerOpen) end
 
 -- Choose where the player stands: the line of the dungeon they are in, opened, else their
--- continent's banner. Never a line Found Only leaves out: the tab would show a page for no row.
+-- continent's banner. Never a line a filter leaves out: the tab would show a page for no row.
 local function LandOnPlayer()
 	local map, zone = PlayerDungeon()
 	if map and Listed(TallyOf(map, zone)) then
@@ -663,8 +665,11 @@ local function Build(panel)
 		only = L.BOSSES_FOUND_ONLY,
 		onlyGet = OnlyFound,
 		onlySet = function(on) if SpokenBossesSettings then SpokenBossesSettings.compendiumFoundOnly = on end end,
+		unfound = L.BOSSES_UNFOUND_ONLY,
+		unfoundGet = OnlyUnfound,
+		unfoundSet = function(on) if SpokenBossesSettings then SpokenBossesSettings.compendiumUnfoundOnly = on end end,
 		locked = function() return SpokenCompendium.LockedReason("OPT_UNLOCK_BOSSES") end,
-		-- Found Only left the chosen row out: back to where the player stands.
+		-- A filter left the chosen row out: back to where the player stands.
 		onHidden = function()
 			selection = nil
 			Bosses:RefreshBosses(true)
@@ -711,7 +716,7 @@ function Bosses:ShowBoss(map, key)
 	if not (SpokenCompendium and Boss(map, key)) then return end
 	if OnlyFound() and not Found(map, key) then return Bosses:ShowBosses() end
 	selection = { boss = true, map = map, key = key }
-	if not Index().world[map] then dungeonOpen[map] = true end
+	if not IsWorldMap(map) then dungeonOpen[map] = true end
 	local zone = BossZone(map, key)
 	if zone then OpenAround(zone) end
 	OpenTab()
@@ -731,7 +736,11 @@ function Bosses:SetupBosses()
 		unlock = {
 			get = function() return Unlocked() end,
 			set = function(value)
-				if SpokenBossesSettings then SpokenBossesSettings.unlockUnfound = value end
+				if SpokenBossesSettings then
+					SpokenBossesSettings.unlockUnfound = value
+					-- Found Only would hide what was just unlocked, and the switch would seem to do nothing.
+					if value then SpokenBossesSettings.compendiumFoundOnly = false end
+				end
 				Bosses:RefreshBosses()
 			end,
 		},

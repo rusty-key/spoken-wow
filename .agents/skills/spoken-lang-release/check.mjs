@@ -11,7 +11,7 @@ import { readdirSync, readFileSync, statSync, existsSync, mkdirSync, writeFileSy
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32 } from "node:zlib";
-import { loadConfig, packs, metaPackage, SKILL, RELEASE_SH } from "./config.mjs";
+import { isClip, loadConfig, noClips, packs, metaPackage, SKILL, RELEASE_SH } from "./config.mjs";
 
 const UA = { "User-Agent": "Mozilla/5.0" };
 
@@ -85,12 +85,12 @@ function localEntries(root) {
   return out;
 }
 
-const isClip = (p) => /\.(ogg|mp3|wav)$/i.test(p);
-
 async function check(cfg, [folder, project, name]) {
   const row = { folder, project, name };
   const toc = join(cfg.addonsDir, folder, `${folder}.toc`);
   if (!existsSync(toc)) return { ...row, error: `not installed in ${cfg.addonsDir}` };
+  const silent = noClips(cfg.addonsDir, folder);
+  if (silent) return { ...row, error: silent };
   row.localVersion = (readFileSync(toc, "utf8").match(/^## Version:[ \t]*(\S+)/m) ?? [])[1] ?? null;
   if (!row.localVersion) return { ...row, error: `${folder}.toc has no ## Version` };
   // The version names the changelog file: no path separators or "..".

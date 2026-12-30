@@ -4,7 +4,8 @@ Writes addons/Spoken_Quests/Data/Compendium.lua: each quest the corpus holds, wi
 title, where it is, and who can take it. Its words are Data/QuestText.lua's
 (tools/export_quest_text.py).
 
-- The quests are the corpus's (corpus/corpus.json.gz): the ones the voice packs were made from.
+- The quests are the corpus's, from Postgres (DATABASE_URL, in every run): the ones the voice
+  packs are made from.
 - Where: the zone the quest belongs to, as the quest log files it (QuestSortID: an AreaTable
   zone, or a dungeon, which counts as the zone its entrance is in), else where its giver stands
   (the corpus's spawns): the area the server's own map files put the point in, as the readables'
@@ -46,15 +47,14 @@ title, where it is, and who can take it. Its words are Data/QuestText.lua's
 
 With the repack's server up:  make quests-compendium
 
-Without it, `make quests-compendium ARGS=--no-db` keeps every quest the file already has as it is,
+Without the repack, `make quests-compendium ARGS=--no-db` keeps every quest the file already has as it is,
 but for the hand corrections, applied again so one written since takes effect, and adds the
-corpus's quests it lacks: each placed where its giver stands, and open to the races
-of the side corpus/factions.json gives it (to everyone where it gives none). A later run with
+corpus's quests it lacks: each placed, limited and linked by its client record (added_quests), else
+placed where its giver stands and open to the races of the side corpus/factions.json gives it (to
+everyone where it gives none). A later run with
 the database files them as the quest log does.
 """
 import argparse
-import csv
-import gzip
 import json
 import math
 import os
@@ -67,24 +67,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 QUESTS = os.path.dirname(HERE)
 sys.path.insert(0, QUESTS)
 
-from tts_cli.ignores import ignored_line_ids  # noqa: E402
+from tts_cli import corpus_db  # noqa: E402
+from tts_cli.compendium import (ENTRY, LOCALES, PLAYABLE_RACES, SIDE_RACES, LuaText,  # noqa: E402
+                                 playable_races, quest_line, read_existing)
 from tts_cli.quest_text import left_out, lua_string, removed_quests  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(QUESTS, "..", ".."))
-CORPUS = os.path.join(QUESTS, "corpus", "corpus.json.gz")
 FACTIONS = os.path.join(QUESTS, "corpus", "factions.json")
-IGNORED = os.path.join(QUESTS, "corpus", "ignored.json")
 OVERRIDES = os.path.join(QUESTS, "corpus", "compendium_overrides.json")
 OUT =os.path.join(ROOT, "addons", "Spoken_Quests", "Data", "Compendium.lua")
 CACHE = os.path.join(HERE, "cache")
-# The client's tables, in the cache pipelines/lib/wago.mjs keeps for every pipeline, under its
-# file names.
-WAGO_CACHE = os.path.join(ROOT, "pipelines", "lib", "cache", "wago")
-# Forever's client (wago.tools' wowf), and Classic Era's: the builds wago.mjs pins
-# (tests/test_compendium_tables.py holds them equal). With Era's alone, Forever's own zones and
-# sorts resolve to nothing, even where the DB names them.
-BUILD = "1.60.1.70959"
-ERA_BUILD = "1.15.9.69109"
+# Forever's tables first: with Era's alone, Forever's own zones and sorts resolve to nothing, even
+# where the DB names them.
+from tts_cli.wago import BUILD, ERA_BUILD, WAGO_CACHE, table  # noqa: E402,F401
 # Efficient Games' Forever data: what players' Forever clients recorded, per client build (EG Link,
 # CC BY 4.0, credited in THIRD_PARTY.md), at one commit of their repository: it grows every day,
 # and an export run twice must give the same file. Move it on purpose, and review the diff.
@@ -92,7 +87,6 @@ EG_COMMIT = "2ae21542f54d7168ab430d8b6248deb1f8d50a02"
 EG_DATA = f"https://raw.githubusercontent.com/JIVESCORP/eg-link-output-wowf/{EG_COMMIT}/data"
 EG_PRODUCT = "wow_classic_beta"
 EG_CACHE = os.path.join(CACHE, "efficient-games")
-LOCALES = ["deDE", "esES", "esMX", "frFR", "ptBR", "ruRU", "koKR", "zhCN", "zhTW"]
 
 # The dungeons and raids, and the other instances, under the zone their entrance is in, from the
 # table every pipeline and the addon share (pipelines/lib/dungeons.json). Forever's Excavation Site
@@ -120,28 +114,12 @@ BATTLEGROUND_ZONE = {int(m): row["zone"] for m, row in _INSTANCES["battlegrounds
 GENERIC_GIVER_ZONES = 4
 # The corpus's quest lines.
 SOURCES = ["accept", "progress", "complete"]
-# The races by side, as AllowableRaces bits (ChrRaces.PlayableRaceBit): Human, Dwarf, Night Elf,
-# Gnome and High Order Skyborne; Orc, Undead, Tauren, Troll and Windshaper Skyborne. Classic's
-# eight are bits 0-7 (race id less one), Forever's Skyborne 32 and 33.
+# Classic's eight races, as AllowableRaces bits 0-7 (race id less one).
 CLASSIC_RACES = 0xFF
-SIDE_RACES = {"alliance": 1 | 4 | 8 | 64 | 1 << 32, "horde": 2 | 16 | 32 | 128 | 1 << 33}
-PLAYABLE_RACES = SIDE_RACES["alliance"] | SIDE_RACES["horde"]
 # The class each class QuestSort is, as an AllowableClasses bit (class id less one): Warrior,
 # Paladin, Hunter, Rogue, Priest, Shaman, Mage, Warlock, Druid.
 SORT_CLASS = {81: 1 << 0, 141: 1 << 1, 261: 1 << 2, 162: 1 << 3, 262: 1 << 4, 82: 1 << 6, 161: 1 << 7,
               61: 1 << 8, 263: 1 << 10}
-
-
-def table(name, locale="enUS", build=BUILD):
-    os.makedirs(WAGO_CACHE, exist_ok=True)
-    path = os.path.join(WAGO_CACHE, f"{name}-{locale}-{build}.csv")
-    if not os.path.exists(path):
-        url = f"https://wago.tools/db2/{name}/csv?build={build}&locale={locale}"
-        request = urllib.request.Request(url, headers={"User-Agent": "curl/8.0"})
-        with urllib.request.urlopen(request) as response, open(path, "wb") as out:
-            out.write(response.read())
-    with open(path, encoding="utf-8") as f:
-        return list(csv.DictReader(f))
 
 
 def zone_assignments(uimap_rows, assign_rows):
@@ -325,7 +303,7 @@ class Maps:
         return zones
 
 
-def corpus_quests(path=CORPUS, ignored_path=IGNORED):
+def corpus_quests():
     """{questID: {"title", "giver", "handIn"}}, who each quest is placed by ("creature:id"), and
     the spawns. The one it is placed by is its giver, or for a quest the corpus has no offer of,
     whoever it is handed in to. "giver" is who says its accept line, as the packs' quest log
@@ -333,8 +311,8 @@ def corpus_quests(path=CORPUS, ignored_path=IGNORED):
     where the corpus has no such line. A quest QuestText.lua leaves out by the same rule
     (quest_text.left_out: Blizzard's debris, every line ignored) is not one; the hand
     corrections' removals come later, in apply_overrides, which passes chains through them."""
-    corpus = json.load(gzip.open(path, "rt", encoding="utf-8"))
-    dropped = left_out(corpus, ignored_line_ids(ignored_path))
+    corpus = corpus_db.read_corpus()
+    dropped = left_out(corpus, corpus_db.read_ignores())
     quests, givers, enders = {}, {}, {}
     for line in corpus["lines"]:
         qid, source = line.get("questId"), line.get("source")
@@ -435,14 +413,25 @@ def without_text(known, served, client, seen, maps, sorts, removed=(), dungeons=
         eg = client.get(qid) or {}
         if not eg.get("title"):
             continue
-        zones, sort, _ = place(0, maps, sorts, eg, seen.get(qid, ()))
-        area = eg.get("zoneAreaId") or 0
-        dungeon = maps.dungeon_of_area(area, dungeons) if dungeons and area > 0 else None
-        if dungeon:
-            zones, sort = [INSTANCE_ZONE[dungeon]], None
-        records[qid] = {"title": eg["title"], "zones": zones, "sort": sort, "dungeon": dungeon,
-                        "races": playable_races(eg_races(eg)), "classes": quest_classes(0, sort),
-                        "prev": None, "notext": True}
+        records[qid] = {**client_record(eg["title"], eg, seen.get(qid, ()), maps, sorts, dungeons), "notext": True}
+    follow_client(records, known, client)
+    return records
+
+
+def client_record(title, eg, seen, maps, sorts, dungeons=None, giver_zones=lambda: [], races=0):
+    """A quest's record without the DB: placed and limited as Forever's client has it, else where
+    its giver stands, and open to `races`."""
+    zones, sort, _ = place(0, maps, sorts, eg, seen, giver_zones)
+    area = eg.get("zoneAreaId") or 0
+    dungeon = maps.dungeon_of_area(area, dungeons) if dungeons and area > 0 else None
+    if dungeon:
+        zones, sort = [INSTANCE_ZONE[dungeon]], None
+    return {"title": title, "zones": zones, "sort": sort, "dungeon": dungeon, "races": race_mask(races, eg),
+            "classes": quest_classes(0, sort), "prev": None}
+
+
+def follow_client(records, known, client):
+    """Link each of `records` to the quest whose nextQuestId names it, one of them or `known`. In place."""
     opened_by = {}
     for qid, eg in sorted(client.items()):
         nxt = int(eg.get("nextQuestId") or 0)
@@ -450,6 +439,23 @@ def without_text(known, served, client, seen, maps, sorts, removed=(), dungeons=
             opened_by.setdefault(nxt, qid)
     for qid, prev in opened_by.items():
         records[qid]["prev"] = prev
+
+
+def added_quests(quests, known, givers, spawns, client, seen, maps, sorts, sides, dungeons):
+    """{questID: record} for corpus quests new to the file, in a run without the DB. By the client's
+    record first, as without_text files them: a quest listed there loses nothing when its lines
+    reach the corpus. Else by its giver, and the side factions.json gives it."""
+    records = {}
+    for qid in sorted(quests):
+        eg, title = client.get(qid) or {}, quests[qid]["title"]
+        # corpus_quests gives a quest without a title its number.
+        if title == str(qid):
+            title = eg.get("title") or title
+        records[qid] = client_record(
+            title, eg, seen.get(qid, ()), maps, sorts, dungeons,
+            lambda: maps.giver_zones(givers[qid], spawns) if qid in givers else [],
+            SIDE_RACES.get(sides.get(str(qid)), 0))
+    follow_client(records, known, client)
     return records
 
 
@@ -622,13 +628,6 @@ def chain_links(rows, known, later=None, lines=None):
         if up != qid:
             links[qid] = step
     return links
-
-
-def playable_races(mask):
-    """The playable races a race mask (PlayableRaceBit, as Forever's client has it) lets take a
-    quest, 0 for anyone. The bits kept are all below 2^53, so a Lua number holds the mask exactly."""
-    races = mask & PLAYABLE_RACES
-    return 0 if races == PLAYABLE_RACES else races
 
 
 def db_races(mask):
@@ -902,50 +901,6 @@ def sort_line(sid, names):
     return f"\t\t[{sid}] = {{ {', '.join([lua_string(names.get('enUS', str(sid)))] + locs)} }},"
 
 
-class LuaText(str):
-    """Lua written as it is: a chain's name read back from a file this wrote (parse_quest_line)."""
-
-
-def lua_name(name):
-    if isinstance(name, LuaText):
-        return str(name)
-    if isinstance(name, int):
-        return str(name)
-    locs = [f"{l} = {lua_string(name[l])}" for l in LOCALES if name.get(l)]
-    return "{ %s }" % ", ".join([lua_string(name["enUS"])] + locs)
-
-
-def quest_line(qid, title, zones=(), group=None, races=0, classes=0, prev=None, name=None, dungeon=None,
-               ender=None, notext=False):
-    parts = [lua_string(title)]
-    if zones:
-        parts.append("zones = { %s }" % ", ".join(str(z) for z in zones))
-    if dungeon and zones:
-        parts.append(f"dungeon = {dungeon}")
-    if isinstance(group, str):
-        parts.append(f"sort = {lua_string(group)}")
-    elif group:
-        parts.append(f"sort = {group}")
-    if prev:
-        parts.append(f"prev = {prev}")
-    if name is not None:
-        parts.append(f"name = {lua_name(name)}")
-    if ender:
-        kind, npc = ender.split(":")
-        parts.append(f"{'enderObject' if kind == 'gameobject' else 'ender'} = {npc}")
-    # Every race or class, or none named, is anyone, and goes unsaid. Classes are Classic's nine
-    # (bits by id less one); the DB's "all" is every bit set.
-    races = playable_races(races)
-    if races:
-        parts.append(f"races = {races}")
-    classes = classes & 0x5DF
-    if classes and classes != 0x5DF:
-        parts.append(f"classes = {classes}")
-    if notext:
-        parts.append("notext = true")
-    return f"\t\t[{qid}] = {{ {', '.join(parts)} }},"
-
-
 def render(quest_lines, sort_lines):
     return f"""-- AUTO-GENERATED by pipelines/quests/tools/export_compendium.py. Do not edit by hand.
 --
@@ -982,9 +937,6 @@ SpokenQuestsCompendium = {{
 \t}},
 }}
 """
-
-
-ENTRY = re.compile(r"^\t\t\[(-?\d+)\] = \{ .* \},$")
 
 
 def _lua_value(text, at):
@@ -1067,23 +1019,6 @@ def reapply_overrides(quest_lines, entries):
     return out
 
 
-def read_existing(path):
-    """The quest and sort lines of a file this wrote, as they are. An older file's dungeon names
-    are left behind: Spoken's Data/Dungeons.lua has them."""
-    quest_lines, sort_lines, into = {}, {}, None
-    with open(path, encoding="utf-8") as f:
-        for line in f.read().splitlines():
-            if line == "\tquests = {":
-                into = quest_lines
-            elif line == "\tsorts = {":
-                into = sort_lines
-            elif line == "\t},":
-                into = None
-            elif into is not None and ENTRY.match(line):
-                into[int(ENTRY.match(line).group(1))] = line
-    return quest_lines, sort_lines
-
-
 def refile_dungeon(line):
     """A quest line filed under a dungeon, under the zone dungeons.json now gives its entrance."""
     found = re.search(r"\bdungeon = (\d+)", line)
@@ -1106,26 +1041,23 @@ def without_db(args):
     with open(FACTIONS, encoding="utf-8") as f:
         sides = json.load(f).get("sides", {})
     maps = Maps(area_at=area_reader())
-    records = {}
-    for qid in sorted(set(quests) - set(quest_lines)):
-        zones = maps.giver_zones(givers[qid], spawns) if qid in givers else []
-        records[qid] = {"title": quests[qid]["title"], "zones": zones, "sort": None, "dungeon": None,
-                        "races": SIDE_RACES.get(sides.get(str(qid)), 0), "classes": 0, "prev": None}
-    # The hand corrections, for the quests added: the rest are as the last run with the DB left them.
-    added = set(records)
-    entries = [e for e in load_overrides()["quests"] if added & set([e["id"]] if "id" in e else e["ids"])]
-    apply_overrides(records, entries)
-    unvoiced = {}
+    client, seen, sorts, dungeon_rows, served = {}, {}, {}, {}, set()
     if not args.without_efficient_games:
         client, seen = forever_quests(eg_datasets("quests.enUS"), eg_datasets("npcs"))
         sorts = sort_names({locale: [table("QuestSort", locale, build) for build in (BUILD, ERA_BUILD)]
                             for locale in ["enUS"] + LOCALES})
-        served = served_quests(eg_datasets("npcs"), eg_datasets("objectives"))
         dungeon_rows = {int(r["ID"]): r for r in table("Map") if int(r["ID"]) in DUNGEONS}
-        unvoiced = without_text(quests, served, client, seen, maps, sorts, removed_quests(OVERRIDES), dungeon_rows)
-        for sid in {rec["sort"] for rec in unvoiced.values() if isinstance(rec["sort"], int)} - set(sort_lines):
-            sort_lines[sid] = sort_line(sid, sorts[sid])
-        records.update(unvoiced)
+        served = served_quests(eg_datasets("npcs"), eg_datasets("objectives"))
+    records = added_quests({qid: q for qid, q in quests.items() if qid not in quest_lines},
+                           quest_lines, givers, spawns, client, seen, maps, sorts, sides, dungeon_rows)
+    # The hand corrections, for the quests added: the rest are as the last run with the DB left them.
+    added = set(records)
+    entries = [e for e in load_overrides()["quests"] if added & set([e["id"]] if "id" in e else e["ids"])]
+    apply_overrides(records, entries)
+    unvoiced = without_text(quests, served, client, seen, maps, sorts, removed_quests(OVERRIDES), dungeon_rows)
+    records.update(unvoiced)
+    for sid in {rec["sort"] for rec in records.values() if isinstance(rec["sort"], int)} & set(sorts) - set(sort_lines):
+        sort_lines[sid] = sort_line(sid, sorts[sid])
     for qid, rec in records.items():
         quest_lines[qid] = quest_line(qid, rec["title"], rec["zones"], rec["sort"], rec["races"], rec["classes"],
                                       rec["prev"] if rec["prev"] in quest_lines or rec["prev"] in records else None,
@@ -1284,7 +1216,7 @@ def with_db(args):
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--no-db", action="store_true", help="add the corpus's new quests without a database")
+    ap.add_argument("--no-db", action="store_true", help="add the corpus's new quests without the repack's world DB; the corpus is still Postgres's")
     ap.add_argument("--without-efficient-games", action="store_true",
                     help="leave Efficient Games' Forever client data out: the DB and the corpus alone")
     ap.add_argument("--host", default=os.environ.get("COMPENDIUM_MYSQL_HOST", "127.0.0.1"))

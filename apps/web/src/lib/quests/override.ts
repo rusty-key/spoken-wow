@@ -7,6 +7,7 @@
  * An override replaces what is *spoken*. It cannot touch originalText, which is what names
  * the file and what the addon matches on - see the header of migration 0012.
  */
+import type { Game } from "../game";
 import type { Lang } from "../lang";
 import { branchesOnPlayerGender, playerGenderSides, speakQuestTokens } from "../player-words";
 import { INVALID_CHARS, hasInvalidChars } from "../text-gate";
@@ -34,7 +35,7 @@ export const MAX_OVERRIDE_LENGTH = 2000;
  * What the dialog sends: an override's shape, whose text may also hold `$G` branches, which the
  * route writes to the moment's lines (quests/moment-rewrite.ts) rather than to this file.
  */
-export function validateRewrite(input: unknown, lang: Lang): { file: string; lineId: string; text: string } {
+export function validateRewrite(input: unknown, lang: Lang, game?: Game): { file: string; lineId: string; text: string } {
   if (!input || typeof input !== "object") throw new OverrideError("expected an override object");
   const body = input as Record<string, unknown>;
 
@@ -53,7 +54,7 @@ export function validateRewrite(input: unknown, lang: Lang): { file: string; lin
   }
   // The whole point of an override is to get a line past this gate, so letting one
   // reintroduce the characters it exists to remove would be a trap rather than a freedom.
-  if (rewriteHasInvalidChars(trimmed, lang)) {
+  if (rewriteHasInvalidChars(trimmed, lang, game)) {
     throw new OverrideError(
       `text cannot contain any of ${INVALID_CHARS} outside a $g branch such as $glad:lass; - those are what make a line unvoiceable`,
     );
@@ -63,8 +64,8 @@ export function validateRewrite(input: unknown, lang: Lang): { file: string; lin
 }
 
 /** One file's override: a rewrite whose text is what that file says, with no `$G` left in it. */
-export function validateOverride(input: unknown, lang: Lang): { file: string; lineId: string; text: string } {
-  const draft = validateRewrite(input, lang);
+export function validateOverride(input: unknown, lang: Lang, game?: Game): { file: string; lineId: string; text: string } {
+  const draft = validateRewrite(input, lang, game);
   if (branchesOnPlayerGender(draft.text)) {
     throw new OverrideError(`text cannot contain any of ${INVALID_CHARS} - those are what make a line unvoiceable`);
   }
@@ -75,8 +76,8 @@ export function validateOverride(input: unknown, lang: Lang): { file: string; li
  * Whether either reader's side of the text's `$G` branches holds what cannot be voiced. Text
  * keeps its tokens, so a voice maintainer starts from a line holding a `$N`.
  */
-export function rewriteHasInvalidChars(text: string, lang: Lang): boolean {
-  return playerGenderSides(text).some((side) => hasInvalidChars(speakQuestTokens(side, lang)));
+export function rewriteHasInvalidChars(text: string, lang: Lang, game?: Game): boolean {
+  return playerGenderSides(text).some((side) => hasInvalidChars(speakQuestTokens(side, lang, null, game)));
 }
 
 /** A voice's name as migration 0071's voice table allows it, or a model slot's. */
@@ -90,7 +91,7 @@ const VOICE_SHAPE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
  * mistaken for the tail of a longer one. By shape rather than by the roster, so a voice an
  * admin adds needs no reload here and every caller stays synchronous.
  */
-export function overrideOf(overrides: Map<string, LineOverride>, file: string): LineOverride | undefined {
+export function overrideOf<T = LineOverride>(overrides: Map<string, T>, file: string): T | undefined {
   const own = overrides.get(file);
   if (own) return own;
   const stem = file.replace(/\.mp3$/, "");

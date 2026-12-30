@@ -42,6 +42,8 @@ on:
       - "addons/SpokenPlacesAudio/**"
       - "addons/SpokenReadablesAudio/**"
       - "addons/SpokenBossesAudio/**"
+      # What a readables pack leaves out, as Spoken has it.
+      - "addons/Spoken_Readables/Data/Books.lua"
       # Every pack carries it, so a developer added without a deploy misses the next release.
       - "addons/Spoken/Data/DeveloperList.lua"
       - "pipelines/quests/cli-main.py"
@@ -49,6 +51,7 @@ on:
       - "pipelines/quests/assets/icon/**"
       - "pipelines/quests/requirements-release.txt"
       - "addons/Spoken_Quests/Data/Compendium.lua"
+      - "addons/Spoken_Quests/Data/QuestText.lua"
       - "docs/quests/CHANGELOG.md"
       - "deploy/web/**"
       - ".github/workflows/deploy-web.yaml"

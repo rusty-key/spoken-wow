@@ -33,6 +33,7 @@ let ip: string;
 function submission(overrides: Partial<Parameters<typeof createReport>[0]> = {}) {
   return {
     source: "quests" as const,
+    game: "classic" as const,
     lineId: `q:1:accept`,
     target: "quest/1/accept",
     category: "pronunciation" as const,

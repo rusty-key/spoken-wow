@@ -7,11 +7,14 @@ import { randomInt, randomUUID } from "node:crypto";
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
 import { afterAll } from "vitest";
 
-import { db } from "@/lib/db";
+import { connectionOptions, db } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 
-import { DELETED } from "./delete";
+import { GAMES, type Game } from "@/lib/game";
+import { tableOf } from "@/lib/tables";
+
+import { DELETED_FROM } from "./delete";
 import { forgetTeams, type TeamId } from "./store";
 
 let fixtures: Pool | undefined;
@@ -21,8 +24,8 @@ let fixtures: Pool | undefined;
  * a fixture's statement is one round trip, where withTeam's transaction is four.
  */
 function fixturePool(): Pool {
-  const role = process.env.DATABASE_ROLE ? `-c role=${process.env.DATABASE_ROLE} ` : "";
-  fixtures ??= new Pool({ connectionString: process.env.DATABASE_URL, max: 2, options: `${role}-c spoken.team=*` });
+  const own = connectionOptions();
+  fixtures ??= new Pool({ ...own, max: 2, options: `${own.options} -c spoken.team=*` });
   return fixtures;
 }
 
@@ -162,7 +165,7 @@ export async function runningJob(lang: Lang, team: TeamId): Promise<{ cleanup: (
 
 /** The team with every row under it, as a deletion takes them, and its reports. */
 export async function dropTeam(team: TeamId): Promise<void> {
-  for (const table of [...DELETED, "report"]) await asSystem.query(`delete from "${table}" where "teamId" = $1`, [team]);
+  for (const table of [...DELETED_FROM, `"report"`]) await asSystem.query(`delete from ${table} where "teamId" = $1`, [team]);
   await asSystem.query(`delete from "team" where "id" = $1`, [team]);
   // A language it shared is one team's again: the memo would still have the caller in no team there.
   forgetTeams();
@@ -198,7 +201,7 @@ export async function uniqueLang({ textByTeam = false } = {}): Promise<Lang> {
 /** uniqueLang's row, with the activity and grants left in it; its teams are dropped first. */
 export async function dropLang(lang: Lang): Promise<void> {
   await asSystem.query(`delete from "activity" where "lang" = $1`, [lang]);
-  await asSystem.query(`delete from "language_grant" where "lang" = $1`, [lang]);
+  for (const game of GAMES) await asSystem.query(`delete from ${tableOf(game, "language_grant")} where "lang" = $1`, [lang]);
   await asSystem.query(`delete from "language" where "code" = $1`, [lang]);
   forgetLanguages();
 }
@@ -219,6 +222,12 @@ export async function newTeamIn(lang: string, plain: boolean, name = "test", kin
   ]);
   forgetTeams();
   return row.id;
+}
+
+/** Moves a team that has made nothing yet to `game`; newTeamIn's is Classic's. */
+export async function setTeamGame(team: TeamId, game: Game): Promise<void> {
+  await asSystem.query(`update "team" set "game" = $2 where "id" = $1`, [team, game]);
+  forgetTeams();
 }
 
 /** The team with plain packs in `lang`. */

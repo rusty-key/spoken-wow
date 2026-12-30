@@ -91,31 +91,35 @@ function SpokenPlaces:SetupOptions()
 	-- Indented and greyed with automatic reading off: both only shape what it reads.
 	local discovering = Get("autoplay")
 	layout:Indent()
+	local day, week, month = unpack(SpokenPlaces.EVERY_VISIT_GAPS)
+	local OFTEN_LABELS = { discovered = L.OPT_OFTEN_DISCOVERED, once = L.OPT_OFTEN_ONCE,
+		[day] = L.OPT_OFTEN_1D, [week] = L.OPT_OFTEN_1W, [month] = L.OPT_OFTEN_1MO }
+	-- Three saved keys, not one: saved and exported profiles hold them.
+	local often = layout:Dropdown(L.OPT_AUTOPLAY_OFTEN, nil,
+		{ "discovered", "once", day, week, month },
+		function()
+			if SpokenPlaces:Get("autoplayEveryVisit") then return SpokenPlaces:EveryVisitGap() end
+			return SpokenPlaces:Get("autoplayExplored") and "once" or "discovered"
+		end,
+		function(choice)
+			local repeats = type(choice) == "number"
+			SpokenPlaces:Set("autoplayEveryVisit", repeats)
+			if repeats then
+				SpokenPlaces:Set("autoplayEveryVisitGap", choice)
+			else
+				SpokenPlaces:Set("autoplayExplored", choice == "once")
+			end
+		end,
+		nil,
+		function(choice) return OFTEN_LABELS[choice] end)
 	local smaller = layout:Checkbox(L.OPT_AUTOPLAY_SUB, nil,
 		Get("autoplaySubzones"), Set("autoplaySubzones"))
-	local before = layout:Checkbox(L.OPT_AUTOPLAY_EXPLORED, nil,
-		Get("autoplayExplored"), Set("autoplayExplored"))
 	local combat = layout:Checkbox(L.OPT_AUTOPLAY_COMBAT, nil,
 		Get("autoplayStopInCombat"), Set("autoplayStopInCombat"))
-	local again = layout:Checkbox(L.OPT_AUTOPLAY_EVERY_VISIT, nil,
-		Get("autoplayEveryVisit"), Set("autoplayEveryVisit"), refresh)
-	local gaps = SpokenPlaces.EVERY_VISIT_GAPS
-	local GAP_LABELS = { [gaps[1]] = L.OPT_GAP_1D, [gaps[2]] = L.OPT_GAP_1W, [gaps[3]] = L.OPT_GAP_1MO }
-	local gapMenu = layout:Dropdown(L.OPT_AUTOPLAY_GAP, nil,
-		SpokenPlaces.EVERY_VISIT_GAPS,
-		function() return SpokenPlaces:EveryVisitGap() end,
-		Set("autoplayEveryVisitGap"),
-		refresh,
-		function(gap) return GAP_LABELS[gap] or tostring(gap) end)
-	layout:ShowWhen(gapMenu, Get("autoplayEveryVisit"))
-	for _, row in ipairs({ smaller, before, combat, again, gapMenu }) do
+	for _, row in ipairs({ often, smaller, combat }) do
 		layout:Requires(row, voiced, L.REASON_VOICE)
 		layout:Requires(row, discovering, L.REASON_DISCOVERY)
 	end
-	-- Read Every Visit reads on every zone change, explored before or not, so this row would look
-	-- live and change nothing.
-	layout:Requires(before, function() return not SpokenPlaces:Get("autoplayEveryVisit") end,
-		L.REASON_EVERY_VISIT)
 	layout:Outdent()
 
 	-- The stories themselves: beside the map, with their pictures, and read aloud. Their language
@@ -195,26 +199,47 @@ function SpokenPlaces:SetupOptions()
 	layout:Button(W.MODULE_TEST_LINE, 200, function() SpokenPlaces:PlayTestLine() end)
 
 	-- What this character has heard, as on the other pages: forgotten, every place is new again.
-	-- Greyed as the reading it resets is: the greeting, the dungeon stories and Include Places
-	-- Found Before all read only with Read Automatically and the voice on.
+	-- Greyed as the reading it resets is: the greeting, the dungeon stories and Read Each
+	-- Place all read only with Read Automatically and the voice on.
 	layout:Section(W.MODULE_HISTORY)
 	layout:Checkbox(L.OPT_SHARE_HISTORY, nil,
 		function() return SpokenPlaces:SharesHistory() end,
 		function(value) SpokenPlaces:SetSharesHistory(value) end)
 	local function Heard() return SpokenPlaces.HeardCount and SpokenPlaces:HeardCount() or 0 end
+	local function ConfirmForget(question, done, zone)
+		SpokenLayout.Confirm(question, L.OPT_FORGET, W.CANCEL, function()
+			SpokenPlaces:ForgetAutoplayHistory(zone)
+			SpokenPlaces:Print(done)
+			layout:Refresh()
+		end)
+	end
 	local forget = layout:Button(L.OPT_FORGET_PLACES, 200, function()
 		local heard = Heard()
 		local question = heard == 1 and L.OPT_FORGET_PLACES_CONFIRM_ONE or L.OPT_FORGET_PLACES_CONFIRM
-		SpokenLayout.Confirm(question:format(heard), L.OPT_FORGET, W.CANCEL, function()
-			if SpokenPlaces.ForgetAutoplayHistory then SpokenPlaces:ForgetAutoplayHistory() end
-			SpokenPlaces:Print(SpokenPlaces:SharesHistory() and
-				L.OPT_FORGET_PLACES_SHARED_DONE or L.OPT_FORGET_PLACES_DONE)
-			layout:Refresh()
-		end)
+		ConfirmForget(question:format(heard),
+			SpokenPlaces:SharesHistory() and L.OPT_FORGET_PLACES_SHARED_DONE or L.OPT_FORGET_PLACES_DONE)
 	end)
 	layout:OnRefresh(function() forget:SetText(("%s (%d)"):format(L.OPT_FORGET_PLACES, Heard())) end)
-	layout:Requires(forget, voiced, L.REASON_VOICE)
-	layout:Requires(forget, discovering, L.REASON_DISCOVERY)
+	local function Zone() return SpokenPlaces:CurrentZone() end
+	local forgetZone = layout:Button(L.OPT_FORGET_ZONE, 200, function()
+		-- Read once: the player may ride into another zone while the question is up.
+		local zone = Zone()
+		if not zone then return end
+		local name, heard = SpokenPlaces:GetMapName(zone) or tostring(zone), SpokenPlaces:HeardCount(zone)
+		local question = heard == 1 and L.OPT_FORGET_ZONE_CONFIRM_ONE or L.OPT_FORGET_ZONE_CONFIRM
+		ConfirmForget(question:format(name, heard), L.OPT_FORGET_ZONE_DONE:format(name), zone)
+	end)
+	layout:OnRefresh(function()
+		local zone = Zone()
+		forgetZone:SetText(zone and ("%s (%d)"):format(L.OPT_FORGET_ZONE, SpokenPlaces:HeardCount(zone))
+			or L.OPT_FORGET_ZONE)
+	end)
+	for _, row in ipairs({ forget, forgetZone }) do
+		layout:Requires(row, voiced, L.REASON_VOICE)
+		layout:Requires(row, discovering, L.REASON_DISCOVERY)
+	end
+	layout:Requires(forgetZone, function() return Zone() ~= nil end, L.REASON_ZONE)
+	SpokenPlaces:OnZoneChanged(function() if content:IsVisible() then refresh() end end)
 
 	-- The page's Defaults, as Spoken's has.
 	layout:Defaults(function()

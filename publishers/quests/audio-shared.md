@@ -18,6 +18,8 @@ license: MIT
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
+## Made a better voice? Send it to us: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+
 Voiced dialogue for the quests **both factions** can take. Neutral hubs like Booty Bay, Gadgetzan, Everlook and Ratchet live here, along with every other quest whose giver talks to either side.
 
 **Everyone wants this pack**, and on its own it is only part of the story. Pair it with your side, and with the player:
@@ -48,7 +50,11 @@ If you would rather have one install and not think about it, take **[All](https:
 
 ## Why the pack is split
 
-The whole thing is a large download, and a good part of it is dialogue your character can never reach. A quest belongs to a side when its questgiver does — hostile to the Horde means an Alliance quest, and the other way round. A giver who talks to both sides has no faction to sort by, so those quests are here, where both packs can reach them.
+The whole thing is a large download, and a good part of it is dialogue your character can never reach. Quests only one side can take are in that side's pack. Quests both sides can take, such as those in Booty Bay, Gadgetzan and other neutral hubs, are in Shared.
+
+## Compatibility
+
+For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.15.0 or later. This pack does not load on Retail, where Spoken plays packs made by the community.
 
 ## What this is
 

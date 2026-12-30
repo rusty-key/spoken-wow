@@ -51,16 +51,18 @@ import { fileURLToPath } from "node:url";
 
 import { readLines, shipped } from "../../pipelines/places/tools/lib/loredata.mjs";
 import { assignFiles } from "../../pipelines/places/tools/voice/naming.mjs";
+import { DEFAULT_GAME, tableOf } from "../../pipelines/lib/games.mjs";
 import { writePieceLengths } from "../../pipelines/lib/pieces.mjs";
 import { packTimes } from "../../pipelines/lib/word-times.mjs";
 import { archiveOf, encodesOf, sourceOf } from "../lib/archives.mjs";
 import { pointerText } from "../lib/clip-pointer.mjs";
 import { archiveBase, eachParallel, fetchRetrying } from "../lib/download.mjs";
+import { cacheSuffix } from "../lib/encodings.mjs";
 import { cachedOgg, haveEncoders } from "../lib/ogg.mjs";
 import { recordedDir } from "./acted.mjs";
-import { packProfile, releaseClipsSql } from "../../pipelines/lib/release-team.mjs";
-import { PLAYER_WORDS_SQL, registerPlayerWordRows, writtenPlayerTokens } from "../../pipelines/lib/player-words.mjs";
-import { CURRENT_TEXT_SQL, NAMED_QUESTS_SQL, currentLines, currentTextFor, namedBy } from "./relevant.mjs";
+import { clipKeySql, packProfile, releaseClipsSql, releaseGame, releaseTeamSql } from "../../pipelines/lib/release-team.mjs";
+import { playerWordsSql, registerPlayerWordRows, writtenPlayerTokens } from "../../pipelines/lib/player-words.mjs";
+import { currentLines, currentTextFor, currentTextSql, namedBy, namedQuestsSql } from "./relevant.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -107,12 +109,15 @@ const profile = packProfile(database, lang);
 function psql(sql) {
   return execFileSync(
     "psql",
-    [database, "-tA", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${profile}`, "-f", "-"],
+    [database, "-tA", "-v", "ON_ERROR_STOP=1", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${profile}`, "-f", "-"],
     { input: sql, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   )
     .split("\n")
     .filter(Boolean);
 }
+
+// Whose text decides what ships.
+const game = await releaseGame(async (sql) => ({ rows: psql(sql).map((name) => ({ game: name })) }));
 
 // Whether a team's own bucket holds the clip (docs/platform/STORAGE.md): a database from before
 // migration 0114 has no such table, and every clip is in ours.
@@ -136,7 +141,7 @@ const piecesColumns = pieces
   : `'', '', '', 'false'`;
 // Only a take is cut into pieces; a recording sharing its hash would otherwise take them.
 const piecesJoin = pieces
-  ? `left join "take_pieces" p on not t."recorded" and p."source" = :'source' and p."sha256" = t."sha256" and p."profile" = :'profile'`
+  ? `left join "take_pieces" p on not t."recorded" and p."source" = :'source' and p."sha256" = t."sha256" and p."profile" = enc."key"`
   : "";
 
 // A quests file carries its extension and the other two do not; the archive directory is the file
@@ -147,10 +152,11 @@ const listing = psql(`select t."file", coalesce(t."archiveFile", ''),
                              coalesce(t."shownText"::text, ''),
                              case when t."recorded" then ${inTeamBucket("recordings", `t."sha256"`)} else ${inTeamBucket("takes", `t."sha256"`)} end,
                              ${inTeamBucket("encodings", `e."encodedSha256"`)},
-                             t."version", ${piecesColumns}, t."recorded"
+                             t."version", ${piecesColumns}, t."recorded", enc."key"
                         from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
+                        ${clipKeySql({ clip: "t", source: `:'source'`, lang: `:'lang'`, team: releaseTeamSql(`:'lang'`), profile: `:'profile'` })}
                         left join "take_encoding" e
-                          on e."source" = :'source' and e."sha256" = t."sha256" and e."profile" = :'profile'
+                          on e."source" = :'source' and e."sha256" = t."sha256" and e."profile" = enc."key"
                         ${piecesJoin}
                        order by t."file"`);
 
@@ -159,16 +165,17 @@ const listing = psql(`select t."file", coalesce(t."archiveFile", ''),
 // never kept.
 const takes = listing.map((row) => {
   const [file, name, times, sha256, encodedSha256, bytes, durationSec, shownText, teamTake, teamEncoding, version,
-    pieceShas, pieceBytes, pieceLengths, teamPieces, recorded] = row.split("\t");
+    pieceShas, pieceBytes, pieceLengths, teamPieces, recorded, encodedAs] = row.split("\t");
   const stem = file.replace(/\.mp3$/, "");
-  // Two or more: a take recorded "whole" has none, and ships as one file.
-  const split = pieceShas ? JSON.parse(pieceShas) : [];
+  // Two or more: a take recorded "whole" has none, and ships as one file. So does a bark: the addon
+  // plays it by its one path, and a folder there would be silence.
+  const split = pieceShas && !stem.startsWith("barks/") ? JSON.parse(pieceShas) : [];
   const [splitBytes, splitLengths] = split.length >= 2 ? [JSON.parse(pieceBytes), JSON.parse(pieceLengths)] : [];
   const archived = recorded === "t"
     ? sourceOf("recordings", sha256, name ? posix.join(recordedDir(section, lang, file), name) : "")
     : sourceOf("takes", sha256, name ? join(prefix, stem, name) : "");
   return {
-    file, stem, sha256, archived, times,
+    file, stem, sha256, archived, times, encodedAs,
     encodedSha256, bytes, durationSec, shownText: shownText ? JSON.parse(shownText) : null,
     teamTake: teamTake === "true", teamEncoding: teamEncoding === "true", version: Number(version),
     // Kept apart from the whole clip's: a team's bucket can hold pieces cut after it was encoded in ours.
@@ -183,6 +190,13 @@ const takes = listing.map((row) => {
 // committed lore has words for: a take stays live after its place leaves the lore, and the lookup
 // (build-lookup.mjs) does not list it.
 async function placesShipped() {
+  // The committed lore is Classic's alone.
+  if (game !== DEFAULT_GAME) {
+    const files = new Set(psql(`select t."file" from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
+                                  join ${tableOf(game, "lore_line")} l on l."lineId" = t."lineId"
+                                 where l."lang" = '${BASE_LANG}' and l."isCurrent" and l."full" <> ''`));
+    return (stem) => files.has(stem);
+  }
   const entries = await readLines();
   const lore = shipped(entries);
   const files = new Set([...assignFiles(entries)].filter(([id]) => lore.has(id)).map(([, file]) => file));
@@ -192,12 +206,12 @@ async function placesShipped() {
 // boss keeps its take, and shipping it would be a clip no entry points at.
 function bossesShipped() {
   const files = new Set(psql(`select t."file" from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
-                                join "boss" b on t."lineId" = 'boss:' || b."map" || ':' || b."key"
+                                join ${tableOf(game, "boss")} b on t."lineId" = 'boss:' || b."map" || ':' || b."key"
                                where not b."retired"`));
   return (stem) => files.has(stem);
 }
 const relevant =
-  section === "quests" ? namedBy(psql(NAMED_QUESTS_SQL))
+  section === "quests" ? namedBy(psql(namedQuestsSql(game)))
     : section === "places" ? await placesShipped()
     : section === "bosses" ? bossesShipped()
     : () => true;
@@ -241,12 +255,12 @@ async function writeWordTimes() {
 
 async function writeTakeText() {
   // A team's language keeps its words in the database, and the site spoke the take's text with them.
-  registerPlayerWordRows(psql(PLAYER_WORDS_SQL).map((row) => row.split("\t")));
-  const rows = psql(CURRENT_TEXT_SQL).map((row) => {
+  registerPlayerWordRows(psql(playerWordsSql(game)).map((row) => row.split("\t")), game);
+  const rows = psql(currentTextSql(game)).map((row) => {
     const [stem, text, playerGender] = row.split("\t");
     return { stem, text: JSON.parse(text), playerGender };
   });
-  const textOf = currentTextFor(rows, lang);
+  const textOf = currentTextFor(rows, lang, game);
   const texts = {};
   for (const take of live) {
     const text = take.shownText ?? textOf(take.stem);
@@ -272,7 +286,7 @@ async function writeLineText(rows) {
 async function writeQuestTitles() {
   if (lang === BASE_LANG) return;
   const titles = Object.fromEntries(
-    psql(`select "entityId", to_json("name")::text from "entity_name"
+    psql(`select "entityId", to_json("name")::text from ${tableOf(game, "entity_name")}
            where "kind" = 'quest' and "lang" = :'lang' and "isCurrent" and "name" <> ''
            order by "entityId"`).map((row) => {
       const [id, name] = row.split("\t");
@@ -420,7 +434,7 @@ const missing = [];
 const failed = [];
 await makeDirs(kept);
 // oggenc is single-threaded, so one per core.
-await eachParallel(kept, async ({ stem, archived, sha256 }) => {
+await eachParallel(kept, async ({ stem, archived, sha256, encodedAs }) => {
   const source = join(paths.archive, archived);
   if (!existsSync(source)) {
     missing.push(source);
@@ -432,7 +446,7 @@ await eachParallel(kept, async ({ stem, archived, sha256 }) => {
     return;
   }
   try {
-    await copyFile(await cachedOgg(source, encodes, sha256, profile), join(paths.out, `${stem}.ogg`), constants.COPYFILE_FICLONE);
+    await copyFile(await cachedOgg(source, encodes, sha256, encodedAs), join(paths.out, `${stem}.ogg`), constants.COPYFILE_FICLONE);
   } catch (error) {
     // Collected rather than thrown, so the other encoders finish and every bad master is named.
     failed.push(`${stem} (${sha256 || source}): ${error.message}`);
@@ -446,6 +460,9 @@ if (section === "quests") {
   await writeTakeText();
   // package-audio.sh encodes quests' clips, in the profile named here unless told another.
   await writeFile(join(paths.out, "encoding.txt"), `${profile}\n`);
+  // The clips it encodes with their voice's effects instead: file, cache suffix, encoding key.
+  const withEffects = kept.filter((take) => take.encodedAs !== profile);
+  await writeFile(join(paths.out, "voice-effects.tsv"), withEffects.map((take) => `${take.stem}.mp3\t${cacheSuffix(take.encodedAs)}\t${take.encodedAs}\n`).join(""));
 }
 
 console.log(`${section}: ${copied} clips in ${paths.out.slice(ROOT.length + 1)}`);

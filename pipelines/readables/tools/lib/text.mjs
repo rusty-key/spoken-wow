@@ -1,4 +1,4 @@
-import { CLIENT_ESCAPE, speakPlayerTokens } from "../../../lib/player-words.mjs";
+import { CLIENT_ESCAPE, speakPlayerTokens, writtenPlayerTokens } from "../../../lib/player-words.mjs";
 
 // Page text as it comes out of vmangos, and as it goes to a narrator.
 //
@@ -21,13 +21,16 @@ const SUBSTITUTION = new RegExp(String.raw`\$[a-zA-Z]|${CLIENT_ESCAPE.source}`);
  * The tags the signed pages are written in, and nothing else in angle brackets.
  *
  * Every other bracket is the book talking: `<The rest of the book is blank>`,
- * `<illegible text>`. A pattern for any tag would delete those as well.
+ * `<illegible text>`. A pattern for any tag would delete those as well, and so would the name
+ * alone: `<A solitary bandit sits...>` and `<Brûlotin a du mal...>` open with one. A tag's name is
+ * followed by its end or by an attribute.
  */
-const MARKUP = /<\/?(?:html|body|h[1-6]|p|br|img|a|span|b)(?![\w])[^>]*>/gi;
+const TAG_REST = String.raw`(?:[ \t\n\r\f\v]*\/?|[ \t\n\r\f\v]+[a-z_-]+[ \t\n\r\f\v]*=[^>]*)>`;
+const MARKUP = new RegExp(String.raw`<\/?(?:html|body|h[1-6]|p|br|img|a|span|b)${TAG_REST}`, "gi");
 const SIGNED = new RegExp(MARKUP.source, "i");
 
 /** Where the client breaks a line inside a signed page. */
-const LINE_BREAK = /<br(?![\w])[^>]*>|<\/(?:p|h[1-6])(?![\w])[^>]*>/gi;
+const LINE_BREAK = new RegExp(String.raw`<(?:br|\/p|\/h[1-6])${TAG_REST}`, "gi");
 
 /**
  * The entities the signed pages carry. `&lt;` and `&gt;` stay escaped in storage: decoded,
@@ -132,11 +135,16 @@ export function spokenLines(text) {
     .replace(ENTITY, (_, name) => ENTITIES[name]);
 }
 
+const drawn = (text) => normaliseText(text).replace(NAME_PLACEHOLDER, " ").replace(ENTITY, (_, name) => ENTITIES[name]);
+
 /** Paragraphs kept, because spokenText's single flowing line reads badly on screen. */
-export function shownPage(text, lang) {
-  return normaliseText(speakPlayerTokens(text, lang))
-    .replace(NAME_PLACEHOLDER, " ")
-    .replace(ENTITY, (_, name) => ENTITIES[name]);
+export function shownPage(text, lang, game) {
+  return drawn(speakPlayerTokens(text, lang, null, game));
+}
+
+/** shownPage with its player tokens left for the addon to fill: no recording says these words. */
+export function writtenPage(text) {
+  return drawn(writtenPlayerTokens(text));
 }
 
 /**

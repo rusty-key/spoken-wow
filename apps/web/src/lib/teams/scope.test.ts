@@ -21,6 +21,7 @@ const BY_LANG = [
   "voice_pointer",
   "voice_change",
   "fish_reference",
+  "voice_pin",
   "generation_setting_locale",
   "npc_direction_locale",
   "pronunciation_lexicon_locale",

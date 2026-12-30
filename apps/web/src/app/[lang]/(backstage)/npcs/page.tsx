@@ -1,21 +1,25 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import BodySuggestions from "@/components/BodySuggestions";
 import NpcEditor from "@/components/NpcEditor";
 import { LinkTabs } from "@/components/StatusTabs";
 import TypesEditor from "@/components/TypesEditor";
 import { Contained, Wide } from "@/components/Width";
-import { clientOf } from "@/lib/contributions/client";
 import { summaryFromResolution } from "@/lib/contributions/speaker";
 import { BASE_LANG, localeHref } from "@/lib/lang";
-import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang, requireSeenTeamOrText } from "@/lib/lang-server";
 import { viewerOf } from "@/lib/grants/store";
-import { matchesClient } from "@/lib/contributions/client";
+import { gameClientFilter, matchesClients, type ClientFamily } from "@/lib/contributions/client";
+import { listNpcClients } from "@/lib/npc/clients";
 import { filtersOf, nameStateOf, pageOfNpcs } from "@/lib/npc/list";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
-import { can, isAdmin } from "@/lib/permissions";
+import { countBodySuggestions, listBodySuggestions } from "@/lib/npc/suggestions";
+import { fill } from "@/lib/site-text/format";
+import { can, isAdmin, worksIn } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
-import { aiAllowedIn, canHere } from "@/lib/teams/kind";
+import { aiAllowedIn } from "@/lib/teams/kind";
+import { gameOf } from "@/lib/teams/store";
 import { uiText } from "@/lib/ui-text";
 import { loadRoster } from "@/lib/voices/roster-store";
 
@@ -25,10 +29,11 @@ export const metadata: Metadata = { title: "NPCs · Spoken" };
 export const dynamic = "force-dynamic";
 
 /**
- * Every NPC and who it is, and the types an NPC can be with the voice each is read by. An answer
- * here holds in every language, so it is the global admin's alone. Whoever configures the page's
- * language reads the NPCs and sets their directions in that language, and its text maintainers
- * name them in it.
+ * Every NPC and who it is, the bodies players saw that wait for an answer, and the types an NPC
+ * can be with the voice each is read by. An answer
+ * here holds in every language, so it is the global admin's alone. Every maintainer of the page's
+ * language reads the list. Whoever configures the language sets their team's directions in it, and
+ * its text maintainers name the NPCs in it.
  */
 export default async function Page({
   params,
@@ -43,31 +48,37 @@ export default async function Page({
   if (!session || !(await aiAllowedIn(lang))) notFound();
   const admin = isAdmin(session.user.role);
   const viewer = await viewerOf(session);
-  // English's own direction is the global one, which only the admin sets.
-  const ownDirections = lang !== BASE_LANG && can(viewer, "configure", lang);
-  const renames = await canHere(viewer, "text", lang);
-  if (!admin && !ownDirections && !renames) notFound();
+  if (!worksIn(viewer, lang)) notFound();
+  const team = await requireSeenTeamOrText(lang, viewer);
+  const ownDirections = can(viewer, "configure", lang);
+  const renames = can(viewer, "text", lang);
 
   const search = await searchParams;
   const param = (name: string) => {
     const value = search[name];
     return Array.isArray(value) ? value[0] : value;
   };
-  const tab = admin && search.tab === "types" ? "types" : "npcs";
+  const asked = search.tab;
+  const tab = admin && (asked === "types" || asked === "review") ? asked : "npcs";
   const npcs = tab === "npcs";
-  const [t, roster, resolutions, bodies, languageDirections] = await Promise.all([
+  const game = await gameOf(lang);
+  const [t, roster, resolutions, clients, bodies, languageDirections, suggestions, counted] = await Promise.all([
     readingLang(lang).then(uiText),
     loadRoster(lang),
     // English names are only read to match a search against.
-    npcs ? listResolutions(lang, { englishNames: lang !== BASE_LANG && Boolean(param("q")) }) : [],
-    npcs ? listBodies() : new Map<string, NpcBodyAnswer[]>(),
-    npcs && ownDirections ? listLanguageDirections(lang) : new Map<string, string>(),
+    npcs ? listResolutions(game, lang, { englishNames: lang !== BASE_LANG && Boolean(param("q")) }) : [],
+    npcs ? listNpcClients(game) : new Map<string, ClientFamily[]>(),
+    npcs ? listBodies(game) : new Map<string, NpcBodyAnswer[]>(),
+    npcs && team ? listLanguageDirections(lang) : new Map<string, string>(),
+    tab === "review" ? listBodySuggestions(game) : [],
+    admin && tab !== "review" ? countBodySuggestions(game) : 0,
   ]);
+  const waiting = tab === "review" ? suggestions.length : counted;
   const all = resolutions.map((row) => {
     const summary = summaryFromResolution(row, roster);
     return {
     ...summary,
-    client: row.build ? clientOf(row.build).family : null,
+    clients: clients.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
     bodies: bodies.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
     direction: row.direction ?? null,
     languageDirection: languageDirections.get(resolutionKey(row.npcKind, row.npcId)) ?? null,
@@ -77,11 +88,13 @@ export default async function Page({
   });
   // A maintainer who is not the admin comes here for the names their language still lacks.
   const defaultName = renames && !admin ? "other" : "all";
-  const filters = filtersOf(param, defaultName);
+  const read = filtersOf(param, defaultName);
+  const filters = { ...read, client: gameClientFilter(game, read.client) };
   const view = pageOfNpcs(all, roster, filters);
-  const inBin = all.filter((row) => matchesClient(row.client, filters.client));
+  const inBin = all.filter((row) => matchesClients(row.clients, filters.client));
   // Decided over every NPC, not the page shown, so the column does not come and go with paging.
   const anyDirection = all.some((row) => row.direction);
+  const anyLanguageDirection = languageDirections.size > 0;
 
   return (
     <main className="pt-6 pb-24">
@@ -100,14 +113,22 @@ export default async function Page({
             active={tab}
             tabs={[
               { value: "npcs", label: t.menu.npcs, href: localeHref(place, "/npcs") },
+              {
+                value: "review",
+                label: waiting ? fill(t.npc.review.tabCount, { n: waiting }) : t.npc.review.tab,
+                href: localeHref(place, "/npcs?tab=review"),
+              },
               { value: "types", label: t.npc.tabTypes, href: localeHref(place, "/npcs?tab=types") },
             ]}
           />
         ) : null}
         {tab === "types" ? (
           <TypesEditor initial={roster.data} />
+        ) : tab === "review" ? (
+          <BodySuggestions initial={suggestions} roster={roster.data} />
         ) : (
           <NpcEditor
+            game={game}
             initial={view.rows}
             total={view.total}
             all={all.length}
@@ -115,6 +136,7 @@ export default async function Page({
             pages={view.pages}
             unnamed={inBin.filter((row) => row.nameState === "other").length}
             anyDirection={anyDirection}
+            anyLanguageDirection={anyLanguageDirection}
             defaultName={defaultName}
             roster={roster.data}
             readOnly={!admin}

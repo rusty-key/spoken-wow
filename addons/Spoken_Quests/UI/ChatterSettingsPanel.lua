@@ -1,6 +1,6 @@
 setfenv(1, VoiceOver)
 
--- World Chatter's settings page: its switch and a note, since it has no other settings.
+-- World Chatter's settings page: its switch, a note, how often a line plays, and what the player muted.
 
 ChatterSettingsPanel = {}
 
@@ -28,15 +28,19 @@ function ChatterSettingsPanel:Setup()
     layout:Checkbox(W.MODULE_SWITCH, nil, function() return Addon:IsPartOn("chatter") end,
         function(value) Spoken:SetPartOn("chatter", value) end, refresh)
     layout:Note(L.OPT_CHATTER_NOTE)
+    local once = layout:Checkbox(L.OPT_CHATTER_ONCE_SESSION, nil,
+        function() return Addon.db.profile.Audio.ChatterOncePerSession end,
+        function(value) Addon.db.profile.Audio.ChatterOncePerSession = value end)
+    layout:Requires(once, function() return Addon:IsPartOn("chatter") end, W.REASON_PART_OFF)
+    local Redraw = MutedList:Add(layout, content, scroller)
 
-    content:SetScript("OnShow", function() layout:Refresh() end)
+    content:SetScript("OnShow", Redraw)
     -- Switched on or off from Spoken's page while this one was hidden: drawn again for it.
     Spoken:RegisterCallback("PART_SWITCHED", function(part) if part == "chatter" then layout:Refresh() end end)
 
-    scroller:SetContentHeight(layout:Height() + 40)
     panel.content = content
 
-    layout:Refresh()
+    Redraw()
     self.page = Spoken:AddSettingsPage(panel, L.OPT_CHATTER_PAGE_TITLE, 5.5, layout, scroller)
     self.panel = panel
 end

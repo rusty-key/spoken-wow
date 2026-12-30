@@ -1,5 +1,6 @@
 /** Site owners only. */
 import { objectOf } from "@/lib/api-body";
+import { DEFAULT_GAME, isGame } from "@/lib/game";
 import { isTeamKind } from "@/lib/permissions";
 import { isLang, type Lang } from "@/lib/lang";
 import { ALL_TEAMS, withTeam } from "@/lib/db";
@@ -14,11 +15,16 @@ export const dynamic = "force-dynamic";
 export const GET = withAdmin(async () => Response.json({ teams: await listTeams() }));
 
 export const POST = withAdmin(async (request, actorId) => {
-  const { slug, name, langs, adminEmail, newLanguage, kind: asked } = await bodyOf(request);
+  const { slug, name, langs, adminEmail, newLanguage, kind: asked, game: askedGame } = await bodyOf(request);
+  const game = askedGame === undefined ? DEFAULT_GAME : askedGame;
+  if (!isGame(game)) return bad("game is classic or retail.");
   const kind = asked === undefined ? "ai" : asked;
   if (!isTeamKind(kind)) return bad("kind is ai or va.");
   if (kind === "va" && newLanguage !== undefined && newLanguage !== null) {
     return bad("A voice actor team joins a language that already has a team.");
+  }
+  if (game !== DEFAULT_GAME && newLanguage !== undefined && newLanguage !== null) {
+    return bad("A Retail team joins a language that already has a Classic team.");
   }
   if (newLanguage !== undefined && newLanguage !== null) {
     if (Array.isArray(langs) && langs.length) return bad("Give either langs or newLanguage, not both.");
@@ -37,7 +43,7 @@ export const POST = withAdmin(async (request, actorId) => {
   // The admin is granted per language, so with none they would be granted nothing.
   if (email && !given.length) return bad("An admin needs a language to admin.");
 
-  const { team } = await createTeamWithLangs({ slug, name: name.trim(), adminEmail: email, langs: given, kind }, actorId);
+  const { team } = await createTeamWithLangs({ slug, name: name.trim(), adminEmail: email, langs: given, kind, game }, actorId);
   return Response.json({ team });
 });
 

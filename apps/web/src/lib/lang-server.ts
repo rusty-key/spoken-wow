@@ -14,15 +14,16 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
+import { signInHref } from "@/lib/auth-return";
 import { BASE_LANG, isLang, localeHref, stripLang, type Lang, type Place } from "@/lib/lang";
 import { loadLanguages } from "@/lib/languages/catalogue";
 import { isEnabled } from "@/lib/languages/store";
 import { currentSession } from "@/lib/session";
 import { viewerOf } from "@/lib/grants/store";
-import { worksIn } from "@/lib/permissions";
+import { can, worksIn, type Viewer } from "@/lib/permissions";
 import { requestAddress } from "@/lib/teams/address-team";
 import { REST_HEADER } from "@/lib/teams/place";
-import { ownPlace, teamBySlug } from "@/lib/teams/store";
+import { ownerOf, ownPlace, teamBySlug, type TeamId } from "@/lib/teams/store";
 import { uiLangOf } from "@/lib/users/ui-language";
 
 /**
@@ -114,6 +115,11 @@ async function samePageAt(place: Lang | Place): Promise<never> {
   redirect(localeHref(place, stripLang((await headers()).get(REST_HEADER) ?? "/").path));
 }
 
+/** Sends somebody signed out to sign in, and from there back to the page they asked for. */
+export async function redirectToSignIn(place: Place): Promise<never> {
+  redirect(localeHref(place, signInHref((await headers()).get(REST_HEADER))));
+}
+
 /** The page's language with its team, for links built on the server. */
 export async function pagePlace(lang: Lang): Promise<Place> {
   return { lang, team: await pageTeam(lang) };
@@ -135,4 +141,15 @@ export async function requireSeenTeam(lang: Lang): Promise<void> {
   const own = await ownPlace(lang);
   if (!own) notFound();
   await samePageAt(own);
+}
+
+/**
+ * requireSeenTeam that lets in a text maintainer, whose grant is in no team. Returns undefined for
+ * one in none of several teams: show no team's work then, since reads fall back to the first team's.
+ */
+export async function requireSeenTeamOrText(lang: Lang, viewer: Viewer | null): Promise<TeamId | undefined> {
+  const team = await ownerOf(lang);
+  if (!team && can(viewer, "text", lang)) return undefined;
+  await requireSeenTeam(lang);
+  return team;
 }

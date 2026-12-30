@@ -40,7 +40,8 @@ python3 scripts/community/speed-pack.py SpokenQuestsAudioAlliance_enUS SpokenQue
 ```
 
 Name each pack by its folder in your AddOns folder, or give a path to a pack folder or a release zip;
-a zip with several packs gives one speed pack for each. `--speed` takes 0.5 to 4: above 1 is faster,
+a zip with several packs gives one speed pack for each. Turn off Keep Voice Files Outside AddOns in
+Spoken Manager first: with it on, an installed pack's folder holds no clips. `--speed` takes 0.5 to 4: above 1 is faster,
 below 1 slower, with at most two decimals.
 
 For each pack, the script:

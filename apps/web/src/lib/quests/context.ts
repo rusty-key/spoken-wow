@@ -19,13 +19,12 @@
  * override itself, and there a failure *should* be fatal.
  */
 import type { CorpusLine } from "../corpus";
-import { madeByOf } from "../takes/made-by";
-import { liveTakes } from "../takes/store";
+import { fileIndex } from "../audio";
 import { dirtyQuestFiles } from "./dirtiness";
-import { staleAmong } from "./staleness";
+import { liveQuestTakes, madeByFile, staleQuestTakes } from "./live-takes";
 import type { SearchContext } from "../search";
 import { NO_CONTEXT } from "../search";
-import { readAs, type TeamId } from "../teams/store";
+import { gameOf, readAs, type TeamId } from "../teams/store";
 import { publishedOverrides } from "../teams/viewing";
 import { readIgnores } from "./ignores";
 import { questLevels } from "./levels";
@@ -58,16 +57,15 @@ async function openReports(lang: Lang): Promise<Map<string, number>> {
  * Everything a quests search reads from the database: which files have a live take, and
  * the context the rows are marked from.
  *
- * The live takes are fetched ONCE and everything about them derived from those rows -- the
- * voiced set, the take count, the generation date. Each used to be its own call to the same
- * eleven-thousand-row query, so a search paid for it two or three times.
+ * The live takes, everything derived from them and the outdated set are kept between searches
+ * (live-takes.ts): none of it depends on the filters.
  *
  * The voiced set is not fail-soft, and is fetched outside the catch for that reason: a
  * search that cannot tell which lines have audio has nothing honest to show, where a
  * missing override or report count only leaves a row unmarked.
  *
- * @param outdated whether the audio-outdated filter is in force. One query and a sha-256
- *   per take, paid for only by the searches that ask.
+ * @param outdated whether the audio-outdated filter is in force. A sha-256 per take whenever
+ *   one, its text or a setting has changed, paid for only by the searches that ask.
  * @param dirty whether the pronunciation filter is in force. The same bargain.
  * @param seesMadeBy whether the viewer works in the language, and so may know who made each
  *   take. Nobody else gets the map, so no route can hand an author's name to a visitor, nor an
@@ -83,25 +81,23 @@ export async function searchContext(
   levels = false,
   index?: Map<string, CorpusLine>,
 ): Promise<{ voiced: Set<string>; context: SearchContext }> {
-  const live = await liveTakes("quests", lang);
-  const voiced = new Set(live.map((row) => row.file));
-  const takes = new Map(live.map((row) => [row.file, { version: row.version, takes: row.takes }]));
-  const generatedAt = new Map(live.map((row) => [row.file, row.createdAt.getTime()]));
-  const madeBy = seesMadeBy ? new Map(live.map((row) => [row.file, madeByOf(row)])) : undefined;
+  const live = await liveQuestTakes(lang);
+  const { voiced, takes, generatedAt } = live;
+  const madeBy = seesMadeBy ? await madeByFile(live) : undefined;
 
   try {
+    const game = await gameOf(lang);
     // All per language: a take is compared with its own language's text and lexicon.
     const [overrides, ignores, reports, dirt, questLevelsByQuest, sightings] = await Promise.all([
       readOverrides(lang),
       readIgnores(lang),
       openReports(lang),
       dirty ? dirtyQuestFiles(undefined, lang, undefined, index) : null,
-      levels ? questLevels() : null,
+      levels ? questLevels(game) : null,
       // Kept a minute, and already read for the facets of this same request.
-      confirmedSightings(),
+      confirmedSightings(game),
     ]);
-    // From the live takes and overrides just read, rather than a second query for both.
-    const stale = outdated ? await staleAmong(live, lang, overrides, index) : null;
+    const stale = outdated ? await staleQuestTakes(live, lang, overrides, index ?? (await fileIndex(lang))) : null;
     return {
       voiced,
       context: {

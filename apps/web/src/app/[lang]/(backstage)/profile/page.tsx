@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 
 import ApiKeySection from "@/components/ApiKeySection";
 import VoiceStudioSection from "@/components/VoiceStudioSection";
@@ -11,8 +10,7 @@ import { apiKeyStatus } from "@/lib/api-key";
 import { agreementOf } from "@/lib/agreement/store";
 import { charactersOf, memberTeams } from "@/lib/developer-characters/store";
 import { viewerOf } from "@/lib/grants/store";
-import { localeHref } from "@/lib/lang";
-import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang, redirectToSignIn } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { langsWhere, roleLabel } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -38,7 +36,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   const place = await pagePlace(lang);
   const t = (await uiText(await readingLang(lang))).profile;
   const session = await currentSession();
-  if (!session) redirect(localeHref(place, "/login"));
+  if (!session) return redirectToSignIn(place);
 
   const role = session.user.role;
   const viewer = await viewerOf(session);

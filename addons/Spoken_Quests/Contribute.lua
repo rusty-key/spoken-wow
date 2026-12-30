@@ -255,6 +255,13 @@ local function GossipOnScreen()
     return GetGossipText and NotSecret(GetGossipText()), Enums.SoundEvent.Gossip
 end
 
+--- Nil for scrambled words: they are not the NPC's, so there is nothing to send or look up.
+local function ReadableGossip()
+    local text, event = GossipOnScreen()
+    if Spoken:IsUnreadable(text) then return nil end
+    return text, event
+end
+
 function Contribute:CurrentText()
     local _, text = EventOnScreen()
     if text then return text end
@@ -353,7 +360,7 @@ function Contribute:Capture(reworded, module)
     -- is refused on arrival, and offering a button that leads to a refusal is worse than
     -- offering none. The way to arrive here without an id is the frame closing under us, where
     -- the words are still readable and the unit is already gone.
-    local gossip = GossipOnScreen()
+    local gossip = ReadableGossip()
     if gossip and gossip ~= "" and NPCID() then
         fields[#fields + 1] = { "npc", NPCField() }
         Observations(fields, reworded)
@@ -416,6 +423,7 @@ function Contribute:ReportContext(clip)
         fields[#fields + 1] = { "title", clip.title }
     end
     local text = type(clip.text) == "string" and clip.text ~= "" and clip.text or nil
+    if Spoken:IsUnreadable(text) then text = nil end
     if text then
         ReaderFields(fields, clip.questID)
     end
@@ -437,7 +445,7 @@ local function SoundDataForCurrent()
             text = text, unitGUID = Utils:GetNPCGUID() }
     end
 
-    local gossip, gossipEvent = GossipOnScreen()
+    local gossip, gossipEvent = ReadableGossip()
     local guid = Utils:GetNPCGUID()
     local name = Utils:GetNPCName()
     -- Both absent is the case Addon:GOSSIP_SHOW guards with the same test and the comment
@@ -488,7 +496,7 @@ local function HasSomethingToSend()
     if event and text and text ~= "" then
         return true
     end
-    local gossip = GossipOnScreen()
+    local gossip = ReadableGossip()
     if gossip and gossip ~= "" and NPCID() then
         return true
     end
@@ -515,7 +523,7 @@ local function IsChanged()
         return DataModules:IsTextKnown({ event = event, questID = GetQuestID and NotSecret(GetQuestID()) or 0,
             text = text }) == false
     end
-    local gossip, gossipEvent = GossipOnScreen()
+    local gossip, gossipEvent = ReadableGossip()
     if gossip and gossip ~= "" and NPCID() then
         return DataModules:IsTextKnown({ event = gossipEvent, unitGUID = Utils:GetNPCGUID(),
             name = Utils:GetNPCName(), unitIsObjectOrItem = Utils:IsNPCObjectOrItem(), text = gossip }) == false
@@ -573,7 +581,7 @@ local function SeeSpeaker()
         return
     end
     local npc = format("%s:%d", kind, id)
-    local _, keptZones, keptName = Spoken.Gather:GetSeen(npc)
+    local kept, keptZones, keptName = Spoken.Gather:GetSeen(npc)
     -- The same unit the id came from. A window that cannot read the name keeps the one it had.
     local name = Utils:GetNPCName()
     if not name or name == "" then
@@ -583,7 +591,11 @@ local function SeeSpeaker()
     for _, known in ipairs(keptZones or {}) do
         met = met or known == zone
     end
-    if met and keptName == name then
+    -- The site types an NPC it has no row for by its body. The model is mostly read after the window
+    -- opens, so a sighting kept without a body is kept again.
+    local keptBody = kept and kept:match("\nbody=([^\n]+)\n")
+    local body = kind == "creature" and Utils:GetBodyForGUID(Utils:GetNPCGUID()) or keptBody
+    if met and keptName == name and keptBody == body then
         return
     end
     local zones = {}
@@ -601,7 +613,16 @@ local function SeeSpeaker()
     if name then
         fields[#fields + 1] = { "name", name }
     end
+    if body then
+        fields[#fields + 1] = { "body", body }
+    end
     Spoken.Gather:See(npc, zones, Spoken.Contribute:Envelope("seen", fields), name)
+end
+
+function Contribute:SeeSpeaker()
+    if Spoken and Spoken.Gather and Spoken.Gather.IsEnabled and Spoken.Gather:IsEnabled() then
+        pcall(SeeSpeaker)
+    end
 end
 
 --- Keep the line on screen for later. Only reached once a caller has established it is
@@ -742,9 +763,7 @@ function Contribute:HasGap()
     local gathering = Spoken.Gather and Spoken.Gather:IsEnabled()
     -- A body the voice is not can only be seen in the model, so a creature whose bodies the
     -- packs list has it read whatever the gap, where a gap could be shown or gathered. A split
-    -- creature has it read regardless, since the model picks the file it plays. Once per guid,
-    -- as for a gap, and at most once per pass, since each Prime of a guid still loading counts
-    -- towards giving up on it.
+    -- creature has it read regardless, since the model picks the file it plays.
     local guid = Utils:GetNPCGUID()
     local id = guid and Utils:GetCreatureIDFromGUID(guid)
     local readBody = id and DataModules:HasBodies(id)

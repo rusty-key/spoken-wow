@@ -61,11 +61,12 @@ stub.SetAddOns({ { folder = "Pack", meta = { ["X-SpokenQuests-DataModule-Version
 VO = stub.LoadQuests(QUESTS, SPOKEN)
 VO.Addon:OnInitialize()
 VO.DataModules:EnumerateAddons(false)
-VO.DataModules:Register("Pack", {
+local pack = {
     SoundLengthLookupByFileName = {},
     GossipFileLookupByNPCBody = { [15906] = { ["gnome-male"] = {} } },
     GetSoundPath = function(_, fileName) return fileName end,
-})
+}
+VO.DataModules:Register("Pack", pack)
 world.modelFileID = 119159
 world.npcGUID = "Creature-0-0-0-0-15906-7"
 calls = stub.SetUnitCount()
@@ -80,6 +81,19 @@ world.npcGUID = "Creature-0-0-0-0-1-7"
 calls = stub.SetUnitCount()
 stub.FireEvent("UPDATE_MOUSEOVER_UNIT")
 Expect("pointing at an unsplit creature asks for nothing", stub.SetUnitCount(), calls)
+-- A creature that only gives quests is split by the bodies its pack lists.
+pack.NPCBodiesByNPCID = { [4947] = { ["human-male"] = true, ["human-female"] = true },
+    [2] = { ["human-male"] = true } }
+world.npcGUID = "Creature-0-0-0-0-4947-7"
+calls = stub.SetUnitCount()
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+Expect("targeting a split quest giver asks for its model", stub.SetUnitCount(), calls + 1)
+stub.FinishModelLoad()
+world.npcGUID = "Creature-0-0-0-0-2-7"
+calls = stub.SetUnitCount()
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+Expect("targeting one voiced as a single body asks for nothing", stub.SetUnitCount(), calls)
+
 -- Targeted with no dialog after, and a client that never says the model is in: the probe is
 -- still put away within two seconds, having asked once.
 stub.ResetTimers()
@@ -139,5 +153,13 @@ Expect("timed out twice, it is loaded no more", stub.SetUnitCount(), calls + 2)
 Expect("...nor the probe shown", stub.playerModel.shown, false)
 world.modelStillLoading = false
 world.npcGUID = "Creature-0-0-0-0-1234-0"; world.modelFileID = nil
+
+world.npcGUID = "Creature-0-0-0-0-15906-99"
+calls = stub.SetUnitCount()
+stub.Secrets(world.npcGUID)
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Secrets()
+Expect("a secret GUID raises nothing and asks for nothing", stub.SetUnitCount(), calls)
+world.npcGUID = "Creature-0-0-0-0-1234-0"
 
 os.exit(Failures() == 0 and 0 or 1)

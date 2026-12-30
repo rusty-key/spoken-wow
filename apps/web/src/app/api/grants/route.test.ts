@@ -6,10 +6,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeDb } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 import type { Viewer } from "@/lib/permissions";
+import { tableOf } from "@/lib/tables";
 import { forgetTeams, sharedLangs } from "@/lib/teams/store";
-import { addMember, asSystem, dropLang, dropTeam, newTeamIn, plainTeam, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
+import { addMember, asSystem, dropLang, dropTeam, newTeamIn, plainTeam, setTeamGame, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
 
 const who = vi.hoisted(() => ({ viewer: { role: null, grants: [] } as Viewer, id: "" }));
 // The address of the page the call is made from, which names the team a site owner acts in.
@@ -58,15 +60,17 @@ beforeAll(async () => {
   await loadLanguages();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   sent.length = 0;
+  await asSystem.query(`delete from "team_member" where "userId" = $1`, [granter.id]);
+  await addMember(await plainTeam("deDE"), granter.id, "deDE", "admin");
   who.viewer = { role: null, grants: [{ lang: "deDE", capability: "admin" }] };
 });
 
 afterAll(async () => {
   await asSystem.query(`delete from "activity" where "subject" = $1 or "actorId" = $2`, [target.id, granter.id]);
   await asSystem.query(`delete from "language_grant" where "userId" = $1`, [target.id]);
-  await asSystem.query(`delete from "team_member" where "userId" = $1`, [target.id]);
+  await asSystem.query(`delete from "team_member" where "userId" = any($1)`, [[target.id, granter.id]]);
   await asSystem.query(`delete from "language" where "code" = 'xqGR'`);
   forgetLanguages();
   await target.cleanup();
@@ -74,15 +78,17 @@ afterAll(async () => {
   await closeDb();
 });
 
-function put(capabilities: string[], lang = "deDE"): Promise<Response> {
+function putTo(to: string, capabilities: string[], lang = "deDE"): Promise<Response> {
   return PUT(
     new Request("https://example.com/api/grants", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: email(), lang, capabilities }),
+      body: JSON.stringify({ email: to, lang, capabilities }),
     }),
   );
 }
+
+const put = (capabilities: string[], lang?: string) => putTo(email(), capabilities, lang);
 
 function remove(capability: string, userId = target.id, lang = "deDE"): Promise<Response> {
   const params = new URLSearchParams({ userId, lang, capability });
@@ -120,23 +126,30 @@ describe("/api/grants", () => {
       role: null,
       grants: [{ lang: "xqGR", capability: "admin" }, { lang: "deDE", capability: "admin" }],
     };
-    expect((await put(["text"], "xqGR")).status).toBe(200);
-    const rows = await asSystem.query(`select 1 from "language_grant" where "userId" = $1 and "lang" = 'xqGR'`, [target.id]);
-    expect(rows.rowCount).toBe(1);
-    expect((await remove("text", target.id, "xqGR")).status).toBe(200);
-    expect((await put(["text"], "deDE")).status).toBe(403);
+    const team = await newTeamIn("xqGR", true);
+    try {
+      await addMember(team, granter.id, "xqGR", "admin");
+      expect((await put(["text"], "xqGR")).status).toBe(200);
+      const rows = await asSystem.query(`select 1 from "language_grant" where "userId" = $1 and "lang" = 'xqGR'`, [target.id]);
+      expect(rows.rowCount).toBe(1);
+      expect((await remove("text", target.id, "xqGR")).status).toBe(200);
+      expect((await put(["text"], "deDE")).status).toBe(403);
+    } finally {
+      await dropTeam(team);
+    }
+  });
+
+  it("gives and invites nothing for an admin removed after their grants were read, in a language with one team", async () => {
+    await asSystem.query(`delete from "team_member" where "userId" = any($1)`, [[granter.id, target.id]]);
+    const stranger = `removed-${granter.id}@example.invalid`;
+    expect((await putTo(stranger, ["record"])).status).toBe(403);
+    expect(sent).toHaveLength(0);
+    expect((await put(["record"])).status).toBe(403);
+    expect(await systemRows(`select 1 from "team_member" where "userId" = $1`, [target.id])).toEqual([]);
   });
 
   describe("an address with no account", () => {
     const stranger = `nobody-${Math.random().toString(36).slice(2, 10)}@example.invalid`;
-    const putTo = (to: string, capabilities: string[]) =>
-      PUT(
-        new Request("https://example.com/api/grants", {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ email: to, lang: "deDE", capabilities }),
-        }),
-      );
 
     it("sends an invite, once", async () => {
       const response = await putTo(stranger, ["edit", "record"]);
@@ -231,14 +244,7 @@ describe("/api/grants in a language with two teams", () => {
   let v: Awaited<ReturnType<typeof testUser>>;
   let fresh: Awaited<ReturnType<typeof testUser>>;
 
-  const putFor = (to: string, capabilities: string[]) =>
-    PUT(
-      new Request("https://example.com/api/grants", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: to, lang, capabilities }),
-      }),
-    );
+  const putFor = (to: string, capabilities: string[]) => putTo(to, capabilities, lang);
 
   beforeEach(async () => {
     lang = await uniqueLang({ textByTeam: true });
@@ -292,6 +298,23 @@ describe("/api/grants in a language with two teams", () => {
     ]);
   });
 
+  it("removes nothing for an admin whose own team was taken away after their grants were read", async () => {
+    await asSystem.query(`delete from "team_member" where "userId" = $1`, [w.id]);
+    expect((await remove("regenerate", v.id, lang)).status).toBe(403);
+    expect(await systemRows(`select "teamId" from "team_member" where "userId" = $1`, [v.id])).toEqual([
+      { teamId: teamA },
+    ]);
+  });
+
+  it("gives nothing, and takes no text, for an admin removed after their grants were read", async () => {
+    expect((await putFor(`${fresh.id}@example.invalid`, ["text"])).status).toBe(200);
+    await asSystem.query(`delete from "team_member" where "userId" = $1`, [w.id]);
+
+    expect((await putFor(`${fresh.id}@example.invalid`, ["record"])).status).toBe(403);
+    expect((await remove("text", fresh.id, lang)).status).toBe(403);
+    expect(await systemRows(`select "lang" from "language_grant" where "userId" = $1`, [fresh.id])).toEqual([{ lang }]);
+  });
+
   it("lets the admin of a team without plain packs appoint text where the language's teams do", async () => {
     expect((await putFor(`${fresh.id}@example.invalid`, ["text"])).status).toBe(200);
     expect(await systemRows(`select "lang" from "language_grant" where "userId" = $1`, [fresh.id])).toEqual([{ lang }]);
@@ -309,6 +332,60 @@ describe("/api/grants in a language with two teams", () => {
       { teamId: teamB, capability: "admin" },
       { teamId: teamB, capability: "record" },
     ]);
+  });
+
+  it("gives text for the game of the page a site owner is on, whichever team the person is in", async () => {
+    await setTeamGame(teamB, "retail");
+    who.id = granter.id;
+    who.viewer = { role: "admin", grants: [] };
+    const holds = async (game: Game) =>
+      (await systemRows(`select 1 from ${tableOf(game, "language_grant")} where "userId" = $1`, [v.id])).length;
+    const [{ slug }] = await systemRows<{ slug: string }>(`select "slug" from "team" where "id" = $1`, [teamB]);
+    page.path = `/${slug}/${lang}/admin`;
+    expect((await putFor(`${v.id}@example.invalid`, ["text"])).status).toBe(200);
+    expect([await holds("classic"), await holds("retail")]).toEqual([0, 1]);
+
+    expect((await remove("text", v.id, lang)).status).toBe(200);
+    expect([await holds("classic"), await holds("retail")]).toEqual([0, 0]);
+  });
+
+  const siteGive = (userId: string, games: string[]) =>
+    PUT(
+      new Request("https://example.com/api/grants?site=1", {
+        method: "PUT",
+        body: JSON.stringify({ email: `${userId}@example.invalid`, lang, capabilities: ["text"], games }),
+      }),
+    );
+  const siteTake = (userId: string, game: string) =>
+    DELETE(
+      new Request(
+        `https://example.com/api/grants?${new URLSearchParams({ userId, lang, capability: "text", game, site: "1" })}`,
+        { method: "DELETE" },
+      ),
+    );
+
+  it("gives and takes text for the games the Users page names, and answers with every team's grants", async () => {
+    await setTeamGame(teamB, "retail");
+    who.id = granter.id;
+    who.viewer = { role: "admin", grants: [] };
+    const textOf = async (response: Response) => {
+      expect(response.status).toBe(200);
+      const { grants } = (await response.json()) as { grants: { userId: string; lang: string; capability: string; game: string }[] };
+      const here = grants.filter((grant) => grant.lang === lang);
+      expect(here.map((grant) => grant.userId)).toContain(w.id);
+      return here.filter((grant) => grant.userId === v.id && grant.capability === "text").map((grant) => grant.game);
+    };
+    expect(await textOf(await siteGive(v.id, ["retail"]))).toEqual(["retail"]);
+    expect(await textOf(await siteTake(v.id, "retail"))).toEqual([]);
+    expect(await textOf(await siteGive(v.id, ["classic", "retail"]))).toEqual(["classic", "retail"]);
+    expect(await textOf(await siteTake(v.id, "retail"))).toEqual(["classic"]);
+  });
+
+  it("refuses the Users page's requests to anybody but a site owner, and text of no game", async () => {
+    expect([(await siteGive(fresh.id, ["retail"])).status, (await siteTake(fresh.id, "retail")).status]).toEqual([403, 403]);
+    who.viewer = { role: "admin", grants: [] };
+    expect([(await siteGive(fresh.id, ["tbc"])).status, (await siteTake(fresh.id, "tbc")).status]).toEqual([400, 400]);
+    expect((await siteGive(fresh.id, [])).status).toBe(400);
   });
 
   it("files a site owner's removal of a team's row under that team", async () => {

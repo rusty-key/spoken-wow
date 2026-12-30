@@ -17,6 +17,8 @@
 import { closeDb, db } from "@/lib/db";
 import { lineStates } from "@/lib/contributions/known";
 import { listContributions } from "@/lib/contributions/store";
+import { DEFAULT_GAME } from "@/lib/game";
+import { tableOf } from "@/lib/tables";
 
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is unset -- say which database to delete from.");
@@ -25,8 +27,8 @@ if (!process.env.DATABASE_URL) {
 
 const dryRun = process.argv.includes("--dry-run");
 
-const rows = (await listContributions("new")).filter((row) => row.source === "quests");
-const states = await lineStates(rows);
+const rows = (await listContributions(DEFAULT_GAME, "new")).filter((row) => row.source === "quests");
+const states = await lineStates(DEFAULT_GAME, rows);
 
 const known = rows.filter((_, index) => states[index].kind === "known");
 const tally = new Map<string, { known: number; changed: number; missing: number }>();
@@ -37,7 +39,7 @@ for (const [index, row] of rows.entries()) {
 }
 
 if (!dryRun && known.length > 0) {
-  await db().query(`delete from "contribution" where "id" = any($1::int[]) and "status" = 'new'`, [
+  await db().query(`delete from ${tableOf(DEFAULT_GAME, "contribution")} where "id" = any($1::int[]) and "status" = 'new'`, [
     known.map((row) => row.id),
   ]);
 }

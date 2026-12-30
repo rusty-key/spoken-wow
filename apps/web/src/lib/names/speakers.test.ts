@@ -36,7 +36,7 @@ afterEach(async () => {
 });
 afterAll(closeDb);
 
-const found = async (q: string) => (await searchSpeakers(q)).filter((match) => ids.includes(String(match.npcId)));
+const found = async (q: string) => (await searchSpeakers("classic", q)).filter((match) => ids.includes(String(match.npcId)));
 
 it("finds creatures, objects and items by part of their English name, never a quest", async () => {
   expect(await found("testlematic")).toEqual([
@@ -47,7 +47,7 @@ it("finds creatures, objects and items by part of their English name, never a qu
 });
 
 it("puts an exact id first", async () => {
-  expect((await searchSpeakers(twin))[0]).toEqual({ npcKind: "gameobject", npcId: 990000302, npcName: "The Testlematic 990" });
+  expect((await searchSpeakers("classic", twin))[0]).toEqual({ npcKind: "gameobject", npcId: 990000302, npcName: "The Testlematic 990" });
 });
 
 it("reads % and _ as themselves", async () => {
@@ -56,5 +56,5 @@ it("reads % and _ as themselves", async () => {
 });
 
 it("answers nothing for an empty search", async () => {
-  expect(await searchSpeakers("  ")).toEqual([]);
+  expect(await searchSpeakers("classic", "  ")).toEqual([]);
 });

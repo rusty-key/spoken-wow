@@ -25,6 +25,7 @@ import { isSettled, RELEASE_SECTIONS, type ReleaseBump, type ReleaseKind, type R
  */
 export type StagedRelease = {
   version: string | null;
+  notes?: string | null;
   packs: Record<string, Record<string, unknown> & { rev: string; baseRev: string | null }>;
   languages: Record<string, unknown>;
 };
@@ -84,6 +85,8 @@ export const COLUMNS = `"id", "kind", "teamId", (select t."slug" from "team" t w
                  "githubRunId"::float8 as "githubRunId", "githubUrl",
                  "step", "error", "version", "requestedBy", "createdAt", "startedAt", "finishedAt"`;
 const ACTIVE = `"state" in ('dispatching', 'running')`;
+/** The order queued runs start in, which the review page's count of runs ahead has to match. */
+export const QUEUE_ORDER = `"createdAt", "id"`;
 const UNIQUE_VIOLATION = "23505";
 
 const isUniqueViolation = (error: unknown) => (error as { code?: string }).code === UNIQUE_VIOLATION;
@@ -103,7 +106,7 @@ export async function activeOrQueued(): Promise<ReleaseRun | "queued" | null> {
   return withTeam(ALL_TEAMS, async (client) => {
     const { rows } = await client.query<ReleaseRun>(
       `select ${COLUMNS} from "release_run" where ${ACTIVE} or "state" = 'queued'
-        order by "state" = 'queued', "createdAt" limit 1`,
+        order by "state" = 'queued', ${QUEUE_ORDER} limit 1`,
     );
     const run = rows[0];
     return run ? (run.state === "queued" ? "queued" : run) : null;
@@ -198,7 +201,7 @@ export async function claimNext(): Promise<ReleaseRun | null> {
       const { rows } = await client.query<ReleaseRun>(
         `update "release_run" set "state" = 'dispatching', "startedAt" = now()
           where "id" = (select "id" from "release_run" where "state" = 'queued'
-                         order by "createdAt", "id" limit 1 for update)
+                         order by ${QUEUE_ORDER} limit 1 for update)
           returning ${COLUMNS}`,
       );
       return rows[0] ?? null;

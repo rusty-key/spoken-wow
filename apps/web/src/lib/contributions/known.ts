@@ -19,8 +19,8 @@
  * match on (its id hashes the English text and the speaker's voice), so it is only ever known
  * or missing: known when the NPC that sent it already speaks a line saying it. A different
  * greeting from the same NPC is another line, never a correction of one. Spoken by an NPC drawn
- * as a body its voice is not, it is missing until the NPC is split by body: the voice the site
- * has is the wrong one, and storing the row is what splits it.
+ * as a body its voice is not, it is missing until that body is suggested to the site admin:
+ * accepting the row is what suggests it (npc/suggestions.ts).
  *
  * A readables row is compared through the readables matcher (book-match.ts): the same words on the page
  * it matches (the page a moderator named, if one did) are known, other words a correction. A zone has no text to compare.
@@ -28,10 +28,12 @@
 import type { PoolClient } from "pg";
 
 import { db } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
 import { raceOfModel } from "@/lib/npc/models";
 import { bodyName, isSex, SEX_GENDER } from "@/lib/npc/npc";
-import { splitBody } from "@/lib/npc/store";
+import { splitBody, suggestionStands } from "@/lib/npc/store";
+import { tableOf } from "@/lib/tables";
 
 import type { Contribution } from "./store";
 import { loadBookCorpus, matchBook } from "./book-match";
@@ -57,7 +59,7 @@ export type LineState =
 
 /** A stored row also carries a moderator's readables answer; an intake submission has none. */
 type Comparable = Pick<Submission, "source" | "locale" | "text" | "meta"> &
-  Partial<Pick<Contribution, "matchLineId" | "matchBookId" | "matchPageNumber" | "matchNewBook">>;
+  Partial<Pick<Contribution, "matchLineId" | "matchBookId" | "matchPageNumber" | "matchNewBook" | "matchOwnerKind" | "matchOwnerId">>;
 
 const MISSING: LineState = { kind: "missing" };
 
@@ -123,6 +125,7 @@ export function closestOf(wordings: readonly CorpusText[], text: string): number
  * `client` reads inside a transaction (accept.ts writeWording, under the moment's lock).
  */
 export async function momentTexts(
+  game: Game,
   pairs: { locale: string; moment: string }[],
   client?: PoolClient,
 ): Promise<Map<string, CorpusText[]>> {
@@ -132,7 +135,7 @@ export async function momentTexts(
     `select m."locale", m."moment", l."lineId", l."variant",
             coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text"
        from unnest($1::text[], $2::text[]) as m ("locale", "moment")
-       join "quest_line" l
+       join ${tableOf(game, "quest_line")} l
          on l."lang" = m."locale" and l."isCurrent"
         and ${wordingsOfMomentSql(`l."questId"`, `l."source"`, `m."moment"`)}
       order by l."lineId" ~ ':w[0-9]+(:[mf])?$', l."lineId", l."variant"`,
@@ -160,7 +163,10 @@ export function oneLineEach(lines: CorpusText[]): CorpusText[] {
 }
 
 /** Every current greeting each (language, NPC) speaks, in one query. */
-async function greetingTexts(pairs: { locale: string; npcId: number }[]): Promise<Map<string, CorpusText[]>> {
+async function greetingTexts(
+  game: Game,
+  pairs: { locale: string; npcId: number }[],
+): Promise<Map<string, CorpusText[]>> {
   const found = new Map<string, CorpusText[]>();
   if (pairs.length === 0) return found;
   // A line's speakers voice it in every language, whichever language wrote them.
@@ -168,8 +174,8 @@ async function greetingTexts(pairs: { locale: string; npcId: number }[]): Promis
     `select distinct m."locale", m."npcId", l."lineId", l."variant",
             coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text"
        from unnest($1::text[], $2::int[]) as m ("locale", "npcId")
-       join "quest_line_speaker" s on s."npcId" = m."npcId"
-       join "quest_line" l
+       join ${tableOf(game, "quest_line_speaker")} s on s."npcId" = m."npcId"
+       join ${tableOf(game, "quest_line")} l
          on l."lineId" = s."lineId" and l."variant" = s."variant"
         and l."lang" = m."locale" and l."isCurrent" and l."source" = 'gossip'`,
     [pairs.map((p) => p.locale), pairs.map((p) => p.npcId), BASE_LANG],
@@ -189,21 +195,26 @@ type VoicedBodies = { bodies: Set<string>; sexes: Set<number> };
 /**
  * The bodies each creature among `npcIds` is voiced as: its npc row's where it is not split, each
  * of its npc_body rows where it is (migration 0075: two or more rows). A creature with no race or gender is not
- * listed, and is never seen as another body.
+ * listed, and is never seen as another body. A body suggested to the site admin counts too,
+ * whatever they decided: a rejected one would otherwise refill the queue with every sighting.
  */
-async function voicedBodies(npcIds: number[]): Promise<Map<number, VoicedBodies>> {
+async function voicedBodies(game: Game, npcIds: number[]): Promise<Map<number, VoicedBodies>> {
   if (npcIds.length === 0) return new Map();
   const { rows } = await db().query<{ npcId: number; race: string; gender: "male" | "female"; sex: number }>(
     `select x."npcId", x."race", x."gender", x."sex"::int as "sex"
-       from "npc_body" x
-      where x."npcKind" = 'creature' and x."npcId" = any($1::int[]) and ${splitBody("x")}
+       from ${tableOf(game, "npc_body")} x
+      where x."npcKind" = 'creature' and x."npcId" = any($1::int[]) and ${splitBody(game, "x")}
      union all
      select n."npcId", n."race", n."gender", case n."gender" when 'male' then 2 else 3 end
-       from "npc" n
+       from ${tableOf(game, "npc")} n
       where n."npcKind" = 'creature' and n."npcId" = any($1::int[]) and n."gender" in ('male', 'female')
         and n."race" is not null and n."provenance" <> 'none'
-        and not exists (select 1 from "npc_body" x
-                         where x."npcKind" = n."npcKind" and x."npcId" = n."npcId" and ${splitBody("x")})`,
+        and not exists (select 1 from ${tableOf(game, "npc_body")} x
+                         where x."npcKind" = n."npcKind" and x."npcId" = n."npcId" and ${splitBody(game, "x")})
+     union all
+     select s."npcId", s."race", case s."sex" when 2 then 'male' else 'female' end, s."sex"::int
+       from ${tableOf(game, "npc_body_suggestion")} s
+      where s."npcKind" = 'creature' and s."npcId" = any($1::int[]) and ${suggestionStands(game, "s")}`,
     [npcIds],
   );
   const voiced = new Map<number, VoicedBodies>();
@@ -217,8 +228,8 @@ async function voicedBodies(npcIds: number[]): Promise<Map<number, VoicedBodies>
 }
 
 /** Each contribution's LineState, in the order given: three queries for the lot, and the readables corpus when a readables row is in it. */
-export async function lineStates(rows: readonly Comparable[]): Promise<LineState[]> {
-  const books = rows.some((row) => row.source === "readables" && row.text) ? await loadBookCorpus() : null;
+export async function lineStates(game: Game, rows: readonly Comparable[]): Promise<LineState[]> {
+  const books = rows.some((row) => row.source === "readables" && row.text) ? await loadBookCorpus(game) : null;
   const moments: { locale: string; moment: string }[] = [];
   const greetings: { locale: string; npcId: number }[] = [];
   // Only a greeting that reports a sex can be seen as another body, as only such a row splits.
@@ -234,9 +245,9 @@ export async function lineStates(rows: readonly Comparable[]): Promise<LineState
     }
   }
   const [byMoment, byNpc, bodies] = await Promise.all([
-    momentTexts(moments),
-    greetingTexts(greetings),
-    voicedBodies([...sexed]),
+    momentTexts(game, moments),
+    greetingTexts(game, greetings),
+    voicedBodies(game, [...sexed]),
   ]);
 
   return rows.map((row) => {
@@ -252,6 +263,8 @@ export async function lineStates(rows: readonly Comparable[]): Promise<LineState
           matchBookId: row.matchBookId ?? null,
           matchPageNumber: row.matchPageNumber ?? null,
           matchNewBook: row.matchNewBook ?? false,
+          matchOwnerKind: row.matchOwnerKind ?? null,
+          matchOwnerId: row.matchOwnerId ?? null,
         },
         books,
       );
@@ -282,13 +295,13 @@ export type ContributionTab = "contributions" | "corrections";
 /**
  * Which tab of /contributions a stored row is listed on, or null for none.
  *
- * A "changed" row is a correction, accepted or not: accepting one rewrites what the line
- * speaks (correction.ts), never the printed text it is compared on, so an accepted correction
- * still differs and is still listed there. A "known" row still waiting on triage is on neither
- * -- it is one intake would now drop, kept only because it was stored first or the corpus
- * caught up since (scripts/drop-known-contributions.mts clears them). Any other accepted row
- * stays where it was accepted from, whatever the corpus says now: an accepted line is usually
- * known precisely because accepting it wrote it.
+ * A "changed" row is a correction, accepted or not: accepting an English one rewrites what the
+ * line speaks (correction.ts), not the printed text it is compared on, so it still differs and
+ * is still listed there. In another language, and for a page, it becomes known. A "known" row still
+ * waiting on triage is on neither -- it is one intake would now drop, kept only because it was
+ * stored first or the corpus caught up since (scripts/drop-known-contributions.mts clears them).
+ * Any other accepted row stays where it was accepted from, whatever the corpus says now: an
+ * accepted line is usually known precisely because accepting it wrote it.
  */
 export function tabOf(status: ContributionStatus, state: LineState): ContributionTab | null {
   if (state.kind === "changed") return "corrections";

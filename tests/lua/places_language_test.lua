@@ -128,10 +128,9 @@ Expect("A. ...and under the English fallback",
     Z:NewLoreSound(MAP, ONLY_ENGLISH).present.transcript, "English village lore.")
 local valley = Z.CaptionLore.enUS.subzones[MAP][BOTH]
 Z.CaptionLore.enUS.subzones[MAP][BOTH] = nil
-Expect("A. a place the Text Language has no words for is captioned in the voice's",
-    Z:NewLoreSound(MAP, BOTH).present.transcript, "Deutsche Geschichte.")
-Expect("A. ...and timed by its take, those being the recording's words",
-    Z:NewLoreSound(MAP, BOTH).present.timings, "0 1")
+Expect("A. a place English has no words for is never captioned in the voice's language",
+    tostring(Z:NewLoreSound(MAP, BOTH).present.transcript) .. "|" .. tostring(Z:NewLoreSound(MAP, BOTH).present.timings),
+    "nil|nil")
 Z.CaptionLore.enUS.subzones[MAP][BOTH] = valley
 local _, _, pack = Z:GetAudioClip(MAP, BOTH)
 Expect("A. the active pack answers what it has", pack and pack.addon, "SpokenPlacesAudio_deDE")
@@ -149,6 +148,28 @@ Expect("A. the voice language picks the pack, whatever the text is in", pack and
 Z = Install({ ENGLISH, FRENCH })
 Voice(nil)
 Expect("A. an English pack falls back to nothing else", Z:GetAudioClip(MAP, "durotar coast"), nil)
+
+-- German read, a French voice: a place German has no words for is captioned in English, not French.
+do
+    local VILLAGE = Pack("SpokenPlacesAudio_frFR", "frFR", { [ONLY_ENGLISH] = { file = "fr-senjin", len = 3, times = "0 1" } })
+    Voice("frFR")
+    Legacy({ language = "deDE" })
+    _G.SpokenPlacesAudioPacks = { [VILLAGE.addon] = VILLAGE }
+    Packs({ { folder = "SpokenPlacesAudio_frFR", meta = { ["X-SpokenPlaces-Language"] = "frFR" } } })
+    local G = H.LoadPlaces(PLACES, { Languages = { { code = "enUS", ready = true }, { code = "deDE", ready = true },
+        { code = "frFR", ready = true } } })
+    G:RegisterLoreData("enUS", "subzones", { [MAP] = { [ONLY_ENGLISH] = { full = "English village lore." } } })
+    G:RegisterLoreData("deDE", "subzones", { [MAP] = {} })
+    G:RegisterLoreData("frFR", "subzones", { [MAP] = { [ONLY_ENGLISH] = { full = "Histoire du village." } } })
+    local clip = G:NewLoreSound(MAP, ONLY_ENGLISH)
+    Expect("A. German read, French heard: a place German has no words for is captioned in English",
+        G:GetLanguage() .. "|" .. tostring(clip and clip.present.transcript), "deDE|English village lore.")
+    Expect("A. ...untimed, the French take's times not being those words'", clip and clip.present.timings, nil)
+    G:RegisterLoreData("deDE", "subzones", { [MAP] = { [ONLY_ENGLISH] = { full = "Deutsches Dorf." } } })
+    Expect("A. ...and in German where German has them", G:NewLoreSound(MAP, ONLY_ENGLISH).present.transcript, "Deutsches Dorf.")
+    Packs({})
+    Voice(nil)
+end
 
 ---------------------------------------------------------------- B. the language narration plays in
 Z = Install({ ENGLISH, GERMAN })

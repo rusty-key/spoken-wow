@@ -8,6 +8,7 @@ import "server-only";
 
 import { query } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
+import { memoOnWith } from "@/lib/memo";
 import type { Source } from "@/lib/sections";
 import { serveTake } from "@/lib/takes/serve";
 import { livePath } from "@/lib/takes/store";
@@ -64,15 +65,22 @@ export async function asPublished<E extends { id: string; override?: OverrideVie
   });
 }
 
-/** Quest overrides as asPublished leaves them: those a live take speaks, without their author. */
+const publishedKey = Symbol.for("spoken.quests-published-overrides");
+
+/**
+ * Quest overrides as asPublished leaves them: those a live take speaks, without their author. The
+ * same map until that changes, since a search keeps every line's audio state by it.
+ */
 export async function publishedOverrides(lang: Lang, overrides: Map<string, LineOverride>): Promise<Map<string, LineOverride>> {
   if (overrides.size === 0) return overrides;
   const team = await readerOf(lang);
   const live = team ? await teamLiveOverrides(team, "quests", lang) : new Map<string, string>();
-  return new Map(
-    [...overrides]
-      .filter(([file, override]) => live.get(file) === override.text)
-      .map(([file, override]) => [file, { ...override, updatedAt: "", updatedBy: null }]),
+  const published = [...overrides].filter(([file, override]) => live.get(file) === override.text);
+  return memoOnWith(
+    publishedKey,
+    overrides,
+    [JSON.stringify(published.map(([file]) => file))],
+    () => new Map(published.map(([file, override]) => [file, { ...override, updatedAt: "", updatedBy: null }])),
   );
 }
 

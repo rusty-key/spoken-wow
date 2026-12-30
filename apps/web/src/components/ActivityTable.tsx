@@ -7,7 +7,9 @@
  * button undoes a filter. Paging is an Older link carrying a keyset cursor rather than page
  * numbers; see listActivity for why.
  */
-import { ChevronDown, ChevronRight, Play } from "lucide-react";
+import { useSounding } from "@/components/useSounding";
+import { GAME_LABELS, isGame } from "@/lib/game";
+import { ChevronDown, ChevronRight, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import AudioPlayer from "@/components/AudioPlayer";
@@ -212,7 +214,7 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
       return { what: t.ignoreCleared, quote: null };
     case "setting.changed":
       return {
-        what: str(d.setting) === "raceTags" ? t.settingRaceTags : t.settingGeneration,
+        what: ({ raceTags: t.settingRaceTags, voiceEffects: t.settingVoiceEffects } as Record<string, string>)[str(d.setting) ?? ""] ?? t.settingGeneration,
         quote: null,
       };
     case "voice.cloned":
@@ -273,6 +275,8 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
       return d.race
         ? { what: fill(t.npcUnsplitBody, { name: str(d.npcName) ?? row.subject ?? "" }), quote: bodyWords(d) }
         : { what: fill(t.npcUnsplit, { name: str(d.npcName) ?? row.subject ?? "" }), quote: null };
+    case "npc.body_rejected":
+      return { what: fill(t.npcBodyRejected, { name: str(d.npcName) ?? row.subject ?? "" }), quote: bodyWords(d) };
     case "npc.speaker_added":
       return {
         what: fill(t.npcSpeakerAdded, { speaker: speakerName(d, t.anNode), subject: row.subject ?? "" }),
@@ -384,6 +388,8 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
           : fill(t.teamUnofficial, { team: row.subject ?? "" }),
         quote: null,
       };
+    case "team.game":
+      return { what: fill(t.teamGame, { team: row.subject ?? "", game: isGame(d.game) ? GAME_LABELS[d.game] : "" }), quote: null };
     case "team.language_moved":
       return {
         what: fill(t.teamLanguageMoved, { from: str(d.from) ?? t.unknown, to: str(d.to) ?? t.unknown }),
@@ -599,17 +605,29 @@ function takesOf(row: ActivityRow): Take[] {
 }
 
 /** A play button for one take, sized for a row or for a batch's list. */
-function PlayTake({ take, onPlay, compact }: { take: Take; onPlay: (take: Take) => void; compact?: boolean }) {
-  const t = useUiText().activity;
+function PlayTake({
+  take,
+  playing,
+  onPlay,
+  compact,
+}: {
+  take: Take;
+  /** This take is sounding now, so the button pauses it. */
+  playing: boolean;
+  onPlay: (take: Take) => void;
+  compact?: boolean;
+}) {
+  const { activity: t, common } = useUiText();
+  const Icon = playing ? Pause : Play;
   return (
     <Button
       size="sm"
       variant="ghost"
       className={compact ? "ml-auto h-6 px-2" : "h-7 px-2"}
-      title={fillFrom(t.playVersion, { version: take.version })}
+      title={playing ? common.pause : fillFrom(t.playVersion, { version: take.version })}
       onClick={() => onPlay(take)}
     >
-      <Play className={compact ? "size-3" : "size-3.5"} /> v{take.version}
+      <Icon className={compact ? "size-3" : "size-3.5"} /> v{take.version}
     </Button>
   );
 }
@@ -638,8 +656,9 @@ export default function ActivityTable({
   const place = usePlace();
   const { pending, push } = usePendingPush();
   const audio = useRef<HTMLAudioElement>(null);
+  const { sounding, events } = useSounding();
   const [playing, setPlaying] = useState<Take | null>(null);
-  // Bumped on every press so pressing the same take twice replays it; see ReportTable.
+  // Bumped on every press so pressing a paused take resumes it; see ReportTable.
   const [pressed, setPressed] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const loading = useRef(new Set<string>());
@@ -652,7 +671,14 @@ export default function ActivityTable({
     void audio.current?.play().catch(() => {});
   }, [pressed]);
 
+  const isSounding = (take: Take) =>
+    sounding && playing?.source === take.source && playing.file === take.file && playing.version === take.version;
+
   function play(take: Take) {
+    if (isSounding(take)) {
+      audio.current?.pause();
+      return;
+    }
     setPlaying(take);
     setPressed((count) => count + 1);
   }
@@ -799,7 +825,7 @@ export default function ActivityTable({
                   </td>
                   <td className="text-right whitespace-nowrap">
                     {takes.map((take) => (
-                      <PlayTake key={take.version} take={take} onPlay={play} />
+                      <PlayTake key={take.version} take={take} playing={isSounding(take)} onPlay={play} />
                     ))}
                     {group && group.count > 0 && (
                       <Button
@@ -853,7 +879,7 @@ export default function ActivityTable({
                                 <span className="truncate font-mono">{take.subject}</span>
                               )}
                               {takesOf(take).map((one) => (
-                                <PlayTake key={one.version} take={one} onPlay={play} compact />
+                                <PlayTake key={one.version} take={one} playing={isSounding(one)} onPlay={play} compact />
                               ))}
                             </li>
                           ))}
@@ -888,7 +914,7 @@ export default function ActivityTable({
           chrome that answers nothing. The archived take is served by /api/takes/audio,
           which a language admin passes because admin includes regenerate. */}
       {playing && (
-        <div className="fixed inset-x-0 bottom-0 z-40">
+        <div className="fixed inset-x-0 bottom-0 z-40" {...events}>
           <AudioPlayer
             audioRef={audio}
             src={withLang(

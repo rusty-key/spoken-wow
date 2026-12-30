@@ -3,7 +3,7 @@
 // Everything comes from the repo-root .env or the environment (which wins); nothing prompts, so a
 // scheduled job can run the same command later.
 //
-//   node scripts/manager/cli.mjs publish [--dry-run] [--present] [--allow-removals]
+//   node scripts/manager/cli.mjs publish [--dry-run] [--present] [--allow-removals] [--auto-notes]
 //   node scripts/manager/cli.mjs gc [--dry-run]
 //   node scripts/manager/cli.mjs addon <path/to/Spoken-x.y.z.zip> [--dry-run]
 //   node scripts/manager/cli.mjs promote <staged.json>
@@ -49,7 +49,7 @@ async function teamFolders(section, lang, slug) {
 }
 
 try {
-  if (!COMMANDS.includes(command)) throw new Error(`usage: cli.mjs ${COMMANDS.join("|")} [--dry-run] [--present] [--allow-removals]`);
+  if (!COMMANDS.includes(command)) throw new Error(`usage: cli.mjs ${COMMANDS.join("|")} [--dry-run] [--present] [--allow-removals] [--auto-notes]`);
   await loadEnv();
   if (command === "addon") {
     await fromEnv(publishAddon, { zipPath: args[0], dryRun });
@@ -57,7 +57,10 @@ try {
     const cacheFile = join(DIST, ".manager-hashes.json");
     const cache = loadHashCache(cacheFile);
     try {
-      await publishFromEnv({ packs: managerFolders(), distDir: DIST, cache, dryRun, onlyPresent, allowRemovals });
+      await publishFromEnv({
+        packs: managerFolders(), distDir: DIST, cache, dryRun, onlyPresent, allowRemovals,
+        autoNotes: flags.includes("--auto-notes"),
+      });
     } finally {
       // Without dist/ there is nothing to cache, and the write would hide publish's own error.
       if (existsSync(DIST)) saveHashCache(cacheFile, cache);

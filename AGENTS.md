@@ -52,14 +52,14 @@ make test          # all of it: Lua, web, Node scripts, quests pytest (venv at p
 make lint          # static checks: typecheck, addon XML, changelog, places validation, store pages, locale strings
 ```
 
-CI (`.github/workflows/ci.yaml`) runs four jobs, each only when the paths it reads changed:
-addons, quests pipeline, web, and places pipeline. Between them they run the pieces of those
-commands, not the commands. `make lint` also checks the places language files
+CI (`.github/workflows/ci.yaml`) runs these jobs, each only when the paths it reads changed:
+addons, quests pipeline, web checks, web tests, and places pipeline. Between them they run the
+pieces of those commands, not the commands. `make lint` also checks the places language files
 (`build-languages.mjs --check`), which CI does not. CI also runs the Lua block-balance check
 (`make places-lint`), which `make lint` does not. Run both before pushing a change to either.
 
 Several web tests need a real, migrated Postgres, because the invariants they protect live in
-schema constraints. The CI `web` job shows the setup.
+schema constraints. The CI `web-tests` job shows the setup.
 
 ## Rules that are load-bearing
 
@@ -80,7 +80,7 @@ reproduced. Never prune those.
 
 **The database is the source of truth; committed data files are exports of it.** Text and
 structure live in Postgres (`quest_line`, `book_page`/`book_line`, `lore_line` and the rest), and
-the site edits them. `corpus.json.gz`, `Books.lua`, the Places `Zones.lua`/`Subzones.lua` and
+the site edits them, and the packs and the Compendium are built from them there. `corpus.json.gz` (seed and test data only), `Books.lua`, the Places `Zones.lua`/`Subzones.lua` and
 every file headed "AUTO-GENERATED" come out of a database or a generator through a make target.
 Never edit one by hand, merge rows into one, or fill one from the site's public API: the next
 export overwrites the change, and until then the repo and the site disagree. Fix a wrong line
@@ -92,7 +92,8 @@ say in the PR which database change and which export are needed.
 (`make/droplet.mk`) locally and from the `DO_*` secrets in CI.
 
 **Ids and filenames are frozen.** `q:{questID}:{accept|progress|complete}` (and its other wordings, `…:w{n}`), `g:{md5}`,
-`g:b{broadcastTextID}-{voice}`, `g:{lang}-{md5}`, `f:{broadcastTextID}:{voice}` (each with an optional `:m`/`:f` suffix), `z:{mapID}`,
+`g:b{broadcastTextID}-{voice}`, `g:{lang}-{md5}`, `f:{broadcastTextID}:{voice}` (each with an optional `:m`/`:f` suffix), the bark
+`n:{gameFile}:{race}-{gender}[-{flavor}]` (file `n{gameFile}-{voice}`), `z:{mapID}`,
 `s:{mapID}:{key}`, `b:{pageTextID}`, the minted `b:n{uuid}` (a page only a player's client has
 shown) and its book's `n{uuid}`, and the paths derived from them. A minted page later found in
 the world database folds into the real one, and its id stays behind as an alias. Renaming one
@@ -193,12 +194,18 @@ the code.
 
 - Title: one short imperative sentence saying what changes ("Time words in fish.audio takes").
 - Body: under 120 words, in this order:
-  1. What changes and why, in plain words. Name code only where the reviewer must look at it.
-  2. Risk: the one place to look, or what was not checked (for example, "not tried in game").
-  3. `## How to test`: numbered steps on the site or in game. For a bug fix: where to go, what
+  1. Motivation, always. Someone with no context must see why the change is worth having.
+     - Feature: who needs it, and what they can't do or what goes wrong for them today.
+     - Bug fix: what the player or maintainer experienced before the fix, not only which code
+       was wrong.
+     - Anything else: what problem it removes, and for whom.
+  2. What changes, in plain words. Name code only where the reviewer must look at it.
+  3. Risk: the one place to look, or what was not checked (for example, "not tried in game").
+  4. `## How to test`: numbered steps on the site or in game. For a bug fix: where to go, what
      to do, what went wrong before and what happens now.
 - Leave out how it works, test counts, file lists, history (review rounds, earlier versions,
   stacking), and tool attribution such as "Generated with Claude Code". Commit trailers stay.
+- `.github/pull_request_template.md` has the same parts in the same order. Change both together.
 
 Write short sentences in active voice. No em dashes, no filler.
 

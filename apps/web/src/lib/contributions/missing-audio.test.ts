@@ -57,14 +57,14 @@ describe("missingAudioRanking", () => {
        values ($1, 0, 'enUS', 1, true, 'extracted', 'accept', $2, $1, 'Kill six.', 'Kill six.')`,
       [lineA, quest],
     );
-    await recordMissingAudio(installs[0]!, [
+    await recordMissingAudio("classic", installs[0]!, [
       { lineId: lineA, packLang: lang, packVersion: "1.0.0" },
       { lineId: lineB, packLang: lang, packVersion: "1.0.0" },
       // The same line twice in one upload is one row.
       { lineId: lineA, packLang: lang, packVersion: "1.0.0" },
     ]);
-    await recordMissingAudio(installs[1]!, [{ lineId: lineA, packLang: lang, packVersion: "none" }]);
-    await recordMissingAudio(installs[2]!, [{ lineId: lineA, packLang: "deDE", packVersion: null }]);
+    await recordMissingAudio("classic", installs[1]!, [{ lineId: lineA, packLang: lang, packVersion: "none" }]);
+    await recordMissingAudio("classic", installs[2]!, [{ lineId: lineA, packLang: "deDE", packVersion: null }]);
 
     const rows = await missingAudioRanking(lang);
     expect(rows.map(({ lineId, installs, text, voiced }) => ({ lineId, installs, text, voiced }))).toEqual([
@@ -75,7 +75,7 @@ describe("missingAudioRanking", () => {
   });
 
   it("leaves out a TBC line, which is nothing to do until the site voices TBC", async () => {
-    // q:8326 is Sunstrider Isle: no Classic extract has it, so lib/quests/line-client.ts calls it TBC.
+    // q:8326 is Sunstrider Isle: no Classic extract has it, and only TBC players send it.
     const tbc = "q:8326:accept";
     await db().query(
       `insert into "quest_line"
@@ -90,13 +90,15 @@ describe("missingAudioRanking", () => {
        values ($1, 0, 'enUS', 1000000, 'creature', 15278, 'Magistrix Erona', 'bloodelf', 'female', 'bloodelf-female')`,
       [tbc],
     );
+    await db().query(`insert into "line_client" ("subject", "version") values ('q:8326', '2.5.6')`);
     try {
-      await recordMissingAudio(installs[0]!, [
+      await recordMissingAudio("classic", installs[0]!, [
         { lineId: tbc, packLang: lang, packVersion: "1.0.0" },
         { lineId: lineA, packLang: lang, packVersion: "1.0.0" },
       ]);
       expect((await missingAudioRanking(lang)).map((row) => row.lineId)).toEqual([lineA]);
     } finally {
+      await db().query(`delete from "line_client" where "subject" = 'q:8326'`);
       await db().query(`delete from "quest_line_speaker" where "lineId" = $1`, [tbc]);
       await db().query(`delete from "quest_line" where "lineId" = $1`, [tbc]);
     }
@@ -110,12 +112,12 @@ describe("missingAudioRanking", () => {
        values ($1, 0, 'enUS', 1, true, 'extracted', 'accept', $2, $1, 'Kill six.', 'Kill six.')`,
       [lineA, quest],
     );
-    await recordMissingAudio(installs[0]!, [
+    await recordMissingAudio("classic", installs[0]!, [
       { lineId: "q:179:progress", packLang: lang, packVersion: "1.0.0" },
       { lineId: "q:179:progress", packLang: lang, packVersion: "1.0.0" },
       { lineId: lineA, packLang: lang, packVersion: "1.0.0" },
     ]);
-    await recordMissingAudio(installs[1]!, [{ lineId: "q:179:progress", packLang: lang, packVersion: "1.0.0" }]);
+    await recordMissingAudio("classic", installs[1]!, [{ lineId: "q:179:progress", packLang: lang, packVersion: "1.0.0" }]);
     expect((await missingAudioRanking(lang)).map((row) => row.lineId)).toEqual(["q:179:progress", lineA]);
   });
 });

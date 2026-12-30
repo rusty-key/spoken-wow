@@ -4,13 +4,15 @@
  *
  * A refusal is a TypesError whose message is shown to the admin as it stands.
  *
- * The types are every team's; each team keeps its own roster over them. Every edit runs as
- * ALL_TEAMS and writes a row per team, so no team is left with a type it cannot voice and an
- * edit on /enUS/voices still reaches every language.
+ * Each game has types of its own, every team's of that game; each team keeps its own roster over
+ * them. Every edit names its game, runs as ALL_TEAMS and writes a row per team of the game, so none
+ * is left with a type it cannot voice and an edit on /enUS/voices still reaches every language.
  */
 import type { PoolClient } from "pg";
 
 import { ALL_TEAMS, withTeam } from "@/lib/db";
+import type { Game } from "@/lib/game";
+import { tableOf } from "@/lib/tables";
 
 import { newVoiceName, type Gender } from "./roster";
 import { GENDERS } from "./voices";
@@ -39,17 +41,21 @@ function existing(value: unknown): Existing | null {
   return value === "map" || value === "discard" ? value : null;
 }
 
+/** Limits rows of a per-team table to the teams of the game `$n`, since ALL_TEAMS sees both games'. */
+const ofGame = (n: number) => `"teamId" in (select "id" from "team" where "game" = $${n})`;
+
 /** NPCs of a type, gender and flavor (null meaning none), and the lines they speak. */
 async function inUse(
   client: PoolClient,
+  game: Game,
   race: string,
   g: Gender | null,
   flavorIsNull: boolean,
 ): Promise<{ npcs: number; lines: number }> {
   const { rows } = await client.query<{ npcs: number; lines: number }>(
     `select count(distinct (n."npcKind", n."npcId"))::int as "npcs", count(distinct s."lineId")::int as "lines"
-       from "npc" n
-       left join "quest_line_speaker" s on s."npcType" = n."npcKind" and s."npcId" = n."npcId"
+       from ${tableOf(game, "npc")} n
+       left join ${tableOf(game, "quest_line_speaker")} s on s."npcType" = n."npcKind" and s."npcId" = n."npcId"
       where n."race" = $1 and n."gender" is not distinct from $2 and ($3 = false or n."flavor" is null)`,
     [race, g, flavorIsNull],
   );
@@ -57,11 +63,18 @@ async function inUse(
 }
 
 /** The voices the combination is read by, one per team or fewer where teams agree. */
-async function ownVoice(client: PoolClient, race: string, g: Gender | null, flavor: string | null): Promise<string | null> {
+async function ownVoice(
+  client: PoolClient,
+  game: Game,
+  race: string,
+  g: Gender | null,
+  flavor: string | null,
+): Promise<string | null> {
   const { rows } = await client.query<{ voice: string | null }>(
     `select string_agg(distinct "voice", ', ' order by "voice") as "voice" from "voice_assignment"
-      where "race" = $1 and "gender" is not distinct from $2 and "flavor" is not distinct from $3`,
-    [race, g, flavor],
+      where "race" = $1 and "gender" is not distinct from $2 and "flavor" is not distinct from $3
+        and ${ofGame(4)}`,
+    [race, g, flavor, game],
   );
   return rows[0]?.voice ?? null;
 }
@@ -87,18 +100,20 @@ async function exists(client: PoolClient, sql: string, params: unknown[]): Promi
   return ((await client.query(sql, params)).rowCount ?? 0) > 0;
 }
 
-async function requireType(client: PoolClient, race: string): Promise<void> {
-  if (!(await exists(client, `select 1 from "race" where "key" = $1`, [race]))) {
+async function requireType(client: PoolClient, game: Game, race: string): Promise<void> {
+  if (!(await exists(client, `select 1 from ${tableOf(game, "race")} where "key" = $1`, [race]))) {
     throw new TypesError(`${race} is not a type`);
   }
 }
 
 /**
  * Points a combination at `voice`, or at a new voice of its own when `voice` is null, in every
- * team. A new voice is named and hashed by the combination itself: md5(text + race + gender).
+ * team of the game. A new voice is named and hashed by the combination itself:
+ * md5(text + race + gender).
  */
 async function assign(
   client: PoolClient,
+  game: Game,
   race: string,
   g: Gender | null,
   flavor: string | null,
@@ -109,100 +124,102 @@ async function assign(
     name = newVoiceName(race, g, flavor);
     await client.query(
       `insert into "voice" ("teamId", "name", "race", "gender")
-       select "id", $1, $2, $3 from "team"
+       select "id", $1, $2, $3 from "team" where "game" = $4
        on conflict do nothing`,
-      [name, race, g ?? ""],
+      [name, race, g ?? "", game],
     );
   } else if (
     await exists(
       client,
       `select 1 from "team" t
-        where not exists (select 1 from "voice" v where v."teamId" = t."id" and v."name" = $1)`,
-      [name],
+        where t."game" = $2
+          and not exists (select 1 from "voice" v where v."teamId" = t."id" and v."name" = $1)`,
+      [name, game],
     )
   ) {
     throw new TypesError(`${name} is not a voice`);
   }
   await client.query(
     `insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice")
-     select "id", $1, $2, $3, $4 from "team"
+     select "id", $1, $2, $3, $4 from "team" where "game" = $5
      on conflict ("teamId", "race", coalesce("gender", ''), coalesce("flavor", '')) do update
        set "voice" = excluded."voice"`,
-    [race, g, flavor, name],
+    [race, g, flavor, name, game],
   );
   return name;
 }
 
-export async function addType(rawKey: unknown, rawGenders: unknown): Promise<void> {
+export async function addType(game: Game, rawKey: unknown, rawGenders: unknown): Promise<void> {
   const race = key(rawKey);
   const genders = [...new Set((Array.isArray(rawGenders) ? rawGenders : []).map(gender))];
   await asEveryRoster(async (client) => {
-    if (await exists(client, `select 1 from "race" where "key" = $1`, [race])) {
+    if (await exists(client, `select 1 from ${tableOf(game, "race")} where "key" = $1`, [race])) {
       throw new TypesError(`${race} is a type already`);
     }
-    await client.query(`insert into "race" ("key") values ($1)`, [race]);
+    await client.query(`insert into ${tableOf(game, "race")} ("key") values ($1)`, [race]);
     for (const g of genders) {
-      await client.query(`insert into "gender" ("race", "gender") values ($1, $2)`, [race, g]);
-      await assign(client, race, g, null, null);
+      await client.query(`insert into ${tableOf(game, "gender")} ("race", "gender") values ($1, $2)`, [race, g]);
+      await assign(client, game, race, g, null, null);
     }
-    if (!genders.length) await assign(client, race, null, null, null);
+    if (!genders.length) await assign(client, game, race, null, null, null);
   });
 }
 
 /** Only while no NPC has it. Its voices stay: they may have takes. */
-export async function deleteType(rawKey: unknown): Promise<void> {
+export async function deleteType(game: Game, rawKey: unknown): Promise<void> {
   const race = key(rawKey);
   await asEveryRoster(async (client) => {
-    await requireType(client, race);
-    if (await exists(client, `select 1 from "npc" where "race" = $1 limit 1`, [race])) {
+    await requireType(client, game, race);
+    if (await exists(client, `select 1 from ${tableOf(game, "npc")} where "race" = $1 limit 1`, [race])) {
       throw new TypesError(`NPCs are ${race}: give them another type first`);
     }
-    await client.query(`delete from "voice_assignment" where "race" = $1`, [race]);
-    await client.query(`delete from "flavor" where "race" = $1`, [race]);
-    await client.query(`delete from "gender" where "race" = $1`, [race]);
-    await client.query(`delete from "race" where "key" = $1`, [race]);
+    await client.query(`delete from "voice_assignment" where "race" = $1 and ${ofGame(2)}`, [race, game]);
+    await client.query(`delete from ${tableOf(game, "flavor")} where "race" = $1`, [race]);
+    await client.query(`delete from ${tableOf(game, "gender")} where "race" = $1`, [race]);
+    await client.query(`delete from ${tableOf(game, "race")} where "key" = $1`, [race]);
   });
 }
 
-export async function addGender(rawRace: unknown, rawGender: unknown, rawExisting?: unknown): Promise<void> {
+export async function addGender(game: Game, rawRace: unknown, rawGender: unknown, rawExisting?: unknown): Promise<void> {
   const race = key(rawRace);
   const g = gender(rawGender);
   const choice = existing(rawExisting);
   await asEveryRoster(async (client) => {
-    await requireType(client, race);
-    if (await exists(client, `select 1 from "gender" where "race" = $1 and "gender" = $2`, [race, g])) {
+    await requireType(client, game, race);
+    if (await exists(client, `select 1 from ${tableOf(game, "gender")} where "race" = $1 and "gender" = $2`, [race, g])) {
       throw new TypesError(`${race} has ${g} already`);
     }
-    const gendered = await exists(client, `select 1 from "gender" where "race" = $1`, [race]);
-    await client.query(`insert into "gender" ("race", "gender") values ($1, $2)`, [race, g]);
+    const gendered = await exists(client, `select 1 from ${tableOf(game, "gender")} where "race" = $1`, [race]);
+    await client.query(`insert into ${tableOf(game, "gender")} ("race", "gender") values ($1, $2)`, [race, g]);
     if (gendered) {
-      await assign(client, race, g, null, null);
+      await assign(client, game, race, g, null, null);
       return;
     }
     // Every voice the type is read by without a gender, its flavors' included: one mapped into a
     // flavor leaves no bare voice behind, and its NPCs would lose it as surely.
     const { rows } = await client.query<{ voice: string }>(
-      `select distinct "voice" from "voice_assignment" where "race" = $1 and "gender" is null order by 1`,
-      [race],
+      `select distinct "voice" from "voice_assignment" where "race" = $1 and "gender" is null and ${ofGame(2)} order by 1`,
+      [race, game],
     );
     const voice = rows.map((row) => row.voice).join(", ") || null;
-    const use = await inUse(client, race, null, false);
+    const use = await inUse(client, game, race, null, false);
     if (voice && use.npcs > 0 && !choice) throw new NeedsChoice({ voice, into: g, ...use });
     if (voice && choice === "map") {
       // The voice, its flavors and its NPCs become the gender's: their files keep their names.
-      await client.query(`update "voice_assignment" set "gender" = $2 where "race" = $1 and "gender" is null`, [race, g]);
-      await client.query(`update "flavor" set "gender" = $2 where "race" = $1 and "gender" is null`, [race, g]);
-      await client.query(`update "npc" set "gender" = $2, "updatedAt" = now() where "race" = $1 and "gender" is null`, [race, g]);
+      await client.query(`update "voice_assignment" set "gender" = $2 where "race" = $1 and "gender" is null and ${ofGame(3)}`, [race, g, game]);
+      await client.query(`update ${tableOf(game, "flavor")} set "gender" = $2 where "race" = $1 and "gender" is null`, [race, g]);
+      await client.query(`update ${tableOf(game, "npc")} set "gender" = $2, "updatedAt" = now() where "race" = $1 and "gender" is null`, [race, g]);
       return;
     }
     // Unused from here: the voice and its takes stay on file, nothing reads with them.
-    await client.query(`delete from "voice_assignment" where "race" = $1 and "gender" is null`, [race]);
-    await client.query(`delete from "flavor" where "race" = $1 and "gender" is null`, [race]);
-    await assign(client, race, g, null, null);
+    await client.query(`delete from "voice_assignment" where "race" = $1 and "gender" is null and ${ofGame(2)}`, [race, game]);
+    await client.query(`delete from ${tableOf(game, "flavor")} where "race" = $1 and "gender" is null`, [race]);
+    await assign(client, game, race, g, null, null);
   });
 }
 
 export async function addFlavor(
+  game: Game,
   rawRace: unknown,
   rawGender: unknown,
   rawFlavor: unknown,
@@ -213,30 +230,30 @@ export async function addFlavor(
   const flavor = key(rawFlavor);
   const choice = existing(rawExisting);
   await asEveryRoster(async (client) => {
-    await requireType(client, race);
-    const gendered = await exists(client, `select 1 from "gender" where "race" = $1`, [race]);
+    await requireType(client, game, race);
+    const gendered = await exists(client, `select 1 from ${tableOf(game, "gender")} where "race" = $1`, [race]);
     if (gendered && !g) throw new TypesError(`${race} needs a gender for a flavor`);
     if (!gendered && g) throw new TypesError(`${race} has no gender`);
-    if (g && !(await exists(client, `select 1 from "gender" where "race" = $1 and "gender" = $2`, [race, g]))) {
+    if (g && !(await exists(client, `select 1 from ${tableOf(game, "gender")} where "race" = $1 and "gender" = $2`, [race, g]))) {
       throw new TypesError(`${race} has no ${g}`);
     }
-    if (await exists(client, `select 1 from "flavor" where "race" = $1 and "gender" is not distinct from $2 and "flavor" = $3`, [race, g, flavor])) {
+    if (await exists(client, `select 1 from ${tableOf(game, "flavor")} where "race" = $1 and "gender" is not distinct from $2 and "flavor" = $3`, [race, g, flavor])) {
       throw new TypesError(`${flavor} is a flavor of ${race} already`);
     }
-    const first = !(await exists(client, `select 1 from "flavor" where "race" = $1 and "gender" is not distinct from $2`, [race, g]));
-    const voice = first ? await ownVoice(client, race, g, null) : null;
-    const use = voice ? await inUse(client, race, g, true) : { npcs: 0, lines: 0 };
+    const first = !(await exists(client, `select 1 from ${tableOf(game, "flavor")} where "race" = $1 and "gender" is not distinct from $2`, [race, g]));
+    const voice = first ? await ownVoice(client, game, race, g, null) : null;
+    const use = voice ? await inUse(client, game, race, g, true) : { npcs: 0, lines: 0 };
     if (voice && use.npcs > 0 && !choice) throw new NeedsChoice({ voice, into: flavor, ...use });
 
-    await client.query(`insert into "flavor" ("race", "gender", "flavor") values ($1, $2, $3)`, [race, g, flavor]);
+    await client.query(`insert into ${tableOf(game, "flavor")} ("race", "gender", "flavor") values ($1, $2, $3)`, [race, g, flavor]);
     if (voice && choice === "map") {
       await client.query(
         `update "voice_assignment" set "flavor" = $3
-          where "race" = $1 and "gender" is not distinct from $2 and "flavor" is null`,
-        [race, g, flavor],
+          where "race" = $1 and "gender" is not distinct from $2 and "flavor" is null and ${ofGame(4)}`,
+        [race, g, flavor, game],
       );
       await client.query(
-        `update "npc" set "flavor" = $3, "updatedAt" = now()
+        `update ${tableOf(game, "npc")} set "flavor" = $3, "updatedAt" = now()
           where "race" = $1 and "gender" is not distinct from $2 and "flavor" is null`,
         [race, g, flavor],
       );
@@ -246,36 +263,39 @@ export async function addFlavor(
     if (voice) {
       await client.query(
         `delete from "voice_assignment"
-          where "race" = $1 and "gender" is not distinct from $2 and "flavor" is null`,
-        [race, g],
+          where "race" = $1 and "gender" is not distinct from $2 and "flavor" is null and ${ofGame(3)}`,
+        [race, g, game],
       );
     }
-    await assign(client, race, g, flavor, null);
+    await assign(client, game, race, g, flavor, null);
   });
 }
 
 /** Only while no NPC has it. Its voice stays: it may have takes. */
-export async function deleteFlavor(rawRace: unknown, rawGender: unknown, rawFlavor: unknown): Promise<void> {
+export async function deleteFlavor(game: Game, rawRace: unknown, rawGender: unknown, rawFlavor: unknown): Promise<void> {
   const race = key(rawRace);
   const g = optional(rawGender, gender);
   const flavor = key(rawFlavor);
   await asEveryRoster(async (client) => {
-    if (await exists(client, `select 1 from "npc" where "race" = $1 and "gender" is not distinct from $2 and "flavor" = $3 limit 1`, [race, g, flavor])) {
+    const spoken = `select 1 from ${tableOf(game, "npc")}
+                     where "race" = $1 and "gender" is not distinct from $2 and "flavor" = $3 limit 1`;
+    if (await exists(client, spoken, [race, g, flavor])) {
       throw new TypesError(`NPCs speak ${flavor}: give them another flavor first`);
     }
     await client.query(
       `delete from "voice_assignment"
-        where "race" = $1 and "gender" is not distinct from $2 and "flavor" = $3`,
-      [race, g, flavor],
+        where "race" = $1 and "gender" is not distinct from $2 and "flavor" = $3 and ${ofGame(4)}`,
+      [race, g, flavor, game],
     );
-    await client.query(`delete from "flavor" where "race" = $1 and "gender" is not distinct from $2 and "flavor" = $3`, [
+    await client.query(`delete from ${tableOf(game, "flavor")} where "race" = $1 and "gender" is not distinct from $2 and "flavor" = $3`, [
       race, g, flavor,
     ]);
   });
 }
 
-/** `voice` null: a new voice of the combination's own, in every team's roster. */
+/** `voice` null: a new voice of the combination's own, in the roster of every team of the game. */
 export async function assignVoice(
+  game: Game,
   rawRace: unknown,
   rawGender: unknown,
   rawFlavor: unknown,
@@ -286,7 +306,7 @@ export async function assignVoice(
   const flavor = optional(rawFlavor, key);
   const voice = typeof rawVoice === "string" && rawVoice ? rawVoice : null;
   await asEveryRoster(async (client) => {
-    await requireType(client, race);
-    await assign(client, race, g, flavor, voice);
+    await requireType(client, game, race);
+    await assign(client, game, race, g, flavor, voice);
   });
 }

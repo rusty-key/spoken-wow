@@ -11,6 +11,7 @@
 import { headers } from "next/headers";
 
 import { readApiKey } from "@/lib/api-key";
+import { storageRefusalResponse } from "@/lib/blobs/keep";
 import { KEY_PROVIDER_NAME, type KeyProvider, type Provider } from "@/lib/generation/providers";
 import { readPreference } from "@/lib/generation/preference";
 import { speakerFrom } from "@/lib/generation/speakers/for";
@@ -22,7 +23,7 @@ import { NO_API_KEY } from "@/lib/no-api-key";
 import { currentSession } from "@/lib/session";
 import { viewerOf } from "@/lib/grants/store";
 import { queuesOf, type Queue } from "@/lib/reports/reports";
-import { can, canConfigureGeneration, isAdmin, langsWhere, type Capability } from "@/lib/permissions";
+import { canConfigureGeneration, isAdmin, langsWhere, mayIgnore, type Capability } from "@/lib/permissions";
 import { aiAllowedIn, aiLangs, canHere, overrideCapability, spendsHere } from "@/lib/teams/kind";
 
 export type Session = Awaited<ReturnType<typeof auth.api.getSession>>;
@@ -59,13 +60,8 @@ export async function requireCapability(
   return { session, denied: null };
 }
 
-/**
- * Whether this session may ignore a line in `lang`, the ignore route's rule: in English an
- * ignore holds in every language, which only whoever configures generation decides.
- */
 export async function mayIgnoreIn(session: NonNullable<Session>, lang: Lang): Promise<boolean> {
-  if (lang === BASE_LANG) return canConfigureGeneration(session.user.role);
-  return can(await viewerOf(session), "ignore", lang);
+  return mayIgnore(await viewerOf(session), lang);
 }
 
 export async function requireConfigure(): Promise<
@@ -101,12 +97,24 @@ export async function requireAdmin(
   | { lang: Lang; session: NonNullable<Session>; denied: null }
   | { lang: null; session: null; denied: Response }
 > {
+  const admin = await requireAdminIn(request);
+  if (admin.denied) return admin;
+  // An NPC's answer picks the voices its lines are generated in.
+  if (!(await aiAllowedIn(admin.lang))) return { lang: null, session: null, denied: FORBIDDEN() };
+  return admin;
+}
+
+/** requireAdmin without its AI gate, for what holds in a recorded language too. */
+export async function requireAdminIn(
+  request: Request,
+): Promise<
+  | { lang: Lang; session: NonNullable<Session>; denied: null }
+  | { lang: null; session: null; denied: Response }
+> {
   const { lang, denied } = await langParam(request);
   if (denied) return { lang: null, session: null, denied };
   const guard = await requireAdminSession();
   if (guard.denied) return { lang: null, session: null, denied: guard.denied };
-  // An NPC's answer picks the voices its lines are generated in.
-  if (!(await aiAllowedIn(lang))) return { lang: null, session: null, denied: FORBIDDEN() };
   return { lang, session: guard.session, denied: null };
 }
 
@@ -205,6 +213,14 @@ export async function requireSpeaker(
     return { speaker: null, provider: chosen, key: null, denied: noKey(`${why}. Connect it again in your profile.`) };
   }
   return { speaker, provider: chosen, key, denied: null };
+}
+
+/** For a route that pays at once: also refused when the team has nowhere to keep the take. */
+export async function requireSpeakerToKeep(userId: string, lang: Lang, provider?: Provider): Promise<SpeakerGuard> {
+  const guard = await requireSpeaker(userId, lang, provider);
+  if (guard.denied) return guard;
+  const denied = await storageRefusalResponse(lang);
+  return denied ? { speaker: null, provider: guard.provider, key: null, denied } : guard;
 }
 
 //------------------------------------------------------------------------------

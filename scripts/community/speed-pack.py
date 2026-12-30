@@ -340,6 +340,12 @@ def toc_value(toc: str, key: str) -> Optional[str]:
     return m.group(1) if m and m.group(1) else None
 
 
+def game_of(toc: str) -> str:
+    """The game the site lists the pack for: Retail's clients are the ones from 10.0 on."""
+    builds = re.findall(r"\d+", toc_value(toc, "Interface") or "")
+    return "retail" if builds and all(int(b) >= 100000 for b in builds) else "classic"
+
+
 def plain_title(title: str) -> str:
     """The title without the AddOns list's colour codes."""
     return re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", title).strip()
@@ -367,7 +373,8 @@ def inspect(source: Source) -> Plan:
         team = None
     audio = sorted(rel for rel in source.files if rel.lower().endswith(AUDIO))
     if not audio:
-        raise Refusal(f"{source.origin}: no .ogg or .mp3 clips in it")
+        raise Refusal(f"{source.origin}: no .ogg or .mp3 clips in it. If Keep Voice Files Outside AddOns is on in Spoken "
+                      "Manager, turn it off, build, then turn it on again")
     return Plan(source=source, section=section, language=language,
                 version=toc_value(toc, "Version") or "1.0.0",
                 title=plain_title(toc_value(toc, "Title") or source.folder),
@@ -963,7 +970,7 @@ def run_all(args: argparse.Namespace) -> int:
             site.call("POST", f"/api/v1/packs/{plan.pack_id}/submissions", fields)
         else:
             site.call("POST", "/api/v1/packs", {**fields, "id": plan.pack_id, "lang": plan.language,
-                                                "section": plan.section})
+                                                "section": plan.section, "game": game_of(plan.toc)})
         print(f"  sent {plan.pack_id} {version} to spoken.quest for review")
     return 0
 

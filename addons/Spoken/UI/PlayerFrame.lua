@@ -103,6 +103,7 @@ end
 function PlayerFrame:InitDisplay()
     self.frame = CreateFrame("Frame", "SpokenPlayerFrame", UIParent, "BackdropTemplate")
     function self.frame:Reset()
+        if Addon:PlaceAtAddonDefault("Player", self) then return end
         self:ClearAllPoints()
         self:SetPoint("BOTTOM", 0, 200)
     end
@@ -342,6 +343,7 @@ function PlayerFrame:RefreshConfig()
 
     self.frame.mover:SetShown(not Addon:IsFrameLocked())
     self.frame:SetScale(cfg.FrameScale)
+    Addon:PlaceAtAddonDefault("Player", self.frame)
     self.frame:SetFrameStrata(cfg.FrameStrata)
     Addon:ApplyHost(self.frame)
     self:Update()
@@ -402,7 +404,7 @@ function PlayerFrame:LayoutHeader()
     name:SetWidth(nameWidth)
     local x = nameWidth
     local labelRoom = room - tailRoom - nameWidth - LABEL_GAP
-    local fits = label:IsShown() and labelRoom >= math.min(self.labelWidth, self.labelLeast)
+    local fits = self.labelWidth ~= nil and labelRoom >= math.min(self.labelWidth, self.labelLeast)
     if fits then
         local labelWidth = math.min(self.labelWidth, labelRoom)
         label:SetWidth(labelWidth)
@@ -410,7 +412,8 @@ function PlayerFrame:LayoutHeader()
         label:SetPoint("LEFT", name, "LEFT", x + LABEL_GAP, 0)
         x = x + LABEL_GAP + labelWidth
     end
-    label:SetAlpha(fits and 1 or 0)
+    -- Not by alpha: an addon that recolours the text sets it back.
+    label:SetShown(fits)
     container.labelHover:SetShown(fits and labelRoom < self.labelWidth)
     if tailRoom > 0 then
         tail:Place(name, x)
@@ -533,7 +536,7 @@ function PlayerFrame:Update()
     local named = speaker ~= ""
     container.name:SetText(named and speaker or Label(head))
     Addon:ClipFont(container.name, head)
-    container.label:SetShown(named)
+    self.labelWidth = nil
     if named then
         local label = container.label
         label:SetWidth(0)

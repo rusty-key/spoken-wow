@@ -82,7 +82,7 @@ describe("POST /api/broadcast-text", () => {
     expect(await row("deDE", base)).toEqual({
       text: "Willkommen, $n.", text1: "", build: 70291, observations: 1,
     });
-    expect(relink).toHaveBeenLastCalledWith({ lang: "deDE" });
+    expect(relink).toHaveBeenLastCalledWith("classic", { lang: "deDE" });
   });
 
   it("lets a newer build's text replace an older one, and never the other way", async () => {

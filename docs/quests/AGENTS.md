@@ -49,8 +49,8 @@ the suite runs one file at a time.
   (`check-synced`), and `make quests-sync` is destructive.
 - `pipelines/quests/tts_cli/factions.py` owns the four-way split, using the race masks of the
   committed `Data/Compendium.lua`, then `corpus/factions.json` for quests the Compendium does not
-  list. Every pack carries the full lookup tables except the four keyed by gossip text
-  (`GOSSIP_TEXT_TABLES` in `tts_cli/build.py`), which ship only in a pack holding gossip audio
+  list. Every pack carries the full lookup tables except the gossip text and speaker lookups
+  (`GOSSIP_LOOKUP_TABLES` in `tts_cli/build.py`), which ship only in a pack holding gossip audio
   (`carries_gossip`: Gossip and All), beside the audio they name.
 - A pack ships one audio format, `ogg-q0-44k`; `store.py:audio_extension` refuses a store
   holding two.
@@ -68,7 +68,11 @@ the suite runs one file at a time.
 (`make quests-export-corpus`), written by nothing else: a new dump goes into the database
 (`extract`), never into the file. Never hand-edit or merge-build it; change the database and
 export. `import-corpus` only seeds an empty database (it refuses a filled one); never run it
-against a live one. The pack build reads that file and never a database. MySQL (vmangos) is touched only
+against a live one. `--game retail` is another thing: Retail's text into Retail's tables, for each new
+client build (`docs/platform/GAMES.md`). **Every build reads Postgres, never that file:** the packs,
+`Compendium.lua`, `QuestText.lua` and the readables' `BookInfo.lua`, through `corpus_db.read_corpus`
+(the readables by their own query). With no database they stop; never add a fallback to the file,
+which lags the site and is only for seeding and tests. MySQL (vmangos) is touched only
 by the rare extract and import targets.
 
 **Filenames come from `tts_cli/naming.py` alone.** `apps/web/src/lib/audio.ts` mirrors its
@@ -78,7 +82,8 @@ is off by one character plays silence.
 **An NPC has a type; a voice reads it.** Types (races, plus `gameobject`, `item` and
 `creature`), their genders and flavors, and the voice each combination is read by live in the
 `race`, `gender`, `flavor`, `voice` and `voice_assignment` tables (migration 0071), which an
-admin edits at `/npcs` → Types. `npc` is the only record of who an NPC is; `quest_line_speaker`
+admin edits at `/npcs` → Types. Types, genders and flavors are per game, Retail's in the `retail`
+schema; an edit reaches every team of the game it is made in. `npc` is the only record of who an NPC is; `quest_line_speaker`
 keeps the names its files were made under. Every voice that existed before is named
 `race-gender-flavor`, and a voice name is frozen once it has takes. The `voice` table is the
 whitelist that keeps a voice name safe as a path segment, and `voices.test.ts` fails on a corpus
@@ -97,7 +102,8 @@ app. A job spends credits, so a collaborator reads the report and queues the fil
 
 **Ignored lines** (`line_ignore`) are keyed on `lineId`, not on the file, because a dead line
 can share a file with a live one. `make quests-export-ignores` writes `corpus/ignored.json`
-for the pack build.
+for the English pack build. With `LOCALE` it writes `build/quests/<lang>/ignored.json`, which adds
+that language's own ignores and which its pack build requires.
 
 **Stage directions:** a capitalised `<…>` span is read by the narrator. A lowercase one is a
 sound the NPC makes. ElevenLabs and fish.audio receive it as an audio tag; VoiceStudio receives

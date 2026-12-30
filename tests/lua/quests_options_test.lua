@@ -202,15 +202,16 @@ Expect("nothing sends the player to a second window", Mentions("everything else"
 -- The Compendium's Started Only and Voiced Only are the account's: Defaults resets them too, and
 -- draws the Quests tab again where it is open.
 do
-    VO.Addon.db.global.Compendium = { FoundOnly = true, VoicedOnly = true, UnlockUnfound = true }
+    VO.Addon.db.global.Compendium = { FoundOnly = true, UnfoundOnly = true, VoicedOnly = true, UnlockUnfound = true }
     local redrawn = 0
     VO.QuestsTab = { panel = { IsVisible = function() return true end }, Refresh = function() redrawn = redrawn + 1 end }
     local defaults = SettingsPanel.panel.layout.defaults
     defaults.scripts.OnClick(defaults)
     stub.popups[#stub.popups].dialog.OnAccept()
     local filters = VO.Addon.db.global.Compendium
-    Expect("Defaults clears the choice of Started Only (unset reads as on) and Voiced Only and redraws an open Quests tab",
-        tostring(filters.FoundOnly) .. "|" .. tostring(filters.VoicedOnly) .. "|" .. redrawn, "nil|nil|1")
+    Expect("Defaults clears the choice of Started Only (unset reads as off), Unstarted Only and Voiced Only and redraws an open Quests tab",
+        tostring(filters.FoundOnly) .. "|" .. tostring(filters.UnfoundOnly) .. "|" .. tostring(filters.VoicedOnly)
+            .. "|" .. redrawn, "nil|nil|nil|1")
     Expect("...leaving Unlock Unstarted Quests, which is Spoken's page's", filters.UnlockUnfound, true)
     VO.QuestsTab, VO.Addon.db.global.Compendium = nil, nil
 end

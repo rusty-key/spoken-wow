@@ -2,10 +2,137 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
-## Unreleased
+## 3.19.0 — 2026-12-30
 
+- **Pressing Stop or Replay with nothing playing no longer silences the lines that come next.**
+  *([rusty-key](https://github.com/rusty-key))*
+- **NPCs without quests no longer start their own greeting before Spoken's line when you talk to them again.**
+  *([rusty-key](https://github.com/rusty-key))*
+- **The game no longer freezes when you talk to an NPC with many lines and no voice yet,** such as the
+  Undercity Guardians, on a client that is not in English. *([rusty-key](https://github.com/rusty-key))*
+- **In Korean, Chinese and Russian, discovering an area reads that area's story** instead of the zone's
+  story again. *([rusty-key](https://github.com/rusty-key))*
+- **With Stop When Window Closes on, a line also stops when the window's text changes:** another gossip
+  page, a quest you pick, or a quest's reward page. To hear progress text to its end, turn off Stop
+  Progress Text on Reward Page under it. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium lists 1,179 more quests, most of them Forever's own,** with their text. Those whose
+  zone is not known yet are under Place Unknown. *([rusty-key](https://github.com/rusty-key))*
+- **Quest, gossip, book and boss text is up to date** with the corrections made on spoken.quest.
+  *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium now lists everything until you filter it.** Turning on an Unlock switch also shows
+  everything, and Started Only, Discovered Only and Found Only work while it is on.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Find a quest in the Compendium by its ID:** type the exact number in the Quests tab's search box.
+  *([anon1231823](https://github.com/anon1231823))*
+- **With a controller, press right on a quest in the quest log to play it, and again to stop it,** on
+  WoW Forever, outside combat. *([rusty-key](https://github.com/rusty-key))*
+- **The Small Window and the DialogueUI window name who starts a quest even when the quest has the same
+  name,** as many quests from objects and items do. *([rusty-key](https://github.com/rusty-key))*
+- **Scrambled book pages are gone from the Compendium,** and seven of them now have their real words.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Books you found stay found when two copies of one are merged,** and older voice packs still read
+  them. *([rusty-key](https://github.com/rusty-key))*
+- **With a controller, choosing a quest reward no longer jumps to the Open in Azeroth's Compendium
+  button,** on WoW Forever. *([rusty-key](https://github.com/rusty-key))*
+- **`/summonpet` macros in an OPie ring summon the pet again,** and so does the game's own
+  `/sp` followed by a pet's name. *([rusty-key](https://github.com/rusty-key))*
+
+## 3.18.0 — 2026-12-28
+
+- **Spoken no longer warns about missing voice packs at login if you only have Places, Readables or
+  Bosses packs.** *([rusty-key](https://github.com/rusty-key))*
+- **On WoW Forever, Spoken shows your Text Language even when the game is slow to load your
+  character's name.** *([rusty-key](https://github.com/rusty-key))*
+- **On new installs, Places reads a place only when you discover it.** To hear places you explored earlier,
+  set Read Each Place to Once under Places, When to Read. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium can list only what you have not found yet:** choose Unstarted Only, Undiscovered Only
+  or Unfound Only in the menu beside the search box. *([rusty-key](https://github.com/rusty-key))*
+- **World Chatter can play each line only once per session:** turn on Play Each Line Once per Session on its
+  settings page. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken's keys can be set to mouse buttons and the mouse wheel,** under Keys in Spoken's settings.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Forget only the zone you are in,** with Forget This Zone under Places, Reading History. Its stories read
+  again with Read Each Place on Once. *([rusty-key](https://github.com/rusty-key))*
+- **"(Stopped)" no longer shows over the subtitle's title while a line plays** with an addon that
+  recolors it, such as DaylightUI Skins. *([rusty-key](https://github.com/rusty-key))*
+
+## 3.17.1 — 2026-12-27
+
+- **Selecting a friendly NPC in combat no longer causes an error.** *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium unlocks letters, notes and books from quests you have already completed,** even if
+  you no longer have them. *([anon1231823](https://github.com/anon1231823))*
+- **Books and NPCs in a language your character does not know now say so,** instead of reading scrambled words. *([rusty-key](https://github.com/rusty-key))*
+- **Opening a quest's options with a controller from its Play button in the quest log no longer blocks the
+  controller,** on WoW Forever. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken recognizes book pages with a note in brackets that starts with "A",** such as "<A crude
+  rendition of the landscape>". *([rusty-key](https://github.com/rusty-key))*
+
+## 3.17.0 — 2026-12-26
+
+- **Lower CPU use during combat, boss kills and world map use,** across Spoken and its Quests
+  and Bosses modules. *([Ironship](https://github.com/Ironship))*
+- **On WoW Forever, each character keeps its own settings,** whichever other addons are on and whoever
+  shares its first name. *([rusty-key](https://github.com/rusty-key))*
+- **Voice packs play from outside the AddOns folder,** where Spoken Manager can now keep them so
+  /reload does not freeze. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken tells you when voice files may be slowing down /reload,** names the biggest voice packs and
+  says what to do about them. *([rusty-key](https://github.com/rusty-key))*
+- **Without Spoken Manager, you can move voice files out of AddOns yourself** so /reload does not freeze:
+  the steps and a script are at spoken.quest/reload. *([josedper](https://github.com/josedper))*
+- **Azeroth's Compendium and captions show quests and books in your Text Language, with any voice pack.** Anything not translated yet stays in English. *([rusty-key](https://github.com/rusty-key))*
+- **More quests show Play in the quest log and the objective tracker,** such as "Terror of the Desert
+  Skies". *([rusty-key](https://github.com/rusty-key))*
+- **Places tells about 100 more places in most languages.** A place not translated into your language yet
+  stays silent. *([rusty-key](https://github.com/rusty-key))*
+- **Azeroth's Compendium lists 11 more dungeons and raids with their story,** such as Blackrock Depths and
+  Naxxramas. *([rusty-key](https://github.com/rusty-key))*
+- **41 more bosses have a story in the Compendium,** most of them in the new dungeons and in English for now.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Places captions show your Text Language, else English,** never the voice's language. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium lists quests your voice pack has in your Text Language,** even ones Spoken itself does not have yet. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium lists books your voice pack has in your Text Language,** even ones Spoken itself does not have yet. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium lists bosses your voice pack has,** even ones Spoken itself does not have yet. Stories show your Text Language, else English. *([rusty-key](https://github.com/rusty-key))*
+- **NPCs can greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Spoken asks you once; change it under Gossip. *([rusty-key](https://github.com/rusty-key))*
+- **NPCs can say your real race and class** instead of "traveler" or "adventurer", once your sound packs
+  include them.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Quest givers that can be a man or a woman, like the Theramore Lieutenant, speak in the voice of the
+  one you see.** Needs newly built voice packs. *([rusty-key](https://github.com/rusty-key))*
+- **Choose how often Places reads each place,** from only when discovered to once a day, with Read Each
+  Place under Places, When to Read.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Chat tells you when a boss's story is silent because its voice pack is not installed,** with a link
+  to the page that has the download. *([rusty-key](https://github.com/rusty-key))*
+- **A book's words wait for the voice to finish reading the title** before they light up or type out.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Send us a voice you made:** the voice feedback message in chat now links to
+  spoken.quest/listen/offer too, and asks about new voices rather than upcoming ones. *([rusty-key](https://github.com/rusty-key))*
+- **Quests, Places, Readables and Bosses now load on Retail.** They stay empty until you install a
+  content pack made for Retail. *([rusty-key](https://github.com/rusty-key))*
+- **Other addons can read how the player set Spoken's windows, and give a window its default place,**
+  with `Spoken:GetPlayerOptions` and `Spoken:SetPlayerDefaultPlace`.
+  *([Nearyn](https://github.com/Nearyn))*
+
+## 3.16.0 — 2026-12-23
+
+- **Mute any NPC, or any single line, repeatable quests included,** with the new buttons in Playback
+  History (/sp history), or target an NPC and type /spq mute.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Choose whether mutes apply to this character or all of them,** under Muted NPCs and Lines on the
+  Gossip and World Chatter pages. NPCs whose greetings you muted now skip World Chatter too.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Spoken's settings list the NPCs you muted again,** each with Unmute.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Subtitles Only shows its buttons, Report included, from the first line you play.**
+  *([rusty-key](https://github.com/rusty-key))*
+- **Gossip plays an NPC's updated voice from newly built voice packs, whatever language your game is in.**
+  *([anon1231823](https://github.com/anon1231823))*
+- **Azeroth's Compendium plays new quest recordings from updated voice packs, even for quests you already completed.**
+  *([anon1231823](https://github.com/anon1231823))*
 - **Mute With the Game's Sound follows the game's Sound Effects switch,** whichever key or setting
   turns it off. Find it under Playback in Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
+- **With the Gamepad UI on, Spoken Quests' error messages go to chat,** so the controller keeps
+  working after them. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.15.1 — 2026-12-20
 

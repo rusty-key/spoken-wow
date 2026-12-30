@@ -30,7 +30,7 @@ for kind, icon in pairs({
 }) do TYPE_ICONS[kind] = [[Interface\Icons\]] .. icon end
 
 local function BookType(book)
-	local places = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books
+	local places = _G.SpokenReadablesBookInfo and SpokenReadablesBookInfo.books
 	local place = book and places and places[book]
 	return place and place.type
 end
@@ -74,19 +74,23 @@ function SpokenReadables:KindMaterial(pageId)
 	return place and KIND_MATERIAL[BookType(place.book)] or nil
 end
 
+--- The picture of the readable open in the world, or nil where the game tells none.
+function SpokenReadables:OpenPicture()
+	local item = ItemTextGetItem and NotSecret(ItemTextGetItem())
+	local icon, crop
+	if Spoken and Spoken.BagItemIcon then icon, crop = Spoken:BagItemIcon(item) end
+	if icon then return { kind = "texture", texture = icon, texCoord = crop } end
+	local material = ItemTextGetMaterial and NotSecret(ItemTextGetMaterial())
+	if self.Explain then self:Explain("picture: %s is not in the bags; its material is %s", tostring(item), tostring(material)) end
+	if material and MATERIALS[material] then
+		return { kind = "texture", texture = MATERIALS[material], texCoord = ICON_CROP }
+	end
+end
+
 --- Item-text events identify the open readable even when DialogueUI hides the game's frame.
 function SpokenReadables:PagePicture(pageId)
-	if self:IsOpen(pageId) then
-		local item = ItemTextGetItem and NotSecret(ItemTextGetItem())
-		local icon, crop
-		if Spoken and Spoken.BagItemIcon then icon, crop = Spoken:BagItemIcon(item) end
-		if icon then return { kind = "texture", texture = icon, texCoord = crop } end
-		local material = ItemTextGetMaterial and NotSecret(ItemTextGetMaterial())
-		if self.Explain then self:Explain("picture: %s is not in the bags; its material is %s", tostring(item), tostring(material)) end
-		if material and MATERIALS[material] then
-			return { kind = "texture", texture = MATERIALS[material], texCoord = ICON_CROP }
-		end
-	end
+	local open = self:IsOpen(pageId) and self:OpenPicture()
+	if open then return open end
 	local bookID = pageId and self:PlaceOf(pageId)
 	local icon, crop = self:ReadableIcon(BookType(bookID), bookID)
 	return { kind = "texture", texture = icon, texCoord = crop }
@@ -99,7 +103,7 @@ function SpokenReadables:PageMaterial(pageId)
 	return self:KindMaterial(pageId)
 end
 
--- What a readable can be (Data/Places.lua's `type`), in the order the Compendium lists them,
+-- What a readable can be (Data/BookInfo.lua's `type`), in the order the Compendium lists them,
 -- and the keys of its names: `one` of it, over its line in the queue, and `all`, the Compendium's.
 SpokenReadables.TYPES = { "book", "journal", "letter", "note", "scroll", "tablet", "plaque", "grave", "exhibit",
 	"picture", "other" }
@@ -177,6 +181,7 @@ function SpokenReadables:BuildAudioPacks()
 			if Listable(pack)
 				and not (renamed and current[(name:gsub("^SpokenBooksAudio", "SpokenReadablesAudio"))]) then
 				pack.addon = pack.addon or name
+				self:FoldMerged(pack)
 				-- A pack's Lua says its language too, for one whose .toc names none: Spoken's
 				-- registry learns it here, as it does from a .toc it scans.
 				if Spoken and Spoken.DeclareLanguage then
@@ -248,6 +253,11 @@ local function TitleFirstTimings(title, text, length)
 	return timings
 end
 
+--- A pack built before packs shipped Ogg names no format, and its clips are mp3.
+local function ClipPath(entry, pack)
+	return [[Interface\AddOns\]] .. pack.addon .. [[\Sounds\]] .. entry.file .. (pack.format == "ogg" and ".ogg" or ".mp3")
+end
+
 --- The clip for a page, as the player's queue wants it, or nil when no pack carries it.
 ---
 --- Voice before pack order: a pack in the first voice answers before any other, and a page it
@@ -284,10 +294,9 @@ function SpokenReadables:ClipFor(pageId, bookPresentation)
 				end
 				local look = bookPresentation
 					or { portrait = self:PagePicture(pageId), material = self:PageMaterial(pageId) }
-				-- A pack built before packs shipped Ogg names no format, and its clips are mp3.
 				return {
 					key = "b:" .. pageId,
-					path = [[Interface\AddOns\]] .. pack.addon .. [[\Sounds\]] .. entry.file .. (pack.format == "ogg" and ".ogg" or ".mp3"),
+					path = ClipPath(entry, pack),
 					pieces = entry.pieces,
 					-- 0 means the pack recorded no duration -- an imported take rather than one
 					-- this project cut. The player falls back to its own timer; a wrong number
@@ -333,19 +342,54 @@ function SpokenReadables:ClipFor(pageId, bookPresentation)
 	return nil
 end
 
---- A page's length in seconds, from the pack ClipFor would read it from; nil where that pack
---- recorded none.
-function SpokenReadables:PageLength(pageId)
+--- A page's entry in the pack ClipFor would read it from, and that pack; nil where none has it.
+local function EntryOf(self, pageId)
 	local packs = self:GetAudioPacks()
 	for _, voice in ipairs(self:LanguageOrder()) do
 		for _, pack in ipairs(packs) do
 			local entry = pack.voice == voice and pack.pages[pageId]
 			if entry then
-				return (entry.len and entry.len > 0) and entry.len or nil
+				return entry, pack
 			end
 		end
 	end
 	return nil
+end
+
+--- The recording of a page no book holds (Spoken's Unreadable.lua), or nil where no pack has it.
+function SpokenReadables:Recording(pageId)
+	local entry, pack = EntryOf(self, pageId)
+	return entry and {
+		path = ClipPath(entry, pack),
+		pieces = entry.pieces,
+		length = self:PageLength(pageId),
+		language = self:PackLanguage(pack),
+		packFolder = pack.addon,
+		voice = pack.voice,
+	} or nil
+end
+
+function SpokenReadables:UnreadableClip()
+	local title = (ItemTextGetItem and NotSecret(ItemTextGetItem())) or ""
+	local clip = Spoken:UnreadableNotice("written", "readables", title)
+	if not clip then
+		return nil
+	end
+	clip.present = {
+		header = title,
+		transcript = clip.text,
+		bullet = "book",
+		material = ItemTextGetMaterial and NotSecret(ItemTextGetMaterial()) or nil,
+		portrait = self:OpenPicture() or self:PagePicture(),
+	}
+	return clip
+end
+
+--- A page's length in seconds, from the pack ClipFor would read it from; nil where that pack
+--- recorded none.
+function SpokenReadables:PageLength(pageId)
+	local entry = EntryOf(self, pageId)
+	return entry and entry.len and entry.len > 0 and entry.len or nil
 end
 
 --- Why there is no clip, phrased for the player. Distinguishes "you have no sound pack"
@@ -360,16 +404,5 @@ end
 
 --- Whether ClipFor would find a clip, without building one.
 function SpokenReadables:HasAudio(pageId)
-	if not self:PlaceOf(pageId) then
-		return false
-	end
-	local packs = self:GetAudioPacks()
-	for _, voice in ipairs(self:LanguageOrder()) do
-		for _, pack in ipairs(packs) do
-			if pack.voice == voice and pack.pages[pageId] then
-				return true
-			end
-		end
-	end
-	return false
+	return self:PlaceOf(pageId) ~= nil and EntryOf(self, pageId) ~= nil
 end

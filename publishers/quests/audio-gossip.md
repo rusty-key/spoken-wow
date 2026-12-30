@@ -8,7 +8,7 @@ pack: gossip
 github: false
 slug: spoken-audio-gossip
 name: Spoken Audio: Gossip
-summary: NPC gossip chatter, voiced. Optional extra for any of the quest packs. Needs Spoken.
+summary: NPC gossip chatter, voiced. Works with or without the quest packs. Needs Spoken.
 categories:
   - Audio & Video
   - Roleplay
@@ -18,14 +18,13 @@ license: MIT
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
+## Made a better voice? Send it to us: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+
 Voiced NPC gossip — the chatter you get when you talk to someone without a quest to hand in.
 
 Innkeepers, guards, faction quartermasters and the rest saying their piece out loud, in the same voices they use for quests. Purely extra: it adds nothing to a quest you were already hearing, and it costs nothing to skip.
 
-**You need the player and at least one quest pack for any of this to work:**
-
-1. **[Spoken](https://www.curseforge.com/wow/addons/spoken)** — the player. Without it no pack plays.
-2. Your quest audio — **[Alliance](https://www.curseforge.com/wow/addons/spoken-audio-quests-alliance)** or **[Horde](https://www.curseforge.com/wow/addons/spoken-audio-quests-horde)**, plus **[Shared](https://www.curseforge.com/wow/addons/spoken-audio-quests-shared)**.
+**You need [Spoken](https://www.curseforge.com/wow/addons/spoken) for this to work.** It is the player: without it no pack plays. The quest packs are separate, and this one works without them.
 
 ## The packs
 
@@ -47,6 +46,10 @@ This pack is not installable from Wago: at several hundred megabytes it is over 
 <!-- only:curseforge -->
 If you would rather have one install and not think about it, take **[All](https://www.curseforge.com/wow/addons/spoken-audio-quests-all)** instead. It holds no audio itself - it just tells your addon manager to fetch all four packs, this one included.
 <!-- /only -->
+
+## Compatibility
+
+For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.15.0 or later. This pack does not load on Retail, where Spoken plays packs made by the community.
 
 ## What this is
 

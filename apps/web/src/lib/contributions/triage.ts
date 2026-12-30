@@ -6,7 +6,7 @@
 import { flavorOptionsFor } from "@/lib/contributions/speaker";
 import type { Roster } from "@/lib/voices/roster";
 import type { NpcResolution, NpcRowKind, Provenance } from "@/lib/npc/store";
-import type { BookCandidate, BookMatchResult } from "./book-match";
+import { sentOwners, type BookCandidate, type BookMatchResult, type BookOwner } from "./book-match";
 import { isQuestStage, type QuestStage } from "./query";
 
 /**
@@ -53,6 +53,10 @@ export type BookSummary = {
   label: string;
   /** The explorer page the match names, where it names one. */
   href: string | null;
+  /** What the client read it from; empty where its addon named nothing. */
+  sentOwners: BookOwner[];
+  /** What opens the book it is matched to, or the id a moderator gave its new book. */
+  matchedOwners: BookOwner[];
   /** What an ambiguous match may be; empty for any other. */
   candidates: (BookCandidate & { href: string | null })[];
 };
@@ -63,6 +67,7 @@ export function bookFor(
   describe: (lineId: string) => string,
   hrefOf?: (lineId: string) => string,
   candidates: readonly BookCandidate[] = [],
+  matchedOwners: BookOwner[] = [],
 ): BookSummary | null {
   if (row.source !== "readables") return null;
   const number = Number(row.meta.number);
@@ -72,6 +77,8 @@ export function bookFor(
     match,
     label: labelOf(match, describe),
     href: hrefOf && "lineId" in match ? hrefOf(match.lineId) : null,
+    sentOwners: sentOwners(row.meta),
+    matchedOwners,
     candidates: candidates.map((candidate) => ({ ...candidate, href: hrefOf?.(candidate.lineId) ?? null })),
   };
 }

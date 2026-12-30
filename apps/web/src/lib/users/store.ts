@@ -6,6 +6,8 @@
  */
 import "server-only";
 
+import { GAMES } from "@/lib/game";
+import { tableOf } from "@/lib/tables";
 import { containsPattern, query } from "@/lib/db";
 
 import type { UserSort, UserSortColumn } from "./sort";
@@ -49,7 +51,7 @@ export async function listUsers({
        left join lateral (
          select string_agg(distinct "lang", ',' order by "lang") as "langs"
            from (
-             select "lang" from "language_grant" where "userId" = u."id"
+             ${GAMES.map((game) => `select "lang" from ${tableOf(game, "language_grant")} where "userId" = u."id"`).join(" union all ")}
              union all
              select "lang" from "team_member" where "userId" = u."id"
            ) held

@@ -60,6 +60,7 @@ const team = (langs: Lang[]) => ({
   name: "Spare",
   ownStorage: true,
   official: true,
+  game: "classic" as const,
   kind: "ai" as const,
   langs,
   base: false,
@@ -83,7 +84,7 @@ const preview = (overrides: Record<string, unknown> = {}) => ({
     [
       "regeneration_job", "regeneration_batch", "regeneration_pause", "queue_dismissal", "take_ack", "take", "recording",
       "line_flag", "line_issue_line", "line_issue", "line_ignore", "line_override", "text_override", "voice_assignment",
-      "voice", "voice_clone", "voice_sample", "fish_reference", "generation_setting_locale", "generation_setting",
+      "voice", "voice_clone", "voice_sample", "voice_pin", "fish_reference", "generation_setting_locale", "generation_setting",
       "npc_direction_locale",
       "lexicon_change", "pronunciation_lexicon_locale", "pronunciation_lexicon", "release_run", "archive_object",
       "storage_move", "storage_backend", "activity", "report",

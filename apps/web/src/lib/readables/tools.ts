@@ -13,6 +13,8 @@
  */
 import "server-only";
 
+import type { Game } from "@/lib/game";
+
 import * as textModule from "@readables-tools/lib/text.mjs";
 import * as namingModule from "@readables-tools/lib/naming.mjs";
 
@@ -20,7 +22,7 @@ import * as namingModule from "@readables-tools/lib/naming.mjs";
 export const spokenText = textModule.spokenText as (text: string) => string;
 /** What fish.audio's S3 models are sent: the page's paragraphs and line breaks kept. */
 export const spokenLines = textModule.spokenLines as (text: string) => string;
-export const shownPage = textModule.shownPage as (text: string, lang: string) => string;
+export const shownPage = textModule.shownPage as (text: string, lang: string, game: Game) => string;
 
 /**
  * A page in spoken form, its book's title ahead of it unless the page already opens with it.

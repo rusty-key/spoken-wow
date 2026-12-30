@@ -7,6 +7,7 @@ import { cleanContributorTmp } from '../src/main/cleanup'
 import { ContributorStore, type SecretBox } from '../src/main/contributor-store'
 import { PlainError } from '../src/main/errors'
 import { languageFolders } from '../src/shared/products'
+import { outsideRoot } from '../src/main/outside'
 import { savePackState } from '../src/main/packs-state'
 import { ManagerService } from '../src/main/service'
 import { storeInput } from '../src/main/ipc'
@@ -525,14 +526,17 @@ describe('rows', () => {
     expect(rows.find((r) => r.folder === PLACES)?.state).toBe('linked')
   })
 
-  it('every installed folder is linked when the AddOns folder is a link', async () => {
+  it('every installed folder is linked only when the AddOns folder links into a git checkout', async () => {
     const h = await signedIn()
     h.install(PLACES)
-    const real = path.join(tmpDir(), 'AddOns')
+    const repo = tmpDir()
+    const real = path.join(repo, 'AddOns')
     fs.renameSync(h.game.addOnsPath, real)
     fs.symlinkSync(real, h.game.addOnsPath)
-    const rows = await h.svc.contributor.rows(h.game.id, 'deDE', 'curseforge')
-    expect(rows.find((r) => r.folder === PLACES)?.state).toBe('linked')
+    const state = async () => (await h.svc.contributor.rows(h.game.id, 'deDE', 'curseforge')).find((r) => r.folder === PLACES)?.state
+    expect(await state()).not.toBe('linked')
+    fs.mkdirSync(path.join(repo, '.git'))
+    expect(await state()).toBe('linked')
   })
 
   it('a CurseForge row reads its project by folder and counts recorded uploads as awaiting', async () => {
@@ -1313,6 +1317,19 @@ describe('cleanup', () => {
 })
 
 describe('zip for an upload by hand', () => {
+  it('refuses a pack that has lost files, wherever its clips are kept', async () => {
+    const h = await signedIn()
+    configureCf(h, { [PLACES]: '11' })
+    h.install(PLACES)
+    const file = { sha256: 'x', size: 4, mtimeMs: 0 }
+    savePackState(h.game, { packId: PLACES, rev: 'r1', files: { 'sounds/a.ogg': file, 'sounds/b.ogg': file } })
+    await expect(h.svc.contributor.zipForUpload(h.game.id, 'deDE', PLACES)).rejects.toThrow(/missing from .*\(1\)/)
+    fs.rmSync(path.join(h.game.addOnsPath, PLACES, 'sounds'), { recursive: true })
+    write(path.join(outsideRoot(h.game), PLACES, 'sounds', 'a.ogg'), 'clip')
+    write(path.join(outsideRoot(h.game), PLACES, 'sounds', 'b.ogg'), 'clip')
+    await h.svc.contributor.zipForUpload(h.game.id, 'deDE', PLACES)
+  })
+
   it('zips a pack under the data folder with the upload page, sends nothing to CurseForge and keeps one zip per pack', async () => {
     const h = await signedIn()
     h.install(PLACES, '1.2.0')

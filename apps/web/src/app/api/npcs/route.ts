@@ -24,6 +24,7 @@ import { recordActivity } from "@/lib/activity/store";
 import { requireAdmin, requireIn } from "@/lib/generation/authz";
 import { INT32_MAX } from "@/lib/npc/npc";
 import { getResolution, NPC_ROW_KINDS, renameNpc, resolutionKey, upsertResolution, type NpcRowKind } from "@/lib/npc/store";
+import { gameOf } from "@/lib/teams/store";
 import { loadRoster } from "@/lib/voices/roster-store";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +61,8 @@ export async function POST(request: Request) {
 
   // What the client reported is kept even when a moderator overrules it: it is evidence about
   // the NPC, and the next person to look may want to know what the guess was based on.
-  const existing = await getResolution(npcKind, npcId);
+  const game = await gameOf(lang);
+  const existing = await getResolution(game, npcKind, npcId);
 
   if (renameOnly && !existing) return Response.json({ error: "unknown npc" }, { status: 404 });
 
@@ -84,9 +86,9 @@ export async function POST(request: Request) {
   }
 
   if (npcName) await renameNpc(npcKind, npcId, npcName, session.user.id, lang);
-  if (renameOnly) return Response.json({ resolution: await getResolution(npcKind, npcId, lang) });
+  if (renameOnly) return Response.json({ resolution: await getResolution(game, npcKind, npcId, lang) });
 
-  const row = await upsertResolution({
+  const row = await upsertResolution(game, {
     npcKind,
     npcId,
     // Saved above, by renameNpc, when there is one.
@@ -123,5 +125,5 @@ export async function POST(request: Request) {
   });
 
   // Read again for the name in the page's language, which is the one the editor shows.
-  return Response.json({ resolution: await getResolution(npcKind, npcId, lang) });
+  return Response.json({ resolution: await getResolution(game, npcKind, npcId, lang) });
 }

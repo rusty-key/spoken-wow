@@ -58,8 +58,8 @@ endef
         pull-history pull-live pull-recorded package-acted acted history-status sounds package package-audio \
         package-meta icon \
         downloads-status \
-        factions followup-lines compendium-text compendium release release-audio release-audio-dry release-wago release-curse \
-        release-dry import-corpus import-locale import-npc-bodies fill-locales export-corpus export-ignores export-locale-text export-giver-names export-gossip-text export-chatter-lines \
+        factions followup-lines language-words compendium-text compendium release release-audio release-audio-dry release-wago release-curse \
+        release-dry import-corpus import-locale import-npc-bodies import-barks import-npc-types export-barks fill-locales export-corpus export-ignores export-locale-text export-giver-names export-gossip-text export-chatter-lines \
         sync check-synced full-release upload upload-dry
 
 help: ## Show this help
@@ -194,8 +194,8 @@ package: ## Zip the quests addon into dist/
 # in. Recursive, so only a target that reads it pays for the node start.
 CLIENT_LOCALES = $(shell node --input-type=module -e 'const { CODES } = await import("./pipelines/lib/locales.mjs"); console.log(CODES.join(" "))')
 
-package-audio: check-synced export-corpus export-ignores $(if $(filter-out enUS,$(filter $(CLIENT_LOCALES),$(LOCALE))),export-locale-text) sounds ## Transcode, build and zip the four split packs, and bundle them into one zip for GitHub, into dist/ (VERSION=1.4.0)
-	@VERSION=$(VERSION) ENCODE=$(ENCODE) MODULE=SpokenQuestsAudio \
+package-audio: check-synced export-ignores $(if $(filter enUS,$(or $(LOCALE),enUS)),export-barks) $(if $(filter-out enUS,$(filter $(CLIENT_LOCALES),$(LOCALE))),export-locale-text) sounds ## Transcode, build and zip the four split packs, and bundle them into one zip for GitHub, into dist/ (VERSION=1.4.0)
+	@DATABASE_URL="$(QUESTS_DB)" VERSION=$(VERSION) ENCODE=$(ENCODE) MODULE=SpokenQuestsAudio \
 	  LANGUAGE="$(or $(LOCALE),enUS)" JOBS=$(JOBS) ./scripts/quests/package-audio.sh
 
 # The "install everything" addon, which installs nothing itself: a few kilobytes declaring the
@@ -223,7 +223,7 @@ downloads-status: require-droplet ## List what the site is offering for download
 
 # The faction split the packs are cut along. Needs the vmangos world DB up
 # (`docker compose up -d mysql`), which is the only thing in this repo that does - the export
-# is committed so that building a pack never needs a database. pipelines/quests/tools/export_factions.py
+# is committed so that building a pack never needs MySQL. pipelines/quests/tools/export_factions.py
 # explains how a quest gets a side.
 
 factions: ## Re-export pipelines/quests/corpus/factions.json from the world DB (needs MySQL)
@@ -238,18 +238,25 @@ followup-lines: ## Re-export addons/Spoken_Quests/FollowupLines.lua from the wor
 
 # Each quest's words, for its page in the Quests tab of Azeroth's Compendium: the client gives
 # them only while a quest's window is open, so a quest done before the addon was installed would
-# have none. Read from the committed corpus, so it needs no database; rerun after an export.
+# have none. Never from corpus.json.gz, which lacks every quest added since its last export.
 
-compendium-text: ## Re-export addons/Spoken_Quests/Data/QuestText.lua from the corpus
-	@$(PYTHON) pipelines/quests/tools/export_quest_text.py
+compendium-text: check-synced ## Re-export addons/Spoken_Quests/Data/QuestText.lua from quest_line
+	@DATABASE_URL="$(QUESTS_DB)" $(PYTHON) pipelines/quests/tools/export_quest_text.py
+
+# The addon tells a text the character cannot read by these words, so a new client's list has to
+# reach it: a word it lacks reads as a real one. Needs no database.
+
+language-words: ## Re-export addons/Spoken/Data/LanguageWords.lua from the client's tables
+	@$(PYTHON) pipelines/quests/tools/export_language_words.py
 
 # Where each quest is and who may take it, for the same tab, committed for the reason
 # factions.json is: the addon must never need MySQL. The vmangos extraction keeps neither the
 # quest log's zone nor who may take a quest, so this reads the Forever repack's TrinityCore DB
-# (COMPENDIUM_MYSQL_*). ARGS=--no-db adds the corpus's new quests without it.
+# (COMPENDIUM_MYSQL_*). ARGS=--no-db adds the corpus's new quests without it. The quests themselves
+# are Postgres's in both runs.
 
-compendium: ## Re-export addons/Spoken_Quests/Data/Compendium.lua (needs the repack's MySQL and its map files in COMPENDIUM_MAPS; ARGS=--no-db without them)
-	@$(PYTHON) pipelines/quests/tools/export_compendium.py $(ARGS)
+compendium: check-synced ## Re-export addons/Spoken_Quests/Data/Compendium.lua from quest_line (needs the repack's MySQL and its map files in COMPENDIUM_MAPS; ARGS=--no-db without them)
+	@DATABASE_URL="$(QUESTS_DB)" $(PYTHON) pipelines/quests/tools/export_compendium.py $(ARGS)
 
 release-dry: ## Show what `make release` would upload to CurseForge and Wago
 	@./scripts/quests/release.sh --dry-run
@@ -341,8 +348,8 @@ endif
 # Lines this project has decided never to voice: the war-effort tallies, whose $$2113w is a
 # counter the game expands against a live server, and Blizzard's own debris. The decision is
 # made in the web app and lives in Postgres, where it carries a reason and an author. The
-# committed file is the only form the Python CLI and rsync can read - neither has a
-# database - so `make quests-export-ignores` writes it from the table.
+# committed file is the form the pack build and rsync read, so `make quests-export-ignores`
+# writes it from the table.
 #
 # It used to be pulled from the droplet over ssh, because the droplet's database was the
 # only one that had the rows. `make quests-sync` brings them home now, so the export is a
@@ -354,21 +361,18 @@ endif
 
 # The corpus, which lives in Postgres now.
 #
-# corpus/corpus.json.gz is still what the Python CLI and the addon build read, and still
-# committed -- producing audio and shipping a pack need no database, which is the promise
-# requirements.txt makes. What changed is that the file is an EXPORT of quest_line rather
-# than something maintained by hand, exactly as places' manifest.json is an export of the
-# take table. The check that proves the table carries everything is that an import followed
-# by an export leaves the file byte-identical.
+# corpus/corpus.json.gz is an EXPORT of quest_line that seeds an empty database and feeds tests. No
+# pack or Compendium file is built from it: it lags the site, and a quest it lacks would be silent or
+# missing in game with nothing to say so. An import followed by an export leaves it byte-identical,
+# which proves the table carries everything.
 
 # Run from the pipeline's directory, because the CLI's default paths are relative to it.
 #
 # The database is the one a pack is built from, LOCAL_DB, unless DATABASE_URL names another.
-# The pack build reads corpus.json.gz and ignored.json, never Postgres, so package-audio
-# exports both first: a pack built after a sync without them had the new takes' mp3s in
-# audio/ and no lookup entry pointing at them -- a contributed quest, voiced on the site,
-# silent in game.
-QUESTS_CLI = cd $(QUESTS_DIR) && DATABASE_URL="$(or $(DATABASE_URL),$(LOCAL_DB))" $(abspath $(PYTHON)) cli-main.py
+# The pack build reads the lines from it, and ignored.json, which package-audio exports first: a
+# pack built from an older list voices lines ignored since.
+QUESTS_DB = $(or $(DATABASE_URL),$(LOCAL_DB))
+QUESTS_CLI = cd $(QUESTS_DIR) && DATABASE_URL="$(QUESTS_DB)" $(abspath $(PYTHON)) cli-main.py
 
 import-corpus: ## DANGEROUS: seed an EMPTY database from corpus/corpus.json.gz, once (refuses a filled one)
 	@$(QUESTS_CLI) import-corpus
@@ -386,6 +390,17 @@ import-locale: ## vmangos *_locN -> quest_line + entity_name (LOCALE=deDE; needs
 # answer is kept.
 import-npc-bodies: ## vmangos creature displays -> npc_body, splitting each NPC drawn as two or more bodies (needs MySQL and DATABASE_URL)
 	@$(QUESTS_CLI) import-npc-bodies
+
+# The vendors, guards and trainers with no lines greet the player too, and a pack voicing barks
+# needs their type and their voice set.
+import-npc-types: ## vmangos creature displays -> npc, a type for every creature it lacks (needs MySQL and DATABASE_URL)
+	@$(QUESTS_CLI) import-npc-types
+
+# The transcript is made locally from the game's audio and stays out of the repo; only its text
+# reaches the database.
+import-barks: ## The game's NPC voice sets and their clips' text -> npc_bark_set, npc_bark (TRANSCRIPTS=…; needs DATABASE_URL)
+	@test -n "$(TRANSCRIPTS)" || { echo "import-barks: set TRANSCRIPTS to the clips' text by file id"; exit 2; }
+	@$(QUESTS_CLI) import-barks --transcripts $(TRANSCRIPTS)
 
 # The gaps vmangos leaves -- esMX, zhTW and zhCN text it lacks, and ptBR, which it has no
 # column for -- filled in the local dump from TrinityCore's releases, before import-locale.
@@ -423,12 +438,17 @@ export-gossip-text: ## quest_line, broadcast_text -> addons/Spoken_Quests/Gossip
 	@$(QUESTS_CLI) export-gossip-text --out-dir $(abspath addons/Spoken_Quests/Gossip)
 
 # What NPCs say out loud in the world, for World Chatter to match. Committed into the addon so packaging
-# it needs no database; read from the corpus, so rerun after export-corpus.
-export-chatter-lines: ## corpus chatter lines -> addons/Spoken_Quests/ChatterLines.lua
+# it needs no database.
+export-chatter-lines: ## quest_line chatter lines -> addons/Spoken_Quests/ChatterLines.lua
 	@$(QUESTS_CLI) export-chatter-lines --out $(abspath addons/Spoken_Quests/ChatterLines.lua)
 
-export-ignores: ## line_ignore -> corpus/ignored.json, replacing the old ssh export
-	@$(QUESTS_CLI) export-ignores $(ARGS)
+# The Gossip pack's barks: what plays, what the game mutes, and each creature's type, read by the
+# build rather than the database, as every other pack input is.
+export-barks: check-synced ## npc_bark, npc_bark_set, npc -> corpus/barks.json (ARGS=--check to compare instead)
+	@$(QUESTS_CLI) export-barks $(ARGS)
+
+export-ignores: ## line_ignore -> corpus/ignored.json, or build/quests/$(LOCALE)/ignored.json with LOCALE
+	@$(QUESTS_CLI) export-ignores --lang $(or $(LOCALE),enUS) $(ARGS)
 
 # THE DROPLET IS UPSTREAM FOR EVERYTHING THE APP WRITES.
 #
@@ -443,8 +463,8 @@ export-ignores: ## line_ignore -> corpus/ignored.json, replacing the old ssh exp
 
 sync: require-droplet ## Replace the local quests corpus and takes with the droplet's (DESTRUCTIVE)
 	@$(DB_ENV) scripts/db/sync-section.sh quests \
-	  quest_line quest_line_speaker quest_spawn quest_corpus_meta line_ignore
-	@echo "==> rebuild the committed corpus with:  make quests-export-corpus"
+	  quest_line quest_line_speaker quest_spawn quest_corpus_meta line_ignore voice_effect npc_bark_set npc_bark \
+	  npc_bark_creature npc_bark_clip
 
 # Refuses to let a stale laptop ship a pack, or asks first. scripts/db/check-synced.sh has
 # the reasoning; every section's packaging runs the same one.

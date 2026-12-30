@@ -64,13 +64,13 @@ beforeEach(async () => {
   ];
   await clear();
   for (const npcId of ids) {
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "creature", npcId, npcName: null, race: "dwarf", gender: "male", flavor: "standard",
       provenance: "corpus", confirmed: true, doubtful: false, modelFileId: null, sex: null,
       creatureType: null, build: null, note: null, resolvedBy: null,
     });
   }
-  await setDirection("creature", first, "[gruff]");
+  await setDirection("classic", "creature", first, "[gruff]");
   return async () => {
     await clear();
     await asSystem.query(`delete from "activity" where "actorId" = $1`, [user]);
@@ -133,10 +133,12 @@ describe("/api/v1/npcs/{id}", () => {
     expect((await patch(auth, key, "weary")).status).toBe(400);
   });
 
-  it("refuses English, whose direction is the global one", async () => {
+  it("sets English's own direction, leaving the global one", async () => {
     const response = await patch(await token("write", "enUS"), key, { direction: "weary" });
-    expect(response.status).toBe(400);
-    expect((await directionsIn("enUS")).get(key)).toBe("[gruff]");
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { npc: NpcItem }).npc).toMatchObject({ direction: "[gruff]", languageDirection: "[weary]" });
+    expect((await directionsIn("enUS")).get(key)).toBe("[weary]");
+    expect((await directionsIn(LANG)).get(key)).toBe("[gruff]");
   });
 
   it("refuses a read-only token", async () => {

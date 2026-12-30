@@ -13,6 +13,7 @@ vi.mock("@/lib/grants/store", async (importOriginal) => ({
   viewerOf: async () => ({ role: null, grants: [{ lang: "koKR", capability: "text" }] }),
 }));
 
+import { DEFAULT_GAME } from "@/lib/game";
 import { createFixtures, LANG, type Fixtures } from "@/lib/text-api/testing";
 import { createToken } from "@/lib/tokens/store";
 
@@ -23,7 +24,7 @@ let f: Fixtures;
 let token: string;
 
 beforeAll(async () => {
-  f = await createFixtures();
+  f = await createFixtures(DEFAULT_GAME);
   ({ token } = await createToken({
     userId: f.user,
     lang: LANG,

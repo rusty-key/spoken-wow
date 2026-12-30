@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { formatBytes, formatDate, formatTime } from '../format'
 import { proxyFieldAfter, shouldWriteProxy } from '../proxy-field'
 import { api, errorText } from '../api'
+import { AudioOutsideSwitch } from '../components/AudioOutsideSwitch'
 import { GameIcon } from '../components/Brand'
 import { Select, Switch } from '../components/Controls'
 import { useAddGame } from '../components/EmptyGames'
@@ -110,12 +111,11 @@ function GamesSection(): ReactNode {
                       <button type="button" className="btn" title={S.common.showIn(state.platform)} onClick={() => void api().openPath(g.root)}>
                         {S.common.open}
                       </button>
-                      {g.source === 'manual' && (
-                        <button type="button" className="btn" onClick={() => void actions.removeGame(g.id)}>
-                          {S.common.remove}
-                        </button>
-                      )}
+                      <button type="button" className="btn" onClick={() => void actions.removeGame(g.id)}>
+                        {S.common.remove}
+                      </button>
                     </div>
+                    <AudioOutsideSwitch game={g} />
                   </div>
                 )}
               </li>

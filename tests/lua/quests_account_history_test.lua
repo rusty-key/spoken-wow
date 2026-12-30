@@ -70,6 +70,32 @@ Expect("a repeatable quest's progress does not replay automatically", S:GetQueue
 A:QUEST_COMPLETE()
 Expect("a repeatable quest's reward does not replay automatically", S:GetQueueSize(), 0)
 
+-- Mute Line on a quest's row, for a repeatable quest: that moment alone, with the account skip off.
+global.SkipHeardQuestLines = false
+A:QUEST_COMPLETE()
+local reward = S:GetCurrent()
+H.Quiet(function() A:ToggleLineMuted(reward) end)
+Expect("muting a quest line stops it", S:GetCurrent(), nil)
+A:QUEST_COMPLETE()
+Expect("a muted reward does not autoplay", S:GetQueueSize(), 0)
+_G.SpokenEnv.Addon.db.profile.Audio.AutoToggleDialog = true
+stub.ShowPanel("QuestFrameRewardPanel")
+stub.FireEvent("QUEST_COMPLETE")
+Expect("...and leaves the NPC's own voice", GetCVar("Sound_EnableDialog"), "1")
+Expect("...and its window says why", A:WhyHeld("QUEST_COMPLETE"), VO.L.OPT_MUTED_TIP)
+stub.ShowPanel(nil)
+stub.FireEvent("QUEST_FINISHED")
+A:QUEST_COMPLETE(nil, true)
+Expect("...but Listen still plays it", S:GetCurrent() ~= nil, true)
+S:StopAll()
+A:QUEST_PROGRESS()
+Expect("the quest's progress still plays", S:GetCurrent() ~= nil, true)
+S:StopAll()
+A:ForgetMutes()
+A:QUEST_COMPLETE()
+Expect("unmuted, the reward autoplays again", S:GetCurrent() ~= nil, true)
+S:StopAll()
+
 -- A waiting clip must not consume a quest before it starts. A rejected clip must not either.
 global.SkipHeardQuestLines = false
 stub.world.questID = 102

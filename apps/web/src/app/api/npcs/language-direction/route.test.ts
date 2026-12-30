@@ -36,7 +36,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   viewer.grants = [{ lang: "deDE", capability: "configure" }];
-  await upsertResolution({
+  await upsertResolution("classic", {
     npcKind: "creature", npcId, npcName: null, race: "human", gender: "male", flavor: "standard",
     provenance: "corpus", confirmed: true, doubtful: false, modelFileId: null, sex: null,
     creatureType: null, build: null, note: null, resolvedBy: null,
@@ -72,7 +72,7 @@ describe("POST /api/npcs/language-direction", () => {
   });
 
   it("overrides the global direction in its language only, and clears back to it", async () => {
-    await setDirection("creature", npcId, "[pirate accent]");
+    await setDirection("classic", "creature", npcId, "[pirate accent]");
 
     const response = await post({ direction: " sailor's drawl " });
     expect(response.status).toBe(200);
@@ -96,9 +96,12 @@ describe("POST /api/npcs/language-direction", () => {
     expect((await post({ direction: "pirate accent" })).status).toBe(403);
   });
 
-  it("refuses English, whose direction is the global one", async () => {
+  it("overrides the global direction in English too, for the English team alone", async () => {
+    await setDirection("classic", "creature", npcId, "[pirate accent]");
     viewer.grants = [{ lang: "enUS", capability: "configure" }];
-    expect((await post({ direction: "pirate accent" }, "enUS")).status).toBe(400);
+    expect((await post({ direction: "sailor's drawl" }, "enUS")).status).toBe(200);
+    expect((await directionsIn("enUS")).get(key)).toBe("[sailor's drawl]");
+    expect((await directionsIn("deDE")).get(key)).toBe("[pirate accent]");
   });
 
   it("refuses an angle bracket, which the narrator would read", async () => {

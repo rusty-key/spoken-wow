@@ -165,6 +165,8 @@ function M.NewZoneLore()
         for key in pairs(self.Subzones[zone] or {}) do table.insert(list, { mapID = zone, key = key }) end
         return list
     end
+    function Z:CurrentZone() return 1411 end
+    function Z:HeardCount() return 0 end
     function Z:ShowCopyLink(url) self.copied = url end
     function Z:ShowReport(mapID, areaKey, language) self.copied = self:ReportURL(mapID, areaKey, language) end
     function Z:MarkHeard(mapID, areaKey) table.insert(self.heard, tostring(mapID) .. "/" .. tostring(areaKey)) end
@@ -246,6 +248,40 @@ function M.CaptionStory()
     local caption = _G.Spoken:GetCaption()
     local story = caption and caption.story
     return story and (story.kind .. " " .. story.id) or "none"
+end
+
+--- The rows drawn in `frame`, at any depth, by label.
+function M.RowsIn(frame, rows)
+    rows = rows or {}
+    for _, child in ipairs(frame.children or {}) do
+        if child.shown ~= false and child.row then rows[child.row.label] = child end
+        M.RowsIn(child, rows)
+    end
+    return rows
+end
+
+--- The frame templates the Compendium's window is made of, which the client stub leaves bare.
+function M.StubCompendiumFrames()
+    local createFrame = _G.CreateFrame
+    _G.CreateFrame = function(kind, name, parent, template)
+        local frame = createFrame(kind, name, parent, template)
+        if template == "PortraitFrameTemplate" then
+            function frame:SetTitle(text) self.title = text end
+            function frame:SetPortraitToAsset(path) self.portrait = path end
+            frame.CloseButton = createFrame("Button", nil, frame)
+        elseif template == "MaximizeMinimizeButtonFrameTemplate" then
+            frame.MinimizeButton, frame.MaximizeButton = createFrame("Button", nil, frame), createFrame("Button", nil, frame)
+        end
+        return frame
+    end
+end
+
+--- Runs `run` with the addons' chat lines dropped.
+function M.Quiet(run)
+    local before = _G.print
+    _G.print = function() end
+    run()
+    _G.print = before
 end
 
 return M
