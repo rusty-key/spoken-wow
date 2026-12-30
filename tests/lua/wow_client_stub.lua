@@ -500,6 +500,11 @@ function M.SetClient(label)
     _G.WOW_PROJECT_ID = c[4]
     _G.Settings = M.modernSettings
     _G.C_GossipInfo = M.gossipAPI
+    -- A new table each time, so the hooks of an addon loaded earlier go with the old one.
+    _G.C_PlayerInteractionManager = { InteractUnit = function(unit)
+        assert(type(unit) == "string", "InteractUnit takes a unit")
+        return _G.UnitGUID(unit) ~= nil
+    end }
     -- Model frames answer GetModelFileID; GetModel was removed.
     M.absentAPI.GetModel = true
     -- Back, after a test that took it away. Guarded: SetClient runs once as this file loads,
@@ -529,6 +534,8 @@ function _G.UnitClass() return world.playerClass, world.playerClassFile, world.p
 function _G.UnitRace() return world.playerRace, world.playerRaceFile, world.playerRaceID end
 function _G.GetRealmName() return "Realm" end
 function _G.UnitGUID(unit)
+    -- A test that needs units apart names each; `false` is no such unit.
+    if world.unitGUIDs and world.unitGUIDs[unit] ~= nil then return world.unitGUIDs[unit] or nil end
     if unit == "mouseover" and world.mouseoverGUID then return world.mouseoverGUID end
     if (unit == "npc" or unit == "questnpc") and not world.npcPresent then return nil end
     return world.npcGUID

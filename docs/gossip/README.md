@@ -42,8 +42,12 @@ pack calls into it.
    and with no window it lifts at its 1.5 s deadline. The click has no text to go by, so an NPC
    heard before is muted only under Every Time, or under Once for Quest Givers when its last window
    listed no quests and the greeting it showed is not a muted line (`npcsRepeatingGreeting`, that
-   line's `mutedLines` key per NPC, kept per character). Keyboard and controller interactions
-   have no click to hear and still mute at the window.
+   line's `mutedLines` key per NPC, kept per character). The Interact key and a
+   controller's button take the same mute through a hook on
+   `C_PlayerInteractionManager.InteractUnit` (`MuteGreetingOnInteract`). The Interact key does not
+   say whether it goes to the NPC offered or to the target, so with both in reach it mutes only
+   when both would be read. An NPC a pack voices only quests for is still muted at the window: the
+   client does not tell which quests it has, and with none it just greets.
 3. `GetNPCGossipTextHash` finds the line from the speaker and the words. It looks in the
    tables written in the client's language first (`Gossip/<lang>.lua`, then the packs'), and only
    if no pack in that language knows the NPC does it try the others. The closest match by shared

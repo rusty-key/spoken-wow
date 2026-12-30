@@ -756,7 +756,7 @@ local toldUnreadable
 -- The gossip or greeting event whose window took a mute ahead, until the next window opens, it
 -- closes, or a read gives the NPC its voice back; and how often it has been read again for its text.
 local greetingMutedFor
--- A right-click took a mute ahead that no window has ruled on yet.
+-- A right-click, or an interact without one, took a mute ahead that no window has ruled on yet.
 local clickTookMute
 local greetingTextTries = 0
 local GREETING_TEXT_TRIES, GREETING_TEXT_WAIT = 5, 0.2
@@ -848,6 +848,9 @@ function Addon:OnInitialize()
     if Barks then Barks:Setup() end
     if WorldFrame then
         WorldFrame:HookScript("OnMouseDown", function(_, button) self:MuteGreetingOnClick(button) end)
+    end
+    if C_PlayerInteractionManager and C_PlayerInteractionManager.InteractUnit then
+        hooksecurefunc(C_PlayerInteractionManager, "InteractUnit", function(unit) self:MuteGreetingOnInteract(unit) end)
     end
     -- The copy-link popup behind the Report button. Guarded because a failure to build a
     -- dialog must not stop playback initializing.
@@ -2237,29 +2240,60 @@ function Addon:MuteGreetingAhead(event)
     clickTookMute = nil
 end
 
---- A greeting can start before any window event, and that gap is heard.
----@param button string
-function Addon:MuteGreetingOnClick(button)
-    if button ~= "RightButton" or not Spoken.MuteGameDialogueAhead or not self:IsPageOn("GOSSIP_SHOW")
+--- A guess, as ExpectsGreetingRead is: an unsure answer is no.
+local function ExpectsUnitRead(self, unit, guid)
+    if not Utils:GetCreatureIDFromGUID(guid) or (UnitIsPlayer and NotSecret(UnitIsPlayer(unit)))
+        or NotSecret(UnitCanAttack("player", unit)) or NotSecret(UnitIsDead(unit)) then
+        return false
+    end
+    return not self:IsNPCMuted(guid) and self:ExpectsGreetingRead(guid)
+        and DataModules:HasGossipFor({ unitGUID = guid, name = NotSecret(UnitName(unit)), unitIsObjectOrItem = false })
+end
+
+--- A greeting can start before any window event, and that gap is heard. `units` are those the
+--- player may be about to talk to: with more than one, all must be read, as any may be the one.
+local function MuteGreetingBeforeWindow(self, units)
+    if not Spoken.MuteGameDialogueAhead or not self:IsPageOn("GOSSIP_SHOW")
         or not self:IsAutoplayOn() or self:IsNever() or self.dataModulesPending or not Player.gossipSource
         or GreetingFirst:IsOn() then
         return
     end
-    local unit = "mouseover"
-    local guid = NotSecret(UnitGUID(unit))
-    if not guid or (UnitIsPlayer and NotSecret(UnitIsPlayer(unit)))
-        or NotSecret(UnitCanAttack("player", unit)) or NotSecret(UnitIsDead(unit)) then
-        return
+    local found
+    for _, unit in ipairs(units) do
+        local guid = NotSecret(UnitGUID(unit))
+        if guid then
+            if not ExpectsUnitRead(self, unit, guid) then
+                return
+            end
+            found = true
+        end
     end
-    if self:IsNPCMuted(guid) then
-        return
-    end
-    if not self:ExpectsGreetingRead(guid) then
-        return
-    end
-    if DataModules:HasGossipFor({ unitGUID = guid, name = NotSecret(UnitName(unit)), unitIsObjectOrItem = false }) then
+    if found then
         clickTookMute = Spoken:MuteGameDialogueAhead(Player.gossipSource)
     end
+end
+
+---@param button string
+function Addon:MuteGreetingOnClick(button)
+    if button == "RightButton" then
+        MuteGreetingBeforeWindow(self, { "mouseover" })
+    end
+end
+
+-- The Interact key's unit: the client picks the NPC it offers or the target, and does not say which.
+local ANY_INTERACT = { "softinteract", "target" }
+
+--- The Interact key and a controller's button, which no click tells of.
+---@param unit string
+function Addon:MuteGreetingOnInteract(unit)
+    local reachable = {}
+    for _, each in ipairs(unit == "anyinteract" and ANY_INTERACT or { unit }) do
+        -- Out of reach no window opens, so a mute would only silence the NPC.
+        if not UnitIsInInteractRange or NotSecret(UnitIsInInteractRange(each)) then
+            table.insert(reachable, each)
+        end
+    end
+    MuteGreetingBeforeWindow(self, reachable)
 end
 
 --- Whether the read of a greeting window found no text yet, with the mute its opening took

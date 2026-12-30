@@ -549,6 +549,47 @@ Spoken:StopAll()
 world.npcFriendly = nil
 VO.Addon.db.profile.Audio.GossipFrequency = VO.Enums.GossipFrequency.OncePerQuestNPC
 
+---------------------------------------------------------------- muting at the Interact key or a controller
+-- The game's own bindings and controller button call InteractUnit. "anyinteract", the Interact key's,
+-- leaves the choice of unit to the client.
+local VOICED, UNVOICED = "Creature-0-0-0-0-1234-0", "Creature-0-0-0-0-9999-0"
+local OBJECT = "GameObject-0-0-0-0-1234-0"
+local tooFar = {}
+_G.UnitIsInInteractRange = function(unit) return not tooFar[unit] end
+local function Interact(unit, guids)
+    VO, env, Spoken = ClickBoot()
+    world.unitGUIDs = { mouseover = false, softinteract = false, target = false }
+    for name, guid in pairs(guids) do world.unitGUIDs[name] = guid end
+    _G.C_PlayerInteractionManager.InteractUnit(unit)
+    world.unitGUIDs = nil
+    return Dialog()
+end
+Expect("a controller's interact with a voiced NPC mutes it before any window", Interact("softinteract", { softinteract = VOICED }), "0")
+stub.ShowGossip("Greetings, traveller.")
+Open(VO, "GOSSIP_SHOW")
+stub.Advance(0.6)
+Expect("...and its line is read under the same mute", Spoken:GetCurrent() and Dialog(), "0")
+Spoken:StopAll()
+Expect("the Interact key mutes the NPC it is offered on", Interact("anyinteract", { softinteract = VOICED }), "0")
+stub.Advance(2)
+Expect("...and with no window the voice comes back at the deadline", Dialog(), "1")
+Expect("the Interact key mutes the target too", Interact("anyinteract", { target = VOICED }), "0")
+Expect("Interact With Mouseover mutes the NPC under the pointer", Interact("mouseover", { mouseover = VOICED }), "0")
+Expect("an NPC no pack voices keeps its greeting", Interact("softinteract", { softinteract = UNVOICED }), "1")
+Expect("an object is no NPC, whatever its ID", Interact("softinteract", { softinteract = OBJECT }), "1")
+Expect("with a voiced and an unvoiced NPC to choose from, neither is muted",
+    Interact("anyinteract", { softinteract = VOICED, target = UNVOICED }), "1")
+Expect("...nor when the voiced one is the target", Interact("anyinteract", { softinteract = UNVOICED, target = VOICED }), "1")
+Expect("with nothing to interact with, nothing is muted", Interact("anyinteract", {}), "1")
+tooFar.target = true
+Expect("...a target out of reach is no choice", Interact("anyinteract", { softinteract = VOICED, target = UNVOICED }), "0")
+Expect("an NPC out of reach opens no window, and is not muted", Interact("target", { target = VOICED }), "1")
+tooFar.target = nil
+_G.UnitIsInInteractRange = nil
+Expect("a client that cannot tell the reach mutes all the same", Interact("target", { target = VOICED }), "0")
+Spoken:StopAll()
+world.npcFriendly = nil
+
 ---------------------------------------------------------------- disengage and abandon
 VO, env, Spoken = Boot()
 VO.Addon.db.profile.Audio.StopAudioOnDisengage = true

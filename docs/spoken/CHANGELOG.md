@@ -28,6 +28,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   settings, with Subtitles Only chosen. *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium lists a book under its dungeon even when the zone or city outside has a copy too.**
   *([rusty-key](https://github.com/rusty-key))*
+- **An NPC's own greeting no longer slips in before Spoken's line** when you talk to them with the Interact
+  key or a controller. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.19.0 — 2026-12-30
 
