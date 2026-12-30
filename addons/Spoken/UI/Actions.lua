@@ -667,11 +667,13 @@ end
 function Tail:Fit(text, width)
     text:ClearAllPoints()
     text:SetPoint("TOPLEFT")
-    -- With no right edge yet, the width measured is the whole title's.
-    local room = self:Room(width, text:GetStringWidth() or 0)
+    -- Set again with no right edge, or the width may be the title's as it was last cut.
+    text:SetText(text:GetText())
+    local wanted = text:GetStringWidth() or 0
+    local room = self:Room(width, wanted)
     text:SetPoint("BOTTOMRIGHT", -room, 0)
     if room == 0 then return end
-    self:Place(text, math.min(text:GetStringWidth() or 0, math.max(0, width - room)))
+    self:Place(text, math.min(wanted, math.max(0, width - room)))
     self:Paint()
 end
 
