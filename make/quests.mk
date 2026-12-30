@@ -249,16 +249,16 @@ compendium-text: check-synced ## Re-export addons/Spoken_Quests/Data/QuestText.l
 language-words: ## Re-export addons/Spoken/Data/LanguageWords.lua from the client's tables
 	@$(PYTHON) pipelines/quests/tools/export_language_words.py
 
+# A look missing from this list leaves its NPCs' portraits still pictures, so rerun it when the Forever
+# or Efficient Games pin moves.
+npc-looks: ## Re-export addons/Spoken_Quests/Data/NPCLooks.lua from the client's tables (needs no database)
+	@$(PYTHON) pipelines/quests/tools/export_npc_looks.py
+
 # Where each quest is and who may take it, for the same tab, committed for the reason
 # factions.json is: the addon must never need MySQL. The vmangos extraction keeps neither the
 # quest log's zone nor who may take a quest, so this reads the Forever repack's TrinityCore DB
 # (COMPENDIUM_MYSQL_*). ARGS=--no-db adds the corpus's new quests without it. The quests themselves
 # are Postgres's in both runs.
-
-# A look missing from this list leaves its NPCs' portraits still pictures, so rerun it when the Forever
-# or Efficient Games pin moves.
-npc-looks: ## Re-export addons/Spoken_Quests/Data/NPCLooks.lua from the client's tables (needs no database)
-	@$(PYTHON) pipelines/quests/tools/export_npc_looks.py
 
 compendium: check-synced ## Re-export addons/Spoken_Quests/Data/Compendium.lua from quest_line (needs the repack's MySQL and its map files in COMPENDIUM_MAPS; ARGS=--no-db without them)
 	@DATABASE_URL="$(QUESTS_DB)" $(PYTHON) pipelines/quests/tools/export_compendium.py $(ARGS)

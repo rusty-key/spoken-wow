@@ -173,6 +173,7 @@ do
         if body == "human-male" and look ~= MAN then otherMan = look; break end
     end
     world.ownDisplay = 49
+    _G.SpokenEnv.Addon:SetPlayerStyle("classic")
     local spawn = 0
     local function Shown(creature, displays, modelFile)
         spawn = spawn + 1
@@ -201,6 +202,10 @@ do
     Expect("a look left from the creature before is not taken for this one's", Shown(9074, { WOMAN }), nil)
     Expect("...however often it is asked", Shown(9074, { WOMAN }), nil)
     Expect("a stand-in, the player's own look, is not taken for the creature's", Shown(9072, { 49 }), nil)
+    _G.SpokenEnv.Addon:SetPlayerStyle("minimal")
+    local rolls = stub.SetCreatureCount()
+    Expect("a style that draws no model asks for no look", Shown(9076, { WOMAN }), nil)
+    Expect("...nor rolls for one", stub.SetCreatureCount(), rolls)
     world.ownDisplay, world.modelFileID = nil, nil
 end
 

@@ -165,8 +165,10 @@ function Player:QuestFace(creature)
 end
 
 -- The appearance of the very NPC met. Its model is only read where a voice needed it already: asking
--- for more of them is more 3D loads, which have hung the Forever client.
+-- for more of them is more 3D loads, which have hung the Forever client. Only the Large Window draws an
+-- NPC met by their appearance, and finding it is 32 model calls.
 local function LookMet(soundData)
+    if SpokenEnv.Addon:DisplayStyle() ~= "classic" then return end
     local guid = soundData.unitGUID
     return SpokenEnv.StaticPortrait:LookOf(guid, Utils:GetBodyForGUID(guid), _G.SpokenNPCLooks)
 end
@@ -177,7 +179,7 @@ local function PortraitFor(soundData)
     return {
         kind = "model",
         creatureID = creature,
-        displayID = Player:QuestFace(creature) or creature and LookMet(soundData) or nil,
+        displayID = Player:QuestFace(creature) or creature and LookMet(soundData),
         animation = 60,
         fallback = { kind = "texture", texture = BOOK },
     }

@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "pipelines" / "quests" / "tools"))
 import export_compendium as ec  # noqa: E402
-from export_quest_faces import client_table  # noqa: E402
+from export_quest_faces import client_table, live_models  # noqa: E402
 from tts_cli.build import body_by_model  # noqa: E402
 
 OUT = ROOT / "addons" / "Spoken_Quests" / "Data" / "NPCLooks.lua"
@@ -25,10 +25,9 @@ OUT = ROOT / "addons" / "Spoken_Quests" / "Data" / "NPCLooks.lua"
 def shared_looks(eg_sets):
     """Every look, in any build, of a creature with more than one."""
     displays = {}
-    for data in eg_sets.values():
-        for creature, record in data.get("creatures", {}).items():
-            displays.setdefault(creature, set()).update(
-                d["displayId"] for d in record.get("displays", []) if d.get("displayId"))
+    for build, data in eg_sets.items():
+        for creature, looks in live_models({build: data}).items():
+            displays.setdefault(creature, set()).update(looks)
     return set().union(*(looks for looks in displays.values() if len(looks) > 1))
 
 

@@ -94,6 +94,15 @@ end
 -- The model frame, one per portrait.
 --------------------------------------------------------------------------------
 
+-- An id alone draws any of the creature's looks, so a known appearance comes first.
+local function LoadLook(model, creatureID, displayID)
+    if displayID then
+        model:SetDisplayInfo(displayID)
+    else
+        model:SetCreature(creatureID)
+    end
+end
+
 local function CreateModelFrame(portrait)
     local model = CreateFrame("DressUpModel", nil, portrait)
     model:SetAllPoints()
@@ -107,11 +116,7 @@ local function CreateModelFrame(portrait)
     model:HookScript("OnUpdate", function(self, elapsed)
         -- If the creature was not cached, keep retrying until it is.
         if self.oldCreatureID and not self:GetModelFileID() then
-            if self.oldDisplayID then
-                self:SetDisplayInfo(self.oldDisplayID)
-            else
-                self:SetCreature(self.oldCreatureID)
-            end
+            LoadLook(self, self.oldCreatureID, self.oldDisplayID)
             if not self:GetModelFileID() then return end
         end
         Portrait:FrameHead(self)
@@ -186,11 +191,7 @@ Renderers["model"] = {
         if not creatureID then return false end
         if creatureID ~= model.oldCreatureID or spec.displayID ~= model.oldDisplayID then
             model:ClearModel()
-            if spec.displayID then
-                model:SetDisplayInfo(spec.displayID)
-            else
-                model:SetCreature(creatureID)
-            end
+            LoadLook(model, creatureID, spec.displayID)
             Portrait:FrameHead(model)
             model:SetModelScale(2)
             model.animation = spec.animation or 60

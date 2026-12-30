@@ -12,14 +12,14 @@ local function Faceless(guid)
     return string.find(guid, "^GameObject%-") or string.find(guid, "^Item%-")
 end
 -- Quest-log playback can carry a made-up GUID rather than a world unit's.
-local function Synthetic(guid)
+function StaticPortrait.Synthetic(guid)
     return string.find(guid, "^Creature%-0%-0%-0%-0%-") ~= nil
 end
 local function Identity(clip)
     local spec = clip and clip.present and clip.present.portrait
     if not spec or spec.kind ~= "model" then return end
     local guid = spec.unitGUID or clip.unitGUID
-    if guid and Synthetic(guid) then guid = nil end
+    if guid and StaticPortrait.Synthetic(guid) then guid = nil end
     -- Only a creature has a face to capture. The game paints a wanted poster or any other object
     -- as an empty black disc, so such a line takes its own picture (Portrait) instead.
     if guid and Faceless(guid) then return end
@@ -221,26 +221,21 @@ end
 --- looks fit, or one's body is not known: they may differ in hair or armour, and a guess shows somebody
 --- else.
 function StaticPortrait:LookOf(guid, body, bodies)
-    local creature = guid and not Synthetic(guid) and CreatureID(guid)
+    local creature = guid and not StaticPortrait.Synthetic(guid) and CreatureID(guid)
     local found = creature and Looks(creature)
     if not found then return end
-    local only = next(found)
-    if next(found, only) == nil then
-        local its = bodies and bodies[only]
-        if not (body and its) or its == body then return only end
-        -- The rolls missed a rare look, the NPC's own: roll again next time.
-        looks[creature] = nil
-        return
-    end
+    local alone = next(found, (next(found))) == nil
     local match
     for display in pairs(found) do
-        local its = bodies and bodies[display]
-        if not (body and its) then return end
+        local its = body and bodies and bodies[display]
+        if not its then return alone and display or nil end
         if its == body then
             if match then return end
             match = display
         end
     end
+    -- The rolls missed a rare look, the NPC's own: roll again next time.
+    if alone and not match then looks[creature] = nil end
     return match
 end
 
