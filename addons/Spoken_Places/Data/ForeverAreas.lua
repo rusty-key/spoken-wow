@@ -190,11 +190,23 @@ SpokenPlaces.NotOnForever = {
 	[1420] = {
 		["crusaders outpost"] = true,
 	},
+	[1425] = {
+		["martsirt"] = true,
+	},
+	[1426] = {
+		["ironforge submarine facility"] = true,
+	},
+	[1428] = {
+		["poachers den"] = true,
+	},
 	[1429] = {
 		["northshire valley camelot"] = true,
 	},
 	[1447] = {
 		["legashi encampment"] = true,
 		["storm cliffs"] = true,
+	},
+	[1449] = {
+		["stomping grounds"] = true,
 	},
 }

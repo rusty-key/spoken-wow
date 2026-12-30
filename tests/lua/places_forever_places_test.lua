@@ -52,6 +52,12 @@ Expect("any other name is its own key", Z:ResolveAreaKey("Storm Cliffs"), "storm
 Expect("on Forever, Azshara lists Legash Encampment once and not Storm Cliffs", Listed(Z, AZSHARA), "legash encampment")
 Expect("...and Elwynn Forest not Northshire Valley - Camelot", Listed(Z, ELWYNN), "goldshire")
 Expect("...nor The Barrens Bael'dun Keep, which Forever's client never names", Listed(Z, BARRENS), "bael modan")
+-- Forever's client has a name for each of these and puts it nowhere.
+for zone, key in pairs({ [1425] = "martsirt", [1426] = "ironforge submarine facility", [1428] = "poachers den",
+    [1449] = "stomping grounds" }) do
+    Z.Subzones[zone] = { [key] = { name = key, pending = true } }
+    Expect("on Forever, " .. key .. " is not listed", Listed(Z, zone), "")
+end
 
 Z = Boot(false)
 Expect("on another client, The Barrens lists Bael'dun Keep", Listed(Z, BARRENS), "bael modan, baeldun keep")
