@@ -48,7 +48,7 @@ Tirisfal Glades), which counts as one place with its own areas.
 - A search matches names only. It opens every zone with a match inside. A search that names a zone
   or a city lists all its areas, and one that names a banner lists its zones as the player
   left them.
-- The filter menu offers one choice of All, Discovered Only (the default) and Undiscovered Only, then
+- The filter menu offers one choice of All (the default), Discovered Only and Undiscovered Only, then
   Voiced Only as a checkbox. Undiscovered Only leaves out the places found and every zone with nothing left
   to find; a continent still counts such a zone. Voiced Only leaves out what no
   installed voice pack reads and counts only what it lists. A zone stays while an area, dungeon or
@@ -72,7 +72,7 @@ Everything else the tab does is in `UI/LoreWindow.lua`.
   every zone change records where the character is (`SpokenPlacesCharacter.visited`), and a click on
   the map that resolves an area marks it. Entering a dungeon or raid marks its card, whatever the
   reading settings say: the client has no map for the player inside, so this is the only way most
-  dungeon cards are found.
+  dungeon cards are found. An area inside a dungeon is recorded in the zone of its entrance.
 
 A zone is found when it or any of its areas is. A city is also found when its name is explored on
 the zone around it. A continent is found only through its zones. `/spp found` lists what is counted
@@ -89,8 +89,8 @@ story.` under its name and line. `SpokenPlaces:IsLocked` decides, and `QueueLore
 place.
 
 Unlock Undiscovered Places (`showUndiscovered`) opens every area and tells every story. The counts
-and greyed zones still say what this character has found. It also shows the complete list even when
-Discovered Only is on. With Unlock Undiscovered Places off, Discovered Only, on by default, leaves out
+and greyed zones still say what this character has found. Turning it on takes Discovered
+Only off, or that would hide what was just unlocked. Discovered Only, off by default, leaves out
 zones with nothing found and areas not found.
 
 ## Areas listed in another zone
@@ -102,7 +102,7 @@ report under the zone the story is kept under. Two tables say where:
 | Table | Holds |
 | --- | --- |
 | `addons/Spoken/Data/Dungeons.lua` | Each dungeon and raid, by instance map: `zone`, the zone of its entrance, and `story`, the area `{ uiMapID, key }` whose story is its card. |
-| `addons/Spoken_Places/Data/AreaZones.lua` | Other areas, by the zone their story is kept under, with `zone` (where the client puts the area) and `also` (more zones that have an area of that name). Kept by hand. |
+| `addons/Spoken_Places/Data/AreaZones.lua` | Other areas, by the zone their story is kept under, with `zone` (where the client puts the area), `also` (more zones that have an area of that name) and `same` (the one zone the client has the area in, where another story tells it). `OwnMaps` lists the areas that are a world map of their own. Kept by hand. |
 
 `Core.lua` reads both into one index. `StoryPlace(mapID, key)` returns the map a story found on
 `mapID` is kept under, `AreaZone` the zone an area is listed in, `FoundOn` the other maps it is
@@ -116,6 +116,9 @@ Foothills (1424) are Alterac Mountains' (1416). The Valley of Bones, kept under 
 Shen'dralas' (2652) on Forever, and a `zone` the client has no map for is left out, so on a client
 without Shen'dralas it stays in Desolace. The Great Lift, Lordamere Lake and Darrowmere Lake are
 areas of two zones, listed once where the story is kept and found and told from both.
+Timbermaw Hold has a story in Felwood, Moonglade and Winterspring but is only Felwood's area, so
+standing in it finds all three, and Felwood's is told. The Deeprun Tram is a world map with no uiMap:
+entering it finds both its stories and reads Stormwind City's.
 Razorfen Downs' story is kept under Thousand Needles, while its entrance is in The Barrens, so the
 tab lists it in The Barrens.
 
@@ -150,7 +153,8 @@ data.
 Forever's AreaTable and not in Era's (`ForeverOnlyAreas`, left out of the list on a client that
 cannot report them), Forever's spelling of a place the lore keeps under another key
 (`ForeverNames`: Legashi Encampment is the frozen `legash encampment`), and places no Forever
-player can reach (`NotOnForever`). The two hand-kept inputs are in
+player can reach or be told they are in (`NotOnForever`). `RoomNames` maps the rooms of a building the client
+names only by its rooms to the building's story (Northshire Abbey's Main Hall), which is read once on entering, as the game announces no discovery there. The hand-kept inputs are in
 `pipelines/places/tools/seed/forever-places.json`. Forever is recognised by the client having a map
 of Mount Hyjal (2482).
 

@@ -16,6 +16,7 @@ _G.time = function() return clock end
 
 local HOUR, DAY = 3600, 24 * 3600
 local RAZOR_HILL = { map = 1411, zone = "Durotar", subzone = "Razor Hill" }
+local OPEN_GROUND = { map = 1411, zone = "Durotar", subzone = "" }
 
 local function Boot(settings, record)
     stub.SetClient("16001")
@@ -48,12 +49,17 @@ end
 
 -- What Core's zone-change events run. Firing the event itself would also run the callbacks of
 -- every earlier Boot's addon, whose frames the stub keeps.
+-- Into Razor Hill, then out of it onto Durotar's open ground, where the zone is read.
 local function ZoneChanged(Z)
-    for _, callback in ipairs(Z.zoneChangedCallbacks) do callback(Z:GetPlayerMapID()) end
+    for _, where in ipairs({ RAZOR_HILL, OPEN_GROUND }) do
+        stub.SetZone(where)
+        for _, callback in ipairs(Z.zoneChangedCallbacks) do callback(Z:GetPlayerMapID()) end
+    end
 end
 
 local function ArriveAndListen(Z)
     stub.Advance(2)
+    ZoneChanged(Z)
     local queued = Spoken:GetQueueSize()
     stub.Advance(300)
     return queued
@@ -61,7 +67,7 @@ end
 
 -- Off: once per character.
 local Z = Boot({ autoplayExplored = true, autoplayEveryVisit = false })
-Expect("off, arriving reads the zone and the area", ArriveAndListen(Z), 2)
+Expect("off, arriving and walking on reads the area and the zone", ArriveAndListen(Z), 2)
 clock = clock + 30 * DAY
 ZoneChanged(Z)
 Expect("...and never again, however long after", Spoken:GetQueueSize(), 0)
@@ -69,7 +75,7 @@ Expect("...and never again, however long after", Spoken:GetQueueSize(), 0)
 -- On, with the default wait of a day.
 Z = Boot({ autoplayExplored = true, autoplayEveryVisit = true })
 Expect("the wait is a day unless chosen", Z:EveryVisitGap(), DAY)
-Expect("on, arriving reads the zone and the area", ArriveAndListen(Z), 2)
+Expect("on, arriving and walking on reads the area and the zone", ArriveAndListen(Z), 2)
 clock = clock + 12 * HOUR
 ZoneChanged(Z)
 Expect("...not again twelve hours later", Spoken:GetQueueSize(), 0)

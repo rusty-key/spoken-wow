@@ -1332,7 +1332,7 @@ end
 
 --- Public. Pause the queue. The client has no seek, so the line stops and Resume replays it
 --- from its start, or from its sentence where the line is kept as pieces. Returns false where it
---- was already paused.
+--- was already paused, or where nothing is queued.
 ---@return boolean
 function Spoken:Pause()
     return SoundQueue:PauseQueue()
@@ -1833,7 +1833,7 @@ end
 --   CLIP_QUEUED        (clip)
 --   CLIP_STARTED       (clip)
 --   CLIP_STOPPED       (clip, finishedPlaying) left the queue by Skip, StopAll or its module, started or not
---   CLIP_DROPPED       (clip, reason)      Spoken took it out unheard: "queue-limit" | "outranked" | "missing" | "refused" | an admit reason
+--   CLIP_DROPPED       (clip, reason)      Spoken took it out unheard: "queue-limit" | "outranked" | "missing" | "inaudible" | "refused" | an admit reason
 --   QUEUE_EMPTY        ()
 --   PART_SWITCHED      (key, on)           a part was switched on or off in Spoken's settings
 --   PLAY_BUTTONS_SWITCHED (place, shown)   Play buttons in a place were switched on or off

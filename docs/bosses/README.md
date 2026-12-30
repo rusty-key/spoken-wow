@@ -20,7 +20,7 @@ nameplate: `Story.lua` keeps its GUID, as the client clears the target as the bo
 reports it, dead, on a nameplate or the soft target (`UNIT_HEALTH`, and once a second `UnitTokenFromGUID`).
 One not found is greyed with a padlock and its page says so, until Unlock Unfound Bosses is on (Spoken's page; `SpokenBossesSettings`).
 Dungeons and banners count bosses found out of all, with the share and the bar, as the other tabs
-do; Found Only, on by default, leaves out what holds none found, and Unfound Only, its opposite, the bosses found
+do; Found Only, off by default and taken off as Unlock Unfound Bosses is turned on, leaves out what holds none found, and Unfound Only, its opposite, the bosses found
 and what holds no other. A found boss's page names its dungeon and zone and
 tells its story, or says it is not written yet; a boss with a creature in `Data/Creatures.lua` has its portrait at the left of its name.
 The search finds bosses and dungeons by name.
@@ -94,7 +94,7 @@ A boss's creature and model come from `pipelines/places/tools/boss_creatures.py`
 the Classic creature of that name (a boss a script spawns, like Ragnaros); its portrait is that creature's model, else the
 Adventure Guide's where Forever's client has the model. A model the client does not have is dropped, so the boss
 shows the unknown boss's question mark rather than an empty portrait. Where the database has the creature under another name than the
-encounter's (The Butcher is the game's The Baron, Infurnus its Magmatus, named so in the list: `pipelines/lib/boss-names.json`) or does not spawn it, its id is a hint in
+encounter's (The Butcher is the game's The Baron, Infurnus its Magmatus, Mana Elemental its Arcanic Enigma, Deathless Guardians its Deathless Marrow, Handler Ashka its War Handler Ashka and Overseer Mugg its Overlord Mugg, named so in the list: `pipelines/lib/boss-names.json`) or does not spawn it, its id is a hint in
 `boss-sources.json`, and a boss whose only match is a namesake from another dungeon is marked `noNameMatch` there.
 Where the database has no such creature at all, or Forever draws the boss with another model,
 `boss-creatures-manual.json` gives the creature and model, with the evidence for each. The bosses still without a

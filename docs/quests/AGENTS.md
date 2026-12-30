@@ -69,7 +69,10 @@ the suite runs one file at a time.
 (`extract`), never into the file. Never hand-edit or merge-build it; change the database and
 export. `import-corpus` only seeds an empty database (it refuses a filled one); never run it
 against a live one. `--game retail` is another thing: Retail's text into Retail's tables, for each new
-client build (`docs/platform/GAMES.md`). The pack build reads that file and never a database. MySQL (vmangos) is touched only
+client build (`docs/platform/GAMES.md`). **Every build reads Postgres, never that file:** the packs,
+`Compendium.lua`, `QuestText.lua` and the readables' `BookInfo.lua`, through `corpus_db.read_corpus`
+(the readables by their own query). With no database they stop; never add a fallback to the file,
+which lags the site and is only for seeding and tests. MySQL (vmangos) is touched only
 by the rare extract and import targets.
 
 **Filenames come from `tts_cli/naming.py` alone.** `apps/web/src/lib/audio.ts` mirrors its

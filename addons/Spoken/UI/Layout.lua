@@ -752,6 +752,7 @@ local function Navigate(set)
     end
     set()
 end
+Layout.Navigate = Navigate
 
 local function NoStop(frame)
     Navigate(function() SmartNavigation_MarkFrameIgnored(frame) end)

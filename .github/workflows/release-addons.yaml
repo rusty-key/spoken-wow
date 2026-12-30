@@ -72,6 +72,11 @@ jobs:
       - name: Build the zips
         run: ./${{ steps.target.outputs.script }}
 
+      # Without it WowUp's "Install from URL" offers the zip to Retail players only.
+      - name: List the clients the zip supports, for WowUp
+        if: steps.target.outputs.name == 'spoken'
+        run: node scripts/spoken/release-json.mjs "dist/Spoken-${{ steps.version.outputs.version }}.zip" > dist/release.json
+
       # Rendered here rather than by cuchi/jinja2-action: that action is a Docker action, so
       # the runner builds its image before any step of this job runs, and its Dockerfile no
       # longer builds - which failed the whole workflow before it reached the first step.
@@ -138,3 +143,4 @@ jobs:
           body_path: ${{ (steps.target.outputs.name == 'quests' || steps.target.outputs.name == 'spoken') && 'release_notes.md' || '' }}
           files: |
             dist/*.zip
+            ${{ steps.target.outputs.name == 'spoken' && 'dist/release.json' || '' }}

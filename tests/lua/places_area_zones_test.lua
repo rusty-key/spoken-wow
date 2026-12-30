@@ -28,13 +28,16 @@ local isDungeon = {}
 for _, dungeon in pairs(SpokenDungeons.dungeons) do
     if dungeon.story then isDungeon[dungeon.story[1] .. "/" .. dungeon.story[2]] = true end
 end
-local missing, unknownZone, clash, dungeon, neither = {}, {}, {}, {}, {}
+local missing, unknownZone, clash, dungeon, neither, noSame = {}, {}, {}, {}, {}, {}
 for storyMapID, areas in pairs(moved) do
     for key, area in pairs(areas) do
         local name = storyMapID .. "/" .. key
         if not (subzones[storyMapID] and subzones[storyMapID][key]) then table.insert(missing, name) end
         if isDungeon[name] then table.insert(dungeon, name) end
-        if not area.zone and not area.also then table.insert(neither, name) end
+        if not area.zone and not area.also and not area.same then table.insert(neither, name) end
+        if area.same and not (subzones[area.same] and subzones[area.same][key]) then
+            table.insert(noSame, name .. " in " .. area.same)
+        end
         local maps = { area.zone }
         for _, mapID in ipairs(area.also or {}) do table.insert(maps, mapID) end
         for _, mapID in ipairs(maps) do
@@ -48,6 +51,16 @@ Expect("...shown in zones with a story of their own", table.concat(unknownZone, 
 Expect("...none of which keeps a story of the same name", table.concat(clash, ", "), "")
 Expect("...no dungeon among them, which Spoken's Data/Dungeons.lua places", table.concat(dungeon, ", "), "")
 Expect("...each with a zone or more zones it is found in", table.concat(neither, ", "), "")
+Expect("...and the zone that tells the same area keeps a story of it", table.concat(noSame, ", "), "")
+local noStory = {}
+for map, stories in pairs(loader.OwnMaps) do
+    for _, story in ipairs(stories) do
+        if not (subzones[story[1]] and subzones[story[1]][story[2]]) then
+            table.insert(noStory, map .. ": " .. story[1] .. "/" .. story[2])
+        end
+    end
+end
+Expect("every area that is a map of its own has the stories the table names", table.concat(noStory, ", "), "")
 local alterac = {}
 for key, area in pairs(moved[HILLSBRAD]) do if area.zone == ALTERAC then table.insert(alterac, key) end end
 table.sort(alterac)

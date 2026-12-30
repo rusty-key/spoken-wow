@@ -94,6 +94,17 @@ local GeneralTab =
                         Addon.db.profile.Audio.StopOnAccept = value
                     end,
                 },
+                ToggleStopProgressOnReward = {
+                    type = "toggle",
+                    order = 6.3,
+                    width = 2,
+                    name = L.OPT_PANEL_STOP_PROGRESS_ON_REWARD,
+                    disabled = function(info) return not Addon.db.profile.Audio.StopAudioOnDisengage end,
+                    get = function(info) return Addon.db.profile.Audio.StopProgressOnReward end,
+                    set = function(info, value)
+                        Addon.db.profile.Audio.StopProgressOnReward = value
+                    end,
+                },
                 ToggleFollowupLines = {
                     type = "toggle",
                     order = 6.5,

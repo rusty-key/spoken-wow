@@ -87,7 +87,10 @@ for name, settings in pairs({
 }) do
     local Z = Boot(Heard("1411", "1411/razor hill"), settings)
     local function Arrive()
-        for _, callback in ipairs(Z.zoneChangedCallbacks) do callback(Z:GetPlayerMapID()) end
+        for _, subzone in ipairs({ "Razor Hill", "" }) do
+            stub.SetZone({ map = DUROTAR, zone = "Durotar", subzone = subzone })
+            for _, callback in ipairs(Z.zoneChangedCallbacks) do callback(Z:GetPlayerMapID()) end
+        end
         return Spoken:GetQueueSize()
     end
     stub.Advance(3)

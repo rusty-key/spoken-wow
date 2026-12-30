@@ -15,6 +15,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { audioRelPath } from "@/lib/audio";
 import { closeDb, db } from "@/lib/db";
+import { checksum } from "@/lib/contributions/envelope";
 import { asSystem } from "@/lib/teams/testing";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -341,6 +342,30 @@ describe("POST /api/reports", () => {
     expect(rows).toEqual([
       { key: "76156:progress", text: "We'll need to work on your stealth skills, druid.", body: "Nothing played." },
     ]);
+  });
+
+  it("contributes a split translation's text once for each player gender that reported it", async () => {
+    const questId = 2_000_000_000 - Math.floor(Math.random() * 1_000_000);
+    const lineIds = ["m", "f"].map((side) => `q:${questId}:accept:${side}`);
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "playerGender", "fileName", "text", "originalText", "localeText")
+       select id, 0, 'deDE', 1, true, 'extracted', 'accept', $2, right(id, 1), id, $3, 'Hail.', $3 from unnest($1::text[]) as id`,
+      [lineIds, questId, "Seid gegrüßt, $gHeld:Heldin;."],
+    );
+    try {
+      for (const readerSex of [2, 3]) {
+        const body = `!SPOKEN1 quests\naddon=SpokenQuests/2.1.0\nbuild=1.60.1/69913\nlocale=deDE\nreaderSex=${readerSex}\nquest=${questId}\nevent=accept\ntitle=Test\ntext<<\nWillkommen.\n>>\n`;
+        await POST(post(valid({ category: "missing", body: "Nothing played.", context: `${body}sum=${checksum(body)}\n` })));
+      }
+      const { rows } = await asSystem.query(
+        `select "meta"->>'readerSex' as "sex", "count" from "contribution" where "ip" = $1 order by 1`,
+        [ip],
+      );
+      expect(rows).toEqual([{ sex: "2", count: 1 }, { sex: "3", count: 1 }]);
+    } finally {
+      await asSystem.query(`delete from "quest_line" where "lineId" = any($1::text[])`, [lineIds]);
+    }
   });
 
   it("contributes nothing for any other complaint", async () => {

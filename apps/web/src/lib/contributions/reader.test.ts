@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import type { Envelope } from "./envelope";
-import { classQuestOf, detemplated, nameless } from "./reader";
+import { classQuestOf, detemplated, nameless, readerWords } from "./reader";
 
 const shown = (text: string, fields: Record<string, string> = {}): Envelope => ({
   source: "quests",
@@ -259,6 +261,50 @@ describe("a race a Chinese line names by a shorter word", () => {
   });
 });
 
+describe("a race a Korean line names by a shorter word", () => {
+  const HIGH_ORDER = "고등 마법원 스카이본";
+  const WINDSHAPER = "바람구체자 스카이본";
+  const quest = (text: string, readerRace: string): Envelope => ({
+    source: "quests",
+    fields: { quest: "86796", event: "accept", shown: "1", locale: "koKR", reader: "홍길동", readerRace },
+    text,
+  });
+
+  it.each([HIGH_ORDER, WINDSHAPER])("is the reader for %s", (race) => {
+    expect(detemplated(quest("이봐, 스카이본!", race))).toBe("이봐, $R!");
+    expect(detemplated(quest("스카이본이여, 홍길동이여.", race))).toBe("$R이여, $N이여.");
+  });
+
+  it.each([HIGH_ORDER, WINDSHAPER])("swaps the full name %s whole", (race) => {
+    expect(detemplated(quest(`이봐, ${race}!`, race))).toBe("이봐, $R!");
+  });
+
+  it("keeps the other branch's name whole, whichever branch reads it", () => {
+    expect(detemplated(quest(`${WINDSHAPER}의 장로가 스카이본을 찾소.`, HIGH_ORDER))).toBe(
+      `${WINDSHAPER}의 장로가 $R을 찾소.`,
+    );
+    expect(detemplated(quest(`${HIGH_ORDER}의 장로가 스카이본을 찾소.`, WINDSHAPER))).toBe(
+      `${HIGH_ORDER}의 장로가 $R을 찾소.`,
+    );
+  });
+
+  it("stays as written for a reader of another race", () => {
+    expect(detemplated(quest("이봐, 스카이본!", "나이트 엘프"))).toBe("이봐, 스카이본!");
+  });
+
+  it.each([HIGH_ORDER, WINDSHAPER])("is the page's own word on a page %s reads", (readerRace) => {
+    const page = (text: string): Envelope => ({
+      source: "readables",
+      fields: { page: "1", shown: "1", locale: "koKR", reader: "홍길동", readerRace },
+      text,
+    });
+    for (const text of ["스카이본 군도의 통치는 신중히 선정하겠습니다.", "스카이본이여, 부디 여정에 행운이 함께하길."]) {
+      expect(detemplated(page(text))).toBe(text);
+      expect(readerWords(page(text))).toEqual([]);
+    }
+  });
+});
+
 describe("a Chinese class word on quest text or in gossip", () => {
   const quest = (text: string): Envelope => ({
     source: "quests",
@@ -277,5 +323,22 @@ describe("a Chinese class word on quest text or in gossip", () => {
 
   it("still swaps in gossip, which greets the reader", () => {
     expect(detemplated(gossip("你好，德鲁伊。我给你的建议是：要当心魔法。"))).toBe("你好，$C。我给你的建议是：要当心魔法。");
+  });
+
+  // quests_contribute_test.lua reads the same file, so the addon's rule and this one give one answer.
+  const [, ...cases] = readFileSync(new URL("../../../../../tests/fixtures/chinese-reader-names.tsv", import.meta.url), "utf8")
+    .trim()
+    .split("\n")
+    .map((row) => row.split("\t"));
+
+  it.each(cases)("%s read by a %s, %s", (line, readerClass, readerRace, tokened) => {
+    const envelope = gossip(line);
+    expect(detemplated({ ...envelope, fields: { ...envelope.fields, readerClass, readerRace } })).toBe(tokened);
+  });
+
+  it("offers no reader word for a name it keeps", () => {
+    const envelope = gossip("亡灵天灾来了，亡灵。");
+    const words = readerWords({ ...envelope, fields: { ...envelope.fields, readerRace: "亡灵" } });
+    expect(words.map(({ start }) => start)).toEqual([7]);
   });
 });

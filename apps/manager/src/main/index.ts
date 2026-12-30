@@ -3,9 +3,10 @@
 // Sharing on, the lines Spoken collected, sent to spoken.quest (share.ts), and, only for a
 // language admin who signs in, the site and that admin's stores (contributor.ts).
 import path from 'node:path'
-import { app, BrowserWindow, Menu, nativeImage, net, safeStorage, session, shell, Tray, type NativeImage } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeImage, net, safeStorage, session, shell, Tray, type NativeImage } from 'electron'
 import { CHANNELS, type UpdaterState } from '../shared/api'
 import type { Settings } from '../shared/types'
+import { offerAppImageMenu, updateAppImageMenuPath } from './appimage-menu'
 import { windowChrome } from './chrome'
 import type { SecretBox } from './contributor-store'
 import { shouldUseAppImageLibsecret } from './desktop'
@@ -195,6 +196,18 @@ function applySettings(settings: Settings, previous: Settings): void {
   syncTray(settings.minimizeToTray)
 }
 
+async function confirmAppImageMenu(win: BrowserWindow): Promise<boolean> {
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    title: 'Spoken Manager',
+    message: t('appImageMenu.question'),
+    buttons: [t('appImageMenu.add'), t('appImageMenu.skip')],
+    defaultId: 1,
+    cancelId: 1
+  })
+  return response === 0
+}
+
 function createWindow(startHidden = false): BrowserWindow {
   const chrome = windowChrome(process.platform)
   const win = new BrowserWindow({
@@ -320,13 +333,21 @@ if (!app.requestSingleInstanceLock()) {
     service.startSharing()
     service.startPeriodicRefresh()
 
-    mainWindow = createWindow(process.argv.includes(HIDDEN_ARG) && service.settings.minimizeToTray)
+    const win = createWindow(process.argv.includes(HIDDEN_ARG) && service.settings.minimizeToTray)
+    mainWindow = win
+    if (app.isPackaged) {
+      win.once('show', () => {
+        void offerAppImageMenu(dataPath, () => confirmAppImageMenu(win))
+          .catch((err) => log('Could not register the AppImage launcher:', err))
+      })
+    }
 
     const svc = service
     void startUpdater({
       isPackaged: app.isPackaged,
       appVersion: app.getVersion(),
       autoUpdateManager: () => svc.settings.autoUpdateManager,
+      onAppImageFilenameUpdated: (image) => updateAppImageMenuPath(image),
       // Chromium's fetch, so the feed read follows the proxy too.
       fetchText: (url) => fetchWithLimit(url, chromiumFetch),
       // electron-updater sends through a session of its own, so it has to wait for the proxy separately.

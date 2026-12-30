@@ -49,6 +49,7 @@ export async function filtersFromParams(params: URLSearchParams, lang: Lang): Pr
     // Absent means Era + Forever, the clients the site voices (lib/quests/line-client.ts).
     client: clientFilterOf(params.get("client")),
     line: params.get("line") || undefined,
+    everyVoice: params.get("voices") === "1",
     overridden: params.get("overridden") === "1",
     // Absent means hidden: the useful default view is the corpus minus the lines nobody will
     // ever voice.

@@ -82,6 +82,11 @@ export type LineFilters = {
    * about such a line is a report about all of them, and the triager wants to see the set.
    */
   line?: string;
+  /**
+   * `line` in every voice its NPCs speak it in (`{lineId}~{voice}`), not that id alone. Opt-in: a
+   * report on a line that is gone must not show another NPC's voice in its place.
+   */
+  everyVoice?: boolean;
   /** Lines whose spoken text has been rewritten by hand. */
   overridden?: boolean;
   /**
@@ -262,6 +267,12 @@ export type ResultLine = CorpusLine & {
    * column out.
    */
   recording?: LiveRecording | null;
+  /**
+   * The speaker's direction as the reading team voices the language, stored form. The NPC's, not
+   * the file's: a file shared with an NPC directed otherwise is voiced without it. Absent when
+   * there is none, or the viewer does not work in the language.
+   */
+  npcDirection?: string;
   /** The BroadcastText ids a gossip line speaks. Absent on every other source. */
   broadcast?: LineBroadcast[];
   /** Gossip: the other lines of its moment (broadcast/store.ts momentSiblingsFor). */
@@ -444,6 +455,7 @@ export function matchingLines(
     noNarrator = false,
     voiceReady = false,
     line: lineId,
+    everyVoice = false,
     overridden,
     dirty = false,
     ignored = false,
@@ -519,7 +531,8 @@ export function matchingLines(
   }
   // An id the corpus no longer carries matches nothing rather than everything, because a
   // report about a dropped line must not read as "here it is".
-  if (lineId) lines = lines.filter((line) => line.lineId === lineId);
+  if (lineId && everyVoice) lines = lines.filter((line) => baseLineId(line.lineId) === baseLineId(lineId));
+  else if (lineId) lines = lines.filter((line) => line.lineId === lineId);
   // Absent `dirty` means nobody asked, so nothing matches rather than everything - the
   // argument the line above makes, for the same reason.
   if (dirty) lines = lines.filter((line) => dirtyOf?.has(audioRelPath(line)) ?? false);

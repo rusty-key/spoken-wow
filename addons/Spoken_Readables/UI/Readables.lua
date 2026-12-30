@@ -146,23 +146,26 @@ local function Index()
 				for _, mapID in ipairs(place.zones) do
 					if CITY_IN[mapID] then cityIn[CITY_IN[mapID]] = true end
 				end
-				-- One had inside a dungeon alone, in the zone of the dungeon's entrance, is the dungeon's.
-				local inDungeon = {}
-				for _, map in ipairs(place.dungeons or {}) do
-					local dungeon = Dungeon(map)
-					if dungeon then
-						inDungeon[dungeon.zone] = inDungeon[dungeon.zone] or {}
-						table.insert(inDungeon[dungeon.zone], map)
-					end
-				end
-				for _, mapID in ipairs(place.zones) do
-					if not cityIn[mapID] then
-						if inDungeon[mapID] then
-							for _, map in ipairs(inDungeon[mapID]) do Add(mapID, type, id, map) end
-						else
-							Add(mapID, type, id)
+				-- One had inside a dungeon alone, in the zone of the dungeon's entrance, is the dungeon's;
+				-- one the zone has outside too (`alsoDungeons`) is listed under both.
+				local inDungeon, insideAlone = {}, {}
+				local function Inside(maps, alone)
+					for _, map in ipairs(maps or {}) do
+						local dungeon = Dungeon(map)
+						if dungeon then
+							inDungeon[dungeon.zone] = inDungeon[dungeon.zone] or {}
+							table.insert(inDungeon[dungeon.zone], map)
+							insideAlone[dungeon.zone] = alone
 						end
 					end
+				end
+				Inside(place.dungeons, true)
+				Inside(place.alsoDungeons, false)
+				for _, mapID in ipairs(place.zones) do
+					if not cityIn[mapID] and not insideAlone[mapID] then Add(mapID, type, id) end
+					-- The city's line does not hold the dungeon's: a book in the Undercity and in the
+					-- Scarlet Monastery would be missing from the Monastery.
+					for _, map in ipairs(inDungeon[mapID] or {}) do Add(mapID, type, id, map) end
 				end
 			else
 				table.insert(index.unknown, id)
@@ -1256,7 +1259,11 @@ function SpokenReadables:SetupReadables()
 		unlock = {
 			get = function() return SpokenReadablesSettings ~= nil and SpokenReadablesSettings.unlockUnfound == true end,
 			set = function(value)
-				if SpokenReadablesSettings then SpokenReadablesSettings.unlockUnfound = value end
+				if SpokenReadablesSettings then
+					SpokenReadablesSettings.unlockUnfound = value
+					-- Found Only would hide what was just unlocked, and the switch would seem to do nothing.
+					if value then SpokenReadablesSettings.compendiumFoundOnly = false end
+				end
 				SpokenReadables:RefreshReadables()
 			end,
 		},

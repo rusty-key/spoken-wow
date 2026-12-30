@@ -11,6 +11,7 @@ vi.mock("@/lib/grants/store", async (original) => ({
 vi.mock("@/lib/generation/authz", () => ({
   requireIn: async () => ({ lang: "enUS", session, denied: null }),
   requireSpeaker: async () => ({ provider: "elevenlabs", speaker: {}, denied: null }),
+  requireSpeakerToKeep: async () => ({ provider: "elevenlabs", speaker: {}, denied: null }),
 }));
 vi.mock("@/lib/generation/boot", () => ({ ensureQueueRunning: () => {} }));
 

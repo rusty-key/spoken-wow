@@ -11,18 +11,21 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { catalogue } from "@/lib/readables/catalogue";
-import { closeDb, db } from "@/lib/db";
+import { ALL_TEAMS, closeDb, db, withTeam } from "@/lib/db";
 import { forgetIgnores, readIgnores } from "@/lib/quests/ignores";
 import { asTeams } from "@/lib/teams/acting";
 import { asSystem, dropTeam, newTeamIn, systemRows } from "@/lib/teams/testing";
 import { BASE_LANG } from "@/lib/lang";
 import { upsertResolution } from "@/lib/npc/store";
 import { corpus, lineIndex } from "@/lib/quests/catalogue";
+import { restoreQuestText, saveQuestText } from "@/lib/quests/text";
 import { matchingLines, NO_CONTEXT } from "@/lib/search";
 import { isVoiceable } from "@/lib/text-gate";
 
 import { acceptCorrection } from "./correction";
-import { lineIsInExplorer, momentHasSpeaker, resolveContribution, resolveContributions } from "./accept";
+import { lineIsInExplorer, momentHasSpeaker, resolveContribution, resolveContributions, type SeenPick } from "./accept";
+import type { ContributionStatus } from "./contributions";
+import { englishLinesFor, pickedLines } from "./english-line";
 import { LETTER_COPY_ITEM } from "@readables-tools/lib/owners.mjs";
 import {
   broadcastGossipStem,
@@ -37,6 +40,7 @@ import {
   createContribution,
   CONTRIBUTION_COLUMNS,
   listContributions,
+  setContributionEnglishLine,
   setContributionNpcKind,
   setContributionMatch,
   type Contribution,
@@ -1257,6 +1261,404 @@ describe("resolveContribution: a greeting in any language", { timeout: 20_000 },
   });
 });
 
+
+describe("resolveContribution: a greeting whose English line a reviewer picked", { timeout: 20_000 }, () => {
+  const LOCALE = "ptBR";
+  const SENT = "Sim. Aquele a quem ele serve é um anátema para nós.";
+  const OLD = "Uma tradução antiga.";
+  // Ids of this run's own: the NPC's line, a line of another NPC, and a line split by player gender.
+  const own = gossipLineId(gossipHash(`own ${base}`, "tauren", "male"));
+  const others = gossipLineId(gossipHash(`others ${base}`, "tauren", "male"));
+  const split = gossipLineId(gossipHash(`split ${base}`, "tauren", "male"));
+
+  async function englishLine(lineId: string, speakerId: number, ord: number, text: string): Promise<void> {
+    const gender = /:([mf])$/.exec(lineId)?.[1] ?? null;
+    const stem = lineId.slice(2).replace(/:[mf]$/, "");
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "playerGender", "fileName", "text", "originalText", "generatable")
+       values ($1, 0, 'enUS', 1, true, 'extracted', 'gossip', $2, $3, $4, $4, true)`,
+      [lineId, gender, gender ? `${gender}-${stem}` : stem, text],
+    );
+    // Another race than the NPC's answer below: an NPC re-typed since its files were made.
+    await asSystem.query(
+      `insert into "quest_line_speaker"
+         ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
+       values ($1, 0, 'enUS', $2, 'creature', $3, 'Test Speaker', 'orc', 'male', 'warrior', 'orc-male-warrior')`,
+      [lineId, 1_970_000_000 + (base % 10_000_000) * 4 + ord, speakerId],
+    );
+  }
+
+  /** A translation as the text API writes a first one: no localeText. */
+  async function translation(lineId: string, version = 1, isCurrent = true, text = OLD, gender: "m" | "f" | null = null): Promise<void> {
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "playerGender", "fileName", "text", "originalText", "generatable")
+       values ($1, 0, $2, $3, $4, 'edited', 'gossip', $7, $5, $6, 'Yes.', true)`,
+      [lineId, LOCALE, version, isCurrent, lineId.slice(2), text, gender],
+    );
+  }
+
+  beforeEach(async () => {
+    await speaker(npcId, "tauren", "male", "warrior");
+    await englishLine(own, npcId, 0, "Yes, the one he serves is anathema to us, $n.");
+    await englishLine(others, npcId + 1, 1, "Another NPC says this.");
+    await englishLine(`${split}:m`, npcId, 2, "Well met, $glad:lass;.");
+    await englishLine(`${split}:f`, npcId, 3, "Well met, $glad:lass;.");
+  });
+
+  afterEach(async () => {
+    const ids = [own, others, split].flatMap((id) => [id, `${id}:m`, `${id}:f`]);
+    await asSystem.query(`delete from "activity" where "lineId" = any($1::text[])`, [ids]);
+    await asSystem.query(`delete from "line_ignore" where "lineId" = any($1::text[])`, [ids]);
+    await asSystem.query(`delete from "quest_line_speaker" where "lineId" = any($1::text[])`, [ids]);
+    await asSystem.query(`delete from "quest_line" where "lineId" = any($1::text[])`, [ids]);
+    await asSystem.query(
+      `delete from "entity_name" where "kind" = 'creature' and "entityId" = any($1::text[])`,
+      [[String(npcId), String(npcId + 1)]],
+    );
+  });
+
+  async function picked(lineId: string | null): Promise<number> {
+    const id = await contribution(`npc:${npcId}`, SENT, { kind: "creature", npc: `${npcId} Test Speaker` });
+    await asSystem.query(`update "contribution" set "locale" = $2 where "id" = $1`, [id, LOCALE]);
+    if (lineId) await setContributionEnglishLine("classic", id, lineId, null);
+    return id;
+  }
+
+  const keep = (id: number, pick?: SeenPick, text?: string) =>
+    resolveContribution("classic", id, "accepted", RESOLVER, undefined, false, undefined, { pick, text });
+
+  async function translated(lineId: string) {
+    const { rows } = await asSystem.query(
+      `select "lineId", "version", "text", "localeText", "originalText", "isCurrent" from "quest_line"
+        where "lineId" = any($1::text[]) and "lang" = $2 order by "version", "lineId"`,
+      [[lineId, `${lineId}:m`, `${lineId}:f`], LOCALE],
+    );
+    return rows;
+  }
+
+  async function mintedCount(): Promise<number> {
+    const { rows } = await asSystem.query<{ n: number }>(
+      `select count(*)::int as "n" from "quest_line" where "lineId" = $1`,
+      [gossipLineId(localizedGossipStem(LOCALE, gossipHash(SENT, "tauren", "male")))],
+    );
+    return rows[0].n;
+  }
+
+  async function rowOf(id: number): Promise<Contribution> {
+    const { rows } = await asSystem.query<Contribution>(`select ${CONTRIBUTION_COLUMNS} from "contribution" where "id" = $1`, [id]);
+    return rows[0];
+  }
+
+  it("offers only the NPC's own English lines, the untranslated first, a split one once", async () => {
+    await translation(own);
+    const lines = await englishLinesFor("classic", await rowOf(await picked(null)));
+    expect(lines.map((line) => [line.lineId, line.current])).toEqual([[split, null], [own, OLD]]);
+    expect((await englishLinesFor("classic", await rowOf(await picked(null)), new Set([split]))).map((line) => line.lineId)).toEqual([own]);
+  });
+
+  it("writes the picked line's translation, as the client shows it, and mints no line", async () => {
+    const id = await picked(own);
+    expect(await keep(id, { lineId: own, replaces: null })).toMatchObject({ ok: true });
+    expect(await translated(own)).toEqual([
+      { lineId: own, version: 1, text: SENT, localeText: SENT, originalText: "Yes, the one he serves is anathema to us, $n.", isCurrent: true },
+    ]);
+    expect(await mintedCount()).toBe(0);
+    expect(await speakersOf(id)).toEqual([]);
+    expect(await lineIsInExplorer("classic", await rowOf(id))).toBe(true);
+  });
+
+  it("writes the reviewer's edit of the text the same way", async () => {
+    expect(await keep(await picked(own), { lineId: own, replaces: null }, "Sim, $n.")).toMatchObject({ ok: true });
+    expect((await translated(own)).map((row) => row.text)).toEqual(["Sim, $n."]);
+    expect(await mintedCount()).toBe(0);
+  });
+
+  it("writes one line over English's two player-gender ones", async () => {
+    expect(await keep(await picked(split))).toMatchObject({ ok: true });
+    expect((await translated(split)).map((row) => [row.lineId, row.originalText])).toEqual([[split, "Well met, $glad:lass;."]]);
+  });
+
+  it("never replaces a translation the reviewer was not shown", async () => {
+    await translation(own);
+    const id = await picked(own);
+    expect(await keep(id)).toMatchObject({ ok: false, reason: "changed" });
+    expect(await keep(id, { lineId: own, replaces: null })).toMatchObject({ ok: false, reason: "changed" });
+    expect(await keep(id, { lineId: own, replaces: `${own}@7` })).toMatchObject({ ok: false, reason: "changed" });
+    const batch = await resolveContributions("classic", [id], "accepted", RESOLVER);
+    expect(batch.get(id)).toMatchObject({ ok: false, reason: "changed" });
+    expect((await translated(own)).map((row) => row.text)).toEqual([OLD]);
+    expect((await rowOf(id)).status).toBe("new");
+  });
+
+  it("replaces the translation the reviewer saw, keeping it in the history", async () => {
+    await translation(own);
+    const id = await picked(own);
+    const line = (await pickedLines("classic", [await rowOf(id)])).get(id)!;
+    expect(line.current).toBe(OLD);
+    expect(await keep(id, { lineId: own, replaces: line.stamp })).toMatchObject({ ok: true });
+    expect((await translated(own)).map((row) => [row.version, row.text, row.localeText, row.isCurrent])).toEqual([
+      [1, OLD, null, false],
+      [2, SENT, SENT, true],
+    ]);
+    expect(await lineIsInExplorer("classic", await rowOf(id))).toBe(true);
+  });
+
+  it("writes over a translation that was taken back", async () => {
+    await translation(own, 1, false);
+    expect(await keep(await picked(own), { lineId: own, replaces: null })).toMatchObject({ ok: true });
+    expect((await translated(own)).map((row) => [row.version, row.text, row.isCurrent])).toEqual([[1, OLD, false], [2, SENT, true]]);
+  });
+
+  it("refuses to reopen or drop a replacement until the explorer undoes it", async () => {
+    await translation(own);
+    const id = await picked(own);
+    const { stamp } = (await pickedLines("classic", [await rowOf(id)])).get(id)!;
+    expect(await keep(id, { lineId: own, replaces: stamp })).toMatchObject({ ok: true });
+    const to = (status: ContributionStatus) => resolveContribution("classic", id, status, RESOLVER, undefined, true);
+    expect(await to("new")).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await to("rejected")).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await to("accepted")).toMatchObject({ ok: true });
+    expect((await translated(own)).map((row) => row.version)).toEqual([1, 2]);
+
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await to("new")).toMatchObject({ ok: true });
+    expect((await translated(own)).find((row) => row.isCurrent)?.text).toBe(OLD);
+  });
+
+  /** A row whose text replaced `lineId`'s translation. */
+  async function replacing(lineId: string, text?: string): Promise<number> {
+    const id = await picked(lineId);
+    const { stamp } = (await pickedLines("classic", [await rowOf(id)])).get(id)!;
+    expect(await keep(id, { lineId, replaces: stamp, drops: ["$G"] }, text)).toMatchObject({ ok: true });
+    return id;
+  }
+
+  const takeBack = (id: number, status: ContributionStatus) =>
+    resolveContribution("classic", id, status, RESOLVER, undefined, true);
+
+  const edit = (lineId: string, text: string) =>
+    saveQuestText({ lineId, variant: 0, lang: LOCALE, text, editedBy: RESOLVER });
+
+  it.each([
+    ["an edit", undefined, own, `${SENT} Sim.`],
+    ["an edit that splits the line", undefined, own, "$gAmigo:Amiga;, sim."],
+    ["an edit of one side of a $G text", "Bem-$gvindo:vinda;.", `${own}:m`, "Bem-vindo!"],
+  ])("refuses still to reopen or drop a replacement under %s", async (_, text, edited, over) => {
+    await translation(own);
+    const id = await replacing(own, text);
+    await edit(edited, over);
+    if (text) await edit(`${own}:f`, "Bem-vinda!");
+    expect(await takeBack(id, "new")).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await takeBack(id, "rejected")).toMatchObject({ ok: false, reason: "one-way" });
+
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: true });
+    expect((await translated(own)).filter((row) => row.localeText !== null)).toEqual([]);
+  });
+
+  it.each(["new", "rejected"] as const)("leaves an undone replacement no client text once the row is %s", async (status) => {
+    await translation(own);
+    await asSystem.query(`update "quest_line" set "localeText" = $2 where "lineId" = $1 and "lang" = $3`, [own, "Antiga.", LOCALE]);
+    const id = await replacing(own);
+    await edit(own, `${SENT} Sim.`);
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await takeBack(id, status)).toMatchObject({ ok: true });
+    expect((await translated(own)).map((row) => [row.version, row.localeText])).toEqual([[1, "Antiga."], [2, null], [3, null]]);
+  });
+
+  it("keeps the client text an import wrote, though an undone replacement had the same", async () => {
+    await translation(own);
+    const id = await replacing(own);
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "fileName", "text", "originalText", "localeText", "generatable")
+       values ($1, 0, $2, 3, false, 'extracted', 'gossip', $3, $4, 'Yes.', $4, true)`,
+      [own, LOCALE, own.slice(2), SENT],
+    );
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: true });
+    expect((await translated(own)).map((row) => row.localeText)).toEqual([null, null, SENT]);
+  });
+
+  it("reopens a replacement undone by a version whose client text was the same", async () => {
+    await translation(own);
+    await asSystem.query(`update "quest_line" set "localeText" = $2 where "lineId" = $1 and "lang" = $3`, [own, SENT, LOCALE]);
+    const id = await replacing(own);
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: true });
+    expect((await translated(own)).map((row) => row.localeText)).toEqual([SENT, null]);
+  });
+
+  it("logs a replacement as a text edit, and a first translation as none", async () => {
+    const logged = async (lineId: string) =>
+      (await asSystem.query(`select "lang", "actorId", "detail" from "activity" where "kind" = 'text.edited' and "lineId" = $1`, [lineId])).rows;
+    await translation(own);
+    const id = await replacing(own);
+    expect(await logged(own)).toEqual([
+      { lang: LOCALE, actorId: RESOLVER, detail: expect.objectContaining({ version: 2, text: SENT, contribution: id }) },
+    ]);
+    expect(await keep(await picked(split))).toMatchObject({ ok: true });
+    expect(await logged(split)).toEqual([]);
+  });
+
+  it("holds the line while a row is reopened, so the explorer cannot put its replacement back meanwhile", async () => {
+    await translation(own);
+    const id = await replacing(own);
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    let reopening: ReturnType<typeof takeBack> | undefined;
+    await withTeam(ALL_TEAMS, async (editor) => {
+      await editor.query(`update "quest_line" set "isCurrent" = false where "lineId" = $1 and "lang" = $2 and "isCurrent"`, [own, LOCALE]);
+      await editor.query(`update "quest_line" set "isCurrent" = true where "lineId" = $1 and "lang" = $2 and "version" = 2`, [own, LOCALE]);
+      reopening = takeBack(id, "new");
+      // Long enough for an unlocked read to answer from before the restore commits.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(await reopening).toMatchObject({ ok: false, reason: "one-way" });
+  });
+
+  /** A greeting of the NPC with no pick, which the matcher alone places. */
+  async function sentAgain(text: string): Promise<number> {
+    const id = await contribution(`npc:${npcId}`, text, { kind: "creature", npc: `${npcId} Test Speaker` });
+    await asSystem.query(`update "contribution" set "locale" = $2 where "id" = $1`, [id, LOCALE]);
+    return id;
+  }
+
+  // The matcher asks for a speaker of the NPC's race, which the fixture's is not.
+  const speakAsNpc = (lineId: string) =>
+    asSystem.query(`update "quest_line_speaker" set "race" = 'tauren', "voice" = 'tauren-male-warrior' where "lineId" = $1`, [lineId]);
+
+  const mintedFor = (text: string) => gossipLineId(localizedGossipStem(LOCALE, gossipHash(text, "tauren", "male")));
+
+  it("gives a replaced text sent again a line of its own", async () => {
+    await speakAsNpc(own);
+    const wrong = `Texto errado ${base}.`;
+    expect(await keep(await picked(own), { lineId: own, replaces: null }, wrong)).toMatchObject({ ok: true });
+    await replacing(own);
+    expect(await keep(await sentAgain(wrong))).toMatchObject({ ok: true });
+    expect((await translated(mintedFor(wrong))).map((row) => [row.text, row.isCurrent])).toEqual([[wrong, true]]);
+  });
+
+  it.each([
+    ["an earlier version has, when no later one has any", null, 1],
+    ["its live version has, though a later one has another", "Outra.", 0],
+  ])("matches a line by the client text %s", async (_, later, live) => {
+    await speakAsNpc(own);
+    const shown = `Texto do jogo ${base}.`;
+    await translation(own, 1, live === 0);
+    await translation(own, 2, live === 1);
+    await asSystem.query(
+      `update "quest_line" set "localeText" = case "version" when 1 then $3 else $4 end where "lineId" = $1 and "lang" = $2`,
+      [own, LOCALE, shown, later],
+    );
+    expect(await keep(await sentAgain(shown))).toMatchObject({ ok: true });
+    expect(await translated(mintedFor(shown))).toEqual([]);
+  });
+
+  async function ignoredIn(lineId: string): Promise<string[]> {
+    const { rows } = await asSystem.query<{ lineId: string }>(
+      `select "lineId" from "line_ignore" where "lineId" = any($1::text[]) order by 1`,
+      [[lineId, `${lineId}:m`, `${lineId}:f`]],
+    );
+    return rows.map((row) => row.lineId);
+  }
+
+  it.each([true, false])("drops a first translation since replaced without silencing the line (may ignore: %s)", async (mayIgnore) => {
+    const wrong = await picked(own);
+    expect(await keep(wrong, { lineId: own, replaces: null }, "Texto errado.")).toMatchObject({ ok: true });
+    await replacing(own);
+    expect(await resolveContribution("classic", wrong, "rejected", RESOLVER, undefined, mayIgnore)).toMatchObject({ ok: true });
+    expect(await ignoredIn(own)).toEqual([]);
+    expect((await translated(own)).find((row) => row.isCurrent)?.text).toBe(SENT);
+  });
+
+  it("still silences the line when the dropped translation is what its client shows under an edit", async () => {
+    const id = await picked(own);
+    expect(await keep(id, { lineId: own, replaces: null })).toMatchObject({ ok: true });
+    await edit(own, `${SENT} Sim.`);
+    expect(await resolveContribution("classic", id, "rejected", RESOLVER)).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await takeBack(id, "rejected")).toMatchObject({ ok: true });
+    expect(await ignoredIn(own)).toEqual([own]);
+  });
+
+  it("matches no line by an undone replacement's text", async () => {
+    await speakAsNpc(own);
+    await translation(own);
+    const id = await replacing(own);
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: true });
+    await setContributionEnglishLine("classic", id, null, own);
+    expect(await keep(id)).toMatchObject({ ok: true });
+    expect(await mintedCount()).toBe(1);
+  });
+
+  it("reopens a replacement of a split translation the way its refusal says", async () => {
+    await translation(`${split}:m`, 1, true, "Bem-vindo.", "m");
+    await translation(`${split}:f`, 1, true, "Bem-vinda.", "f");
+    const id = await replacing(split);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: false, message: expect.stringContaining("$G") });
+    await edit(split, "Bem-$gvindo:vinda;.");
+    for (const side of ["m", "f"]) await restoreQuestText(`${split}:${side}`, 0, LOCALE, 1, null);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: true });
+    expect((await translated(split)).filter((row) => row.localeText !== null)).toEqual([]);
+  });
+
+  it("refuses to reopen or drop a text written over a translation that was taken back", async () => {
+    await translation(own, 1, false);
+    const id = await picked(own);
+    expect(await keep(id, { lineId: own, replaces: null })).toMatchObject({ ok: true });
+    for (const status of ["new", "rejected"] as const) {
+      expect(await resolveContribution("classic", id, status, RESOLVER, undefined, true)).toMatchObject({ ok: false, reason: "one-way" });
+    }
+  });
+
+  it("replaces player wording the sent text lacks only once the reviewer confirms it", async () => {
+    await translation(own, 1, true, "Bem-$gvindo:vinda;, $n.");
+    const id = await picked(own);
+    const { stamp } = (await pickedLines("classic", [await rowOf(id)])).get(id)!;
+    const seen = { lineId: own, replaces: stamp };
+    expect(await keep(id, seen)).toMatchObject({ ok: false, reason: "drops-tokens", dropped: ["$N", "$G"] });
+    expect(await keep(id, { ...seen, drops: ["$G"] })).toMatchObject({ ok: false, reason: "drops-tokens" });
+    expect((await translated(own)).map((row) => row.version)).toEqual([1]);
+    expect(await keep(id, { ...seen, drops: ["$N", "$G"] })).toMatchObject({ ok: true });
+  });
+
+  it("asks before one line replaces a translation split by player gender", async () => {
+    await translation(`${split}:m`, 1, true, "Bem-vindo.", "m");
+    await translation(`${split}:f`, 1, true, "Bem-vinda.", "f");
+    const id = await picked(split);
+    const { stamp } = (await pickedLines("classic", [await rowOf(id)])).get(id)!;
+    const seen = { lineId: split, replaces: stamp };
+    expect(await keep(id, seen)).toMatchObject({ ok: false, reason: "drops-tokens", dropped: ["$G"] });
+    expect(await keep(id, seen, "Bem-$gvindo:vinda;.")).toMatchObject({ ok: true });
+    expect((await translated(split)).filter((row) => row.isCurrent).map((row) => row.lineId)).toEqual([`${split}:m`, `${split}:f`].sort());
+  });
+
+  it("refuses another NPC's line, and one gone since it was picked, minting nothing", async () => {
+    expect(await keep(await picked(others))).toMatchObject({ ok: false, reason: "needs-line" });
+    const id = await picked(own);
+    await asSystem.query(`update "quest_line" set "isCurrent" = false where "lineId" = $1`, [own]);
+    expect(await keep(id)).toMatchObject({ ok: false, reason: "needs-line" });
+    expect(await mintedCount()).toBe(0);
+  });
+
+  it("refuses a keep from a page that showed another pick, or none", async () => {
+    const id = await picked(own);
+    expect(await keep(id, null)).toMatchObject({ ok: false, reason: "changed" });
+    expect(await keep(id, { lineId: split, replaces: null })).toMatchObject({ ok: false, reason: "changed" });
+    expect(await translated(own)).toEqual([]);
+  });
+
+  it("matches as before once the pick is cleared, and takes no pick after the row is decided", async () => {
+    const id = await picked(own);
+    await setContributionEnglishLine("classic", id, null, null);
+    expect(await keep(id, null)).toMatchObject({ ok: true });
+    expect(await mintedCount()).toBe(1);
+    expect(await translated(own)).toEqual([]);
+    expect(await setContributionEnglishLine("classic", id, own, null)).toBeNull();
+  });
+});
 
 describe("resolveContribution: a readables contribution, in any language", () => {
   /**

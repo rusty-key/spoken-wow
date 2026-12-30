@@ -1,16 +1,95 @@
 {
-  "about": "Bosses named in the game as their creature is, not as the client's encounter table names the fight: encounter id -> the creature whose names (world.creature_template and its _locale rows in the Forever repack) the boss takes. The key stays the encounter's, so stories and found bosses keep theirs. Read by bosses.mjs.",
+  "about": "Bosses named in the game as their creature is, not as the client's encounter table names the fight: encounter id -> the creature whose names (world.creature_template and its _locale rows in the Forever repack, or Wowhead's Forever records where the repack has none) the boss takes. Give every client language: one left out keeps the encounter's old name in the database. The key stays the encounter's, so stories and found bosses keep theirs. Read by bosses.mjs.",
   "renamed": {
     "3355": {
       "creature": 250660,
       "names": {
-        "enUS": "The Baron"
+        "enUS": "The Baron",
+        "deDE": "Der Baron",
+        "esES": "El barón",
+        "esMX": "El barón",
+        "frFR": "Le baron",
+        "koKR": "남작",
+        "ptBR": "O Barão",
+        "ruRU": "Барон",
+        "zhCN": "男爵",
+        "zhTW": "男爵"
       }
     },
     "3495": {
       "creature": 261316,
       "names": {
-        "enUS": "Magmatus"
+        "enUS": "Magmatus",
+        "deDE": "Magmatus",
+        "esES": "Magmatus",
+        "esMX": "Magmatus",
+        "frFR": "Magmatus",
+        "koKR": "마그마투스",
+        "ptBR": "Magmatus",
+        "ruRU": "Магматий",
+        "zhCN": "玛格马图斯",
+        "zhTW": "梅格瑪圖斯"
+      }
+    },
+    "3301": {
+      "creature": 246016,
+      "names": {
+        "enUS": "Arcanic Enigma",
+        "deDE": "Arkanes Mysterium",
+        "esES": "Enigma Arcano",
+        "esMX": "Enigma arcano",
+        "frFR": "Enigme arcanique",
+        "koKR": "신비한 수수께끼",
+        "ptBR": "Enigma Arcânico",
+        "ruRU": "Чародейская энигма",
+        "zhCN": "奥术之谜",
+        "zhTW": "秘法謎團"
+      }
+    },
+    "3478": {
+      "creature": 270885,
+      "names": {
+        "enUS": "Deathless Marrow",
+        "deDE": "Unsterbliches Mark",
+        "esES": "Tuétano Inextinguible",
+        "esMX": "Tuétano inextinguible",
+        "frFR": "Moelle impérissable",
+        "koKR": "죽지 않는 골수 구체",
+        "ptBR": "Tutano Imorredouro",
+        "ruRU": "Живая Смерть",
+        "zhCN": "不死骨髓",
+        "zhTW": "不滅之髓"
+      },
+      "note": "Wowhead has a second creature of this name, 269586, translated only in some languages. The zhCN name is that one's, as 270885 has none."
+    },
+    "3453": {
+      "creature": 259281,
+      "names": {
+        "enUS": "War Handler Ashka",
+        "deDE": "Kriegswärterin Ashka",
+        "esES": "Cuidadora de guerra Ashka",
+        "esMX": "Líder bélica Ashka",
+        "frFR": "Marchande de guerre Ashka",
+        "koKR": "전투조련사 아쉬카",
+        "ptBR": "Domadora de Guerra Ashka",
+        "ruRU": "Военачальница Ашка",
+        "zhCN": "战争驯兽师阿什卡",
+        "zhTW": "戰爭管理員艾絲卡"
+      }
+    },
+    "3451": {
+      "creature": 258968,
+      "names": {
+        "enUS": "Overlord Mugg",
+        "deDE": "Oberanführer Mugg",
+        "esES": "Señor supremo Mugg",
+        "esMX": "Señor supremo Mugg",
+        "frFR": "Suzerain Mugg",
+        "koKR": "대군주 머그",
+        "ptBR": "Lorde Supremo Mugg",
+        "ruRU": "Властитель Магг",
+        "zhCN": "霸主莫格",
+        "zhTW": "霸主馬戈"
       }
     },
     "2805": {

@@ -76,6 +76,25 @@ _G.CreateFrame = function(kind, name, parent, ...)
     return createFrame(kind, name, parent, ...)
 end
 
+-- The controller UI's cursor, recorded so the test can press a direction. The game refuses these
+-- calls from an addon while combat holds addons back.
+local restricted, refused = true, 0
+_G.Enum = _G.Enum or {}
+_G.Enum.AddOnRestrictionType = { Combat = 1 }
+_G.C_RestrictedActions = { IsAddOnRestrictionActive = function() return restricted end }
+_G.SMART_NAV_INPUT_DIRECTION = { RIGHT = { dirKey = "right" } }
+_G.CreateAnchor = function() return {} end
+_G.SmartNavigation = { isRepeating = false }
+local ignored, rightOf = {}, {}
+local function Allowed()
+    if restricted then refused = refused + 1 end
+    return not restricted
+end
+_G.SmartNavigation_MarkFrameIgnored = function(frame) if Allowed() then ignored[frame] = true end end
+_G.SmartNavigation_AddJumpNavigationOverride = function(frame, dir, to)
+    if Allowed() and dir == SMART_NAV_INPUT_DIRECTION.RIGHT then rightOf[frame] = to end
+end
+
 -- What the client does when it draws the list.
 -- Only the minimal player draws a face from the giver's appearance, so only it is primed for.
 SpokenEnv.Addon.db.profile.Frame.Style = "minimal"
@@ -445,6 +464,38 @@ Expect("...in place of Play and Report", detailsButton:IsShown() or detailsRepor
 QuestMapFrame_ShowQuestDetails(748)
 Expect("...and Play and Report come back for a quest with one", detailsButton:IsShown() and detailsReport:IsShown()
     and not contributeButton:IsShown(), true)
+
+-- Right on a quest presses the button beside it.
+Expect("a log drawn in combat asks nothing of the controller's cursor", refused, 0)
+Expect("...yet", next(rightOf), nil)
+restricted = false
+stub.FireEvent("PLAYER_REGEN_ENABLED")
+QuestLogQuests_Update()
+local function RowOf(questID)
+    for r in QuestScrollFrame.titleFramePool:EnumerateActive() do
+        if r.questID == questID then return r end
+    end
+end
+Expect("the cursor does not stop on Play", ignored[buttons[748]], true)
+Expect("...nor on Contribute", ignored[contribute], true)
+local presses, contributed = 0, 0
+buttons[748]:SetScript("OnClick", function() presses = presses + 1 end)
+contribute:SetScript("OnClick", function() contributed = contributed + 1 end)
+local right = rightOf[RowOf(748)]
+Expect("right on a quest keeps the cursor there", right and right(), true)
+Expect("...and presses its Play once", presses, 1)
+SmartNavigation.isRepeating = true
+Expect("held, the cursor still stays", right and right(), true)
+Expect("...and Play is not pressed again", presses, 1)
+SmartNavigation.isRepeating = false
+rightOf[RowOf(96130)]()
+Expect("right on a quest with no line presses Contribute", contributed, 1)
+local shows = VO.QuestOverlayUI.ShowsQuestLogButtons
+VO.QuestOverlayUI.ShowsQuestLogButtons = function() return false end
+QuestLogQuests_Update()
+Expect("with the buttons off, right does nothing and the cursor stays", right() and presses, 1)
+VO.QuestOverlayUI.ShowsQuestLogButtons = shows
+QuestLogQuests_Update()
 
 _G.CreateFrame = createFrame
 Expect("no frame was created with a parent inside the open quest log", #parentedInLog, 0)

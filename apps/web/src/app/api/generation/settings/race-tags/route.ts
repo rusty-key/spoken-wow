@@ -12,6 +12,7 @@
  */
 import { requireIn } from "@/lib/generation/authz";
 import { readSettings, SettingsError, validateRaceTags, writeRaceTags } from "@/lib/generation/settings";
+import { refusingNoTeam } from "@/lib/teams/no-team";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export async function PATCH(request: Request) {
     return Response.json({ error: message }, { status: 400 });
   }
 
-  await writeRaceTags(tags, session.user.id, lang);
-  return Response.json(await readSettings(lang));
+  return refusingNoTeam(async () => {
+    await writeRaceTags(tags, session.user.id, lang);
+    return Response.json(await readSettings(lang));
+  });
 }

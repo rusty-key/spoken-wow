@@ -57,14 +57,14 @@ for _, file in ipairs({ "Locale/enUS", "Checksum", "Core", "Language", "Reader",
     assert(loadfile(READABLES .. file .. ".lua"))("Spoken_Readables", B)
 end
 B:InitDB()
-Expect("Found Only is on in a fresh profile", SpokenReadablesSettings.compendiumFoundOnly, true)
+Expect("Found Only is off in a fresh profile", SpokenReadablesSettings.compendiumFoundOnly, false)
 Expect("Unlock Unfound Readables is off in a fresh profile", SpokenReadablesSettings.unlockUnfound, false)
-SpokenReadablesSettings.compendiumFoundOnly = false
+SpokenReadablesSettings.compendiumFoundOnly = true
 B:InitDB()
-Expect("...and an explicit off stays off", SpokenReadablesSettings.compendiumFoundOnly, false)
-SpokenReadablesSettings.foundOnlyDefaultOn = nil
+Expect("...and an explicit on stays on", SpokenReadablesSettings.compendiumFoundOnly, true)
+SpokenReadablesSettings.foundOnlyDefaultOff, SpokenReadablesSettings.foundOnlyDefaultOn = nil, true
 B:InitDB()
-Expect("an off stored before it was on by default is turned on once", SpokenReadablesSettings.compendiumFoundOnly, true)
+Expect("an on stored while it was on by default is turned off once", SpokenReadablesSettings.compendiumFoundOnly, false)
 SpokenReadablesSettings.compendiumFoundOnly = false
 -- The tests below are about the unfiltered list, so Found Only stays off.
 B:SetupSource()
@@ -724,7 +724,23 @@ Expect("Found Only leaves out what is not found", Has(list, "Ranger Captain Alle
 Expect("...Other Lands' and Battlegrounds' banners too, holding nothing found",
     Has(list, L.GROUP_LANDS) or Has(list, L.GROUP_BATTLEGROUNDS), false)
 Expect("...and keeps what is", Has(list, "Westfall") and Has(list, "Elwynn Forest"), true)
-SpokenReadablesSettings.compendiumFoundOnly = false
+do
+    local unlock, menu = SpokenCompendium:Tab("readables").unlock, panel.filterMenu
+    local function Ticked(n) return stub.OpenDropdown(menu)[n].checked end
+    unlock.set(true)
+    list = Shown()
+    Expect("Unlock Unfound Readables lists every one at once, the menu on All",
+        Has(list, L.GROUP_UNKNOWN) and Has(list, L.GROUP_LANDS) and Has(list, L.GROUP_BATTLEGROUNDS) and Ticked(1), true)
+    stub.PickDropdown(menu, L.READABLES_FOUND_ONLY)
+    Expect("...Found Only picked after it filters", Has(Shown(), L.GROUP_UNKNOWN), false)
+    unlock.set(false)
+    Expect("...and stays picked with the switch off", Ticked(2), true)
+    stub.PickDropdown(menu, L.READABLES_UNFOUND_ONLY)
+    unlock.set(true)
+    Expect("...Unfound Only is left as it was", Ticked(3), true)
+    unlock.set(false)
+    stub.PickDropdown(menu, "All")
+end
 
 -- Opening one in the world finds it, and the tab open meanwhile says so at once.
 Click("Elwynn Forest")
@@ -1769,6 +1785,42 @@ do
     Expect("...not one whose quest is not completed", B:IsBookFound(SIGNPOST), false)
     Expect("...and draws the list once for them all, besides the tab's own", drawn, 2)
     _G.C_QuestLog = questLog
+end
+
+-- A readable inside a dungeon and in the open too: in the zone of the entrance, or in its city.
+do
+    SpokenDungeons.dungeons[9104] = { zone = 1429, "Mill Cellar" }
+    local HYMNAL, ALMANAC = 990008, 990009
+    for id, place in pairs({
+        [HYMNAL] = { title = "Fen Hymnal", zones = { 9005 }, alsoDungeons = { 9103 } },
+        [ALMANAC] = { title = "Mill Almanac", zones = { 1429, 1453 }, dungeons = { 9104 } },
+    }) do
+        SpokenReadablesData.pages[id] = { book = id, number = 1, text = "Words of " .. place.title .. "." }
+        SpokenReadablesData.books[id] = { title = place.title, pages = { id } }
+        SpokenReadablesBookInfo.books[id] = { kind = "world", type = "book", zones = place.zones,
+            dungeons = place.dungeons, alsoDungeons = place.alsoDungeons }
+    end
+    B:ForgetCompendiumIndex()
+    local box
+    for _, child in ipairs(panel.children or {}) do if child.template == "SearchBoxTemplate" then box = child end end
+    local function ListedUnder(title)
+        box:SetText(title)
+        box.hooks.OnTextChanged[1](box)
+        Shown()
+        local under = {}
+        for _, row in ipairs(rows) do
+            if row.shown ~= false and row.row and row.row.kind == "group" then
+                table.insert(under, row.row.mapID .. (row.row.dungeon and ":" .. row.row.dungeon or ""))
+            end
+        end
+        table.sort(under)
+        return table.concat(under, " ")
+    end
+    Expect("a readable in a dungeon and in the zone around it is listed under both", ListedUnder("fen hymnal"), "9005 9005:9103")
+    Expect("...counted once in the zone", RowFor("Fenwatch").row.total, 2)
+    Expect("a readable in a dungeon and in the city of its zone is listed under both", ListedUnder("mill almanac"), "1429:9104 1453")
+    box:SetText("")
+    box.hooks.OnTextChanged[1](box)
 end
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end

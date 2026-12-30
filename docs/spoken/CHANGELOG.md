@@ -6,6 +6,59 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **The Large Window shows the NPC you are talking to**, not another guard with other hair, armour or sex.
   *([rusty-key](https://github.com/rusty-key))*
+- **With the game's sound off, Spoken still shows its lines,** and chat says once why you hear nothing.
+  Turn the sound back on and the voice joins in. *([rusty-key](https://github.com/rusty-key))*
+- **Timbermaw Hold, the Deeprun Tram and the Gates of Ironforge now count as found in every zone that
+  lists them,** once you visit them. Boarding the tram also reads its story.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Entering Northshire Abbey now counts it as found and reads its story,** on WoW Forever.
+  *([rusty-key](https://github.com/rusty-key))*
+- **On WoW Forever, the Compendium no longer lists Bael'dun Keep and four other places** that the game never
+  names.
+  *([rusty-key](https://github.com/rusty-key))*
+- **A zone's story now waits until you leave its smaller areas** instead of playing as you enter one. Cities
+  still read theirs in any district. *([rusty-key](https://github.com/rusty-key))*
+- **Four Forever dungeon bosses have their current names in the Compendium and their stories:** Arcanic
+  Enigma, Deathless Marrow, War Handler Ashka and Overlord Mugg. *([rusty-key](https://github.com/rusty-key))*
+- **Skip a line with a quick right-click on the subtitles.** Turn on Right-Click to Skip in Spoken's
+  settings, with Subtitles Only chosen. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium lists a book under its dungeon even when the zone or city outside has a copy too.**
+  *([rusty-key](https://github.com/rusty-key))*
+
+## 3.19.0 — 2026-12-30
+
+- **Pressing Stop or Replay with nothing playing no longer silences the lines that come next.**
+  *([rusty-key](https://github.com/rusty-key))*
+- **NPCs without quests no longer start their own greeting before Spoken's line when you talk to them again.**
+  *([rusty-key](https://github.com/rusty-key))*
+- **The game no longer freezes when you talk to an NPC with many lines and no voice yet,** such as the
+  Undercity Guardians, on a client that is not in English. *([rusty-key](https://github.com/rusty-key))*
+- **In Korean, Chinese and Russian, discovering an area reads that area's story** instead of the zone's
+  story again. *([rusty-key](https://github.com/rusty-key))*
+- **With Stop When Window Closes on, a line also stops when the window's text changes:** another gossip
+  page, a quest you pick, or a quest's reward page. To hear progress text to its end, turn off Stop
+  Progress Text on Reward Page under it. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium lists 1,179 more quests, most of them Forever's own,** with their text. Those whose
+  zone is not known yet are under Place Unknown. *([rusty-key](https://github.com/rusty-key))*
+- **Quest, gossip, book and boss text is up to date** with the corrections made on spoken.quest.
+  *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium now lists everything until you filter it.** Turning on an Unlock switch also shows
+  everything, and Started Only, Discovered Only and Found Only work while it is on.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Find a quest in the Compendium by its ID:** type the exact number in the Quests tab's search box.
+  *([anon1231823](https://github.com/anon1231823))*
+- **With a controller, press right on a quest in the quest log to play it, and again to stop it,** on
+  WoW Forever, outside combat. *([rusty-key](https://github.com/rusty-key))*
+- **The Small Window and the DialogueUI window name who starts a quest even when the quest has the same
+  name,** as many quests from objects and items do. *([rusty-key](https://github.com/rusty-key))*
+- **Scrambled book pages are gone from the Compendium,** and seven of them now have their real words.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Books you found stay found when two copies of one are merged,** and older voice packs still read
+  them. *([rusty-key](https://github.com/rusty-key))*
+- **With a controller, choosing a quest reward no longer jumps to the Open in Azeroth's Compendium
+  button,** on WoW Forever. *([rusty-key](https://github.com/rusty-key))*
+- **`/summonpet` macros in an OPie ring summon the pet again,** and so does the game's own
+  `/sp` followed by a pet's name. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.18.0 — 2026-12-28
 

@@ -59,7 +59,7 @@ local defaults = {
 	-- Azeroth's Compendium (UI/Readables.lua): every readable openable, found or not; and the
 	-- list leaving out those not found.
 	unlockUnfound = false,
-	compendiumFoundOnly = true,
+	compendiumFoundOnly = false,
 	compendiumUnfoundOnly = false,
 	compendiumVoicedOnly = false,
 	-- On, its tree is zones then types; off, the types alone.
@@ -84,11 +84,11 @@ local function FillDefaults()
 			SpokenReadablesSettings[key] = value
 		end
 	end
-	-- A Found Only saved off before it was on by default would read as the player's choice: turned
-	-- on once behind this marker. An off set after that is kept.
-	if not SpokenReadablesSettings.foundOnlyDefaultOn then
-		SpokenReadablesSettings.foundOnlyDefaultOn = true
-		SpokenReadablesSettings.compendiumFoundOnly = true
+	-- A Found Only saved while it was on by default cannot be told from the player's choice: turned off
+	-- once behind this marker. An on set after that is kept.
+	if not SpokenReadablesSettings.foundOnlyDefaultOff then
+		SpokenReadablesSettings.foundOnlyDefaultOff, SpokenReadablesSettings.foundOnlyDefaultOn = true, nil
+		SpokenReadablesSettings.compendiumFoundOnly = false
 	end
 end
 
@@ -122,6 +122,8 @@ function SpokenReadables:InitDB()
 		SpokenReadablesCharacter.found = {}
 		for book in pairs(SpokenReadablesCharacter.read) do SpokenReadablesCharacter.found[book] = true end
 	end
+	self:CarryMergedBooks(SpokenReadablesCharacter.read)
+	self:CarryMergedBooks(SpokenReadablesCharacter.found)
 
 	return SpokenReadablesSettings
 end
@@ -336,8 +338,90 @@ function SpokenReadables:Data()
 	return _G.SpokenReadablesData
 end
 
+local NONE = {}
+
+--- Old id -> the id it was merged into, for `kind` "pages" or "books". The site merges a page two
+--- players sent into one, and what a player already has still names the old id: saved progress,
+--- voice packs and text packs.
+function SpokenReadables:MergedIds(kind)
+	local data = self:Data()
+	return data and data.merged and data.merged[kind] or NONE
+end
+
+--- The ids merged into `id`, lowest first, so a choice between two does not change with `pairs`.
+function SpokenReadables:MergedInto(kind, id)
+	local merged = self:MergedIds(kind)
+	self.mergedInto = self.mergedInto or {}
+	local kept = self.mergedInto[kind]
+	if not kept or kept.of ~= merged then
+		kept = { of = merged, byId = {} }
+		for old, new in pairs(merged) do
+			kept.byId[new] = kept.byId[new] or {}
+			table.insert(kept.byId[new], old)
+		end
+		for _, olds in pairs(kept.byId) do table.sort(olds) end
+		self.mergedInto[kind] = kept
+	end
+	return kept.byId[id] or NONE
+end
+
+--- Saved progress under a merged book moves to the book it is part of now, or that book would lock
+--- again in the Compendium.
+function SpokenReadables:CarryMergedBooks(saved)
+	for old, new in pairs(self:MergedIds("books")) do
+		if saved[old] then saved[old], saved[new] = nil, true end
+	end
+end
+
+--- Rename the merged ids in a voice pack's tables, or in the data a pack added to, so a pack built
+--- before a merge plays its clip for the page as it is now and lists no second copy of it. What the
+--- tables already have under the new id is kept.
+function SpokenReadables:FoldMerged(tables)
+	local merged = self:MergedIds("pages")
+	if next(merged) == nil then return end
+	for old, new in pairs(merged) do
+		if tables.pages[old] and tables.pages[new] == nil then
+			for _, id in ipairs(self:MergedInto("pages", new)) do
+				tables.pages[new] = tables.pages[new] or tables.pages[id]
+			end
+		end
+		tables.pages[old] = nil
+		if tables.places then tables.places[old] = nil end
+	end
+	local function Rename(byChecksum)
+		for checksum, id in pairs(byChecksum) do byChecksum[checksum] = merged[id] or id end
+	end
+	for _, index in ipairs({ tables.index or NONE, tables.extraIndex or NONE }) do
+		for _, byNumber in pairs(index) do
+			for _, byChecksum in pairs(byNumber) do Rename(byChecksum) end
+		end
+	end
+	if tables.loose then Rename(tables.loose) end
+	if tables.extraLoose then Rename(tables.extraLoose) end
+	for bookId, book in pairs(tables.books or NONE) do
+		local pages, folded = {}, false
+		for _, id in ipairs(book.pages or NONE) do
+			if merged[id] then folded = true else table.insert(pages, id) end
+		end
+		if folded then
+			book.pages = pages
+			if #pages == 0 then tables.books[bookId] = nil end
+		end
+	end
+end
+
 --- A voice pack added to the data: what was built from it is built again.
 function SpokenReadables:OnContentAdded()
+	local data = self:Data()
+	if data then
+		self:FoldMerged(data)
+		local places = _G.SpokenReadablesBookInfo and SpokenReadablesBookInfo.books or NONE
+		local merged = self:MergedIds("books")
+		for old in pairs(merged) do places[old] = nil end
+		for _, owned in pairs(data.owners or NONE) do
+			for id, book in pairs(owned) do owned[id] = merged[book] or book end
+		end
+	end
 	self.tokenPages, self.itemForBook = nil, nil
 	if self.ForgetCompendiumIndex then self:ForgetCompendiumIndex() end
 end

@@ -307,8 +307,8 @@ Search("")
 found = { ["1413"] = true, ["1413/wailing caverns"] = true, ["1413/crossroads"] = true }
 stub.PickDropdown(window.filterMenu, Z.L.LORE_DISCOVERED_ONLY)
 Click("Dungeons and Raids")
-Expect("Unlock Undiscovered Places keeps every dungeon despite Discovered Only", Shown(),
-    "Eastern Kingdoms|Westfall|Deadmines|Moonbrook|Kalimdor|The Barrens|Dungeons and Raids|Razorfen Downs|Wailing Caverns|Crossroads|Durotar|Thousand Needles")
+Expect("Discovered Only leaves out a dungeon not found, Unlock Undiscovered Places on or not", Shown(),
+    "Kalimdor|The Barrens|Dungeons and Raids|Wailing Caverns|Crossroads")
 Expect("...the line still counting them, as a zone's card does", RowFor("Dungeons and Raids").count.text, "1/2 • 50%")
 stub.PickDropdown(window.filterMenu, "All")
 -- Undiscovered Only, with Unlock Undiscovered Places on as here: what is found is still left out.

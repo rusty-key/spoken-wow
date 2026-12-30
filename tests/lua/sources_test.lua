@@ -72,10 +72,12 @@ Expect("a source may still declare its own", world.playedChannels[2], "Dialog")
 env.SoundQueue:RemoveAllSoundsFromQueue()
 
 world.cvars.Sound_EnableDialog = "0"
+env.Addon.db.profile.Transcript.Enabled = false
 res, why = own:Enqueue(H.Clip())
-Expect("an inaudible channel refuses at the door", res, nil)
+Expect("an inaudible channel refuses a line whose words are hidden too", res, nil)
 Expect("...with the audibility reason", why, "the Dialog sound channel is disabled")
 Expect("CanPlay says the same", select(2, own:CanPlay()), "the Dialog sound channel is disabled")
+env.Addon.db.profile.Transcript.Enabled = true
 stub.ResetSound()
 
 ---------------------------------------------------------------- SOURCE_REGISTERED
@@ -96,8 +98,11 @@ local z = H.Clip()
 Expect("a clip on the muted channel is still admitted", onDialog:Enqueue(z), z)
 Expect("...and the mute is lifted for it to play", world.cvars.Sound_EnableDialog, "1")
 Expect("...so the player no longer holds it", env.SoundUtils:IsMutedByPlayer("Dialog"), false)
+env.SoundQueue:RemoveAllSoundsFromQueue()
 world.cvars.Sound_EnableDialog = "0"
-Expect("a channel the user disabled is still inaudible", (onDialog:Enqueue(H.Clip())), nil)
+local unheard = H.Clip()
+onDialog:Enqueue(unheard)
+Expect("a channel the user disabled is still inaudible: the line shows its words alone", unheard.silent, "cut")
 
 ---------------------------------------------------------------- one sound channel, the player's
 -- Every addon speaks on the player's channel. A source may still declare its own, but no
@@ -167,14 +172,9 @@ _G.Spoken:StopAll()
 _G.Spoken:EndMuteGameDialogueAhead()
 Expect("...and with no mute ahead it does nothing", GetCVar("Sound_EnableDialog"), "1")
 
--- Paused, a line queues and does not speak: the greeting has nothing to make way for.
 env, quests, places = H.Fresh(stub, SPOKEN)
 env.Addon.db.profile.Audio.AutoToggleDialog = true
 env.Addon.db.profile.Audio.SoundChannel = "Master"
-_G.Spoken:Pause()
-_G.Spoken:MuteGameDialogueAhead(quests)
-Expect("paused, muting ahead does nothing", GetCVar("Sound_EnableDialog"), "1")
-_G.Spoken:Resume()
 
 -- Pausing a line gives the game its dialogue back; resuming takes it again.
 quests:Enqueue(H.Clip({ length = 5 }))
@@ -182,6 +182,9 @@ stub.Advance(0.6)
 Expect("a speaking line mutes dialog", GetCVar("Sound_EnableDialog"), "0")
 _G.Spoken:Pause()
 Expect("...stopping it lifts the mute", GetCVar("Sound_EnableDialog"), "1")
+-- Paused, a line queues and does not speak: the greeting has nothing to make way for.
+_G.Spoken:MuteGameDialogueAhead(quests)
+Expect("paused, muting ahead does nothing", GetCVar("Sound_EnableDialog"), "1")
 _G.Spoken:Resume()
 stub.Advance(0.6)
 Expect("...replaying mutes again", GetCVar("Sound_EnableDialog"), "0")

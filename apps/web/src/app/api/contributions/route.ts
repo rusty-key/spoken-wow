@@ -32,6 +32,7 @@ import {
   stringOrNull,
 } from "@/lib/contributions/intake";
 import { hitFrom, installIdFrom, recordMissingAudio } from "@/lib/contributions/missing-audio";
+import { dedupFor } from "@/lib/contributions/readers";
 import { countRecentContributions, recordContributionHit } from "@/lib/contributions/store";
 import { gameOfBuild } from "@/lib/game";
 
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
   const [state] = await intakeStates(game, [submission]);
   const known = state?.kind === "known";
   if (!known || complaint) {
-    await storeSubmission(game, submission, {
+    await storeSubmission(game, { ...submission, dedup: dedupFor(submission, state) }, {
       body: complaint || null,
       userId: session?.user.id ?? null,
       name: session ? null : stringOrNull(body.name, 200),

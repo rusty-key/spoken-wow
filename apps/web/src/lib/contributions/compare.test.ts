@@ -85,6 +85,55 @@ describe("sameLine", () => {
   it("leaves a plain $c as it was", () => {
     expect(sameLine("Salut, $c.", "Salut, paladin.")).toBe(true);
   });
+
+  it("reads a Korean ending glued to a slot as the end of the word the slot stands for", () => {
+    expect(sameLine("스카이본들이 왔다.", "$R들이 왔다.")).toBe(true);
+    expect(sameLine("나이트 엘프에게 전하게.", "$R에게 전하게.")).toBe(true);
+    expect(sameLine("$N님, 어서 오세요.", "홍길동님, 어서 오세요.")).toBe(true);
+  });
+
+  it("takes either form of a Korean particle after a slot", () => {
+    expect(sameLine("$C을 찾게.", "$C를 찾게.")).toBe(true);
+    expect(sameLine("$N이 왔군.", "$N가 왔군.")).toBe(true);
+    expect(sameLine("$R은 강하다.", "타우렌는 강하다.")).toBe(true);
+    expect(sameLine("$C|1이여;여;, 오게.", "$C여, 오게.")).toBe(true);
+    expect(sameLine("$C|1이여;여;, 오게.", "$C이여, 오게.")).toBe(true);
+    expect(sameLine("$C|1이여;여;, 오게.", "사제여, 오게.")).toBe(true);
+    expect(sameLine("훌륭한 $C|1이로군;로군;.", "훌륭한 $C로군.")).toBe(true);
+  });
+
+  it("still asks for the ending, and for a word before it", () => {
+    expect(sameLine("스카이본의 땅이다.", "$R들 땅이다.")).toBe(false);
+    expect(sameLine("스카이본이 왔다.", "$R은 왔다.")).toBe(false);
+    expect(sameLine("스카이본이 왔다.", "$R들이 왔다.")).toBe(false);
+    expect(sameLine("들이 왔다.", "$R들이 왔다.")).toBe(false);
+    expect(sameLine("$R들이 왔다.", "$R이 왔다.")).toBe(false);
+    expect(sameLine("$C|1이여;여;, 오게.", "$C님, 오게.")).toBe(false);
+    expect(sameLine("$C|1이여;여;, 오게.", "$C, 오게.")).toBe(false);
+    // Only a particle that is the whole ending has another form.
+    expect(sameLine("$N이다.", "$N가다.")).toBe(false);
+  });
+
+  it("matches a particle escape the client left unfilled after the reader's own word", () => {
+    expect(sameLine("작은 $R|1이;가; 보인다!", "작은 스카이본|1이;가; 보인다!")).toBe(true);
+    expect(sameLine("젊은 $C|1이여;여;.", "젊은 사냥꾼|1이여;여;.")).toBe(true);
+    expect(sameLine("젊은 $C.", "젊은 사냥꾼|1이여;여;.")).toBe(false);
+  });
+
+  it("takes no other form of a particle from a word that stands alone", () => {
+    expect(sameLine("$N 이 땅을 지켜라.", "$N가 땅을 지켜라.")).toBe(false);
+    expect(sameLine("$N가 땅을 지켜라.", "$N 이 땅을 지켜라.")).toBe(false);
+  });
+
+  it("keeps apart two endings that only share a third form", () => {
+    expect(sameLine("$N이야.", "$N아.")).toBe(false);
+    expect(sameLine("$N이야.", "$N야.")).toBe(true);
+    expect(sameLine("$N아.", "$N야.")).toBe(true);
+  });
+
+  it("ignores the space before a Korean ending, as any other", () => {
+    expect(sameLine("$N 님, 어서 오세요.", "$N님, 어서 오세요.")).toBe(true);
+  });
 });
 
 describe("readable", () => {
@@ -156,6 +205,14 @@ describe("restoreClassWords", () => {
 
   it("leaves a slot where the corpus has more than a class's words", () => {
     expect(restoreClassWords("Go see the $c now.", "Go see the old man by the river now.")).toBe("Go see the $c now.");
+  });
+
+  it("puts a class word back with the Korean ending glued to it", () => {
+    expect(restoreClassWords("이 $C들은 강하다.", "이 사제들은 강하다.")).toBe("이 사제들은 강하다.");
+    expect(restoreClassWords("이 $C들은 강하다.", "이 사제 들은 강하다.")).toBe("이 사제들은 강하다.");
+    expect(restoreClassWords("그는 $C가", "그는 사제가")).toBe("그는 사제가");
+    expect(restoreClassWords("이 $C들은 강하다.", "이 사제의 힘은 강하다.")).toBe("이 $C들은 강하다.");
+    expect(restoreClassWords("어서 오게, $C여.", "어서 오게, $c|1이여;여;.")).toBe("어서 오게, $C여.");
   });
 });
 
