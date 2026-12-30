@@ -192,41 +192,45 @@ end
 local LOOK_ROLLS = 32
 local looks, roller = {}, nil
 
--- Every look of `creature` as {appearance = its model's file, or false}, or nil until the client has it.
+-- Every look of `creature` as {appearance = true}, or nil until the client has it.
 local function Looks(creature)
     if looks[creature] then return looks[creature] end
     roller = roller or NewModel()
     if not (roller and roller.SetCreature) then return end
     local own, blank = Defaults()
     if roller.ClearModel then roller:ClearModel() end
-    -- The model may still answer with the creature asked about before this one.
-    local before = roller.lastAsked ~= creature and NotSecret(roller:GetDisplayInfo()) or nil
-    roller.lastAsked = creature
+    -- Until this creature is in, the model may still answer with the one asked about before it.
+    if roller.asked ~= creature then
+        roller.asked, roller.before = creature, NotSecret(roller:GetDisplayInfo())
+    end
     local found = {}
     for _ = 1, LOOK_ROLLS do
         roller:SetCreature(creature)
         local display = NotSecret(roller:GetDisplayInfo())
         -- A stand-in is not one of its looks, and would pass for its only one.
         if type(display) ~= "number" or display <= 0 or display == own or display == blank
-            or display == before then return end
-        found[display] = found[display] or NotSecret(roller:GetModelFileID()) or false
+            or display == roller.before then return end
+        found[display] = true
     end
     looks[creature] = found
     return found
 end
 
 --- The appearance of the NPC met as `guid`: its creature's only look, else the only one drawn with
---- `modelFile`, the NPC's own model where it is known. Nil where two looks fit: they may differ in
---- hair or armour, and a guess shows somebody else.
-function StaticPortrait:LookOf(guid, modelFile)
+--- `body` ("human-female"), the NPC's own where it is known; `bodies` names each look's. Nil where two
+--- looks fit, or one's body is not known: they may differ in hair or armour, and a guess shows somebody
+--- else.
+function StaticPortrait:LookOf(guid, body, bodies)
     local creature = guid and not Synthetic(guid) and CreatureID(guid)
     local found = creature and Looks(creature)
     if not found then return end
     local only = next(found)
     if next(found, only) == nil then return only end
     local match
-    for display, file in pairs(found) do
-        if modelFile and file == modelFile then
+    for display in pairs(found) do
+        local its = bodies and bodies[display]
+        if not (body and its) then return end
+        if its == body then
             if match then return end
             match = display
         end

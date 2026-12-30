@@ -163,15 +163,20 @@ Expect("a secret GUID raises nothing and asks for nothing", stub.SetUnitCount(),
 world.npcGUID = "Creature-0-0-0-0-1234-0"
 
 -- The portrait is a 3D model where the look of the NPC met is certain, and their captured face where
--- it is not: an id alone draws any of its looks.
+-- it is not: an id alone draws any of its looks. The looks' bodies are the shipped list's.
 do
-    local HUMAN_MAN, HUMAN_WOMAN = 119940, 119563
-    world.displayFiles = { [3167] = HUMAN_MAN, [5446] = HUMAN_WOMAN, [7001] = HUMAN_MAN, [7002] = HUMAN_MAN }
+    dofile(QUESTS .. "Data/NPCLooks.lua")
+    local HUMAN_WOMAN, HUMAN_MAN, MAN, WOMAN = 119563, 119940, 3167, 5446
+    pack.BodyByModelFileID = { [HUMAN_MAN] = "human-male", [HUMAN_WOMAN] = "human-female" }
+    local otherMan, unlisted = nil, 999999
+    for look, body in pairs(_G.SpokenNPCLooks) do
+        if body == "human-male" and look ~= MAN then otherMan = look; break end
+    end
     world.ownDisplay = 49
     local spawn = 0
     local function Shown(creature, displays, modelFile)
         spawn = spawn + 1
-        local guid = "Creature-0-1-0-1-" .. creature .. "-000000000" .. spawn
+        local guid = "Creature-0-1-0-1-" .. creature .. "-00000000" .. (10 + spawn)
         world.creatureDisplays[creature] = displays
         world.modelFileID = modelFile
         if modelFile then VO.NPCModel:Prime(guid, "npc"); stub.FinishModelLoad() end
@@ -181,17 +186,20 @@ do
         Expect("...with no 3D load of its own", stub.SetUnitCount(), calls)
         return clip.present.portrait.displayID
     end
-    Expect("a guard met as a man is drawn as the man", Shown(9068, { 3167, 5446 }, HUMAN_MAN), 3167)
-    Expect("...and one met as a woman as the woman", Shown(9068, { 3167, 5446 }, HUMAN_WOMAN), 5446)
-    Expect("one whose model is not read has no certain look", Shown(9068, { 3167, 5446 }), nil)
-    Expect("two men it could be are no certain look", Shown(9069, { 7001, 7002, 5446 }, HUMAN_MAN), nil)
-    Expect("a creature of one look needs no model read", Shown(9070, { 7001 }), 7001)
+    Expect("a guard met as a man is drawn as the man", Shown(9068, { MAN, WOMAN }, HUMAN_MAN), MAN)
+    Expect("...and one met as a woman as the woman", Shown(9068, { MAN, WOMAN }, HUMAN_WOMAN), WOMAN)
+    Expect("one whose model is not read has no certain look", Shown(9068, { MAN, WOMAN }), nil)
+    Expect("two men it could be are no certain look", Shown(9069, { MAN, otherMan, WOMAN }, HUMAN_MAN), nil)
+    Expect("nor is one beside a look of no known body", Shown(9073, { MAN, unlisted }, HUMAN_MAN), nil)
+    Expect("a creature of one look needs no model read", Shown(9070, { WOMAN }), WOMAN)
     world.displaysUncached = true
-    Expect("a creature the client has not cached has none yet", Shown(9071, { 7002 }), nil)
+    Expect("a creature the client has not cached has none yet", Shown(9071, { WOMAN }), nil)
     world.displaysUncached = false
-    Expect("...and has it once cached", Shown(9071, { 7002 }), 7002)
+    Expect("...and has it once cached", Shown(9071, { WOMAN }), WOMAN)
+    Expect("a look left from the creature before is not taken for this one's", Shown(9074, { WOMAN }), nil)
+    Expect("...however often it is asked", Shown(9074, { WOMAN }), nil)
     Expect("a stand-in, the player's own look, is not taken for the creature's", Shown(9072, { 49 }), nil)
-    world.displayFiles, world.ownDisplay, world.modelFileID = nil, nil, nil
+    world.ownDisplay, world.modelFileID = nil, nil
 end
 
 os.exit(Failures() == 0 and 0 or 1)

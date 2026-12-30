@@ -30,6 +30,7 @@
     <Include file="EasterEggs.lua"/>
     <Include file="Variants.lua"/>
     <Include file="DataModules.lua"/>
+    <Include file="Data\NPCLooks.lua"/>
     <Include file="Player.lua"/>
     <Include file="GreetingFirst.lua"/>
     <Include file="Barks.lua"/>

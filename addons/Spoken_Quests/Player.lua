@@ -168,7 +168,7 @@ end
 -- for more of them is more 3D loads, which have hung the Forever client.
 local function LookMet(soundData)
     local guid = soundData.unitGUID
-    return SpokenEnv.StaticPortrait:LookOf(guid, NPCModel:Get(guid))
+    return SpokenEnv.StaticPortrait:LookOf(guid, Utils:GetBodyForGUID(guid), _G.SpokenNPCLooks)
 end
 
 local function PortraitFor(soundData)
