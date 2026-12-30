@@ -255,7 +255,7 @@ end
 function SpokenPlaces:TakeContent()
 	if not (Spoken and Spoken.ApplyContent) then return end
 	self.pictures = self.pictures or {}
-	if Spoken:DropBuiltinContent(self.pictures, self.AreaZones, self.ForeverOnlyAreas, self.ForeverNames,
+	if Spoken:DropBuiltinContent(self.pictures, self.AreaZones, self.OwnMaps, self.ForeverOnlyAreas, self.ForeverNames,
 			self.NotOnForever, self.Aliases, self.ZoneAliases) then
 		for code, kinds in pairs(self.CaptionLore or {}) do
 			for kind in pairs(kinds) do self:RegisterLoreData(code, kind, {}) end
@@ -418,9 +418,10 @@ end
 -- Two tables name them: Spoken's Data/Dungeons.lua lists each dungeon with the zone of its entrance
 -- and the area that tells its story, and the hand-kept Data/AreaZones.lua the other areas, under
 -- the zone their story is kept under, with the zone the client puts them in (`zone`) and any more
--- it has an area of that name in (`also`). An area is listed in its zone, found and told there and
--- on its `also` maps, and its story is still kept, recorded, pictured and reported under its own
--- frozen id. A `zone` this client has no map for is left out: Forever's Shen'dralas, on Era.
+-- it has an area of that name in (`also`) or where another story tells it (`same`). An area is
+-- listed in its zone, found and told there and on its `also` maps, and its story is still kept,
+-- recorded, pictured and reported under its own frozen id. A `zone` this client has no map for is
+-- left out: Forever's Shen'dralas, on Era.
 --------------------------------------------------------------------------------
 
 --- The dungeons and raids that have a story, by the zone of their entrance: each { mapID, key } of
@@ -456,12 +457,16 @@ local function PlaceIndex()
 	end
 	placesFrom = { dungeons, moved }
 	local index = { story = {}, zone = {}, on = {}, into = {} }
-	local function FoundOn(storyMapID, key, mapID)
-		index.story[mapID] = index.story[mapID] or {}
-		index.story[mapID][key] = storyMapID
+	-- Found there too, but the story told there is that zone's own.
+	local function SameAs(storyMapID, key, mapID)
 		index.on[storyMapID] = index.on[storyMapID] or {}
 		index.on[storyMapID][key] = index.on[storyMapID][key] or {}
 		table.insert(index.on[storyMapID][key], mapID)
+	end
+	local function FoundOn(storyMapID, key, mapID)
+		index.story[mapID] = index.story[mapID] or {}
+		index.story[mapID][key] = storyMapID
+		SameAs(storyMapID, key, mapID)
 	end
 	local function Listed(storyMapID, key, zone)
 		index.zone[storyMapID] = index.zone[storyMapID] or {}
@@ -479,6 +484,7 @@ local function PlaceIndex()
 		for key, area in pairs(areas) do
 			if area.zone and HasMap(area.zone) then Listed(storyMapID, key, area.zone) end
 			for _, mapID in ipairs(area.also or {}) do FoundOn(storyMapID, key, mapID) end
+			if area.same then SameAs(storyMapID, key, area.same) end
 		end
 	end
 	placeIndex = index
@@ -509,7 +515,7 @@ end
 
 --- The areas with a story listed under the zone `zone`, each { mapID = the map its story is kept
 --- under, key = }: the zone's own stories but those the client puts elsewhere, and the stories
---- kept elsewhere that it puts here. On Forever, not those no Forever player can reach
+--- kept elsewhere that it puts here. On Forever, not those its client never reports
 --- (Data/ForeverAreas.lua's NotOnForever).
 local onForever
 function SpokenPlaces:AreasIn(zone)

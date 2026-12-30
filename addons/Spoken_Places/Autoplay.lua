@@ -418,38 +418,57 @@ end
 -- times, and its story may already have been read at an outdoor area of the same name. With Read
 -- Each Place on a day, week or month, again on any entry once that wait has passed.
 
--- The story { mapID, key } of the dungeon or raid the player is in, or nil.
-local function InstanceStory()
-	if not (IsInInstance and GetInstanceInfo) then
-		return nil
+-- The stories { mapID, key } entering the player's world map tells: the dungeon's or raid's, and
+-- those of an area that is a map of its own, which the client may not call an instance.
+local function MapStories()
+	if not GetInstanceInfo then
+		return {}
 	end
-	local inside, kind = IsInInstance()
-	if not inside or kind == "pvp" or kind == "arena" then
-		return nil
+	local map = NotSecret((select(8, GetInstanceInfo())))
+	local stories = {}
+	local inside, kind
+	if IsInInstance then
+		inside, kind = IsInInstance()
 	end
-	local mapID, key = SpokenPlaces:InstanceStory(NotSecret((select(8, GetInstanceInfo()))))
-	return mapID and { mapID, key }
+	if inside and kind ~= "pvp" and kind ~= "arena" then
+		local mapID, key = SpokenPlaces:InstanceStory(map)
+		if mapID then
+			table.insert(stories, { mapID, key })
+		end
+	end
+	for _, story in ipairs(map and SpokenPlaces.OwnMaps and SpokenPlaces.OwnMaps[map] or {}) do
+		table.insert(stories, story)
+	end
+	return stories
 end
 
 local function ReadInstance()
-	local story = InstanceStory()
-	if not story then
+	local stories = MapStories()
+	if not stories[1] then
 		return
 	end
-	local mapID, key = story[1], story[2]
-	-- Found whatever the reading settings say: inside, the card has no other way to count.
-	if SpokenPlaces.MarkFound then
-		SpokenPlaces:MarkFound(mapID, key)
+	-- Found whatever the reading settings say: there, the card has no other way to count.
+	for _, story in ipairs(stories) do
+		if SpokenPlaces.MarkFound then
+			SpokenPlaces:MarkFound(story[1], story[2])
+		end
 	end
 	if not SpokenPlaces:Get("autoplay") or not SpokenPlaces:Get("autoplaySubzones") or not SpokenPlaces:IsVoiceEnabled() then
 		return
 	end
+	-- One place, so having heard any of its stories is having heard it.
+	for _, story in ipairs(stories) do
+		if not Due(story[1], story[2]) then
+			return
+		end
+	end
+	local mapID, key = stories[1][1], stories[1][2]
 	local entry = SpokenPlaces.Subzones[mapID] and SpokenPlaces.Subzones[mapID][key]
-	if not entry or SpokenPlaces:IsPending(entry) or not Due(mapID, key) then
+	if not entry or SpokenPlaces:IsPending(entry) then
 		return
 	end
 	if SpokenPlaces:Get("debug") then
-		SpokenPlaces:Print("entered instance -> %s/%s -- queued", tostring(mapID), key)
+		SpokenPlaces:Print("entered map -> %s/%s -- queued", tostring(mapID), key)
 	end
 	Enqueue(mapID, key)
 end

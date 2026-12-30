@@ -18,6 +18,7 @@
 -- shows the next time Azeroth's Compendium is opened.
 
 local ADDON_NAME, SpokenPlaces = ...
+local NotSecret = Spoken and Spoken.NotSecret or function(value) return value end
 
 -- Points asked about across each overlay's rectangle, this many a side: an overlay's rectangle
 -- can hold a smaller area of its own, which only some points land in.
@@ -197,13 +198,27 @@ function SpokenPlaces:ShowsUndiscovered()
 	return self:Get("showUndiscovered") == true
 end
 
+local function InstanceZone()
+	local map = GetInstanceInfo and NotSecret((select(8, GetInstanceInfo())))
+	local dungeon = map and _G.SpokenDungeons and SpokenDungeons.dungeons[map]
+	return dungeon and dungeon.zone
+end
+
 -- Where the character stands, recorded on every zone change.
 local function RecordVisit()
 	if SpokenPlaces:IsPlayerDead() then
 		return
 	end
 	local _, mapID = SpokenPlaces:GetLoreWithFallback(SpokenPlaces:GetPlayerMapID())
+	local subZone = SpokenPlaces:CurrentSubZone()
+	local function RecordArea(zone)
+		if not zone or not subZone or subZone == "" then return end
+		local _, key = SpokenPlaces:GetSubzoneLore(zone, subZone)
+		if key then SpokenPlaces:RememberHistory("visited", VisitKey(zone, key), true) end
+	end
 	if not mapID then
+		-- A dungeon has no uiMap, and its areas (King's Alley) are listed in its entrance's zone.
+		RecordArea(InstanceZone())
 		return
 	end
 	-- Between zones (at sea, on a zeppelin) the map is the continent's or the world's: no place.
@@ -212,11 +227,7 @@ local function RecordVisit()
 		return
 	end
 	SpokenPlaces:RememberHistory("visited", VisitKey(mapID), true)
-	local subZone = SpokenPlaces:CurrentSubZone()
-	if subZone and subZone ~= "" then
-		local _, key = SpokenPlaces:GetSubzoneLore(mapID, subZone)
-		if key then SpokenPlaces:RememberHistory("visited", VisitKey(mapID, key), true) end
-	end
+	RecordArea(mapID)
 end
 
 function SpokenPlaces:SetupDiscovery()

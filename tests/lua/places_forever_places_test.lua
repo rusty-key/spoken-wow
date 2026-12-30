@@ -10,7 +10,7 @@ local print = stub.print
 local Expect, Failures = H.Expecter(print)
 local PLACES = here .. "/../../addons/Spoken_Places/"
 
-local ELWYNN, AZSHARA = 1429, 1447
+local ELWYNN, AZSHARA, BARRENS = 1429, 1447, 1413
 local getMapInfo = C_Map.GetMapInfo
 
 local function Boot(forever)
@@ -30,6 +30,10 @@ local function Boot(forever)
         ["legashi encampment"] = { name = "Legashi Encampment", pending = true },
         ["storm cliffs"] = { name = "Storm Cliffs", full = "Cliffs." },
     }
+    Z.Subzones[BARRENS] = {
+        ["bael modan"] = { name = "Bael Modan", full = "A dig." },
+        ["baeldun keep"] = { name = "Bael'dun Keep", full = "A keep." },
+    }
     return Z
 end
 
@@ -47,8 +51,10 @@ Expect("...and its story", Z:GetSubzoneLore(AZSHARA, "Legashi Encampment").full,
 Expect("any other name is its own key", Z:ResolveAreaKey("Storm Cliffs"), "storm cliffs")
 Expect("on Forever, Azshara lists Legash Encampment once and not Storm Cliffs", Listed(Z, AZSHARA), "legash encampment")
 Expect("...and Elwynn Forest not Northshire Valley - Camelot", Listed(Z, ELWYNN), "goldshire")
+Expect("...nor The Barrens Bael'dun Keep, which Forever's client never names", Listed(Z, BARRENS), "bael modan")
 
 Z = Boot(false)
+Expect("on another client, The Barrens lists Bael'dun Keep", Listed(Z, BARRENS), "bael modan, baeldun keep")
 Expect("on another client, Azshara lists what the data has, Storm Cliffs included",
     Listed(Z, AZSHARA), "legash encampment, legashi encampment, storm cliffs")
 Expect("...and the Era spelling is still the key", Z:ResolveAreaKey("Legash Encampment"), "legash encampment")

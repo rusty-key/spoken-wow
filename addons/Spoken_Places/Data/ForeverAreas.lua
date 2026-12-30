@@ -147,9 +147,12 @@ SpokenPlaces.ForeverNames = {
 	["legashi encampment"] = "legash encampment",
 }
 
--- The places the lore lists that no Forever player can reach, and a renamed place's entry under
+-- The places the lore lists that Forever's client never reports, and a renamed place's entry under
 -- Forever's spelling: Lore of Azeroth leaves them out on Forever.
 SpokenPlaces.NotOnForever = {
+	[1413] = {
+		["baeldun keep"] = true,
+	},
 	[1420] = {
 		["crusaders outpost"] = true,
 	},

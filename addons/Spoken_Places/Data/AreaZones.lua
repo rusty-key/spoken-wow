@@ -9,6 +9,8 @@
 --         zone the area stays where its story is.
 --   also  more zones the client has an area of that name in, at a border: found and told there
 --         too, and listed only once, where `zone` (or else its story) is.
+--   same  the one zone the client has the area in, where it has a story of its own as well: this
+--         second story is listed in its zone, and found when the area is found there.
 --
 -- Spoken's Data/Dungeons.lua does the same for a dungeon kept under another zone than its
 -- entrance's (Razorfen Downs), which needs no entry here. Kept by hand; tests/lua/places_area_zones_test.lua
@@ -48,4 +50,27 @@ SpokenPlaces.AreaZones = {
 	[1441] = {
 		["great lift"] = { also = { 1413 } },
 	},
+	-- Moonglade and Winterspring: the whole tunnel is Felwood's area.
+	[1450] = {
+		["timbermaw hold"] = { same = 1448 },
+	},
+	[1452] = {
+		["timbermaw hold"] = { same = 1448 },
+	},
+	-- Ironforge: the gates are an area of Dun Morogh.
+	[1455] = {
+		["gates of ironforge"] = { same = 1426 },
+	},
+	-- Undercity: the ruins above it are an area of Tirisfal Glades.
+	[1458] = {
+		["ruins of lordaeron"] = { same = 1420 },
+	},
+}
+
+-- Areas that are a world map of their own, by that map's id (GetInstanceInfo's 8th value). The
+-- client has no uiMap there, so nothing says which zone the player is in. Entering one finds every
+-- story listed and reads the first.
+SpokenPlaces.OwnMaps = {
+	[369] = { { 1453, "deeprun tram" }, { 1455, "deeprun tram" } },
+	[2959] = { { 1416, "city of dalaran" } },
 }

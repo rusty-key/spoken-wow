@@ -2,6 +2,14 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Timbermaw Hold, the Deeprun Tram and the Gates of Ironforge now count as found in every zone that
+  lists them,** once you visit them. Boarding the tram also reads its story.
+  *([rusty-key](https://github.com/rusty-key))*
+- **On WoW Forever, Bael'dun Keep is no longer listed in the Compendium,** as the game no longer names it.
+  *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.19.0 — 2026-12-30
 
 - **Pressing Stop or Replay with nothing playing no longer silences the lines that come next.**
