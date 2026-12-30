@@ -12,6 +12,7 @@
  * Behind requireRegenerate, as the quests versions route was: a take history is the shape
  * of somebody's work, and restoring from it is the decision of whoever regenerates it.
  */
+import { sourceDenied } from "@/lib/backstage";
 import { requireIn } from "@/lib/generation/authz";
 
 import { isAddressableFile } from "@/lib/takes/files";
@@ -31,6 +32,8 @@ export async function GET(request: Request) {
   if (!isSource(source)) {
     return Response.json({ error: "source must be quests, places, readables or bosses" }, { status: 400 });
   }
+  const hidden = await sourceDenied(source);
+  if (hidden) return hidden;
   if (!file || !(await isAddressableFile(source, file, lang))) {
     return Response.json({ error: "unknown file" }, { status: 404 });
   }

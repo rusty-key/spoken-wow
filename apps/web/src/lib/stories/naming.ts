@@ -15,7 +15,7 @@ const LINE_KEY = new RegExp(`^${KEY}$`);
 const MAX_STORY_ID = 64;
 
 /** Paths beside a story's own on the site and the API, and a folder every section's audio archive has. */
-const RESERVED = new Set(["new", "audio", "generate", "tellers", "recorded"]);
+const RESERVED = new Set(["new", "audio", "generate", "tellers", "voicing", "regenerate", "recorded"]);
 
 export function isStoryId(value: string): boolean {
   return value.length <= MAX_STORY_ID && STORY_ID.test(value) && !RESERVED.has(value);

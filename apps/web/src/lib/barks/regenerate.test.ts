@@ -12,7 +12,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "barks-regen-"));
 process.env.SPOKEN_QUESTS_AUDIO_HISTORY = path.join(root, "audio-history");
 
 const { asSystem } = await import("@/lib/teams/testing");
-const { spokenFor } = await import("./catalogue");
+const { spokenFor } = await import("@/lib/generation/files");
 const { regenerateLine } = await import("@/lib/generation/regenerate");
 import type { Speaker } from "@/lib/generation/speakers/speaker";
 

@@ -2,20 +2,44 @@
 import "server-only";
 
 import type { ApiAudit } from "@/lib/activity/kinds";
+import { isDirty, loadDirtyContext } from "@/lib/generation/dirty";
+import { BASE_LANG } from "@/lib/lang";
 import { noteError } from "@/lib/text-api/apply";
 import { invalid } from "@/lib/text-api/respond";
+import { fieldsOf } from "@/lib/text-api/triage";
 
-import { fieldsOf, isVersion, noStory, storyAnswer } from "./api";
+import { isVersion, noStory, storyAnswer } from "./api";
+import { currentClips, withAudio } from "./clips";
 import { isStoryId } from "./naming";
 import { readStory, restoreStory, saveStory, setArchived, storyVersions } from "./store";
+import type { Clip } from "./types";
 
 const MAX_BYTES = 256 * 1024;
 
 export type Writer = { userId: string; origin: "uploaded" | "edited"; audit?: ApiAudit };
 
-export async function getStory(id: string): Promise<Response> {
+export async function getStory(id: string, withClips = false): Promise<Response> {
   const story = isStoryId(id) ? await readStory(id) : null;
-  return story ? Response.json(storyAnswer(story)) : noStory(id);
+  if (!story) return noStory(id);
+  return Response.json({ ...storyAnswer(story), ...(withClips && { clips: await clipsAnswer(id) }) });
+}
+
+/** Where the audio of each of a story's clips stands. None for an archived story. */
+export async function clipsAnswer(id: string): Promise<Clip[]> {
+  const [clips, dirt] = await Promise.all([
+    currentClips(BASE_LANG, [id]).then(withAudio),
+    loadDirtyContext("stories", BASE_LANG),
+  ]);
+  return clips.map(({ id: clip, key, race, gender, file, text, state, take }) => ({
+    id: clip,
+    line: key,
+    teller: `${race}-${gender}`,
+    file,
+    state,
+    dirty: take !== null && isDirty({ file, text, generatedAt: take.createdAt.getTime() }, dirt),
+    version: take?.version ?? null,
+    takes: take?.takes ?? 0,
+  }));
 }
 
 export async function putStory(request: Request, id: string, writer: Writer): Promise<Response> {

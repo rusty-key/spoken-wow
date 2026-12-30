@@ -1,12 +1,13 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import { byteLength, MAX_LINE_BYTES } from "@/lib/stories/validate";
 import { LINE_KINDS, linePath, type LineKind } from "@/lib/stories/types";
 import { cn } from "@/lib/utils";
 
+import { LineClips, type Voicing } from "./LineClips";
 import { moved, newLine, newPart, type DraftLine, type DraftPart } from "./draft";
 
 export type ProblemsAt = (path: string) => ReactNode;
@@ -46,18 +47,22 @@ function LineRow({
   name,
   problems,
   buttons,
+  disabled,
+  clips,
   onChange,
 }: {
   line: DraftLine;
   name: string;
   problems: ReactNode;
   buttons: ReactNode;
+  disabled: boolean;
+  clips: ReactNode;
   onChange: (line: DraftLine) => void;
 }) {
   const bytes = byteLength(line.text.trim());
   return (
     <li id={line.id ?? undefined} className="grid scroll-mt-24 gap-1 px-4 py-3">
-      <div className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
+      <fieldset disabled={disabled} className="flex min-w-0 flex-wrap items-start gap-2 sm:flex-nowrap">
         <span className="w-24 flex-none">
           <select
             className="cat-select"
@@ -87,8 +92,9 @@ function LineRow({
           {bytes}/{MAX_LINE_BYTES}
         </span>
         {buttons}
-      </div>
+      </fieldset>
       {problems}
+      {clips}
     </li>
   );
 }
@@ -96,12 +102,18 @@ function LineRow({
 export function PartsEditor({
   parts,
   problemsAt,
+  disabled,
+  voicing,
   onChange,
 }: {
   parts: DraftPart[];
   problemsAt: ProblemsAt;
+  /** The text cannot be edited. Its audio still plays, and may still be voiced. */
+  disabled: boolean;
+  voicing: Voicing;
   onChange: (parts: DraftPart[]) => void;
 }) {
+  const clipsByLine = useMemo(() => Map.groupBy(voicing.audio.clips, (clip) => clip.line), [voicing.audio.clips]);
   const setPart = (index: number, part: DraftPart) => onChange(parts.map((each, p) => (p === index ? part : each)));
 
   return (
@@ -110,7 +122,7 @@ export function PartsEditor({
         const setLines = (lines: DraftLine[]) => setPart(p, { ...part, lines });
         return (
           <section key={part.uid} className="bs-panel" aria-label={`Part ${p + 1}`}>
-            <div className="bs-panel-head flex-nowrap!">
+            <fieldset disabled={disabled} className="bs-panel-head min-w-0 flex-nowrap!">
               <div className="max-w-md min-w-0 flex-1">
                 <input
                   className="cat-select"
@@ -131,7 +143,7 @@ export function PartsEditor({
                   if (!written || window.confirm(`Remove part ${p + 1} and its lines?`)) onChange(parts.filter((each) => each !== part));
                 }}
               />
-            </div>
+            </fieldset>
             <ol className="bs-rows">
               {part.lines.map((line, l) => {
                 const name = `line ${l + 1} of part ${p + 1}`;
@@ -141,6 +153,9 @@ export function PartsEditor({
                     key={line.uid}
                     line={line}
                     name={name}
+                    disabled={disabled}
+                    // An emote is silent, and what is stored of a line just made one is on its way out.
+                    clips={line.id && line.kind !== "emote" && <LineClips clips={clipsByLine.get(line.id) ?? []} name={name} voicing={voicing} />}
                     problems={
                       <>
                         {problemsAt(path)}
@@ -164,7 +179,7 @@ export function PartsEditor({
               })}
             </ol>
             <div className="px-4 pb-3">
-              <button type="button" className="bs-btn" onClick={() => setLines([...part.lines, newLine()])}>
+              <button type="button" className="bs-btn" disabled={disabled} onClick={() => setLines([...part.lines, newLine()])}>
                 Add line
               </button>
             </div>
@@ -173,7 +188,7 @@ export function PartsEditor({
       })}
       {problemsAt("parts")}
       <div>
-        <button type="button" className="bs-btn" onClick={() => onChange([...parts, newPart()])}>
+        <button type="button" className="bs-btn" disabled={disabled} onClick={() => onChange([...parts, newPart()])}>
           Add part
         </button>
       </div>

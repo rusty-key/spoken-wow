@@ -16,9 +16,9 @@ import "server-only";
 import type { PoolClient } from "pg";
 
 import { ALL_TEAMS, withTeam } from "@/lib/db";
-import { seesFeature } from "@/lib/features";
+import { sourceReleased } from "@/lib/features";
 import type { Lang } from "@/lib/lang";
-import type { Source } from "@/lib/sections";
+import { SOURCES, type Source } from "@/lib/sections";
 import { freshOwners, readAs, type TeamId } from "@/lib/teams/store";
 
 import { FOLDS, prefixesOf, type ActivityDetail, type ActivityKind, type Category, type Group } from "./kinds";
@@ -161,7 +161,7 @@ const GLOBAL_ONLY_PREFIXES = ["user.", "pack.", "request."];
 const NOT_GLOBAL_ONLY = [
   ...GLOBAL_ONLY_PREFIXES.map((prefix) => `a."kind" not like '${prefix}%'`),
   // Their ids and notes would tell a language's admins of a section that is not released.
-  ...(seesFeature(null, "stories") ? [] : [`a."source" is distinct from 'stories'`]),
+  ...SOURCES.filter((source) => !sourceReleased(source)).map((source) => `a."source" is distinct from '${source}'`),
 ].join(" and ");
 
 const COLUMNS = `a."id"::text as "id", a."at", a."lang", a."kind", a."source", a."subject",

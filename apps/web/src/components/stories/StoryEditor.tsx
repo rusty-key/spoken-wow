@@ -5,30 +5,41 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
+import RegenerationPanel from "@/components/RegenerationPanel";
 import { useCan } from "@/components/useCan";
-import { localeHref } from "@/lib/lang";
+import { useSounding } from "@/components/useSounding";
+import { stopQueue } from "@/lib/generation/client";
+import { localeHref, withLang } from "@/lib/lang";
+import { storyHref } from "@/lib/links";
 import { isStoryId } from "@/lib/stories/naming";
-import type { Problem } from "@/lib/stories/types";
+import type { Clip, Problem } from "@/lib/stories/types";
 import { validateStory } from "@/lib/stories/validate";
 import { cn } from "@/lib/utils";
 
-import { AboutEditor } from "./AboutEditor";
+import { AboutEditor, Field } from "./AboutEditor";
 import { callStories, type Failure, type StoryAnswer } from "./client";
 import { draftOf, inputOf, settled, slugOf, type Draft } from "./draft";
 import { HistoryDialog } from "./HistoryDialog";
 import { PartsEditor } from "./PartsEditor";
+import { StoryAudioBar } from "./StoryAudioBar";
+import { StoryBatchDialogs } from "./StoryBatchDialogs";
 import { useLeaveGuard } from "./useLeaveGuard";
+import { useStoryAudio } from "./useStoryAudio";
 
 const same = (a: Draft, b: Draft) => JSON.stringify(inputOf(a)) === JSON.stringify(inputOf(b));
 
 /** A new story's first save, for the page of its own that takes over from this one. */
 let firstSave: { id: string; warnings: Problem[] } | null = null;
 
-/** `initial` is null for a new story, which gets its address with its first save. */
-export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; zones: [name: string, id: number][] }) {
+/**
+ * `initial` is null for a new story, which gets its address with its first save. `ai`: whether the
+ * team worked in may use AI tools; a voice actor team voices nothing here.
+ */
+export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | null; zones: [name: string, id: number][]; ai: boolean }) {
   const place = usePlace();
   const router = useRouter();
-  const mayEdit = useCan()("text");
+  const may = useCan();
+  const mayEdit = may("text");
 
   const [stored, setStored] = useState(initial);
   const [draft, setDraft] = useState(() => draftOf(initial?.story ?? null));
@@ -48,8 +59,23 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
   const id = stored?.id ?? typedId ?? slugOf(draft.title);
   const archived = stored?.archivedAt != null;
   const readOnly = !mayEdit || archived;
+  const mayVoice = ai && may("regenerate") && !archived;
   const unsaved = !readOnly && !same(draft, clean);
   useLeaveGuard(!moving && (unsaved || saving));
+
+  // An archived story has no clips, which the version alone would not say.
+  const audio = useStoryAudio(archived ? null : (stored?.id ?? null), stored?.version ?? 0, mayVoice);
+  const player = useRef<HTMLAudioElement>(null);
+  const { sounding, events } = useSounding();
+  const [playing, setPlaying] = useState<string | null>(null);
+  const play = (clip: Clip) => {
+    const element = player.current!;
+    if (sounding && playing === clip.id) return element.pause();
+    setPlaying(clip.id);
+    // The version, since a new take has the same name and the browser would play the old one again.
+    element.src = withLang(place, `/api/stories/audio/${clip.file}.mp3?v=${clip.version}`);
+    void element.play().catch(() => {});
+  };
 
   const zoneIds = useMemo(() => new Map(zones), [zones]);
   const zoneNames = useMemo(() => new Map(zones.map(([name, zone]) => [zone, name])), [zones]);
@@ -123,7 +149,7 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
     if (!stored) {
       firstSave = { id, warnings: answer.data.warnings ?? [] };
       setMoving(true);
-      router.replace(localeHref(place, `/stories/${id}`));
+      router.replace(localeHref(place, storyHref(id)));
       return;
     }
     take(answer.data, settled(draft, answer.data.story));
@@ -148,8 +174,12 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
     setFailure(answer);
   }
 
+  const locked = saving || moving || readOnly;
   // Not on a new story, where the id is taken: loading that one would drop the text for another tale.
   const newer = failure?.status === 409 && stored && failure.currentVersion !== stored.version ? failure.currentVersion : null;
+
+  // At the top to be found, and again beside the lines, a long way down.
+  const audioBar = stored && !archived && <StoryAudioBar audio={audio} mayVoice={mayVoice} unsaved={unsaved} title={stored.story.title} />;
 
   return (
     <div className="bs-wide">
@@ -186,78 +216,97 @@ export function StoryEditor({ initial, zones }: { initial: StoryAnswer | null; z
         {archived && <p className="bs-panel p-4 text-sm">This story is archived. Unarchive it to edit it.</p>}
         {!mayEdit && <p className="text-muted-foreground text-sm">Editing needs the text permission in English.</p>}
 
-        <fieldset disabled={saving || moving || readOnly} className="grid min-w-0 gap-4">
+        {audioBar}
+        <fieldset disabled={locked} className="grid min-w-0 gap-4">
           <AboutEditor draft={draft} zones={zoneNames} problemsAt={problemsAt} onChange={edit}>
             {!stored && (
-              <div>
-                <label className="cat-field">
-                  <span className="cat-field-label">Id</span>
-                  <input
-                    className="cat-select font-mono"
-                    value={id}
-                    onChange={(event) => {
-                      setTypedId(event.target.value);
-                      setFailure(null);
-                    }}
-                  />
-                </label>
-                <p className="text-muted-foreground mt-1 text-xs">The story&apos;s address and its audio&apos;s name. It cannot change after the first save.</p>
-                {badId && (
-                  <p className="text-destructive mt-1 text-xs">Use lowercase words joined by dashes, at most 64 characters. A few words, such as new and audio, are taken by the site.</p>
-                )}
-              </div>
+              <Field
+                label="Id"
+                hint="The story's address and its audio's name. It cannot change after the first save."
+                problems={
+                  badId && (
+                    <p className="text-destructive mt-1 text-xs">Use lowercase words joined by dashes, at most 64 characters. A few words, such as new and audio, are taken by the site.</p>
+                  )
+                }
+              >
+                <input
+                  className="cat-select font-mono"
+                  value={id}
+                  onChange={(event) => {
+                    setTypedId(event.target.value);
+                    setFailure(null);
+                  }}
+                />
+              </Field>
             )}
           </AboutEditor>
-          <PartsEditor parts={draft.parts} problemsAt={problemsAt} onChange={(parts) => edit({ parts })} />
         </fieldset>
+        {audioBar}
+        <PartsEditor
+          parts={draft.parts}
+          problemsAt={problemsAt}
+          disabled={locked}
+          voicing={{ audio, mayVoice, unsaved, playing: sounding ? playing : null, onPlay: play }}
+          onChange={(parts) => edit({ parts })}
+        />
 
-        {!readOnly && (
-          <div className="bs-panel sticky bottom-4 z-10 flex flex-wrap items-center gap-3 p-3 shadow-lg">
-            <button type="button" className="bs-btn bs-btn-primary" disabled={saving || moving || (!unsaved && stored !== null)} onClick={() => void save()}>
-              {saving ? "Saving…" : "Save"}
-            </button>
-            <input
-              className="cat-select max-w-sm flex-1"
-              aria-label="Note for this version"
-              placeholder="Note for this version (optional)"
-              value={note}
-              disabled={saving}
-              onChange={(event) => setNote(event.target.value)}
-            />
-            <span role="status" className="text-muted-foreground text-sm">
-              {moving ? "Saved" : saved && !unsaved ? `Saved as version ${stored?.version}` : unsaved ? "Unsaved changes" : ""}
-            </span>
-            {problems.length > 0 || badId ? (
-              <span role="alert" className="text-destructive text-sm">
-                Not saved: fix what is marked in red.
-              </span>
-            ) : null}
-            {failure && !failure.problems && (
-              <span role="alert" className="text-destructive text-sm">
-                {newer
-                  ? `Somebody saved version ${newer} while you were editing. Your text is still here, unsaved.`
-                  : !stored && failure.status === 409
-                    ? `A story with the id ${id} exists already. Choose another id.`
-                    : failure.error}
-              </span>
-            )}
-            {newer && (
-              <button
-                type="button"
-                className="bs-btn bs-btn-danger"
-                onClick={() => window.confirm("Drop your changes and load the newer version?") && void loadCurrent()}
-              >
-                Drop mine, load version {newer}
+        {/* One stack, so the queue never covers Save. */}
+        <div className="sticky bottom-4 z-10 grid gap-2">
+          {mayVoice && (
+            <RegenerationPanel queue={audio.batch.queue} note={audio.batch.note} onStop={() => void stopQueue(place)} onDismiss={audio.batch.dropNote} />
+          )}
+          {!readOnly && (
+            <div className="bs-panel flex flex-wrap items-center gap-3 p-3 shadow-lg">
+              <button type="button" className="bs-btn bs-btn-primary" disabled={saving || moving || (!unsaved && stored !== null)} onClick={() => void save()}>
+                {saving ? "Saving…" : "Save"}
               </button>
-            )}
-          </div>
-        )}
+              <input
+                className="cat-select max-w-sm flex-1"
+                aria-label="Note for this version"
+                placeholder="Note for this version (optional)"
+                value={note}
+                disabled={saving}
+                onChange={(event) => setNote(event.target.value)}
+              />
+              <span role="status" className="text-muted-foreground text-sm">
+                {moving ? "Saved" : saved && !unsaved ? `Saved as version ${stored?.version}` : unsaved ? "Unsaved changes" : ""}
+              </span>
+              {problems.length > 0 || badId ? (
+                <span role="alert" className="text-destructive text-sm">
+                  Not saved: fix what is marked in red.
+                </span>
+              ) : null}
+              {failure && !failure.problems && (
+                <span role="alert" className="text-destructive text-sm">
+                  {newer
+                    ? `Somebody saved version ${newer} while you were editing. Your text is still here, unsaved.`
+                    : !stored && failure.status === 409
+                      ? `A story with the id ${id} exists already. Choose another id.`
+                      : failure.error}
+                </span>
+              )}
+              {newer && (
+                <button
+                  type="button"
+                  className="bs-btn bs-btn-danger"
+                  onClick={() => window.confirm("Drop your changes and load the newer version?") && void loadCurrent()}
+                >
+                  Drop mine, load version {newer}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         {readOnly && failure && (
           <p role="alert" className="text-destructive text-sm">
             {failure.error}
           </p>
         )}
 
+        <div {...events}>
+          <audio ref={player} className="hidden" />
+        </div>
+        <StoryBatchDialogs batch={audio.batch} />
         {history && stored && (
           <HistoryDialog
             id={stored.id}

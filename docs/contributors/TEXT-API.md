@@ -506,6 +506,35 @@ the one in the answer.
 `POST /api/v1/stories/{id}/archive` with `{"archived": true}` hides a story and refuses edits;
 `false` brings it back. *Undoing a run* does not cover stories: restore does.
 
+### Voicing a story
+
+A story is voiced once for each teller: a race and gender that can tell it, as `orc-male`. A site
+admin picks the tellers on the Stories page. `GET /api/v1/stories/{id}` answers with `clips`, one per
+spoken line and teller, and the list counts them for each story. A clip's `state` is one of these:
+
+| State | Meaning |
+|---|---|
+| `ready` | its audio says the line's words in the teller's voice |
+| `outdated` | the words or the voice changed since |
+| `missing` | it was never voiced |
+| `no-voice` | the teller has no voice yet |
+
+`dirty` means that a pronunciation the clip uses changed after it was made.
+
+`POST /api/v1/stories/generate` queues audio with a generate token, on your key and within your limits:
+
+```sh
+curl -H "Authorization: Bearer $SPOKEN_TOKEN" \
+  --json '{"items": [{"id": "mankriks-wife"}], "tellers": ["orc-male"], "dryRun": true}' \
+  https://spoken.quest/api/v1/stories/generate
+```
+
+- `items` holds up to 1000 of `{id}`: a story's id, a line's (`st:mankriks-wife:ab12cd34`) or a clip's.
+- `tellers` narrows it to those tellers. Leave it out for all of them.
+- `only` is `needed` unless you send `all`, which voices ready clips again and pays for them again.
+- `label` and `dryRun` work as in `POST /api/v1/{section}/generate`, and so does the answer. Do a dry
+  run first: a long story told by eight tellers is several hundred clips.
+
 ## Undoing a run
 
 ```sh

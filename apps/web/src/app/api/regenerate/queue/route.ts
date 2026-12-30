@@ -16,7 +16,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 
-import { featureDenied } from "@/lib/backstage";
+import { featureDenied, sourceDenied } from "@/lib/backstage";
 import { isSource } from "@/lib/sections";
 import { requireAnyRegenerate, requireSpeaker, requireIn } from "@/lib/generation/authz";
 import { planCatalogue, planQuestsByFilters, queuePlan, type Plan } from "@/lib/generation/batch-plan";
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
       );
     }
     // The quests lines queued by id are barks.
-    const hidden = source === "quests" ? await featureDenied("barks") : null;
+    const hidden = source === "quests" ? await featureDenied("barks") : await sourceDenied(source);
     if (hidden) return hidden;
     plan = await planCatalogue(source, body.lineIds as string[], lang, provider, userId);
   }

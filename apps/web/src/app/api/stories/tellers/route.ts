@@ -1,8 +1,8 @@
 /** Who can tell a story, and with which of the acting team's voices. Changing it is a site admin's. */
 import { readTellers, saveTellers, TellerError } from "@/lib/stories/tellers";
 import { withStoriesSession } from "@/lib/stories/session";
-import { fieldsOf } from "@/lib/stories/api";
 import { invalid } from "@/lib/text-api/respond";
+import { fieldsOf } from "@/lib/text-api/triage";
 
 export const dynamic = "force-dynamic";
 

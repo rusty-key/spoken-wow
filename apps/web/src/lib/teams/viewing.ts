@@ -7,6 +7,7 @@
 import "server-only";
 
 import { query } from "@/lib/db";
+import { sourceReleased } from "@/lib/features";
 import type { Lang } from "@/lib/lang";
 import { memoOnWith } from "@/lib/memo";
 import type { Source } from "@/lib/sections";
@@ -103,6 +104,6 @@ export async function serveViewed(request: Request, source: Source, file: string
   const params = new URL(request.url).searchParams;
   const refused = params.get("team") ? await refuseUnseenTeam(params, lang) : null;
   if (refused) return refused;
-  const perVisitor = (await sharedLangs()).has(lang);
+  const perVisitor = !sourceReleased(source) || (await sharedLangs()).has(lang);
   return serveTake(request, await livePath(source, file, lang), { immutable: false, lang, perVisitor });
 }

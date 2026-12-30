@@ -9,7 +9,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(request: Request, { params }: Params) {
   return withStoriesToken(request, "read", async () => {
     if (new URL(request.url).search) return invalid("this takes no query string: /versions?version= gives an older one");
-    return getStory(await storyIdOf(params));
+    return getStory(await storyIdOf(params), true);
   });
 }
 

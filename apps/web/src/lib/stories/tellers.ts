@@ -39,7 +39,6 @@ export async function readTellers(): Promise<Teller[]> {
   });
 }
 
-/** The enabled tellers of a story for that side. */
 export function tellersOf(tellers: readonly Teller[], side: StoryDoc["teller"]): Teller[] {
   return tellers.filter((teller) => teller.enabled && (side === "any" || teller.side === side));
 }

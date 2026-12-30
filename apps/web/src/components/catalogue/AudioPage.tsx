@@ -6,7 +6,7 @@ import { Tabs } from "@/components/backstage/Tabs";
 import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { useSession } from "@/lib/auth-client";
-import { seesFeature } from "@/lib/features";
+import { seesSection } from "@/lib/features";
 import { langName, localeHref, type Lang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 
@@ -31,9 +31,7 @@ export default function AudioPage({
   const t = useUiText().pages;
   const place = usePlace();
   const { data: session } = useSession();
-  const sections = SECTIONS.filter(
-    (each) => (each !== "barks" && each !== "stories") || seesFeature(session?.user.role, each),
-  );
+  const sections = SECTIONS.filter((each) => seesSection(session?.user.role, each));
   return (
     <main className="bs pb-36">
       <div className="bs-wide">
