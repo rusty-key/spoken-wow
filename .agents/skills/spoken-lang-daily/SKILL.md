@@ -282,7 +282,8 @@ The changed lines are then `stale` or `missing`, and step 6 voices them.
 
 Players report lines from the game (`/<lang>/reports/<section>`, dashboard tile "Open audio
 reports"). Every open report gets an end in this round. Only reports an admin alone can solve may
-stay open (wrong voice, lexicon); those go into the dev log.
+stay open (wrong voice, lexicon), which go into the dev log, and fixes to a split line whose side
+the text does not tell.
 
 ```js
 const reps = await __spoken.reports()   // [{ section, lineId, ids, reports:[{id, category, body, pack, npc, gameText}] }]
@@ -297,7 +298,7 @@ report's text (`body`) and the line's state:
 | Finding | End |
 |---|---|
 | English/no sound/wrong text reported, and the line **now** has text in the language (`isEnglish` false, `skipReason` null), `hasAudio`, not `stale`, and `gameText` equals the text or is empty | `fixed`: a later take fixed it, the player has an older pack (`pack`) |
-| `reportText` says `missing` (client has text the corpus lacks) or `changed` (client text differs) | judge the text as in step 4 or 5. Accept: `acceptReportText(id)` (new), `acceptReportText(id, {lineId, variant})` (fix of the `closest` wording), `acceptReportText(id, {as:"wording"})` (variant, quests only). That sets the report to `fixed`; the line turns `missing`/`stale` and step 6 voices it. Reject: `not_an_issue` |
+| `reportText` says `missing` (client has text the corpus lacks) or `changed` (client text differs) | judge the text as in step 4 or 5. Accept: `acceptReportText(id)` (new), `acceptReportText(id, {lineId, variant})` (fix of the `closest` wording). Where `wordings` has both its `:m` and `:f` line and the text has no `$g`, pass the side the player saw, worked out from the text as in step 5; if the text does not tell, leave the report open and name it in the run's report. For a variant, `acceptReportText(id, {as:"wording"})` (quests only). Accepting sets the report to `fixed`; the line turns `missing`/`stale` and step 6 voices it. Reject: `not_an_issue` |
 | audio does not match the current text (`stale`), or cut off, noisy, wrong stress, a sentence missing | re-voice the line (step 6, quests by filter `line=<lineId>`, else by id), then `fixed` |
 | a typo in the text the audio reads out, confirmed by the language's spelling reference or `gameText` | text fix through the Text API as in step 5b (version 1 only, `expectedVersion`, `note`, `batches.log`), then re-voice, then `fixed` |
 | one word of a **quests** line mispronounced, and the report says clearly how | override with a respelling: `overrideLine(file, lineId, <text with respelling>)`. Change only that one word. Then re-voice, then `fixed`. If an override exists, build on it |
