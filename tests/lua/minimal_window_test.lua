@@ -208,6 +208,29 @@ Expect("a held line says why after its title", Try(function()
     return tostring(M.held:IsShown()) .. " " .. M.held:GetText()
 end), "true • (in combat)")
 env.SoundQueue:RemoveAllSoundsFromQueue()
+Expect("a reason too long for the row leaves the title its room", Try(function()
+    M.tail:SetHeld(string.rep("Waiting ", 30))
+    M.title.text:SetText("One")
+    M.tail:SetCount(0)
+    M.tail:Fit(M.title.text, 200)
+    return tostring(M.held.anchor.x == 3 * 7 + 6) .. " " .. tostring(M.held.anchor.x + M.held.width <= 200)
+end), "true true")
+-- A client that measures a text only as it is set, within the edges it has then.
+Expect("a long title after a short one is measured whole, not in the short one's room", Try(function()
+    local text = M.title.text
+    local ClearAllPoints, SetPoint, SetText = text.ClearAllPoints, text.SetPoint, text.SetText
+    local right, measured
+    function text:ClearAllPoints() right = nil; ClearAllPoints(self) end
+    function text:SetPoint(point, x, ...) if point == "BOTTOMRIGHT" then right = x end; SetPoint(self, point, x, ...) end
+    function text:SetText(value) SetText(self, value); measured = math.min(#value * 7, right and 200 + right or math.huge) end
+    function text:GetStringWidth() return measured end
+    text:SetText("One")
+    M.tail:Fit(text, 200)
+    text:SetText("Wolves Across the Border")
+    M.tail:Fit(text, 200)
+    return M.held.width - (#"• ..." * 7 + 1)
+end), 0)
+M.tail:SetHeld(nil)
 
 ---------------------------------------------------------------- bronze
 -- Bronze Border on Forever: the small window's border, progress line and portrait ring.

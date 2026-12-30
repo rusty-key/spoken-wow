@@ -491,6 +491,16 @@ function Pulse:Stop()
     self.text:SetAlpha(1)
 end
 
+Actions.LEAST = SEPARATOR .. " ..."
+
+--- Sets `words` in `text` and returns the width they take uncut. Set again even where unchanged,
+--- or the client may answer with the width they were last cut to.
+function Actions.WholeWidth(text, words)
+    text:SetWidth(0)
+    text:SetText(words)
+    return text:GetStringWidth() or 0
+end
+
 local Tail = {}
 
 --- The tail for the font strings the window made: `stopped`, its text already set, `count`, and
@@ -501,6 +511,15 @@ function Actions.Tail(stopped, count, held)
     for key, fn in pairs(Tail) do tail[key] = fn end
     tail.hover = Actions.WaitingHover(count)
     tail.pulse = Actions.Pulse(count)
+    if held then
+        held:SetJustifyH("LEFT")
+        held:SetWordWrap(false)
+        tail.heldHover = Actions.Hover(held, function(owner)
+            GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+            GameTooltip:SetText(tail.reason)
+            GameTooltip:Show()
+        end)
+    end
     return tail
 end
 
@@ -559,11 +578,11 @@ function Tail:SetStopped(stopped)
 end
 
 --- Why the line is held back, "• (in combat)", or nil once it may play. A held line with no
---- reason looks exactly like narration that failed.
-function Tail:SetHeld(reason)
-    if not self.held or reason == self.reason then return end
-    self.reason = reason
-    self.held:SetText(reason and SEPARATOR .. " (" .. reason .. ")" or "")
+--- reason looks exactly like narration that failed. A `brief` wait shows dots alone.
+function Tail:SetHeld(reason, brief)
+    if not self.held or (reason == self.reason and brief == self.brief) then return end
+    self.reason, self.brief = reason, brief
+    self.held:SetText(not reason and "" or brief and Actions.LEAST or SEPARATOR .. " (" .. reason .. ")")
 end
 
 --- `waiting` lines behind the one playing: the count says it, fading in when it grew, or
@@ -580,7 +599,7 @@ function Tail:SetCount(waiting)
     self.parts = {}
     if self.held then
         self.held:SetShown(self.reason ~= nil)
-        if self.reason then table.insert(self.parts, self.held) end
+        if self.reason then table.insert(self.parts, self.held) else self.heldHover:Hide() end
     end
     local stoppedShown = self.want or self.alpha > 0
     self.stopped:SetShown(stoppedShown)
@@ -589,10 +608,24 @@ function Tail:SetCount(waiting)
     if waiting > 0 then table.insert(self.parts, self.count) end
 end
 
-function Tail:Room()
-    local room = 0
-    for _, part in ipairs(self.parts) do room = room + (part:GetStringWidth() or 0) + TAIL_GAP end
-    return room
+--- The width the tail takes of `width`, after a text `wanted` wide. The reason is cut short to
+--- leave that text whole, down to its dots.
+function Tail:Room(width, wanted)
+    local held, room = self.held, 0
+    for _, part in ipairs(self.parts) do
+        if part ~= held then room = room + (part:GetStringWidth() or 0) + TAIL_GAP end
+    end
+    if not self.reason then return room end
+    local words = held:GetText()
+    local full = Actions.WholeWidth(held, words) + 1
+    local taken, left = full, width - wanted - room - TAIL_GAP
+    if full > left then
+        taken = math.min(full, math.max(left, Actions.WholeWidth(held, Actions.LEAST) + 1))
+        held:SetText(words)
+    end
+    held:SetWidth(taken)
+    self.heldHover:SetShown(self.brief or taken < full)
+    return room + taken + TAIL_GAP
 end
 
 --- Each part after the last, from `x` along `text`, where the title's words end.
@@ -600,7 +633,7 @@ function Tail:Place(text, x)
     for _, part in ipairs(self.parts) do
         part:ClearAllPoints()
         part:SetPoint("LEFT", text, "LEFT", x + TAIL_GAP, 0)
-        x = x + TAIL_GAP + (part:GetStringWidth() or 0)
+        x = x + TAIL_GAP + ((part == self.held and part:GetWidth() or part:GetStringWidth()) or 0)
     end
 end
 
@@ -632,14 +665,20 @@ function Tail:Finish()
     self.alpha = self.want and 1 or 0
 end
 
---- The tail after `text`, the title in its box `width` wide: the title is cut short, not the tail.
+--- The tail after `text`, the title in its box `width` wide: the reason is cut short first, then
+--- the title.
 function Tail:Fit(text, width)
-    local room = self:Room()
     text:ClearAllPoints()
     text:SetPoint("TOPLEFT")
+    if #self.parts == 0 then
+        text:SetPoint("BOTTOMRIGHT")
+        return
+    end
+    -- Before it has a right edge, which would bound the measure.
+    local wanted = Actions.WholeWidth(text, text:GetText())
+    local room = self:Room(width, wanted)
     text:SetPoint("BOTTOMRIGHT", -room, 0)
-    if room == 0 then return end
-    self:Place(text, math.min(text:GetStringWidth() or 0, math.max(0, width - room)))
+    self:Place(text, math.min(wanted, math.max(0, width - room)))
     self:Paint()
 end
 

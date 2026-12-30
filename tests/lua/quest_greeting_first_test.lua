@@ -100,6 +100,8 @@ local clip = Spoken:GetCurrent()
 Expect("the quest's line is queued", clip and clip.fileName, "101-accept")
 Expect("...and waits while the NPC speaks", Played(), false)
 Expect("...saying why", clip and Spoken:GetHeldReason(clip), VO.L.QUEUE_HELD_GREETING)
+Expect("...as a brief wait, for the windows to show as dots",
+    clip and select(2, _G.SpokenEnv.SoundQueue:GetHeldReason(clip)), true)
 stub.Advance(0.5)
 Expect("it starts once the greeting is over", Played(), true)
 Expect("...and fades the NPC out rather than cutting it", GetCVar("Sound_EnableDialog"), "1")

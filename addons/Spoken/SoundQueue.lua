@@ -396,7 +396,7 @@ local raisedGates = {}
 -- Other addons' gates run here: unguarded, one that raises stops every source each second for the
 -- session, and a `true` breaks the windows, which print the reason after the line.
 local function Ask(gate, clip)
-    local ok, reason = pcall(gate, clip)
+    local ok, reason, brief = pcall(gate, clip)
     if not ok then
         if not raisedGates[gate] then
             raisedGates[gate] = true
@@ -407,21 +407,25 @@ local function Ask(gate, clip)
     if reason and type(reason) ~= "string" then
         return L.HELD_BY_GATE
     end
-    return reason
+    return reason, brief == true
 end
 
 local function FirstReason(list, clip)
     for _, gate in ipairs(list) do
-        local reason = Ask(gate, clip)
+        local reason, brief = Ask(gate, clip)
         if reason then
-            return reason
+            return reason, brief
         end
     end
 end
 
 --- Why the clip is not playing, or nil. Player gates first, then its source's.
+---@return string? reason
+---@return boolean? brief  the windows show dots rather than the reason
 function SoundQueue:GetHeldReason(clip)
-    return FirstReason(gates, clip) or (clip.source and FirstReason(clip.source.gates, clip)) or nil
+    local reason, brief = FirstReason(gates, clip)
+    if not reason and clip.source then reason, brief = FirstReason(clip.source.gates, clip) end
+    return reason, brief
 end
 
 local function StopRetryTicker()

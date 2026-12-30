@@ -173,7 +173,8 @@ function SourceMethods:StopAll()
     SoundQueue:RemoveSource(self)
 end
 
---- A predicate returning a reason to hold one of this source's clips, or nil.
+--- A predicate returning a reason to hold one of this source's clips, or nil; and true after the
+--- reason where the wait lasts seconds and needs no words on screen.
 function SourceMethods:AddGate(fn)
     table.insert(self.gates, fn)
 end

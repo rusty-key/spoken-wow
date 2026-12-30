@@ -371,7 +371,7 @@ function Barks:Setup()
     for _, source in ipairs({ Player.source, Player.gossipSource, Player.chatterSource }) do
         source:AddGate(function()
             if GreetingFirst:IsOn() and Barks:IsWaiting() then
-                return L.QUEUE_HELD_GREETING
+                return L.QUEUE_HELD_GREETING, true
             end
         end)
     end

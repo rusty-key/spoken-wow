@@ -1196,7 +1196,8 @@ function Subtitle:CountWaiting()
     end
 end
 
---- Why the line on screen has not started, or nil: as the windows say it.
+--- Why the line on screen has not started, or nil. In words for a brief wait too: the subtitles
+--- have no tooltip to say it in.
 function Subtitle:Held()
     if self.sample or not self.clip or Transcript.clip ~= self.clip then return nil end
     return SoundQueue:GetHeldReason(self.clip)

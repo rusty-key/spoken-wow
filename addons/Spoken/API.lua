@@ -1327,7 +1327,7 @@ end
 ---@return string?
 function Spoken:GetHeldReason(clip)
     if type(clip) ~= "table" then return nil end
-    return SoundQueue:GetHeldReason(clip)
+    return (SoundQueue:GetHeldReason(clip))
 end
 
 --- Public. Pause the queue. The client has no seek, so the line stops and Resume replays it
@@ -1491,6 +1491,8 @@ end
 --- line, as often as the queue moves and the windows redraw, so keep it cheap. A line it does not
 --- hold plays ahead of one it holds; a line already speaking normally plays on. A gate stays for
 --- the session. Any other true value reads as "waiting", and a gate that raises holds nothing.
+--- With `true` as a second value, for a wait of seconds, the windows show dots and give the reason
+--- in a tooltip.
 function Spoken:AddGate(fn)
     Require(type(fn) == "function", "AddGate needs a function")
     SoundQueue:AddGate(fn)
