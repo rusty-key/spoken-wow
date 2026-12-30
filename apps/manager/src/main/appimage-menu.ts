@@ -3,10 +3,11 @@ import {
   readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync
 } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 
 const OWNER_KEY = 'X-Spoken-AppImage-Launcher'
-const DESKTOP_ID = /^[a-z0-9][a-z0-9._-]*$/i
+const DESKTOP_ID = 'spoken-manager'
+const DESKTOP_FILE = DESKTOP_ID + '.desktop'
 
 function desktopValue(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\r/g, '\\r').replace(/\n/g, '\\n')
@@ -23,7 +24,8 @@ function desktopField(entry: string, key: string): string | undefined {
     ?.split(/\r?\n/).find((line) => line.startsWith(key + '='))?.slice(key.length + 1)
 }
 
-function writeDesktop(directory: string, file: string, entry: string, replace: boolean): void {
+function writeDesktop(file: string, entry: string, replace: boolean): void {
+  const directory = dirname(file)
   mkdirSync(directory, { recursive: true })
   const staging = mkdtempSync(join(directory, '.appimage-menu-'))
   try {
@@ -36,14 +38,18 @@ function writeDesktop(directory: string, file: string, entry: string, replace: b
   }
 }
 
-function desktopEntryExists(dataDir: string, desktopFile: string): boolean {
+function desktopEntryExists(dataDir: string): boolean {
   const directory = join(dataDir, 'applications')
   return existsSync(directory) && readdirSync(directory)
-    .some((name) => name === desktopFile || name.endsWith('-' + desktopFile))
+    .some((name) => name === DESKTOP_FILE || name.endsWith('-' + DESKTOP_FILE))
 }
 
 function appImageDataDir({ XDG_DATA_HOME: dataHome }: NodeJS.ProcessEnv): string {
   return dataHome && isAbsolute(dataHome) ? dataHome : join(homedir(), '.local', 'share')
+}
+
+function launcherFile(env: NodeJS.ProcessEnv): string {
+  return join(appImageDataDir(env), 'applications', DESKTOP_FILE)
 }
 
 function ownedDesktopEntry(file: string): string | undefined {
@@ -52,22 +58,17 @@ function ownedDesktopEntry(file: string): string | undefined {
   if (desktopField(entry, OWNER_KEY) === 'true') return entry
 }
 
-export function updateAppImageMenuPath(desktopId: string, image: string, env = process.env): void {
-  if (!DESKTOP_ID.test(desktopId) || !isAbsolute(image)) return
-  const directory = join(appImageDataDir(env), 'applications')
-  const file = join(directory, desktopId + '.desktop')
+export function updateAppImageMenuPath(image: string, env = process.env): void {
+  if (!isAbsolute(image)) return
+  const file = launcherFile(env)
   const existing = ownedDesktopEntry(file)
   if (!existing) return
 
-  const groups = existing.split(/(\r?\n)(?=\[)/)
-  const index = groups.findIndex((group) => group.startsWith('[Desktop Entry]'))
-  groups[index] = groups[index]!.replace(/^Exec=[^\r\n]*/m, () => desktopExec(image))
-  const entry = groups.join('')
-  if (entry !== existing && ownedDesktopEntry(file) === existing) writeDesktop(directory, file, entry, true)
+  const entry = existing.replace(/^Exec=[^\r\n]*/m, () => desktopExec(image))
+  if (entry !== existing && ownedDesktopEntry(file) === existing) writeDesktop(file, entry, true)
 }
 
 export async function offerAppImageMenu(
-  desktopId: string,
   userData: string,
   confirm: () => Promise<boolean>,
   env: NodeJS.ProcessEnv = process.env,
@@ -75,20 +76,18 @@ export async function offerAppImageMenu(
 ): Promise<void> {
   const { APPIMAGE: image, APPDIR: appDir } = env
   if (platform !== 'linux' || !image || !appDir || !isAbsolute(image) || !isAbsolute(appDir) ||
-      resolve(image) === join(appDir, 'AppRun') || !DESKTOP_ID.test(desktopId)) return
+      resolve(image) === join(appDir, 'AppRun')) return
 
-  const desktopFile = desktopId + '.desktop'
-  const bundledEntry = join(appDir, desktopFile)
+  const bundledEntry = join(appDir, DESKTOP_FILE)
   const bundledIcon = join(appDir, '.DirIcon')
   if (!existsSync(bundledEntry) || !existsSync(bundledIcon) || !statSync(image).isFile()) return
   accessSync(image, constants.X_OK)
 
   const dataDir = appImageDataDir(env)
-  const appsDir = join(dataDir, 'applications')
-  const file = join(appsDir, desktopFile)
-  const iconFolder = join(dataDir, desktopId)
+  const file = launcherFile(env)
+  const iconFolder = join(dataDir, DESKTOP_ID)
   const icon = join(iconFolder, 'appimage-icon.png')
-  const answered = join(userData, desktopId + '.appimage-menu-answered')
+  const answered = join(userData, DESKTOP_ID + '.appimage-menu-answered')
   const original = readFileSync(bundledEntry, 'utf8')
   const name = desktopField(original, 'Name')
   if (!name || desktopField(original, 'Type') !== 'Application') return
@@ -98,7 +97,7 @@ export async function offerAppImageMenu(
     if (existsSync(answered)) return
     const systemDirs = (env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':')
       .filter((dir) => isAbsolute(dir) && !resolve(dir).startsWith(resolve(appDir) + '/'))
-    if ([dataDir, ...systemDirs].some((dir) => desktopEntryExists(dir, desktopFile))) return
+    if ([dataDir, ...systemDirs].some((dir) => desktopEntryExists(dir))) return
     const add = await confirm()
     writeFileSync(answered, '')
     if (!add) return
@@ -122,6 +121,6 @@ export async function offerAppImageMenu(
     if (existing !== undefined && ownedDesktopEntry(file) !== existing) return
     mkdirSync(iconFolder, { recursive: true })
     copyFileSync(bundledIcon, icon)
-    writeDesktop(appsDir, file, entry, existing !== undefined)
+    writeDesktop(file, entry, existing !== undefined)
   }
 }

@@ -143,15 +143,14 @@ export class ManagerUpdater {
     u.on('download-progress', (p: { percent: number }) => this.publish({ state: 'downloading', percent: Math.round(p.percent) }))
     u.on('update-downloaded', (info: { version: unknown }) => this.publish({ state: 'ready', version: String(info.version) }))
     u.on('error', (err: unknown) => this.failed(err))
-    if (this.platform === 'linux') {
-      u.on('appimage-filename-updated', (path: string) => {
-        try {
-          this.opts.onAppImageFilenameUpdated?.(path)
-        } catch (err) {
-          log('Could not update the AppImage launcher:', err)
-        }
-      })
-    }
+    u.on('appimage-filename-updated', (path: string) => {
+      // electron-updater emits this in the middle of the install, so a throw would abort it.
+      try {
+        this.opts.onAppImageFilenameUpdated?.(path)
+      } catch (err) {
+        log('Could not update the AppImage launcher:', err)
+      }
+    })
     this.updater = u
     return u
   }

@@ -1,10 +1,10 @@
 import { strict as assert } from 'node:assert'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, it } from 'vitest'
+import { beforeEach, describe, it } from 'vitest'
 import { offerAppImageMenu, updateAppImageMenuPath } from '../src/main/appimage-menu'
 import { ManagerUpdater } from '../src/main/updater'
+import { tmpDir } from './helpers'
 
 // Windows paths hold backslashes, which the launcher's Exec line escapes.
 describe.skipIf(process.platform === 'win32')('AppImage application menu', () => {
@@ -19,14 +19,14 @@ describe.skipIf(process.platform === 'win32')('AppImage application menu', () =>
   let accept: boolean
 
   function offer(platform: NodeJS.Platform = 'linux'): Promise<void> {
-    return offerAppImageMenu(id, userData, async () => {
+    return offerAppImageMenu(userData, async () => {
       prompts += 1
       return accept
     }, env, platform)
   }
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'appimage-menu-test-'))
+    root = tmpDir('appimage-menu-test-')
     dataDir = join(root, 'data')
     userData = join(root, 'profile')
     appsDir = join(dataDir, 'applications')
@@ -43,8 +43,6 @@ describe.skipIf(process.platform === 'win32')('AppImage application menu', () =>
     prompts = 0
     accept = true
   })
-
-  afterEach(() => rmSync(root, { recursive: true, force: true }))
 
   it('registers the real AppImage and a persistent icon after one confirmation', async () => {
     await offer()
@@ -98,7 +96,7 @@ describe.skipIf(process.platform === 'win32')('AppImage application menu', () =>
       send: () => undefined,
       platform: 'linux',
       env,
-      onAppImageFilenameUpdated: (image) => updateAppImageMenuPath(id, image, env),
+      onAppImageFilenameUpdated: (image) => updateAppImageMenuPath(image, env),
       loadUpdater: async () => ({
         setFeedURL: () => undefined,
         autoDownload: true,

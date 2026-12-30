@@ -21,7 +21,6 @@ import { isOurPage as isOurPageUrl, type AppPage } from './trust'
 import { fetchWithLimit, managerUpdateOnTheWire, startUpdater } from './updater'
 import { t } from './i18n'
 
-const DESKTOP_ID = 'spoken-manager'
 app.setName('Spoken Manager')
 if (process.platform === 'win32') app.setAppUserModelId('one.rusty.spoken.manager')
 
@@ -37,7 +36,6 @@ const DEV_URL = process.env.ELECTRON_RENDERER_URL
 let service: ManagerService | null = null
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
-let appImageMenuChecked = false
 const iconPath = (): string => path.join(app.getAppPath(), 'build', 'icon.png')
 // Each state is sent once, so a window opened later (macOS, from the Dock) reads it from the snapshot.
 let updaterState: UpdaterState = { state: 'idle' }
@@ -198,6 +196,18 @@ function applySettings(settings: Settings, previous: Settings): void {
   syncTray(settings.minimizeToTray)
 }
 
+async function confirmAppImageMenu(win: BrowserWindow): Promise<boolean> {
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    title: 'Spoken Manager',
+    message: t('appImageMenu.question'),
+    buttons: [t('appImageMenu.add'), t('appImageMenu.skip')],
+    defaultId: 1,
+    cancelId: 1
+  })
+  return response === 0
+}
+
 function createWindow(startHidden = false): BrowserWindow {
   const chrome = windowChrome(process.platform)
   const win = new BrowserWindow({
@@ -230,22 +240,6 @@ function createWindow(startHidden = false): BrowserWindow {
   })
   win.on('maximize', () => win.webContents.send(CHANNELS.windowMaximized, true))
   win.on('unmaximize', () => win.webContents.send(CHANNELS.windowMaximized, false))
-
-  win.once('show', () => {
-    if (!app.isPackaged || appImageMenuChecked) return
-    appImageMenuChecked = true
-    void offerAppImageMenu(DESKTOP_ID, app.getPath('userData'), async () => {
-      const { response } = await dialog.showMessageBox(win, {
-        type: 'question',
-        title: 'Spoken Manager',
-        message: t('appImageMenu.question'),
-        buttons: [t('appImageMenu.add'), t('appImageMenu.skip')],
-        defaultId: 1,
-        cancelId: 1
-      })
-      return response === 0
-    }).catch((err) => log('Could not register the AppImage launcher:', err))
-  })
 
   win.once('ready-to-show', () => {
     if (!startHidden) win.show()
@@ -339,14 +333,21 @@ if (!app.requestSingleInstanceLock()) {
     service.startSharing()
     service.startPeriodicRefresh()
 
-    mainWindow = createWindow(process.argv.includes(HIDDEN_ARG) && service.settings.minimizeToTray)
+    const win = createWindow(process.argv.includes(HIDDEN_ARG) && service.settings.minimizeToTray)
+    mainWindow = win
+    if (app.isPackaged) {
+      win.once('show', () => {
+        void offerAppImageMenu(dataPath, () => confirmAppImageMenu(win))
+          .catch((err) => log('Could not register the AppImage launcher:', err))
+      })
+    }
 
     const svc = service
     void startUpdater({
       isPackaged: app.isPackaged,
       appVersion: app.getVersion(),
       autoUpdateManager: () => svc.settings.autoUpdateManager,
-      onAppImageFilenameUpdated: (image) => updateAppImageMenuPath(DESKTOP_ID, image),
+      onAppImageFilenameUpdated: (image) => updateAppImageMenuPath(image),
       // Chromium's fetch, so the feed read follows the proxy too.
       fetchText: (url) => fetchWithLimit(url, chromiumFetch),
       // electron-updater sends through a session of its own, so it has to wait for the proxy separately.
