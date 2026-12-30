@@ -36,6 +36,33 @@ export async function teamIn(userId: string, lang: string, client?: Pick<ClientB
   return (await memberTeams(userId, client)).get(lang) ?? null;
 }
 
+const requests = new WeakMap<object, Map<string, Promise<Teams>>>();
+
+/**
+ * memberTeams, read once per request. Read again after the permission check, somebody removed in
+ * between would be in no team, and what they were allowed to write in Retail would go to Classic.
+ * Keyed on headers(), which Next answers with one object for the whole request: React's cache
+ * keeps nothing in a route handler.
+ */
+export async function requestTeams(userId: string): Promise<Teams> {
+  let request: object;
+  try {
+    request = await headers();
+  } catch (error) {
+    if (outsideRequest(error)) return memberTeams(userId);
+    throw error;
+  }
+  const people = requests.get(request) ?? new Map<string, Promise<Teams>>();
+  requests.set(request, people);
+  const known = people.get(userId);
+  if (known) return known;
+  const read = memberTeams(userId);
+  people.set(userId, read);
+  // A failed read must not fail the rest of the request.
+  read.catch(() => people.delete(userId));
+  return read;
+}
+
 export function asTeams<T>(teams: Teams, work: () => Promise<T>): Promise<T> {
   return scope.run(teams, work);
 }
@@ -59,7 +86,7 @@ const sessionTeams = cache(async (): Promise<Teams> => {
   const { currentSession } = await import("@/lib/session");
   const session = await currentSession();
   if (!session) return NONE;
-  const member = await memberTeams(session.user.id);
+  const member = await requestTeams(session.user.id);
   if (!isAdmin(session.user.role)) return member;
   const { siteOwnerTeams } = await import("./address-team");
   return siteOwnerTeams(member);
