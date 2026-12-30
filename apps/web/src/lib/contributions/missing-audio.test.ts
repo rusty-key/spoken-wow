@@ -187,6 +187,19 @@ describe("missingAudioRanking", () => {
       expect(await voiced()).toEqual([[lineA, true]]);
     });
 
+    // English carries "no-voice" for the whole line; a translation carries no reason at all.
+    it.each([null, "no-voice"])("does not wait for a model slot when the line's skipReason is %s", async (skipReason) => {
+      await spokenBy("warrior", "warrior");
+      await asSystem.query(`update "npc" set "race" = 'model-692', "flavor" = null where "npcId" = $1`, [npcs[1]]);
+      await asSystem.query(
+        `update "quest_line" set "skipReason" = $2::text, "generatable" = $2::text is null where "lineId" = $1`,
+        [lineA, skipReason],
+      );
+      expect(await voiced()).toEqual([[lineA, false]]);
+      await take(plainFile, lineA);
+      expect(await voiced()).toEqual([[lineA, true]]);
+    });
+
     it("stays not voiced when no speaker has an assigned voice", async () => {
       await spokenBy("nosuchflavor");
       expect(await voiced()).toEqual([[lineA, false]]);

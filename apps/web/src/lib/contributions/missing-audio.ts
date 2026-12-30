@@ -11,6 +11,7 @@
  * Server-side only: it writes.
  */
 import { audioRelPath } from "@/lib/audio";
+import type { CorpusLine } from "@/lib/corpus";
 import { db, queryIn } from "@/lib/db";
 import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
@@ -21,6 +22,7 @@ import { liveQuestTakes } from "@/lib/quests/live-takes";
 import { matchingLines } from "@/lib/search";
 import { tableOf } from "@/lib/tables";
 import { gameOf, ownerOrAll } from "@/lib/teams/store";
+import { loadRoster } from "@/lib/voices/roster-store";
 
 import type { Submission } from "./contributions";
 import { baseLineId } from "./naming";
@@ -120,30 +122,6 @@ async function hiddenLines(packLang: string): Promise<string[]> {
   }
 }
 
-const filesKey = Symbol.for("spoken.quests-files-by-line");
-
-/**
- * Keyed by the plain id players' packs send. Nothing can generate a file for a speaker with no
- * assigned voice, so it counts only where no other speaker can be voiced.
- */
-async function filesByLine(lang: Lang): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
-  const quests = await corpus(lang);
-  return memoOn(filesKey, quests.lines, () => {
-    const files = new Map<string, Set<string>>();
-    const voiceable = new Set(
-      quests.lines.filter((line) => line.skipReason !== "no-voice").map((line) => baseLineId(line.lineId)),
-    );
-    for (const line of quests.lines) {
-      const id = baseLineId(line.lineId);
-      if (line.skipReason === "no-voice" && voiceable.has(id)) continue;
-      const known = files.get(id);
-      if (known) known.add(audioRelPath(line));
-      else files.set(id, new Set([audioRelPath(line)]));
-    }
-    return files;
-  });
-}
-
 /**
  * By file, not the take's lineId: a take in another voice carries `{lineId}~{voice}`, and one in a
  * voice no NPC has any more stays live. The catalogue lists no books, so theirs keep the lineId answer.
@@ -151,10 +129,19 @@ async function filesByLine(lang: Lang): Promise<ReadonlyMap<string, ReadonlySet<
 async function voicedByFile(packLang: string, rows: MissingAudioRow[]): Promise<MissingAudioRow[]> {
   if (rows.length === 0 || !(await knownLang(packLang))) return rows;
   try {
-    const [files, { voiced }] = await Promise.all([filesByLine(packLang), liveQuestTakes(packLang)]);
+    const [quests, roster, { voiced }] = await Promise.all([corpus(packLang), loadRoster(packLang), liveQuestTakes(packLang)]);
+    // Not skipReason: a model slot's row may carry none, and English's "no-voice" marks every speaker
+    // of the line. A row with no race keeps the voice it was written with, which the roster may read.
+    const hasVoice = (line: CorpusLine) => line.race !== "" && roster.isRead(line.voice);
+    const linesOf = new Map<string, CorpusLine[]>(rows.map((row) => [row.lineId, []]));
+    for (const line of quests.lines) linesOf.get(baseLineId(line.lineId))?.push(line);
     return rows.map((row) => {
-      const own = files.get(row.lineId);
-      return own ? { ...row, voiced: [...own].every((file) => voiced.has(file)) } : row;
+      const lines = linesOf.get(row.lineId) ?? [];
+      if (lines.length === 0) return row;
+      // Nothing can generate a file for a speaker with no voice, so it must not hold back the others.
+      const voiceable = lines.filter(hasVoice);
+      const needed = voiceable.length > 0 ? voiceable : lines;
+      return { ...row, voiced: needed.every((line) => voiced.has(audioRelPath(line))) };
     });
   } catch (error) {
     if (isCorpusEmpty(error)) return rows;
