@@ -145,13 +145,21 @@ async function momentLines(
     );
 }
 
-/** Lines whose text in `lang` (localeText: what that client shows) reads as `text`. */
+/**
+ * Lines whose text in `lang` (localeText: what that client shows) reads as `text`. An earlier version
+ * counts only while no later one has a client text: a live version can lack its own, but one a later
+ * text replaced can be another line's.
+ */
 export function linesByText(game: Game, q: Queryable, lang: Lang, text: string, speaker: GossipSpeaker) {
   return momentLines(
     game,
     q,
-    `select "lineId" from ${tableOf(game, "quest_line")}
-      where "lang" = $1 and "source" = 'gossip' and gossip_norm(coalesce("localeText", '')) = gossip_norm($2)`,
+    `select l."lineId" from ${tableOf(game, "quest_line")} l
+      where l."lang" = $1 and l."source" = 'gossip' and gossip_norm(coalesce(l."localeText", '')) = gossip_norm($2)
+        and (l."isCurrent" or not exists (
+          select 1 from ${tableOf(game, "quest_line")} n
+           where n."lineId" = l."lineId" and n."variant" = l."variant" and n."lang" = l."lang"
+             and n."version" > l."version" and n."localeText" is not null))`,
     [lang, text],
     lang,
     speaker,

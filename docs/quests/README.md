@@ -1418,7 +1418,8 @@ rest. Once written, a contribution cannot
 be moved back to new. Rejecting it ignores every line it wrote, reason `Rejected contribution
 #N`: in its language, or in every language for an English row, so it needs the same right an
 ignore does (`ignore` in the language; for English, whoever configures generation). A line it
-only added a speaker to is ignored whole. Rows, takes and audio stay, so lifting the ignore in
+only added a speaker to is ignored whole. A line whose client text was replaced since is left alone,
+so the text that corrected it keeps its voice. Rows, takes and audio stay, so lifting the ignore in
 the explorer brings the line back.
 
 A quest row is accepted the same way whatever language its client was in. A line is the
@@ -1445,7 +1446,8 @@ A gossip row, in any language, is matched in three steps (`apps/web/src/lib/cont
 
 1. **By its words:** a line the language already has with the same text, case and spacing
    aside, spoken by the same race and gender. English asks the catalogue, as it always has; another
-   language asks its own rows' `localeText`.
+   language asks its own rows' `localeText`: the live version's, and an earlier one's only while no
+   later version has any.
 2. **By BroadcastText:** the lowest id whose text in the language reads the same, in the form the
    NPC's sex shows (`text` for male, `text1` for female, either side of a `$g` or `$u` branch, or
    the `$u` unresolved, as the client sends it), then a line of that id (`gossip_broadcast`)

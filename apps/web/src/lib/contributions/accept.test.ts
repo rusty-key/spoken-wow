@@ -1310,6 +1310,7 @@ describe("resolveContribution: a greeting whose English line a reviewer picked",
   afterEach(async () => {
     const ids = [own, others, split].flatMap((id) => [id, `${id}:m`, `${id}:f`]);
     await asSystem.query(`delete from "activity" where "lineId" = any($1::text[])`, [ids]);
+    await asSystem.query(`delete from "line_ignore" where "lineId" = any($1::text[])`, [ids]);
     await asSystem.query(`delete from "quest_line_speaker" where "lineId" = any($1::text[])`, [ids]);
     await asSystem.query(`delete from "quest_line" where "lineId" = any($1::text[])`, [ids]);
     await asSystem.query(
@@ -1517,9 +1518,72 @@ describe("resolveContribution: a greeting whose English line a reviewer picked",
     expect(await reopening).toMatchObject({ ok: false, reason: "one-way" });
   });
 
+  /** A greeting of the NPC with no pick, which the matcher alone places. */
+  async function sentAgain(text: string): Promise<number> {
+    const id = await contribution(`npc:${npcId}`, text, { kind: "creature", npc: `${npcId} Test Speaker` });
+    await asSystem.query(`update "contribution" set "locale" = $2 where "id" = $1`, [id, LOCALE]);
+    return id;
+  }
+
+  // The matcher asks for a speaker of the NPC's race, which the fixture's is not.
+  const speakAsNpc = (lineId: string) =>
+    asSystem.query(`update "quest_line_speaker" set "race" = 'tauren', "voice" = 'tauren-male-warrior' where "lineId" = $1`, [lineId]);
+
+  const mintedFor = (text: string) => gossipLineId(localizedGossipStem(LOCALE, gossipHash(text, "tauren", "male")));
+
+  it("gives a replaced text sent again a line of its own", async () => {
+    await speakAsNpc(own);
+    const wrong = `Texto errado ${base}.`;
+    expect(await keep(await picked(own), { lineId: own, replaces: null }, wrong)).toMatchObject({ ok: true });
+    await replacing(own);
+    expect(await keep(await sentAgain(wrong))).toMatchObject({ ok: true });
+    expect((await translated(mintedFor(wrong))).map((row) => [row.text, row.isCurrent])).toEqual([[wrong, true]]);
+  });
+
+  it.each([
+    ["an earlier version has, when no later one has any", null, 1],
+    ["its live version has, though a later one has another", "Outra.", 0],
+  ])("matches a line by the client text %s", async (_, later, live) => {
+    await speakAsNpc(own);
+    const shown = `Texto do jogo ${base}.`;
+    await translation(own, 1, live === 0);
+    await translation(own, 2, live === 1);
+    await asSystem.query(
+      `update "quest_line" set "localeText" = case "version" when 1 then $3 else $4 end where "lineId" = $1 and "lang" = $2`,
+      [own, LOCALE, shown, later],
+    );
+    expect(await keep(await sentAgain(shown))).toMatchObject({ ok: true });
+    expect(await translated(mintedFor(shown))).toEqual([]);
+  });
+
+  async function ignoredIn(lineId: string): Promise<string[]> {
+    const { rows } = await asSystem.query<{ lineId: string }>(
+      `select "lineId" from "line_ignore" where "lineId" = any($1::text[]) order by 1`,
+      [[lineId, `${lineId}:m`, `${lineId}:f`]],
+    );
+    return rows.map((row) => row.lineId);
+  }
+
+  it.each([true, false])("drops a first translation since replaced without silencing the line (may ignore: %s)", async (mayIgnore) => {
+    const wrong = await picked(own);
+    expect(await keep(wrong, { lineId: own, replaces: null }, "Texto errado.")).toMatchObject({ ok: true });
+    await replacing(own);
+    expect(await resolveContribution("classic", wrong, "rejected", RESOLVER, undefined, mayIgnore)).toMatchObject({ ok: true });
+    expect(await ignoredIn(own)).toEqual([]);
+    expect((await translated(own)).find((row) => row.isCurrent)?.text).toBe(SENT);
+  });
+
+  it("still silences the line when the dropped translation is what its client shows under an edit", async () => {
+    const id = await picked(own);
+    expect(await keep(id, { lineId: own, replaces: null })).toMatchObject({ ok: true });
+    await edit(own, `${SENT} Sim.`);
+    expect(await resolveContribution("classic", id, "rejected", RESOLVER)).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await takeBack(id, "rejected")).toMatchObject({ ok: true });
+    expect(await ignoredIn(own)).toEqual([own]);
+  });
+
   it("matches no line by an undone replacement's text", async () => {
-    // The matcher asks for a speaker of the NPC's race, which the fixture's is not.
-    await asSystem.query(`update "quest_line_speaker" set "race" = 'tauren', "voice" = 'tauren-male-warrior' where "lineId" = $1`, [own]);
+    await speakAsNpc(own);
     await translation(own);
     const id = await replacing(own);
     await restoreQuestText(own, 0, LOCALE, 1, null);

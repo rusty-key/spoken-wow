@@ -75,6 +75,7 @@ import {
   baseLineId,
   lineIdentityFor,
   momentOf,
+  momentSql,
   playerGenderForms,
   questWordingFileName,
   questWordingLineId,
@@ -875,7 +876,36 @@ async function nameAsShown(game: Game, client: PoolClient, contribution: Contrib
 }
 
 /**
- * Ignore every line a quests contribution wrote, in its language, or in every language for an
+ * The lines a quests contribution wrote that are still its own. Not one whose client text another
+ * contribution or an import has since replaced: ignoring it would silence the text that corrected this
+ * one. An edit keeps the client text, so a line edited since still counts.
+ */
+async function writtenLines(game: Game, client: PoolClient, contribution: Contribution): Promise<string[]> {
+  const { rows } = await client.query<{ lineId: string }>(
+    `with wrote as (
+       select "lineId", "lang", "variant", "localeText" from ${tableOf(game, "quest_line")}
+        where "origin" = 'contributed' and "note" = $2
+     ), replaced as (
+       select ${momentSql(`w."lineId"`)} as "moment" from wrote w
+         join ${tableOf(game, "quest_line")} l
+           on l."lang" = w."lang" and l."variant" = w."variant" and l."isCurrent"
+          and ${answersQuestMomentSql(`l."lineId"`, momentSql(`w."lineId"`))}
+        group by w."lineId", w."localeText"
+       having bool_and(l."localeText" <> w."localeText")
+     )
+     select "lineId" from (
+       select "lineId" from ${tableOf(game, "quest_line_speaker")} where "contributionId" = $1
+       union
+       select "lineId" from wrote
+     ) lines
+      where ${momentSql(`"lineId"`)} not in (select "moment" from replaced)`,
+    [contribution.id, noteFor(contribution.id)],
+  );
+  return rows.map((row) => row.lineId);
+}
+
+/**
+ * Ignore `lines`, the ones a quests contribution wrote (writtenLines), in its language, or in every language for an
  * English row. A line it only added a speaker to is ignored whole, whoever else speaks it.
  * The ignores are the language's, which every team of it honours, whichever team the rejecter
  * works in; their activity is filed under `owner`. In Retail they are `owner`'s, English row or
@@ -885,23 +915,18 @@ async function ignoreWrittenLines(
   game: Game,
   client: PoolClient,
   contribution: Contribution,
+  lines: readonly string[],
   userId: string,
   owner: TeamId | undefined,
   acting: TeamId | typeof ALL_TEAMS,
 ): Promise<void> {
-  const { rows } = await client.query<{ lineId: string }>(
-    `select "lineId" from ${tableOf(game, "quest_line_speaker")} where "contributionId" = $1
-     union
-     select "lineId" from ${tableOf(game, "quest_line")} where "origin" = 'contributed' and "note" = $2`,
-    [contribution.id, noteFor(contribution.id)],
-  );
   const spoken = isLang(contribution.locale) ? contribution.locale : BASE_LANG;
   const wholeLanguage = game === DEFAULT_GAME;
   const lang = wholeLanguage && spoken === BASE_LANG ? null : spoken;
   // Only ALL_TEAMS writes a row with no team.
   await actAs(client, ALL_TEAMS);
   await asTeam(lang, owner, async () => {
-    for (const { lineId } of rows) {
+    for (const lineId of lines) {
       await writeIgnore(lineId, `Rejected ${noteFor(contribution.id)}`, userId, { lang, client, wholeLanguage });
     }
   });
@@ -1243,9 +1268,10 @@ export async function resolveContribution(
     // lifting the ignore in the explorer undoes it.
     let ignored = false;
     if (written && status !== "accepted") {
-      if (status === "rejected" && contribution.source === "quests" && mayIgnore) {
-        await ignoreWrittenLines(game, client, contribution, userId, lang ? owners.get(lang) : undefined, team);
-        ignored = true;
+      const lines = status === "rejected" && contribution.source === "quests" ? await writtenLines(game, client, contribution) : null;
+      if (lines && (mayIgnore || lines.length === 0)) {
+        await ignoreWrittenLines(game, client, contribution, lines, userId, lang ? owners.get(lang) : undefined, team);
+        ignored = lines.length > 0;
       } else {
         await client.query("rollback");
         return {
