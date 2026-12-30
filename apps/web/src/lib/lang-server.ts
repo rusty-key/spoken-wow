@@ -15,7 +15,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
 import { signInHref } from "@/lib/auth-return";
-import { BASE_LANG, isLang, localeHref, stripLang, type Lang, type Place } from "@/lib/lang";
+import { allLangs, BASE_LANG, isLang, localeHref, stripLang, type Lang, type Place } from "@/lib/lang";
 import { loadLanguages } from "@/lib/languages/catalogue";
 import { isEnabled } from "@/lib/languages/store";
 import { currentSession } from "@/lib/session";
@@ -133,14 +133,25 @@ export async function requestPlace(lang: Lang): Promise<Place> {
 /**
  * For every page showing a team's work. A member of another team of the language is sent to the
  * same page of their own: links from pages naming no team (the front page, the addons) name the
- * core team. Anyone in none of its teams gets a 404.
+ * core team. Anyone in none of its teams gets a 404, unless `anywhere` is given: the viewer of a page
+ * open to a maintainer of any language, who is sent to the same page in a language they work in.
  */
-export async function requireSeenTeam(lang: Lang): Promise<void> {
+export async function requireSeenTeam(lang: Lang, anywhere: Viewer | null = null): Promise<void> {
   const { maySeeTeam } = await import("@/lib/teams/viewing");
   if (await maySeeTeam(lang, await pageTeam(lang))) return;
-  const own = await ownPlace(lang);
+  const own = (await ownPlace(lang)) ?? (await workPlace(anywhere));
   if (!own) notFound();
   await samePageAt(own);
+}
+
+/** The first language the viewer works in and has a team's page to open, or null. */
+async function workPlace(viewer: Viewer | null): Promise<Place | null> {
+  for (const lang of allLangs()) {
+    // A text maintainer is in no team, so a language with several has no page for them.
+    const place = worksIn(viewer, lang) ? await ownPlace(lang) : null;
+    if (place) return place;
+  }
+  return null;
 }
 
 /**

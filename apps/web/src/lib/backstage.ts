@@ -18,14 +18,16 @@ import { currentSession } from "@/lib/session";
 
 /**
  * Sends somebody signed out to sign in, and a member without a grant to their profile. Checks
- * the address's team too: a client navigation between teams of one language skips the layout.
+ * the address's team too: a client navigation between teams of one language skips the layout. A
+ * maintainer of other languages only is sent to theirs, since the front page's button names none.
  */
 export async function requireBackstage(lang: Lang): Promise<void> {
   const place = await pagePlace(lang);
   const session = await currentSession();
   if (!session) await redirectToSignIn(place);
-  if (!seesBackstage(await viewerOf(session))) redirect(localeHref(place, "/profile"));
-  await requireSeenTeam(lang);
+  const viewer = await viewerOf(session);
+  if (!seesBackstage(viewer)) redirect(localeHref(place, "/profile"));
+  await requireSeenTeam(lang, viewer);
 }
 
 /** The 401 or 403 an explorer's route returns instead of its rows, or null to go on. */
