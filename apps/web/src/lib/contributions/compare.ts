@@ -50,12 +50,12 @@ const GENDER = /\$[gGuU]\s*([^:;]*?)\s*:\s*([^;]*?)\s*;/g;
 
 const PARTICLE_ESCAPE = /^\|1([^;]+);([^;]+);(.*)$/;
 
-/** The forms of a Korean ending glued to a slot, or undefined for any other text. */
+/** The forms of a Korean ending glued to a slot. */
 function endingsOf(value: string): string[] | undefined {
   const escape = value.match(PARTICLE_ESCAPE);
   if (escape) return [escape[1] + escape[3], escape[2] + escape[3]];
   if (!/^\p{sc=Hangul}+$/u.test(value)) return undefined;
-  return [...new Set([value, ...PARTICLE_PAIRS.filter((pair) => pair.includes(value)).flat()])];
+  return [value, ...PARTICLE_PAIRS.filter((pair) => pair.includes(value)).flat()];
 }
 
 function tokenOf(value: string, glued: boolean): Token {
@@ -66,7 +66,7 @@ function tokenOf(value: string, glued: boolean): Token {
   return { kind: /^[\p{L}\p{N}\p{M}]/u.test(value) ? "word" : "mark", value };
 }
 
-function placedTokens(text: string): { token: Token; start: number; end: number }[] {
+function placedTokens(text: string) {
   const placed: { token: Token; start: number; end: number }[] = [];
   for (const { 0: value, index: start } of text.matchAll(TOKEN)) {
     const last = placed.at(-1);
