@@ -1400,7 +1400,10 @@ mountains") is marked from its row on the corrections tab, per language (`quest_
 migration 0105). From then on that language's intake puts the word back wherever a `$c` (frFR's
 `$cs` too) lines up with one to three plain words in the corpus line, before the row is
 deduplicated, and marking does the same to the quest's rows in that language still waiting
-(`lib/contributions/class-words.ts`). A `$c` in a sentence the corpus lacks stays. On that tab a
+(`lib/contributions/class-words.ts`). A `$c` in a sentence the corpus lacks stays. Where koKR glues an
+ending to the slot (`$C들`, `$C를`, `$C|1이여;여;`), the slot stands for a word with that ending, a
+particle in either form, both here and where intake decides whether the corpus already has the line
+(`lib/contributions/compare.ts`). On that tab a
 moderator can also edit the player's text in place before accepting it; `raw` keeps the paste as
 sent, and a refused accept puts the text back. The contribution's id on its speaker row, or its note on the first
 version of a line it wrote without one, is the mark, not the line's origin, because an edit
