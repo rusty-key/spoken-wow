@@ -43,11 +43,15 @@ const poolKey = Symbol.for("wow-voiceover.pool");
 type PoolHolder = { [poolKey]?: Pool };
 
 /** For the pool and for connections of their own, such as the team listener's LISTEN. */
-export function connectionOptions(): { connectionString?: string; options?: string } {
+export function connectionOptions(): { connectionString?: string; options: string } {
   return {
     connectionString: process.env.DATABASE_URL,
-    // Lets tests and CI act as the unprivileged app role, so row-level security applies to them.
-    ...(process.env.DATABASE_ROLE ? { options: `-c role=${process.env.DATABASE_ROLE}` } : {}),
+    options: [
+      // Compiling a catalogue build takes Postgres longer than running it.
+      "-c jit=off",
+      // Lets tests and CI act as the unprivileged app role, so row-level security applies to them.
+      ...(process.env.DATABASE_ROLE ? [`-c role=${process.env.DATABASE_ROLE}`] : []),
+    ].join(" "),
   };
 }
 

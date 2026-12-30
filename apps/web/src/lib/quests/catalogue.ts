@@ -169,8 +169,7 @@ export type Around = { questId: number } | { npcId: number };
 /**
  * Every line id of each moment with a line of the quest or the NPC. Whole moments, because
  * voiced() and withSoleSpeakers decide a row by its moment's other rows. Ids rather than a join
- * on the moment, which the planner misestimates by millions of rows and then spends most of a
- * second on JIT.
+ * on the moment, which the planner misestimates by millions of rows.
  */
 async function linesAround(game: Game, around: Around): Promise<string[]> {
   const rows = await query<{ lineId: string }>(
@@ -374,7 +373,8 @@ async function buildTranslated(game: Game, lang: Lang, around?: string[]): Promi
             e."questTitle" as "englishTitle", s."npcName" as "englishName"
        from "lines" ln
        join ${speakers} s on s."key" = ln."moment" and s."variant" = 0
-       left join ${tableOf(game, "quest_line")} t on t."id" = ln."ownId"
+       -- The id implies the language, but without it Postgres reads every language's rows.
+       left join ${tableOf(game, "quest_line")} t on t."id" = ln."ownId" and t."lang" = $1
        -- The English it translates: the same line, else the moment's plain one, else its male one.
        left join lateral (
          select * from ${tableOf(game, "quest_line")} e
