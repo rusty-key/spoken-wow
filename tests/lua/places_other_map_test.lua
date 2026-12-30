@@ -160,5 +160,19 @@ ZoneChanged()
 Expect("...as it does where only the minimap names the room", Z:IsFound(1429, "northshire abbey"), true)
 Expect("a Main Hall in another zone is not the abbey", (Z:ResolveAreaKey("Main Hall", 1423)), "main hall")
 
+---------------------------------------------------------------- the abbey, then the zone around it
+Z = Boot()
+SpokenPlacesAudioPacks.SpokenPlacesAudio.zones[1429] = { file = "1429\\zone", len = 80 }
+Z:Set("autoplayExplored", true)
+stub.SetZone({ map = 1429, zone = "Elwynn Forest", subzone = "Main Hall" })
+ZoneChanged()
+Expect("on Once, entering the abbey reads the abbey", Playing(), "s:1429:northshire abbey")
+Expect("...and not Elwynn Forest", Spoken:GetQueueSize(), 1)
+stub.Advance(90)
+stub.SetZone({ map = 1429, zone = "Elwynn Forest", subzone = "" })
+ZoneChanged()
+Expect("...which is read on its open ground", Playing(), "z:1429")
+Z:Set("autoplayExplored", false)
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll places on another map tests passed")

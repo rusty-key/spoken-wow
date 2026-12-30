@@ -93,18 +93,50 @@ stub.Advance(2)
 Expect("once the map settles on the valley, it is greeted", Spoken:IsPlaying(), true)
 C_Map.GetMapInfo = getMapInfo
 
--- With `autoplayExplored` on, a new character's zone is read after its valley at login,
--- and the game's discovery of the zone, when the character walks out into it, reads nothing.
+-- With `autoplayExplored` on, the valley alone is read: the zone waits until the character walks
+-- out of it, and the game's discovery of the zone then reads it once.
 local Z = Boot(VALLEY, 1, nil)
 Z:Set("autoplayExplored", true)
 stub.Advance(2)
 local current = Spoken:GetCurrent()
-Expect("with `autoplayExplored` on, the valley is read first",
-    current and current.key, "s:1411:valley of trials")
-Expect("...and the zone after it", Spoken:GetQueueSize(), 2)
+Expect("with `autoplayExplored` on, the valley is read", current and current.key, "s:1411:valley of trials")
+Expect("...and not the zone around it", Spoken:GetQueueSize(), 1)
+stub.Advance(200)
+stub.SetZone({ map = 1411, zone = "Durotar", subzone = "Razor Hill" })
+ZoneChanged(Z)
+Expect("walking into the next area reads that area alone", Spoken:GetQueueSize() .. "|" .. Spoken:GetCurrent().key,
+    "1|s:1411:razor hill")
+stub.Advance(200)
+stub.SetZone({ map = 1411, zone = "Durotar", subzone = "" })
+ZoneChanged(Z)
+Expect("walking out of it onto open ground reads the zone", Spoken:GetCurrent() and Spoken:GetCurrent().key, "z:1411")
 stub.Advance(200)
 Z:OnAreaDiscovered("Durotar")
 Expect("...so the zone's discovery does not read it again", Spoken:GetQueueSize(), 0)
+
+-- An area with no story of its own is still not the zone's open ground.
+Z = Boot({ map = 1411, zone = "Durotar", subzone = "Main Hall" }, 12, nil)
+Z:Set("autoplayExplored", true)
+stub.Advance(20)
+ZoneChanged(Z)
+Expect("standing in an area with no story reads no zone", Spoken:GetQueueSize(), 0)
+stub.SetZone({ map = 1411, zone = "Durotar", subzone = "Durotar" })
+ZoneChanged(Z)
+Expect("an area named as the zone is the zone", Spoken:GetCurrent() and Spoken:GetCurrent().key, "z:1411")
+
+-- A city is districts from wall to wall, so it is read in any of them.
+Z = Boot({ map = 1453, zone = "Stormwind City", subzone = "Trade District" }, 12, nil)
+Z.CityIn = { [1453] = 1429 }
+Z:Set("autoplayExplored", true)
+stub.Advance(20)
+Expect("a city is read in one of its districts", Spoken:GetCurrent() and Spoken:GetCurrent().key, "z:1453")
+
+-- Include Smaller Areas off: the valley is not read, and the zone does not stand in for it.
+Z = Boot(VALLEY, 1, nil)
+Z:Set("autoplaySubzones", false)
+stub.Advance(20)
+Expect("with smaller areas off, the greeting reads nothing in the valley", Spoken:GetQueueSize(), 0)
+Z:Set("autoplaySubzones", true)
 
 -- The map settled on the zone before the subzone is filled in: the zone waits for the greeting.
 Z = Boot({ map = 1411, zone = "Durotar", subzone = "" }, 1, nil)
@@ -118,7 +150,7 @@ stub.SetZone(VALLEY)
 stub.Advance(2)
 current = Spoken:GetCurrent()
 Expect("...the valley is read first once it is", current and current.key, "s:1411:valley of trials")
-Expect("...and the zone after it", Spoken:GetQueueSize(), 2)
+Expect("...and not the zone", Spoken:GetQueueSize(), 1)
 Expect("...and the greeting is remembered", SpokenPlacesCharacter.greeted, true)
 
 -- A zone change before the greeting's first try, with the valley already known.
@@ -129,10 +161,10 @@ Expect("a zone change before the greeting reads nothing", Spoken:GetQueueSize(),
 stub.Advance(2)
 current = Spoken:GetCurrent()
 Expect("...the valley is read first", current and current.key, "s:1411:valley of trials")
-Expect("...the zone after it", Spoken:GetQueueSize(), 2)
+Expect("...not the zone", Spoken:GetQueueSize(), 1)
 Expect("...and the character is greeted", SpokenPlacesCharacter.greeted, true)
 ZoneChanged(Z)
-Expect("...a zone change once it is settled does not read them again", Spoken:GetQueueSize(), 2)
+Expect("...a zone change once it is settled reads nothing more", Spoken:GetQueueSize(), 1)
 
 -- The valley already waiting from another route is not refused as a duplicate and left ungreeted.
 Z = Boot(VALLEY, 1, nil)

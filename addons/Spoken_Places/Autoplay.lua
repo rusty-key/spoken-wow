@@ -370,6 +370,25 @@ end
 -- of the valley the greeting is still to queue. Set where the greeting settles.
 local greetingSettled = false
 
+local function SameName(areaName, zoneName)
+	if areaName == zoneName then
+		return true
+	end
+	-- Nil for a Korean, Chinese or Russian name, which has no Latin letters: two nils are not one place.
+	local key = SpokenPlaces:NormaliseAreaKey(areaName)
+	return key ~= nil and key == SpokenPlaces:NormaliseAreaKey(zoneName)
+end
+
+-- Whether the player stands in the zone itself and not in one of its areas, with a story or
+-- without. A city is districts from wall to wall: waiting for open ground would never read it.
+local function OnOpenGround(mapID, subZone)
+	if not subZone or subZone == "" or (SpokenPlaces.CityIn and SpokenPlaces.CityIn[mapID]) then
+		return true
+	end
+	local zoneName = SpokenPlaces:GetMapName(mapID)
+	return zoneName ~= nil and SameName(subZone, zoneName)
+end
+
 local function NarrateUnheard()
 	if not greetingSettled then
 		return
@@ -386,9 +405,8 @@ local function NarrateUnheard()
 		return
 	end
 
-	-- The zone first: entering a new zone at one of its subzones leaves both
-	-- unheard, and the wider piece is the one that sets up the other.
-	if Due(mapID, nil) and SpokenPlaces:GetLore(mapID) then
+	local subZone = SpokenPlaces:CurrentSubZone()
+	if OnOpenGround(mapID, subZone) and Due(mapID, nil) and SpokenPlaces:GetLore(mapID) then
 		Enqueue(mapID, nil)
 	end
 
@@ -396,7 +414,6 @@ local function NarrateUnheard()
 		return
 	end
 
-	local subZone = SpokenPlaces:CurrentSubZone()
 	if not subZone or subZone == "" then
 		return
 	end
@@ -573,22 +590,12 @@ local function SeedLoginArea(attempt)
 		return true
 	end
 
-	-- The subzone is the more specific answer, the same preference /spp play and the
-	-- lore window both apply.
-	if SpokenPlaces:SharesHistory() then
-		local story = SpokenPlaces:Get("autoplaySubzones") and entry
-		if story and not Due(storyMapID, key) or not story and not Due(mapID, nil) then
-			db.greeted = true
-			return true
-		end
-	end
-	if SpokenPlaces:Get("autoplaySubzones") and entry and Enqueue(storyMapID, key) then
-		db.greeted = true
+	-- The valley's own story or none: the zone is read when the character walks out into it. The
+	-- flag stays unset, so turning smaller areas on later still greets.
+	if not SpokenPlaces:Get("autoplaySubzones") or not entry then
 		return true
 	end
-
-	if (not SpokenPlaces:SharesHistory() or Due(mapID, nil)) and
-		SpokenPlaces:GetLore(mapID) and Enqueue(mapID, nil) then
+	if (SpokenPlaces:SharesHistory() and not Due(storyMapID, key)) or Enqueue(storyMapID, key) then
 		db.greeted = true
 		return true
 	end
@@ -611,10 +618,8 @@ end
 -- Discovery handling
 --------------------------------------------------------------------------------
 
--- `autoplayExplored` may have read a discovered place already: at login it reads a new
--- character's zone, which the game announces only when the character walks out into it. Once a
--- Day, Week or Month reads on the zone change that comes with a discovery, so a place it read
--- moments ago is not read twice.
+-- With Read Each Place on anything but Only When Discovered, the zone change that comes with a
+-- discovery reads the place too, so one read moments ago is not read twice.
 local function HeardAlready(mapID, key, areaName)
 	if (not ReadsKnownPlaces() and not SpokenPlaces:SharesHistory()) or Due(mapID, key) then
 		return false
@@ -633,12 +638,7 @@ local function IsZoneDiscovery(areaName, mapID)
 	if not zoneName then
 		return false
 	end
-	if areaName == zoneName then
-		return true
-	end
-	-- Nil for a Korean, Chinese or Russian name, which has no Latin letters: two nils are not one place.
-	local key = SpokenPlaces:NormaliseAreaKey(areaName)
-	return key ~= nil and key == SpokenPlaces:NormaliseAreaKey(zoneName)
+	return SameName(areaName, zoneName)
 end
 
 function SpokenPlaces:OnAreaDiscovered(areaName)

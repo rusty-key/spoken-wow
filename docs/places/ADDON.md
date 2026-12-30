@@ -225,7 +225,11 @@ The game announces a discovery once per character, and Places reads that message
 - Read Each Place is one dropdown over three saved settings. Only When Discovered is
   `autoplayExplored` and `autoplayEveryVisit` both off, Once is `autoplayExplored` on, and Once a
   Day, Week or Month is `autoplayEveryVisit` on with that `autoplayEveryVisitGap`.
-- Once a Day, Week or Month reads the zone, and the area with Include Smaller Areas on, on every zone change
+- On a zone change the zone's story is read only where the client names no smaller area, or names the
+  zone itself: on walking out of an area, not on entering one. An area with no story still counts as
+  one. A city is read in any of its districts, as it has little ground outside them. The login
+  greeting never reads the zone.
+- Once a Day, Week or Month reads the zone, or the area with Include Smaller Areas on, on every zone change
   and on entering a dungeon, unless that place started reading within the chosen wait: 1 day,
   1 week or 1 month of 30 days (`EVERY_VISIT_GAPS` in `Autoplay.lua`). Without the wait,
   riding along a zone border reads both zones over and over, and nothing shorter than a day
