@@ -390,17 +390,18 @@ function PlayerFrame:Layout()
 end
 
 --- The name in full where it fits, then the line's name and the tail, all short of the controls.
---- The line's name is cut short first, then the speaker's.
+--- The line's name is cut short first, then why the line waits, then the speaker's.
 function PlayerFrame:LayoutHeader()
     local container = self.frame.container
     local name, label, tail = container.name, container.label, self.tail
     local left = Left()
     local room = math.max(1, FRAME_WIDTH - CORNER_X - self.controls:GetWidth() - NAME_GAP - left)
-    local tailRoom = tail:Room()
     -- Unbounded first, so the width measured is the text's own.
     name:SetWidth(0)
     name:SetText(name:GetText())
-    local nameWidth = math.min((name:GetStringWidth() or 0) + 1, math.max(1, room - tailRoom))
+    local whole = (name:GetStringWidth() or 0) + 1
+    local tailRoom = tail:Room(room, whole)
+    local nameWidth = math.min(whole, math.max(1, room - tailRoom))
     name:SetWidth(nameWidth)
     local x = nameWidth
     local labelRoom = room - tailRoom - nameWidth - LABEL_GAP

@@ -298,6 +298,41 @@ Expect("Show Progress off hides the large window's progress line", F.progress.tr
 env.Addon.db.profile.Transcript.SubtitleProgress = true
 F:RefreshConfig()
 Expect("...and on shows it", F.progress.track:IsShown(), true)
+env.SoundQueue:RemoveAllSoundsFromQueue()
+
+-- A reason longer than the row took the name's room, and ran on under the controls.
+do
+    local reason, brief = "Waiting for the NPC to finish speaking.", nil
+    env, quests = Boot(); F = env.PlayerFrame
+    quests:AddGate(function() return reason, brief end)
+    local function Hold()
+        env.SoundQueue:RemoveAllSoundsFromQueue()
+        quests:Enqueue(H.Clip({ present = { header = "City Guard", label = "Gossip", portrait = { kind = "none" } } }))
+    end
+    local function Tip()
+        F.tail.heldHover:GetScript("OnEnter")(F.tail.heldHover)
+        return tostring(F.tail.heldHover:IsShown()) .. " " .. _G.GameTooltip.text
+    end
+    Hold()
+    ExpectOf("a long reason leaves the speaker's name whole", function() return F.frame.container.name.width end,
+        #"City Guard" * 7 + 1)
+    ExpectOf("...and is cut short of the controls", function()
+        local room = 570 - 22 - F.controls:GetWidth() - 8 - 150
+        return F.held.anchor.x + F.held.width <= room and F.held.width > 0
+    end, true)
+    ExpectOf("...the whole of it under the pointer", Tip, "true " .. reason)
+    reason, brief = "Waiting for the NPC to finish speaking.", true
+    Hold()
+    ExpectOf("a brief wait shows dots after the name and the line's name", function()
+        return F.frame.container.name:GetText() .. " " .. F.frame.container.label:GetText() .. " " .. F.held:GetText()
+            .. " " .. tostring(F.frame.container.label:IsShown())
+    end, "City Guard • Gossip • ... true")
+    ExpectOf("...and says why under the pointer", Tip, "true " .. reason)
+    reason, brief = "in combat", nil
+    Hold()
+    ExpectOf("a reason in full needs no tooltip", function() return F.tail.heldHover:IsShown() end, false)
+    env.SoundQueue:RemoveAllSoundsFromQueue()
+end
 
 ---------------------------------------------------------------- portrait dispatch
 env, quests, places = Boot(); F = env.PlayerFrame

@@ -1327,7 +1327,7 @@ end
 ---@return string?
 function Spoken:GetHeldReason(clip)
     if type(clip) ~= "table" then return nil end
-    return SoundQueue:GetHeldReason(clip)
+    return (SoundQueue:GetHeldReason(clip))
 end
 
 --- Public. Pause the queue. The client has no seek, so the line stops and Resume replays it

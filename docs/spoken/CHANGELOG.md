@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **The speaker's name stays in the Large Window while a line waits.** Waiting for the NPC's own voice now
+  shows as "...", with the reason under the pointer. *([rusty-key](https://github.com/rusty-key))*
 - **The Large Window shows the NPC you are talking to**, not another guard with other hair, armour or sex.
   *([rusty-key](https://github.com/rusty-key))*
 - **Field Marshal Stonebridge has her own face and armour** in the Large Window and the Compendium.

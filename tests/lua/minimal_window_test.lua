@@ -208,6 +208,15 @@ Expect("a held line says why after its title", Try(function()
     return tostring(M.held:IsShown()) .. " " .. M.held:GetText()
 end), "true • (in combat)")
 env.SoundQueue:RemoveAllSoundsFromQueue()
+Expect("a reason too long for the row leaves the title its room", Try(function()
+    M.held:SetText("• (" .. string.rep("Waiting ", 30) .. ")")
+    M.title.text:SetText("One")
+    M.tail.reason = "Waiting"
+    M.tail:SetCount(0)
+    M.tail:Fit(M.title.text, 200)
+    return tostring(M.held.anchor.x == 3 * 7 + 6) .. " " .. tostring(M.held.anchor.x + M.held.width <= 200)
+end), "true true")
+M.tail:SetHeld(nil)
 
 ---------------------------------------------------------------- bronze
 -- Bronze Border on Forever: the small window's border, progress line and portrait ring.
