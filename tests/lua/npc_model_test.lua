@@ -192,6 +192,8 @@ do
     Expect("two men it could be are no certain look", Shown(9069, { MAN, otherMan, WOMAN }, HUMAN_MAN), nil)
     Expect("nor is one beside a look of no known body", Shown(9073, { MAN, unlisted }, HUMAN_MAN), nil)
     Expect("a creature of one look needs no model read", Shown(9070, { WOMAN }), WOMAN)
+    Expect("the only look seen is not theirs where their body is another's", Shown(9075, { MAN }, HUMAN_WOMAN), nil)
+    Expect("...and the looks are asked for again, the rare one seen now", Shown(9075, { MAN, WOMAN }, HUMAN_WOMAN), WOMAN)
     world.displaysUncached = true
     Expect("a creature the client has not cached has none yet", Shown(9071, { WOMAN }), nil)
     world.displaysUncached = false

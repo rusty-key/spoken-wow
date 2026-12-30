@@ -212,7 +212,7 @@ local function Looks(creature)
             or display == roller.before then return end
         found[display] = true
     end
-    looks[creature] = found
+    looks[creature], roller.before = found, nil
     return found
 end
 
@@ -225,7 +225,13 @@ function StaticPortrait:LookOf(guid, body, bodies)
     local found = creature and Looks(creature)
     if not found then return end
     local only = next(found)
-    if next(found, only) == nil then return only end
+    if next(found, only) == nil then
+        local its = bodies and bodies[only]
+        if not (body and its) or its == body then return only end
+        -- The rolls missed a rare look, the NPC's own: roll again next time.
+        looks[creature] = nil
+        return
+    end
     local match
     for display in pairs(found) do
         local its = bodies and bodies[display]
