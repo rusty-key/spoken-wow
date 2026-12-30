@@ -185,6 +185,7 @@ export const EN = {
       places: "Places",
       readables: "Readables",
       bosses: "Bosses",
+      stories: "Stories",
     },
     /* A report, by the complaint it makes rather than its triage column. */
     categories: {
@@ -2035,6 +2036,7 @@ export const EN = {
       places: "Places",
       bosses: "Bosses",
       readables: "Readables",
+      stories: "Stories",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -2088,6 +2090,8 @@ export const EN = {
       textEditedVersion: "edited the text (v{version})",
       textRestored: "restored text v{version}",
       textRetired: "took back text v{version}",
+      storyArchived: "archived the story",
+      storyUnarchived: "took the story out of the archive",
       lineDeleted: "deleted the line",
       playerWordsChanged: "changed the words said for the player",
       playerWordsRemoved: "removed the words said for the player",

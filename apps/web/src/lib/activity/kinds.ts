@@ -86,9 +86,11 @@ export type ActivityDetail = {
     /** The contribution whose text this is, for a correction accepted from the game. */
     contribution?: number;
   } & ApiAuditDetail;
-  "text.restored": { version: number; from?: number | null };
+  "text.restored": { version: number; from?: number | null } & ApiAuditDetail;
   /** An undone first translation: the line has no current version in the language any more. */
   "text.retired": { version: number };
+  "story.archived": ApiAuditDetail;
+  "story.unarchived": ApiAuditDetail;
   /** An admin deleted a line's text in the language, `versions` rows of it. */
   "line.deleted": { versions: number };
   /** A team's language's player words, each reader's as "name / race"; null where it has none. */
@@ -284,6 +286,7 @@ const CATEGORY_OF: Record<string, Category> = {
   queue: "audio",
   recording: "audio",
   text: "text",
+  story: "text",
   name: "text",
   lexicon: "text",
   override: "text",

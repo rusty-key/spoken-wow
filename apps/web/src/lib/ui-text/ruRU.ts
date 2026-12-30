@@ -168,6 +168,7 @@ const ruRU: Dictionary = {
       places: "Локации",
       readables: "Книги",
       bosses: "Боссы",
+      stories: "Истории",
     },
     categories: {
       pronunciation: "Слово сказано неверно",
@@ -803,6 +804,7 @@ const ruRU: Dictionary = {
       places: "Локации",
       bosses: "Боссы",
       readables: "Книги",
+      stories: "Истории",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -861,6 +863,8 @@ const ruRU: Dictionary = {
       textEditedVersion: "исправил текст (v{version})",
       textRestored: "вернул текст v{version}",
       textRetired: "отозвал текст v{version}",
+      storyArchived: "отправил историю в архив",
+      storyUnarchived: "вернул историю из архива",
       lineDeleted: "удалил строку",
       playerWordsChanged: "изменил слова, которые говорятся за игрока",
       playerWordsRemoved: "убрал слова, которые говорились за игрока",

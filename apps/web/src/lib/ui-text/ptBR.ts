@@ -168,6 +168,7 @@ const ptBR: Dictionary = {
       places: "Lugares",
       readables: "Livros",
       bosses: "Chefes",
+      stories: "Histórias",
     },
     categories: {
       pronunciation: "Pronunciou uma palavra errado",
@@ -1244,6 +1245,7 @@ const ptBR: Dictionary = {
       places: "Lugares",
       bosses: "Chefes",
       readables: "Livros",
+      stories: "Histórias",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -1302,6 +1304,8 @@ const ptBR: Dictionary = {
       textEditedVersion: "editou o texto (v{version})",
       textRestored: "restaurou o texto v{version}",
       textRetired: "retirou o texto v{version}",
+      storyArchived: "arquivou a história",
+      storyUnarchived: "tirou a história do arquivo",
       lineDeleted: "excluiu a fala",
       playerWordsChanged: "mudou as palavras ditas para o jogador",
       playerWordsRemoved: "removeu as palavras ditas para o jogador",

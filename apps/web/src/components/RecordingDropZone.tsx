@@ -12,7 +12,7 @@ import { useFileDrop } from "@/components/useFileDrop";
 import { withLang } from "@/lib/lang";
 import { RECORDING_ACCEPT, type Match } from "@/lib/recordings/match";
 import { uploadRecording } from "@/lib/recordings/upload";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
 
@@ -38,7 +38,7 @@ type Progress = { done: number; total: number; failed: { name: string; error: st
  * which is what the route takes and what lets one refused file fail alone. Over the whole language, not the
  * page: a session is recorded from a script, not from whatever the filter shows.
  */
-export default function RecordingDropZone({ source, onUploaded }: { source: Source; onUploaded: () => void }) {
+export default function RecordingDropZone({ source, onUploaded }: { source: LineSource; onUploaded: () => void }) {
   const t = useUiText().catalogue.recording;
   const place = usePlace();
   const input = useRef<HTMLInputElement>(null);

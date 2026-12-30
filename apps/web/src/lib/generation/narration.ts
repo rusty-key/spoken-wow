@@ -65,7 +65,7 @@ const DIRECTION = new RegExp(String.raw`(<(?!(?:${SOUND_INNER})>)[^<>]+>)`, "u")
  * still the narrator's.
  */
 const SLOT = String.raw`[a-z][a-z0-9]*(?:-[a-z0-9]+)+`;
-const VOICE_MARKER = new RegExp(String.raw`(?<!\w)_(${SLOT})_(?!\w)`);
+export const VOICE_MARKER = new RegExp(String.raw`(?<!\w)_(${SLOT})_(?!\w)`);
 
 /** A direction or a marker, whichever comes first: what a line is cut at. */
 const CUT = new RegExp(

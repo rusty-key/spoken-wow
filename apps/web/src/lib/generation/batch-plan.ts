@@ -307,7 +307,10 @@ export async function planCatalogue(
         };
       });
     }
-    default:
+    // Nothing voices a story yet.
+    case "stories":
+      return { jobs: [], matched: 0, dropped: {}, unknown: [...new Set(ids)] };
+    case "bosses":
       return planEntries(await bossCatalogue(lang), ids, (entry) => {
         if (entry.text === null || entry.spoken === null || entry.spoken.trim() === "") return { drop: "no-text" };
         return {

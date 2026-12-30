@@ -6,13 +6,13 @@
  * why, not a status code.
  */
 import { withLang, type Lang, type Place } from "@/lib/lang";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 import { MAX_RECORDING_BYTES, parseUploadName } from "./match";
 
 export async function uploadRecording(
   place: Place,
-  target: { source: Source; file: string },
+  target: { source: LineSource; file: string },
   audio: File,
 ): Promise<{ ok: true } | { ok: false; error: string; agreement?: true }> {
   // Checked here as well as there, so a wrong file is refused before it is sent.
@@ -49,6 +49,6 @@ export async function uploadRecording(
 }
 
 /** The URL one recording plays from. */
-export function recordingAudioUrl(place: Place, source: Source, file: string, version: number): string {
+export function recordingAudioUrl(place: Place, source: LineSource, file: string, version: number): string {
   return withLang(place, `/api/recordings/audio?${new URLSearchParams({ source, file, version: String(version) })}`);
 }

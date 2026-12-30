@@ -35,7 +35,7 @@ import { asTeamOf, gameOf, NoTeamError, ownerOf, plainTeamOf, queryAs, teamsOf, 
 
 import { packTeam, type ReportContext } from "./context";
 import { CATEGORIES, CATEGORY_QUEUE, QUEUES, queuesOf, type Category, type Queue, type Report, type Status } from "./reports";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 // Timestamps are cast to text so a Report is the same shape in Postgres, over JSON and in the
 // browser. `pg` hands back Date objects for timestamptz, which survive neither the wire nor a
@@ -87,7 +87,7 @@ export async function queueFor(category: Category, lang: Lang, file: string | nu
 }
 
 export async function createReport(input: {
-  source: Source;
+  source: LineSource;
   /** The game its line is of, from reportGame. */
   game: Game;
   lang?: Lang;
@@ -197,7 +197,7 @@ export async function countRecent(reporter: Reporter, withinMs: number): Promise
 
 export async function listReports(
   status: Status | "all",
-  source: Source | "all" = "all",
+  source: LineSource | "all" = "all",
   category: Category | "all" = "all",
   /** Null for every one: the triage page counts each tab, so it reads them all. */
   limit: number | null = 500,
@@ -230,7 +230,7 @@ export async function listReports(
 export async function reportPage(
   lang: Lang,
   queues: readonly Queue[],
-  filter: { status?: Status; source?: Source; category?: Category; lineId?: string },
+  filter: { status?: Status; source?: LineSource; category?: Category; lineId?: string },
   after: number,
   limit: number,
 ): Promise<Report[]> {
@@ -262,7 +262,7 @@ export async function openReportCounts(lang: Lang, queues: readonly Queue[]): Pr
 }
 
 export async function reportsForLine(
-  source: Source,
+  source: LineSource,
   lineId: string,
   lang: Lang = BASE_LANG,
   queues: readonly Queue[] = QUEUES,
@@ -441,7 +441,7 @@ export async function skipReports(
 }
 
 /** Puts every report this person skipped in one section and language back in their queue. */
-export async function resetSkips(userId: string, source: Source, lang: Lang): Promise<number> {
+export async function resetSkips(userId: string, source: LineSource, lang: Lang): Promise<number> {
   const scope = await scopeParams(lang);
   const { rowCount } = await withTeam(ALL_TEAMS, (client) => client.query(
     `delete from "report_skip" s

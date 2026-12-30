@@ -7,7 +7,7 @@ import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import { restoreName, retireName, type NameKind } from "@/lib/names/store";
 import { clearOverride, writeOverride } from "@/lib/quests/overrides";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { asTeam } from "@/lib/teams/acting";
 import { tableOf } from "@/lib/tables";
 import { gameOf, gameOfTeam, ownerOf, readAs } from "@/lib/teams/store";
@@ -22,7 +22,7 @@ export async function createBatch(args: {
   userId: string;
   tokenId: string;
   lang: Lang;
-  section: Source;
+  section: LineSource;
   itemCount: number;
   note: string | null;
 }): Promise<string> {
@@ -39,7 +39,7 @@ type Batch = {
   id: string;
   userId: string;
   lang: Lang;
-  section: Source;
+  section: LineSource;
   itemCount: number;
   note: string | null;
   createdAt: string;
@@ -82,7 +82,7 @@ type Outcome = Pick<UndoResult, "status" | "reason">;
 
 type Edit = {
   kind: "text.edited" | "name.edited" | "override.set" | "override.cleared";
-  source: Source;
+  source: LineSource;
   /** The line id, or for a name its entity, or for a quest override its file. */
   subject: string;
   lineId: string | null;
@@ -136,7 +136,7 @@ async function questVariant(lang: Lang, edit: Edit): Promise<number | undefined>
   }
 }
 
-async function headOf(lang: Lang, section: Source, edit: Edit): Promise<Head> {
+async function headOf(lang: Lang, section: LineSource, edit: Edit): Promise<Head> {
   if (isOverride(edit)) {
     const id = edit.lineId ?? edit.subject;
     const variant = edit.source === "quests" ? await questVariant(lang, edit) : undefined;
@@ -149,7 +149,7 @@ async function headOf(lang: Lang, section: Source, edit: Edit): Promise<Head> {
   return { id: edit.subject, ...(section === "quests" ? { variant: edit.detail.variant ?? 0 } : {}), field: "text" };
 }
 
-async function undoText(section: Source, lang: Lang, edit: Edit, by: string): Promise<Outcome> {
+async function undoText(section: LineSource, lang: Lang, edit: Edit, by: string): Promise<Outcome> {
   const api = sections[section];
   const id = edit.subject;
   const { version, previous = null, replaces } = edit.detail;
@@ -203,7 +203,7 @@ async function currentOverride(lang: Lang, edit: Edit): Promise<string | null> {
 }
 
 /** A quest override is logged by file, which names no variant, so any current row of the line counts. */
-async function hasOriginal(lang: Lang, source: Source, lineId: string): Promise<boolean> {
+async function hasOriginal(lang: Lang, source: LineSource, lineId: string): Promise<boolean> {
   if (source !== "quests") return (await sections[source].version(lang, lineId, 0)) !== null;
   const game = await gameOf(lang);
   const rows = await query(

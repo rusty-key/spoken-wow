@@ -18,7 +18,7 @@ import { RECORDING_ACCEPT, recordingStem } from "@/lib/recordings/match";
 import { recordingAudioUrl, uploadRecording } from "@/lib/recordings/upload";
 // Type-only, so the store's server-only guard never reaches the bundle.
 import type { Recording } from "@/lib/recordings/store";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
 /**
@@ -41,7 +41,7 @@ export default function ActorTakeCell({
   recording,
   onChanged,
 }: {
-  source: Source;
+  source: LineSource;
   file: string;
   recording: LiveRecording | null;
   /** Something was uploaded or removed: the row's live recording has moved. */
@@ -154,7 +154,7 @@ function RecordingHistory({
   live,
   onChanged,
 }: {
-  source: Source;
+  source: LineSource;
   file: string;
   live: LiveRecording;
   onChanged: () => void;

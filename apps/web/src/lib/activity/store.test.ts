@@ -403,3 +403,25 @@ describe("isDay", () => {
     expect(["2026-02-30", "2025-02-29", "2026-13-01", "0000-01-01", "2026-3-10", "", undefined].some(isDay)).toBe(false);
   });
 });
+
+describe("story events", () => {
+  beforeEach(() => recordActivity({ kind: "text.edited", lang: "deDE", source: "stories", actorId: actor, subject: "some-story", detail: { version: 1 } }));
+
+  it("are for a global admin only while stories are not released", async () => {
+    const kinds = async (global: boolean) => (await listActivity({ lang: "deDE", actorId: actor, global })).rows.map((row) => row.kind);
+    expect(await kinds(true)).toEqual(["text.edited"]);
+    expect(await kinds(false)).toEqual([]);
+    expect((await activityActors("deDE")).map((person) => person.id)).not.toContain(actor);
+  });
+
+  it("stay hidden when a Stop that also stopped quests is opened", async () => {
+    const groupId = randomUUID();
+    const stopped = (source: "quests" | "stories") =>
+      ({ kind: "batch.stopped", lang: "deDE", source, actorId: actor, subject: source, detail: { batchId: randomUUID(), cancelled: 1, groupId } }) as const;
+    await recordActivities([stopped("quests"), stopped("stories")]);
+
+    const opened = async (global: boolean) => (await groupRows("deDE", "stops", groupId, { global })).map((row) => row.subject).sort();
+    expect(await opened(true)).toEqual(["quests", "stories"]);
+    expect(await opened(false)).toEqual(["quests"]);
+  });
+});

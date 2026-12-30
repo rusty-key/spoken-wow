@@ -7,7 +7,7 @@
  */
 import { parseReportEnvelope, type Envelope, type ReportSource } from "@/lib/contributions/envelope";
 import { nameless } from "@/lib/contributions/reader";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { isSlug } from "@/lib/teams/slug";
 
 /** The race and class variants heard in a quests line: their ids, and who they are said for. */
@@ -22,7 +22,7 @@ export type ReportContext = { fields: Record<string, string>; text: string | nul
  * A context that fails its checks is dropped rather than refusing the report: the complaint is
  * the report, and the context only helps read it.
  */
-export function contextFrom(raw: unknown, source: Source): ReportContext | null {
+export function contextFrom(raw: unknown, source: LineSource): ReportContext | null {
   const envelope = envelopeFor(raw, source);
   return envelope && { fields: envelope.fields, text: envelope.text };
 }
@@ -31,7 +31,7 @@ export function contextFrom(raw: unknown, source: Source): ReportContext | null 
  * The parsed envelope behind contextFrom, for a caller that needs more of it than the context.
  * Without the reader's name, which a report does not keep.
  */
-export function envelopeFor(raw: unknown, source: Source): Envelope<ReportSource> | null {
+export function envelopeFor(raw: unknown, source: LineSource): Envelope<ReportSource> | null {
   if (typeof raw !== "string" || !raw) return null;
   const parsed = parseReportEnvelope(raw);
   return parsed.ok && parsed.value.source === source ? nameless(parsed.value) : null;

@@ -168,6 +168,7 @@ const frFR: Dictionary = {
       places: "Zones",
       readables: "Livres",
       bosses: "Boss",
+      stories: "Récits",
     },
     categories: {
       pronunciation: "Un mot mal prononcé",
@@ -803,6 +804,7 @@ const frFR: Dictionary = {
       places: "Zones",
       bosses: "Boss",
       readables: "Livres",
+      stories: "Récits",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -861,6 +863,8 @@ const frFR: Dictionary = {
       textEditedVersion: "a modifié le texte (v{version})",
       textRestored: "a restauré le texte v{version}",
       textRetired: "a retiré le texte v{version}",
+      storyArchived: "a archivé le récit",
+      storyUnarchived: "a sorti le récit des archives",
       lineDeleted: "a supprimé la réplique",
       playerWordsChanged: "a changé les mots dits pour le joueur",
       playerWordsRemoved: "a supprimé les mots dits pour le joueur",

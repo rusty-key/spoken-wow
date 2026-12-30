@@ -10,7 +10,7 @@ import { viewerOf } from "@/lib/grants/store";
 import { queuesOf } from "@/lib/reports/reports";
 import { queueCounts } from "@/lib/reports/sort";
 import { listReports, skippedIds } from "@/lib/reports/store";
-import { SOURCES, type Source } from "@/lib/sections";
+import { LINE_SOURCES, type LineSource } from "@/lib/sections";
 
 export const metadata: Metadata = { title: "Sort reports · Spoken" };
 
@@ -30,8 +30,8 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
     skippedIds(session.user.id, lang),
   ]);
   const counts = Object.fromEntries(
-    SOURCES.map((source) => [source, queueCounts(open.filter((report) => report.source === source), skipped)]),
-  ) as Record<Source, { left: number; skipped: number }>;
+    LINE_SOURCES.map((source) => [source, queueCounts(open.filter((report) => report.source === source), skipped)]),
+  ) as Record<LineSource, { left: number; skipped: number }>;
 
   return (
     <main className="mx-auto max-w-xl px-4 pt-6 pb-24">

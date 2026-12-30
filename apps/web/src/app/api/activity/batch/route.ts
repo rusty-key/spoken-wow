@@ -15,12 +15,13 @@ import { NextRequest } from "next/server";
 import { FOLDS, isGroup } from "@/lib/activity/kinds";
 import { groupRows, isDay } from "@/lib/activity/store";
 import { requireIn } from "@/lib/generation/authz";
+import { isAdmin } from "@/lib/permissions";
 import { isUuid } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const { lang, denied } = await requireIn(request, "admin");
+  const { lang, session, denied } = await requireIn(request, "admin");
   if (denied) return denied;
 
   const params = request.nextUrl.searchParams;
@@ -38,5 +39,5 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: "from and to must be days, from no later than to" }, { status: 400 });
   }
 
-  return Response.json({ takes: await groupRows(lang, kind, id, { from, to }) });
+  return Response.json({ takes: await groupRows(lang, kind, id, { from, to, global: isAdmin(session.user.role) }) });
 }

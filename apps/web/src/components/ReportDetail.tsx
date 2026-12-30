@@ -23,10 +23,10 @@ import { Button } from "@/components/ui/button";
 import { detailOf, regenerateLine, type SourceLine } from "@/lib/reports/detail";
 
 import type { ResultLine as QuestLine } from "@/lib/search";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 type Props = {
-  source: Source;
+  source: LineSource;
   lineId: string;
   /** The line, or null once the lookup came back with none. Undefined while it is in flight. */
   line: SourceLine | null | undefined;

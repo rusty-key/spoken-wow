@@ -28,6 +28,8 @@ export async function isAddressableFile(source: Source, file: string, lang: Lang
   if (source === "quests" && file.startsWith("barks/")) {
     return isBarkFile(lang, file);
   }
+  // No clip of a story can be made yet, so no path names one.
+  if (source === "stories") return false;
   const game = await gameOf(lang);
   if (source === "quests") {
     return (await fileIndex(BASE_LANG, game)).has(file) || (lang !== BASE_LANG && (await fileIndex(lang)).has(file));

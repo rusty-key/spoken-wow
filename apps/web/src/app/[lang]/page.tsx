@@ -22,7 +22,7 @@ import { DISCORD_INVITE as DISCORD } from "@/lib/discord";
 import { BUILTIN, type BuiltinLang, type Lang } from "@/lib/lang";
 import { pageLang } from "@/lib/lang-server";
 import { packFor } from "@/lib/packs";
-import { SOURCES } from "@/lib/sections";
+import { LINE_SOURCES } from "@/lib/sections";
 import { fill } from "@/lib/site-text/format";
 import WithLink from "@/lib/site-text/WithLink";
 import { siteText, type SiteText } from "@/lib/site-text";
@@ -59,7 +59,7 @@ function installRows(lang: Lang, t: SiteText["install"]): InstallRow[] {
       ],
     },
   ];
-  for (const section of SOURCES) {
+  for (const section of LINE_SOURCES) {
     const pack = packFor(section, lang);
     // CurseForge has a tab of its own: a row lists what downloads by hand.
     const links: InstallLink[] = pack

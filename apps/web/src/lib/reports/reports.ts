@@ -9,7 +9,7 @@
 import type { Lang } from "@/lib/lang";
 import { can, type Capability, type Viewer } from "@/lib/permissions";
 import type { ReportContext } from "@/lib/reports/context";
-import type { Source } from "@/lib/sections";
+import type { LineSource, Source } from "@/lib/sections";
 
 export const CATEGORIES = [
   "pronunciation",
@@ -32,6 +32,7 @@ export const SOURCE_LABELS: Record<Source, string> = {
   places: "Places",
   readables: "Readables",
   bosses: "Bosses",
+  stories: "Stories",
 };
 
 /**
@@ -65,7 +66,7 @@ const EMAIL_MAX = 320;
 
 export type Report = {
   id: number;
-  source: Source;
+  source: LineSource;
   lineId: string | null;
   /** The raw address the report came in on, or null where the source has none. */
   target: string | null;

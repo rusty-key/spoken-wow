@@ -167,6 +167,7 @@ const zhCN: Dictionary = {
       places: "地点",
       readables: "书籍",
       bosses: "首领",
+      stories: "故事",
     },
     categories: {
       pronunciation: "读错了词",
@@ -770,6 +771,7 @@ const zhCN: Dictionary = {
       places: "地点",
       bosses: "首领",
       readables: "书籍",
+      stories: "故事",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -824,6 +826,8 @@ const zhCN: Dictionary = {
       textEditedVersion: "编辑了文本（v{version}）",
       textRestored: "恢复了 v{version} 版文本",
       textRetired: "撤回了 v{version} 版文本",
+      storyArchived: "归档了故事",
+      storyUnarchived: "将故事移出了归档",
       lineDeleted: "删除了这句",
       playerWordsChanged: "修改了玩家的称谓",
       playerWordsRemoved: "移除了玩家的称谓",

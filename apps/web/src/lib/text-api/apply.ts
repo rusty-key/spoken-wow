@@ -7,7 +7,7 @@ import "server-only";
 import type { ApiAudit } from "@/lib/activity/kinds";
 import { BASE_LANG } from "@/lib/lang";
 import { saveName } from "@/lib/names/store";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 import { createBatch } from "./batches";
 import { describeError, type ErrorCode } from "./errors";
@@ -60,7 +60,8 @@ const NAME_IS_ORIGINAL = 'a name is original text, written with "layer": "origin
 export function noteError(note: unknown): string | null {
   if (note === undefined || note === null) return null;
   if (typeof note !== "string") return "note must be a string or null";
-  return hasNul(note) ? "note cannot hold a NUL character" : null;
+  if (hasNul(note)) return "note cannot hold a NUL character";
+  return note.isWellFormed() ? null : "note holds half a surrogate pair";
 }
 
 function lengthError(field: string, value: string, max: number): string | null {
@@ -73,7 +74,7 @@ function optionalVersion(value: unknown): value is number | null | undefined {
 }
 
 /** Fields' own values are judged where they are written. */
-function shapeError(section: Source, input: ItemInput): string | null {
+function shapeError(section: LineSource, input: ItemInput): string | null {
   if (input.text === undefined && input.short === undefined && input.name === undefined) {
     return "give text, name or both";
   }
@@ -113,7 +114,7 @@ function checkedOverride(input: ItemInput): string | null {
 }
 
 type Write = {
-  section: Source;
+  section: LineSource;
   context: TokenContext;
   input: ItemInput;
   variant: number;
@@ -199,7 +200,7 @@ function refusedItem(id: string | null, message: string): ItemResult {
 }
 
 export async function applyItem(
-  section: Source,
+  section: LineSource,
   context: TokenContext,
   input: ItemInput,
   known: Set<string>,
@@ -211,7 +212,7 @@ export async function applyItem(
 }
 
 async function applyChecked(
-  section: Source,
+  section: LineSource,
   context: TokenContext,
   input: ItemInput,
   known: Set<string>,
@@ -250,7 +251,7 @@ function isItem(value: unknown): value is ItemInput {
  * The batch row comes first so that a run cut off partway can still be found and undone.
  */
 export async function applyItems(
-  section: Source,
+  section: LineSource,
   context: TokenContext,
   items: unknown[],
   note: string | null,

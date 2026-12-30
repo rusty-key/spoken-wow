@@ -16,11 +16,11 @@ import {
 import { useSession } from "@/lib/auth-client";
 import { languageInfo, withLang } from "@/lib/lang";
 import { isAdmin } from "@/lib/permissions";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { fill } from "@/lib/site-text/format";
 
 export type DeleteTarget = {
-  source: Source;
+  source: LineSource;
   lineId: string;
   subject: string;
   text: string | null;

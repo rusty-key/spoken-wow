@@ -168,6 +168,7 @@ const esES: Dictionary = {
       places: "Zonas",
       readables: "Libros",
       bosses: "Jefes",
+      stories: "Relatos",
     },
     categories: {
       pronunciation: "Pronunció mal una palabra",
@@ -803,6 +804,7 @@ const esES: Dictionary = {
       places: "Zonas",
       bosses: "Jefes",
       readables: "Libros",
+      stories: "Relatos",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -861,6 +863,8 @@ const esES: Dictionary = {
       textEditedVersion: "editó el texto (v{version})",
       textRestored: "restauró el texto v{version}",
       textRetired: "retiró el texto v{version}",
+      storyArchived: "archivó el relato",
+      storyUnarchived: "sacó el relato del archivo",
       lineDeleted: "eliminó la línea",
       playerWordsChanged: "cambió las palabras que se dicen para el jugador",
       playerWordsRemoved: "quitó las palabras que se dicen para el jugador",

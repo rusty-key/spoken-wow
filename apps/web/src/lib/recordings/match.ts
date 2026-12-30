@@ -15,7 +15,7 @@
  *
  * Browser-safe: the drop zone names files with it before anything is sent.
  */
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 export const RECORDING_FORMATS = ["mp3", "ogg"] as const;
 export type RecordingFormat = (typeof RECORDING_FORMATS)[number];
@@ -31,7 +31,7 @@ export function isRecordingFormat(value: unknown): value is RecordingFormat {
 }
 
 /** What an upload of `file` should be called, less its extension. */
-export function recordingStem(source: Source, file: string): string {
+export function recordingStem(source: LineSource, file: string): string {
   if (source === "quests") return file.slice(file.lastIndexOf("/") + 1).replace(/\.mp3$/, "");
   return file.replaceAll("/", "-");
 }
@@ -56,7 +56,7 @@ export type Match =
  * flatten to is ambiguous rather than guessed at, and two names for one file are both
  * refused, since which of them should ship is the actor's call.
  */
-export function matchUploads(source: Source, names: readonly string[], files: Iterable<string>): Match[] {
+export function matchUploads(source: LineSource, names: readonly string[], files: Iterable<string>): Match[] {
   const byStem = new Map<string, string[]>();
   for (const file of files) {
     const stem = recordingStem(source, file).toLowerCase();

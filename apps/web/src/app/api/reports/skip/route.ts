@@ -7,7 +7,7 @@
  */
 import { requireQueues } from "@/lib/generation/authz";
 import { resetSkips, skipReports } from "@/lib/reports/store";
-import { isSource } from "@/lib/sections";
+import { isLineSource } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ export async function DELETE(request: Request) {
   if (denied) return denied;
 
   const source = new URL(request.url).searchParams.get("source");
-  if (!isSource(source)) return Response.json({ error: "unknown source" }, { status: 400 });
+  if (!isLineSource(source)) return Response.json({ error: "unknown source" }, { status: 400 });
 
   return Response.json({ reset: await resetSkips(session.user.id, source, lang) });
 }

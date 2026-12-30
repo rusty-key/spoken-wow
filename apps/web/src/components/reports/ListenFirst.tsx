@@ -22,7 +22,7 @@ import { useLocalDates } from "@/components/useLocalDates";
 import { packDownloads, packFor, partOf, type Pack, type PackPart } from "@/lib/packs";
 import { fill } from "@/lib/site-text/format";
 import { contextFrom, lineNews, unvoicedBoss, type LineNews, type PackRelease } from "@/lib/reports/context";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
 const DAY: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" };
@@ -35,7 +35,7 @@ export default function ListenFirst({
 }: {
   className?: string;
   /** The section whose context to read; none on a page whose reports carry no context. */
-  source?: Source;
+  source?: LineSource;
   /** When the live take was generated. */
   recordedAt?: string | null;
   /** The section's releases in this page's language, newest first. */

@@ -3,6 +3,7 @@ import { isAdmin } from "@/lib/permissions";
 /** Whether each flagged feature is released. Until it is, only a site admin sees it. */
 const RELEASED = {
   barks: false,
+  stories: false,
 };
 
 export type Feature = keyof typeof RELEASED;

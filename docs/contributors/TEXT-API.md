@@ -429,6 +429,83 @@ and `drops`) or `wording`, as for a contribution. Accepting needs **text** and m
 `fixed`. Text already accepted is refused, so a repeated request never undoes a later edit. If it is refused, the text may stay stored as a new contribution, and the error names it.
 Nothing here makes audio.
 
+## Stories
+
+Campfire stories are for site admins until they are released; anybody else gets a 404. They are in
+English and for Classic only, so use an `enUS` token. Writing needs **text**.
+
+A story is one document. You send it whole, and each save is a version:
+
+```json
+{
+  "title": "Mankrik's Wife",
+  "teaser": "Shown in lists, never spoken.",
+  "teller": "horde",
+  "kind": "local",
+  "length": "short",
+  "places": ["The Barrens"],
+  "races": ["orc"],
+  "sources": [{ "title": "Mankrik", "url": "https://warcraft.wiki.gg/wiki/Mankrik" }],
+  "parts": [
+    {
+      "title": "He Asks Everybody",
+      "lines": [
+        { "say": "Most folk nod and keep walking." },
+        { "emote": "pokes at the embers with a stick." }
+      ]
+    }
+  ]
+}
+```
+
+- `teller` is `horde`, `alliance` or `any`. `kind` is `local`, `history` or `legend`. `length` is
+  `short`, `medium` or `long`.
+- `places` takes a zone's English name or its map id, and is stored as the id. An empty list means the
+  story belongs anywhere.
+- A line is one chat message of at most 255 bytes: `say`, `yell` or `emote`. Emotes are never voiced.
+- The story's id is in the address: lowercase words joined by dashes. It cannot be changed later.
+
+Create a story, with the document above in `story.json`:
+
+```sh
+jq '{story: ., note: "first draft"}' story.json |
+  curl -X PUT -H "Authorization: Bearer $SPOKEN_TOKEN" --json @- \
+    "https://spoken.quest/api/v1/stories/mankriks-wife"
+```
+
+The answer holds the stored document, in which every line has an `id`. To change the story, read it,
+edit `story`, and send it back with the version you read:
+
+```sh
+curl -H "Authorization: Bearer $SPOKEN_TOKEN" \
+  "https://spoken.quest/api/v1/stories/mankriks-wife" > stored.json
+# edit .story in stored.json, then
+jq '{story, expectedVersion: .version}' stored.json |
+  curl -X PUT -H "Authorization: Bearer $SPOKEN_TOKEN" --json @- \
+    "https://spoken.quest/api/v1/stories/mankriks-wife"
+```
+
+**Keep the line ids.** A line's audio belongs to its id. A line sent back with its id keeps its
+audio history however you reword or move it. A line sent without one is matched by its exact words,
+and is a new line when they differ. Never make an id up: one the site did not give out is refused.
+
+`kept`, `added` and `removed` count the lines, and `warnings` names lines whose words are already
+said elsewhere. `wrote` is `false` when nothing changed. Add `"dryRun": true` to get the same answer
+without saving. The ids it gives new lines are not kept, so to save, send your own document again and not
+the one in the answer.
+
+| Status | Meaning |
+|---|---|
+| 409 | `expectedVersion` is missing or old, or the story is archived. `currentVersion` is the one to read again |
+| 413 | the request is over 256 KB |
+| 422 | the story cannot be saved. `problems` lists each `path` and `message` |
+
+`GET /api/v1/stories` lists the stories, and `?archived=1` the archived ones.
+`GET /api/v1/stories/{id}/versions` gives the history, and `?version=2` one version's document.
+`POST /api/v1/stories/{id}/restore` with `{"version": 2}` makes that version current again.
+`POST /api/v1/stories/{id}/archive` with `{"archived": true}` hides a story and refuses edits;
+`false` brings it back. *Undoing a run* does not cover stories: restore does.
+
 ## Undoing a run
 
 ```sh

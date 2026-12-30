@@ -168,6 +168,7 @@ const deDE: Dictionary = {
       places: "Orte",
       readables: "Lesetexte",
       bosses: "Bosse",
+      stories: "Geschichten",
     },
     categories: {
       pronunciation: "Wort falsch ausgesprochen",
@@ -806,6 +807,7 @@ const deDE: Dictionary = {
       places: "Orte",
       bosses: "Bosse",
       readables: "Lesetexte",
+      stories: "Geschichten",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -865,6 +867,8 @@ const deDE: Dictionary = {
       textEditedVersion: "bearbeitete den Text (v{version})",
       textRestored: "stellte Text v{version} wieder her",
       textRetired: "zog Text v{version} zurück",
+      storyArchived: "archivierte die Geschichte",
+      storyUnarchived: "holte die Geschichte aus dem Archiv",
       lineDeleted: "löschte die Zeile",
       playerWordsChanged: "änderte die Worte, die für den Spieler gesagt werden",
       playerWordsRemoved: "entfernte die Worte, die für den Spieler gesagt werden",
