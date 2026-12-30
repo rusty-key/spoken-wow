@@ -294,7 +294,7 @@ not a handle.
 | `CLIP_QUEUED` | `clip` | A line joined the queue. |
 | `CLIP_STARTED` | `clip` | A line started speaking. |
 | `CLIP_STOPPED` | `clip, finishedPlaying` | A line left the queue through `Skip`, `StopAll` or its module, started or not. `finishedPlaying` is true only for a line that played to its end. |
-| `CLIP_DROPPED` | `clip, reason` | Spoken took a queued line out itself, unheard. `reason` is `"queue-limit"`, `"outranked"`, `"missing"` (the client could not play the file), `"refused"`, or a module's own word. |
+| `CLIP_DROPPED` | `clip, reason` | Spoken took a queued line out itself, unheard. `reason` is `"queue-limit"`, `"outranked"`, `"missing"` (the client could not play the file), `"inaudible"` (the game's sound is off and the words are hidden), `"refused"`, or a module's own word. |
 | `QUEUE_EMPTY` | none | The last line left the queue. |
 | `PART_SWITCHED` | `key, on` | The player switched a part on or off in Spoken's settings. |
 | `PLAY_BUTTONS_SWITCHED` | `place, shown` | Play buttons in `place` were switched on or off, by the setting or a profile change (`ShowsPlayButtons`). |

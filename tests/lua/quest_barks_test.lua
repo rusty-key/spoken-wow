@@ -8,15 +8,6 @@ local QUESTS = here .. "/../../addons/Spoken_Quests/"
 local SPOKEN = here .. "/../../addons/Spoken/"
 local world = stub.world
 
--- The client plays nothing on a channel switched off; Spoken switches Dialog off while it reads.
-local playSoundFile = _G.PlaySoundFile
-_G.PlaySoundFile = function(path, channel)
-    if channel == "Dialog" and GetCVar("Sound_EnableDialog") == "0" then
-        return false
-    end
-    return playSoundFile(path, channel)
-end
-
 local muted = {}
 _G.MuteSoundFile = function(file) muted[file] = true end
 _G.UnmuteSoundFile = function(file) muted[file] = nil end

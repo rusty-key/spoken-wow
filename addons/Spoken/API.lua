@@ -1833,7 +1833,7 @@ end
 --   CLIP_QUEUED        (clip)
 --   CLIP_STARTED       (clip)
 --   CLIP_STOPPED       (clip, finishedPlaying) left the queue by Skip, StopAll or its module, started or not
---   CLIP_DROPPED       (clip, reason)      Spoken took it out unheard: "queue-limit" | "outranked" | "missing" | "refused" | an admit reason
+--   CLIP_DROPPED       (clip, reason)      Spoken took it out unheard: "queue-limit" | "outranked" | "missing" | "inaudible" | "refused" | an admit reason
 --   QUEUE_EMPTY        ()
 --   PART_SWITCHED      (key, on)           a part was switched on or off in Spoken's settings
 --   PLAY_BUTTONS_SWITCHED (place, shown)   Play buttons in a place were switched on or off
