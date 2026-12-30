@@ -14,7 +14,7 @@ import { cache } from "react";
 import { recordActivities, recordActivity } from "@/lib/activity/store";
 import { ALL_TEAMS, db, query, withTeam } from "@/lib/db";
 import { DEFAULT_GAME, GAMES, type Game } from "@/lib/game";
-import { teamIn } from "@/lib/teams/acting";
+import { requestTeams, teamIn } from "@/lib/teams/acting";
 import { deleteMember, insertMembers } from "@/lib/teams/members";
 import { gameOf, gameOfTeam, ownerOrAll, sharedLangs, teamOf, type TeamId } from "@/lib/teams/store";
 import { isLang, langName, type Lang } from "@/lib/lang";
@@ -36,18 +36,24 @@ async function inGame<R extends { lang: string; game: Game | null }>(rows: R[]):
 
 /**
  * A team being deleted is left out: its members may do nothing in it while its packs come off
- * the channel. On the caller's client when given.
+ * the channel. On the caller's client when given. With `teams`, a team's grant counts only in the
+ * one named there for its language.
  */
-export async function grantsOf(userId: string, client?: Pick<ClientBase, "query">): Promise<Grant[]> {
-  const { rows } = await (client ?? db()).query<{ lang: string; capability: string; kind: TeamKind | null; game: Game | null }>(
-    `select "lang", 'text' as "capability", null as "kind", "game" from (${TEXT_GRANTS}) x where "userId" = $1
+export async function grantsOf(
+  userId: string,
+  client?: Pick<ClientBase, "query">,
+  teams?: ReadonlyMap<string, TeamId>,
+): Promise<Grant[]> {
+  const { rows } = await (client ?? db()).query<{ lang: string; capability: string; kind: TeamKind | null; game: Game | null; teamId: TeamId | null }>(
+    `select "lang", 'text' as "capability", null as "kind", "game", null::uuid as "teamId" from (${TEXT_GRANTS}) x where "userId" = $1
      union all
-     select m."lang", m."capability", t."kind", null from "team_member" m join "team" t on t."id" = m."teamId"
+     select m."lang", m."capability", t."kind", null, m."teamId" from "team_member" m join "team" t on t."id" = m."teamId"
       where m."userId" = $1 and t."deletingAt" is null
      order by "lang", "capability"`,
     [userId],
   );
-  return (await inGame(rows)).flatMap(({ lang, capability, kind }) =>
+  const held = teams ? rows.filter((row) => row.teamId === null || row.teamId === teams.get(row.lang)) : rows;
+  return (await inGame(held)).flatMap(({ lang, capability, kind }) =>
     isCapability(capability) ? [kind ? { lang, capability, teamKind: kind } : { lang, capability }] : [],
   );
 }
@@ -68,7 +74,12 @@ export async function grantsInTeam(userId: string, lang: Lang, team: TeamId | nu
 }
 
 /** Keyed on the user id, a string, which is what lets React's cache find it again. */
-const cachedGrants = cache(grantsOf);
+const cachedGrants = cache(async (userId: string): Promise<Grant[]> => {
+  // The teams first: a grant left between the two reads would otherwise pass for a team the
+  // request no longer works in.
+  const teams = await requestTeams(userId);
+  return grantsOf(userId, undefined, teams);
+});
 
 /** Who a session belongs to, with their grants. Null for nobody signed in. */
 export async function viewerOf(
