@@ -90,7 +90,7 @@ export function labelOf(match: BookMatchResult, describe: (lineId: string) => st
     case "translation": return `Translation · ${describe(match.lineId)}`;
     case "new-page": return `New page · ${describe(`book:${match.bookId}`)} p.${match.pageNumber}`;
     case "new-book": return `New book · ${match.title || "untitled"} p.${match.pageNumber}`;
-    case "ambiguous": return `Ambiguous · ${match.candidates.length} candidates`;
+    case "ambiguous": return `Ambiguous · ${match.candidates.length} candidate${match.candidates.length === 1 ? "" : "s"}`;
   }
 }
 
