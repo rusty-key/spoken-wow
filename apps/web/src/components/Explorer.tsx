@@ -86,6 +86,7 @@ function filterParams(filters: LineFilters): URLSearchParams {
   if (filters.noNarrator) params.set("nonarrator", "1");
   if (filters.voiceReady) params.set("ready", "1");
   if (filters.line) params.set("line", filters.line);
+  if (filters.everyVoice) params.set("voices", "1");
   if (filters.overridden) params.set("overridden", "1");
   if (filters.ignored) params.set("ignored", "1");
   if (filters.dirty) params.set("dirty", "1");
@@ -188,6 +189,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       // The server drops it for anybody else, and a pill must not claim otherwise.
       voiceReady: showRegenerate && params.get("ready") === "1",
       line: params.get("line") ?? undefined,
+      everyVoice: params.get("voices") === "1",
       overridden: params.get("overridden") === "1",
       ignored: params.get("ignored") === "1",
       dirty: params.get("dirty") === "1",
@@ -358,7 +360,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
         ...("noNarrator" in next ? { nonarrator: next.noNarrator ? "1" : undefined } : {}),
         ...("voiceReady" in next ? { ready: next.voiceReady ? "1" : undefined } : {}),
         ...("client" in next ? { client: next.client === DEFAULT_CLIENT_FILTER ? undefined : next.client } : {}),
-        ...("line" in next ? { line: next.line } : {}),
+        ...("line" in next ? { line: next.line, voices: next.everyVoice ? "1" : undefined } : {}),
         ...("overridden" in next ? { overridden: next.overridden ? "1" : undefined } : {}),
         ...("dirty" in next ? { dirty: next.dirty ? "1" : undefined } : {}),
         ...("reports" in next ? { fb: next.reports } : {}),
@@ -1000,6 +1002,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                         line={line}
                         columns={4 + (showTakes ? 1 : 0) + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
                         onRename={lang !== BASE_LANG && canEditText ? rename : null}
+                        showDirection={ai}
                         showNpcPage={isAdmin(session?.user.role)}
                         onNarrowToNpc={narrowToNpc}
                         npcHref={npcHref}

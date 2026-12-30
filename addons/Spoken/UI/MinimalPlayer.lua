@@ -545,7 +545,7 @@ function MinimalPlayer:Update()
         self.clip, self.seconds = clip, 0
     end
     self:SetVisible(true)
-    self.name:SetText(Actions.Speaker(clip))
+    self.name:SetText(Actions.NameRow(clip))
     Addon:ClipFont(self.name, clip)
     self:ConfigurePortrait()
     self:ConfigureActions()

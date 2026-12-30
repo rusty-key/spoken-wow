@@ -249,5 +249,36 @@ do
     stub.ResetAddOns()
 end
 
+---------------------------------------------------------------- an NPC with many lines and no voice
+-- On a French client with an English-keyed pack no text equals a key, so asking by text would score
+-- each one against all the others.
+do
+    local LINES = 60
+    local function Guard(voiced)
+        local english, french = {}, {}
+        for i = 1, LINES do
+            english["The way to place number " .. i .. " is down the canal."] = "guard-" .. i
+            french["Le chemin du lieu " .. i .. " descend par le canal."] = "guard-" .. i
+        end
+        VO = Boot("frFR", { [TRAINER] = english })
+        VO.GossipText = { GossipLookupByNPCID = { [TRAINER] = french } }
+        lines["guard-" .. LINES] = voiced and 3 or nil
+        local scored, search = 0, VO.FuzzySearchBestKeys
+        VO.FuzzySearchBestKeys = function(query, entries, keyText)
+            for _ in pairs(entries) do scored = scored + 1 end
+            return search(query, entries, keyText)
+        end
+        local has = VO.DataModules:HasGossipFor({ unitGUID = world.npcGUID })
+        lines["guard-" .. LINES] = nil
+        return has, scored
+    end
+    local has, scored = Guard(false)
+    Expect("a guard with no recorded line counts as having no gossip", has, false)
+    Expect("...without scoring its lines against each other", scored, 0)
+    has, scored = Guard(true)
+    Expect("...and one recorded line among many is found", has, true)
+    Expect("...without scoring them either", scored, 0)
+end
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll gossip variant tests passed")

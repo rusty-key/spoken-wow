@@ -19,6 +19,9 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   voicestudio: "VoiceStudio",
 };
 
+/** Whether it says when each word starts, which cutting a book into its pages needs. */
+export const TIMES_WORDS: Record<Provider, boolean> = { elevenlabs: true, fish: true, voicestudio: false };
+
 /** Where a take's audio came from: a generator, or a pack the team imported. */
 export const TAKE_PROVIDERS = [...PROVIDERS, "import"] as const;
 

@@ -18,7 +18,7 @@ addonReadme: addons/Spoken/README.md
 
 **Expressive, character-driven AI voiceover for WoW Forever.** NPCs speak their quest text and gossip, places tell their stories, and books read themselves aloud.
 
-Spoken is made and tested on WoW Forever. It also installs on Classic Era and Anniversary, as it is. It loads on Retail too, but no Retail voice packs exist yet, so it has nothing to read there.
+Spoken is made and tested on WoW Forever. It also installs on Classic Era and Anniversary, as it is. It works on Retail too, with voice packs made by the community.
 
 **Voiced with care:**
 
@@ -37,7 +37,7 @@ Four modules, each can be switched off in the settings. **The voices are not inc
 | **Spoken Quests** | quest dialogue, and what NPCs say when you talk to them | [All](https://www.curseforge.com/wow/addons/spoken-audio-quests-all), or [Alliance](https://www.curseforge.com/wow/addons/spoken-audio-quests-alliance) · [Horde](https://www.curseforge.com/wow/addons/spoken-audio-quests-horde) · [Shared](https://www.curseforge.com/wow/addons/spoken-audio-quests-shared) · [Gossip](https://www.curseforge.com/wow/addons/spoken-audio-gossip) |
 | **Spoken Places** | zone and area lore, on the world map | [Spoken Audio: Places](https://www.curseforge.com/wow/addons/spoken-audio-places) |
 | **Spoken Readables** | books, letters, notes and the plaques out in the world | [Spoken Audio: Readables](https://www.curseforge.com/wow/addons/spoken-audio-readables) |
-| **Spoken Bosses** | the story of each dungeon and raid boss, when it falls | [Spoken Audio: Bosses](https://www.curseforge.com/wow/addons/spoken-audio-bosses) |
+| **Spoken Bosses** | the stories of most dungeon and raid bosses, each told when the boss falls | [Spoken Audio: Bosses](https://www.curseforge.com/wow/addons/spoken-audio-bosses) |
 
 ## Languages
 
@@ -118,11 +118,14 @@ Game Menu → Options → AddOns → **Spoken**, or `/sp settings`.
 *Q. Can you add controls for faster playback, like 1.25x/1.5x?*<br>
 A. Unfortunately, I can't. The game doesn't allow addons to control playback speed. I will try to release a sped-up version on GitHub Releases in the future.
 
-*Q. Why does pausing/resuming restart the line?*<br>
-A. The game doesn't allow addons to pause a track, only fully stop and restart.
+*Q. Why does resuming go back to the start of the sentence?*<br>
+A. The game doesn't allow addons to pause a track, only stop it and start it again. So voice packs keep lines as separate sentences, and Spoken starts the current one again. A line kept as one piece restarts from the beginning.
 
 *Q. Does Spoken work on Retail?*<br>
-A. Spoken loads there, but stays silent until voice packs made for Retail exist. The voice packs listed above are for Classic and do not load on Retail.
+A. Yes, with voice packs made by the community. The voice packs listed above are for Classic and do not load on Retail.
+
+*Q. Why does the game freeze for many seconds on /reload?*<br>
+A. The game looks through every file in `Interface/AddOns` on each `/reload`, and voice packs hold tens of thousands. Remove the packs you don't listen to, or keep the voice files outside the AddOns folder: [spoken.quest/reload](https://spoken.quest/reload) has the steps. [Spoken Manager](https://spoken.quest/manager), our desktop app, can do it for you with **Keep Voice Files Outside AddOns** in its settings.
 
 *Q. Are you planning to support MoP Classic?*<br>
 A. The scope of post-Cataclysm changes is too big to implement at the same quality, so it's not planned.

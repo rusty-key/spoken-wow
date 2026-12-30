@@ -77,6 +77,10 @@ Expect("...remembers where it came from", zone.mapID, 1411)
 local sub = Z:NewLoreSound(1411, "valley of trials")
 Expect("a subzone clip keeps the frozen line id", sub.key, "s:1411:valley of trials")
 Expect("...header is the zone, label the subzone", sub.present.header .. " / " .. sub.present.label, "Durotar / Valley of Trials")
+names[1411] = nil
+Expect("...a subzone of a zone with no name is under its continent, not its own name twice",
+    Z:NewLoreSound(1411, "valley of trials").present.header, "Kalimdor")
+names[1411] = "Durotar"
 Expect("no pack entry, no clip", Z:NewLoreSound(1426, nil), nil)
 Expect("a place kept whole has no pieces", zone.pieces, nil)
 local valley = _G.ZoneLoreAudioPacks.ZoneLoreAudio.subzones[1411]["valley of trials"]

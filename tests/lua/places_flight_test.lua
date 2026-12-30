@@ -71,7 +71,10 @@ for _, state in ipairs({
         stub.Advance(1)
         Expect(label .. ": landing releases no flyover backlog", Spoken:GetQueueSize(), 0)
         stub.FireEvent("ZONE_CHANGED")
-        Expect(label .. ": ground entry narrates the unheard zone and subzone", Spoken:GetQueueSize(), 2)
+        Expect(label .. ": ground entry narrates the unheard subzone", Spoken:GetQueueSize(), 1)
+        stub.SetZone({ map = 1411, zone = "Durotar", subzone = "" })
+        stub.FireEvent("ZONE_CHANGED")
+        Expect(label .. ": ...and the zone once out of it", Spoken:GetQueueSize(), 2)
         Expect(label .. ": ground narration starts", Spoken:IsPlaying(), true)
 
         Z = Boot(client, state.taxi, state.flying, true)
@@ -164,7 +167,8 @@ world.playerDead = true
 stub.Advance(2)
 world.playerDead = false
 stub.FireEvent("PLAYER_ALIVE")
-stub.FireEvent("ZONE_CHANGED")
+-- Not the event itself, which every earlier Boot's addon would answer too.
+for _, callback in ipairs(Z.zoneChangedCallbacks) do callback(Z:GetPlayerMapID()) end
 Expect("alive again, discovery narrates", Spoken:IsPlaying(), true)
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end

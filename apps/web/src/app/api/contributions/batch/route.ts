@@ -50,6 +50,7 @@ import {
   recordContributionHit,
 } from "@/lib/contributions/store";
 import { keepClassWords } from "@/lib/contributions/class-words";
+import { dedupFor } from "@/lib/contributions/readers";
 import { sightingFrom, type Sighting } from "@/lib/contributions/sighting";
 import { submissionFrom } from "@/lib/contributions/submission";
 import { recordSightings, uploaderOf } from "@/lib/quests/sightings";
@@ -147,7 +148,7 @@ export async function POST(request: Request) {
     for (const [index, submission] of submissions.entries()) {
       const state = states[index];
       if (state?.kind !== "known") {
-        unknown.push(submission);
+        unknown.push({ ...submission, dedup: dedupFor(submission, state) });
         continue;
       }
       counts.known++;

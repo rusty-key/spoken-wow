@@ -562,7 +562,9 @@ function _G.Sound_ToggleSound()
     _G.SetCVar("Sound_EnableAmbience", on)
     _G.SetCVar("Sound_EnableDialog", on)
 end
+-- The client refuses every file on a channel switched off, as it does a missing one.
 function _G.PlaySoundFile(path, channel)
+    if _G.GetCVar("Sound_EnableAllSound") == "0" or _G.GetCVar("Sound_Enable" .. (channel or "SFX")) == "0" then return false end
     if world.missing[path] or (path:find("^Sound\\") and not world.outside[path]) then return false end
     table.insert(world.played, path)
     world.playedChannels[#world.played] = channel

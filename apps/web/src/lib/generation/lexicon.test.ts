@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  EntryChanged,
   honoursPhonemes,
   kindOf,
   LexiconError,
+  replaceEntry,
   toRules,
   validateEntry,
   validateLexicon,
+  type LexiconEntry,
 } from "./lexicon";
 
-// The shape the editor sends. Every entry, every time, matching validateConfig's whole-object
-// semantics: a partial update against a lexicon read a moment earlier is how two admins
-// silently overwrite each other.
 const ENTRY = {
   grapheme: "Gnomeregan",
   ipa: "ˈnoʊmɹəɡæn",
@@ -255,5 +255,49 @@ describe("honoursPhonemes", () => {
     expect(honoursPhonemes("toString")).toBe(false);
     expect(honoursPhonemes("eleven_multilingual_v2")).toBe(false);
     expect(honoursPhonemes("eleven_turbo_v2_5")).toBe(false);
+  });
+});
+
+describe("replaceEntry", () => {
+  const A: LexiconEntry = { grapheme: "Gnomeregan", ipa: "ˈnoʊmɹəɡæn", confidence: "high" };
+  const B: LexiconEntry = { grapheme: "Thrall", alias: "thrawl", confidence: "check" };
+
+  it("replaces, renames, adds and removes one entry and leaves the rest", () => {
+    const fixed = { ...B, alias: "throll" };
+    expect(replaceEntry([A, B], B, fixed)).toEqual([A, fixed]);
+    expect(replaceEntry([A, B], A, { ...A, grapheme: "Gnomer" })).toEqual([{ ...A, grapheme: "Gnomer" }, B]);
+    expect(replaceEntry([A], null, B)).toEqual([A, B]);
+    expect(replaceEntry([A, B], A, null)).toEqual([B]);
+  });
+
+  it("keeps another person's change to a different entry", () => {
+    const theirs = { ...A, note: "theirs" };
+    expect(replaceEntry([theirs, B], B, { ...B, confidence: "high" })[0]).toBe(theirs);
+  });
+
+  it("refuses to overwrite an entry changed or removed since it was read", () => {
+    const theirs = { ...B, alias: "throll" };
+    const attempt = (current: LexiconEntry[]) => {
+      try {
+        replaceEntry(current, B, { ...B, confidence: "high" });
+      } catch (error) {
+        return error;
+      }
+    };
+    expect(attempt([A, theirs])).toMatchObject({ stored: theirs });
+    expect(attempt([A])).toBeInstanceOf(EntryChanged);
+    expect(attempt([A])).toMatchObject({ stored: null });
+  });
+
+  it("refuses a name another entry already has, in any case", () => {
+    expect(() => replaceEntry([A, B], null, { ...B, grapheme: "THRALL" })).toThrow(/already/);
+    expect(() => replaceEntry([A, B], A, { ...A, grapheme: "thrall" })).toThrow(/already/);
+    expect(replaceEntry([B], B, { ...B, grapheme: "THRALL" })).toHaveLength(1);
+  });
+
+  it("will not empty the lexicon, and returns the same list when nothing changed", () => {
+    expect(() => replaceEntry([A], A, null)).toThrow(LexiconError);
+    const list = [A, B];
+    expect(replaceEntry(list, A, { ...A })).toBe(list);
   });
 });

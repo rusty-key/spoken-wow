@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { bossesOf, keyOf, renameAsCreatures } from "./bosses.mjs";
+import { LOCALES } from "./dungeons.mjs";
+
+const { renamed } = JSON.parse(await readFile(new URL("./boss-names.json", import.meta.url), "utf8"));
 
 const row = (ID, Name_lang, DifficultyID, OrderIndex) => ({ ID, Name_lang, DifficultyID, OrderIndex });
 
@@ -79,4 +83,30 @@ test("a boss the game names as its creature takes the creature's names and keeps
   assert.equal(maps[2999][0].key, "the butcher");
   assert.equal(names.deDE[3355], undefined, "no German name in the database: the English shows");
   assert.equal(names.deDE[2805], "Kirtonos der Herold");
+});
+
+test("the bosses Forever renamed show their creature's name, under the encounter's key", () => {
+  const encounters = [
+    [2959, 3301, "Mana Elemental", "Arcanic Enigma"],
+    [2970, 3478, "Deathless Guardians", "Deathless Marrow"],
+    [2999, 3355, "The Butcher", "The Baron"],
+    [3039, 3451, "Overseer Mugg", "Overlord Mugg"],
+    [3039, 3453, "Handler Ashka", "War Handler Ashka"],
+    [3065, 3495, "Infurnus", "Magmatus"],
+  ];
+  for (const [map, id, was, now] of encounters) {
+    const maps = { [map]: bossesOf([row(id, was, "0", "0")]) };
+    const names = Object.fromEntries(LOCALES.map((locale) => [locale, { [id]: was }]));
+    renameAsCreatures(maps, names, renamed);
+    assert.equal(maps[map][0].name, now);
+    assert.equal(maps[map][0].key, keyOf(was), "a new key would orphan the boss's story and takes");
+    assert.deepEqual(maps[map][0].ids, [id]);
+  }
+});
+
+// A language left out records nothing, so the encounter's old name stays current in the database.
+test("a renamed boss has a name in every client language", () => {
+  for (const [id, { names }] of Object.entries(renamed)) {
+    assert.deepEqual(LOCALES.filter((locale) => !names[locale]), [], `encounter ${id}`);
+  }
 });

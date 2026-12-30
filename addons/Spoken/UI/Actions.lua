@@ -663,11 +663,18 @@ function Actions.Label(clip)
     return present and (OwnLabel(present) or present.header) or ""
 end
 
---- The speaker's name over the title: the header, unless it is already the title (a line with no
---- label), and said once, so never the same as the title.
-function Actions.Speaker(clip)
+--- The speaker's name for a row of its own over the title; empty where the header is the title.
+--- A name the same as the label is kept: a quest is often named after the object that starts it,
+--- and an empty row reads as a giver with no name.
+function Actions.NameRow(clip)
     local present = clip and clip.present
-    local name = OwnLabel(present) and present.header or ""
+    return OwnLabel(present) and present.header or ""
+end
+
+--- The speaker's name where it shares a row with the title: empty where both are the same, which
+--- would read as a stutter.
+function Actions.Speaker(clip)
+    local name = Actions.NameRow(clip)
     return name ~= Actions.Label(clip) and name or ""
 end
 
@@ -728,11 +735,20 @@ function Actions.WheelSize(delta, key)
     return format("%s: %d%%", key == "SubtitleScale" and L.OPT_SUBTITLE_SIZE or L.OPT_SCALE, math.floor(value * 100 + 0.5))
 end
 
---- Whether the pointer is over `frame`, which must be shown.
-function Actions.PointerOver(frame)
+--- Whether the pointer is over `frame`, which must be shown, `inset` in from its left and right edges.
+function Actions.PointerOver(frame, inset)
     if not (frame and frame:IsShown()) then return false end
-    if frame.IsMouseOver then return frame:IsMouseOver() and true or false end
-    return MouseIsOver and MouseIsOver(frame) and true or false
+    inset = inset or 0
+    if frame.IsMouseOver then return frame:IsMouseOver(0, 0, inset, -inset) and true or false end
+    return MouseIsOver and MouseIsOver(frame, 0, 0, inset, -inset) and true or false
+end
+
+--- Whether the pointer has moved, past a click's own jitter, from `at`, the { x, y } of a press.
+local DRAG = 8
+function Actions.Dragged(at)
+    if not at then return false end
+    local x, y = GetCursorPosition()
+    return math.abs(x - at[1]) + math.abs(y - at[2]) > DRAG
 end
 
 --- A window takes the wheel only while Ctrl is held over it and it is not `locked`; otherwise the

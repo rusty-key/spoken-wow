@@ -111,6 +111,24 @@ test("puts an earlier version back", async () => {
   expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ lineId: "q:1:complete", variant: 0, version: 1 });
 });
 
+test("puts back the one line a split by gender replaced", async () => {
+  const side = "q:1:complete:f";
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json({ versions: [{ ...version(1, "Gut, $gHeld:Heldin;.", true), lineId: side }, version(1, "Gut gemacht.")] }),
+    )
+    .mockResolvedValueOnce(Response.json({ version: version(1, "Gut gemacht.", true) }));
+  const user = userEvent.setup();
+  const { onSaved } = open({ lineId: side, playerGender: "f" });
+
+  await box();
+  await user.click(screen.getByText("2 versions"));
+  await user.click(screen.getByRole("button", { name: "Make this the live text: v1 (one line for every player)" }));
+
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith(["q:1:complete"]));
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ lineId: "q:1:complete", variant: 0, version: 1 });
+});
+
 test("says when the team's override is what is spoken", async () => {
   fetchMock.mockImplementation(async () => Response.json({ versions: history }));
   open({ override: "Gut gemacht, Freund." });

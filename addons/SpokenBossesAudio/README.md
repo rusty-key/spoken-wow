@@ -12,7 +12,7 @@ Install **Spoken** first; this pack is inert without it. Extract into `Interface
 
 ## Compatibility
 
-For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.7.0 or later.
+For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.15.0 or later. This pack does not load on Retail, where Spoken plays packs made by the community.
 
 ## Credits
 

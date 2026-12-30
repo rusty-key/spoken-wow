@@ -23,6 +23,7 @@ import { countRecent, createReport, reportGame } from "@/lib/reports/store";
 import { envelopeFor } from "@/lib/reports/context";
 import { isContributionEnvelope, type Envelope } from "@/lib/contributions/envelope";
 import { keepClassWords } from "@/lib/contributions/class-words";
+import { dedupFor } from "@/lib/contributions/readers";
 import { submissionFrom } from "@/lib/contributions/submission";
 import {
   CONTRIBUTION_WINDOW_MS,
@@ -197,7 +198,7 @@ async function contributeMissing(
   if (recent >= CONTRIBUTIONS_PER_HOUR) return;
   const [state] = await intakeStates(game, [submission]);
   if (state?.kind !== "known") {
-    await storeSubmission(game, submission, { ...identity, body: complaint });
+    await storeSubmission(game, { ...submission, dedup: dedupFor(submission, state) }, { ...identity, body: complaint });
   }
   await recordContributionHit(identity.ip);
 }

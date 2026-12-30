@@ -13,17 +13,31 @@ import { mayIgnoreIn, requireCapability } from "@/lib/generation/authz";
 import { BASE_LANG } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { isStatus } from "@/lib/contributions/contributions";
+import type { SeenPick } from "@/lib/contributions/accept";
 import { bookMatchOf } from "@/lib/contributions/book-match";
 import { actingContribution } from "@/lib/contributions/acting";
 import { resolveOne } from "@/lib/contributions/moderate";
 
 export const dynamic = "force-dynamic";
 
+/** The picked English line the reviewer saw; undefined when the request names none. */
+function seenPickOf(value: unknown): SeenPick | undefined {
+  if (value === null) return null;
+  const { lineId, replaces, drops } = (value ?? {}) as Record<string, unknown>;
+  if (typeof lineId !== "string") return undefined;
+  return {
+    lineId,
+    replaces: typeof replaces === "string" ? replaces : null,
+    drops: Array.isArray(drops) ? drops.filter((token) => typeof token === "string") : [],
+  };
+}
+
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     id?: unknown;
     status?: unknown;
     bookMatch?: unknown;
+    pick?: unknown;
     text?: unknown;
     reason?: unknown;
   };
@@ -56,6 +70,7 @@ export async function POST(request: Request) {
   const { contribution, refused } = await resolveOne(place.game, id, body.status, session.user.id, {
     text: typeof body.text === "string" ? body.text : undefined,
     reason: typeof body.reason === "string" ? body.reason : null,
+    pick: seenPickOf(body.pick),
     bookMatch,
     mayIgnore,
   });

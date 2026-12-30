@@ -337,6 +337,7 @@ def test_a_retail_teams_corpus_holds_retails_lines_alone_and_says_so(cur, tmp_pa
 
 
 def test_another_games_corpus_is_never_written_over_classics(cur):
+    corpus_db.import_retail(FIXTURE, BUILD, verbose=False)
     with pytest.raises(SystemExit, match="Classic's"):
         corpus_db.export_corpus("corpus/corpus.json.gz", verbose=False, team=retail_team(cur))
 

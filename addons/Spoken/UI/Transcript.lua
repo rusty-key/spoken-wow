@@ -765,7 +765,7 @@ function Transcript:Reset()
     local defaults = Defaults.profile.Transcript
     for _, key in ipairs({ "Lines", "FontSize", "ScrollMode", "HighlightWord", "Typewriter", "TypewriterBy",
         "SubtitleShadow", "SubtitleScale", "SubtitleProgress", "SubtitleName", "SubtitleScroll",
-        "SubtitleSentences" }) do
+        "SubtitleSentences", "SubtitleRightClickSkip" }) do
         cfg[key] = defaults[key]
     end
     Subtitle:Reset()
@@ -859,16 +859,6 @@ function Label(parent)
     return label
 end
 
---- Whether the pointer moved further than DRAG since the right button went down on the words.
-local DRAG = 8
-local function Dragged(self)
-    local at = self.pressedAt
-    self.pressedAt = nil
-    if not at then return false end
-    local x, y = GetCursorPosition()
-    return math.abs(x - at[1]) + math.abs(y - at[2]) > DRAG
-end
-
 function Transcript:Initialize()
     if self.frame then return end
     local frame = CreateFrame("Button", "SpokenTranscriptFrame", PlayerFrame.frame)
@@ -884,12 +874,14 @@ function Transcript:Initialize()
         self:TurnPage(delta)
     end)
     frame:SetScript("OnClick", function(_, button)
+        local pressedAt = self.pressedAt
+        self.pressedAt = nil
         if button ~= "RightButton" then
             self:Follow()
         elseif IsShiftKeyDown and IsShiftKeyDown() then
             if MinimalPlayer:IsEnabled() then MinimalPlayer:ToggleMenu() else Options:Open() end
         -- Only the line whose words these are: while a window fades out, the next already plays.
-        elseif not Dragged(self) and not self.held and self.clip and self.clip == SoundQueue:GetCurrentSound() then
+        elseif not Actions.Dragged(pressedAt) and not self.held and self.clip and self.clip == SoundQueue:GetCurrentSound() then
             Actions.Skip()
         end
     end)

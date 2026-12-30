@@ -79,6 +79,35 @@ function isWholeWord(before: number | undefined, after: number | undefined, stri
   return !isWordPoint(before, strict) && !isHangul(before) && !isWordPoint(after, strict);
 }
 
+/**
+ * What Chinese joins to a class or race word to make a name that is not the reader: 亡灵天灾 (the
+ * Scourge), 黑铁矮人 (a Dark Iron dwarf), 法师区 (the Mage Quarter). Spoken's Contribute.lua holds the
+ * same lists, for a gossip line's key. An entry must never stand beside `$C` or `$R` in the game's own
+ * zhCN and zhTW text: 大 alone is not one, because ogres say 大$R.
+ */
+const NAME_PREFIXES = [
+  "黑铁", "黑鐵", "黑石", "黑岩", "暗炉", "暗爐", "炉堡", "爐堡", "暴风城",
+  "暴風城", "达拉然", "達拉然", "枯木", "邪枝", "冰斧", "沙怒", "血顶", "血頂",
+  "劈颅", "劈顱", "霜鬃", "暗矛", "赞达拉", "贊達拉", "阿塔莱", "阿塔萊", "戈杜尼",
+  "龙喉", "龍喉", "蛮锤", "蠻錘", "铜须", "銅鬚", "雷矛", "麻风", "麻瘋",
+  "高阶", "高階", "暗影", "黑暗", "骷髅", "骷髏", "食人魔", "死灵", "死靈",
+  "迪菲亚", "迪菲亞", "十字军", "十字軍", "利爪", "猛禽", "尖牙",
+];
+const NAME_SUFFIXES = [
+  "天灾", "天災", "壁垒", "壁壘", "卫兵", "衛兵", "哨兵", "飞艇", "飛艇",
+  "工程学", "工程學", "祭司", "大厅", "大廳", "高地", "区", "區", "塔",
+  "语", "語",
+];
+const WHOLE_NAMES = ["大法师", "大法師", "大德鲁伊", "大德魯伊", "暗夜精靈"];
+
+function isInsideName(text: string, start: number, end: number): boolean {
+  return (
+    NAME_SUFFIXES.some((suffix) => text.startsWith(suffix, end)) ||
+    NAME_PREFIXES.some((prefix) => text.endsWith(prefix, start)) ||
+    WHOLE_NAMES.some((name) => name.length > end - start && text.endsWith(name, end))
+  );
+}
+
 function pointBefore(text: string, index: number): number | undefined {
   if (index === 0) return undefined;
   const unit = text.charCodeAt(index - 1);
@@ -100,7 +129,9 @@ function findWords(text: string, swaps: readonly Swap[]): Found[] {
     for (const swap of present) {
       const end = index + swap.word.length;
       if (text.startsWith(swap.word, index) && isWholeWord(pointBefore(text, index), text.codePointAt(end), swap.strict)) {
-        found.push({ ...swap, start: index, end });
+        // Kept as a find, so a shorter word inside this one ("天裔") cannot take its place.
+        const token = swap.kind !== "name" && isInsideName(text, index, end) ? swap.word : swap.token;
+        found.push({ ...swap, token, start: index, end });
         index = end;
         continue next;
       }
@@ -178,23 +209,35 @@ function strictClass(envelope: Envelope): boolean {
 }
 
 /**
- * The word Blizzard's own lines use for a race, where `UnitRace` answers the race's full name. A
- * zhCN client answers 高阶会天裔 or 塑风者天裔, the race and the branch of it the character took,
- * and the dialogue says 天裔; without this, that word stayed in the text and every player heard
- * it. Keyed on the client's own answer, so only the client that says the long name takes it. A
- * Map, not an object: `readerRace` is a public paste, and "constructor" would reach the prototype.
+ * The word Blizzard's own lines use for a race, where `UnitRace` answers the race's full name. For
+ * a Skyborne a client answers the race and the branch of it the character took (zhCN 高阶会天裔 or
+ * 塑风者天裔, koKR 고등 마법원 스카이본 or 바람구체자 스카이본), and the dialogue says 天裔 or
+ * 스카이본; without this, that word stays in the text and every player hears it. Keyed on the
+ * client's own answer, so only the client that says the long name takes it. A Map, not an object:
+ * `readerRace` is a public paste, and "constructor" would reach the prototype.
  */
 const RACE_WORDS = new Map<string, readonly string[]>([
   ["高阶会天裔", ["天裔"]],
   ["塑风者天裔", ["天裔"]],
+  ["고등 마법원 스카이본", ["스카이본"]],
+  ["바람구체자 스카이본", ["스카이본"]],
 ]);
+
+/**
+ * Whether a race's short word may be the reader. Not on a Korean page: the pages write 스카이본 as
+ * their own word (스카이본 군도, the Skyborne Isles), and a particle or a space follows it there as
+ * it follows an address, so no boundary tells the two apart.
+ */
+function takesShortRace(envelope: Envelope): boolean {
+  return !(envelope.source === "readables" && envelope.fields.locale === "koKR");
+}
 
 /**
  * The swaps for the reader `fields` describe, longest first; class and race kept as written unless
  * `tokens`. A word kept as written is still a swap, so a part of the name inside it ("Hunter" in
  * "Demon Hunter") cannot take it.
  */
-function swapsOf(fields: Record<string, string>, tokens: boolean, strict = false): Swap[] {
+function swapsOf(fields: Record<string, string>, tokens: boolean, strict = false, shortRace = true): Swap[] {
   const swaps: Swap[] = [];
   const addCased = (word: string | undefined, kind: "class" | "race", upper: string, lower: string, swapped: boolean) => {
     if (!word) return;
@@ -216,7 +259,7 @@ function swapsOf(fields: Record<string, string>, tokens: boolean, strict = false
   // Boundary as the class word takes it: a page is prose where 天裔精灵 is the race's own people,
   // and quest text and gossip are where Blizzard glues the address to a modifier.
   const race = readerFact(fields, "readerRace");
-  const words = tokens ? RACE_WORDS.get(race ?? "") : undefined;
+  const words = tokens && shortRace ? RACE_WORDS.get(race ?? "") : undefined;
   if (words) {
     for (const word of words) swaps.push({ word, token: "$R", kind: "race", strict });
     // The other branch's name holds one of these words too, and the loose boundary would take the
@@ -240,10 +283,15 @@ export function nameless<S extends string>(envelope: Envelope<S>): Envelope<S> {
   return { ...envelope, fields, text };
 }
 
+/** The swaps that put the tokens back in a text sent as shown. */
+function intakeSwaps(envelope: Envelope): Swap[] {
+  return swapsOf(envelope.fields, true, strictClass(envelope), takesShortRace(envelope));
+}
+
 /** The envelope's text with the reader's name, class and race as `$N`, `$C` and `$R`. */
 export function detemplated(envelope: Envelope): string | null {
   if (!isShown(envelope) || envelope.text === null) return envelope.text;
-  return swapWords(envelope.text, swapsOf(envelope.fields, true, strictClass(envelope)));
+  return swapWords(envelope.text, intakeSwaps(envelope));
 }
 
 export type ReaderWord = { kind: "class" | "race"; word: string; token: string; start: number; end: number };
@@ -254,7 +302,7 @@ export type ReaderWord = { kind: "class" | "race"; word: string; token: string; 
  */
 export function readerWords(envelope: Envelope): ReaderWord[] {
   if (!isShown(envelope) || envelope.text === null) return [];
-  return findWords(envelope.text, swapsOf(envelope.fields, true, strictClass(envelope)))
+  return findWords(envelope.text, intakeSwaps(envelope))
     .filter((found) => found.kind !== "name" && found.token !== found.word)
     .map(({ kind, word, token, start, end }) => ({ kind: kind as ReaderWord["kind"], word, token, start, end }));
 }
@@ -262,7 +310,7 @@ export function readerWords(envelope: Envelope): ReaderWord[] {
 /** `kept` holds indexes into `readerWords`. */
 export function detemplatedKeeping(envelope: Envelope, kept: ReadonlySet<number>): string | null {
   if (!isShown(envelope) || envelope.text === null) return envelope.text;
-  const found = findWords(envelope.text, swapsOf(envelope.fields, true, strictClass(envelope)));
+  const found = findWords(envelope.text, intakeSwaps(envelope));
   let at = -1;
   return replaced(envelope.text, found, (word) => {
     if (word.kind === "name" || word.token === word.word) return word.token;

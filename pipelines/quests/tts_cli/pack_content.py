@@ -2,7 +2,7 @@
 as its content (docs/contributors/CONTENT-PACKS.md), written by the code that writes those files so
 the addon reads both alike.
 
-The build reads no database, so a quest the addon does not list has its title alone: the zones,
+The build reads no world DB, so a quest the addon does not list has its title alone: the zones,
 races and chains export_compendium gives a quest come from the English corpus, the world database
 and Forever's client data, none of which has it. The Compendium files it under Place Unknown.
 """

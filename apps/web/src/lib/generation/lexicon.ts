@@ -255,3 +255,56 @@ export function validateLexicon(input: unknown): LexiconEntry[] {
 
   return entries;
 }
+
+export function sameEntry(a: LexiconEntry, b: LexiconEntry): boolean {
+  return (
+    a.grapheme === b.grapheme &&
+    a.ipa === b.ipa &&
+    a.alias === b.alias &&
+    a.confidence === b.confidence &&
+    a.note === b.note
+  );
+}
+
+/** The entry being replaced is no longer what the editor had on screen. */
+export class EntryChanged extends Error {
+  constructor(
+    grapheme: string,
+    /** What the lexicon holds for it now, null when it was removed. */
+    readonly stored: LexiconEntry | null,
+  ) {
+    super(`"${grapheme}" was changed by someone else`);
+  }
+}
+
+/**
+ * The lexicon with one entry replaced, added (`before` null) or removed (`after` null).
+ *
+ * `before` is the entry as the editor read it, and a mismatch throws EntryChanged: without it,
+ * two people fixing the same name would each undo the other's fix without knowing.
+ */
+export function replaceEntry(
+  current: LexiconEntry[],
+  before: LexiconEntry | null,
+  after: LexiconEntry | null,
+): LexiconEntry[] {
+  const at = before
+    ? current.findIndex((entry) => ruleKey(entry.grapheme) === ruleKey(before.grapheme))
+    : -1;
+  if (before && (at < 0 || !sameEntry(current[at], before))) {
+    throw new EntryChanged(before.grapheme, current[at] ?? null);
+  }
+  if (!after) {
+    if (current.length === 1) throw new LexiconError("the last entry cannot be removed");
+    return current.filter((_, index) => index !== at);
+  }
+
+  const taken = current.find(
+    (entry, index) => index !== at && ruleKey(entry.grapheme) === ruleKey(after.grapheme),
+  );
+  if (taken) throw new LexiconError(`"${taken.grapheme}" is already in the lexicon`);
+
+  if (!before) return [...current, after];
+  if (sameEntry(before, after)) return current;
+  return current.map((entry, index) => (index === at ? after : entry));
+}

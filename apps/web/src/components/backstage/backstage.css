@@ -1125,11 +1125,18 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 }
 .cat-list .cat-table td {
   padding: 10px 12px;
-  vertical-align: middle;
-}
-/* For cells of unequal height, where centring would part a row's buttons from its first line. */
-.cat-list .cat-table.cat-top td {
+  /* Centred, a row's buttons would move away from the pointer when its text is expanded. */
   vertical-align: top;
+}
+/* Offsets that centre a cell's first line on the 28px play button. */
+.cat-list .cat-table .cat-cell-state {
+  padding-top: 14px;
+}
+.cat-list .cat-table .cat-cell-made {
+  padding-top: 16px;
+}
+.cat-tr > td > .cat-two-top {
+  margin-top: 5px;
 }
 .cat-list .cat-table tbody tr {
   border: 0;
@@ -1146,9 +1153,10 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 }
 .cat-line {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
+  padding-block: 4px;
   font-size: 14px;
   line-height: 20px;
 }
@@ -1172,6 +1180,7 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   place-items: center;
   width: 22px;
   height: 22px;
+  margin-block: -1px;
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -1223,6 +1232,10 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 }
 .cat-group-meta {
   margin-left: 8px;
+}
+.cat-group-direction {
+  margin-left: 12px;
+  color: var(--foreground);
 }
 .cat-cell-actions {
   padding-left: 0 !important;
@@ -1473,6 +1486,10 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 }
 .vo-tr td {
   height: 48px;
+  line-height: 28px;
+}
+.vo-tr .vo-state {
+  vertical-align: top;
 }
 .vo-solo {
   background: #16171c;
@@ -1532,6 +1549,7 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   display: block;
   width: 16px;
   height: 16px;
+  margin-block: 6px;
   margin-left: auto;
   color: var(--muted-foreground);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);

@@ -2,6 +2,11 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
+## Unreleased
+
+- **Add Spoken Manager to your Linux applications menu.** Choose Add to Applications when the
+  AppImage first opens. *([anon1231823](https://github.com/anon1231823))*
+
 ## 0.5.1 — 2026-12-27
 
 - **Remove any game from the list** under Settings, Game Folders, including the ones the Manager found

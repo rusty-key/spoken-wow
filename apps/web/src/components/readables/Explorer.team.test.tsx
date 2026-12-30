@@ -137,3 +137,33 @@ test("a voice actor team's explorer shows recordings, with no take or voice colu
   expect(screen.queryByRole("button", { name: /^Choose which of/ })).toBeNull();
   expect(document.querySelectorAll("tbody tr:not(.cat-group) > td")).toHaveLength(document.querySelectorAll("thead th").length);
 });
+
+test("a book of several pages offers its pages one by one and the book as a whole", async () => {
+  const pages = [1, 2].map((pageNumber) => ({ ...page, id: `b:${11 + pageNumber}`, pageNumber, pageCount: 2 }));
+  fetchMock.mockImplementation(async (url: string) => {
+    if (url.startsWith("/api/readables/regenerate/book")) {
+      return Response.json({ ok: true, pages: pages.map(({ id }) => ({ lineId: id, version: 2 })) });
+    }
+    if (!url.startsWith("/api/readables/search")) return new Response("{}", { status: 404 });
+    return Response.json(url.includes("ids=1") ? { ids: pages.map(({ id }) => id), totalChars: 28 } : { ...result, lines: pages, total: 2 });
+  });
+  explorer(null);
+  const user = userEvent.setup();
+  const whole = await screen.findByRole("button", { name: "Regenerate every page of Ein Brief in one reading" });
+  expect(whole.textContent).toBe("Regenerate book");
+  await user.click(screen.getAllByRole("button", { name: /^More actions for / })[0]);
+  expect(named(/^Regenerate page 1 of/)[0].textContent).toBe("Regenerate page");
+  await user.keyboard("{Escape}");
+
+  await user.click(whole);
+  await user.click(await screen.findByRole("button", { name: /^Regenerate 2 / }));
+  await waitFor(() => expect(screen.getAllByText("v2")).toHaveLength(2));
+  const [, sent] = fetchMock.mock.calls.find(([url]) => String(url).startsWith("/api/readables/regenerate/book"))!;
+  expect(JSON.parse(sent.body)).toEqual({ bookId: "12" });
+});
+
+test("a one-page book has no book button", async () => {
+  explorer(null);
+  await screen.findByRole("button", { name: "Play page 1 of Ein Brief" });
+  expect(named(/in one reading$/)).toHaveLength(0);
+});
