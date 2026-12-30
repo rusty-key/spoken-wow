@@ -94,25 +94,62 @@ end
 -- The model frame, one per portrait.
 --------------------------------------------------------------------------------
 
+local RETRY_INTERVAL = 0.2
+local RETRY_GIVE_UP = 5
+
 local function CreateModelFrame(portrait)
     local model = CreateFrame("DressUpModel", nil, portrait)
     model:SetAllPoints()
     model:HookScript("OnHide", function(self)
         self:ClearModel()
         self.oldCreatureID = nil
+        self.oldDisplayID = nil
         self.animation = nil
         self.animDuration = nil
         self.animtimer = nil
+        self.framedModelID = nil
+        self.retryElapsed = nil
+        self.retryTotal = nil
     end)
-    model:HookScript("OnUpdate", function(self, elapsed)
-        -- If the creature was not cached, keep retrying until it is.
-        if self.oldCreatureID and not self:GetModelFileID() then
-            self:SetCreature(self.oldCreatureID)
-            if not self:GetModelFileID() then return end
+    if model.HasScript and model.HookScript then
+        local ok, supported = pcall(model.HasScript, model, "OnModelLoaded")
+        if ok and supported then
+            pcall(model.HookScript, model, "OnModelLoaded", function(self)
+                local modelID = self:GetModelFileID()
+                if modelID then
+                    Portrait:FrameHead(self)
+                    self.framedModelID = modelID
+                end
+            end)
         end
-        Portrait:FrameHead(self)
+    end
+    model:HookScript("OnUpdate", function(self, elapsed)
+        local modelID = self:GetModelFileID()
+        -- Retry uncached models at a bounded pace rather than every frame; 0 is not nil.
+        if (self.oldDisplayID or self.oldCreatureID) and not modelID then
+            local total = (self.retryTotal or 0) + (elapsed or 0)
+            if total > RETRY_GIVE_UP then return end
+            self.retryTotal = total
+            local since = (self.retryElapsed or 0) + (elapsed or 0)
+            if since < RETRY_INTERVAL then
+                self.retryElapsed = since
+                return
+            end
+            self.retryElapsed = 0
+            if self.oldDisplayID then
+                self:SetDisplayInfo(self.oldDisplayID)
+            else
+                self:SetCreature(self.oldCreatureID)
+            end
+            modelID = self:GetModelFileID()
+            if not modelID then return end
+        end
+        if modelID and self.framedModelID ~= modelID then
+            Portrait:FrameHead(self)
+            self.framedModelID = modelID
+        end
         if self.animation and not self.animDuration then
-            self.animDuration = Portrait:GetModelAnimationDuration(self:GetModelFileID(), self.animation)
+            self.animDuration = Portrait:GetModelAnimationDuration(modelID, self.animation)
             if self.animDuration and self.animDuration == 0 then
                 self.animation = 0
                 self:SetAnimation(self.animation)
@@ -179,20 +216,26 @@ Renderers["model"] = {
     end,
     Update = function(model, clip, spec)
         local creatureID = spec.creatureID
+        local displayID = spec.displayID
         if not creatureID then return false end
-        if creatureID ~= model.oldCreatureID then
+        if creatureID ~= model.oldCreatureID or displayID ~= model.oldDisplayID then
             model:ClearModel()
-            if spec.displayID then
-                model:SetDisplayInfo(spec.displayID)
+            if displayID then
+                model:SetDisplayInfo(displayID)
             else
                 model:SetCreature(creatureID)
             end
-            Portrait:FrameHead(model)
+            -- Set scale before FrameHead so modern clients' FrameHead keeps scale 1.
             model:SetModelScale(2)
+            Portrait:FrameHead(model)
+            model.framedModelID = model:GetModelFileID()
+            model.retryElapsed = nil
+            model.retryTotal = nil
             model.animation = spec.animation or 60
             model.animDuration = nil
             model.animtimer = nil
             model.oldCreatureID = creatureID
+            model.oldDisplayID = displayID
         elseif model.wasPaused and SoundQueue:IsPlaying() then
             model.animation = spec.animation or 60
             model.animDuration = nil

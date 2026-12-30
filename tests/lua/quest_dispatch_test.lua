@@ -335,6 +335,7 @@ ExpectCurrent("read-after-accept is not cut by Stop When Window Closes", ACCEPT_
 StartScenario()
 world.questID = afterAccept
 stub.ShowPanel("QuestLogDetailFrame")
+_G.QuestLogDetailFrame:Show()
 stub.Advance(3)
 Expect("read-after-accept still reads a quest-log page", ACCEPT_LINE)
 
@@ -1201,6 +1202,45 @@ do
     world.npcGUID, world.unitSex, world.modelFileID, world.modelStillLoading = npc, sex, model, false
     StartScenario()
 end
+
+-- The 10 Hz quest watcher runs only while a quest dialog or unread snapshot is active.
+local function ExpectBool(scenario, actual, expected)
+    if actual == expected then
+        print("ok   " .. scenario)
+    else
+        failures = failures + 1
+        print(string.format("FAIL %s\n     expected: %s\n     actual:   %s", scenario, tostring(expected), tostring(actual)))
+    end
+end
+ExpectBool("quest watcher stops when idle", VO.Addon.autoQuestTicker == nil, true)
+world.questID = full
+stub.ShowPanel("QuestFrameDetailPanel")
+stub.FireEvent("QUEST_DETAIL")
+ExpectBool("...starts when a quest dialog opens", VO.Addon.autoQuestTicker ~= nil, true)
+stub.Advance(0.6)
+world.questID = 0
+stub.ShowPanel(nil)
+stub.FireEvent("QUEST_FINISHED")
+stub.Advance(0.2)
+ExpectBool("...and stops again once the dialog closes", VO.Addon.autoQuestTicker == nil, true)
+
+-- A client that keeps reporting the old quest ID for 0.3 s after QUEST_FINISHED: the watcher
+-- stays active while unread snapshots remain, replays once the ID clears, and stops after.
+StartScenario()
+world.questID = full
+stub.FireEvent("QUEST_DETAIL")
+stub.FireEvent("QUEST_FINISHED")
+stub.Advance(0.2)
+ExpectBool("watcher stays active while unread snapshots wait for a stale quest ID to clear",
+    VO.Addon.autoQuestTicker ~= nil, true)
+stub.Advance(0.1)
+world.questID = 0
+stub.Advance(0.2)
+Expect("a quest ID that clears 0.3 s after QUEST_FINISHED still replays the unread offer",
+    string.format("%d-accept", full))
+ExpectBool("...and the watcher stops once the unread snapshot has been replayed",
+    VO.Addon.autoQuestTicker == nil, true)
+StartScenario()
 
 if failures > 0 then
     print(string.format("\n%d scenario(s) failed", failures))

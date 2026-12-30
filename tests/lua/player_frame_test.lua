@@ -1346,5 +1346,53 @@ env.SoundQueue:RemoveAllSoundsFromQueue()
 Expect("...and unregisters again when the queue empties",
     env.StaticPortrait.watcher.events.UNIT_PORTRAIT_UPDATE, nil)
 
+-- Portrait OnUpdate frames the head once per loaded model and throttles/caps uncached retries.
+do
+    local portrait = CreateFrame("Frame")
+    portrait:Show()
+    local framed, creatureRetries, displayRetries, lastDisplayRetry = 0, 0, 0, nil
+    local origFrameHead = env.Portrait.FrameHead
+    env.Portrait.FrameHead = function(self, model) framed = framed + 1; return origFrameHead(self, model) end
+    env.Portrait:Configure(portrait, { present = { portrait = { kind = "model", creatureID = 639 } } })
+    local model = portrait.model
+    local onUpdate = model.hooks.OnUpdate[1]
+    for _ = 1, 60 do onUpdate(model, 0.016) end
+    Expect("Portrait frames a loaded model once instead of every OnUpdate frame", framed, 1)
+    model.GetModelFileID = function() return 118355 end
+    for _ = 1, 60 do onUpdate(model, 0.016) end
+    Expect("...and frames once more when a different model finishes loading", framed, 2)
+    local origSetCreature, origSetDisplayInfo = model.SetCreature, model.SetDisplayInfo
+    model.SetCreature = function(self, id) creatureRetries = creatureRetries + 1; return origSetCreature(self, id) end
+    model.SetDisplayInfo = function(self, id)
+        displayRetries = displayRetries + 1
+        lastDisplayRetry = id
+        return origSetDisplayInfo(self, id)
+    end
+    model.GetModelFileID = function() return nil end
+    model.oldCreatureID, model.oldDisplayID = 99998, nil
+    model.framedModelID, model.retryElapsed, model.retryTotal = nil, nil, nil
+    for _ = 1, 600 do onUpdate(model, 0.0167) end
+    Expect("...and caps uncached SetCreature retries instead of calling every frame",
+        creatureRetries <= 30 and creatureRetries > 0, true)
+
+    -- A model loaded with SetDisplayInfo retries with SetDisplayInfo rather than SetCreature.
+    model.GetModelFileID = function() return 118355 end
+    env.Portrait:Configure(portrait, { present = { portrait = { kind = "model", creatureID = 639, displayID = 2029 } } })
+    creatureRetries, displayRetries, lastDisplayRetry = 0, 0, nil
+    model.GetModelFileID = function() return nil end
+    for _ = 1, 60 do onUpdate(model, 0.0167) end
+    Expect("...and retries a display-ID model with SetDisplayInfo",
+        displayRetries > 0 and creatureRetries == 0 and lastDisplayRetry == 2029, true)
+
+    -- Model file ID 0 is not retried.
+    creatureRetries, displayRetries = 0, 0
+    model.GetModelFileID = function() return 0 end
+    model.retryElapsed, model.retryTotal = nil, nil
+    for _ = 1, 60 do onUpdate(model, 0.0167) end
+    Expect("...and does not retry when GetModelFileID returns 0",
+        creatureRetries == 0 and displayRetries == 0, true)
+    env.Portrait.FrameHead = origFrameHead
+end
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll player frame tests passed")
