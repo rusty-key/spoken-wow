@@ -1081,9 +1081,12 @@ do
     local style=E.Addon.db.profile.Frame.Style
     E.Addon:SetPlayerStyle('subtitle'); E.PlayerFrame:RefreshConfig(); T:RefreshConfig()
     WorldFrame=CreateFrame('Frame')
-    local over,focus=true,WorldFrame
+    local focus=WorldFrame
     local savedOver,savedFoci=MouseIsOver,GetMouseFoci
-    MouseIsOver=function(region) return over and region==S.shadow end
+    -- The pointer `beside` units in from the shadow's left edge.
+    local beside,facing=100,1
+    MouseIsOver=function(region,_,_,left) return region==S.shadow and beside>=(left or 0) end
+    GetPlayerFacing=function() return facing end
     GetMouseFoci=function() return {focus} end
     local first,second=Clip('rc1','The first line to skip.',20),Clip('rc2','The second line, waiting.',20)
     local function Restart()
@@ -1093,8 +1096,10 @@ do
     local function Mouse(event,button)
         if S.frame.events and S.frame.events[event] then S.frame:Fire('OnEvent',event,button) end
     end
-    local function RightClick(held)
-        Mouse('GLOBAL_MOUSE_DOWN','RightButton'); Advance(held or .1); Mouse('GLOBAL_MOUSE_UP','RightButton')
+    local function RightClick(during)
+        Mouse('GLOBAL_MOUSE_DOWN','RightButton'); Advance(.1)
+        if during then during() end
+        Mouse('GLOBAL_MOUSE_UP','RightButton')
     end
     local function Playing(clip) return Q:GetCurrentSound()==clip end
     Restart()
@@ -1102,28 +1107,43 @@ do
     RightClick()
     Check(Playing(first),'a right-click on the subtitles skips nothing until the setting is on')
     cfg.SubtitleRightClickSkip=true
-    RightClick(.6)
+    RightClick(function() Advance(.5) end)
     Check(Playing(first),'a right button held, as to turn the camera, skips nothing')
-    Mouse('GLOBAL_MOUSE_DOWN','RightButton'); Mouse('GLOBAL_MOUSE_DOWN','LeftButton'); Mouse('GLOBAL_MOUSE_UP','RightButton')
+    RightClick(function() Mouse('GLOBAL_MOUSE_DOWN','LeftButton') end)
     Check(Playing(first),'nor do both buttons')
-    over=false; RightClick(); over=true
+    RightClick(function() facing=1.5 end); facing=1
+    Check(Playing(first),'nor a quick flick that turns the character')
+    RightClick(function() cursor[1]=40 end); cursor[1]=0
+    Check(Playing(first),'nor a quick drag')
+    beside=30; RightClick(); beside=100
+    Check(Playing(first),'nor a right-click on the shadow past the words')
+    focus=S.moreHover; RightClick(); focus=WorldFrame
+    Check(Playing(first),'nor one on "+N"')
+    Q:PauseQueue(); RightClick()
+    Check(Playing(first) and Q:IsPaused(),'nor one while stopped, which would start the voice again')
+    Q:ResumeQueue(); Play(.1)
+    beside=-1; RightClick(); beside=100
     Check(Playing(first),'nor a right-click elsewhere')
     focus=CreateFrame('Frame'); RightClick(); focus=WorldFrame
     Check(Playing(first),'nor one on a panel over the subtitles')
-    Mouse('GLOBAL_MOUSE_DOWN','RightButton'); Q:Skip(); Mouse('GLOBAL_MOUSE_UP','RightButton')
+    RightClick(function() Q:Skip() end)
     Check(Playing(second),'nor does a click begun on a line that has ended skip the next')
     Restart()
+    -- North is both 0 and 2 pi; in an instance the facing is not told.
+    facing=.01
     local skipped,Skip=0,E.Actions.Skip
     E.Actions.Skip=function() skipped=skipped+1; return Skip() end
-    RightClick()
+    RightClick(function() facing=2*math.pi-.01 end)
     Check(Playing(second) and skipped==1,'a quick right-click skips the line, through the Skip button\'s own function')
     RightClick()
     Check(Playing(second),'...and not the next one while the skipped words fade out')
     E.Actions.Skip=Skip
+    facing=nil; Restart(); RightClick()
+    Check(Playing(second),'where the facing is not told a quick right-click still skips')
     Check(S.frame.mouseEnabled==false,'the subtitle still takes no clicks from the game')
     T:Reset()
     Check(cfg.SubtitleRightClickSkip==false,'/sp transcript reset turns it off again')
-    MouseIsOver,GetMouseFoci=savedOver,savedFoci
+    MouseIsOver,GetMouseFoci,GetPlayerFacing=savedOver,savedFoci,nil
     Q:RemoveAllSoundsFromQueue(); Play(.6)
     E.Addon:SetPlayerStyle(style); E.PlayerFrame:RefreshConfig(); T:RefreshConfig()
 end

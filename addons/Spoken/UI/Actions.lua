@@ -735,11 +735,20 @@ function Actions.WheelSize(delta, key)
     return format("%s: %d%%", key == "SubtitleScale" and L.OPT_SUBTITLE_SIZE or L.OPT_SCALE, math.floor(value * 100 + 0.5))
 end
 
---- Whether the pointer is over `frame`, which must be shown.
-function Actions.PointerOver(frame)
+--- Whether the pointer is over `frame`, which must be shown, `inset` in from its left and right edges.
+function Actions.PointerOver(frame, inset)
     if not (frame and frame:IsShown()) then return false end
-    if frame.IsMouseOver then return frame:IsMouseOver() and true or false end
-    return MouseIsOver and MouseIsOver(frame) and true or false
+    inset = inset or 0
+    if frame.IsMouseOver then return frame:IsMouseOver(0, 0, inset, -inset) and true or false end
+    return MouseIsOver and MouseIsOver(frame, 0, 0, inset, -inset) and true or false
+end
+
+--- Whether the pointer has moved, past a click's own jitter, from `at`, the { x, y } of a press.
+local DRAG = 8
+function Actions.Dragged(at)
+    if not at then return false end
+    local x, y = GetCursorPosition()
+    return math.abs(x - at[1]) + math.abs(y - at[2]) > DRAG
 end
 
 --- A window takes the wheel only while Ctrl is held over it and it is not `locked`; otherwise the
