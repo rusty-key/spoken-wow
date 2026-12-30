@@ -139,8 +139,8 @@ and Stop All behave as they do in the windows.
 - **Right-Click to Skip** (off by default) skips the line on a quick right-click on the words, as Next
   Line does. The subtitle only listens, and the click still reaches the game. Turning the camera, or
   holding the button longer than a quarter of a second, skips nothing. Nor does a click on "+N", on a
-  panel or nameplate at the same spot, while stopped, or while an addon hosts the subtitle over its
-  own window, which gets the click.
+  panel or nameplate at the same spot, while the line is stopped or waiting to start, or while an
+  addon hosts the subtitle over its own window, which gets the click.
 - Drag the grabber to move the subtitle and controls together. The controls stay visible during
   the drag and remain within the screen. The position is saved, with snapping to the screen's
   edges and middle and a gold guide line where it holds; Shift drags it free. Lock Position, or an

@@ -1122,6 +1122,16 @@ do
     Q:PauseQueue(); RightClick()
     Check(Playing(first) and Q:IsPaused(),'nor one while stopped, which would start the voice again')
     Q:ResumeQueue(); Play(.1)
+    RightClick(function() Q:PauseQueue() end)
+    Check(Playing(first) and Q:IsPaused(),'nor one the line was stopped during')
+    Q:ResumeQueue(); Play(.1)
+    Q:RemoveAllSoundsFromQueue(); Play(.6)
+    held=true; source:Enqueue(first); source:Enqueue(second); Play(1)
+    Check(S.wanted and S.clip==first and not Q:IsPlaying(),'a line waiting for combat to end shows')
+    RightClick()
+    Check(Playing(first),'...and a right-click, as at an enemy behind it, does not drop it unheard')
+    held=false; Play(1.5)
+    Check(Q:IsPlaying(first),'...so it plays after')
     beside=-1; RightClick(); beside=100
     Check(Playing(first),'nor a right-click elsewhere')
     focus=CreateFrame('Frame'); RightClick(); focus=WorldFrame

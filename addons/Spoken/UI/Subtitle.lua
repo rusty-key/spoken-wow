@@ -1047,12 +1047,12 @@ local function Turned(from)
     return math.min(turn, 2 * math.pi - turn) > CLICK_TURN
 end
 
---- Any other button drops the press: both held walk the character. None while stopped: a click meant
---- for the world would start the voice again.
+--- Any other button drops the press: both held walk the character. Only a line being spoken counts:
+--- skipping a stopped one starts the voice again, and a waiting one would go unheard.
 function Subtitle:Pressed(button)
     self.press = nil
     if button ~= "RightButton" or not Config().SubtitleRightClickSkip then return end
-    if not self.wanted or self.clip ~= SoundQueue:GetCurrentSound() or SoundQueue:IsPaused() then return end
+    if not self.wanted or not SoundQueue:IsPlaying(self.clip) then return end
     if IsMouseButtonDown and IsMouseButtonDown("LeftButton") then return end
     if self.frame:IsVisible() and Actions.PointerOver(self.shadow, SHADOW_REACH) and Uncovered() then
         self.press = { clip = self.clip, time = GetTime(), at = { GetCursorPosition() }, facing = GetPlayerFacing() }
@@ -1064,8 +1064,8 @@ function Subtitle:Released(button)
     local press = self.press
     if button ~= "RightButton" or not press then return end
     self.press = nil
-    -- The line can end while the button is down, and the next one was not clicked.
-    if press.clip ~= SoundQueue:GetCurrentSound() then return end
+    -- The line can end or be stopped while the button is down.
+    if not SoundQueue:IsPlaying(press.clip) then return end
     if GetTime() - press.time > CLICK_SECONDS or Actions.Dragged(press.at) or Turned(press.facing) then return end
     Actions.Skip()
 end
