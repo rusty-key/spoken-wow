@@ -101,12 +101,10 @@ const NAME_SUFFIXES = [
 const WHOLE_NAMES = ["大法师", "大法師", "大德鲁伊", "大德魯伊", "暗夜精靈"];
 
 function isInsideName(text: string, start: number, end: number): boolean {
-  const before = text.slice(0, start);
-  const throughWord = text.slice(0, end);
   return (
     NAME_SUFFIXES.some((suffix) => text.startsWith(suffix, end)) ||
-    NAME_PREFIXES.some((prefix) => before.endsWith(prefix)) ||
-    WHOLE_NAMES.some((name) => name.length > end - start && throughWord.endsWith(name))
+    NAME_PREFIXES.some((prefix) => text.endsWith(prefix, start)) ||
+    WHOLE_NAMES.some((name) => name.length > end - start && text.endsWith(name, end))
   );
 }
 

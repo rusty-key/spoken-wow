@@ -300,7 +300,6 @@ local function EndsAt(text, ending, last)
     return last >= len(ending) and string.sub(text, last - len(ending) + 1, last) == ending
 end
 
---- Whether the class or race word at first..last is a part of a longer Chinese name.
 local function IsInsideName(text, first, last)
     for _, suffix in ipairs(NAME_SUFFIXES) do
         if string.sub(text, last + 1, last + len(suffix)) == suffix then
@@ -322,10 +321,10 @@ end
 
 --- Every whole-word occurrence of `word` in `text` replaced by `token`, so a player called Mist
 --- leaves "Mistwood" alone but not "Mist's". A plain find: a pattern would need the player's input
---- escaped, and %f is not safe on every client's Lua.
+--- escaped, and %f is not safe on every client's Lua. A class or race word inside a longer Chinese
+--- name stays; a player's name can be any word, so it takes no such check.
 ---@param strict boolean|nil  Han counts as part of the word
----@param keepNames boolean|nil  a word inside a longer Chinese name stays: for a class or race
-function Contribute:ReplaceWord(text, word, token, strict, keepNames)
+function Contribute:ReplaceWord(text, word, token, strict)
     local out, pos = {}, 1
     while true do
         local first, last = string.find(text, word, pos, true)
@@ -333,7 +332,7 @@ function Contribute:ReplaceWord(text, word, token, strict, keepNames)
             break
         end
         if IsWordByte(text, first - 1, strict) or IsWordByte(text, last + 1, strict)
-            or (keepNames and IsInsideName(text, first, last)) then
+            or (token ~= "$N" and IsInsideName(text, first, last)) then
             out[#out + 1] = string.sub(text, pos, last)
         else
             out[#out + 1] = string.sub(text, pos, first - 1)
@@ -496,7 +495,7 @@ function Contribute:Detemplate(text, strict)
     -- ("Hunter" in "Demon Hunter") does not take it first.
     table.sort(swaps, function(a, b) return len(a[1]) > len(b[1]) end)
     for _, pair in ipairs(swaps) do
-        text = self:ReplaceWord(text, pair[1], pair[2], pair[3], pair[2] ~= "$N")
+        text = self:ReplaceWord(text, pair[1], pair[2], pair[3])
     end
     return text
 end
