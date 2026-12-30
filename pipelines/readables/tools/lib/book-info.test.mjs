@@ -101,16 +101,16 @@ test("the Forsaken class letters never given out cannot be had, by their ids", (
 
 test("a readable had only inside a dungeon names it, one per zone", () => {
   const entrance = { 230: 1427, 229: 1427, 289: 1422, 70: 1418 };
-  assert.deepEqual(dungeonsOf(new Set([-230]), entrance), [230]);
-  assert.deepEqual(dungeonsOf(new Set([1455, -289, -230, 1457]), entrance), [230, 289]);
-  assert.deepEqual(dungeonsOf(new Set([-230, -229]), entrance), [229, 230]);
+  assert.deepEqual(dungeonsOf(new Set([-230]), entrance), { dungeons: [230], alsoDungeons: [] });
+  assert.deepEqual(dungeonsOf(new Set([1455, -289, -230, 1457]), entrance), { dungeons: [230, 289], alsoDungeons: [] });
+  assert.deepEqual(dungeonsOf(new Set([-230, -229]), entrance), { dungeons: [229, 230], alsoDungeons: [] });
 });
 
-test("a readable had in a dungeon and outside it in the same zone is the zone's", () => {
+test("a readable had in a dungeon and outside it in the same zone is in both", () => {
   const entrance = { 70: 1418, 289: 1422 };
-  assert.deepEqual(dungeonsOf(new Set([-70, 1418]), entrance), []);
-  assert.deepEqual(dungeonsOf(new Set([1418, -70, -289]), entrance), [289]);
-  assert.deepEqual(dungeonsOf(new Set([1453, 1429]), entrance), []);
+  assert.deepEqual(dungeonsOf(new Set([-70, 1418]), entrance), { dungeons: [], alsoDungeons: [70] });
+  assert.deepEqual(dungeonsOf(new Set([1418, -70, -289]), entrance), { dungeons: [289], alsoDungeons: [70] });
+  assert.deepEqual(dungeonsOf(new Set([1453, 1429]), entrance), { dungeons: [], alsoDungeons: [] });
 });
 
 test("a quest is Forever's when the corpus voices it or the client's QuestV2 lists it", () => {
@@ -170,6 +170,14 @@ test("a place lists its zones, a dungeon's spawn under the zone of its entrance"
   const place = placeBook({ kind: "world", type: "plaque", spots: new Set([-389, 1440]) }, { 389: 1454 }, 8);
   assert.deepEqual(place, { kind: "world", type: "plaque", zones: [1440, 1454], dungeons: [389] });
   assert.equal(infoLua(place), '{ kind = "world", type = "plaque", zones = { 1440, 1454 }, dungeons = { 389 } }');
+});
+
+test("a readable had in a dungeon and in the zone around it names both", () => {
+  const entrance = { 189: 1420, 289: 1422 };
+  const place = placeBook({ kind: "world", type: "book", spots: new Set([1420, -189, 1436, -289]) }, entrance, 8);
+  assert.deepEqual(place, { kind: "world", type: "book", zones: [1420, 1422, 1436], dungeons: [289], alsoDungeons: [189] });
+  assert.equal(infoLua(place),
+    '{ kind = "world", type = "book", zones = { 1420, 1422, 1436 }, dungeons = { 289 }, alsoDungeons = { 189 } }');
 });
 
 test("a place had in too many zones is wide, and an event's names it", () => {

@@ -70,10 +70,11 @@ export function typeOf({ title, world = false, texts = [], icons = [] }) {
   return "other";
 }
 
-// The dungeons and raids a readable is had in from inside alone, by map: `spots` are where it is
-// had, a uiMapID for a zone and -map for a spawn inside a dungeon, and `entrance` gives each
-// dungeon's map the zone its entrance is in. A zone it is also had in outside keeps it in the zone:
-// the Bloodstained Journal, dropped in Uldaman and in the Badlands around it, is the Badlands'.
+// The dungeons and raids a readable is had in, by map: `spots` are where it is had, a uiMapID for a
+// zone and -map for a spawn inside a dungeon, and `entrance` gives each dungeon's map the zone its
+// entrance is in. `dungeons` are those it is had in from inside alone; `alsoDungeons` those whose
+// zone has it outside too, as Tirisfal has the Scarlet Monastery's Aegwynn and the Dragon Hunt. Two
+// lists, because an addon that reads only `dungeons` takes the readable out of the zone for them.
 export function dungeonsOf(spots, entrance) {
   const inZone = new Map();
   for (const spot of spots) {
@@ -81,9 +82,10 @@ export function dungeonsOf(spots, entrance) {
     if (!inZone.has(zone)) inZone.set(zone, new Set());
     inZone.get(zone).add(spot < 0 ? -spot : 0);
   }
-  const out = [];
-  for (const maps of inZone.values()) if (!maps.has(0)) out.push(...maps);
-  return out.sort((a, b) => a - b);
+  const [dungeons, alsoDungeons] = [[], []];
+  for (const maps of inZone.values()) (maps.delete(0) ? alsoDungeons : dungeons).push(...maps);
+  const byMap = (a, b) => a - b;
+  return { dungeons: dungeons.sort(byMap), alsoDungeons: alsoDungeons.sort(byMap) };
 }
 
 // The quests that prove a character had a readable, by book. `pairs` are [quest, item]. The addon
@@ -138,8 +140,9 @@ export function placeBook({ kind, type, event, spots }, entrance, wide) {
     place.wide = true;
   } else if (zones.size) {
     place.zones = [...zones].sort((a, b) => a - b);
-    const dungeons = dungeonsOf(spots, entrance);
+    const { dungeons, alsoDungeons } = dungeonsOf(spots, entrance);
     if (dungeons.length) place.dungeons = dungeons;
+    if (alsoDungeons.length) place.alsoDungeons = alsoDungeons;
   }
   return place;
 }
@@ -185,6 +188,7 @@ export function infoLua(place) {
   if (place.wide) parts.push("wide = true");
   if (place.zones) parts.push(`zones = { ${place.zones.join(", ")} }`);
   if (place.dungeons) parts.push(`dungeons = { ${place.dungeons.join(", ")} }`);
+  if (place.alsoDungeons) parts.push(`alsoDungeons = { ${place.alsoDungeons.join(", ")} }`);
   if (place.quests) parts.push(`quests = { ${place.quests.join(", ")} }`);
   return `{ ${parts.join(", ")} }`;
 }

@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **The Compendium lists a book under its dungeon even when the zone or city outside has a copy too.**
+  *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.19.0 — 2026-12-30
 
 - **Pressing Stop or Replay with nothing playing no longer silences the lines that come next.**
