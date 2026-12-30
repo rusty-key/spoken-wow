@@ -1386,7 +1386,9 @@ line from two characters is kept once. Class and race are swapped wherever they 
 whole words, so a warrior's "a warrior's discipline" arrives as "a `$c`'s discipline"; that
 false positive is accepted over voicing one player's class at everyone, except on a quest only
 that class can take (`questClasses` is that one class), where the class is left as
-written. The review page reads such a word against the other rows of the same key and language,
+written. A Chinese class or race word inside a longer name (亡灵天灾, 黑铁矮人, 法师区) is left as
+written too: `reader.ts` and the addon's `Contribute.lua` hold the same lists of what makes such a
+name, and `tests/fixtures/chinese-reader-names.tsv` checks both. The review page reads such a word against the other rows of the same key and language,
 whatever their status (`lib/contributions/reader-copies.ts`): where a player of another race or
 class saw the same word in the same place, the word is the line's own, and the row is offered
 with it put back; where copies disagree, the row asks for a look. Gossip keys a whole NPC, so a
