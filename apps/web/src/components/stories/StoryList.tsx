@@ -177,7 +177,7 @@ export function StoryList({
                         {story.id in clips && needed(clips[story.id]) > 0 && (
                           <button
                             type="button"
-                            className="bs-btn whitespace-nowrap"
+                            className="bs-btn -my-1.5 whitespace-nowrap"
                             aria-label={`Voice ${story.title}`}
                             onClick={() => void batch.ask(`${clipsWord(needed(clips[story.id]))} of ${story.title}`, [story.id])}
                           >
