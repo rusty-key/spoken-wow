@@ -8,13 +8,6 @@ local print, world = stub.print, stub.world
 local SPOKEN = here .. "/../../addons/Spoken/"
 local Expect, Failures = H.Expecter(print)
 
--- The client refuses every file while its sound is off, as it does a missing one.
-local playFile = _G.PlaySoundFile
-function _G.PlaySoundFile(path, channel)
-    if GetCVar("Sound_EnableAllSound") == "0" or GetCVar("Sound_Enable" .. channel) == "0" then return false end
-    return playFile(path, channel)
-end
-
 local env, quests, places, Q, rec
 local function Fresh()
     env, quests, places = H.Fresh(stub, SPOKEN)
@@ -84,6 +77,70 @@ world.cvars.Sound_EnableAllSound = "0"
 stub.Advance(1)
 Expect("a voice the sound setting cut goes on as words", Q:IsPlaying(cut) and not Q:IsPaused(), true)
 _G.C_Sound = nil
+
+---------------------------------------------------------------- off while a hidden line waits
+Fresh()
+env.Addon.db.profile.Transcript.Enabled = false
+local first, waited = H.Clip({ length = 2 }), false
+quests:Enqueue(first)
+local waiting = H.Clip({ length = 5, startCallback = function() waited = true end })
+places:Enqueue(waiting)
+Set("Sound_EnableAllSound", 0)
+stub.Advance(4)
+Expect("sound off before a waiting hidden line starts: it is dropped", rec:Has("CLIP_DROPPED " .. waiting.key .. " inaudible"), true)
+Expect("...and does not count as heard", waited, false)
+
+Fresh()
+env.Addon.db.profile.Transcript.Enabled = false
+_G.C_Sound = { IsPlaying = function() return GetCVar("Sound_EnableAllSound") ~= "0" end }
+quests:Enqueue(H.Clip({ length = 5 }))
+Set("Sound_EnableAllSound", 0)
+stub.Advance(1)
+Expect("a hidden line whose voice the client cut leaves the queue", Q:IsEmpty(), true)
+_G.C_Sound = nil
+
+---------------------------------------------------------------- a volume dragged through 0
+Fresh()
+local dragged = H.Clip({ length = 5 })
+quests:Enqueue(dragged)
+stub.Advance(1)
+Set("Sound_MasterVolume", 0)
+Set("Sound_MasterVolume", 1)
+Expect("a volume dragged to 0 and back does not restart the line", #world.played, 1)
+Expect("...nor stop its voice", #world.stopped, 0)
+
+---------------------------------------------------------------- off between two pieces
+Fresh()
+local pieced = H.Clip({ length = 4, pieces = "2 2" })
+quests:Enqueue(pieced)
+stub.Advance(1)
+Set("Sound_EnableAllSound", 0)
+stub.Advance(1.5)
+Expect("sound off, a line of pieces goes on to its next one", Q:IsPlaying(pieced) and pieced.piece, 2)
+
+---------------------------------------------------------------- back on while a gate is closed
+Fresh()
+Set("Sound_EnableAllSound", 0)
+local closed = false
+quests:AddGate(function() return closed and "combat" or nil end)
+local held, other = H.Clip({ length = 5 }), H.Clip()
+quests:Enqueue(held)
+places:Enqueue(other)
+closed = true
+Set("Sound_EnableAllSound", 1)
+Expect("sound back on while the line would be held: it runs on", Q:IsPlaying(held), true)
+
+---------------------------------------------------------------- the greeting's mute ahead
+Fresh()
+env.Addon.db.profile.Audio.AutoToggleDialog = true
+Set("Sound_EnableAllSound", 0)
+Expect("all sound off, the mute a late greeting waits under is still taken", _G.Spoken:MuteGameDialogueAhead(quests), true)
+Fresh()
+env.Addon.db.profile.Audio.AutoToggleDialog = true
+env.Addon.db.profile.Audio.SoundChannel = "Ambience"
+Set("Sound_EnableAmbience", 0)
+Expect("only Spoken's channel off, the NPC keeps its greeting", _G.Spoken:MuteGameDialogueAhead(quests), false)
+env.Addon.db.profile.Audio.AutoToggleDialog = false
 
 ---------------------------------------------------------------- which volume
 Fresh()

@@ -138,9 +138,8 @@ end
 -- A line the queue would not take, in the debug log: the refusals that fire no CLIP_DROPPED
 -- (a duplicate, a file the probe did not find, a muted channel, a part turned off) are otherwise
 -- seen nowhere.
-local function Noted(source, clip, how, result, why)
+local function Noted(clip, how, result, why)
     if not result and why then
-        VoiceNotice:Refused(source, why)
         Developer:Log("player", "%s refused %s: %s", how, Developer.Describe(clip), tostring(why))
     end
     return result, why
@@ -150,20 +149,20 @@ end
 --- Spoken reads nothing by itself (Addon:ReadsHere).
 function SourceMethods:Enqueue(clip, asked)
     if not asked and not Addon:ReadsHere() then
-        return Noted(self, clip, "queue", nil, "Read in Battlegrounds is off")
+        return Noted(clip, "queue", nil, "Read in Battlegrounds is off")
     end
-    return Noted(self, clip, "queue", SoundQueue:Add(clip, self, false))
+    return Noted(clip, "queue", SoundQueue:Add(clip, self, false))
 end
 
 --- The next part of a line that just finished (a book's next page), at the head of the queue,
 --- so the queue shows the line as one. Call it from the finished clip's stopCallback; that clip
 --- sets `continues` while a part is to follow, or it gets the pause and cue between lines.
 function SourceMethods:Continue(clip)
-    return Noted(self, clip, "continue", SoundQueue:Add(clip, self, true))
+    return Noted(clip, "continue", SoundQueue:Add(clip, self, true))
 end
 
 function SourceMethods:PlayNow(clip)
-    return Noted(self, clip, "play now", SoundQueue:PlayNow(clip, self))
+    return Noted(clip, "play now", SoundQueue:PlayNow(clip, self))
 end
 
 function SourceMethods:Remove(clip)

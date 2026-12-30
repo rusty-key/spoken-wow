@@ -53,7 +53,6 @@ end
 -- Not saved, for the same reason; a player who keeps the sound off on purpose hides it for good.
 local toldSoundOff = false
 
---- The game's sound settings leave `source` without a voice.
 function VoiceNotice:SoundOff(source)
     -- World Chatter speaks by itself all the time, and the game shows its words.
     if toldSoundOff or source.noNarrator or Addon.db.global.HideSoundOff then return end
@@ -63,17 +62,15 @@ function VoiceNotice:SoundOff(source)
     DEFAULT_CHAT_FRAME:AddMessage(Chat:Line(text .. " " .. Chat:Link("sound-off-hide", L.SLOW_RELOAD_HIDE)))
 end
 
---- The queue refused a line of `source` for `why`: nothing is on screen, so only chat can tell.
-function VoiceNotice:Refused(source, why)
-    if why == SoundQueue:WhyGameSilent(source) then self:SoundOff(source) end
-end
-
 function VoiceNotice:Started(clip)
     self:MissingPack(clip)
     if clip.silent and not clip.textOnly and not SoundQueue:IsMuted() then self:SoundOff(clip.source) end
 end
 
 Callbacks:Register("CLIP_STARTED", function(clip) VoiceNotice:Started(clip) end)
+Callbacks:Register("CLIP_DROPPED", function(clip, reason)
+    if reason == "inaudible" then VoiceNotice:SoundOff(clip.source) end
+end)
 Chat:OnLink("sound-off-hide", function() Addon.db.global.HideSoundOff = true end)
 Chat:OnLink("voices", function() Spoken:OpenSettings() end)
 Chat:AfterLogin(DELAY, function() VoiceNotice:Announce() end)

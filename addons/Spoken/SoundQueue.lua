@@ -148,9 +148,15 @@ function SoundQueue:WhyGameSilent(source)
     end
 end
 
---- Whether a line from `source` would run without its voice.
 function SoundQueue:IsSilent(source)
     return self:IsMuted() or self:WhyGameSilent(source) ~= nil
+end
+
+-- Why a voiced line from `source` can be neither heard nor seen, or nil. Run anyway, it would hold up
+-- the others and count as heard. Spoken's own mute is no reason: its lines run on by design.
+local function WhyPointless(source)
+    local why = not SoundQueue:IsMuted() and SoundQueue:WhyGameSilent(source)
+    return why and not Spoken:ShowsNarratorFor(source.key) and why or nil
 end
 
 -- How the head was halted: "pause" plays on from its sentence, "stop" from its start. Kept off
@@ -651,8 +657,12 @@ end
 function SoundQueue:MuteGameDialogueAhead(speakingOn)
     -- Paused, the line will only queue: nothing of ours is going to speak over the greeting.
     -- With the game's dialogue left alone there is nothing to mute either.
-    if self:IsPaused() or self:IsMuted() or not Addon.db.profile.Audio.AutoToggleDialog
-        or (not SoundUtils:IsMutedByPlayer(speakingOn) and SoundUtils:WhyInaudible(speakingOn)) then
+    if self:IsPaused() or self:IsMuted() or not Addon.db.profile.Audio.AutoToggleDialog then
+        return false
+    end
+    -- A silent line leaves an NPC that can be heard its greeting. With NPCs silent too the mute costs
+    -- nothing, and a greeting whose text comes late is read again only while it holds.
+    if SoundUtils:WhyInaudible(speakingOn) and not SoundUtils:WhyInaudible("Dialog") then
         return false
     end
     -- Cut, not faded: in the frame the window opens the greeting has barely started, and a fade
@@ -769,9 +779,12 @@ local function WatchForCut(clip)
         local ok, playing = pcall(C_Sound.IsPlaying, handle)
         if ok and playing == false then
             StopWatching(clip)
-            -- The game's sound went off: the words go on, as they do for a line started then.
-            if SoundQueue:IsSilent(clip.source) then
-                SoundQueue:FollowSilence()
+            if WhyPointless(clip.source) then
+                SoundQueue:RemoveSoundFromQueue(clip)
+                return
+            elseif SoundQueue:WhyGameSilent(clip.source) then
+                SoundQueue:Hush()
+                Callbacks:Fire("AUDIO_CHANGED")
                 return
             end
             Developer:Log("player", "voice cut by the client, line stopped")
@@ -792,6 +805,11 @@ local function PlayPiece(clip, index, channel)
     local piece = { path = PiecePath(clip, index) }
     local willPlay = SoundUtils:PlaySound(piece, channel)
     if not willPlay then
+        -- Refused for the game's sound, not for a missing file: the words go on.
+        if SoundQueue:WhyGameSilent(clip.source) and Spoken:ShowsNarratorFor(clip.source.key) then
+            clip.silent = "cut"
+            return PlayPiece(clip, index, channel)
+        end
         return UseBase(clip, index) and PlayPiece(clip, index, channel) or false
     end
     -- The piece before has played its length; whatever of it is left is the pause it ends in.
@@ -839,6 +857,11 @@ end
 ---@param clip SpokenClip
 function SoundQueue:PlaySound(clip)
     local channel = SpeakingChannel(clip)
+    if not clip.textOnly and WhyPointless(clip.source) then
+        Discard(clip, "inaudible")
+        self:Advance()
+        return
+    end
     clip.haltedAt = nil
     local pieces = not clip.textOnly and PieceLengths(clip)
     -- A text-only line has nothing to play and leaves the game's dialogue alone.
@@ -1020,20 +1043,21 @@ local function AnyNormalQueued()
     return false
 end
 
--- Why `clip` from `source` cannot be queued now, or nil: the part is switched off, or the game's
--- sound is off and the words are not shown either. Queued then, the line would hold up the others
--- and count as heard with nothing seen or heard.
-local function WhyRefused(source, clip)
+-- Why `clip` from `source` cannot be queued now, or nil. One nobody could hear or see is announced
+-- as dropped, for chat to say why.
+local function RefusalOf(source, clip)
     if Sources:IsTurnedOff(source) then
         return L.PART_TURNED_OFF
     end
-    if source.textOnly or clip.textOnly or SoundQueue:IsMuted() then
+    if source.textOnly or clip.textOnly then
         return nil
     end
-    local inaudible = SoundQueue:WhyGameSilent(source)
-    if inaudible and not Spoken:ShowsNarratorFor(source.key) then
-        return inaudible
+    local why = WhyPointless(source)
+    if why then
+        clip.source = source
+        Callbacks:Fire("CLIP_DROPPED", clip, "inaudible")
     end
+    return why
 end
 
 local function IsQueued(key)
@@ -1053,7 +1077,7 @@ function SoundQueue:Add(clip, source, front)
     if not clip then
         return nil, "no clip"
     end
-    local refused = WhyRefused(source, clip)
+    local refused = RefusalOf(source, clip)
     if refused then
         return nil, refused
     end
@@ -1159,7 +1183,7 @@ function SoundQueue:PlayNow(clip, source)
         return self:ResumeQueue()
     end
     -- A reason, so a Play button clicked by hand says why nothing happened.
-    local refused = WhyRefused(source, clip)
+    local refused = RefusalOf(source, clip)
     if refused then
         return false, refused
     end
@@ -1336,35 +1360,39 @@ function SoundQueue:SetMuted(value)
         Addon.db.char.MutedWithGameSound = nil
     end
 
-    self:FollowSilence()
     if value then
-        self:MuteGameDialogue(nil)
+        self:Hush()
     else
+        self:BringVoiceBack()
         self:Advance()
     end
     Callbacks:Fire("AUDIO_CHANGED")
     return true
 end
 
---- The sound went off or came back, by Spoken's mute or the game's settings: the line speaking goes
---- on in silence, or its voice comes back in.
-function SoundQueue:FollowSilence()
+--- Takes the voice off the line speaking; its words go on.
+function SoundQueue:Hush()
     local head = self:GetCurrentSound()
-    if not head or not head.nextSoundTimer then return end
-    if self:IsSilent(head.source) then
-        if head.silent then return end
+    if head and head.nextSoundTimer and not head.silent then
         head.silent = "cut"
         SoundUtils:StopSound(head)
         StopWatching(head)
-        self:MuteGameDialogue(nil)
-    elseif head.silent == "cut" and (not head.spokenAt or GetTime() < head.spokenAt) then
-        KeepPlace(head)
-        CancelSpeakTimer(head)
-        self:Advance()
-    else
+    end
+    self:MuteGameDialogue(nil)
+end
+
+--- The voice of a line silence took comes back in, where nothing silences it any more.
+function SoundQueue:BringVoiceBack()
+    local head = self:GetCurrentSound()
+    if not (head and head.silent == "cut" and head.nextSoundTimer) or self:IsSilent(head.source)
+        or (head.spokenAt and GetTime() >= head.spokenAt) then
         return
     end
-    Callbacks:Fire("AUDIO_CHANGED")
+    -- Started again, the line asks the gates again: one that let it run on would take it off screen.
+    if self:GetHeldReason(head) then return end
+    KeepPlace(head)
+    CancelSpeakTimer(head)
+    self:Advance()
 end
 
 function SoundQueue:ToggleMuted()
@@ -1397,15 +1425,16 @@ gameSound:RegisterEvent("PLAYER_LOGIN")
 local function Follow() SoundQueue:FollowGameSound() end
 -- A volume slider or a fade changes its CVar many times a second.
 local following = false
-local function FollowSilence()
+-- Never stops a voice: one playing keeps its place through a volume of 0.
+local function FollowVolume()
     following = false
-    SoundQueue:FollowSilence()
+    SoundQueue:BringVoiceBack()
 end
 gameSound:SetScript("OnEvent", function(_, event, name)
     -- Any CVar: older option panels name the change by a label, not the CVar.
     if not following and SoundQueue:GetCurrentSound() then
         following = true
-        C_Timer.After(0, FollowSilence)
+        C_Timer.After(0, FollowVolume)
     end
     if event == "CVAR_UPDATE" and not (type(name) == "string" and SFX_NAMES[string.lower(name)]) then return end
     C_Timer.After(0, Follow)
