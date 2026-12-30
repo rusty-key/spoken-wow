@@ -712,6 +712,8 @@ function _G.CreateFrame(kind, name, parent, template)
             end
         end
         function f:ClearModel() self.creature, self.model = nil, nil end
+        -- A hidden model names no file.
+        function f:GetModelFileID() return self.shown and self.model and 119940 or nil end
         function f:GetDisplayInfo()
             if world.displaysUncached then return 0 end
             if not self.touched then return world.blankDisplay or 0 end
