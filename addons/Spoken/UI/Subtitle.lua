@@ -879,6 +879,8 @@ function Subtitle:Update()
     if not self.frame then
         if not wanted then return end
         self:Build()
+        -- Before it first shows, so other addons hear of that too.
+        Addon:WatchPlayerFrames()
     end
     self.shadow:SetAlpha(Config().SubtitleShadow or .5)
     self:UpdateControls()

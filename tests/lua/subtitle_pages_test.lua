@@ -350,5 +350,28 @@ do
     env.SoundQueue:RemoveAllSoundsFromQueue()
 end
 
+---------------------------------------------------------------- the first subtitles of a session
+do
+    stub.ResetFrames()
+    local env = stub.LoadSpoken(SPOKEN)
+    env.Addon.db.profile.Frame.Style = "subtitle"
+    env.Addon:Enable()
+    Expect("no subtitles are built before the first line", env.Subtitle.frame, nil)
+    local told = 0
+    _G.Spoken:RegisterCallback("PLAYER_FRAMES_CHANGED", function() told = told + 1 end)
+    -- Heights the stub's text cannot measure, given as it is built.
+    local build = env.Subtitle.Build
+    env.Subtitle.Build = function(self)
+        build(self)
+        self.measure.GetStringHeight = function() return 16 end
+        self.title.GetStringHeight = function() return 18 end
+    end
+    -- The sample the settings show is built and shown as a line's subtitles are.
+    env.Subtitle:ShowSample(true)
+    stub.Advance(0.05)
+    Expect("other addons hear of the first subtitles", tostring(env.Subtitle.frame ~= nil) .. " " .. tostring(told > 0), "true true")
+    Expect("...where they are", _G.Spoken:GetPlayerWindows().subtitles ~= nil, true)
+end
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll subtitle page tests passed")

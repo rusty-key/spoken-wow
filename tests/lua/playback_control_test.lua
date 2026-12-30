@@ -31,9 +31,20 @@ local function Clip(key, actions)
         present = { header = "Speaker", label = "Line", actions = actions or {} } })
 end
 
+local framesChanged, toldWidth = 0, nil
+_G.Spoken:RegisterCallback("PLAYER_FRAMES_CHANGED", function()
+    framesChanged = framesChanged + 1
+    local window = _G.Spoken:GetPlayerWindows().window
+    -- The first time: the stub runs OnShow again for a frame already shown, the client does not.
+    toldWidth = toldWidth or window and window.width
+end)
 source:Enqueue(Clip("control-line"))
 Expect("they show while Voice Only has a line", Settled(), true)
+stub.Advance(0.05)
+Expect("...and other addons are told", framesChanged > 0, true)
+Expect("...when the row has its size", toldWidth, _G.Spoken:GetPlayerWindows().window.width)
 Expect("...faded all the way in", Controls.frame:GetAlpha(), 1)
+Expect("...and are the window GetPlayerWindows reports", _G.Spoken:GetPlayerWindows().window ~= nil, true)
 local function Row()
     local placed = {}
     for _, key in ipairs({ "mover", "previous", "pause", "stop", "skip", "stopall", "report" }) do

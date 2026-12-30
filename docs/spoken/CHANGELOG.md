@@ -20,6 +20,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 - **On WoW Forever, the Compendium no longer lists Bael'dun Keep and four other places** that the game never
   names.
   *([rusty-key](https://github.com/rusty-key))*
+- **Other addons can add a button to Spoken's windows,** which you can hide in Spoken's settings.
+  *([Nearyn](https://github.com/Nearyn))*
 - **A zone's story now waits until you leave its smaller areas** instead of playing as you enter one. Cities
   still read theirs in any district. *([rusty-key](https://github.com/rusty-key))*
 - **Four Forever dungeon bosses have their current names in the Compendium and their stories:** Arcanic

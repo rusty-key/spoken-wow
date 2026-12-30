@@ -382,6 +382,115 @@ Expect("...stopped, Stop says Replay", Try(function() return M.menuPlay.text:Get
 M:ToggleMenu()
 env.SoundQueue:RemoveAllSoundsFromQueue()
 
+---------------------------------------------------------------- another addon: a button in the row, where the windows are
+local Spoken = _G.Spoken
+quests:Enqueue(Line("Buttons", "Grull", { REPORT }))
+local setups, clicked = 0, nil
+local function Spec(change)
+    local spec = { addon = "Shelf", label = "Reading Queue", icon = "Interface/Icons/INV_Misc_Book_09",
+        setup = function(b) setups = setups + 1; b.mine = true end, onClick = function(b) clicked = b end }
+    for key, value in pairs(change or {}) do spec[key] = value end
+    return spec
+end
+Expect("AddPlayerButton raises for what is not an id and a table", pcall(Spoken.AddPlayerButton, Spoken, Spec()), false)
+for _, key in ipairs({ "addon", "label", "icon", "onClick" }) do
+    Expect("...for a button with a wrong " .. key, pcall(Spoken.AddPlayerButton, Spoken, "queue", Spec({ [key] = false })), false)
+end
+Expect("...for a setup that is no function", pcall(Spoken.AddPlayerButton, Spoken, "queue", Spec({ setup = 7 })), false)
+for name, coords in pairs({ ["no numbers"] = {}, ["named edges"] = { left = 0, right = 1, top = 0, bottom = 1 },
+    ["three numbers"] = { 0, 1, 0 }, ["a word among them"] = { 0, 1, 0, "one" } }) do
+    Expect("...for iconCoords with " .. name, pcall(Spoken.AddPlayerButton, Spoken, "queue", Spec({ iconCoords = coords })), false)
+end
+Expect("...and adds none of them", #env.Actions.addonButtons, 0)
+local bare = M.controls:GetWidth()
+Spoken:AddPlayerButton("queue", Spec())
+Spoken:AddPlayerButton("queue", Spec())
+Expect("AddPlayerButton: the same id twice is one button", #env.Actions.addonButtons, 1)
+local mine
+for _, child in ipairs({ M.controls:GetChildren() }) do if child.mine then mine = child end end
+Expect("...made in the window's row, set up once", mine ~= nil and setups, 1)
+Expect("...first in the row, before Spoken's own", Try(function()
+    local p, _, _, x = mine:GetPoint(1); return p .. " " .. x end), "LEFT 0")
+Expect("...shown, the row wider for it", Try(function() return tostring(mine:IsShown()) .. " " .. tostring(M.controls:GetWidth() > bare) end), "true true")
+mine:GetScript("OnClick")(mine, "LeftButton")
+Expect("...a click is yours", clicked, mine)
+M:RefreshConfig(env.PlayerFrame)
+Expect("...laid out again, the same button", setups, 1)
+local row = Spoken:CreateActions(CreateFrame("Frame"))
+row:SetClip(env.PlayerFrame:Current())
+Expect("...and not in another addon's own row of actions", setups, 1)
+
+local box
+for _, entry in ipairs(_G.SpokenOptionsPanel.layout.entries) do if entry.label == "Reading Queue" then box = entry.frame end end
+Expect("the player has a checkbox for it on Spoken's page, on", box ~= nil and box.layoutRead(), true)
+box:SetChecked(false); box.scripts.OnClick(box)
+Expect("...off, the button goes and the row closes up", tostring(mine:IsShown()) .. " " .. tostring(M.controls:GetWidth() == bare), "false true")
+box:SetChecked(true); box.scripts.OnClick(box)
+Expect("...on, the same button is back", tostring(mine:IsShown()) .. " " .. setups, "true 1")
+Expect("...its glyph brightens under the pointer, as Spoken's own do", Try(function()
+    local before = mine.glyph:GetAlpha()
+    for _, fn in ipairs(mine.hooks.OnEnter or {}) do fn(mine) end
+    return mine.glyph:GetAlpha() > before end), true)
+
+-- The same id again, from an addon that changed its mind or another that took the name.
+local logged, second = nil, nil
+local Log = env.Developer.Log
+env.Developer.Log = function(self, area, text, ...) if text:find("player button") then logged = text:format(...) end return Log(self, area, text, ...) end
+Spoken:AddPlayerButton("queue", Spec({ label = "Shelf Queue", icon = "Interface/Icons/New", onClick = function(b) second = b end }))
+env.Developer.Log = Log
+Expect("an id added again: the button already made has the new picture", mine.glyph:GetTexture(), "Interface/Icons/New")
+clicked = nil
+mine:GetScript("OnClick")(mine, "LeftButton")
+Expect("...and the new click, set up only once", tostring(second == mine) .. " " .. tostring(clicked) .. " " .. setups, "true nil 1")
+Expect("...the log says it was replaced", logged, 'player button "queue" added again; the new one replaces it')
+local kept = Spec({ label = "Shelf Queue", icon = "Interface/Icons/First", iconCoords = { 0, 1, 0, 1 } })
+Spoken:AddPlayerButton("queue", kept)
+kept.icon = "Interface/Icons/Second"
+Spoken:AddPlayerButton("queue", kept)
+Expect("...and the same table added again after a change to it, the changed picture", mine.glyph:GetTexture(), "Interface/Icons/Second")
+local names = {}
+for _, entry in ipairs(_G.SpokenOptionsPanel.layout.entries) do
+    if entry.label == "Reading Queue" or entry.label == "Shelf Queue" then
+        names[entry.label] = entry.frame.layoutRow.shown
+        if entry.label == "Shelf Queue" then box = entry.frame end
+    end
+end
+Expect("...its checkbox has the new name", tostring(names["Reading Queue"]) .. " " .. tostring(names["Shelf Queue"]), "false true")
+Expect("RemovePlayerButton takes it away", tostring(Spoken:RemovePlayerButton("queue")) .. " " .. tostring(mine:IsShown())
+    .. " " .. tostring(M.controls:GetWidth() == bare), "true false true")
+Expect("...its checkbox too", box.layoutRow.shown, false)
+Expect("...and answers false once it is gone", Spoken:RemovePlayerButton("queue"), false)
+
+local at = Spoken:GetPlayerWindows()
+Expect("GetPlayerWindows: the window in use, its size in UIParent's units", Try(function()
+    return string.format("%.1f", at.window.width) end), string.format("%.1f", M.frame:GetWidth() * M.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()))
+Expect("...a table of its own, not the frame", at.window ~= M.frame and at.window.GetWidth, nil)
+Expect("...new on every call", Spoken:GetPlayerWindows() ~= at and Spoken:GetPlayerWindows().window ~= at.window, true)
+Expect("...the menu nil while it is hidden", at.menu, nil)
+UIParent.IsVisible, UIParent.wasVisible = function() return false end, UIParent.IsVisible
+local isVisible = M.frame.IsVisible
+M.frame.IsVisible = function(self) return self.shown and UIParent:IsVisible() end
+M.frame.IsShown = function(self) return self.shown end
+Expect("...and nil while the player hides the whole interface", Spoken:GetPlayerWindows().window, nil)
+UIParent.IsVisible, UIParent.wasVisible = UIParent.wasVisible, nil
+M.frame.IsVisible = isVisible
+M.frame.IsShown = nil
+-- What the lines above showed is told first.
+stub.Advance(0.05)
+local told = 0
+local fh = Spoken:RegisterCallback("PLAYER_FRAMES_CHANGED", function() told = told + 1 end)
+-- The stub's Hide runs a frame's own OnHide and not the hooks on it, which the client runs too.
+M.frame:Hide()
+for _, fn in ipairs(M.frame.hooks.OnHide or {}) do fn(M.frame) end
+stub.Advance(0.05)
+Expect("PLAYER_FRAMES_CHANGED when the window hides, once", told, 1)
+Expect("...and it is gone from GetPlayerWindows", Spoken:GetPlayerWindows().window, nil)
+M.frame:Show()
+stub.Advance(0.05)
+Expect("...and when it shows", told, 2)
+Spoken:UnregisterCallback(fh)
+env.SoundQueue:RemoveAllSoundsFromQueue()
+
 ---------------------------------------------------------------- another addon reads the options and places the window
 local Spoken = _G.Spoken
 local opts = Spoken:GetPlayerOptions()
@@ -486,6 +595,34 @@ env.Addon.db.profile.Frame.Style = "minimal"
 _G.Spoken:SetPlayerDefaultPlace("classic", "TOP", 0, -100)
 env.Addon:Enable()
 Expect("a default for the large window leaves the small one at its own", At(env.MinimalPlayer.frame), "BOTTOM BOTTOM true 200")
+
+---------------------------------------------------------------- the window built mid-session, by a change of style
+do
+    stub.ResetTimers(); stub.ResetFrames()
+    local env = stub.LoadSpoken(SPOKEN)
+    env.Addon.db.profile.Frame.Style = "classic"
+    env.Addon:Enable()
+    local M, Spoken = env.MinimalPlayer, _G.Spoken
+    env.Sources:Register("quests", { title = "Quests", addon = "Spoken_Quests", order = 1 }):Enqueue(Line("One"))
+    stub.Advance(0.05)
+    Expect("no small window is built while the large one is the style", M.frame, nil)
+    local told, height = 0, nil
+    Spoken:RegisterCallback("PLAYER_FRAMES_CHANGED", function()
+        told = told + 1
+        local window = Spoken:GetPlayerWindows().window
+        height = window and window.height
+    end)
+    SlashCmdList.SPOKEN("player small")
+    Expect("changed to, it shows the line", M.frame:IsShown(), true)
+    Expect("...its shows and hides and its menu's watched from the first", tostring(#(M.frame.hooks.OnShow or {}) > 0)
+        .. " " .. tostring(#(M.menu.hooks.OnShow or {}) > 0), "true true")
+    stub.Advance(0.05)
+    Expect("...other addons told once", told, 1)
+    Expect("...when it has the size its words give it", height, Spoken:GetPlayerWindows().window.height)
+    M:ToggleMenu()
+    stub.Advance(0.05)
+    Expect("...and told of its menu", told, 2)
+end
 
 if Failures() > 0 then stub.print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 stub.print("\nAll small window tests passed")

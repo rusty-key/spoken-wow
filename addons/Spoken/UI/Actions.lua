@@ -65,8 +65,10 @@ local function TintRing(ring)
     end
 end
 
---- Every round button's ring in the bronze, or out of it, as Bronze Border now says.
+--- Every round button's ring in the bronze, or out of it, as Bronze Border now says. Not while the
+--- DialogueUI window is one image, which crashes if its rings change: Skin:Unbuffer calls it again.
 function Actions.RefreshRings()
+    if DialogueUIPlayer and DialogueUIPlayer:Frozen() then return end
     for ring in pairs(rings) do TintRing(ring) end
 end
 
@@ -391,8 +393,148 @@ function Actions.HaltWord()
     return SoundQueue:HaltedBy() == "pause" and L.SUBTITLE_PAUSED or L.SUBTITLE_STOPPED
 end
 
+--- Buttons other addons put at the start of the player's rows (Spoken:AddPlayerButton), in the order
+--- they were added: { id, spec }. And the button each made in each row, weak by row.
+Actions.addonButtons = {}
+local addonMade = setmetatable({}, { __mode = "k" })
+
+local function AddonButtonAt(id)
+    for i, entry in ipairs(Actions.addonButtons) do if entry.id == id then return i, entry end end
+end
+
+--- The key an addon's button is hidden under, among the actions' (HiddenActions).
+local function HiddenKey(id) return "button:" .. id end
+
+local function RefreshRows()
+    if not Addon.enabled then return end
+    PlayerFrame:RefreshConfig()
+    PlaybackControl:RefreshConfig()
+    -- The subtitles lay their row out for a line, not on a refresh.
+    if Subtitle.controls then Subtitle:LayOutControls() end
+end
+
+function Actions:AddAddonButton(id, given)
+    -- A copy: the addon may change its table and add it again, and the same table would look unchanged.
+    local spec = {}
+    for key, value in pairs(given) do spec[key] = value end
+    local at = AddonButtonAt(id)
+    if at then
+        Developer:Log("api", "player button %q added again; the new one replaces it", id)
+        self.addonButtons[at].spec = spec
+    else
+        table.insert(self.addonButtons, { id = id, spec = spec })
+    end
+    self:RegisterOptional(HiddenKey(id), spec.label)
+    self:PlaceButtonSettings(id)
+    if Addon.enabled then Options:UpdateRows() end
+    RefreshRows()
+end
+
+function Actions:RemoveAddonButton(id)
+    local at = AddonButtonAt(id)
+    if not at then return false end
+    table.remove(self.addonButtons, at)
+    for _, made in pairs(addonMade) do
+        if made[id] then made[id]:Hide(); made[id] = nil end
+    end
+    if Addon.enabled then Options:UpdateRows() end
+    RefreshRows()
+    return true
+end
+
+-- Each button's checkbox on Spoken's page, under its addon's title, while the button is there.
+local buttonPage, buttonRows = nil, {}
+
+function Actions:PlaceButtons(layout)
+    buttonPage = layout
+    buttonRows = {}
+    for _, entry in ipairs(self.addonButtons) do self:PlaceButtonSettings(entry.id) end
+end
+
+function Actions:PlaceButtonSettings(id)
+    local _, entry = AddonButtonAt(id)
+    if not buttonPage then return end
+    local addon, label, key = entry.spec.addon, entry.spec.label, HiddenKey(id)
+    -- One row for each name the button has had, shown while that is its name.
+    local row = id .. "\n" .. addon .. "\n" .. label
+    if buttonRows[row] then return end
+    buttonRows[row] = buttonPage:Keep(function()
+        local _, now = AddonButtonAt(id)
+        return now ~= nil and now.spec.addon == addon and now.spec.label == label
+    end)
+    buttonPage:Fill(buttonRows[row], function(layout)
+        layout:Section(Addon:Title(addon))
+        layout:Checkbox(label, nil,
+            function() return not Addon:Profile("Frame").HiddenActions[key] end,
+            function(on) Addon:Profile("Frame").HiddenActions[key] = (not on) or nil end, RefreshRows)
+    end)
+end
+
+-- `button`'s picture as `spec` has it, once for each spec.
+local function DressAddonButton(button, spec)
+    if button.spokenSpec == spec then return end
+    button.spokenSpec = spec
+    button.glyph:SetTexture(spec.icon)
+    if spec.iconCoords then button.glyph:SetTexCoord(unpack(spec.iconCoords)) else button.glyph:SetTexCoord(0, 1, 0, 1) end
+    button.glyph:SetSize(spec.iconSize or 14, spec.iconSize or 14)
+end
+
+local function AddonButton(controls, id, spec)
+    local made = addonMade[controls]
+    if not made then made = {}; addonMade[controls] = made end
+    local button = made[id]
+    if button then
+        DressAddonButton(button, spec)
+        return button
+    end
+    button = Actions.RoundButton(controls, spec.iconSize or 14)
+    DressAddonButton(button, spec)
+    -- The spec is looked up at each use: `id` may have been added again since.
+    local function Now()
+        local _, entry = AddonButtonAt(id)
+        return entry and entry.spec
+    end
+    button:SetScript("OnClick", function(self, mouse)
+        local now = Now()
+        if now then now.onClick(self, mouse) end
+    end)
+    -- Hooked: RoundIcon's own OnEnter brightens the glyph.
+    button:HookScript("OnEnter", function(self)
+        local now = Now()
+        if not now then return end
+        if now.onEnter then return now.onEnter(self) end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(now.label)
+        GameTooltip:Show()
+    end)
+    made[id] = button
+    if spec.setup then
+        local ok, err = pcall(spec.setup, button)
+        if not ok then Developer:Log("api", "AddPlayerButton %s setup failed: %s", id, tostring(err)) end
+    end
+    return button
+end
+
+--- `row` with the addons' buttons the player has not hidden before it.
+local function WithAddonButtons(controls, row)
+    if #Actions.addonButtons == 0 then return row end
+    local hidden = Addon:Profile("Frame").HiddenActions or {}
+    local laid = {}
+    for _, entry in ipairs(Actions.addonButtons) do
+        local off = hidden[HiddenKey(entry.id)]
+        local button = not off and AddonButton(controls, entry.id, entry.spec)
+            or addonMade[controls] and addonMade[controls][entry.id]
+        if button then button:SetShown(not off) end
+        if not off then laid[#laid + 1] = button end
+    end
+    for _, button in ipairs(row) do laid[#laid + 1] = button end
+    return laid
+end
+
 --- A row of round buttons laid out left to right in `controls`, `gap` apart, which takes their size.
-function Actions.LayOutRow(controls, row, gap)
+--- Addons' buttons (Spoken:AddPlayerButton) go first, unless `bare`.
+function Actions.LayOutRow(controls, row, gap, bare)
+    if not bare then row = WithAddonButtons(controls, row) end
     local x, tallest = 0, 1
     for _, button in ipairs(row) do
         button:ClearAllPoints()

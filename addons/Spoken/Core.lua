@@ -590,6 +590,51 @@ function Addon:OptionsWritten()
     if changed then Callbacks:Fire("PLAYER_OPTIONS_CHANGED") end
 end
 
+--- Where a window is on screen, in UIParent's units, or nil while it is hidden: for GetPlayerWindows.
+local function Place(frame)
+    if not (frame and frame:IsVisible()) then return nil end
+    local left, bottom, width, height = frame:GetLeft(), frame:GetBottom(), frame:GetWidth(), frame:GetHeight()
+    if not (left and bottom and width and height) then return nil end
+    local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    return { left = left * k, bottom = bottom * k, width = width * k, height = height * k }
+end
+
+--- The player's windows as GetPlayerWindows gives them: window (the one in use, Voice Only's controls,
+--- or nil for a narrator, whose window is its addon's), subtitles, menu (the small window's queue menu). PLAYER_FRAMES_CHANGED fires when one of them is shown or hidden;
+--- WatchPlayerFrames hooks each as it is made.
+function Addon:PlayerWindows()
+    local skin = PlayerFrame:Skin()
+    local window
+    if self:DisplayStyle() == "none" then window = PlaybackControl.frame
+    elseif skin then window = skin.frame
+    else window = PlayerFrame.frame end
+    return { window = Place(window), subtitles = Place(Subtitle.frame), menu = Place(MinimalPlayer.menu) }
+end
+
+local watched = setmetatable({}, { __mode = "k" })
+local telling = false
+-- A frame later: the windows are shown before they are laid out, and have no size of their own yet.
+local function Changed(frame)
+    if frame.spokenSwitching or telling then return end
+    telling = true
+    C_Timer.After(0, function()
+        telling = false
+        Callbacks:Fire("PLAYER_FRAMES_CHANGED")
+    end)
+end
+function Addon:WatchPlayerFrames()
+    local list = { PlayerFrame.frame, MinimalPlayer.frame, Subtitle.frame, MinimalPlayer.menu,
+        DialogueUIPlayer and DialogueUIPlayer.frame, PlaybackControl and PlaybackControl.frame }
+    for i = 1, 6 do
+        local frame = list[i]
+        if frame and not watched[frame] and frame.HookScript then
+            watched[frame] = true
+            frame:HookScript("OnShow", Changed)
+            frame:HookScript("OnHide", Changed)
+        end
+    end
+end
+
 --- Hosted windows still move: ApplyHost keeps their effective scale and their anchor on
 --- UIParent, so a place saved while hosted is the same place without the host.
 function Addon:IsFrameLocked()

@@ -713,7 +713,7 @@ end
 function Transcript:HeightForClip(clip)
     -- Subtitles stand apart from the player, which then keeps its compact height.
     if not Addon:ShowsNarrator(clip) or Addon:DisplayStyle() == "subtitle" or not clip or self:TextFor(clip) == "" then return 0 end
-    return LineCount() * ((Config().FontSize or 16) + GAP)
+    return LineCount() * (FontSize() + LineGap())
 end
 
 --- `keepAnchor`: for a window at an addon's place, which growing downwards would take it off.
@@ -804,6 +804,29 @@ function Transcript:SetStyle(style)
     self:RefreshConfig()
 end
 
+--- The look another addon gives the captions it shows (Spoken:ShowCaptions), what it knows of it
+--- copied, or nil for Spoken's own. Only while a narrator is the one on screen: on Spoken's own windows
+--- it would stay after the addon is done. Kept, so a settings refresh gives it back.
+function Transcript:SetGuestStyle(style)
+    local guest
+    if style and PlayerFrame:Skin() == Narrators then
+        local color = style.color
+        guest = {
+            color = type(color) == "table" and { tonumber(color[1]) or 1, tonumber(color[2]) or 1, tonumber(color[3]) or 1 } or nil,
+            font = type(style.font) == "string" and style.font or nil,
+            size = tonumber(style.size), lineGap = tonumber(style.lineGap),
+            lines = tonumber(style.lines) and math.max(1, math.floor(tonumber(style.lines))) or nil,
+            highlight = type(style.highlight) == "string" and style.highlight or nil,
+        }
+        -- Not `and false or nil`, which is always nil: the shadow stayed on.
+        if style.shadow == false then guest.shadow = false end
+    end
+    -- Only a look given here is taken back here.
+    if not guest and not self.guestStyle then return end
+    self.guestStyle = guest
+    self:SetStyle(guest)
+end
+
 function Transcript:RefreshConfig()
     if not self.frame then return end
     local size = FontSize()
@@ -833,14 +856,16 @@ end
 function Transcript:ApplyFont()
     local present = self.clip and self.clip.present
     -- EllesmereUI's font in its look, but on the DialogueUI window, which keeps DialogueUI's.
-    local own = (Addon:DisplayStyle() ~= "dialogueui" and Ellesmere:Font()) or (self.style or {}).font
-        or GameFontNormal:GetFont()
+    local game = GameFontNormal:GetFont()
+    local own = (Addon:DisplayStyle() ~= "dialogueui" and Ellesmere:Font()) or (self.style or {}).font or game
     local face, size = present and present.font or own, FontSize()
     if face == self.face and size == self.faceSize then return end
     -- A face the client cannot load: false on current clients, no face reported on older ones.
-    if self.measure:SetFont(face, size, "") == false or not self.measure:GetFont() then
+    local function Loads() return self.measure:SetFont(face, size, "") ~= false and self.measure:GetFont() ~= nil end
+    if not Loads() then
         face = own
-        self.measure:SetFont(face, size, "")
+        -- A style's own face may be the one that does not load.
+        if not Loads() then face = game; Loads() end
     end
     self.face, self.faceSize = face, size
     for _, label in ipairs(self.labels) do label:SetFont(face, size, "") end

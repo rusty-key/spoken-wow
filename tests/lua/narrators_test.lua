@@ -191,6 +191,42 @@ do
     Expect("the captions go in the window, as tall as the player's rows", tostring(env.Transcript.frame:GetParent() == window)
         .. " " .. tostring(height > 0) .. " " .. env.Transcript.frame:GetWidth(), "true true 300")
     Expect("ShowCaptions needs a frame and a width", not pcall(Spoken.ShowCaptions, Spoken, window), true)
+    Expect("...and a style that is a table", not pcall(Spoken.ShowCaptions, Spoken, window, 300, "gold"), true)
+    local style = { color = { 1, 0.5, 0 }, lines = 3, highlight = "|cffffd100", shadow = false, junk = 1 }
+    Spoken:ShowCaptions(window, 300, style)
+    local function Look()
+        local st = env.Transcript.style
+        return st and st.color[2] .. " " .. st.lines .. " " .. st.highlight .. " " .. tostring(st.shadow) .. " " .. tostring(st.junk)
+    end
+    Expect("ShowCaptions draws them in the style given, only what it knows copied", Look(), "0.5 3 |cffffd100 false nil")
+    env.PlayerFrame:RefreshConfig(); env.Transcript:RefreshConfig()
+    Expect("...which a settings refresh keeps", Look(), "0.5 3 |cffffd100 false nil")
+    Expect("...as tall as its rows are drawn: the style's size and gap, not the player's",
+        Spoken:ShowCaptions(window, 300, { size = 30, lineGap = 10, lines = 3 }), 120)
+    Spoken:ShowCaptions(window, 300)
+    Expect("...and Spoken's own look without one", env.Transcript.style, nil)
+    -- A face the client cannot load is refused by SetFont, which leaves the one before.
+    local measure, tried = env.Transcript.measure, {}
+    local setFont = measure.SetFont
+    measure.SetFont = function(self, face, ...)
+        table.insert(tried, face)
+        if face == "Fonts/Broken.ttf" then return false end
+        return setFont(self, face, ...)
+    end
+    Spoken:ShowCaptions(window, 300, { font = "Fonts/Broken.ttf" })
+    Expect("a style's font that does not load gives way to the game's",
+        tried[1] .. " " .. tostring(env.Transcript.face == GameFontNormal:GetFont()), "Fonts/Broken.ttf true")
+    measure.SetFont = setFont
+    Spoken:ShowCaptions(window, 300)
+    local shown = frame.Style
+    frame.Style = "minimal"
+    env.PlayerFrame:RefreshConfig()
+    local own = env.Transcript.style
+    Spoken:ShowCaptions(window, 300, style)
+    Expect("a style given while no narrator is on screen does not go on Spoken's own window",
+        tostring(env.Transcript.style == own) .. " " .. tostring(env.Transcript.guestStyle), "true nil")
+    frame.Style = shown
+    env.PlayerFrame:RefreshConfig()
 
     local portrait = Spoken:CreatePortrait(window, 84)
     portrait:SetClip(H.Clip({ present = { bullet = "quest-accept", portrait = { kind = "none" } } }))
