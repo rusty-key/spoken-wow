@@ -229,6 +229,8 @@ The game announces a discovery once per character, and Places reads that message
   zone itself: on walking out of an area, not on entering one. An area with no story still counts as
   one. A city is read in any of its districts, as it has little ground outside them. The login
   greeting never reads the zone.
+- For the first seconds after login the client names neither the subzone nor the minimap's area. A
+  blank subzone counts as open ground only once the minimap has a name, so until then nothing is read.
 - Once a Day, Week or Month reads the zone, or the area with Include Smaller Areas on, on every zone change
   and on entering a dungeon, unless that place started reading within the chosen wait: 1 day,
   1 week or 1 month of 30 days (`EVERY_VISIT_GAPS` in `Autoplay.lua`). Without the wait,

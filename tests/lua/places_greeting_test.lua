@@ -124,6 +124,28 @@ stub.SetZone({ map = 1411, zone = "Durotar", subzone = "Durotar" })
 ZoneChanged(Z)
 Expect("an area named as the zone is the zone", Spoken:GetCurrent() and Spoken:GetCurrent().key, "z:1411")
 
+-- Logging in, the client names neither the subzone nor the minimap's area for a few seconds.
+local NAMELESS = { map = 1411, zone = "", subzone = "", minimap = "" }
+Z = Boot(NAMELESS, 12, nil)
+Z:Set("autoplayExplored", true)
+stub.Advance(2)
+Expect("before the client has names, no zone is read", Spoken:GetQueueSize(), 0)
+ZoneChanged(Z)
+Expect("...nor by a zone change", Spoken:GetQueueSize(), 0)
+stub.SetZone({ map = 1411, zone = "Durotar", subzone = "Razor Hill" })
+ZoneChanged(Z)
+stub.Advance(2)
+Expect("...and once they name an area, that area alone is read",
+    Spoken:GetQueueSize() .. "|" .. tostring(Spoken:GetCurrent() and Spoken:GetCurrent().key), "1|s:1411:razor hill")
+
+Z = Boot(NAMELESS, 12, nil)
+Z:Set("autoplayExplored", true)
+stub.Advance(2)
+stub.SetZone({ map = 1411, zone = "Durotar", subzone = "" })
+stub.Advance(2)
+Expect("logging in on open ground reads the zone once the names are in, with no zone change",
+    Spoken:GetCurrent() and Spoken:GetCurrent().key, "z:1411")
+
 -- A city is districts from wall to wall, so it is read in any of them.
 Z = Boot({ map = 1453, zone = "Stormwind City", subzone = "Trade District" }, 12, nil)
 Z.CityIn = { [1453] = 1429 }

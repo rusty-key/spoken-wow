@@ -379,6 +379,13 @@ local function SameName(areaName, zoneName)
 	return key ~= nil and key == SpokenPlaces:NormaliseAreaKey(zoneName)
 end
 
+-- At login the client has no area names for the first seconds, and a blank subzone then says nothing
+-- about where the player stands. Once they are in, the minimap names the zone on open ground.
+local function NamesLoading()
+	local subZone = SpokenPlaces:CurrentSubZone()
+	return (not subZone or subZone == "") and GetMinimapZoneText ~= nil and NotSecret(GetMinimapZoneText()) == ""
+end
+
 -- Whether the player stands in the zone itself and not in one of its areas, with a story or
 -- without. A city is districts from wall to wall: waiting for open ground would never read it.
 local function OnOpenGround(mapID, subZone)
@@ -390,7 +397,7 @@ local function OnOpenGround(mapID, subZone)
 end
 
 local function NarrateUnheard()
-	if not greetingSettled then
+	if not greetingSettled or NamesLoading() then
 		return
 	end
 	if not ReadsKnownPlaces() then
@@ -820,7 +827,7 @@ function SpokenPlaces:SetupAutoplay()
 		-- for this call and for every zone change after it: before, the zone would be
 		-- read ahead of the valley still to be greeted. The greeting runs first and
 		-- Enqueue refuses a duplicate, so the spawn area cannot end up queued by both.
-		local retry = not settled and attempts < LOGIN_SEED_ATTEMPTS
+		local retry = (not settled or NamesLoading()) and attempts < LOGIN_SEED_ATTEMPTS
 		if retry then
 			C_Timer.After(LOGIN_SEED_DELAY, seed)
 		else
