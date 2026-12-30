@@ -3,6 +3,9 @@ faces on the Quests tab.
 
     py -I pipelines/quests/tools/export_quest_faces.py     (the repack's MySQL running, as for `make compendium`,
                                                             and DATABASE_URL naming the corpus's Postgres)
+    py -I pipelines/quests/tools/export_quest_faces.py --no-db
+
+--no-db needs neither database: it corrects the shipped faces from Forever's data, and adds no creature.
 
 The client answers "what does this creature look like" with a stand-in until it has cached the creature,
 so the tab ships each one's model and draws its face from that: the model Forever's server told
@@ -17,6 +20,7 @@ Writes addons/Spoken_Quests/Data/QuestFaces.lua: SpokenQuestFaces[creatureID] = 
 """
 import csv
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -74,7 +78,13 @@ def known_models(ids, repack, live):
             if creature in live or creature in repack}
 
 
-def main():
+def shipped_models(lua):
+    """{creature: its display} from QuestFaces.lua's text."""
+    return {int(creature): {int(display)} for creature, display in re.findall(r"\[(\d+)\]=(\d+)", lua)}
+
+
+def repack_models():
+    """{creature: its displays} as the repack has them, and the id of every creature with a part in a quest."""
     corpus = ec.corpus_db.read_corpus()
     ids = speakers(corpus["lines"], ec.left_out(corpus, ec.corpus_db.read_ignores()))
     cursor = ec.connect(ec.parse_args([])).cursor()
@@ -91,6 +101,15 @@ def main():
                        f"WHERE CreatureID IN ({marks}) AND CreatureDisplayID > 0 ORDER BY CreatureID, Idx", chunk)
         for creature, display in cursor.fetchall():
             models.setdefault(creature, set()).add(display)
+    return models, ids
+
+
+def main():
+    if "--no-db" in sys.argv[1:]:
+        models = shipped_models(OUT.read_text(encoding="utf8"))
+        ids = sorted(models)
+    else:
+        models, ids = repack_models()
     live = live_models(ec.eg_datasets("creature_details.enUS"))
     models = known_models(ids, models, live)
     shown = drawable(client_table("CreatureDisplayInfo"), client_table("CreatureModelData"))
