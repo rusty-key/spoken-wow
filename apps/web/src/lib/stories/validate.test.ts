@@ -77,7 +77,7 @@ describe("validateStory", () => {
     expect(paths(line({ emote: text }))).toEqual(["parts[0].lines[0]"]);
   });
 
-  it.each(["<sighs> a", "a > b", "$N", "[whispers] a", "a] b", "_orc-male-standard_ a"])("refuses %s in a voiced line only", (text) => {
+  it.each(["<sighs> a", "a > b", "$N", "[whispers] a", "a] b", "_orc-male-standard_ a", "...", "?!"])("refuses %s in a voiced line only", (text) => {
     expect(paths(line({ say: text }))).toEqual(["parts[0].lines[0]"]);
     expect(paths(line({ yell: text }))).toEqual(["parts[0].lines[0]"]);
     expect(paths(line({ emote: text }))).toEqual([]);

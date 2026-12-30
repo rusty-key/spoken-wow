@@ -413,4 +413,15 @@ describe("story events", () => {
     expect(await kinds(false)).toEqual([]);
     expect((await activityActors("deDE")).map((person) => person.id)).not.toContain(actor);
   });
+
+  it("stay hidden when a Stop that also stopped quests is opened", async () => {
+    const groupId = randomUUID();
+    const stopped = (source: "quests" | "stories") =>
+      ({ kind: "batch.stopped", lang: "deDE", source, actorId: actor, subject: source, detail: { batchId: randomUUID(), cancelled: 1, groupId } }) as const;
+    await recordActivities([stopped("quests"), stopped("stories")]);
+
+    const opened = async (global: boolean) => (await groupRows("deDE", "stops", groupId, { global })).map((row) => row.subject).sort();
+    expect(await opened(true)).toEqual(["quests", "stories"]);
+    expect(await opened(false)).toEqual(["quests"]);
+  });
 });

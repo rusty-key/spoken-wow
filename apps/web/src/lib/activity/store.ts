@@ -315,13 +315,15 @@ export async function groupRows(
   lang: Lang,
   group: Group,
   id: string,
-  range: { from?: string; to?: string } = {},
+  { global, ...range }: { from?: string; to?: string; global?: boolean } = {},
 ): Promise<ActivityRow[]> {
   const { child, key } = FOLDS[group];
   const { values, param } = params(lang, child, id);
   const where = [`a."lang" = $1`, `a."kind" = $2`, `a."detail"->>'${key}' = $3`];
   const { cut } = dayRange(param, range);
   if (range.from || range.to) where.push(cut("a"));
+  // A Stop that reached several sections has a row anyone here may open.
+  if (!global) where.push(NOT_GLOBAL_ONLY);
   const rows = await readAs<Row>(
     lang,
     `select ${COLUMNS}
