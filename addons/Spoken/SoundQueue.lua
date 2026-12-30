@@ -139,6 +139,20 @@ function SoundQueue:IsMuted()
     return Addon.db and Addon.db.char.IsMuted or false
 end
 
+--- Why the game's own sound settings silence `source`, or nil. A channel Spoken muted is lifted
+--- before a line plays on it, so it does not count.
+function SoundQueue:WhyGameSilent(source)
+    local channel = source:GetChannel()
+    if not SoundUtils:IsMutedByPlayer(channel) then
+        return SoundUtils:WhyInaudible(channel)
+    end
+end
+
+--- Whether a line from `source` would run without its voice.
+function SoundQueue:IsSilent(source)
+    return self:IsMuted() or self:WhyGameSilent(source) ~= nil
+end
+
 -- How the head was halted: "pause" plays on from its sentence, "stop" from its start. Kept off
 -- the saved flag, since a reload never starts the queue halted.
 local haltedBy = nil
@@ -621,9 +635,9 @@ local function LiftMuteAhead()
     muteAheadTimer = nil
     -- A line speaking lifts the mute itself when the queue drains. One merely queued --
     -- held by a gate, or paused since -- may not speak for a long while, and must not
-    -- keep the game's dialogue silent until it does. A line of words alone never holds the mute.
+    -- keep the game's dialogue silent until it does. A silent line never holds the mute.
     local head = SoundQueue:GetCurrentSound()
-    if not (head and head.nextSoundTimer and not head.textOnly) then
+    if not (head and head.nextSoundTimer and not head.silent) then
         SoundQueue:MuteGameDialogue(nil)
     end
 end
@@ -637,7 +651,8 @@ end
 function SoundQueue:MuteGameDialogueAhead(speakingOn)
     -- Paused, the line will only queue: nothing of ours is going to speak over the greeting.
     -- With the game's dialogue left alone there is nothing to mute either.
-    if self:IsPaused() or self:IsMuted() or not Addon.db.profile.Audio.AutoToggleDialog then
+    if self:IsPaused() or self:IsMuted() or not Addon.db.profile.Audio.AutoToggleDialog
+        or (not SoundUtils:IsMutedByPlayer(speakingOn) and SoundUtils:WhyInaudible(speakingOn)) then
         return false
     end
     -- Cut, not faded: in the frame the window opens the greeting has barely started, and a fade
@@ -754,6 +769,11 @@ local function WatchForCut(clip)
         local ok, playing = pcall(C_Sound.IsPlaying, handle)
         if ok and playing == false then
             StopWatching(clip)
+            -- The game's sound went off: the words go on, as they do for a line started then.
+            if SoundQueue:IsSilent(clip.source) then
+                SoundQueue:FollowSilence()
+                return
+            end
             Developer:Log("player", "voice cut by the client, line stopped")
             SoundQueue:PauseQueue()
         end
@@ -765,7 +785,7 @@ end
 local function PlayPiece(clip, index, channel)
     local pieces = PieceLengths(clip)
     if clip.silent then
-        -- Muted: the line runs on without a voice, keeping its place for an unmute.
+        -- The line runs on without a voice, keeping its place for the sound to come back.
         clip.piece, clip.pieceEndsAt = index, GetTime() + pieces[index]
         return true
     end
@@ -822,8 +842,9 @@ function SoundQueue:PlaySound(clip)
     clip.haltedAt = nil
     local pieces = not clip.textOnly and PieceLengths(clip)
     -- A text-only line has nothing to play and leaves the game's dialogue alone.
-    local muted = self:IsMuted()
-    clip.silent = (clip.textOnly or muted) and true or nil
+    clip.silent = (clip.textOnly or self:IsMuted()) and true
+        -- Its voice comes in once the game's sound is back: the player turned it on to hear this.
+        or self:WhyGameSilent(clip.source) and "cut" or nil
     -- A muted line kept as pieces still steps through them, silent, so a line mute cut off plays on from its piece.
     local willPlay = (pieces and PlayPiece(clip, clip.piece or 1, channel)) or clip.silent
         or (not pieces and (SoundUtils:PlaySound(clip, channel)
@@ -999,9 +1020,9 @@ local function AnyNormalQueued()
     return false
 end
 
--- Why `clip` from `source` cannot be queued now, or nil: the part is switched off, or the channel
--- is silent and not by our own mute, which is lifted before the line plays. A line of words alone
--- needs no channel, whether its source has no recordings or only this line lacks one.
+-- Why `clip` from `source` cannot be queued now, or nil: the part is switched off, or the game's
+-- sound is off and the words are not shown either. Queued then, the line would hold up the others
+-- and count as heard with nothing seen or heard.
 local function WhyRefused(source, clip)
     if Sources:IsTurnedOff(source) then
         return L.PART_TURNED_OFF
@@ -1009,9 +1030,8 @@ local function WhyRefused(source, clip)
     if source.textOnly or clip.textOnly or SoundQueue:IsMuted() then
         return nil
     end
-    local channel = source:GetChannel()
-    local inaudible = SoundUtils:WhyInaudible(channel)
-    if inaudible and not SoundUtils:IsMutedByPlayer(channel) then
+    local inaudible = SoundQueue:WhyGameSilent(source)
+    if inaudible and not Spoken:ShowsNarratorFor(source.key) then
         return inaudible
     end
 end
@@ -1050,7 +1070,8 @@ function SoundQueue:Add(clip, source, front)
     -- A line kept as pieces has no file of its own: its first piece stands for it.
     local textOnly = clip.textOnly or source.textOnly
     local pieces = not textOnly and PieceLengths(clip)
-    if source.testBeforeQueue and not textOnly and not self:IsMuted() then
+    -- With no sound the client refuses every file, so a probe would report them all missing.
+    if source.testBeforeQueue and not textOnly and not self:IsSilent(source) then
         local first = pieces and 1 or nil
         local function Exists()
             return SoundUtils:TestSound(pieces and { path = PiecePath(clip, 1) } or clip, source:GetChannel())
@@ -1315,24 +1336,35 @@ function SoundQueue:SetMuted(value)
         Addon.db.char.MutedWithGameSound = nil
     end
 
-    local head = self:GetCurrentSound()
+    self:FollowSilence()
     if value then
-        if head and head.nextSoundTimer and not head.silent then
-            head.silent = "cut"
-            SoundUtils:StopSound(head)
-            StopWatching(head)
-        end
         self:MuteGameDialogue(nil)
     else
-        if head and head.silent == "cut" and head.nextSoundTimer
-            and (not head.spokenAt or GetTime() < head.spokenAt) then
-            KeepPlace(head)
-            CancelSpeakTimer(head)
-        end
         self:Advance()
     end
     Callbacks:Fire("AUDIO_CHANGED")
     return true
+end
+
+--- The sound went off or came back, by Spoken's mute or the game's settings: the line speaking goes
+--- on in silence, or its voice comes back in.
+function SoundQueue:FollowSilence()
+    local head = self:GetCurrentSound()
+    if not head or not head.nextSoundTimer then return end
+    if self:IsSilent(head.source) then
+        if head.silent then return end
+        head.silent = "cut"
+        SoundUtils:StopSound(head)
+        StopWatching(head)
+        self:MuteGameDialogue(nil)
+    elseif head.silent == "cut" and (not head.spokenAt or GetTime() < head.spokenAt) then
+        KeepPlace(head)
+        CancelSpeakTimer(head)
+        self:Advance()
+    else
+        return
+    end
+    Callbacks:Fire("AUDIO_CHANGED")
 end
 
 function SoundQueue:ToggleMuted()
@@ -1363,7 +1395,18 @@ local gameSound = CreateFrame("Frame")
 gameSound:RegisterEvent("CVAR_UPDATE")
 gameSound:RegisterEvent("PLAYER_LOGIN")
 local function Follow() SoundQueue:FollowGameSound() end
+-- A volume slider or a fade changes its CVar many times a second.
+local following = false
+local function FollowSilence()
+    following = false
+    SoundQueue:FollowSilence()
+end
 gameSound:SetScript("OnEvent", function(_, event, name)
+    -- Any CVar: older option panels name the change by a label, not the CVar.
+    if not following and SoundQueue:GetCurrentSound() then
+        following = true
+        C_Timer.After(0, FollowSilence)
+    end
     if event == "CVAR_UPDATE" and not (type(name) == "string" and SFX_NAMES[string.lower(name)]) then return end
     C_Timer.After(0, Follow)
 end)

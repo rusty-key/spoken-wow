@@ -59,6 +59,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/text_packs_test.lua
 	@$(LUA) tests/lua/shipped_text_test.lua
 	@$(LUA) tests/lua/voice_notice_test.lua
+	@$(LUA) tests/lua/game_sound_off_test.lua
 	@$(LUA) tests/lua/slow_reload_test.lua
 	@$(LUA) tests/lua/content_packs_test.lua
 	@$(LUA) tests/lua/retail_modules_test.lua

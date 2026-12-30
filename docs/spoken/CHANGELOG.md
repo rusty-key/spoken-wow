@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **With the game's sound off, Spoken still shows its lines,** and chat says once why you hear nothing.
+  Turn the sound back on and the voice joins in. *([rusty-key](https://github.com/rusty-key))*
 - **Timbermaw Hold, the Deeprun Tram and the Gates of Ironforge now count as found in every zone that
   lists them,** once you visit them. Boarding the tram also reads its story.
   *([rusty-key](https://github.com/rusty-key))*
