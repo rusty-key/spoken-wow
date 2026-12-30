@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, it } from 'vitest'
 import { offerAppImageMenu, updateAppImageMenuPath } from '../src/main/appimage-menu'
 import { ManagerUpdater } from '../src/main/updater'
 
-describe('AppImage application menu', () => {
+// Windows paths hold backslashes, which the launcher's Exec line escapes.
+describe.skipIf(process.platform === 'win32')('AppImage application menu', () => {
   const id = 'spoken-manager'
   let root: string
   let dataDir: string
