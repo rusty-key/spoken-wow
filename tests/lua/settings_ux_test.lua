@@ -200,7 +200,7 @@ do
         -- The large window's words fill the box, so no Rows at Once.
         classic = "Window Size, Show Narrator, Quests, Gossip, Word Size, Lock Position, Hide Portrait, Show Progress Bar, "
             .. "Auto-Scroll, Highlight Words, Type Words Out, Type Out By",
-        subtitle = "Subtitle Size, Show Narrator, Quests, Gossip, Word Size, Lock Position, subtitles' wheel note, Shadow Behind Words, "
+        subtitle = "Subtitle Size, Show Narrator, Quests, Gossip, Word Size, Lock Position, Right-Click to Skip, subtitles' wheel note, Shadow Behind Words, "
             .. "Show Name and Title, Hide Portrait, Show Progress Bar, Sentences at Once, Auto-Scroll (subtitles), "
             .. "Highlight Words, Type Words Out, Type Out By",
         none = "Show Playback Controls, Lock Position, Shadow Behind Words, Show Progress Bar",

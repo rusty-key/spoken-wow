@@ -765,7 +765,7 @@ function Transcript:Reset()
     local defaults = Defaults.profile.Transcript
     for _, key in ipairs({ "Lines", "FontSize", "ScrollMode", "HighlightWord", "Typewriter", "TypewriterBy",
         "SubtitleShadow", "SubtitleScale", "SubtitleProgress", "SubtitleName", "SubtitleScroll",
-        "SubtitleSentences" }) do
+        "SubtitleSentences", "SubtitleRightClickSkip" }) do
         cfg[key] = defaults[key]
     end
     Subtitle:Reset()

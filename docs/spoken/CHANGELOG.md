@@ -16,6 +16,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   still read theirs in any district. *([rusty-key](https://github.com/rusty-key))*
 - **Four Forever dungeon bosses have their current names in the Compendium and their stories:** Arcanic
   Enigma, Deathless Marrow, War Handler Ashka and Overlord Mugg. *([rusty-key](https://github.com/rusty-key))*
+- **Skip a line with a quick right-click on the subtitles.** Turn on Right-Click to Skip in Spoken's
+  settings, with Subtitles Only chosen. *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium lists a book under its dungeon even when the zone or city outside has a copy too.**
   *([rusty-key](https://github.com/rusty-key))*
 

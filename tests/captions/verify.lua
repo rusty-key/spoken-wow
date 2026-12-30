@@ -1076,4 +1076,55 @@ do
     Q:RemoveAllSoundsFromQueue(); Play(.6)
     E.Addon:SetPlayerStyle(style); E.PlayerFrame:RefreshConfig(); T:RefreshConfig()
 end
+-- Right-Click to Skip: the subtitle hears the click without taking it.
+do
+    local style=E.Addon.db.profile.Frame.Style
+    E.Addon:SetPlayerStyle('subtitle'); E.PlayerFrame:RefreshConfig(); T:RefreshConfig()
+    WorldFrame=CreateFrame('Frame')
+    local over,focus=true,WorldFrame
+    local savedOver,savedFoci=MouseIsOver,GetMouseFoci
+    MouseIsOver=function(region) return over and region==S.shadow end
+    GetMouseFoci=function() return {focus} end
+    local first,second=Clip('rc1','The first line to skip.',20),Clip('rc2','The second line, waiting.',20)
+    local function Restart()
+        Q:RemoveAllSoundsFromQueue(); Play(.6)
+        source:Enqueue(first); source:Enqueue(second); Play(1)
+    end
+    local function Mouse(event,button)
+        if S.frame.events and S.frame.events[event] then S.frame:Fire('OnEvent',event,button) end
+    end
+    local function RightClick(held)
+        Mouse('GLOBAL_MOUSE_DOWN','RightButton'); Advance(held or .1); Mouse('GLOBAL_MOUSE_UP','RightButton')
+    end
+    local function Playing(clip) return Q:GetCurrentSound()==clip end
+    Restart()
+    Check(Playing(first) and S.clip==first,'the first line shows')
+    RightClick()
+    Check(Playing(first),'a right-click on the subtitles skips nothing until the setting is on')
+    cfg.SubtitleRightClickSkip=true
+    RightClick(.6)
+    Check(Playing(first),'a right button held, as to turn the camera, skips nothing')
+    Mouse('GLOBAL_MOUSE_DOWN','RightButton'); Mouse('GLOBAL_MOUSE_DOWN','LeftButton'); Mouse('GLOBAL_MOUSE_UP','RightButton')
+    Check(Playing(first),'nor do both buttons')
+    over=false; RightClick(); over=true
+    Check(Playing(first),'nor a right-click elsewhere')
+    focus=CreateFrame('Frame'); RightClick(); focus=WorldFrame
+    Check(Playing(first),'nor one on a panel over the subtitles')
+    Mouse('GLOBAL_MOUSE_DOWN','RightButton'); Q:Skip(); Mouse('GLOBAL_MOUSE_UP','RightButton')
+    Check(Playing(second),'nor does a click begun on a line that has ended skip the next')
+    Restart()
+    local skipped,Skip=0,E.Actions.Skip
+    E.Actions.Skip=function() skipped=skipped+1; return Skip() end
+    RightClick()
+    Check(Playing(second) and skipped==1,'a quick right-click skips the line, through the Skip button\'s own function')
+    RightClick()
+    Check(Playing(second),'...and not the next one while the skipped words fade out')
+    E.Actions.Skip=Skip
+    Check(S.frame.mouseEnabled==false,'the subtitle still takes no clicks from the game')
+    T:Reset()
+    Check(cfg.SubtitleRightClickSkip==false,'/sp transcript reset turns it off again')
+    MouseIsOver,GetMouseFoci=savedOver,savedFoci
+    Q:RemoveAllSoundsFromQueue(); Play(.6)
+    E.Addon:SetPlayerStyle(style); E.PlayerFrame:RefreshConfig(); T:RefreshConfig()
+end
 print(string.format('PASS: %d checks using the real queue, both player layouts, captions, commands and quest adapter.',assertions))

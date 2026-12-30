@@ -109,6 +109,8 @@ Defaults = {
             SubtitleShadow = 0.6,
             SubtitleProgress = false,
             SubtitleName = true,
+            -- Off: the click also reaches the world, so a player clicking through the words would lose lines.
+            SubtitleRightClickSkip = false,
             SubtitleScroll = "page",
             SubtitleScale = 1,
             -- How many sentences the subtitle shows at once, 1 to 4; longer text turns pages.

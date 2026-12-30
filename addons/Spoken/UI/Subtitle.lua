@@ -48,6 +48,8 @@ local PROGRESS_SHARE = 0.45
 local SIZE_EASE = 10
 local CONTROL_SIZE, CONTROL_GAP, CONTROL_OFFSET = 24, 4, 2
 local CONTROLS_FADE = .15
+-- A right button held longer than this turns the camera.
+local CLICK_SECONDS = .25
 local UTF8_CHAR = "[%z\1-\127\194-\244][\128-\191]*"
 
 local function Config()
@@ -284,6 +286,11 @@ function Subtitle:Build()
     frame:EnableMouse(false)
     frame:EnableMouseWheel(false)
     frame:SetScript("OnUpdate", function(_, elapsed) self:Tick(elapsed) end)
+    frame:RegisterEvent("GLOBAL_MOUSE_DOWN")
+    frame:RegisterEvent("GLOBAL_MOUSE_UP")
+    frame:SetScript("OnEvent", function(_, event, button)
+        if event == "GLOBAL_MOUSE_DOWN" then self:Pressed(button) else self:Released(button) end
+    end)
     frame:Hide()
     self:Place()
 
@@ -1022,6 +1029,35 @@ function Subtitle:BuildControls()
     Actions.OfferLogMenu(report)
     report:Hide()
     self.reportButton = report
+end
+
+--- Whether nothing that takes clicks lies between the pointer and the words: the subtitle is under
+--- every panel, and a right-click on a map over it is the map's.
+function Subtitle:Uncovered()
+    local focus
+    if GetMouseFoci then focus = GetMouseFoci()[1] elseif GetMouseFocus then focus = GetMouseFocus() end
+    return focus == nil or focus == WorldFrame or focus == self.moreHover
+end
+
+--- Remembers the line right-clicked, for Released. Any other button drops it: both held walk
+--- the character.
+function Subtitle:Pressed(button)
+    self.press = nil
+    if button ~= "RightButton" or not Config().SubtitleRightClickSkip then return end
+    if not self.wanted or not self.clip or self.clip ~= SoundQueue:GetCurrentSound() then return end
+    if IsMouseButtonDown and IsMouseButtonDown("LeftButton") then return end
+    if self.frame:IsVisible() and Actions.PointerOver(self.shadow) and self:Uncovered() then
+        self.press = { clip = self.clip, at = GetTime() }
+    end
+end
+
+--- Told from a camera turn by time: the client can hold the cursor still while the camera turns.
+function Subtitle:Released(button)
+    local press = self.press
+    if button ~= "RightButton" or not press then return end
+    self.press = nil
+    -- The line can end while the button is down, and the next one was not clicked.
+    if GetTime() - press.at <= CLICK_SECONDS and press.clip == SoundQueue:GetCurrentSound() then Actions.Skip() end
 end
 
 --- Ctrl-wheel steps Subtitle Size, Ctrl-Shift-wheel Text Size (Actions.WheelSize). Its top stays

@@ -158,6 +158,7 @@ function Widget:StartMoving() self.moving=true end
 function Widget:StopMovingOrSizing() self.moving=false end
 function Widget:SetFrameStrata(v) self.strata=v end
 function Widget:GetFrameStrata() return self.strata or 'MEDIUM' end
+function Widget:RegisterEvent(event) self.events=self.events or {}; self.events[event]=true end
 function Widget:EnableMouse(v) self.mouseEnabled=v end
 function Widget:EnableMouseWheel(v) self.wheelEnabled=v end
 function Widget:Enable() self.enabled=true end
@@ -166,7 +167,7 @@ function Widget:IsEnabled() return self.enabled~=false end
 for _,method in ipairs({'SetClampedToScreen','SetMovable','SetResizable',
     'SetBackdropColor','SetBackdropBorderColor','RegisterForDrag','RegisterForClicks',
     'SetJustifyH','SetJustifyV','SetSpacing','StartSizing','SetClipsChildren',
-    'SetColorTexture','RegisterEvent','SetUserPlaced','SetTexCoord','SetVertexColor',
+    'SetColorTexture','SetUserPlaced','SetTexCoord','SetVertexColor',
     'SetStatusBarTexture','SetMinMaxValues','SetValue','SetStatusBarColor','AddLine',
     'SetBlendMode','SetClampRectInsets'}) do Widget[method]=function() end end
 CreateFrame=function(kind,name,parent)
