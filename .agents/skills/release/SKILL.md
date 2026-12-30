@@ -122,13 +122,15 @@ the PR body.
 - Branch `release/spoken-X.Y.Z-manager-A.B.C`, or the one product's part alone.
 - Commit and title: `Spoken X.Y.Z, Spoken Manager A.B.C`, or the one product alone.
 - PR against `master`, body under 120 words, as `AGENTS.md` asks:
-  1. What releases, which sections' text changed, the bump chosen and why, and the new order: the top three or so bullets
-     in a few words each, and why they lead. Name anything skipped for having no notes.
-  2. Risk: in the changes already merged, not in this diff, plus what was not checked.
-  3. `## How to test`: read each changelog section in the diff for order, then the
+  1. Motivation: what players can't do or what goes wrong for them until this ships, from the top
+     three or so bullets in a few words each. They lead the new order, so say why.
+  2. What releases, which sections' text changed, and the bump chosen and why. Name anything
+     skipped for having no notes.
+  3. Risk: in the changes already merged, not in this diff, plus what was not checked.
+  4. `## How to test`: read each changelog section in the diff for order, then the
      players' steps that show the new version (for Spoken, `/sp diagnostics` in game; for the
      Manager, Settings).
-  4. After merge, this skill publishes the releases.
+  5. After merge, this skill publishes the releases.
 
 ## 8. Wait for the merge
 
