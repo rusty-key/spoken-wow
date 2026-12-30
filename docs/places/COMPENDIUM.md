@@ -154,7 +154,7 @@ Forever's AreaTable and not in Era's (`ForeverOnlyAreas`, left out of the list o
 cannot report them), Forever's spelling of a place the lore keeps under another key
 (`ForeverNames`: Legashi Encampment is the frozen `legash encampment`), and places no Forever
 player can reach or be told they are in (`NotOnForever`). `RoomNames` maps the rooms of a building the client
-names only by its rooms to the building's story (Northshire Abbey's Main Hall). The hand-kept inputs are in
+names only by its rooms to the building's story (Northshire Abbey's Main Hall), which is read once on entering, as the game announces no discovery there. The hand-kept inputs are in
 `pipelines/places/tools/seed/forever-places.json`. Forever is recognised by the client having a map
 of Mount Hyjal (2482).
 

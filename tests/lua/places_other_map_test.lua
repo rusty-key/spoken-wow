@@ -36,6 +36,7 @@ local function Boot()
     SpokenPlacesAudioPacks = {
         SpokenPlacesAudio = { version = 1, addon = "SpokenPlacesAudio", language = "enUS", zones = {},
             subzones = {
+                [1429] = { ["northshire abbey"] = { file = "1429\\northshire-abbey", len = 40 } },
                 [STORMWIND] = { [TRAM] = { file = "1453\\deeprun-tram", len = 40 } },
                 [IRONFORGE] = { [TRAM] = { file = "1455\\deeprun-tram", len = 30 } },
                 [FELWOOD] = { [HOLD] = { file = "1448\\timbermaw-hold", len = 30 } },
@@ -130,14 +131,32 @@ Expect("King's Alley, inside the Ruins of Lordaeron, is found by standing in it"
 Expect("...and no other area there is", Z:IsFound(1420, "lordaeron graveyard"), false)
 
 ---------------------------------------------------------------- a building named by its rooms
+-- Not the event itself, which every earlier Boot's addon would answer too.
+local function ZoneChanged()
+    for _, callback in ipairs(Z.zoneChangedCallbacks) do callback(Z:GetPlayerMapID()) end
+end
 Z = Boot()
 stub.SetZone({ map = 1429, zone = "Elwynn Forest", subzone = "Main Hall" })
 Expect("before it is entered, Northshire Abbey is not found", Z:IsFound(1429, "northshire abbey"), false)
-stub.FireEvent("ZONE_CHANGED_INDOORS")
+ZoneChanged()
 Expect("standing in its Main Hall finds Northshire Abbey", Z:IsFound(1429, "northshire abbey"), true)
+Expect("...and reads it on Only When Discovered, as the game announces no discovery of a room",
+    Playing(), "s:1429:northshire abbey")
+stub.SetZone({ map = 1429, zone = "Elwynn Forest", subzone = "Library Wing" })
+ZoneChanged()
+Expect("...once, not again in its next room", Spoken:GetQueueSize(), 1)
+stub.Advance(90)
+ZoneChanged()
+Expect("...nor after it was heard", Spoken:GetQueueSize(), 0)
+Z = Boot()
+Z:Set("autoplaySubzones", false)
+stub.SetZone({ map = 1429, zone = "Elwynn Forest", subzone = "Main Hall" })
+ZoneChanged()
+Expect("with smaller areas off, the abbey is not read", Spoken:GetQueueSize(), 0)
+Z:Set("autoplaySubzones", true)
 Z = Boot()
 stub.SetZone({ map = 1429, zone = "Elwynn Forest", subzone = "", minimap = "Main Hall" })
-stub.FireEvent("ZONE_CHANGED_INDOORS")
+ZoneChanged()
 Expect("...as it does where only the minimap names the room", Z:IsFound(1429, "northshire abbey"), true)
 Expect("a Main Hall in another zone is not the abbey", (Z:ResolveAreaKey("Main Hall", 1423)), "main hall")
 

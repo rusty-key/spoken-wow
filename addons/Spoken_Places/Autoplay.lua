@@ -418,14 +418,23 @@ end
 -- times, and its story may already have been read at an outdoor area of the same name. With Read
 -- Each Place on a day, week or month, again on any entry once that wait has passed.
 
--- The stories { mapID, key } entering the player's world map tells: the dungeon's or raid's, and
--- those of an area that is a map of its own, which the client may not call an instance.
-local function MapStories()
+-- The stories { mapID, key } of a place the client never announces as discovered: the dungeon or
+-- raid the player is in, an area that is a map of its own, which the client may not call an
+-- instance, and a building named only by its rooms.
+local function UnannouncedStories()
+	local stories = {}
+	if SpokenPlaces.RoomNames then
+		local _, zone = SpokenPlaces:GetLoreWithFallback(SpokenPlaces:GetPlayerMapID())
+		local rooms = zone and SpokenPlaces.RoomNames[zone]
+		local building = rooms and rooms[SpokenPlaces:CurrentSubZone() or ""]
+		if building then
+			table.insert(stories, { zone, building })
+		end
+	end
 	if not GetInstanceInfo then
-		return {}
+		return stories
 	end
 	local map = NotSecret((select(8, GetInstanceInfo())))
-	local stories = {}
 	local inside, kind
 	if IsInInstance then
 		inside, kind = IsInInstance()
@@ -442,8 +451,8 @@ local function MapStories()
 	return stories
 end
 
-local function ReadInstance()
-	local stories = MapStories()
+local function ReadUnannounced()
+	local stories = UnannouncedStories()
 	if not stories[1] then
 		return
 	end
@@ -468,7 +477,7 @@ local function ReadInstance()
 		return
 	end
 	if SpokenPlaces:Get("debug") then
-		SpokenPlaces:Print("entered map -> %s/%s -- queued", tostring(mapID), key)
+		SpokenPlaces:Print("entered -> %s/%s -- queued", tostring(mapID), key)
 	end
 	Enqueue(mapID, key)
 end
@@ -764,7 +773,7 @@ function SpokenPlaces:SetupAutoplay()
 			return
 		end
 		if event == "PLAYER_ENTERING_WORLD" then
-			ReadInstance()
+			ReadUnannounced()
 			return
 		end
 		local message = TextFrom(...)
@@ -784,7 +793,7 @@ function SpokenPlaces:SetupAutoplay()
 		self.source:AddGate(HoldReason)
 	end
 	self:OnZoneChanged(NarrateUnheard)
-	self:OnZoneChanged(ReadInstance)
+	self:OnZoneChanged(ReadUnannounced)
 	self.autoplayFrame = frame
 
 	-- Delayed because GetSubZoneText is not reliably populated the instant the
@@ -822,7 +831,7 @@ function SpokenPlaces:SetupAutoplay()
 	C_Timer.After(LOGIN_SEED_DELAY, seed)
 	-- This runs inside the login's loading screen, which the frame above was too late to hear: a
 	-- login or /reload inside an instance is read from here.
-	C_Timer.After(LOGIN_SEED_DELAY, ReadInstance)
+	C_Timer.After(LOGIN_SEED_DELAY, ReadUnannounced)
 end
 
 -- Reports whether the client defined the strings this feature is built on, so a
