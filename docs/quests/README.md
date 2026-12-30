@@ -1452,8 +1452,11 @@ If the picked line already has a translation, the row shows it and Keep becomes 
 translation**. The page sends which version it showed, so a translation changed since is not replaced;
 a bulk keep never replaces one. A text with fewer player tokens than the translation, or one plain
 line over a male and a female one, is refused until the reviewer confirms it, as a correction is
-(`dropped-tokens.ts`). The old text stays in the line's history, and while the replacement is live the
-row cannot be reopened or dropped: put the old text back in the explorer first. A picked line that is
+(`dropped-tokens.ts`). The old text stays in the line's history. While the replacement is the line's text,
+or what its client shows under a later edit, the row cannot be reopened or dropped: put the old text back
+in the explorer first. A translation that was split by player gender comes back by writing its `$G` text
+again, then putting each side's earlier version back. Reopening or dropping the row then clears the
+undone text from `localeText`, since the export and the matcher read it from any version. A picked line that is
 gone by then, or that the NPC no longer speaks, is refused rather than written as a new line.
 
 What a match writes depends on what the line has. If it already has a row in the language,

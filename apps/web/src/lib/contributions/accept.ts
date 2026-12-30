@@ -361,17 +361,52 @@ export async function contributedLine(game: Game, contributionId: number, client
 }
 
 /**
- * Whether the text a contribution wrote over the picked line's translation is that line's current
- * one. Putting another version back in the explorer undoes the replacement.
+ * The picked line's versions, in SQL, whose client text a replacement gave them: its own, and the
+ * explorer edits and splits made on top, which carry the text but not the note. Not an earlier version
+ * with the same text, which is what undoes the replacement, nor an import's, whose client does show it.
  */
-async function replacementIsLive(game: Game, { id, matchLineId, locale }: Contribution, client: PoolClient): Promise<boolean> {
+function replacementVersions(
+  game: Game,
+  { id, matchLineId, locale, text }: Contribution,
+): { where: string; params: unknown[] } {
+  const line = `"lang" = $1 and "variant" = 0 and ${answersQuestMomentSql(`"lineId"`, "$2")}`;
+  return {
+    where: `${line} and "origin" = 'edited' and "localeText" = $3
+        and "id" >= (select min("id") from ${tableOf(game, "quest_line")} where ${line} and "note" = $4)`,
+    params: [locale, matchLineId, text, correctionNote(id)],
+  };
+}
+
+/** Whether the text a contribution wrote over the picked line's translation is still what its client shows. */
+async function replacementIsLive(game: Game, contribution: Contribution, client: PoolClient): Promise<boolean> {
+  const { matchLineId, locale } = contribution;
   if (matchLineId === null) return false;
-  const { rowCount } = await client.query(
+  // Held to the end, or the explorer could put the replacement back while the row is being reopened.
+  await client.query(
     `select 1 from ${tableOf(game, "quest_line")}
-      where "lang" = $1 and "isCurrent" and "note" = $2 and ${answersQuestMomentSql(`"lineId"`, "$3")}`,
-    [locale, correctionNote(id), matchLineId],
+      where "lang" = $1 and "variant" = 0 and ${answersQuestMomentSql(`"lineId"`, "$2")} for update`,
+    [locale, matchLineId],
+  );
+  const { where, params } = replacementVersions(game, contribution);
+  const { rowCount } = await client.query(
+    `select 1 from ${tableOf(game, "quest_line")} where ${where} and "isCurrent"`,
+    params,
   );
   return (rowCount ?? 0) > 0;
+}
+
+/**
+ * Take an undone replacement's text off the picked line as what its client shows. The export and
+ * linesByText read that from versions no longer current, so the greeting would still play and match
+ * the wrong line.
+ */
+async function forgetReplacement(game: Game, contribution: Contribution, client: PoolClient): Promise<void> {
+  if (contribution.matchLineId === null) return;
+  const { where, params } = replacementVersions(game, contribution);
+  await client.query(
+    `update ${tableOf(game, "quest_line")} set "localeText" = null where ${where} and not "isCurrent"`,
+    params,
+  );
 }
 
 /**
@@ -568,7 +603,7 @@ type MomentRow = Pick<CorpusLine, "lineId" | "playerGender" | "fileName" | "ques
  * A contributed row for a quest moment, as its first version in `lang`. Every language keeps $N,
  * $C and $R, as the dump's text does; another language's is what that client showed, so it is
  * `localeText` too. With `next`, its next version instead, over texts the language has or had.
- * Answers whether it was written: a row written meanwhile stands.
+ * Answers the version written, or null for none: a row written meanwhile stands.
  */
 async function insertLine(
   game: Game,
@@ -579,10 +614,10 @@ async function insertLine(
   template: string,
   lang: Lang,
   { next = false }: { next?: boolean } = {},
-): Promise<boolean> {
+): Promise<number | null> {
   const english = lang === BASE_LANG;
   const skipReason = english ? null : skipReasonFor(template, lang, row.playerGender, game);
-  const { rowCount } = await client.query(
+  const { rows } = await client.query<{ version: number }>(
     `insert into ${tableOf(game, "quest_line")}
        ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
         "questTitle", "playerGender", "fileName", "text", "originalText", "localeText",
@@ -591,7 +626,8 @@ async function insertLine(
              case when $15 then (select coalesce(max(v."version"), 0) + 1 from ${tableOf(game, "quest_line")} v
                                   where v."lineId" = $1 and v."variant" = 0 and v."lang" = $2) else 1 end,
              true, $16, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-     on conflict do nothing`,
+     on conflict do nothing
+     returning "version"`,
     [
       row.lineId, lang, row.source, row.questId, row.questTitle, row.playerGender, row.fileName,
       english ? writtenFromTemplate(template) : template, row.originalText ?? template,
@@ -600,7 +636,7 @@ async function insertLine(
       next, next ? "edited" : "contributed",
     ],
   );
-  return (rowCount ?? 0) > 0;
+  return rows[0]?.version ?? null;
 }
 
 /** Whether the language has any row for a quest moment, current or not. */
@@ -1186,7 +1222,9 @@ export async function resolveContribution(
       return {
         ok: false,
         reason: "one-way",
-        message: "This text replaced the line's translation; put the old one back in the explorer first.",
+        message:
+          "This text replaced the line's translation; put the old one back in the explorer first. " +
+          "If the old one was split by player gender, write its $G text again there, then put each side's earlier version back.",
       };
     }
 
@@ -1238,6 +1276,7 @@ export async function resolveContribution(
     }
 
     if (status === "accepted") await suggestBody(game, client, contribution);
+    else if (contribution.source === "quests") await forgetReplacement(game, contribution, client);
 
     const updated = await client.query<Contribution>(
       `update ${tableOf(game, "contribution")}
@@ -1447,8 +1486,24 @@ async function acceptPickedGossip(
     );
   }
   for (const row of rows) {
-    if (!(await insertLine(game, client, contribution.id, userId, row, text, lang, { next }))) {
+    const version = await insertLine(game, client, contribution.id, userId, row, text, lang, { next });
+    if (version === null) {
       return { ok: false, reason: "changed", message: "Someone translated this line meanwhile; reload to see it." };
+    }
+    // The release page counts a changed text by this alone, and a replacement may get no new take.
+    if (next) {
+      await recordActivity(
+        {
+          kind: "text.edited",
+          lang,
+          actorId: userId,
+          source: "quests",
+          subject: row.lineId,
+          lineId: row.lineId,
+          detail: { version, text, contribution: contribution.id },
+        },
+        client,
+      );
     }
   }
   await nameAsShown(game, client, contribution, userId);

@@ -11,14 +11,14 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { catalogue } from "@/lib/readables/catalogue";
-import { closeDb, db } from "@/lib/db";
+import { ALL_TEAMS, closeDb, db, withTeam } from "@/lib/db";
 import { forgetIgnores, readIgnores } from "@/lib/quests/ignores";
 import { asTeams } from "@/lib/teams/acting";
 import { asSystem, dropTeam, newTeamIn, systemRows } from "@/lib/teams/testing";
 import { BASE_LANG } from "@/lib/lang";
 import { upsertResolution } from "@/lib/npc/store";
 import { corpus, lineIndex } from "@/lib/quests/catalogue";
-import { restoreQuestText } from "@/lib/quests/text";
+import { restoreQuestText, saveQuestText } from "@/lib/quests/text";
 import { matchingLines, NO_CONTEXT } from "@/lib/search";
 import { isVoiceable } from "@/lib/text-gate";
 
@@ -1309,6 +1309,7 @@ describe("resolveContribution: a greeting whose English line a reviewer picked",
 
   afterEach(async () => {
     const ids = [own, others, split].flatMap((id) => [id, `${id}:m`, `${id}:f`]);
+    await asSystem.query(`delete from "activity" where "lineId" = any($1::text[])`, [ids]);
     await asSystem.query(`delete from "quest_line_speaker" where "lineId" = any($1::text[])`, [ids]);
     await asSystem.query(`delete from "quest_line" where "lineId" = any($1::text[])`, [ids]);
     await asSystem.query(
@@ -1423,6 +1424,120 @@ describe("resolveContribution: a greeting whose English line a reviewer picked",
     await restoreQuestText(own, 0, LOCALE, 1, null);
     expect(await to("new")).toMatchObject({ ok: true });
     expect((await translated(own)).find((row) => row.isCurrent)?.text).toBe(OLD);
+  });
+
+  /** A row whose text replaced `lineId`'s translation. */
+  async function replacing(lineId: string, text?: string): Promise<number> {
+    const id = await picked(lineId);
+    const { stamp } = (await pickedLines("classic", [await rowOf(id)])).get(id)!;
+    expect(await keep(id, { lineId, replaces: stamp, drops: ["$G"] }, text)).toMatchObject({ ok: true });
+    return id;
+  }
+
+  const takeBack = (id: number, status: ContributionStatus) =>
+    resolveContribution("classic", id, status, RESOLVER, undefined, true);
+
+  const edit = (lineId: string, text: string) =>
+    saveQuestText({ lineId, variant: 0, lang: LOCALE, text, editedBy: RESOLVER });
+
+  it.each([
+    ["an edit", undefined, own, `${SENT} Sim.`],
+    ["an edit that splits the line", undefined, own, "$gAmigo:Amiga;, sim."],
+    ["an edit of one side of a $G text", "Bem-$gvindo:vinda;.", `${own}:m`, "Bem-vindo!"],
+  ])("refuses still to reopen or drop a replacement under %s", async (_, text, edited, over) => {
+    await translation(own);
+    const id = await replacing(own, text);
+    await edit(edited, over);
+    if (text) await edit(`${own}:f`, "Bem-vinda!");
+    expect(await takeBack(id, "new")).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await takeBack(id, "rejected")).toMatchObject({ ok: false, reason: "one-way" });
+
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: true });
+    expect((await translated(own)).filter((row) => row.localeText !== null)).toEqual([]);
+  });
+
+  it.each(["new", "rejected"] as const)("leaves an undone replacement no client text once the row is %s", async (status) => {
+    await translation(own);
+    await asSystem.query(`update "quest_line" set "localeText" = $2 where "lineId" = $1 and "lang" = $3`, [own, "Antiga.", LOCALE]);
+    const id = await replacing(own);
+    await edit(own, `${SENT} Sim.`);
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await takeBack(id, status)).toMatchObject({ ok: true });
+    expect((await translated(own)).map((row) => [row.version, row.localeText])).toEqual([[1, "Antiga."], [2, null], [3, null]]);
+  });
+
+  it("keeps the client text an import wrote, though an undone replacement had the same", async () => {
+    await translation(own);
+    const id = await replacing(own);
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "fileName", "text", "originalText", "localeText", "generatable")
+       values ($1, 0, $2, 3, false, 'extracted', 'gossip', $3, $4, 'Yes.', $4, true)`,
+      [own, LOCALE, own.slice(2), SENT],
+    );
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: true });
+    expect((await translated(own)).map((row) => row.localeText)).toEqual([null, null, SENT]);
+  });
+
+  it("reopens a replacement undone by a version whose client text was the same", async () => {
+    await translation(own);
+    await asSystem.query(`update "quest_line" set "localeText" = $2 where "lineId" = $1 and "lang" = $3`, [own, SENT, LOCALE]);
+    const id = await replacing(own);
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: true });
+    expect((await translated(own)).map((row) => row.localeText)).toEqual([SENT, null]);
+  });
+
+  it("logs a replacement as a text edit, and a first translation as none", async () => {
+    const logged = async (lineId: string) =>
+      (await asSystem.query(`select "lang", "actorId", "detail" from "activity" where "kind" = 'text.edited' and "lineId" = $1`, [lineId])).rows;
+    await translation(own);
+    const id = await replacing(own);
+    expect(await logged(own)).toEqual([
+      { lang: LOCALE, actorId: RESOLVER, detail: expect.objectContaining({ version: 2, text: SENT, contribution: id }) },
+    ]);
+    expect(await keep(await picked(split))).toMatchObject({ ok: true });
+    expect(await logged(split)).toEqual([]);
+  });
+
+  it("holds the line while a row is reopened, so the explorer cannot put its replacement back meanwhile", async () => {
+    await translation(own);
+    const id = await replacing(own);
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    let reopening: ReturnType<typeof takeBack> | undefined;
+    await withTeam(ALL_TEAMS, async (editor) => {
+      await editor.query(`update "quest_line" set "isCurrent" = false where "lineId" = $1 and "lang" = $2 and "isCurrent"`, [own, LOCALE]);
+      await editor.query(`update "quest_line" set "isCurrent" = true where "lineId" = $1 and "lang" = $2 and "version" = 2`, [own, LOCALE]);
+      reopening = takeBack(id, "new");
+      // Long enough for an unlocked read to answer from before the restore commits.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(await reopening).toMatchObject({ ok: false, reason: "one-way" });
+  });
+
+  it("matches no line by an undone replacement's text", async () => {
+    // The matcher asks for a speaker of the NPC's race, which the fixture's is not.
+    await asSystem.query(`update "quest_line_speaker" set "race" = 'tauren', "voice" = 'tauren-male-warrior' where "lineId" = $1`, [own]);
+    await translation(own);
+    const id = await replacing(own);
+    await restoreQuestText(own, 0, LOCALE, 1, null);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: true });
+    await setContributionEnglishLine("classic", id, null, own);
+    expect(await keep(id)).toMatchObject({ ok: true });
+    expect(await mintedCount()).toBe(1);
+  });
+
+  it("reopens a replacement of a split translation the way its refusal says", async () => {
+    await translation(`${split}:m`, 1, true, "Bem-vindo.", "m");
+    await translation(`${split}:f`, 1, true, "Bem-vinda.", "f");
+    const id = await replacing(split);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: false, message: expect.stringContaining("$G") });
+    await edit(split, "Bem-$gvindo:vinda;.");
+    for (const side of ["m", "f"]) await restoreQuestText(`${split}:${side}`, 0, LOCALE, 1, null);
+    expect(await takeBack(id, "new")).toMatchObject({ ok: true });
+    expect((await translated(split)).filter((row) => row.localeText !== null)).toEqual([]);
   });
 
   it("refuses to reopen or drop a text written over a translation that was taken back", async () => {
