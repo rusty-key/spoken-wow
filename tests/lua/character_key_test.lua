@@ -47,7 +47,8 @@ end
 
 local env, VO
 --- A login, `during` the session, then a logout. `opts.nameAtLoad` is the first name the client
---- gives as AceDB's file loads, and `opts.guidAtLogin` holds the GUID back until PLAYER_LOGIN.
+--- gives as AceDB's file loads, or with `opts.untilLogin` until PLAYER_LOGIN, and `opts.guidAtLogin`
+--- holds the GUID back until then. `opts.modules` runs where the other modules' files load.
 local function Play(name, surname, during, opts)
     opts = opts or {}
     stub.SetClient("16001"); stub.ResetSound(); stub.ResetTimers(); stub.ResetFrames()
@@ -59,6 +60,7 @@ local function Play(name, surname, during, opts)
     if opts.guidAtLogin then guid = nil end
     VO, env = stub.LoadQuests(QUESTS, SPOKEN)
     VO.Addon:OnInitialize()
+    if opts.modules then opts.modules(env) end
     stub.world.playerName, guid = name, realGuid
     stub.FireEvent("PLAYER_LOGIN")
     local seen = {
@@ -205,6 +207,108 @@ _G.SpokenQuestsSettings = {}
 seen = Play("Razzl", "Dazzl", nil, { nameAtLoad = "Unknown" })
 Expect("a new character named Unknown at load starts on the profile for new characters", seen.spoken, "Shared")
 Expect("...in the quests module too", seen.quests, "Shared")
+
+---------------------------------------------------------------- Forever: the Text Language
+local PLACES = here .. "/../../addons/Spoken_Places/"
+local MAP = 1411
+local LORE = { enUS = "English lore.", deDE = "Deutsche Kunde.", esES = "Historia." }
+local places, keptAtLoad, printed
+
+--- The files that ask for the Text Language as they load: the quests' words and Places.
+local function Modules()
+    keptAtLoad = {}
+    for _, lang in ipairs({ "deDE", "esES", "frFR" }) do
+        assert(loadfile(QUESTS .. "Text/" .. lang .. ".lua"))("Spoken_Quests", {})
+        if _G.Spoken:TextIn(lang, "quests", "titles", 5) then table.insert(keptAtLoad, lang) end
+    end
+    places = H.LoadPlaces(PLACES, { Languages = { { code = "enUS", ready = true }, { code = "deDE", ready = true },
+        { code = "esES", ready = true }, { code = "frFR", ready = true } } })
+    printed = {}
+    places.Print = function(_, ...) table.insert(printed, string.format(...)) end
+    for code, words in pairs(LORE) do
+        places:RegisterLoreData(code, "zones", { [MAP] = { name = "Durotar", full = words } })
+    end
+    places.db = _G.SpokenPlacesSettings
+    -- A voice pack that brings a quest Spoken lacks, in Spanish.
+    _G.SpokenPackContent = { { addon = "Pack", language = "esES", section = "quests", data = { text = { [1] = "Hola" } } } }
+    _G.packQuests = {}
+    _G.Spoken:ApplyContent("quests", { text = _G.packQuests })
+end
+
+--- Razzl reads Spanish and another character German.
+local function SeedLanguages()
+    Empty()
+    _G.SpokenPackContent = nil
+    _G.SpokenPlacesSettings, _G.SpokenPlacesCharacter = { voiceEnabled = false }, nil
+    _G.SpokenSettings = {
+        profileKeys = { ["Razzl Dazzl"] = "Razzl Dazzl", ["Alt Name"] = "Alt Name" },
+        profiles = { ["Razzl Dazzl"] = { Language = { Text = "esES" } }, ["Alt Name"] = { Language = { Text = "deDE" } } },
+        global = { fullNames = { ["Razzl Dazzl"] = true }, ModulesLegacy = { Places = { voiceEnabled = false } } },
+    }
+end
+
+for _, opts in ipairs({ {}, { nameAtLoad = "Unknown" }, { nameAtLoad = "Unknown", untilLogin = true }, { guidAtLogin = true } }) do
+    local when = (opts.untilLogin and "Unknown until login" or opts.nameAtLoad and "Unknown as AceDB loads"
+        or opts.guidAtLogin and "GUID known at login" or "known at load") .. ": "
+    local late = opts.untilLogin or opts.guidAtLogin
+    SeedLanguages()
+    opts.modules = Modules
+    Play("Razzl", "Dazzl", function(db)
+        local Spoken = _G.Spoken
+        Expect(when .. "the session reads the character's Text Language", (Spoken:TextLanguage()), "esES")
+        Expect("...as chosen", (select(2, Spoken:TextLanguage())), true)
+        Expect("...with the words Spoken ships in it", Spoken:TextIn("esES", "quests", "titles", 5) ~= nil, true)
+        Expect("...at load, only words a saved profile reads are kept", table.concat(keptAtLoad, " "), late and "deDE esES" or "esES")
+        Expect("...and after login, no other language's", Spoken:TextIn("deDE", "quests", "titles", 5), nil)
+        Expect("...a word for another language is refused again", Spoken:RegisterText("deDE", "quests", { titles = {} }), false)
+        Expect("...a voice pack's words in it are taken", _G.packQuests[1], "Hola")
+        Expect("Places reads it", places:GetLanguage(), "esES")
+        Expect("...with its lore", places:GetLore(MAP).full, LORE.esES)
+        Expect("...holds no other lore but English", places.CaptionLore.deDE == nil and places.CaptionLore.enUS ~= nil, true)
+        Expect("...does not ask for a reload", #printed, 0)
+        Expect("...and has the settings saved before they were in profiles", _G.SpokenPlacesSettings.voiceEnabled, false)
+        Expect("...in the character's profile", (db.profile.Modules or {}).Places == _G.SpokenPlacesSettings, true)
+        db:SetProfile("Alt Name")
+        Expect("a profile chosen later waits for a reload", (Spoken:TextLanguage()) .. " " .. #printed, "esES 1")
+    end, opts)
+end
+
+SeedLanguages()
+Play("New", "Face", nil, { nameAtLoad = "Unknown", untilLogin = true, modules = Modules })
+Expect("a new character Unknown until login reads the client's language", (_G.Spoken:TextLanguage()), "enUS")
+Expect("...and holds no other words", _G.Spoken:TextIn("esES", "quests", "titles", 5), nil)
+
+SeedLanguages()
+SpokenSettings.profiles["Razzl Dazzl"] = { Modules = { Places = { language = "esES" } } }
+Play("Razzl", "Dazzl", nil, { nameAtLoad = "Unknown", untilLogin = true, modules = Modules })
+Expect("a choice still on the Places page is read too", (_G.Spoken:TextLanguage()), "esES")
+
+SeedLanguages()
+SpokenSettings.profiles["Razzl Dazzl"], SpokenSettings.global.ModulesLegacy = {}, nil
+SpokenSettings.profiles["Unknown Dazzl"] = { Language = { Text = "deDE" } }
+_G.SpokenPlacesSettings = { language = "esES" }
+Play("Razzl", "Dazzl", nil, { nameAtLoad = "Unknown", untilLogin = true, modules = Modules })
+Expect("a choice only Places' own old settings hold leaves the stories loaded", places:GetLore(MAP) and places:GetLore(MAP).full, LORE.deDE)
+Expect("...and asks for a reload", #printed, 1)
+
+SeedOld("6948")
+SpokenSettings.global = { ModulesLegacy = { Places = { voiceEnabled = false } } }
+Play("Razzl", "Dazzl", nil, { guidAtLogin = true, modules = Modules })
+Expect("settings copied from the first name at login are the ones Places goes on writing",
+    (env.Addon.db.profile.Modules or {}).Places == _G.SpokenPlacesSettings, true)
+_G.SpokenPackContent, _G.packQuests = nil, nil
+
+-- A text pack, whose language no client runs in.
+stub.SetAddOns({ { folder = "Polish", meta = H.TextPackMeta("plPL"), loadOnDemand = true, onLoad = function()
+    _G.Spoken:RegisterText("plPL", "readables", { pages = { [15] = "Rejestr." } })
+    return true
+end } })
+SeedLanguages()
+SpokenSettings.profiles["Razzl Dazzl"].Language.Text = "plPL"
+Play("Razzl", "Dazzl", nil, { nameAtLoad = "Unknown", untilLogin = true })
+Expect("a text pack's words are there for a character Unknown until login",
+    _G.Spoken:TextIn("plPL", "readables", "pages", 15), "Rejestr.")
+stub.SetAddOns({})
 
 ---------------------------------------------------------------- the other clients
 uniqueNames, realm = false, "Realm"

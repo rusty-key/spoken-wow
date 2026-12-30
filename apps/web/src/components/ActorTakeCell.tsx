@@ -75,7 +75,7 @@ export default function ActorTakeCell({
       className={cn("px-2 py-2 text-xs", drop.over && "bg-accent/40 outline-ring outline-1 -outline-offset-1")}
       {...drop.handlers}
     >
-      <div className="flex items-center gap-1">
+      <div className="flex min-h-7 items-center gap-1">
         {recording ? (
           <>
             <PlayButton

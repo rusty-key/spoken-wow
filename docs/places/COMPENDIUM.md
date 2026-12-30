@@ -48,7 +48,7 @@ Tirisfal Glades), which counts as one place with its own areas.
 - A search matches names only. It opens every zone with a match inside. A search that names a zone
   or a city lists all its areas, and one that names a banner lists its zones as the player
   left them.
-- The filter menu offers one choice of All, Discovered Only (the default) and Undiscovered Only, then
+- The filter menu offers one choice of All (the default), Discovered Only and Undiscovered Only, then
   Voiced Only as a checkbox. Undiscovered Only leaves out the places found and every zone with nothing left
   to find; a continent still counts such a zone. Voiced Only leaves out what no
   installed voice pack reads and counts only what it lists. A zone stays while an area, dungeon or
@@ -89,8 +89,8 @@ story.` under its name and line. `SpokenPlaces:IsLocked` decides, and `QueueLore
 place.
 
 Unlock Undiscovered Places (`showUndiscovered`) opens every area and tells every story. The counts
-and greyed zones still say what this character has found. It also shows the complete list even when
-Discovered Only is on. With Unlock Undiscovered Places off, Discovered Only, on by default, leaves out
+and greyed zones still say what this character has found. Turning it on takes Discovered
+Only off, or that would hide what was just unlocked. Discovered Only, off by default, leaves out
 zones with nothing found and areas not found.
 
 ## Areas listed in another zone

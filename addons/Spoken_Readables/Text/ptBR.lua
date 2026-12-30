@@ -2,7 +2,7 @@
 -- Book pages and titles in ptBR, for Azeroth's Compendium and the captions, from the database. Regenerate with:
 --   make compendium-languages
 
-if Spoken:TextLanguage() ~= "ptBR" or not Spoken:HasBuiltinContent() then return end
+if not Spoken:KeepsText("ptBR") or not Spoken:HasBuiltinContent() then return end
 
 Spoken:RegisterText("ptBR", "readables", {
 	pages = {

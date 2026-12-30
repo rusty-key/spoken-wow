@@ -5,7 +5,7 @@ section: bosses
 lang: enUS
 slug: spoken-audio-bosses
 name: Spoken Audio: Bosses
-summary: The narration for Spoken's boss stories: every dungeon and raid boss's story read aloud.
+summary: The narration for Spoken's Bosses module: the stories of most dungeon and raid bosses read aloud.
 categories:
   - Audio & Video
   - Miscellaneous
@@ -27,7 +27,7 @@ Install **Spoken** first; this pack is inert without it. Extract into `Interface
 
 ## Compatibility
 
-For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.7.0 or later.
+For **WoW Forever**, Classic Era and Anniversary, with Spoken 3.15.0 or later. This pack does not load on Retail, where Spoken plays packs made by the community.
 
 ## Credits
 

@@ -23,7 +23,7 @@ LUA ?= $(shell command -v luajit || command -v lua5.1)
         package-spoken package-spoken-all release-spoken release-spoken-dry \
         release-spoken-all release-spoken-all-dry \
         descriptions descriptions-check descriptions-published \
-        character-models dungeons compendium-languages npc-sounds bosses-extract bosses-export bosses-check bosses-sync bosses-check-synced \
+        character-models dungeons compendium-languages addon-text npc-sounds bosses-extract bosses-export bosses-check bosses-sync bosses-check-synced \
         bosses-cameras bosses-nudges \
         bosses-pull-live bosses-sounds bosses-lookup bosses-validate-audio bosses-package-audio \
         bosses-full-release bosses-upload-dry bosses-upload bosses-icon \
@@ -93,6 +93,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/compendium_gamepad_test.lua
 	@$(LUA) tests/lua/settings_gamepad_test.lua
 	@$(LUA) tests/lua/quests_gamepad_copy_test.lua
+	@$(LUA) tests/lua/quests_gamepad_reward_test.lua
 	@for lang in enUS deDE esES esMX frFR ptBR ruRU koKR zhCN zhTW; do $(LUA) tests/lua/settings_fit_test.lua $$lang || exit 1; done
 	@$(LUA) tests/lua/settings_audit_test.lua
 	@$(LUA) tests/lua/queue_test.lua
@@ -156,6 +157,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/places_area_at_test.lua
 	@$(LUA) tests/lua/places_openmap_test.lua
 	@$(LUA) tests/lua/places_discovery_test.lua
+	@$(LUA) tests/lua/places_discovery_names_test.lua
 	@$(LUA) tests/lua/places_shared_history_test.lua
 	@$(LUA) tests/lua/places_forget_zone_test.lua
 	@$(LUA) tests/lua/subtitle_pages_test.lua
@@ -189,6 +191,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/quests_pack_content_test.lua
 	@$(LUA) tests/lua/readables_language_test.lua
 	@$(LUA) tests/lua/readables_pack_content_test.lua
+	@$(LUA) tests/lua/readables_merged_test.lua
 	@$(LUA) tests/lua/gather_test.lua
 	@$(LUA) tests/lua/places_contribute_test.lua
 	@$(LUA) tests/lua/places_language_test.lua
@@ -311,6 +314,11 @@ bosses-nudges: ## Write Spoken_Bosses' Data/CameraNudges.lua from the saved edit
 	@python3 pipelines/places/tools/bosses/import_edits.py $(FILE)
 
 include make/droplet.mk
+
+# The release's text: every export above and in make/*.mk whose words the site edits, in the order
+# they read each other's files. scripts/spoken/export-text.sh lists them and says what is left out.
+addon-text: ## Write every text file Spoken ships from production's database (reads only)
+	@$(DB_ENV) ./scripts/spoken/export-text.sh
 
 # The site will edit boss stories and names, so production is upstream for the boss tables as it
 # is for every section's corpus. scripts/db/sync-section.sh has the recipe.

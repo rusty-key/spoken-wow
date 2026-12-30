@@ -69,7 +69,7 @@ import { namesOneBook } from "@readables-tools/lib/owners.mjs";
 import { answeredOwner, loadBookCorpus, matchBook, sameMatch, sentOwners, type BookCorpus, type BookMatchResult, type BookOwner } from "./book-match";
 import { sameLine } from "./compare";
 import type { ContributionStatus } from "./contributions";
-import { momentTexts } from "./known";
+import { momentNamed, momentTexts } from "./known";
 import {
   answersQuestMomentSql,
   baseLineId,
@@ -370,6 +370,28 @@ async function replacementIsLive(game: Game, { id, matchLineId, locale }: Contri
     `select 1 from ${tableOf(game, "quest_line")}
       where "lang" = $1 and "isCurrent" and "note" = $2 and ${answersQuestMomentSql(`"lineId"`, "$3")}`,
     [locale, correctionNote(id), matchLineId],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
+/**
+ * Whether a translation's correction is still on file. Matched as the tabs match it: a row they
+ * call known would, once reopened, be on neither. Not English, whose earlier versions the
+ * explorer cannot restore.
+ */
+async function correctionLive(game: Game, contribution: Contribution, client: PoolClient): Promise<boolean> {
+  const { id, locale, text } = contribution;
+  const moment = momentNamed(contribution);
+  if (contribution.source !== "quests" || locale === BASE_LANG || !moment || !text) return false;
+  const lines = (await momentTexts(game, [{ locale, moment }], client)).get(`${locale}|${moment}`) ?? [];
+  if (!lines.some((line) => sameLine(line.text, text))) return false;
+  // Any version, since an edit or a split leaves the note on one no longer current. By line id,
+  // since no index reaches those by quest and a bulk drop asks this for every row.
+  const wordings = lines.map((line) => momentOf(line.lineId));
+  const { rowCount } = await client.query(
+    `select 1 from ${tableOf(game, "quest_line")}
+      where "lineId" = any($1::text[]) and "lang" = $2 and "note" = $3 limit 1`,
+    [wordings.flatMap((lineId) => [lineId, `${lineId}:m`, `${lineId}:f`]), locale, correctionNote(id)],
   );
   return (rowCount ?? 0) > 0;
 }
@@ -1165,6 +1187,16 @@ export async function resolveContribution(
         ok: false,
         reason: "one-way",
         message: "This text replaced the line's translation; put the old one back in the explorer first.",
+      };
+    }
+
+    // Not left to the ignore below: it would silence a line that was there before the correction.
+    if (status !== "accepted" && (await correctionLive(game, contribution, client))) {
+      await client.query("rollback");
+      return {
+        ok: false,
+        reason: "one-way",
+        message: "This correction is the line's text now; restore the line's earlier version in the explorer first.",
       };
     }
 

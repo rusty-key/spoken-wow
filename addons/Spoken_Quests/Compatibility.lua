@@ -321,6 +321,31 @@ if QuestLogQuests_Update and QuestScrollFrame and QuestScrollFrame.titleFramePoo
         end
     end
 
+    -- Each quest row and the button beside it: rows are pooled, so a redraw changes the pairs.
+    local rowButtons = setmetatable({}, { __mode = "k" })
+    local controlled = setmetatable({}, { __mode = "k" })
+
+    --- Under the controller UI, right on a quest presses the button beside it, and the cursor stays on
+    --- the quest. On the button, Y would open the game's menu for a zone header, whose entries fail there.
+    local function PressWithRight(row, button)
+        rowButtons[row] = button
+        if not controlled[button] then
+            controlled[button] = true
+            SpokenLayout.NoStop(button)
+        end
+        if controlled[row] then return end
+        controlled[row] = true
+        SpokenLayout.Navigate(function()
+            SmartNavigation_AddJumpNavigationOverride(row, SMART_NAV_INPUT_DIRECTION.RIGHT, function()
+                local beside = rowButtons[row]
+                -- The game repeats a held direction, which would play and stop the line over and over.
+                if beside and not SmartNavigation.isRepeating then beside:Click() end
+                -- Always true: without an override the game navigates on in tainted code and is blocked.
+                return true
+            end)
+        end)
+    end
+
     function QuestOverlayUI:Update()
         -- Every button, not only the ones on screen: a row released back to the pool keeps
         -- the button parented to it, and a stale button on a reused row marks the wrong quest.
@@ -328,6 +353,7 @@ if QuestLogQuests_Update and QuestScrollFrame and QuestScrollFrame.titleFramePoo
             button:Hide()
         end
         table.wipe(self.displayedButtons)
+        table.wipe(rowButtons)
         if not QuestOverlayUI:ShowsQuestLogButtons() then return end
 
         for row in QuestScrollFrame.titleFramePool:EnumerateActive() do
@@ -365,6 +391,7 @@ if QuestLogQuests_Update and QuestScrollFrame and QuestScrollFrame.titleFramePoo
                     self:UpdatePlayButtonTexture(questID)
                 end
                 table.insert(self.displayedButtons, shown)
+                PressWithRight(row, shown)
             end
         end
     end

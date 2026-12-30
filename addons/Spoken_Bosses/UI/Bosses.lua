@@ -142,12 +142,8 @@ function Bosses:IsRevealed(map, key)
 	return Found(map, key) or Unlocked()
 end
 
-local function FoundChosen()
-	return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumFoundOnly == true
-end
-
 local function OnlyFound()
-	return FoundChosen() and not Unlocked()
+	return SpokenBossesSettings ~= nil and SpokenBossesSettings.compendiumFoundOnly == true
 end
 
 local function OnlyUnfound()
@@ -667,7 +663,7 @@ local function Build(panel)
 		search = L.BOSSES_SEARCH,
 		none = L.BOSSES_NONE,
 		only = L.BOSSES_FOUND_ONLY,
-		onlyGet = FoundChosen,
+		onlyGet = OnlyFound,
 		onlySet = function(on) if SpokenBossesSettings then SpokenBossesSettings.compendiumFoundOnly = on end end,
 		unfound = L.BOSSES_UNFOUND_ONLY,
 		unfoundGet = OnlyUnfound,
@@ -740,7 +736,11 @@ function Bosses:SetupBosses()
 		unlock = {
 			get = function() return Unlocked() end,
 			set = function(value)
-				if SpokenBossesSettings then SpokenBossesSettings.unlockUnfound = value end
+				if SpokenBossesSettings then
+					SpokenBossesSettings.unlockUnfound = value
+					-- Found Only would hide what was just unlocked, and the switch would seem to do nothing.
+					if value then SpokenBossesSettings.compendiumFoundOnly = false end
+				end
 				Bosses:RefreshBosses()
 			end,
 		},

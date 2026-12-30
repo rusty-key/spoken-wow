@@ -418,11 +418,24 @@ local function KeptText(self, pageId, language)
 	return type(kept) == "string" and kept ~= "" and kept or nil
 end
 
+--- Spoken's TextIn for a page or a book's title, asked again under each id merged into it, as a text
+--- pack made before the merge has only those.
+local function TextOf(self, language, kind, id)
+	local text, shipped = Spoken:TextIn(language, "readables", kind, id)
+	if text and not shipped then return text, shipped end
+	for _, old in ipairs(self:MergedInto(kind == "titles" and "books" or "pages", id)) do
+		local other, own = Spoken:TextIn(language, "readables", kind, old)
+		if other and not own then return other, own end
+		if not text then text, shipped = other, own end
+	end
+	return text, shipped
+end
+
 --- A page's words in `language` from a text pack or Spoken's own (Spoken's Texts.lua), its tokens
 --- filled in for the player, or nil. The second value says whether they are Spoken's own.
 function SpokenReadables:TextPackPage(pageId, language)
 	if not (Spoken and Spoken.TextIn) then return nil end
-	local text, shipped = Spoken:TextIn(language, "readables", "pages", pageId)
+	local text, shipped = TextOf(self, language, "pages", pageId)
 	return text and self:FillPlayerTokens(text) or nil, shipped
 end
 
@@ -516,7 +529,7 @@ function SpokenReadables:TitleIn(book, pageId, language)
 	local kept = self.bookTitle and self.bookTitle[language] and self.bookTitle[language][book]
 	if kept then return kept end
 	local text, shipped
-	if Spoken and Spoken.TextIn then text, shipped = Spoken:TextIn(language, "readables", "titles", book) end
+	if Spoken and Spoken.TextIn then text, shipped = TextOf(self, language, "titles", book) end
 	if text and not shipped then return text end
 	return self:PackTitleOf(pageId, language) or text
 end

@@ -2,7 +2,7 @@
 -- Book pages and titles in deDE, for Azeroth's Compendium and the captions, from the database. Regenerate with:
 --   make compendium-languages
 
-if Spoken:TextLanguage() ~= "deDE" or not Spoken:HasBuiltinContent() then return end
+if not Spoken:KeepsText("deDE") or not Spoken:HasBuiltinContent() then return end
 
 Spoken:RegisterText("deDE", "readables", {
 	pages = {

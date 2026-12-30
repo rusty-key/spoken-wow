@@ -62,7 +62,7 @@ local defaults = {
 	-- Off, so Azeroth's Compendium opens only the places this character has found (Discovery.lua).
 	showUndiscovered = false,
 	-- Azeroth's Compendium's Discovered Only and Undiscovered Only, in its filter menu.
-	loreDiscoveredOnly = true,
+	loreDiscoveredOnly = false,
 	loreUndiscoveredOnly = false,
 	loreVoicedOnly = false,
 	voiceEnabled = true,
@@ -116,11 +116,11 @@ local function MergeDefaults()
 			SpokenPlacesSettings[key] = value
 		end
 	end
-	-- A Discovered Only saved off before it was on by default would read as the player's choice:
-	-- turned on once behind this marker. An off set after that is kept.
-	if not SpokenPlacesSettings.discoveredOnlyDefaultOn then
-		SpokenPlacesSettings.discoveredOnlyDefaultOn = true
-		SpokenPlacesSettings.loreDiscoveredOnly = true
+	-- A Discovered Only saved while it was on by default cannot be told from the player's choice: turned off
+	-- once behind this marker. An on set after that is kept.
+	if not SpokenPlacesSettings.discoveredOnlyDefaultOff then
+		SpokenPlacesSettings.discoveredOnlyDefaultOff, SpokenPlacesSettings.discoveredOnlyDefaultOn = true, nil
+		SpokenPlacesSettings.loreDiscoveredOnly = false
 	end
 
 	SpokenPlaces.db = SpokenPlacesSettings
@@ -137,7 +137,8 @@ end
 function SpokenPlaces:OnSettingsBound()
 	if not SpokenPlaces.db then return end
 	MergeDefaults()
-	-- The stories' language was settled at load: say when this profile wants another.
+	self:SettleLanguage()
+	-- The stories' language is settled by now: say when this profile wants another.
 	local wanted = self:ResolveLanguage()
 	if wanted ~= self:GetLanguage() then
 		self:Print("%s", string.format(self.L.OPT_LANG_PROFILE_FMT, self:GetLanguageName(wanted)))
