@@ -12,7 +12,7 @@ import { LAYOUTS } from "@/lib/generation/layout";
 import { currentConfig } from "@/lib/generation/settings";
 import { spokenHash } from "@/lib/generation/spoken-hash";
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import { liveTakes } from "@/lib/takes/store";
+import { liveTakes, type LiveTake } from "@/lib/takes/store";
 import { gameOf } from "@/lib/teams/store";
 
 import { storyClipFile, storyClipId, storyLineId } from "./naming";
@@ -41,6 +41,8 @@ export type ClipWithAudio = StoryClip & {
   /** The live take's, null without one. */
   version: number | null;
   takes: number;
+  /** The live take. */
+  take: LiveTake | null;
 };
 
 export function clipsOf(story: Pick<StoredStory, "id" | "doc">, tellers: readonly Teller[]): StoryClip[] {
@@ -101,6 +103,7 @@ export async function withAudio(clips: readonly StoryClip[]): Promise<ClipWithAu
       dirty: take !== undefined && isDirty({ file: clip.file, text: clip.text, generatedAt: take.createdAt.getTime() }, dirt),
       version: take?.version ?? null,
       takes: take?.takes ?? 0,
+      take: take ?? null,
     };
   });
 }

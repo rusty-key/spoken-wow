@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { usePlace } from "@/components/LangProvider";
@@ -13,6 +14,7 @@ import { TELLER_WORDS, tellerName } from "./words";
 /** Which races and genders stories are voiced for, and in which voice. Site admins only. */
 export function TellersDialog({ onClose }: { onClose: () => void }) {
   const place = usePlace();
+  const router = useRouter();
   const names = useUiText().catalogue.facets;
   const [tellers, setTellers] = useState<Teller[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,8 +41,10 @@ export function TellersDialog({ onClose }: { onClose: () => void }) {
     const rows = tellers!.map(({ race, gender, flavor, enabled }) => ({ race, gender, flavor, enabled }));
     const answer = await callStories(place, "tellers", "PUT", { tellers: rows });
     setSaving(false);
-    if (answer.ok) onClose();
-    else setError(answer.error);
+    if (!answer.ok) return setError(answer.error);
+    // The list behind counts the clips of the tellers it was rendered with.
+    router.refresh();
+    onClose();
   }
 
   return (

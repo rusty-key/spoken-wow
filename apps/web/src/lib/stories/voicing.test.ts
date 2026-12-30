@@ -230,6 +230,23 @@ describe("voicing a clip", () => {
   });
 });
 
+it("a job skips a clip voiced since it was queued, and voices one that was ready before", async () => {
+  const story = await save();
+  const [clip] = await currentClips("enUS", [story.id]);
+  const before = new Date(Date.now() - 60_000);
+  const voice = (queuedAt?: Date) => regenerateStoryClip(clip.id, user, { speaker: speaker(), queuedAt });
+  expect(await voice(before)).toMatchObject({ ok: true, version: 1, credits: 1 });
+  said.length = 0;
+  expect(await voice(before)).toMatchObject({ ok: true, version: 1, credits: 0 });
+  expect(said).toEqual([]);
+  expect(await voice(new Date(Date.now() + 60_000))).toMatchObject({ ok: true, version: 2 });
+
+  // Reworded since: the take in between says the old words.
+  const lines = [{ id: clip.key, say: "Other." }];
+  await save({ parts: [{ title: "One", lines }] } as Partial<Input>, story.id, story.version);
+  expect(await voice(before)).toMatchObject({ ok: true, version: 3 });
+});
+
 it("only the clips of a current story have an address", async () => {
   const story = await save();
   const line = story.doc.parts[0].lines[0].id;

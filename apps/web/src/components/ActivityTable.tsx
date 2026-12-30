@@ -556,7 +556,10 @@ export function target(
   t: UiText["activity"]["events"]["links"],
 ): { href: string; label: string } | null {
   if (row.source && row.lineId) return { href: explorerHref(row.source, row.lineId), label: row.lineId };
-  if (row.source === "stories" && row.subject) return { href: `/stories/${row.subject}`, label: row.subject };
+  // A batch's subject is its own id, and a kept take's is its file, in its story's folder.
+  if (row.source === "stories" && row.subject && /^(text|story|take)\./.test(row.kind)) {
+    return { href: `/stories/${row.subject.split("/")[0]}`, label: row.subject };
+  }
   if (categoryOf(row.kind) === "voices") {
     return row.subject ? { href: "/voices", label: row.subject } : null;
   }

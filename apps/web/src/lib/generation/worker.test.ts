@@ -366,6 +366,8 @@ describe("startWorker", () => {
       apiKeyFor: KEYED,
       budget: async () => 1,
       regenerate: { quests: async (_lineId, _userId, options) => {
+        // Stories compare it with the live take's age.
+        expect(options.queuedAt).toBeInstanceOf(Date);
         seen.push(options.lang);
         return OK;
       } },

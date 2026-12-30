@@ -10,7 +10,9 @@ import { StoryList } from "./StoryList";
 
 const viewer = vi.hoisted(() => ({ role: "admin" }));
 const address = vi.hoisted(() => ({ query: "" }));
+const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh }),
   usePathname: () => "/stories",
   useSearchParams: () => new URLSearchParams(address.query),
 }));
@@ -103,6 +105,7 @@ it("saves the tellers as they were changed", async () => {
   await user.click(screen.getByRole("checkbox", { name: "Orc, male" }));
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(refresh).toHaveBeenCalledOnce();
   expect(JSON.parse(send.mock.calls[1][1].body as string)).toEqual({
     tellers: [{ race: "orc", gender: "male", flavor: null, enabled: false }],
   });

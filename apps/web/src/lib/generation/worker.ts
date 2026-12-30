@@ -157,7 +157,7 @@ type LaneState = {
 export type Generator = (
   lineId: string,
   userId: string,
-  options: { speaker: Speaker; lang: Lang; batchId?: string },
+  options: { speaker: Speaker; lang: Lang; batchId?: string; queuedAt?: Date },
 ) => Promise<RegenerateResult>;
 
 export type WorkerOptions = {
@@ -365,6 +365,7 @@ export function startWorker(isLeader: () => boolean, options: WorkerOptions = {}
       speaker,
       lang: job.lang,
       batchId: job.batchId,
+      queuedAt: job.queuedAt,
     }).catch(
       (error: unknown): RegenerateResult => ({
         ok: false,
