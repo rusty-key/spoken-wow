@@ -254,46 +254,21 @@ export default function ContributionTable({
     (id: number, message: string | null) => setRefusals(message === null ? withoutRefusal(id) : withRefusal(id, message)),
     [],
   );
-  const forgetRefusal = useCallback((id: number) => setRefusals(withoutRefusal(id)), []);
   const answers = useNpcAnswers(roster, refuse);
 
-  /**
-   * A readables row placed by hand (api/contributions/page), or cleared with null. The error, when
-   * there is one, is the route's own words; the page re-reads the row's match on success.
-   */
-  const matchPage = useCallback(
-    async (contributionId: number, answer: MatchAnswer) => {
+  /** True when saved. */
+  const saveMatch = useCallback(
+    async (contributionId: number, path: string, answer: object): Promise<boolean> => {
       setMatchBusy(contributionId);
-      const response = await fetch(withLang(place, "/api/contributions/page"), {
+      const response = await fetch(withLang(place, path), {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: contributionId, ...(answer ?? { clear: true }) }),
+        body: JSON.stringify({ id: contributionId, ...answer }),
       }).catch(() => null);
       setMatchBusy(null);
 
       const body = (await response?.json().catch(() => null)) as { error?: unknown } | null;
       if (!response?.ok) {
-        setRefusals(withRefusal(contributionId, t.contributions.failed, body?.error));
-        return;
-      }
-      setRefusals(withoutRefusal(contributionId));
-      router.refresh();
-    },
-    [router],
-  );
-
-  /** Null clears the pick. True when saved. */
-  const pickEnglish = useCallback(
-    async (contributionId: number, lineId: string | null): Promise<boolean> => {
-      setMatchBusy(contributionId);
-      const response = await fetch(withLang(place, "/api/contributions/english-line"), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(lineId === null ? { id: contributionId, clear: true } : { id: contributionId, lineId }),
-      }).catch(() => null);
-      setMatchBusy(null);
-      if (!response?.ok) {
-        const body = (await response?.json().catch(() => null)) as { error?: unknown } | null;
         setRefusals(withRefusal(contributionId, t.contributions.failed, body?.error));
         return false;
       }
@@ -302,6 +277,21 @@ export default function ContributionTable({
       return true;
     },
     [router],
+  );
+
+  /** Null clears the match. */
+  const matchPage = useCallback(
+    async (contributionId: number, answer: MatchAnswer) => {
+      await saveMatch(contributionId, "/api/contributions/page", answer ?? { clear: true });
+    },
+    [saveMatch],
+  );
+
+  /** Null clears the pick. */
+  const pickEnglish = useCallback(
+    (contributionId: number, lineId: string | null) =>
+      saveMatch(contributionId, "/api/contributions/english-line", lineId === null ? { clear: true } : { lineId }),
+    [saveMatch],
   );
 
   /** A row's status change landed: shown at once, without waiting for a reload. */
@@ -842,7 +832,7 @@ export default function ContributionTable({
         npcActions={answers.actions}
         onMatchPage={matchPage}
         onPickEnglish={pickEnglish}
-        onForgetRefusal={forgetRefusal}
+        onRefuse={refuse}
       />
     );
   }
@@ -874,7 +864,7 @@ const ReviewRow = memo(function ReviewRow({
   npcActions,
   onMatchPage,
   onPickEnglish,
-  onForgetRefusal,
+  onRefuse,
 }: {
   row: ContributionRow;
   books: BookLabels;
@@ -905,7 +895,8 @@ const ReviewRow = memo(function ReviewRow({
   npcActions: NpcActions;
   onMatchPage: (id: number, answer: MatchAnswer) => Promise<void>;
   onPickEnglish: (id: number, lineId: string | null) => Promise<boolean>;
-  onForgetRefusal: (id: number) => void;
+  /** Null clears the row's refusal. */
+  onRefuse: (id: number, message: string | null) => void;
 }) {
   const when = useLocalDates();
   // A written page is one-way (accept.ts), so its match is no longer the moderator's to move.
@@ -919,7 +910,6 @@ const ReviewRow = memo(function ReviewRow({
       : book?.match.kind === "known"
         ? t.contributions.alreadyInCorpus
         : null;
-  // The translation that keeping this row would replace.
   const replacing = current === "new" ? (row.picked?.line?.current ?? null) : null;
   const { check } = row;
   const sent = editedText ?? row.text ?? "";
@@ -932,7 +922,7 @@ const ReviewRow = memo(function ReviewRow({
   const keepable = current !== "accepted" && bucket === "ready" && acceptHold === null;
 
   const startEdit = () => {
-    onForgetRefusal(row.id);
+    onRefuse(row.id, null);
     setDraft(check.fix?.text ?? check.draft ?? sent);
     setEditing(true);
     setDropping(false);
@@ -969,7 +959,7 @@ const ReviewRow = memo(function ReviewRow({
           acceptHold ?? undefined,
         )}
         {button(t.contributions.cancel, "bs-btn-text", () => {
-          onForgetRefusal(row.id);
+          onRefuse(row.id, null);
           setEditing(false);
         })}
       </>

@@ -52,7 +52,7 @@ import { needsSide, type ReaderGender } from "./gender";
 import { MAX_BYTES } from "./envelope";
 import { lineStates, type CorpusText, type LineState } from "./known";
 import { baseLineId, momentOf } from "./naming";
-import { CONTRIBUTION_COLUMNS, rewriteWaitingTexts, type Contribution } from "./store";
+import { CONTRIBUTION_COLUMNS, contributionById, rewriteWaitingTexts, type Contribution } from "./store";
 import { correctionNote } from "./notes";
 import { writtenFromTemplate } from "./tokens";
 
@@ -93,11 +93,7 @@ export async function acceptCorrection(
   split?: ReaderGender,
   drops: readonly string[] = [],
 ): Promise<CorrectionOutcome> {
-  const { rows } = await db().query<Contribution>(
-    `select ${CONTRIBUTION_COLUMNS} from ${tableOf(game, "contribution")} where "id" = $1`,
-    [id],
-  );
-  const contribution = rows[0];
+  const contribution = await contributionById(game, id);
   if (!contribution) return { ok: false, reason: "not-found" };
   const lang = contribution.locale;
   if ((contribution.source !== "quests" && contribution.source !== "readables") || !contribution.text || !isLang(lang)) {
@@ -206,11 +202,7 @@ export async function acceptCorrection(
  * row reads as known, so a resend that finds its wording only flips the status.
  */
 export async function acceptAsWording(game: Game, id: number, userId: string): Promise<CorrectionOutcome> {
-  const { rows } = await db().query<Contribution>(
-    `select ${CONTRIBUTION_COLUMNS} from ${tableOf(game, "contribution")} where "id" = $1`,
-    [id],
-  );
-  const contribution = rows[0];
+  const contribution = await contributionById(game, id);
   if (!contribution) return { ok: false, reason: "not-found" };
   const lang = contribution.locale;
   if (contribution.source !== "quests" || !contribution.text || !isLang(lang)) {

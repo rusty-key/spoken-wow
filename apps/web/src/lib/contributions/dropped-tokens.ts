@@ -10,8 +10,8 @@ export type ReadLine = { text: string; playerGender: ReaderGender | null };
 /**
  * The player tokens (`$N`, `$C`, `$R`, `$G`) `text` has fewer of than a line it replaces, on the
  * sides that line's readers take. The client fills each in for its own reader, so a text without
- * them would greet every player as that one. The stored line can be the wrong one, with a token
- * where the game prints a name of its own, and only a moderator can tell.
+ * them would greet every player as that one. Only a moderator can tell when the stored line is the
+ * wrong one.
  */
 export function droppedTokens(replaced: readonly ReadLine[], text: string, lang: Lang, game: Game): string[] {
   const after = playerTokenCounts(text, lang, game);

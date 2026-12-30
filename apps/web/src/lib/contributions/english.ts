@@ -40,7 +40,7 @@ export async function englishFor(
     }
   }
 
-  const greetings = translated.filter((row) => momentNamed(row) === null && row.text?.trim());
+  const greetings = translated.filter((row) => momentNamed(row) === null && !picks.has(row.id) && row.text?.trim());
   if (greetings.length > 0) {
     const { rows: matched } = await db().query<{ id: number; text: string }>(
       // The English form at the same place as the one the greeting matched: `text` and `text1` are

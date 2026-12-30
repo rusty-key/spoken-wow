@@ -178,9 +178,8 @@ export async function setContributionMatch(game: Game, id: number, answer: BookA
 }
 
 /**
- * Record which English line a greeting translates, or clear the answer with null. A no-op, returning
- * null, for a row already decided: what its accept wrote is not moved by a later pick. The caller
- * checks that the row can carry the line.
+ * Null `lineId` clears the pick. Returns null for a row already decided: a later pick does not move
+ * what its accept wrote. The caller checks that the row can carry the line.
  */
 export async function setContributionEnglishLine(
   game: Game,

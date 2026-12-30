@@ -362,9 +362,9 @@ export async function contributedLine(game: Game, contributionId: number, client
 }
 
 /**
- * The picked line's versions, in SQL, whose client text a replacement gave them: its own, and the
- * explorer edits and splits made on top, which carry the text but not the note. Not an earlier version
- * with the same text, which is what undoes the replacement, nor an import's, whose client does show it.
+ * The picked line's versions whose client text a replacement gave them: its own, and the edits and
+ * splits on top, which carry the text but not the note. Not an earlier version with the same text,
+ * which undoes the replacement, nor an import's, whose client does show it.
  */
 function replacementVersions(
   game: Game,
@@ -397,9 +397,8 @@ async function replacementIsLive(game: Game, contribution: Contribution, client:
 }
 
 /**
- * Take an undone replacement's text off the picked line as what its client shows. The export and
- * linesByText read that from versions no longer current, so the greeting would still play and match
- * the wrong line.
+ * Clear an undone replacement's client text. The export and linesByText read it from versions no
+ * longer current, so the greeting would still play and match the wrong line.
  */
 async function forgetReplacement(game: Game, contribution: Contribution, client: PoolClient): Promise<void> {
   if (contribution.matchLineId === null) return;
@@ -905,7 +904,7 @@ async function writtenLines(game: Game, client: PoolClient, contribution: Contri
 }
 
 /**
- * Ignore `lines`, the ones a quests contribution wrote (writtenLines), in its language, or in every language for an
+ * Ignore the `lines` a quests contribution wrote, in its language, or in every language for an
  * English row. A line it only added a speaker to is ignored whole, whoever else speaks it.
  * The ignores are the language's, which every team of it honours, whichever team the rejecter
  * works in; their activity is filed under `owner`. In Retail they are `owner`'s, English row or
@@ -1153,7 +1152,7 @@ export async function resolveContribution(
   // written under the row's lock and in this transaction, so a refused or failed resolve leaves
   // neither behind and two reviewers can't interleave. `onlyNew` refuses a row decided since the
   // caller saw it waiting, so a batch can't undo another reviewer's (or the same one's) decision.
-  // `pick` is the English line the reviewer saw picked; the accept refuses when it is another by now.
+  // The accept refuses when the row's pick is no longer `pick`.
   { text, reason, onlyNew = false, pick }: { text?: string; reason?: string | null; onlyNew?: boolean; pick?: SeenPick } = {},
 ): Promise<ResolveOutcome> {
   let edited: string | null = null;
@@ -1449,12 +1448,9 @@ async function acceptTranslatedGossip(
 }
 
 /**
- * A greeting whose English line a reviewer picked: the language's text of that line, whatever the
- * matcher would say. The NPC already speaks it, so no speaker is written.
- *
- * A translation already there is replaced only as `seen.replaces`, the one the reviewer saw; the old one
- * stays in the line's history. A replacement is written as an edit, so rejecting the row later does not
- * ignore a line that had its text before.
+ * Write a greeting as the translation of its picked line. The NPC already speaks it, so no speaker is
+ * written. A translation already there is replaced only when it is `seen.replaces`, and as an edit, so
+ * rejecting the row later does not ignore a line that had its text before.
  */
 async function acceptPickedGossip(
   game: Game,

@@ -307,9 +307,10 @@ export default async function Page({
 
   /** The English line each row translates, and what the review checks find against it. */
   async function checksFor(rows: Contribution[], places?: Record<number, string>): Promise<Map<number, Checked>> {
-    const picks = await pickedLines(game, rows);
-    const [questEnglish, placeEnglish, copies] = await Promise.all([
-      englishFor(game, rows, picks),
+    const picking = pickedLines(game, rows);
+    const [picks, questEnglish, placeEnglish, copies] = await Promise.all([
+      picking,
+      picking.then((found) => englishFor(game, rows, found)),
       places ?? (source === "places" ? existingTextFor(game, rows, bookMatches) : Promise.resolve({} as Record<number, string>)),
       readerCopiesOf(game, rows),
     ]);
@@ -327,7 +328,7 @@ export default async function Page({
         const english = englishOf(row);
         const picked = picks.get(row.id) ?? null;
         const replaces = row.status === "new" && picked?.current != null;
-        return [row.id, { ...checkLine({ text: row.text, english, locale: row.locale, replaces, readers, classQuest, game }), english, picked }];
+        return [row.id, { check: checkLine({ text: row.text, english, locale: row.locale, replaces, readers, classQuest, game }), english, picked }];
       }),
     );
   }
@@ -337,7 +338,7 @@ export default async function Page({
   const reviewing = status === "new" && bucket === "ready";
   let checks = reviewing ? await checksFor(matching) : new Map<number, Checked>();
   if (reviewing) {
-    matching.sort((a, b) => VERDICT_ORDER[checks.get(a.id)!.verdict] - VERDICT_ORDER[checks.get(b.id)!.verdict]);
+    matching.sort((a, b) => VERDICT_ORDER[checks.get(a.id)!.check.verdict] - VERDICT_ORDER[checks.get(b.id)!.check.verdict]);
   }
   // Why each waiting row waits, in words the editors who cannot fix it can read.
   const waiting = new Map<number, WaitingReason>();
@@ -399,7 +400,7 @@ export default async function Page({
     english: checks.get(row.id)!.english,
     pickable: takesEnglishLine(row) && (row.matchLineId !== null || checks.get(row.id)!.english === null),
     picked: row.source === "quests" && row.matchLineId !== null ? { lineId: row.matchLineId, line: checks.get(row.id)!.picked } : null,
-    check: (({ english: _english, picked: _picked, ...check }) => check)(checks.get(row.id)!),
+    check: checks.get(row.id)!.check,
     waiting: waiting.get(row.id) ?? null,
     rejectReason: row.rejectReason,
   }));
@@ -427,7 +428,7 @@ export default async function Page({
               status: row.status,
               // Replacing a translation is for the reviewer who sees it, one row at a time.
               bulk: (!match || bulkAcceptable(match)) && checks.get(row.id)?.picked?.current == null,
-              verdict: checks.get(row.id)?.verdict ?? "look",
+              verdict: checks.get(row.id)?.check.verdict ?? "look",
               count: row.count,
             };
           })}
@@ -528,4 +529,4 @@ function summariseWaiting(
 }
 
 /** A row's checks, with the English line they were read against. */
-type Checked = LineCheck & { english: string | null; picked: EnglishLine | null };
+type Checked = { check: LineCheck; english: string | null; picked: EnglishLine | null };

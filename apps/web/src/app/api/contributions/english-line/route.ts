@@ -1,15 +1,13 @@
 /**
- * A reviewer's answer to "which English line is this?" for a greeting the matcher found none for:
- * GET lists the English lines its NPC speaks, POST picks one or clears the pick.
- * Only whoever may edit the row's language may ask.
+ * GET lists the English lines a greeting's NPC speaks, POST picks one or clears the pick. Only for
+ * whoever may edit the row's language.
  */
 import type { NextRequest } from "next/server";
 
 import { requireCapability } from "@/lib/generation/authz";
 import { actingContribution } from "@/lib/contributions/acting";
 import { englishLinesFor, takesEnglishLine } from "@/lib/contributions/english-line";
-import { contributionById, setContributionEnglishLine, type Contribution } from "@/lib/contributions/store";
-import type { Game } from "@/lib/game";
+import { contributionById, setContributionEnglishLine } from "@/lib/contributions/store";
 import { BASE_LANG } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { INT32_MAX } from "@/lib/npc/npc";
@@ -19,7 +17,6 @@ export const dynamic = "force-dynamic";
 
 const unknown = () => Response.json({ error: "unknown contribution" }, { status: 404 });
 
-/** The greeting a request names, once the viewer may edit its language, and its English lines. */
 async function asked(rawId: unknown) {
   const id = Number(rawId);
   if (!Number.isInteger(id) || id <= 0 || id > INT32_MAX) return { denied: unknown() };
@@ -33,14 +30,14 @@ async function asked(rawId: unknown) {
   if (!takesEnglishLine(row)) {
     return { denied: Response.json({ error: "only a greeting in another language translates an English line" }, { status: 409 }) };
   }
-  const lines = async (game: Game, of: Contribution) => englishLinesFor(game, of, await readIgnores(lang));
+  const lines = async () => englishLinesFor(place.game, row, await readIgnores(lang));
   return { denied: null, session, game: place.game, row, lines };
 }
 
 export async function GET(request: NextRequest) {
-  const { denied, game, row, lines } = await asked(request.nextUrl.searchParams.get("id"));
+  const { denied, lines } = await asked(request.nextUrl.searchParams.get("id"));
   if (denied) return denied;
-  return Response.json({ lines: await lines(game, row) });
+  return Response.json({ lines: await lines() });
 }
 
 export async function POST(request: Request) {
@@ -51,7 +48,7 @@ export async function POST(request: Request) {
   }
   const { denied, session, game, row, lines } = await asked(body.id);
   if (denied) return denied;
-  if (lineId !== null && !(await lines(game, row)).some((line) => line.lineId === lineId)) {
+  if (lineId !== null && !(await lines()).some((line) => line.lineId === lineId)) {
     return Response.json({ error: "that is not an English line this NPC speaks" }, { status: 400 });
   }
   if (!(await setContributionEnglishLine(game, row.id, lineId, session.user.id))) {

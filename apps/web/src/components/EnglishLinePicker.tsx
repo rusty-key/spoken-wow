@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { EnglishLine } from "@/lib/contributions/english-line";
 import { withLang } from "@/lib/lang";
 
-/** The lines a search leaves: every typed word is in the English or in its translation. */
+/** Every typed word must be in the English or in its translation. */
 export function matchingEnglishLines(lines: readonly EnglishLine[], typed: string): EnglishLine[] {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
   return lines.filter((line) => {
