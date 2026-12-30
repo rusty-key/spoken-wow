@@ -277,18 +277,63 @@ local function IsWordByte(text, i, strict)
     return not InRanges(point, SEPARATORS)
 end
 
+-- What Chinese joins to a class or race word to make a name that is not the reader: 亡灵天灾 (the
+-- Scourge), 黑铁矮人 (a Dark Iron dwarf), 法师区 (the Mage Quarter). The site's reader.ts holds the
+-- same lists. An entry must never stand beside $C or $R in the game's own zhCN and zhTW text: 大
+-- alone is not one, because ogres say 大$R.
+local NAME_PREFIXES = {
+    "黑铁", "黑鐵", "黑石", "黑岩", "暗炉", "暗爐", "炉堡", "爐堡", "暴风城",
+    "暴風城", "达拉然", "達拉然", "枯木", "邪枝", "冰斧", "沙怒", "血顶", "血頂",
+    "劈颅", "劈顱", "霜鬃", "暗矛", "赞达拉", "贊達拉", "阿塔莱", "阿塔萊", "戈杜尼",
+    "龙喉", "龍喉", "蛮锤", "蠻錘", "铜须", "銅鬚", "雷矛", "麻风", "麻瘋",
+    "高阶", "高階", "暗影", "黑暗", "骷髅", "骷髏", "食人魔", "死灵", "死靈",
+    "迪菲亚", "迪菲亞", "十字军", "十字軍", "利爪", "猛禽", "尖牙",
+}
+local NAME_SUFFIXES = {
+    "天灾", "天災", "壁垒", "壁壘", "卫兵", "衛兵", "哨兵", "飞艇", "飛艇",
+    "工程学", "工程學", "祭司", "大厅", "大廳", "高地", "区", "區", "塔",
+    "语", "語",
+}
+local WHOLE_NAMES = { "大法师", "大法師", "大德鲁伊", "大德魯伊", "暗夜精靈" }
+
+local function EndsAt(text, ending, last)
+    return last >= len(ending) and string.sub(text, last - len(ending) + 1, last) == ending
+end
+
+--- Whether the class or race word at first..last is a part of a longer Chinese name.
+local function IsInsideName(text, first, last)
+    for _, suffix in ipairs(NAME_SUFFIXES) do
+        if string.sub(text, last + 1, last + len(suffix)) == suffix then
+            return true
+        end
+    end
+    for _, prefix in ipairs(NAME_PREFIXES) do
+        if EndsAt(text, prefix, first - 1) then
+            return true
+        end
+    end
+    for _, name in ipairs(WHOLE_NAMES) do
+        if len(name) > last - first + 1 and EndsAt(text, name, last) then
+            return true
+        end
+    end
+    return false
+end
+
 --- Every whole-word occurrence of `word` in `text` replaced by `token`, so a player called Mist
 --- leaves "Mistwood" alone but not "Mist's". A plain find: a pattern would need the player's input
 --- escaped, and %f is not safe on every client's Lua.
 ---@param strict boolean|nil  Han counts as part of the word
-function Contribute:ReplaceWord(text, word, token, strict)
+---@param keepNames boolean|nil  a word inside a longer Chinese name stays: for a class or race
+function Contribute:ReplaceWord(text, word, token, strict, keepNames)
     local out, pos = {}, 1
     while true do
         local first, last = string.find(text, word, pos, true)
         if not first then
             break
         end
-        if IsWordByte(text, first - 1, strict) or IsWordByte(text, last + 1, strict) then
+        if IsWordByte(text, first - 1, strict) or IsWordByte(text, last + 1, strict)
+            or (keepNames and IsInsideName(text, first, last)) then
             out[#out + 1] = string.sub(text, pos, last)
         else
             out[#out + 1] = string.sub(text, pos, first - 1)
@@ -451,7 +496,7 @@ function Contribute:Detemplate(text, strict)
     -- ("Hunter" in "Demon Hunter") does not take it first.
     table.sort(swaps, function(a, b) return len(a[1]) > len(b[1]) end)
     for _, pair in ipairs(swaps) do
-        text = self:ReplaceWord(text, pair[1], pair[2], pair[3])
+        text = self:ReplaceWord(text, pair[1], pair[2], pair[3], pair[2] ~= "$N")
     end
     return text
 end
