@@ -11,8 +11,10 @@ import {
 } from "@/lib/broadcast/store";
 import { backstageDenied } from "@/lib/backstage";
 import { requireCapability } from "@/lib/generation/authz";
+import { npcKey } from "@/lib/corpus";
 import { voicesFor, voicesUnreadResponse } from "@/lib/generation/voice-ready";
 import { langParam, worksHere } from "@/lib/lang-server";
+import { directionsIn } from "@/lib/npc/store";
 import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import { searchContext } from "@/lib/quests/context";
 import { dirtyQuestFiles } from "@/lib/quests/dirtiness";
@@ -107,15 +109,17 @@ export async function GET(request: NextRequest) {
   // cost a query each over the files asked about, and fifty is what a page holds.
   const files = [...new Set(result.lines.map((line) => line.audioPath))];
   const gossip = [...new Set(result.lines.filter((line) => line.source === "gossip").map((line) => line.lineId))];
-  const [stale, dirty, broadcast, siblings] = await Promise.all([
+  const [stale, dirty, broadcast, siblings, directions] = await Promise.all([
     context.stale ?? staleFiles(files, lang, context.overrides, index),
     context.dirty ?? dirtyQuestFiles(files, lang, context.overrides, index),
     gossip.length > 0 ? broadcastIdsFor(game, gossip) : new Map<string, LineBroadcast[]>(),
     gossip.length > 0 ? momentSiblingsFor(game, gossip) : new Map<string, string[]>(),
+    seesMadeBy ? directionsIn(lang) : new Map<string, string>(),
   ]);
   for (const line of result.lines) {
     line.stale = stale.has(line.audioPath);
     line.dirty = dirty.has(line.audioPath);
+    line.npcDirection = directions.get(npcKey(line));
     if (line.source === "gossip") {
       line.broadcast = broadcast.get(line.lineId) ?? [];
       line.moment = siblings.get(line.lineId) ?? [];

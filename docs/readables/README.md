@@ -106,7 +106,9 @@ Accepting a row for a page nothing in the corpus has mints it: `b:n{uuid}`, in t
 in a new `n{uuid}` book. A minted page is voiced, reported and shipped in packs like any other. If
 a later import finds its words in the world database, it folds into the real page: texts, takes,
 reports and contributions move, and the minted id stays as an alias so a pack that shipped it still
-plays (`pipelines/readables/tools/lib/absorb.mjs`).
+plays (`pipelines/readables/tools/lib/absorb.mjs`). `make readables-export` lists the merged ids in
+`Books.lua` (`merged`). By them the addon moves a player's found and read books to the new id, and
+finds the clips and words that older packs have under the old one.
 
 ## The stages
 
@@ -119,6 +121,9 @@ plays (`pipelines/readables/tools/lib/absorb.mjs`).
 | export | `book_line` | `addons/Spoken_Readables/Data/Books.lua` | a maintainer, before a release |
 | `make compendium-languages` | `quest_line`, `entity_name` and `book_line` | `addons/Spoken_Quests/Text/<lang>.lua` and `addons/Spoken_Readables/Text/<lang>.lua` | a maintainer, before a release |
 
+`make addon-text` runs the last two, with every other text export the addon ships, against
+production.
+
 ### A team's own wording
 
 On `/readables`, the override control beside a page's edit control changes what the viewer's team
@@ -129,6 +134,16 @@ it and are judged stale against it, while the page shown on the site and in game
 team, keep the original. A page's spoken title keeps the book's original name. The row shows the
 override under the page, and says when the original has changed since, with Keep and Drop. A minted
 page's override moves with it when the page is absorbed.
+
+### A page or the whole book
+
+A book of several pages can be regenerated a page at a time or whole. Pages made one by one each
+start in a new tone. **Regenerate book**, in the book's heading on `/readables`, sends every
+voiceable page in one request, running a page that stops mid-sentence on into the next, and cuts the
+reading at the first word of each page (`apps/web/src/lib/generation/page-cuts.ts`). Every page
+still gets its own take, so one can be put back or redone alone. The cut needs word times, which
+ElevenLabs and fish.audio give and VoiceStudio does not. A reading whose pages cannot be told apart
+replaces nothing, though it has been paid for. The queue's batches still go page by page.
 
 ## Running it locally
 
@@ -376,7 +391,7 @@ stops without them). A minted book is placed from the item or object a player re
 nothing places is listed under the origin not known. Without the repack, `make readables-book-info
 ARGS=--no-db` needs only `DATABASE_URL`: every book keeps the place `book-info.json` has, and a new
 minted book is under the origin not known until the next run with the repack. `Data/BookInfo.lua` holds the books with an English
-page; `pipelines/readables/book-info.json` holds every book's place, for the packs. A quest places a readable only when the quests corpus or the
+page; `pipelines/readables/book-info.json` holds every book's place, for the packs. A quest places a readable only when the quests corpus (`quest_line`) or the
 client's QuestV2 has it: the repack also carries Cataclysm's quest rows.
 
 **The list.** A banner for each continent, Kalimdor and the Eastern Kingdoms, each opening and
@@ -401,11 +416,11 @@ Spoken's `Data/Dungeons.lua`). A continent's banner counts each readable once, s
 be less than the sum of its zones'.
 
 **What the list keeps.** The search box looks in names only: a search naming a place lists
-everything under it, a title lists itself under its place. The filter menu has one choice of All, Found Only (the
-default) and Unfound Only, which leave out what has nothing found or nothing left
+everything under it, a title lists itself under its place. The filter menu has one choice of All (the
+default), Found Only and Unfound Only, which leave out what has nothing found or nothing left
 to find; Voiced Only, which leaves out what has nothing voiced and takes it from the counts; By Zone (the
 default) or By Type, and the window's Unlock Unfound Readables, which makes every one readable
-here. Without it a readable not found yet is greyed with a padlock, and its page says to open it in
+here and takes Found Only off as it is turned on. Without it a readable not found yet is greyed with a padlock, and its page says to open it in
 the world. Carrying a readable's item in the bags finds it too, unopened, so a quest note handed
 in unread is not locked for good; it is not marked heard. Opening the tab also finds the readables of
 completed quests that cannot be done without them (`quests` in `Data/BookInfo.lua`: the quest hands it

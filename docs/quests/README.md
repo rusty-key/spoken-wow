@@ -20,13 +20,15 @@ into a pack:
 | Stage | Input | Output | Who runs it |
 | --- | --- | --- | --- |
 | `extract` | vmangos world DB | Postgres `quest_line` | a maintainer, when vmangos ships a new dump |
-| `export-corpus` | Postgres `quest_line` | `corpus/corpus.json.gz` | before every build (`package-audio` runs it) |
+| `export-corpus` | Postgres `quest_line` | `corpus/corpus.json.gz` | when the seed and test data should move on; no pack is built from it |
 | `make quests-sounds` | live takes + `audio-history/` | `audio/` | before every build |
-| `build` | corpus + `audio/` | `dist/SpokenQuestsAudio/` | anyone cutting a release |
+| `build` | Postgres `quest_line` + `audio/` | `dist/SpokenQuestsAudio/` | anyone cutting a release |
 | `install` | the built module | WoW AddOns folder | to try it in game |
 
-The corpus is **committed** — 17,507 lines, 2 MB gzipped — so building a pack from a given
-`audio/` needs no dump and no Docker.
+**Every build reads the corpus from Postgres** (`DATABASE_URL`): the packs, and the Compendium's
+`Compendium.lua`, `QuestText.lua` and the readables' `BookInfo.lua`. With no database they stop and
+say so. `corpus/corpus.json.gz` is a committed export that seeds an empty database, such as CI's,
+and feeds tests; it lags the site, so nothing falls back to it.
 
 ## Below is for developers only. Go to [releases](https://github.com/rusty-key/spoken-wow/releases) if you are looking to install the addon.
 
@@ -42,8 +44,7 @@ The corpus is **committed** — 17,507 lines, 2 MB gzipped — so building a pac
 ```bash
 python -m venv .venv && source .venv/bin/activate
 ```
-2. Install the everyday dependencies — five pure-Python packages, no compiled extensions
-   and no database client:
+2. Install the everyday dependencies, the Postgres client among them:
 ```bash
 pip install -r requirements.txt
 ```
@@ -56,7 +57,8 @@ cp ../../.env.example ../../.env
    vmangos `MYSQL_*` block, the CurseForge token. `pipelines/quests/.env` still exists for
    anything that is this pipeline's alone, and is read after it.
 
-That's it. The committed corpus already contains every line's text, voice and metadata.
+The corpus itself is in Postgres: `make quests-sync` brings production's home, and
+`python cli-main.py import-corpus` seeds a new, empty database from the committed export.
 
 ## Refreshing the corpus
 
@@ -71,7 +73,7 @@ DATABASE_URL=… python cli-main.py extract # into Postgres, as import-corpus wo
 make quests-export-corpus                 # then the committed file, from the database
 ```
 
-Commit the re-exported corpus; the diff is reviewable. **The database is the corpus, and
+Commit the re-exported corpus. **The database is the corpus, and
 `corpus/corpus.json.gz` is its export:** `export-corpus` is the only thing that writes it, and
 the file says so in `producedBy`. Never edit it by hand or write it from an extract, a merge
 or a script: change the database, then export. `import-corpus` is **dangerous** and for one use: seeding
@@ -172,12 +174,13 @@ python cli-main.py --help
 Selecting what to voice used to mean dragging a rectangle over a map image, which filtered
 NPCs by world coordinates. That picker is gone — selection is now a filter over the corpus,
 by NPC, quest, or spawn area. Spawn positions are carried in the corpus, so area selection
-still works with no GUI and no database:
+still works with no GUI:
 
 ```python
-from tts_cli.corpus import load_corpus, lines_in_area
+from tts_cli.corpus import lines_in_area
+from tts_cli.corpus_db import read_corpus
 
-corpus = load_corpus()
+corpus = read_corpus()  # DATABASE_URL
 elwynn = lines_in_area(corpus, map_id=0, x_range=(-9900, -9000), y_range=(-600, 900))
 ```
 
@@ -187,7 +190,7 @@ elwynn = lines_in_area(corpus, map_id=0, x_range=(-9900, -9000), y_range=(-600, 
 make quests-sync                                      # production's corpus and take rows
 make quests-pull-live                                 # the live takes those rows name, and no others
 make quests-sounds                                    # audio/ from the live takes
-python cli-main.py build                              # dist/SpokenQuestsAudio/
+DATABASE_URL=… python cli-main.py build               # dist/SpokenQuestsAudio/
 python cli-main.py install --force                    # into the AddOns folder
 ```
 
@@ -345,9 +348,9 @@ list, each written by
 corpus's; one with neither is left out. Its `text` is `SpokenQuestsText`'s shape, written by
 `quest_text`'s own `text_entries`, for each of those quests and each listed quest `QuestText.lua` has
 no words for: each moment's take text, else its line text, the moment's own file before a player
-gender's, a wording's or a voice's. The build reads no database, so such a quest has no zone, races
-or chain: export_compendium's sources (the English corpus, the world DB, Forever's client data) do
-not have it, and the Compendium lists it under Place Unknown, for anyone. The file loads only where
+gender's, a wording's or a voice's. Such a quest has no zone, races
+or chain: the committed `Data/Compendium.lua`, which has them from the world DB and Forever's client
+data, does not have it, and the Compendium lists it under Place Unknown, for anyone. The file loads only where
 the pack's language is the Text Language, as the text tables do, and is not written where the pack
 lacks nothing the addon has. A quest only another language has lines for is in no faction pack's
 share (`pack_stems` reads the English corpus), so only an All pack carries it today.
@@ -423,7 +426,7 @@ whose `races` are all one side's is that side's, and one open to both is shared.
 Forever's own quests, which the vmangos world DB lacks (528 more one-side quests than the export
 below). A quest the Compendium does not list takes its side from `corpus/factions.json`, exported by
 `make factions` from the world DB and committed beside the corpus, so building a pack never
-needs a database. `tools/export_factions.py` explains the derivation, and the short version is
+needs the world DB. `tools/export_factions.py` explains the derivation, and the short version is
 that `quest_template.RequiredRaces` is nearly useless — vanilla sets it on race and class
 starting chains and little else — while the questgiver's faction template is decisive: a giver
 hostile to Horde and not to Alliance is an Alliance questgiver. That classifies 1,419 Alliance
@@ -501,7 +504,7 @@ the addon matches those words against a table to find the line's file. A client 
 locale shows them in its language, so a language's pack also carries that language's
 gossip tables under `generated/<lang>/`, loaded only on a client in it (`tts_cli/locale_text.py`).
 They are keyed on `quest_line.localeText` — the line as the world database, and so the client,
-has it, not a correction made on the site — and `package-audio` exports it first
+has it, not an edit made on the site — and `package-audio` exports it first
 (`make export-locale-text LOCALE=esMX`, into `build/quests/esMX/`). Only the Gossip pack
 carries them, once per language; English's packs are built as before. A language with no imported text (`make import-locale LOCALE=esMX`) still builds, with
 a warning, and its gossip is matched against the English text.
@@ -533,11 +536,20 @@ both…**: theirs for female players or for male players, ours for the other, wh
 says. Either sends only the side (`split`); the server builds the template from the line as it
 then stands and writes it as the correction, which splits the moment as below, and the row keeps
 what the player's client showed. Otherwise a moderator splits it by writing the `$G` back in the explorer: the plain line stops being
-current and `:m` and `:f` take its place, both holding the template. English splits the same way,
+current and `:m` and `:f` take its place, both holding the template. In a translation, the version
+list of either side also shows the plain line's versions, and putting one back undoes the split. English splits the same way,
 except that each side holds its own reader's words. On a moment already split, a rewrite holding a
 `$G` overrides both sides and an accepted correction writes both (`apps/web/src/lib/quests/moment-rewrite.ts`). The site decides the shape: `extract` leaves out a dump
 line the site split and gives its speakers to both sides (`split_here` in
 `tts_cli/corpus_db.py`).
+
+Accepting a translation's correction writes the player's text as both what the line speaks
+(`text`) and what the client shows (`localeText`), so another copy of it is on file and intake
+drops it. **Edit** changes `text` alone: the game still shows its own words. A line whose
+`localeText` is behind its `text`, because an editor typed the game's new words, catches up when a
+correction with those words is accepted. While the correction is the line's text, or what its
+client shows under a later edit, the contribution can't be reopened or dropped: restore the line's
+earlier version in the explorer first.
 
 Accepting a translation's correction refuses one with fewer player tokens than a line it would
 overwrite (`correction.ts` `droppedTokens`): a `$N`, `$C` or `$R` the client filled in and intake
@@ -821,13 +833,18 @@ reads, so the two can drift; the page shows which is in force.
 #### Pronunciation
 
 `/lexicon` is admin-only, and holds the names a text-to-speech reader gets wrong — Gnomeregan
-with its silent G, Kel'Thuzad, Cairne, and the 131 others it starts with. Saving
-uploads them to ElevenLabs as a pronunciation dictionary and pins every later request to that
+with its silent G, Kel'Thuzad, Cairne, and the 131 others it starts with. They are
+uploaded to ElevenLabs as a pronunciation dictionary, and every later request is pinned to that
 exact version.
 
-Every entry is one row, edited in place: the pencil turns its cells into fields of the same
-width, and the checkbox in the OK column records that somebody has listened. The All / OK /
-Not OK filter is how you find the ones still to be checked.
+Every entry is one row, edited in place: the pencil, or a click on the sound, turns its cells
+into fields of the same width, Enter saves, and the checkbox in the OK column records that somebody has listened. The All / OK /
+Not OK filter is how you find the ones still to be checked. A row you add or change keeps its
+place until the filter changes.
+
+Each change saves that one entry: Save on an open row, the OK box, Remove and Undo. The upload
+follows a moment after the last save, so a run of edits is one upload. A save made over somebody
+else's change to the same entry is refused, and the row says what the entry is now.
 
 **You do not need IPA.** An entry gives either an IPA pronunciation or a plain respelling —
 `nomeregan` — and the `ʒ` button switches between the two in one click; the slashes around an
@@ -1107,7 +1124,7 @@ An ignored line disappears from searches unless **ignored only** is ticked, is r
 regeneration before a request is spent, and is left out of the addon's lookup tables so no
 entry resolves to a sound that will never exist.
 
-The pack build reads no database, so the list is exported:
+The pack build reads the list from a file, so it is exported (`package-audio` does it):
 
 ```bash
 make quests-export-ignores    # database -> corpus/ignored.json; commit it
@@ -1363,9 +1380,12 @@ written. The review page reads such a word against the other rows of the same ke
 whatever their status (`lib/contributions/reader-copies.ts`): where a player of another race or
 class saw the same word in the same place, the word is the line's own, and the row is offered
 with it put back; where copies disagree, the row asks for a look. Gossip keys a whole NPC, so a
-row counts as a copy only where its text matches with the reader words as gaps. A zhCN client answers a race by its full name (`高阶会天裔`, `塑风者天裔`) where the
-game's own lines say the short one (`天裔`), so intake swaps that word too, for the languages
-whose client answer names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A quest whose text
+row counts as a copy only where its text matches with the reader words as gaps. A zhCN
+or koKR client answers the Skyborne by their full name (`高阶会天裔`, `塑风者天裔`;
+`고등 마법원 스카이본`, `바람구체자 스카이본`) where the game's own lines say the short one
+(`天裔`, `스카이본`), so intake swaps that word too, for the languages whose client answer
+names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A koKR book page keeps the short word,
+because the English pages write out "Skyborne" there as well. A quest whose text
 names a class as a word of its own ("There's a priest out in the
 mountains") is marked from its row on the corrections tab, per language (`quest_class_word`,
 migration 0105). From then on that language's intake puts the word back wherever a `$c` (frFR's
@@ -1852,8 +1872,8 @@ turns to the part being read, found by matching the caption's words to the parts
 the player clicks ahead to stays until the voice reaches it, and Immersion's repeat starts the page
 over, so the next frame turns back to the part being read. With Immersion's **Disable automatic text
 progress** on, and for its toasts and books, nothing changes. While its window shows a quest page,
-Stop When Window Closes counts the dialog as open, so a progress line plays on over the reward page
-after Continue. A window fading out counts as closed. The bridge relies on Immersion internals:
+Stop When Window Closes counts the dialog as open. A window fading out counts as closed. The bridge
+relies on Immersion internals:
 `ImmersionFrame.playbackEvent` and `fadeState`, and the talk box text's `storedText`, `CreateLineData`,
 `ForceNext`, `PauseTimer`, `ResumeTimer`, `GetNumTexts` and `GetNumRemaining`. Without one of the
 methods it records `immersion-unknown` and leaves Immersion alone. Immersion's own Text To Speech
@@ -1914,8 +1934,8 @@ the quest.
 
 The same chat events carry what NPCs say with no quest behind it: a guard's warning, a farmer's complaint, a
 town crier. They are corpus lines of source `chatter`, and `ChatterLines.lua` is their export
-(`make quests-export-chatter-lines`, `tts_cli/chatter_lines.py`, read from the corpus, so run after
-export-corpus), keyed by the speaker's creature entry. `Chatter.lua` reads it. Nothing is armed: a message is looked up by
+(`make quests-export-chatter-lines`, `tts_cli/chatter_lines.py`, read from the
+database), keyed by the speaker's creature entry. `Chatter.lua` reads it. Nothing is armed: a message is looked up by
 the creature id in the event's GUID, so chat from a speaker with no lines costs one table lookup. The text must
 equal a line once `$n`, `$r`, `$c` and `$g...;` are filled in for the local player, so only English clients
 match: on any other the text is translated, and an NPC says more than its exported lines (lines the game
@@ -1972,7 +1992,8 @@ in Spoken's `UI/TextView.lua`). `UI/QuestsTab.lua` adds a Quests tab to it once 
 first, before Places and Readables; it needs Spoken and no other module. `Compendium.xml` loads
 the tab and its data from every `.toc` file (Forever, Classic Era and TBC Anniversary).
 
-Two generated files feed it, both committed so the addon never needs a database:
+Two generated files feed it, both committed so the addon never needs a database, and both made from
+the corpus and `line_ignore` in Postgres (`DATABASE_URL`, else `LOCAL_DB`):
 
 - `Data/Compendium.lua` (`make quests-compendium`, `tools/export_compendium.py`): every corpus
   quest with its English title, its zone as uiMapIDs (the quest log's zone, a dungeon counting as
@@ -1986,9 +2007,10 @@ Two generated files feed it, both committed so the addon never needs a database:
   have Forever's zones and sorts (Zephras Isle, Darkspear Islands,
   Camping, The High Order); Era's (1.15.9.69109) fill in anything they lack. The
   zone and who may take it come from the Forever repack's TrinityCore world DB
-  (`COMPENDIUM_MYSQL_*`), since the vmangos extraction keeps neither. `ARGS=--no-db` keeps the
-  quests already listed and adds the corpus's new ones, placed by their giver's spawn and open to
-  the races of the side `corpus/factions.json` gives them.
+  (`COMPENDIUM_MYSQL_*`), since the vmangos extraction keeps neither. `ARGS=--no-db` does without that
+  world DB: it keeps the quests already listed and adds the corpus's new ones, placed, limited and
+  linked by their client record (below), else placed by their giver's spawn and open to
+  the races of the side `corpus/factions.json` gives them (`added_quests`).
   A quest the quest log files under a dungeon or a raid (`DUNGEONS`) is placed in the zone of its
   entrance, wherever its giver stands, with `dungeon`, the dungeon's map: its QuestSortID is the
   dungeon's own area, an area of its map, or an area of its name (Gnomeregan's quests are under
@@ -2089,7 +2111,7 @@ Two generated files feed it, both committed so the addon never needs a database:
   Craftsman's Writ's `$2oa`, is written in from Efficient Games' objectives (the same cache as
   `Data/Compendium.lua`'s; `--without-efficient-games` leaves it). A gendered pair is one
   text; where givers' texts differ, the one most of the moment's lines have, ties to the first in
-  the corpus; ignored lines, and the quests the hand corrections `remove`, are left out. About 3.3 MB, parsed at every login on those clients.
+  the corpus; ignored lines, and the quests the hand corrections `remove`, are left out. About 4.1 MB, parsed at every login on those clients.
 
 A voice pack in the Text Language adds to both what they lack (`content.lua`, above): `UI/QuestsTab.lua`
 hands them to `Spoken:ApplyContent("quests", ...)` as it loads (`Addon:TakeContent`), and builds its
@@ -2108,7 +2130,7 @@ after where it is on its page; zone and group counts include it, and a page's co
 are in progress. The list follows the log while it is open (`QUEST_LOG_UPDATE`,
 `QUEST_ACCEPTED`, `QUEST_REMOVED`, drawn again once a burst is over and only when the log's
 quests changed). The rest are locked unless Unlock Unstarted Quests is on, which Spoken's page
-shows in its Compendium section. The filter menu offers one choice of All, Started Only and Unstarted Only, then Voiced Only as a checkbox. Started Only is on until it is turned off (`FoundOnly` unset reads as on; the setting is the account's). Unstarted Only (`UnfoundOnly`) leaves out started quests and what holds no other. Voiced Only leaves
+shows in its Compendium section. The filter menu offers one choice of All, Started Only and Unstarted Only, then Voiced Only as a checkbox. All is the default (`FoundOnly` unset reads as off; the setting is the account's), and turning Unlock Unstarted Quests on takes Started Only off, or it would hide what was just unlocked. Unstarted Only (`UnfoundOnly`) leaves out started quests and what holds no other. Voiced Only leaves
 out the quests no voice pack has the offer, the progress or the hand-in of, with any line or banner left with nothing, and counts
 only what it lists. That switch and the filters are kept in
 `SpokenQuestsSettings.global.Compendium`.
@@ -2222,7 +2244,9 @@ in the strip under the close button, or in that corner; in Classic Era's quest l
 right of the selected quest's details; in the map's quest log (Forever), left of the details
 view's Play, Report or Contribute; and in DialogueUI's window, at the left end of Spoken's row on
 a quest page (`UI/DialogueUIBridge.lua`). DialogueUI hides the rest of the interface while it is
-up, so that one closes DialogueUI's window before the Compendium opens.
+up, so that one closes DialogueUI's window before the Compendium opens. Under Forever's controller UI
+the cursor skips Open on the quest giver's window (`SpokenLayout.NoStop`): the first d-pad press would
+land on it instead of the rewards, and A there accepts or completes the quest.
 
 On a client in another language, `QUEST_DETAIL`, `QUEST_PROGRESS` and `QUEST_COMPLETE` keep the
 window's title and words in `SpokenQuestsSettings.global.CompendiumText[locale][questID]`, shown
@@ -2296,7 +2320,8 @@ it, so the progress line plays and then the reward's, as when `QUEST_TURNED_IN` 
 That window is still open, so its close stops the progress line as it stops the reward's. A
 player who clicks Continue within 0.4 s hears the progress line too: the client does not say
 whether an addon or the player clicked. Read Quest Progress Text off, or Read After Accepting on,
-reads the reward page alone.
+reads the reward page alone, and so does Stop Progress Text on Reward Page (on by default) while Stop
+When Window Closes is on.
 
 `tests/lua/quest_overlay_test.lua` covers the other thing the quest UI owes a player: the play
 button beside each quest in the quest log. There are two quest logs to draw it in. The old one
@@ -2327,6 +2352,10 @@ the type. The row may not hold its quest yet when its title is anchored, so once
 title that disagrees with the row's own icon is moved again to match the button, after the
 client measured it. An error in the hook is logged and never reaches the client's quest log.
 
+Under Forever's controller UI, right on a quest in that list presses the button beside it, Play or
+Contribute, and the cursor stays on the quest. The cursor never stops on the buttons themselves: Y
+there would open the game's menu for a zone header. The game refuses this in combat.
+
 A quest-log play button has no NPC to ask who is speaking. The dialog names its speaker with
 `UnitName("questnpc")` in the client's own language; the log looks the giver up in the pack
 (`NPCIDLookupByQuestID` and its object and item twins) and names them from
@@ -2348,7 +2377,8 @@ respellings for the voice live in the lexicon. Forever's `.toc` lists each file 
 `[AllowLoadTextLocale <lang>]`, as it does the gossip text, so the client loads only its own; the
 classic `.toc` files load `Names.xml`. The export stops with the lines to add or remove when
 Forever's `.toc` does not list exactly the files it wrote. Only
-names that differ from the English are written, since vmangos leaves untranslated names empty;
+the languages a client runs in get a file, and only names that differ from the English are
+written, since vmangos leaves untranslated names empty;
 a giver missing from a file is read in English.
 
 That log's details view gets a button of its own, beside Back, which says `Play` and says

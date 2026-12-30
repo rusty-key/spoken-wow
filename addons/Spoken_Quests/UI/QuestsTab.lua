@@ -123,7 +123,7 @@ local function Unlocked()
 end
 
 local function OnlyFound()
-    return Global().FoundOnly ~= false
+    return Global().FoundOnly == true
 end
 
 local function OnlyUnfound()
@@ -1126,7 +1126,7 @@ local function SoundData(id, moment, origin)
     local data, kind, speaker = PartSound(id, moment)
     data.origin = origin
     data.title = Title(id)
-    data.name = SpeakerName(kind, speaker) or data.title
+    data.name = SpeakerName(kind, speaker)
     data.unitIsObjectOrItem = speaker ~= nil and not VO.Enums.GUID:IsCreature(kind)
     return data
 end
@@ -1875,6 +1875,8 @@ function QuestsTab:Setup()
             get = function() return Unlocked() end,
             set = function(value)
                 Global().UnlockUnfound = value and true or false
+                -- Started Only would hide what was just unlocked, and the switch would seem to do nothing.
+                if value then Global().FoundOnly = false end
                 QuestsTab:Refresh()
                 -- Open in Azeroth's Compendium shows on an unstarted quest by it, on any window open.
                 for _, refresh in ipairs({ "RefreshGiverButton", "RefreshLogButton", "RefreshMapButton" }) do

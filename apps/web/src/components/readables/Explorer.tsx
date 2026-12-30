@@ -58,7 +58,11 @@ import { triages } from "@/lib/reports/reports";
 // the pause after the last one rather than a rate limit. Enter fires the search immediately.
 const DEBOUNCE_MS = 500;
 
-type Batch = PendingBatch & { lineIds: string[] };
+type Batch = PendingBatch & {
+  lineIds: string[];
+  /** Set, the batch is one request that reads the book whole, never the queue's. */
+  bookId?: string;
+};
 
 /** `ai`: whether the team worked in may use AI tools; a voice actor team regenerates nothing. */
 export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
@@ -286,6 +290,20 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
     [place],
   );
 
+  /** One search for the book's pages, since each search reads the language's every take. */
+  const refreshBook = useCallback(
+    async (bookId: string) => {
+      const response = await fetch(withLang(place, `/api/readables/search?${filterParams({ bookId })}`)).catch(() => null);
+      const body = response?.ok ? ((await response.json().catch(() => null)) as SearchResult | null) : null;
+      if (!body) return;
+      const fresh = new Map(body.lines.map((row) => [row.id, [row]]));
+      setResult((current) =>
+        current && { ...current, lines: patchRows(current.lines, fresh, (row) => row.id, (row) => row.id) },
+      );
+    },
+    [place],
+  );
+
   // Fetched again: a page another language still has comes back in English.
   const deleteLine = useDeleteLine((target) => void refreshRows([target.lineId]));
 
@@ -319,63 +337,69 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
   }, [canRegenerate, place]);
 
   /**
-   * One page, awaited.
-   *
-   * Straight through without a quote: it is one click, it is cheap, and the archive makes
-   * it reversible. Anything larger goes through the queue below.
+   * Answers whether the takes may have changed, which a failure does not rule out: storing a book
+   * can fail part way, with its first pages already replaced.
    */
-  const regenerateOne = useCallback(
-    (line: ResultLine) => {
-      setRowStates((state) => ({ ...state, [line.id]: { phase: "busy" } }));
-
-      fetch(withLang(place, "/api/readables/regenerate"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lineId: line.id }),
-      })
-        .then(async (response) => {
-          const data = (await response.json().catch(() => ({}))) as {
-            ok?: boolean;
-            version?: number;
-            error?: string;
-            code?: string;
-          };
-
-          // Nothing was attempted and nothing was billed, so the row goes back to how it
-          // was rather than wearing an error for a piece of missing setup.
-          const needsKey = noApiKeyMessage(response.status, data);
-          if (needsKey) {
-            setKeyRequired(needsKey);
-            setRowStates((state) => {
-              const { [line.id]: _dropped, ...rest } = state;
-              return rest;
-            });
-            return;
+  const regenerate = useCallback(
+    async (path: string, body: object, lineIds: string[]): Promise<boolean> => {
+      const mark = (stateOf: (id: string) => RowState | undefined) =>
+        setRowStates((states) => {
+          const next = { ...states };
+          for (const id of lineIds) {
+            const state = stateOf(id);
+            if (state) next[id] = state;
+            else delete next[id];
           }
-
-          if (!response.ok || !data.ok || data.version === undefined) {
-            setRowStates((state) => ({
-              ...state,
-              [line.id]: { phase: "error", message: data.error ?? "failed" },
-            }));
-            return;
-          }
-
-          setRowStates((state) => ({
-            ...state,
-            [line.id]: { phase: "done", version: data.version! },
-          }));
-          setVersions((state) => ({ ...state, [line.id]: data.version! }));
-          void refreshRows([line.id]);
-        })
-        .catch((err: Error) => {
-          setRowStates((state) => ({
-            ...state,
-            [line.id]: { phase: "error", message: String(err.message ?? err) },
-          }));
+          return next;
         });
+      mark(() => ({ phase: "busy" }));
+      try {
+        const response = await fetch(withLang(place, path), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          ok?: boolean;
+          version?: number;
+          pages?: { lineId: string; version: number }[];
+          error?: string;
+          code?: string;
+        };
+
+        // Nothing was attempted and nothing was billed, so the rows go back to how they
+        // were rather than wearing an error for a piece of missing setup.
+        const needsKey = noApiKeyMessage(response.status, data);
+        if (needsKey) {
+          setKeyRequired(needsKey);
+          mark(() => undefined);
+          return false;
+        }
+
+        const pages = data.pages ?? (data.version === undefined ? [] : [{ lineId: lineIds[0], version: data.version }]);
+        if (!response.ok || !data.ok || pages.length === 0) {
+          mark(() => ({ phase: "error", message: data.error ?? "failed" }));
+          return true;
+        }
+
+        const made = Object.fromEntries(pages.map(({ lineId, version }) => [lineId, version]));
+        mark((id) => (id in made ? { phase: "done", version: made[id] } : undefined));
+        setVersions((versions) => ({ ...versions, ...made }));
+        return true;
+      } catch (error) {
+        mark(() => ({ phase: "error", message: error instanceof Error ? error.message : String(error) }));
+        return true;
+      }
     },
-    [refreshRows, place],
+    [place],
+  );
+
+  /** Straight through without a quote: it is one click, it is cheap, and the archive makes it reversible. */
+  const regenerateOne = useCallback(
+    async (line: ResultLine) => {
+      if (await regenerate("/api/readables/regenerate", { lineId: line.id }, [line.id])) void refreshRows([line.id]);
+    },
+    [regenerate, refreshRows],
   );
 
   /**
@@ -393,24 +417,20 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
       .catch(() => {});
   }, [clearDirty, place]);
 
-  const askToRegenerateAll = useCallback(() => {
-    if (!result || result.total === 0) return;
+  /** Opens on the click, and is filled in when the pages `search` matches land. */
+  const quote = useCallback((search: URLSearchParams, label: (pages: number) => string, matched: number, bookId?: string) => {
     const request = ++batchRequest.current;
-    // Open on the click, with the button's count, and fill it in when the ids land.
-    setPendingBatch({
-      label: `all ${result.total.toLocaleString()} voiceable pages`,
-      estimate: null,
-      lineIds: [],
-    });
+    setPendingBatch({ label: label(matched), estimate: null, lineIds: [], bookId });
     const settle = (next: (open: Batch) => Batch) =>
       setPendingBatch((open) => (open && request === batchRequest.current ? next(open) : open));
 
-    fetch(withLang(place, `/api/readables/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
+    fetch(withLang(place, `/api/readables/search?${search}&ids=1`))
       .then((response) => response.json())
       .then(({ ids, totalChars }: { ids: string[]; totalChars: number }) => {
         const rate = status?.rate ?? { rate: LIST_RATE, samples: 0, modelId: null };
-        settle(() => ({
-          label: `all ${ids.length.toLocaleString()} voiceable pages`,
+        settle((open) => ({
+          ...open,
+          label: label(ids.length),
           // Pages and files are the same count: one page is one file. The quests side has
           // to tell them apart because many of its files are spoken by several NPCs.
           estimate: estimateTotals(
@@ -421,13 +441,36 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
         }));
       })
       .catch(() => settle((open) => ({ ...open, failed: true })));
-  }, [result, status, place]);
+  }, [status, place]);
+
+  const askToRegenerateAll = useCallback(() => {
+    if (!result || result.total === 0) return;
+    quote(
+      new URLSearchParams(filterQueryRef.current),
+      (pages) => `all ${pages.toLocaleString()} voiceable pages`,
+      result.total,
+    );
+  }, [result, quote]);
+
+  /** Every page of the book, whatever the filter shows of it. */
+  const askToRegenerateBook = useCallback(
+    (line: ResultLine) => quote(filterParams({ bookId: line.bookId }), () => line.title, line.pageCount, line.bookId),
+    [quote],
+  );
+
+  const regenerateBook = useCallback(
+    async (bookId: string, lineIds: string[]) => {
+      if (await regenerate("/api/readables/regenerate/book", { bookId }, lineIds)) void refreshBook(bookId);
+    },
+    [regenerate, refreshBook],
+  );
 
   /** Hand the batch to the queue. The ids are the ones the estimate was built from. */
   const startBatch = useCallback(async () => {
     if (!pendingBatch?.estimate) return;
-    const { lineIds, label } = pendingBatch;
+    const { lineIds, label, bookId } = pendingBatch;
     setPendingBatch(null);
+    if (bookId) return regenerateBook(bookId, lineIds);
     setQueueNote(null);
 
     const queued = await queueBatch({ source: "readables", lineIds }, label, place);
@@ -449,7 +492,7 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
       cursor.current = snapshot.cursor;
       setQueue(snapshot);
     }
-  }, [pendingBatch, place]);
+  }, [pendingBatch, place, regenerateBook]);
 
   /**
    * The queue, polled.
@@ -634,7 +677,8 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
                       text: line.text,
                     }))
                 }
-                onRegenerate={regenerateOne}
+                onRegenerate={(line) => void regenerateOne(line)}
+                onRegenerateBook={askToRegenerateBook}
                 onSelectBook={(line) => updateFilters({ bookId: line.bookId })}
                 bookHref={(line) => filtersHref({ bookId: line.bookId })}
                 onReport={setReportFor}

@@ -8,8 +8,9 @@
  * A line is addressed by its id and variant, because 103 ids name two different texts. The
  * first translation of a line copies its structure -- event, quest, file, player gender --
  * from the English row, since none of that differs by language, and every later one from
- * the row it replaces. What the client shows (localeText) is carried along untouched: an
- * edit changes what is spoken, not what the game prints.
+ * the row it replaces. What the client shows (localeText) is carried along untouched by an
+ * edit, which changes what is spoken and not what the game prints; a correction's text is what
+ * a client showed, so it replaces both.
  */
 import "server-only";
 
@@ -64,6 +65,11 @@ function refuseEnglish(lang: Lang): void {
   }
 }
 
+/**
+ * A line's versions, newest first. For a side of a moment split by player gender, the plain
+ * line's follow: they are what a split replaced, and no page shows that line to restore them from.
+ * Not its live one, or a side whose split was undone would open as the plain line.
+ */
 export async function questTextHistory(
   lineId: string,
   variant: number,
@@ -73,9 +79,9 @@ export async function questTextHistory(
   lineId = baseLineId(lineId);
   const rows = await query<Row>(
     `select ${COLUMNS} from ${tableOf(game, "quest_line")}
-      where "lineId" = $1 and "variant" = $2 and "lang" = $3
-      order by "version" desc`,
-    [lineId, variant, lang],
+      where ("lineId" = $1 or ("lineId" = $4 and not "isCurrent")) and "variant" = $2 and "lang" = $3
+      order by "lineId" = $1 desc, "version" desc`,
+    [lineId, variant, lang, momentOf(lineId)],
   );
   return rows.map(toVersion);
 }
@@ -155,10 +161,15 @@ export async function saveQuestText(args: {
       .filter((row) => (row.playerGender !== null) !== (targets[0].playerGender !== null))
       .map((row) => row.lineId);
 
+    const fromClient = args.contribution !== undefined;
     // A save that changes nothing must not spend a version number.
     if (
       !retired.length &&
-      targets.every((target) => momentRows.some((row) => row.lineId === target.lineId && row.text === text))
+      targets.every((target) =>
+        momentRows.some(
+          (row) => row.lineId === target.lineId && row.text === text && (!fromClient || row.localeText === text),
+        ),
+      )
     ) {
       return { ...toVersion(momentRows.find((row) => row.lineId === written[0])!), wrote: false, lines: written };
     }
@@ -203,7 +214,7 @@ export async function saveQuestText(args: {
           target.fileName,
           text,
           source.originalText,
-          (own ?? current)?.localeText ?? null,
+          fromClient ? text : ((own ?? current)?.localeText ?? null),
           skipReason === null,
           skipReason,
           args.editedBy,

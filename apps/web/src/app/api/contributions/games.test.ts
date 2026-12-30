@@ -211,8 +211,8 @@ describe("an English line of a type only Retail's team has a voice for", () => {
 
   beforeEach(async () => {
     team = (await newTeam("retail", "ai", BASE_LANG)).id;
-    await asSystem.query(`insert into "race" ("key") values ($1)`, [race]);
-    await asSystem.query(`insert into "gender" ("race", "gender") values ($1, 'male')`, [race]);
+    await asSystem.query(`insert into ${tableOf("retail", "race")} ("key") values ($1)`, [race]);
+    await asSystem.query(`insert into ${tableOf("retail", "gender")} ("race", "gender") values ($1, 'male')`, [race]);
     await readIn(team, voice, race);
     for (const npcId of npcIds) {
       await upsertResolution("retail", {
@@ -233,8 +233,8 @@ describe("an English line of a type only Retail's team has a voice for", () => {
     await asSystem.query(`delete from ${tableOf("retail", "npc")} where "npcId" = any($1::int[])`, [npcIds]);
     await asSystem.query(`delete from ${tableOf("retail", "entity_name")} where "entityId" = any($1::text[])`, [names]);
     await dropTeam(team);
-    await asSystem.query(`delete from "gender" where "race" = $1`, [race]);
-    await asSystem.query(`delete from "race" where "key" = $1`, [race]);
+    await asSystem.query(`delete from ${tableOf("retail", "gender")} where "race" = $1`, [race]);
+    await asSystem.query(`delete from ${tableOf("retail", "race")} where "key" = $1`, [race]);
   });
 
   async function sent(npcId: number, meta: Record<string, string>): Promise<number> {

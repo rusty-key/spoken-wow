@@ -287,7 +287,66 @@ do
         tostring(Subtitle.more:IsShown()) .. " " .. Subtitle.more:GetText() .. " " .. tostring(Subtitle.moreDot:IsShown()),
         "true +1 true")
     Expect("...the count swelling", Subtitle.morePulse:Active(), true)
+    Subtitle.more.GetFont = function() return "Fonts/x.ttf", 14, "" end
+    Subtitle.morePulse:Start()
+    Subtitle.morePulse:Step(.01)
+    Subtitle.more:SetTextColor(1, 1, 1, 1)
+    Subtitle.morePulse:Step(.01)
+    Expect("...the count under the swell unseen, though an addon recolours it", Subtitle.more:GetAlpha(), 0)
     cfg.SubtitleName = true
+    env.SoundQueue:RemoveAllSoundsFromQueue()
+end
+
+-- An addon that recolours the row gives each text a full alpha.
+do
+    local env = _G.SpokenEnv
+    local lines = env.Sources:Register("recoloured", { title = "Recoloured", addon = "Spoken", order = 11 })
+    local function Row()
+        for _, text in ipairs({ Subtitle.dot, Subtitle.label, Subtitle.pausedLabel }) do
+            text:SetTextColor(.62, .62, .62, 1)
+        end
+        Subtitle:Animate(.1)
+        local drawn = {}
+        for _, key in ipairs({ "dot", "label", "pausedLabel" }) do
+            local text = Subtitle[key]
+            if text:IsShown() and text:GetAlpha() > 0 and text:GetText() ~= "" then drawn[#drawn + 1] = key end
+        end
+        return table.concat(drawn, " ")
+    end
+    local function Play(label)
+        lines:Enqueue(H.Clip({ length = 30, present = { header = "Dun Morogh", label = label, transcript = "The mine.",
+            portrait = { kind = "none" } } }))
+        env.Transcript:Sync()
+        Subtitle:Update()
+        Subtitle:Render()
+        Subtitle:Animate(1)
+    end
+    local function Halt(stopped, elapsed)
+        if stopped then env.SoundQueue:PauseQueue() else env.SoundQueue:ResumeQueue() end
+        Subtitle:Render()
+        Subtitle:Animate(elapsed or 1)
+    end
+    Play("Gnomeregan")
+    Expect("recoloured while it plays, the row does not say Stopped over the label", Row(), "dot label")
+    Halt(true)
+    Expect("...stopped, it says so without the label under it", Row(), "dot pausedLabel")
+    cfg.SubtitleName = false
+    Subtitle:Relayout()
+    Expect("...and alone with Show Name off", Row(), "pausedLabel")
+    cfg.SubtitleName = true
+    Subtitle:Relayout()
+    Halt(false)
+    Expect("...playing again, the label is back alone", Row(), "dot label")
+    Halt(true, .1)
+    Expect("Stopped fades in over the label fading out", tostring(Subtitle.pausedLabel:IsShown()) .. " "
+        .. tostring(Subtitle.label:IsShown()) .. " " .. tostring(Subtitle.pausedLabel:GetAlpha() < 1), "true true true")
+    Halt(false)
+    env.SoundQueue:RemoveAllSoundsFromQueue()
+    Play(nil)
+    Expect("a line with no label has no stray dot after its speaker", Row(), "")
+    Halt(true)
+    Expect("...but one before Stopped", Row(), "dot pausedLabel")
+    Halt(false)
     env.SoundQueue:RemoveAllSoundsFromQueue()
 end
 

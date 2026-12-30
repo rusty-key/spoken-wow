@@ -262,6 +262,12 @@ export type ResultLine = CorpusLine & {
    * column out.
    */
   recording?: LiveRecording | null;
+  /**
+   * The speaker's direction as the reading team voices the language, stored form. The NPC's, not
+   * the file's: a file shared with an NPC directed otherwise is voiced without it. Absent when
+   * there is none, or the viewer does not work in the language.
+   */
+  npcDirection?: string;
   /** The BroadcastText ids a gossip line speaks. Absent on every other source. */
   broadcast?: LineBroadcast[];
   /** Gossip: the other lines of its moment (broadcast/store.ts momentSiblingsFor). */

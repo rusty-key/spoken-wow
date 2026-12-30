@@ -146,12 +146,10 @@ for _, child in ipairs({ page.body.child:GetChildren() }) do
 end
 Expect("the parts' Play buttons are made with the page, before any quest is shown", partPlays, 3)
 local function StartedOnlyTicked() return stub.OpenDropdown(panel.filterMenu)[2].checked and true or false end
-Expect("Started Only is on for a profile that never set it", StartedOnlyTicked(), true)
+Expect("Started Only is off for a profile that never set it", StartedOnlyTicked(), false)
 Expect("Unlock Unstarted Quests is off for a profile that never set it", VO.Addon.db.global.Compendium.UnlockUnfound == true, false)
-VO.Addon.db.global.Compendium.FoundOnly = false
-Expect("...and an explicit off stays off", StartedOnlyTicked(), false)
-VO.Addon.db.global.Compendium.FoundOnly = nil
-Expect("...and a nil reads as on again", StartedOnlyTicked(), true)
+VO.Addon.db.global.Compendium.FoundOnly = true
+Expect("...and an explicit on is ticked", StartedOnlyTicked(), true)
 -- The rest is about the unfiltered list, quests not started included.
 VO.Addon.db.global.Compendium.FoundOnly = false
 Tab:Refresh()
@@ -392,8 +390,9 @@ list = Shown()
 Expect("Other holds the Commendation Signets' hand-ins and the Argent Dawn's under those names, on Era no library books",
     Has(list, "Commendation Signets") and Has(list, "Argent Dawn") and not Has(list, "Library Books")
     and not Has(list, "Reputation"), true)
-Expect("...and no Place Unknown: CLUCK!, its last quest, is in Westfall and Tirisfal Glades, where its feed is sold",
-    tostring(Has(list, L.QUESTS_ELSEWHERE)) .. "|" .. table.concat(SpokenQuestsCompendium.quests[3861].zones, ","), "false|1436,1420")
+-- Place Unknown need not be empty: players can contribute a quest before its place is known.
+Expect("...and CLUCK! is not of an unknown place: it is in Westfall and Tirisfal Glades, where its feed is sold",
+    table.concat(SpokenQuestsCompendium.quests[3861].zones, ","), "1436,1420")
 Click("Other")
 Click("Kalimdor")
 Expect("a continent's page is in Azeroth, with its count", page.title.text == "Kalimdor"
@@ -586,7 +585,25 @@ Tab:Refresh()
 list = Shown()
 Expect("Started Only leaves out what is not started", Has(list, "Wolves Across the Border") or Has(list, "Mage"), false)
 Expect("...and keeps what is", Has(list, "Kobold Candles"), true)
-VO.Addon.db.global.Compendium.FoundOnly = false
+do
+    local unlock, menu = C:Tab("quests").unlock, panel.filterMenu
+    local function Ticked(n) return stub.OpenDropdown(menu)[n].checked end
+    unlock.set(true)
+    list = Shown()
+    Expect("Unlock Unstarted Quests lists every quest at once, the menu on All",
+        Has(list, "Wolves Across the Border") and Has(list, "Kalimdor") and Ticked(1), true)
+    stub.PickDropdown(menu, L.QUESTS_FOUND_ONLY)
+    list = Shown()
+    Expect("...Started Only picked after it filters",
+        Has(list, "Kobold Candles") and not Has(list, "Wolves Across the Border"), true)
+    unlock.set(false)
+    Expect("...and stays picked with the switch off", Ticked(2), true)
+    stub.PickDropdown(menu, L.QUESTS_UNFOUND_ONLY)
+    unlock.set(true)
+    Expect("...Unstarted Only is left as it was", Ticked(3), true)
+    unlock.set(false)
+    stub.PickDropdown(menu, "All")
+end
 
 -- Unstarted Only: the quests started or completed left out, and what holds nothing else.
 do
@@ -1025,6 +1042,11 @@ Expect("Play on another part of the quest plays it in place of the part playing"
 SpokenQuestsCompendium.quests[KOBOLDS].ender = nil
 handIn.scripts.OnClick(handIn)
 Expect("...and for its giver where the data names no one else", Who(), Npc("Marshal McBride", MCBRIDE))
+testPack.NPCIDLookupByQuestID[KOBOLDS] = nil
+play.scripts.OnClick(play)
+handIn.scripts.OnClick(handIn)
+Expect("...and no name where nobody is known, not the quest's own", Names() .. " " .. Who(), "7-complete nil nil")
+testPack.NPCIDLookupByQuestID[KOBOLDS] = MCBRIDE
 Tab:Refresh()
 Expect("...its header then the giver's face and name", Face(PartOf(L.QUEST_PART_COMPLETE)),
     "still 1859 " .. BADGES["quest-complete"] .. " Marshal McBride")
@@ -1182,7 +1204,9 @@ do
     Spoken:RegisterText("esMX", "quests", { lines = { ["q:60:accept"] = "De un paquete." } })
     Expect("...and an installed pack's words still come first",
         VO.DataModules:TextPackText({ fileName = "60-accept", text = "Palabras de la ventana." }), "De un paquete.")
+    -- Cleared here, since an export can give any quest words.
     local UNWRITTEN = 92434
+    SpokenQuestsText[UNWRITTEN] = nil
     Expect("a quest with no English and no translation has nothing to read", Tab:HasWords(UNWRITTEN), false)
     Spoken:RegisterText("esMX", "quests", { lines = { ["q:92434:accept"] = "Sangre en las calles." } }, true)
     Expect("...and is no longer missing once Spoken ships its words", Tab:HasWords(UNWRITTEN), true)

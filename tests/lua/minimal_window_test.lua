@@ -130,8 +130,10 @@ pcall(function() M.skip.scripts.OnClick(M.skip) end)
 Expect("Skip goes on to the next line", env.SoundQueue:GetCurrentSound() ~= nil and env.SoundQueue:GetCurrentSound() ~= first, true)
 Expect("...the count gone with no line waiting", Try(function() return M.count:IsShown() end), false)
 env.SoundQueue:RemoveAllSoundsFromQueue()
-quests:Enqueue(Line("Grull", "Grull"))
-Expect("a name the same as the line's is said once", M.name:GetText() .. "|" .. M.title.text:GetText(), "|Grull")
+-- Quest 4722 is started by an object of its own name.
+quests:Enqueue(Line("Beached Sea Turtle", "Beached Sea Turtle"))
+Expect("a giver named as its quest is still named over the title", M.name:GetText() .. "|" .. M.title.text:GetText(),
+    "Beached Sea Turtle|Beached Sea Turtle")
 env.SoundQueue:RemoveAllSoundsFromQueue()
 
 ---------------------------------------------------------------- its background

@@ -206,15 +206,23 @@ export async function setOfficial(team: TeamId, official: boolean, actorId: stri
   await setFlag(team, "official", official, actorId);
 }
 
-/** Moves a team to another game, which the database refuses once it has work or plain packs. */
+/**
+ * Moves a team to another game, which the database refuses once it has work or plain packs. Its
+ * roster starts over as a new team's does: the one it had names the other game's types.
+ */
 export async function setGame(team: TeamId, game: Game, actorId: string): Promise<void> {
   const slug = await withTeam(ALL_TEAMS, async (client) => {
     try {
+      const { rows: was } = await client.query<{ game: Game }>(
+        `select "game" from "team" where "id" = $1 for update`,
+        [team],
+      );
       const { rows } = await client.query<{ slug: string }>(
         `update "team" set "game" = $2 where "id" = $1 returning "slug"`,
         [team, game],
       );
       if (rows.length === 0) throw new TeamError("No such team.", 404);
+      if (was[0].game !== game) await restartRoster(client, team);
       return rows[0].slug;
     } catch (error) {
       if ((error as { code?: string }).code !== "P0001") throw error;
@@ -223,6 +231,23 @@ export async function setGame(team: TeamId, game: Game, actorId: string): Promis
   });
   forgetTeams();
   await recordActivity({ kind: "team.game", lang: null, actorId, subject: slug, detail: { game } });
+}
+
+/** Has a team that has a roster read every type in the voices of English's first team. */
+async function restartRoster(client: ClientBase, team: TeamId): Promise<void> {
+  const dropped = await client.query(`delete from "voice_assignment" where "teamId" = $1`, [team]);
+  if (!dropped.rowCount) return;
+  await client.query(
+    `insert into "voice" ("teamId", "name", "race", "gender")
+     select $1, "name", "race", "gender" from "voice" where "teamId" = team_of_lang($2)
+     on conflict do nothing`,
+    [team, BASE_LANG],
+  );
+  await client.query(
+    `insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice")
+     select $1, "race", "gender", "flavor", "voice" from "voice_assignment" where "teamId" = team_of_lang($2)`,
+    [team, BASE_LANG],
+  );
 }
 
 export async function renameTeam(team: TeamId, name: string, actorId: string): Promise<void> {
@@ -311,7 +336,8 @@ export async function joinLanguage(
     throw new TeamError(`A ${GAME_LABELS[game]} team joins a language that already has a Classic team.`);
   }
   // A voice actor team has no voices or settings to start from; without an AI team the roster is English's.
-  const copyable = teams.filter((row) => row.kind !== "va");
+  // Nor does a Classic team start from Retail's, which would give it voices only Retail asks for.
+  const copyable = teams.filter((row) => row.kind !== "va" && (row.game === game || row.game === DEFAULT_GAME));
   const from = settings === "copy" && voiced ? ((source ? copyable.find((row) => row.teamId === source) : copyable[0]) ?? null) : null;
   if (settings === "copy" && voiced && source && !from) {
     throw new TeamError(`The team to start from no longer voices ${lang}; reload and choose again.`, 409);

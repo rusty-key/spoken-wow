@@ -57,11 +57,13 @@ which every module reads (`Spoken:TextLanguage()`, Spoken's `Texts.lua`). This p
 Text Language (`language`) until then. Spoken takes a profile's choice before it fixes the
 session's language (`Texts:TakePlacesChoice`), unless the profile has one of its own already, and
 this page drops its copy the first time the profile is bound (`SpokenPlaces:MoveLanguageToSpoken`),
-moving it there itself where Spoken could not see it. Its While
+moving it there itself where Spoken could not see it. On Forever a character can be unknown until
+login: Spoken and Places then load every language a saved profile reads, and keep one at login
+(`Texts:Settle`, `SpokenPlaces:SettleLanguage`). Its While
 Spoken Reads section holds Read in Battlegrounds. Under Spoken's Developer page are Places Debug
 Messages (`debug`) and Offer Unfinished Translations (`languagePreview`).
 
-Four settings have no row. `loreDiscoveredOnly` (on by default), `loreUndiscoveredOnly` (off) and `loreVoicedOnly` (off) are the tab's filter menu,
+Four settings have no row. `loreDiscoveredOnly`, `loreUndiscoveredOnly` and `loreVoicedOnly` (all off by default) are the tab's filter menu,
 `mapPanelCollapsed` is the panel's close button and side tab, and `audioPack` is `/spp audio`.
 
 ### Where they are saved

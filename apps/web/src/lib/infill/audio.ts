@@ -88,11 +88,11 @@ export function decode(audio: Buffer): Promise<Int16Array> {
   });
 }
 
-/** 128 kbps mono mp3, as every take is. */
-export function encodeMp3(samples: Int16Array): Promise<Buffer> {
+/** Mono mp3, at the 128 kbps a provider's take comes at unless told otherwise. */
+export function encodeMp3(samples: Int16Array, bitrate = "128k"): Promise<Buffer> {
   return ffmpeg(wavOf(samples), "encoding the clip", async (file, dir) => {
     const out = path.join(dir, "out.mp3");
-    await run(FFMPEG, ["-v", "error", "-i", file, "-c:a", "libmp3lame", "-b:a", "128k", out]);
+    await run(FFMPEG, ["-v", "error", "-i", file, "-c:a", "libmp3lame", "-b:a", bitrate, out]);
     return fs.readFile(out);
   });
 }

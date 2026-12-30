@@ -1090,7 +1090,7 @@ function Skin:Update()
         self:Layout()
     end
     self:SetVisible(true)
-    self.name:SetText(Actions.Speaker(clip))
+    self.name:SetText(Actions.NameRow(clip))
     Addon:ClipFont(self.name, clip)
     self:ConfigurePortrait()
     self:ConfigureActions()

@@ -69,7 +69,10 @@ the suite runs one file at a time.
 (`extract`), never into the file. Never hand-edit or merge-build it; change the database and
 export. `import-corpus` only seeds an empty database (it refuses a filled one); never run it
 against a live one. `--game retail` is another thing: Retail's text into Retail's tables, for each new
-client build (`docs/platform/GAMES.md`). The pack build reads that file and never a database. MySQL (vmangos) is touched only
+client build (`docs/platform/GAMES.md`). **Every build reads Postgres, never that file:** the packs,
+`Compendium.lua`, `QuestText.lua` and the readables' `BookInfo.lua`, through `corpus_db.read_corpus`
+(the readables by their own query). With no database they stop; never add a fallback to the file,
+which lags the site and is only for seeding and tests. MySQL (vmangos) is touched only
 by the rare extract and import targets.
 
 **Filenames come from `tts_cli/naming.py` alone.** `apps/web/src/lib/audio.ts` mirrors its
@@ -79,7 +82,8 @@ is off by one character plays silence.
 **An NPC has a type; a voice reads it.** Types (races, plus `gameobject`, `item` and
 `creature`), their genders and flavors, and the voice each combination is read by live in the
 `race`, `gender`, `flavor`, `voice` and `voice_assignment` tables (migration 0071), which an
-admin edits at `/npcs` → Types. `npc` is the only record of who an NPC is; `quest_line_speaker`
+admin edits at `/npcs` → Types. Types, genders and flavors are per game, Retail's in the `retail`
+schema; an edit reaches every team of the game it is made in. `npc` is the only record of who an NPC is; `quest_line_speaker`
 keeps the names its files were made under. Every voice that existed before is named
 `race-gender-flavor`, and a voice name is frozen once it has takes. The `voice` table is the
 whitelist that keeps a voice name safe as a path segment, and `voices.test.ts` fails on a corpus
