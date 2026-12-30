@@ -11,6 +11,10 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([rusty-key](https://github.com/rusty-key))*
 - **On WoW Forever, Bael'dun Keep is no longer listed in the Compendium,** as the game no longer names it.
   *([rusty-key](https://github.com/rusty-key))*
+- **Four Forever dungeon bosses have their current names in the Compendium and their stories:** Arcanic
+  Enigma, Deathless Marrow, War Handler Ashka and Overlord Mugg. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium lists a book under its dungeon even when the zone or city outside has a copy too.**
+  *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.19.0 — 2026-12-30
 

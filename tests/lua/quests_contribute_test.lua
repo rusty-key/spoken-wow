@@ -358,6 +358,18 @@ do
         SpokenEnv.Spoken.Contribute:Detemplate("暴風城的木頭。你好，風。"),
         "暴風城的木頭。你好，$N。")
     world.playerName = "小明"
+    -- reader.test.ts reads the same file, so the site's rule and this one give one answer.
+    local cases = 0
+    for row in io.lines(here .. "/../fixtures/chinese-reader-names.tsv") do
+        local text, readerClass, readerRace, tokened = row:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)$")
+        if text ~= "line" then
+            cases = cases + 1
+            world.playerClass, world.playerRace = readerClass, readerRace
+            Expect(format("%s read by a %s, %s", text, readerClass, readerRace),
+                SpokenEnv.Spoken.Contribute:Detemplate(text), tokened)
+        end
+    end
+    Expect("the shared cases are read", cases > 0, true)
     Expect("a Chinese client is what takes the strict boundary",
         SpokenEnv.Spoken.Contribute:StrictClass(), true)
     stub.SetLocale("enUS")

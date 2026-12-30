@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import type { Envelope } from "./envelope";
@@ -321,5 +323,22 @@ describe("a Chinese class word on quest text or in gossip", () => {
 
   it("still swaps in gossip, which greets the reader", () => {
     expect(detemplated(gossip("你好，德鲁伊。我给你的建议是：要当心魔法。"))).toBe("你好，$C。我给你的建议是：要当心魔法。");
+  });
+
+  // quests_contribute_test.lua reads the same file, so the addon's rule and this one give one answer.
+  const [, ...cases] = readFileSync(new URL("../../../../../tests/fixtures/chinese-reader-names.tsv", import.meta.url), "utf8")
+    .trim()
+    .split("\n")
+    .map((row) => row.split("\t"));
+
+  it.each(cases)("%s read by a %s, %s", (line, readerClass, readerRace, tokened) => {
+    const envelope = gossip(line);
+    expect(detemplated({ ...envelope, fields: { ...envelope.fields, readerClass, readerRace } })).toBe(tokened);
+  });
+
+  it("offers no reader word for a name it keeps", () => {
+    const envelope = gossip("亡灵天灾来了，亡灵。");
+    const words = readerWords({ ...envelope, fields: { ...envelope.fields, readerRace: "亡灵" } });
+    expect(words.map(({ start }) => start)).toEqual([7]);
   });
 });

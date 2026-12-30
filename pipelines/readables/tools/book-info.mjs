@@ -18,8 +18,9 @@
 // map files put the point in (PLACES_MAPS), up to its zone through the client's AreaTable and
 // UiMapAssignment (wago.tools), because the server leaves its zone columns at 0. A dungeon is
 // under the zone its entrance is in (INSTANCE_ZONE, pipelines/lib/dungeons.json), and a readable
-// had there only from inside a dungeon or raid names it (`dungeons`), so the Compendium files it
-// under the dungeon's card as the Quests tab files that dungeon's quests, by the same maps
+// had inside a dungeon or raid names it (`dungeons`, or `alsoDungeons` where the zone around it has
+// the readable outside too), so the Compendium files it under the dungeon's card as the Quests tab
+// files that dungeon's quests, by the same maps
 // (Spoken's Data/Dungeons.lua names them).
 //
 // The books are the corpus's, from Postgres, in any language: a minted book or one with no English
@@ -484,9 +485,10 @@ for (const [id, book] of [...books].sort((a, b) => compareIds(a[0], b[0]))) {
   if (provedBy.has(id)) { place.quests = provedBy.get(id); counts.quests++; }
   if (place.event) counts.event++;
   if (place.wide) counts.wide++;
-  if (place.dungeons) {
+  const inside = [...place.dungeons ?? [], ...place.alsoDungeons ?? []];
+  if (inside.length) {
     counts.inDungeon++;
-    for (const d of place.dungeons) counts.dungeons.set(d, (counts.dungeons.get(d) ?? 0) + 1);
+    for (const d of inside) counts.dungeons.set(d, (counts.dungeons.get(d) ?? 0) + 1);
   }
   bookInfo.set(id, place);
 }
