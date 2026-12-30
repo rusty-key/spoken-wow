@@ -103,9 +103,9 @@ local name, title = F.frame.container.name, F.frame.container.label
 local long = string.rep("The Defias Brotherhood ", 6)
 Row("Gryan Stoutmantle", long)
 ExpectOf("a long line's name is cut to the room left, past the speaker's name in full", function()
-    return tostring(name.width == #"Gryan Stoutmantle" * 7 + 1) .. " " .. tostring(title:GetAlpha())
+    return tostring(name.width == #"Gryan Stoutmantle" * 7 + 1) .. " " .. tostring(title:IsShown())
         .. " " .. tostring(title.width < #(". " .. long) * 7 + 1) .. " " .. tostring(title.anchor.x == name.width + 6)
-end, "true 1 true true")
+end, "true true true true")
 local room = name.width + 6 + title.width
 ExpectOf("...and pointing at it shows the whole of it", function()
     local hover = F.frame.container.labelHover
@@ -118,20 +118,27 @@ ExpectOf("...which a line's name in full does not need", function() return F.fra
 env.SoundQueue:RemoveAllSoundsFromQueue()
 Row(string.rep("W", math.floor((room - 27) / 7)), long)
 ExpectOf("...not drawn at all where only a fragment of it would fit", function()
-    return tostring(title:IsShown()) .. " " .. tostring(title:GetAlpha())
-end, "true 0")
+    -- As an addon that recolours the window's text would.
+    title:SetTextColor(1, 1, 1, 1)
+    return title:IsShown()
+end, false)
+ExpectOf("...and back once the row has room for it", function()
+    name:SetText("W")
+    F:LayoutHeader()
+    return title:IsShown()
+end, true)
 env.SoundQueue:RemoveAllSoundsFromQueue()
 Row(string.rep("W", 200), long)
 ExpectOf("...nor where the speaker's name takes the whole row, which is cut to it", function()
-    return tostring(title:GetAlpha()) .. " " .. tostring(name.width == room)
-end, "0 true")
+    return tostring(title:IsShown()) .. " " .. tostring(name.width == room)
+end, "false true")
 env.SoundQueue:RemoveAllSoundsFromQueue()
 -- A short line's name is drawn where it fits whole, though less room is left than the least a cut one
 -- takes ("...").
 Row(string.rep("W", math.floor((room - 6 - 1 - 40) / 7)), "A")
 ExpectOf("a line's name shorter than the least that is cut is drawn whole in the room it fits", function()
-    return tostring(title:GetAlpha()) .. " " .. tostring(title.width == #"• A" * 7 + 1)
-end, "1 true")
+    return tostring(title:IsShown()) .. " " .. tostring(title.width == #"• A" * 7 + 1)
+end, "true true")
 env.SoundQueue:RemoveAllSoundsFromQueue()
 -- The count of lines waiting takes its room from the line's name, which is cut to what is left.
 env, quests, places = Boot(); F = env.PlayerFrame

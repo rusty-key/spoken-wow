@@ -163,12 +163,14 @@ stub.FireEvent("PLAYER_LOGIN")
 local said = {}
 local realPrint = _G.print
 _G.print = function(text) table.insert(said, text) end
+source:Enqueue(Clip("stopped"))
 env.SoundQueue:PauseQueue()
 source:Enqueue(Clip("behind-stop"))
 Expect("the controls show the stop, so chat says nothing", #said, 0)
 env.SoundQueue:RemoveAllSoundsFromQueue()
 _G.ImmersionFrame = CreateFrame("Frame")
 _G.ImmersionFrame:Show()
+source:Enqueue(Clip("stopped"))
 env.SoundQueue:PauseQueue()
 source:Enqueue(Clip("behind-immersion"))
 Expect("...but with Immersion hiding them, it reminds", #said, 1)

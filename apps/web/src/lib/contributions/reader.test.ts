@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Envelope } from "./envelope";
-import { classQuestOf, detemplated, nameless } from "./reader";
+import { classQuestOf, detemplated, nameless, readerWords } from "./reader";
 
 const shown = (text: string, fields: Record<string, string> = {}): Envelope => ({
   source: "quests",
@@ -255,6 +255,50 @@ describe("a race a Chinese line names by a shorter word", () => {
   it("takes a race no client sends as no race word at all", () => {
     for (const readerRace of ["constructor", "__proto__", "toString"]) {
       expect(detemplated(gossip("你好，天裔。", { readerRace }))).toBe("你好，天裔。");
+    }
+  });
+});
+
+describe("a race a Korean line names by a shorter word", () => {
+  const HIGH_ORDER = "고등 마법원 스카이본";
+  const WINDSHAPER = "바람구체자 스카이본";
+  const quest = (text: string, readerRace: string): Envelope => ({
+    source: "quests",
+    fields: { quest: "86796", event: "accept", shown: "1", locale: "koKR", reader: "홍길동", readerRace },
+    text,
+  });
+
+  it.each([HIGH_ORDER, WINDSHAPER])("is the reader for %s", (race) => {
+    expect(detemplated(quest("이봐, 스카이본!", race))).toBe("이봐, $R!");
+    expect(detemplated(quest("스카이본이여, 홍길동이여.", race))).toBe("$R이여, $N이여.");
+  });
+
+  it.each([HIGH_ORDER, WINDSHAPER])("swaps the full name %s whole", (race) => {
+    expect(detemplated(quest(`이봐, ${race}!`, race))).toBe("이봐, $R!");
+  });
+
+  it("keeps the other branch's name whole, whichever branch reads it", () => {
+    expect(detemplated(quest(`${WINDSHAPER}의 장로가 스카이본을 찾소.`, HIGH_ORDER))).toBe(
+      `${WINDSHAPER}의 장로가 $R을 찾소.`,
+    );
+    expect(detemplated(quest(`${HIGH_ORDER}의 장로가 스카이본을 찾소.`, WINDSHAPER))).toBe(
+      `${HIGH_ORDER}의 장로가 $R을 찾소.`,
+    );
+  });
+
+  it("stays as written for a reader of another race", () => {
+    expect(detemplated(quest("이봐, 스카이본!", "나이트 엘프"))).toBe("이봐, 스카이본!");
+  });
+
+  it.each([HIGH_ORDER, WINDSHAPER])("is the page's own word on a page %s reads", (readerRace) => {
+    const page = (text: string): Envelope => ({
+      source: "readables",
+      fields: { page: "1", shown: "1", locale: "koKR", reader: "홍길동", readerRace },
+      text,
+    });
+    for (const text of ["스카이본 군도의 통치는 신중히 선정하겠습니다.", "스카이본이여, 부디 여정에 행운이 함께하길."]) {
+      expect(detemplated(page(text))).toBe(text);
+      expect(readerWords(page(text))).toEqual([]);
     }
   });
 });

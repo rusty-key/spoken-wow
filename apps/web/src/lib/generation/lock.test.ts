@@ -5,7 +5,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
-import { BUSY, LOCK_NAMESPACE, withFileLock } from "./lock";
+import { BUSY, LOCK_NAMESPACE, withFileLock, withFileLocks } from "./lock";
 
 const FILE = "gossip/lock-test.mp3";
 
@@ -18,7 +18,7 @@ async function heldLocks(key: string): Promise<number> {
   const { rows } = await db().query<{ count: string }>(
     `select count(*)::text as count from pg_locks
       where locktype = 'advisory' and classid = $1
-        and objid = (select hashtext($2)::int8 & x'FFFFFFFF'::int8)::int4`,
+        and objid = (select hashtext($2)::int8 & x'FFFFFFFF'::int8)::oid`,
     [LOCK_NAMESPACE, key],
   );
   return Number(rows[0].count);
@@ -78,5 +78,23 @@ describe("withFileLock", () => {
     expect(await heldLocks(FILE)).toBe(0);
     // And the file is immediately usable again, which is what the operator will try next.
     expect(await withFileLock(FILE, async () => "retried")).toBe("retried");
+  });
+});
+
+describe("withFileLocks", () => {
+  const PAGES = ["readables:lock-test-1", "readables:lock-test-2"];
+
+  it("holds every key while it works and none after", async () => {
+    await withFileLocks(PAGES, async () => {
+      for (const page of PAGES) expect(await heldLocks(page)).toBe(1);
+    });
+    for (const page of PAGES) expect(await heldLocks(page)).toBe(0);
+  });
+
+  it("keeps none when one is taken", async () => {
+    await withFileLock(PAGES[1], async () => {
+      expect(await withFileLocks(PAGES, async () => "should not run")).toBe(BUSY);
+      expect(await heldLocks(PAGES[0])).toBe(0);
+    });
   });
 });

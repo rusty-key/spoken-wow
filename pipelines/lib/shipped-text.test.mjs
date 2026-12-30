@@ -103,7 +103,7 @@ test("a page left in English is no translation, nor is its title", () => {
 test("the file keeps its tables only where its language is read", () => {
   assert.equal(
     registerLua("esES", "quests", { titles: new Map([[7, 'La "cera"']]), lines: new Map([["q:7:accept", "Uno.\nDos."]]) }, "-- head"),
-    ["-- head", 'if Spoken:TextLanguage() ~= "esES" or not Spoken:HasBuiltinContent() then return end', "", 'Spoken:RegisterText("esES", "quests", {', "\ttitles = {", '\t\t[7] = "La \\"cera\\"",', "\t},", "\tlines = {",
+    ["-- head", 'if not Spoken:KeepsText("esES") or not Spoken:HasBuiltinContent() then return end', "", 'Spoken:RegisterText("esES", "quests", {', "\ttitles = {", '\t\t[7] = "La \\"cera\\"",', "\t},", "\tlines = {",
       '\t\t["q:7:accept"] = "Uno.\\010Dos.",', "\t},", "}, true)", ""].join("\n"),
   );
 });

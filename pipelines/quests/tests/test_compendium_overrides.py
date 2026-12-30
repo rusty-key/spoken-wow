@@ -1,6 +1,5 @@
 """The Compendium's hand corrections (corpus/compendium_overrides.json), applied last by
 export_compendium.py: each moves, retitles, links, restricts or drops a quest, or names a chain."""
-import gzip
 import json
 import sys
 from pathlib import Path
@@ -11,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from export_compendium import (OVERRIDES, SIDE_RACES, apply_overrides, chain_names, corpus_quests,  # noqa: E402
                                load_overrides, quest_line)
+from tts_cli import corpus_db  # noqa: E402
 
 
 def _rec(title, zones=(), sort=None, prev=None, races=0, classes=0):
@@ -106,16 +106,13 @@ def test_a_dungeon_files_a_quest_in_the_zone_of_its_entrance_and_the_line_says_w
         '\t\t[4] = { "Elsewhere", zones = { 1427 }, dungeon = 230 },'
 
 
-def test_the_index_leaves_out_a_quest_every_line_of_which_is_ignored(tmp_path):
+def test_the_index_leaves_out_a_quest_every_line_of_which_the_database_ignores(monkeypatch):
     lines = [{"lineId": "q:8514:accept", "source": "accept", "questId": 8514, "questTitle": "Tally"},
              {"lineId": "q:5:accept", "source": "accept", "questId": 5, "questTitle": "Growling Gut"},
              {"lineId": "q:1:accept", "source": "accept", "questId": 1, "questTitle": "The Chow Quest"}]
-    corpus, ignored = tmp_path / "corpus.json.gz", tmp_path / "ignored.json"
-    with gzip.open(corpus, "wt", encoding="utf-8") as f:
-        json.dump({"lines": lines}, f)
-    ignored.write_text(json.dumps({"ignored": [{"lineId": "q:8514:accept", "reason": "a tally"}]}),
-                       encoding="utf-8")
-    quests, _, _ = corpus_quests(str(corpus), str(ignored))
+    monkeypatch.setattr(corpus_db, "read_corpus", lambda: {"lines": lines})
+    monkeypatch.setattr(corpus_db, "read_ignores", lambda: {"q:8514:accept": "a tally"})
+    quests, _, _ = corpus_quests()
     assert set(quests) == {5}
 
 

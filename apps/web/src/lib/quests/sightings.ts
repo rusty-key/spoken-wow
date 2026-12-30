@@ -68,7 +68,7 @@ export async function recordSightings(
       `with "seen" as (
          select distinct i, r, x
            from unnest($1::int[], $2::text[], $3::text[], $4::int[]) as s (i, r, g, x)
-           join "gender" t on t."race" = r and t."gender" = g
+           join ${tableOf(game, "gender")} t on t."race" = r and t."gender" = g
            left join ${tableOf(game, "npc")} n on n."npcKind" = 'creature' and n."npcId" = i
           where x is not null and n."race" is null and n."provenance" is distinct from 'none'
        ), "added" as (

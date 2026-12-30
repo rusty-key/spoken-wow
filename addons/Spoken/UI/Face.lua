@@ -83,7 +83,8 @@ end
 function Face.Square(skin, face)
     if face.squared then return end
     face.squared = true
-    face.ring:SetAlpha(0)
+    -- Not by alpha: every settings refresh tints the ring again.
+    face.ring:Hide()
     face.background:SetAlpha(0)
     local viewport = face.viewport
     face.box = Ellesmere:Box(skin, viewport, face.chrome, true)

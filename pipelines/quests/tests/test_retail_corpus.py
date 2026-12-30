@@ -247,8 +247,10 @@ def test_a_race_only_retail_has_is_voiced_by_retails_teams_alone(cur):
     team = retail_team(cur)
     npc = {"race": "testrace", "gender": "male", "flavor": None, "voice": "testrace-male",
            "npcType": "creature", "npcId": 1}
-    corpus_db._import_types(cur, [npc], "retail")
+    corpus_db._import_types(cur, [npc], corpus_db.Tables("retail"))
     assert rows(cur, """select "teamId"::text from "voice_assignment" where "race" = 'testrace'""") == [(team,)]
+    assert rows(cur, """select "key" from "retail"."race" where "key" = 'testrace'""") == [("testrace",)]
+    assert rows(cur, """select "key" from "race" where "key" = 'testrace'""") == []
 
 
 def voice_for(cur, team, race, gender):
@@ -265,21 +267,26 @@ def test_every_type_the_lines_name_is_voiced_by_retails_teams_alone(cur, tmp_pat
     # As a Retail team starts: from a roster that reads a human by flavor only.
     cur.execute("""insert into "voice" ("teamId", "name", "race", "gender")
                    values (%s, 'human-male-guard', 'human', 'male')""", (team,))
-    cur.execute("""insert into "flavor" values ('human', 'male', 'guard') on conflict do nothing""")
+    cur.execute("""insert into "retail"."flavor" values ('human', 'male', 'guard') on conflict do nothing""")
     cur.execute("""insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice")
                    values (%s, 'human', 'male', 'guard', 'human-male-guard')""", (team,))
-    cur.execute("""insert into "race" ("key") values ('testgenderless')""")
+    cur.execute("""insert into "retail"."race" ("key") values ('testgenderless')""")
     doc = document()
     doc["lines"][1].update(race="testrace", gender="female", voice="testrace-female")
     doc["lines"][2].update(race="testgenderless", gender="male", voice="testgenderless-male", npcId=5)
     path = written(tmp_path, doc)
+    types = """select "race", "gender", "flavor" from {0}"flavor" union all
+               select "race", "gender", null from {0}"gender" union all
+               select "key", null, null from {0}"race" order by 1, 2, 3"""
+    classics_types = rows(cur, types.format(""))
     corpus_db.import_retail(path, BUILD, verbose=False)
     corpus_db.import_retail(path, BUILD, verbose=False)
+    assert rows(cur, types.format("")) == classics_types
     asked = [("human", "male"), ("testrace", "female"), ("testgenderless", "male")]
     assert [voice_for(cur, team, *each) for each in asked] == [
         "human-male-standard", "testrace-female", "testgenderless-male"]
     assert [voice_for(cur, classics, *each) for each in asked] == [None, None, None]
-    assert rows(cur, """select "race", "gender" from "gender" where "race" like 'test%%'""") == [
+    assert rows(cur, """select "race", "gender" from "retail"."gender" where "race" like 'test%%'""") == [
         ("testrace", "female")]
 
 
@@ -330,6 +337,7 @@ def test_a_retail_teams_corpus_holds_retails_lines_alone_and_says_so(cur, tmp_pa
 
 
 def test_another_games_corpus_is_never_written_over_classics(cur):
+    corpus_db.import_retail(FIXTURE, BUILD, verbose=False)
     with pytest.raises(SystemExit, match="Classic's"):
         corpus_db.export_corpus("corpus/corpus.json.gz", verbose=False, team=retail_team(cur))
 

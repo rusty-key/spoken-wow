@@ -9,9 +9,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeDb, db } from "@/lib/db";
 import { asSystem } from "@/lib/teams/testing";
 import { saveBookText } from "@/lib/readables/text";
+import { restoreQuestText, saveQuestText } from "@/lib/quests/text";
 
 import { createContribution } from "./store";
 
+import { resolveContribution } from "./accept";
 import { acceptCorrection, editCorrectionText } from "./correction";
 import { correctionNote } from "./notes";
 import { lineStates } from "./known";
@@ -29,7 +31,9 @@ const extractedQuest = quest - 3;
 const genderedQuest = quest - 4;
 // A deDE moment split by player gender whose sides differ: only :m names the reader.
 const twoSidedQuest = quest - 5;
-const quests = [quest, contributedQuest, splitQuest, extractedQuest, genderedQuest, twoSidedQuest];
+// A deDE line whose accepted correction somebody tries to take back.
+const undoneQuest = quest - 6;
+const quests = [quest, contributedQuest, splitQuest, extractedQuest, genderedQuest, twoSidedQuest, undoneQuest];
 const moments = quests.map((q) => `q:${q}:accept`);
 const linesOf = (q: number) => [`q:${q}:accept`, `q:${q}:accept:m`, `q:${q}:accept:f`];
 
@@ -90,6 +94,14 @@ beforeAll(async () => {
             ($1 || ':m', 0, 'deDE', 1, true, 'extracted', 'accept', 'm', 'm-' || $2, 'Seid willkommen, $gHeld:Heldin;, $N.', 'Welcome, $ghero:heroine;.', null),
             ($1 || ':f', 0, 'deDE', 1, true, 'extracted', 'accept', 'f', 'f-' || $2, 'Seid willkommen, $gHeld:Heldin;.', 'Welcome, $ghero:heroine;.', null)`,
     [`q:${twoSidedQuest}:accept`, `${twoSidedQuest}-accept`],
+  );
+  await asSystem.query(
+    `insert into "quest_line"
+       ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "fileName",
+        "text", "originalText", "localeText")
+     values ($1, 0, 'enUS', 1, true, 'extracted', 'accept', $2, 'Farewell.', 'Farewell.', null),
+            ($1, 0, 'deDE', 1, true, 'extracted', 'accept', $2, 'Lebt wohl.', 'Farewell.', 'Lebt wohl.')`,
+    [`q:${undoneQuest}:accept`, `${undoneQuest}-accept`],
   );
   // Every quest row carries its quest id, which is what known.ts finds a moment's lines by.
   await asSystem.query(
@@ -163,11 +175,40 @@ describe("acceptCorrection", () => {
         where "lineId" = $1 and "lang" = 'deDE' and "isCurrent"`,
       [lineId],
     );
-    expect(rows).toEqual([{ version: 2, text: "Guten Tag, $N.", localeText: "Hallo, $N.", note: correctionNote(id) }]);
+    expect(rows).toEqual([{ version: 2, text: "Guten Tag, $N.", localeText: "Guten Tag, $N.", note: correctionNote(id) }]);
+
+    const [state] = await lineStates("classic", [{ source: "quests", locale: "deDE", text: "Guten Tag, $N.", meta: { quest: String(quest), event: "accept" } }]);
+    expect(state).toEqual({ kind: "known", lineId, variant: 0 });
+  });
+
+  it("takes the client's text for a line an editor had already given the same words", async () => {
+    const stale = `"lineId" = $1 and "lang" = 'deDE' and "isCurrent"`;
+    await asSystem.query(`update "quest_line" set "localeText" = 'Hallo, $N.' where ${stale}`, [lineId]);
+    const id = await contribution("deDE", "Guten Tag, $N.");
+    expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
+
+    const { rows } = await asSystem.query(`select "text", "localeText" from "quest_line" where ${stale}`, [lineId]);
+    expect(rows).toEqual([{ text: "Guten Tag, $N.", localeText: "Guten Tag, $N." }]);
+  });
+
+  it("accepts a translation's correction whose text was written before its status was", async () => {
+    const id = await contribution("deDE", "Guten Tag, $N.");
+    const other = await contribution("deDE", "Guten Tag, $N.");
+    const { rows: before } = await asSystem.query<{ note: string }>(
+      `update "quest_line" l set "note" = $2 from "quest_line" o
+        where l."id" = o."id" and l."lineId" = $1 and l."lang" = 'deDE' and l."isCurrent" returning o."note"`,
+      [lineId, correctionNote(id)],
+    );
+    try {
+      expect(await acceptCorrection("classic", other, ACCEPTER)).toMatchObject({ ok: false, reason: "not-a-correction" });
+      expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true, contribution: { status: "accepted" } });
+    } finally {
+      await asSystem.query(`update "quest_line" set "note" = $2 where "lineId" = $1 and "lang" = 'deDE' and "isCurrent"`, [lineId, before[0].note]);
+    }
   });
 
   it("refuses a translation's correction that lost a token, the client's one reader's word", async () => {
-    const id = await contribution("deDE", "Guten Tag, Krieger.");
+    const id = await contribution("deDE", "Seid gegrüßt, Krieger.");
     const outcome = await acceptCorrection("classic", id, ACCEPTER);
     expect(outcome).toMatchObject({ ok: false, reason: "malformed", message: expect.stringContaining("$N") });
 
@@ -489,5 +530,61 @@ describe("editCorrectionText", () => {
     const id = await contribution("enUS", "Greetings, $c.");
     expect(await editCorrectionText("classic", id, "   ", ACCEPTER)).toMatchObject({ ok: false, reason: "malformed" });
     expect(await editCorrectionText("classic", id, "a".repeat(70_000), ACCEPTER)).toMatchObject({ ok: false, reason: "malformed" });
+  });
+});
+
+describe("taking back an accepted translation correction", () => {
+  const undone = `q:${undoneQuest}:accept`;
+  const line = { lineId: undone, variant: 0, lang: "deDE" as const };
+
+  async function statusOf(id: number): Promise<string> {
+    const { rows } = await asSystem.query<{ status: string }>(`select "status" from "contribution" where "id" = $1`, [id]);
+    return rows[0].status;
+  }
+
+  /** A correction accepted over the line's first version, which each test starts from. */
+  async function accepted(text: string): Promise<number> {
+    await restoreQuestText(undone, 0, "deDE", 1, ACCEPTER);
+    const id = await contribution("deDE", text, "accept", undoneQuest);
+    expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
+    return id;
+  }
+
+  it("refuses to reopen it while its text is live", async () => {
+    const id = await accepted("Gehabt Euch wohl.");
+    expect(await resolveContribution("classic", id, "new", ACCEPTER)).toMatchObject({
+      ok: false, reason: "one-way", message: expect.stringContaining("earlier version"),
+    });
+    expect(await statusOf(id)).toBe("accepted");
+  });
+
+  it("refuses to drop it while its text is live, and ignores nothing", async () => {
+    const id = await accepted("Auf Wiedersehen.");
+    expect(await resolveContribution("classic", id, "rejected", ACCEPTER, undefined, true)).toMatchObject({
+      ok: false, reason: "one-way", message: expect.stringContaining("earlier version"),
+    });
+    expect(await statusOf(id)).toBe("accepted");
+  });
+
+  it("refuses still once an edit is on top, which keeps the correction as the client's text", async () => {
+    const id = await accepted("Bis bald.");
+    await saveQuestText({ ...line, text: "Bis bald, Freund.", editedBy: ACCEPTER });
+    expect(await resolveContribution("classic", id, "new", ACCEPTER)).toMatchObject({ ok: false, reason: "one-way" });
+  });
+
+  it("refuses still once an edit splits the line by player gender", async () => {
+    const id = await accepted("Lebt wohl, Held.");
+    await saveQuestText({ ...line, text: "Lebt wohl, $gHeld:Heldin;!", editedBy: ACCEPTER });
+    expect(await resolveContribution("classic", id, "new", ACCEPTER)).toMatchObject({ ok: false, reason: "one-way" });
+  });
+
+  it("reopens it as a correction once the earlier version is back", async () => {
+    const id = await accepted("Macht es gut.");
+    await restoreQuestText(undone, 0, "deDE", 1, ACCEPTER);
+    expect(await resolveContribution("classic", id, "new", ACCEPTER)).toMatchObject({ ok: true, contribution: { status: "new" } });
+    const [state] = await lineStates("classic", [
+      { source: "quests", locale: "deDE", text: "Macht es gut.", meta: { quest: String(undoneQuest), event: "accept" } },
+    ]);
+    expect(state.kind).toBe("changed");
   });
 });

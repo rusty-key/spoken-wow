@@ -605,7 +605,12 @@ local function IsZoneDiscovery(areaName, mapID)
 	if not zoneName then
 		return false
 	end
-	return SpokenPlaces:NormaliseAreaKey(areaName) == SpokenPlaces:NormaliseAreaKey(zoneName)
+	if areaName == zoneName then
+		return true
+	end
+	-- Nil for a Korean, Chinese or Russian name, which has no Latin letters: two nils are not one place.
+	local key = SpokenPlaces:NormaliseAreaKey(areaName)
+	return key ~= nil and key == SpokenPlaces:NormaliseAreaKey(zoneName)
 end
 
 function SpokenPlaces:OnAreaDiscovered(areaName)

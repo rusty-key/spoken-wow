@@ -349,7 +349,7 @@ function Matrix({
               </tr>
             )}
             {people.map((person) => (
-              <tr key={person.id} className="hover:bg-muted/20 border-b last:border-0">
+              <tr key={person.id} className="hover:bg-muted/20 border-b align-top last:border-0">
                 <th scope="row" className="py-3 pr-3 pl-4 text-left font-normal">
                   <span className="font-semibold">{displayName(person)}</span>
                   {person.id === currentUserId && (
@@ -363,7 +363,7 @@ function Matrix({
                   </span>
                 </th>
                 {columns.map((capability) => (
-                  <td key={capability} className={cn("text-center", capability === "admin" && "bg-rose-500/[0.03]")}>
+                  <td key={capability} className={cn("py-1.5 text-center", capability === "admin" && "bg-rose-500/[0.03]")}>
                     <Tick
                       id={`${person.id}-${capability}`}
                       on={holds(person.id, capability) || implied(person.id, capability)}

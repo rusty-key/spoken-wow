@@ -10,7 +10,7 @@ import { dirname } from "node:path";
 import pg from "pg";
 
 import { loadEnv } from "../../lib/env.mjs";
-import { corpusSql } from "./lib/corpus.mjs";
+import { corpusSql, mergedSql } from "./lib/corpus.mjs";
 import { booksLua, luaTableId } from "./lib/lua.mjs";
 
 // The repo-root .env holds the shared credentials, this pipeline's .env whatever is its
@@ -42,8 +42,9 @@ try {
     row.bookId = luaTableId(row.bookId);
   }
 
+  const { rows: merged } = await pool.query(mergedSql());
   await mkdir(dirname(OUT), { recursive: true });
-  await writeFile(OUT, booksLua(rows));
+  await writeFile(OUT, booksLua(rows, merged));
 
   const books = new Set(rows.map((row) => row.bookId));
   console.log(`${rows.length} pages, ${books.size} books -> ${OUT}`);

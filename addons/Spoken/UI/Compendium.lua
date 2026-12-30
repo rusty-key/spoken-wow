@@ -1073,8 +1073,7 @@ List.__index = List
 --- what it showed. The search does not call it: what it hides comes back when it is cleared. The filter
 --- menu is the spellbook's, the arrow beside its search box, in sections: one choice of All, `only`
 --- (Started Only, Discovered Only, Found Only) and `unfound`, its opposite; any other checks as
---- checkboxes; and where the tab can arrange its tree more than one way, those ways. onlyGet is
---- the player's choice, also where the tab's Unlock switch lists everything despite it.
+--- checkboxes; and where the tab can arrange its tree more than one way, those ways.
 --- An item is { label, count, total, open, locked, missing }
 --- and one of:
 --- - style = "banner": across the list, for a continent, a section or a type: its plus or minus,

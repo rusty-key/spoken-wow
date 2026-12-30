@@ -1,7 +1,8 @@
 """The appearance of every creature that gives or takes a quest or speaks one of its lines, for the
 faces on the Quests tab.
 
-    py -I pipelines/quests/tools/export_quest_faces.py     (the repack's MySQL running, as for `make compendium`)
+    py -I pipelines/quests/tools/export_quest_faces.py     (the repack's MySQL running, as for `make compendium`,
+                                                            and DATABASE_URL naming the corpus's Postgres)
 
 The client answers "what does this creature look like" with a stand-in until it has cached the creature,
 so the tab ships each one's model from `creature_template_model` and draws its face from that. Where the
@@ -15,8 +16,6 @@ FOREVER_CLIENT_CSV names (file names in lower case, as a client export writes th
 Writes addons/Spoken_Quests/Data/QuestFaces.lua: SpokenQuestFaces[creatureID] = displayID.
 """
 import csv
-import gzip
-import json
 import os
 import sys
 from pathlib import Path
@@ -69,8 +68,8 @@ def live_models(eg_sets):
 
 
 def main():
-    corpus = json.load(gzip.open(ec.CORPUS, "rt", encoding="utf-8"))
-    ids = speakers(corpus["lines"], ec.left_out(corpus, ec.ignored_line_ids(ec.IGNORED)))
+    corpus = ec.corpus_db.read_corpus()
+    ids = speakers(corpus["lines"], ec.left_out(corpus, ec.corpus_db.read_ignores()))
     cursor = ec.connect(ec.parse_args([])).cursor()
     for table in ("creature_queststarter", "creature_questender"):
         cursor.execute(f"SELECT DISTINCT id FROM {table}")

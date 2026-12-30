@@ -38,8 +38,8 @@ export default function ApiTokenTable({ initial }: { initial: (ApiToken & { user
           </thead>
           <tbody className="divide-y">
             {tokens.map((token) => (
-              <tr key={token.id}>
-                <td className="py-1.5">{token.userEmail}</td>
+              <tr key={token.id} className="align-top [&>td]:py-1.5 [&>td]:leading-7">
+                <td>{token.userEmail}</td>
                 <td>{token.label}</td>
                 <td>{token.lang ? langName(token.lang) : ""}</td>
                 <td>
