@@ -17,16 +17,22 @@ import { addressableFiles as placesFiles } from "@/lib/places/audio";
 import { addressableFiles as bossesFiles } from "@/lib/bosses/audio";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
+import { currentClips } from "@/lib/stories/clips";
+import { isStoryId } from "@/lib/stories/naming";
 import { gameOf } from "@/lib/teams/store";
 
 /**
- * Places, readables and bosses name a file without its extension; their addressable sets carry one. A
+ * Places, readables, bosses and stories name a file without its extension; their addressable sets carry one. A
  * quests file is English's, or one only the language has. English first: nearly every file is
  * one, and its catalogue is the cheaper of the two to keep current.
  */
 export async function isAddressableFile(source: Source, file: string, lang: Lang = BASE_LANG): Promise<boolean> {
   if (source === "quests" && file.startsWith("barks/")) {
     return isBarkFile(lang, file);
+  }
+  if (source === "stories") {
+    const story = file.split("/")[0];
+    return isStoryId(story) && (await currentClips(lang, [story])).some((clip) => clip.file === file);
   }
   const game = await gameOf(lang);
   if (source === "quests") {

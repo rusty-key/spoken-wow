@@ -12,6 +12,7 @@ import { clientsOf, type ClientFamily } from "@/lib/contributions/client";
 import { readable } from "@/lib/contributions/compare";
 import type { ContributionStatus } from "@/lib/contributions/contributions";
 import { englishFor } from "@/lib/contributions/english";
+import { pickedLines } from "@/lib/contributions/english-line";
 import type { ReaderGender } from "@/lib/contributions/gender";
 import { lineStates, type LineState } from "@/lib/contributions/known";
 import { npcSummaries } from "@/lib/contributions/npc-summaries";
@@ -89,7 +90,7 @@ export async function contributionItems(lang: Lang, rows: Contribution[]): Promi
     lineStates(game, rows),
     loadRoster(lang),
     momentHasSpeaker(game, rows.filter((row) => row.status === "new")),
-    englishFor(game, rows),
+    pickedLines(game, rows).then((picks) => englishFor(game, rows, picks)),
     rows.some((row) => row.source === "readables") ? loadBookCorpus(game) : null,
   ]);
   const [npcs, spoken] = await Promise.all([npcSummaries(game, rows, roster), spokenTexts(game, lang, states)]);

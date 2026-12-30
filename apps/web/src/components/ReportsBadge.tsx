@@ -24,7 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { resolveReport } from "@/lib/reports/client";
 import { CATEGORY_COLUMN, STATUS_LABELS, type Report, type Status } from "@/lib/reports/reports";
 import { fill } from "@/lib/site-text/format";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
 const CHIP = "flex items-center gap-0.5 rounded bg-amber-500/15 px-1 text-xs text-amber-400";
@@ -42,7 +42,7 @@ function when(at: string): string {
 const AT_ONCE = 4;
 
 type Props = {
-  source: Source;
+  source: LineSource;
   lineId: string;
   /** The open count the search returned, until the popover has fetched its own. */
   count: number;

@@ -23,6 +23,7 @@ import { AUDIO_STATES } from "@/lib/audio-state";
 import { CLIENT_FILTERS } from "@/lib/contributions/client";
 import { filtersFromParams, needsDirty, needsLevels, needsStale } from "@/lib/search-request";
 import type { Source } from "@/lib/sections";
+import { planStories } from "@/lib/stories/plan";
 import { deletingResponse } from "@/lib/teams/deleting";
 import { pinnedVoices } from "@/lib/voices/pins";
 
@@ -102,12 +103,12 @@ function questPlan(
 /** Every key `filtersFromParams` reads. */
 export const FILTER_KEYS = new Set([
   "q", "filter", "state", "missing", "outdated", "race", "gender", "flavor", "voice", "source", "type",
-  "narration", "nonarrator", "ready", "client", "line", "overridden", "ignored", "dirty", "fb", "before", "after",
+  "narration", "nonarrator", "ready", "client", "line", "voices", "overridden", "ignored", "dirty", "fb", "before", "after",
   "model", "author", "rec", "bt", "minLevel", "maxLevel", "playerGender", "zone",
 ]);
 /** Keys an Explorer URL carries that mean nothing to a batch. */
 const EXPLORER_ONLY = new Set(["page"]);
-const FLAGS = ["narration", "nonarrator", "ready", "overridden", "ignored", "dirty", "missing", "outdated"];
+const FLAGS = ["narration", "nonarrator", "ready", "voices", "overridden", "ignored", "dirty", "missing", "outdated"];
 
 /**
  * For the API only: the button's derivation drops what it does not understand, which for a typed
@@ -307,7 +308,10 @@ export async function planCatalogue(
         };
       });
     }
-    default:
+    case "stories":
+      // Only the clips that still need it: a batch may have voiced some since they were quoted.
+      return planStories({ ids, only: "needed" }, lang, provider, userId);
+    case "bosses":
       return planEntries(await bossCatalogue(lang), ids, (entry) => {
         if (entry.text === null || entry.spoken === null || entry.spoken.trim() === "") return { drop: "no-text" };
         return {

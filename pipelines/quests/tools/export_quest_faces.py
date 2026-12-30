@@ -3,11 +3,14 @@ faces on the Quests tab.
 
     py -I pipelines/quests/tools/export_quest_faces.py     (the repack's MySQL running, as for `make compendium`,
                                                             and DATABASE_URL naming the corpus's Postgres)
+    py -I pipelines/quests/tools/export_quest_faces.py --no-db
+
+--no-db needs neither database: it corrects the shipped faces from Forever's data, and adds no creature.
 
 The client answers "what does this creature look like" with a stand-in until it has cached the creature,
-so the tab ships each one's model from `creature_template_model` and draws its face from that. Where the
-repack has none, the model is the one Forever's server told players' clients (Efficient Games' creature
-details, at export_compendium's pinned commit). A creature
+so the tab ships each one's model and draws its face from that: the model Forever's server told
+players' clients (Efficient Games' creature details, at export_compendium's pinned commit), and the
+repack's `creature_template_model` where no player has met the creature. A creature
 with more than one model (one for each sex, or a random pick) is left out: which the player meets is the
 client's to say, so its face waits for the client. So is a model the client's own tables lack
 (CreatureDisplayInfo, and its CreatureModelData): the repack carries displays of later expansions, which
@@ -17,6 +20,7 @@ Writes addons/Spoken_Quests/Data/QuestFaces.lua: SpokenQuestFaces[creatureID] = 
 """
 import csv
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -67,7 +71,20 @@ def live_models(eg_sets):
     return out
 
 
-def main():
+def known_models(ids, repack, live):
+    """{creature: its displays}: what Forever's server told players, else the repack's, whose model
+    can be another version's."""
+    return {creature: live.get(creature) or repack[creature] for creature in ids
+            if creature in live or creature in repack}
+
+
+def shipped_models(lua):
+    """{creature: its display} from QuestFaces.lua's text."""
+    return {int(creature): {int(display)} for creature, display in re.findall(r"\[(\d+)\]=(\d+)", lua)}
+
+
+def repack_models():
+    """{creature: its displays} as the repack has them, and the id of every creature with a part in a quest."""
     corpus = ec.corpus_db.read_corpus()
     ids = speakers(corpus["lines"], ec.left_out(corpus, ec.corpus_db.read_ignores()))
     cursor = ec.connect(ec.parse_args([])).cursor()
@@ -84,10 +101,17 @@ def main():
                        f"WHERE CreatureID IN ({marks}) AND CreatureDisplayID > 0 ORDER BY CreatureID, Idx", chunk)
         for creature, display in cursor.fetchall():
             models.setdefault(creature, set()).add(display)
+    return models, ids
+
+
+def main():
+    if "--no-db" in sys.argv[1:]:
+        models = shipped_models(OUT.read_text(encoding="utf8"))
+        ids = sorted(models)
+    else:
+        models, ids = repack_models()
     live = live_models(ec.eg_datasets("creature_details.enUS"))
-    for creature in ids:
-        if creature not in models and creature in live:
-            models[creature] = live[creature]
+    models = known_models(ids, models, live)
     shown = drawable(client_table("CreatureDisplayInfo"), client_table("CreatureModelData"))
     chosen = faces(models, shown)
 

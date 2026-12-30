@@ -34,7 +34,7 @@ import { fill } from "@/lib/site-text/format";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/auth-client";
 import { BODY_MAX, CATEGORIES } from "@/lib/reports/reports";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 export default function ReportForm({
   source,
@@ -44,7 +44,7 @@ export default function ReportForm({
   game = null,
   fromGame = false,
 }: {
-  source: Source;
+  source: LineSource;
   /** The raw address the report came in on, or null where the section has none. */
   target: string | null;
   lineId: string | null;

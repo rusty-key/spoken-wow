@@ -16,6 +16,14 @@ describe("checkLine", () => {
     expect(de("Das ist $Ns Schwert.", "That is $N's sword.").verdict).toBe("clean");
   });
 
+  it("asks for a look at a line whose keep replaces a translation, and leaves a worse verdict alone", () => {
+    const replacing = (text: string) => checkLine({ text, english: "Well done, $N.", locale: "deDE", replaces: true });
+    expect(replacing("Gut gemacht, $N.").verdict).toBe("look");
+    expect(replacing("Gut gemacht, $N.").findings[0].message).toContain("replaces it");
+    expect(replacing("Gut gemacht, $R.").verdict).toBe("fix");
+    expect(replacing("Gut gemacht, $R.").fix?.text).toBe("Gut gemacht, $N.");
+  });
+
   it("ignores a gender branch the player's client already resolved", () => {
     expect(de("Willkommen, Reisende.", "Welcome, $gtraveler:traveler;.").verdict).toBe("clean");
   });

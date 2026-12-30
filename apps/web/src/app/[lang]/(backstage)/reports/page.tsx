@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { pageLang, pagePlace } from "@/lib/lang-server";
 import { queryOf } from "@/lib/contributions/query";
 import { localeHref } from "@/lib/lang";
-import { isSource } from "@/lib/sections";
+import { isLineSource } from "@/lib/sections";
 
 /** Quests is the section most reports are for; an old `?source=` link lands on its own tab. */
 export default async function Page({
@@ -18,6 +18,6 @@ export default async function Page({
   const query = queryOf(await searchParams);
   const source = query.get("source");
   query.delete("source");
-  const section = isSource(source) ? source : "quests";
+  const section = isLineSource(source) ? source : "quests";
   redirect(localeHref(place, `/reports/${section}${query.size ? `?${query}` : ""}`));
 }

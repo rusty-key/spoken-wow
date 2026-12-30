@@ -16,8 +16,9 @@ import "server-only";
 import type { PoolClient } from "pg";
 
 import { ALL_TEAMS, withTeam } from "@/lib/db";
+import { sourceReleased } from "@/lib/features";
 import type { Lang } from "@/lib/lang";
-import type { Source } from "@/lib/sections";
+import { SOURCES, type Source } from "@/lib/sections";
 import { freshOwners, readAs, type TeamId } from "@/lib/teams/store";
 
 import { FOLDS, prefixesOf, type ActivityDetail, type ActivityKind, type Category, type Group } from "./kinds";
@@ -157,7 +158,11 @@ export type ActivityFilter = {
 const GLOBAL_ONLY_PREFIXES = ["user.", "pack.", "request."];
 
 /** SQL true when alias `a`'s row is one a viewer who is not a global admin may see. */
-const NOT_GLOBAL_ONLY = GLOBAL_ONLY_PREFIXES.map((prefix) => `a."kind" not like '${prefix}%'`).join(" and ");
+const NOT_GLOBAL_ONLY = [
+  ...GLOBAL_ONLY_PREFIXES.map((prefix) => `a."kind" not like '${prefix}%'`),
+  // Their ids and notes would tell a language's admins of a section that is not released.
+  ...SOURCES.filter((source) => !sourceReleased(source)).map((source) => `a."source" is distinct from '${source}'`),
+].join(" and ");
 
 const COLUMNS = `a."id"::text as "id", a."at", a."lang", a."kind", a."source", a."subject",
                  a."lineId", a."detail", a."actorId", u."name" as "actorName",
@@ -310,13 +315,15 @@ export async function groupRows(
   lang: Lang,
   group: Group,
   id: string,
-  range: { from?: string; to?: string } = {},
+  { global, ...range }: { from?: string; to?: string; global?: boolean } = {},
 ): Promise<ActivityRow[]> {
   const { child, key } = FOLDS[group];
   const { values, param } = params(lang, child, id);
   const where = [`a."lang" = $1`, `a."kind" = $2`, `a."detail"->>'${key}' = $3`];
   const { cut } = dayRange(param, range);
   if (range.from || range.to) where.push(cut("a"));
+  // A Stop that reached several sections has a row anyone here may open.
+  if (!global) where.push(NOT_GLOBAL_ONLY);
   const rows = await readAs<Row>(
     lang,
     `select ${COLUMNS}

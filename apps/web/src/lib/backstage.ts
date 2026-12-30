@@ -8,23 +8,26 @@ import "server-only";
 
 import { notFound, redirect } from "next/navigation";
 
-import { seesFeature, type Feature } from "@/lib/features";
+import { featureOf, seesFeature, type Feature } from "@/lib/features";
 import { viewerOf } from "@/lib/grants/store";
 import { localeHref, type Lang } from "@/lib/lang";
 import { pagePlace, redirectToSignIn, requireSeenTeam } from "@/lib/lang-server";
 import { seesBackstage } from "@/lib/permissions";
+import type { Source } from "@/lib/sections";
 import { currentSession } from "@/lib/session";
 
 /**
  * Sends somebody signed out to sign in, and a member without a grant to their profile. Checks
- * the address's team too: a client navigation between teams of one language skips the layout.
+ * the address's team too: a client navigation between teams of one language skips the layout. A
+ * maintainer of other languages only is sent to theirs, since the front page's button names none.
  */
 export async function requireBackstage(lang: Lang): Promise<void> {
   const place = await pagePlace(lang);
   const session = await currentSession();
   if (!session) await redirectToSignIn(place);
-  if (!seesBackstage(await viewerOf(session))) redirect(localeHref(place, "/profile"));
-  await requireSeenTeam(lang);
+  const viewer = await viewerOf(session);
+  if (!seesBackstage(viewer)) redirect(localeHref(place, "/profile"));
+  await requireSeenTeam(lang, viewer);
 }
 
 /** The 401 or 403 an explorer's route returns instead of its rows, or null to go on. */
@@ -44,4 +47,10 @@ export async function requireFeature(feature: Feature): Promise<void> {
 export async function featureDenied(feature: Feature): Promise<Response | null> {
   if (seesFeature((await currentSession())?.user.role, feature)) return null;
   return Response.json({ error: "not allowed" }, { status: 403 });
+}
+
+/** featureDenied for a route that takes any section, null for a released one. */
+export async function sourceDenied(source: Source): Promise<Response | null> {
+  const feature = featureOf(source);
+  return feature ? featureDenied(feature) : null;
 }

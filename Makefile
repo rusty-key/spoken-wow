@@ -59,6 +59,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/text_packs_test.lua
 	@$(LUA) tests/lua/shipped_text_test.lua
 	@$(LUA) tests/lua/voice_notice_test.lua
+	@$(LUA) tests/lua/game_sound_off_test.lua
 	@$(LUA) tests/lua/slow_reload_test.lua
 	@$(LUA) tests/lua/content_packs_test.lua
 	@$(LUA) tests/lua/retail_modules_test.lua
@@ -205,6 +206,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/bosses_pack_content_test.lua
 	@$(LUA) tests/lua/places_story_place_test.lua
 	@$(LUA) tests/lua/places_area_zones_test.lua
+	@$(LUA) tests/lua/places_other_map_test.lua
 	@$(LUA) tests/lua/places_forever_places_test.lua
 	@$(LUA) tests/lua/minimap_compartment_test.lua
 	@$(LUA) tests/lua/bronze_rings_test.lua

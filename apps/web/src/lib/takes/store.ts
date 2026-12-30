@@ -132,9 +132,9 @@ export type LiveTake = {
  */
 /** `folder` keeps to the files under it, e.g. 'barks' of the quests takes. */
 export async function liveTakes(source: Source, lang: Lang = BASE_LANG, folder?: string): Promise<LiveTake[]> {
-  // A range, not a like on a parameter, so take_file_idx bounds the scan.
-  const under = folder === undefined ? "" : ` and "file" >= $3 and "file" < $4`;
-  const params = folder === undefined ? [source, lang] : [source, lang, `${folder}/`, `${folder}0`];
+  // Not a range: in the database's own collation "barks/n5" sorts after "barks0" and would be left out.
+  const under = folder === undefined ? "" : ` and starts_with("file", $3)`;
+  const params = folder === undefined ? [source, lang] : [source, lang, `${folder}/`];
   const [live, counts] = await Promise.all([
     readAs<Omit<LiveTake, "takes">>(
       lang,

@@ -168,6 +168,7 @@ const zhTW: Dictionary = {
       places: "地點",
       readables: "書籍",
       bosses: "首領",
+      stories: "故事",
     },
     categories: {
       pronunciation: "某個詞唸錯了",
@@ -762,6 +763,7 @@ const zhTW: Dictionary = {
       readables: "書籍",
       names: "名稱",
       barks: "招呼語",
+      stories: "故事",
     },
     ledes: {
       quests:
@@ -772,6 +774,7 @@ const zhTW: Dictionary = {
       readables:
         "每一本書、信件與銘牌，逐頁呈現。暴雪的原話，只在旁白會讀錯的地方修正。",
       barks: "打開、關閉 NPC 視窗或反覆點擊 NPC 時它說的話，讓我們的聲音代替遊戲原聲。",
+      stories: "角色在聊天中逐句講述的營火故事。專為 Spoken 撰寫，並為每個能講述的種族配音。",
     },
   },
   /** The activity log: its filters, its empty state and the bar that plays a take. */
@@ -796,6 +799,7 @@ const zhTW: Dictionary = {
       places: "地點",
       bosses: "首領",
       readables: "書籍",
+      stories: "故事",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -854,6 +858,8 @@ const zhTW: Dictionary = {
       textEditedVersion: "編輯了文本（v{version}）",
       textRestored: "還原了 v{version} 版文本",
       textRetired: "撤回了 v{version} 版文本",
+      storyArchived: "封存了故事",
+      storyUnarchived: "將故事移出了封存",
       lineDeleted: "刪除了這句",
       playerWordsChanged: "修改了玩家的稱呼",
       playerWordsRemoved: "移除了玩家的稱呼",
@@ -1318,7 +1324,7 @@ const zhTW: Dictionary = {
         title: "需要小修",
       },
       look: {
-        description: "沒找到可比的英文台詞。讀一遍，再決定保留還是丟棄。",
+        description: "沒找到可比的英文台詞，或者會取代既有譯文。讀一遍，再決定保留還是丟棄。",
         title: "需要看一下",
       },
     },
@@ -1383,6 +1389,17 @@ const zhTW: Dictionary = {
     noClientAfter: "。它的文字寫在每則台詞自己的頁面上。",
     noClientBefore: "台詞來自玩家的遊戲用戶端，但沒有用戶端執行於 ",
     noEnglishLine: "找不到英文台詞。",
+    pickEnglishLine: "選擇英文台詞",
+    changeEnglishLine: "變更",
+    pickThisLine: "選擇",
+    linePicked: "已選擇",
+    englishPicked: "英文（手動選擇）",
+    englishLineGone: "所選的英文台詞已不存在，請另選一句。",
+    searchEnglishLines: "搜尋此 NPC 的台詞",
+    noEnglishLines: "此 NPC 沒有這樣的英文台詞。",
+    notTranslatedYet: "尚未翻譯",
+    currentTranslation: "目前譯文",
+    replaceTranslation: "取代譯文",
     noRace: "沒有種族",
     nothingHere: "這裡沒有內容",
     nothingLeft: "沒有需要審核的內容了",
@@ -1442,6 +1459,7 @@ const zhTW: Dictionary = {
     openLine: "開啟該台詞",
     oursNow: "我們目前的",
     pickWording: "我們目前的 · 選擇它要改哪一段措辭",
+    pickSide: "我們目前的 · 玩家性別未知，請選擇它要改哪一個版本",
     classWordKept: "這個任務保留了自己的職業名 · 復原",
     classWordOwn: "$c 是這個任務自己的詞",
     stopPuttingBack: "不再把這個任務的職業名放回投稿裡",

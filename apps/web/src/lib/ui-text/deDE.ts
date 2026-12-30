@@ -168,6 +168,7 @@ const deDE: Dictionary = {
       places: "Orte",
       readables: "Lesetexte",
       bosses: "Bosse",
+      stories: "Geschichten",
     },
     categories: {
       pronunciation: "Wort falsch ausgesprochen",
@@ -771,6 +772,7 @@ const deDE: Dictionary = {
       readables: "Lesetexte",
       names: "Namen",
       barks: "Ausrufe",
+      stories: "Geschichten",
     },
     ledes: {
       quests:
@@ -782,6 +784,7 @@ const deDE: Dictionary = {
       readables:
         "Jedes Buch, jeder Brief und jede Tafel, Seite für Seite. Blizzards Worte, nur dort korrigiert, wo ein Sprecher stolpern würde.",
       barks: "Was NPCs sagen, wenn du ihr Fenster öffnest, schließt oder sie immer wieder anklickst, damit unsere Stimmen die des Spiels ersetzen können.",
+      stories: "Lagerfeuergeschichten, die ein Charakter Zeile für Zeile im Chat erzählt. Für Spoken geschrieben und für jedes Volk vertont, das sie erzählen kann.",
     },
   },
   /** Das Aktivitätsprotokoll: seine Filter, sein Leerzustand und seine Leiste. */
@@ -806,6 +809,7 @@ const deDE: Dictionary = {
       places: "Orte",
       bosses: "Bosse",
       readables: "Lesetexte",
+      stories: "Geschichten",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -865,6 +869,8 @@ const deDE: Dictionary = {
       textEditedVersion: "bearbeitete den Text (v{version})",
       textRestored: "stellte Text v{version} wieder her",
       textRetired: "zog Text v{version} zurück",
+      storyArchived: "archivierte die Geschichte",
+      storyUnarchived: "holte die Geschichte aus dem Archiv",
       lineDeleted: "löschte die Zeile",
       playerWordsChanged: "änderte die Worte, die für den Spieler gesagt werden",
       playerWordsRemoved: "entfernte die Worte, die für den Spieler gesagt werden",
@@ -1284,7 +1290,7 @@ const deDE: Dictionary = {
         title: "Braucht eine kleine Korrektur",
       },
       look: {
-        description: "Keine englische Zeile zum Vergleichen gefunden. Lies sie, dann behalte oder verwirf sie.",
+        description: "Keine englische Zeile zum Vergleichen gefunden, oder sie ersetzt eine andere Übersetzung. Lies sie, dann behalte oder verwirf sie.",
         title: "Will angesehen werden",
       },
     },
@@ -1349,6 +1355,17 @@ const deDE: Dictionary = {
     noClientAfter: ". Der Text steht auf der eigenen Seite jeder Zeile.",
     noClientBefore: "Zeilen kommen aus den Spielclients der Spieler, und ein Client läuft in ",
     noEnglishLine: "Keine englische Zeile gefunden.",
+    pickEnglishLine: "Englische Zeile wählen",
+    changeEnglishLine: "Ändern",
+    pickThisLine: "Wählen",
+    linePicked: "Gewählt",
+    englishPicked: "Englisch, von Hand gewählt",
+    englishLineGone: "Die gewählte englische Zeile gibt es nicht mehr. Wähl eine andere.",
+    searchEnglishLines: "Zeilen dieses NPCs durchsuchen",
+    noEnglishLines: "Dieser NPC hat keine solche englische Zeile.",
+    notTranslatedYet: "Noch nicht übersetzt",
+    currentTranslation: "Aktuelle Übersetzung",
+    replaceTranslation: "Übersetzung ersetzen",
     noRace: "kein Volk",
     nothingHere: "Hier ist nichts",
     nothingLeft: "Nichts mehr zu prüfen",
@@ -1452,6 +1469,7 @@ const deDE: Dictionary = {
     openLine: "Die Zeile öffnen",
     oursNow: "Unserer jetzt",
     pickWording: "Unserer jetzt · die Formulierung wählen, die es ändert",
+    pickSide: "Unserer jetzt · Geschlecht des Spielers unbekannt: die Seite wählen, die es ändert",
     classWordKept: "Klassenwort für diese Quest behalten · rückgängig",
     classWordOwn: "$c ist das eigene Wort dieser Quest",
     stopPuttingBack: "Das Klassenwort dieser Quest nicht mehr in Beiträge zurücksetzen",

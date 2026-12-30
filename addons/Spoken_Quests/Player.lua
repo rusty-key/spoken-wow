@@ -164,13 +164,21 @@ function Player:QuestFace(creature)
     return faces and creature and faces[creature] or nil
 end
 
+-- The appearance of the very NPC met. It never asks for their model, as 3D loads have hung the Forever
+-- client. Finding it is 32 model calls, and only the Large Window draws it.
+local function LookMet(soundData)
+    if SpokenEnv.Addon:DisplayStyle() ~= "classic" then return end
+    local guid = soundData.unitGUID
+    return SpokenEnv.StaticPortrait:LookOf(guid, Utils:GetBodyForGUID(guid), _G.SpokenNPCLooks)
+end
+
 local function PortraitFor(soundData)
     if soundData.unitIsObjectOrItem then return Faceless(soundData) end
     local creature = CreatureFor(soundData)
     return {
         kind = "model",
         creatureID = creature,
-        displayID = Player:QuestFace(creature),
+        displayID = Player:QuestFace(creature) or creature and LookMet(soundData),
         animation = 60,
         fallback = { kind = "texture", texture = BOOK },
     }

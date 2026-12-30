@@ -168,6 +168,7 @@ const ruRU: Dictionary = {
       places: "Локации",
       readables: "Книги",
       bosses: "Боссы",
+      stories: "Истории",
     },
     categories: {
       pronunciation: "Слово сказано неверно",
@@ -768,6 +769,7 @@ const ruRU: Dictionary = {
       readables: "Книги",
       names: "Имена",
       barks: "Реплики",
+      stories: "Истории",
     },
     ledes: {
       quests:
@@ -779,6 +781,7 @@ const ruRU: Dictionary = {
       readables:
         "Каждая книга, письмо и табличка, страница за страницей. Слова Blizzard, исправленные только там, где чтец споткнётся.",
       barks: "Что говорят NPC, когда вы открываете их окно, закрываете его или продолжаете щёлкать по ним, чтобы наши голоса звучали вместо игровых.",
+      stories: "Истории у костра, которые персонаж рассказывает в чате строка за строкой. Написаны для Spoken и озвучены для каждой расы, которая может их рассказать.",
     },
   },
   /** Журнал активности: его фильтры, пустое состояние и полоса со звуком. */
@@ -803,6 +806,7 @@ const ruRU: Dictionary = {
       places: "Локации",
       bosses: "Боссы",
       readables: "Книги",
+      stories: "Истории",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -861,6 +865,8 @@ const ruRU: Dictionary = {
       textEditedVersion: "исправил текст (v{version})",
       textRestored: "вернул текст v{version}",
       textRetired: "отозвал текст v{version}",
+      storyArchived: "отправил историю в архив",
+      storyUnarchived: "вернул историю из архива",
       lineDeleted: "удалил строку",
       playerWordsChanged: "изменил слова, которые говорятся за игрока",
       playerWordsRemoved: "убрал слова, которые говорились за игрока",
@@ -1325,7 +1331,7 @@ const ruRU: Dictionary = {
         title: "Нужна мелкая правка",
       },
       look: {
-        description: "Английской строки для сравнения не нашлось. Прочитайте и решите, оставить или отклонить.",
+        description: "Английской строки для сравнения не нашлось, или строка заменяет другой перевод. Прочитайте и решите, оставить или отклонить.",
         title: "Нужно посмотреть",
       },
     },
@@ -1390,6 +1396,17 @@ const ruRU: Dictionary = {
     noClientAfter: ". Его текст пишется на странице каждой строки.",
     noClientBefore: "Строки приходят из игровых клиентов игроков, а клиент не работает в ",
     noEnglishLine: "Английская строка не найдена.",
+    pickEnglishLine: "Выбрать английскую строку",
+    changeEnglishLine: "Изменить",
+    pickThisLine: "Выбрать",
+    linePicked: "Выбрана",
+    englishPicked: "Английский, выбран вручную",
+    englishLineGone: "Выбранной английской строки больше нет. Выберите другую.",
+    searchEnglishLines: "Поиск по строкам этого NPC",
+    noEnglishLines: "У этого NPC нет такой английской строки.",
+    notTranslatedYet: "Ещё не переведено",
+    currentTranslation: "Текущий перевод",
+    replaceTranslation: "Заменить перевод",
     noRace: "без расы",
     nothingHere: "Здесь ничего нет",
     nothingLeft: "Разбирать больше нечего",
@@ -1449,6 +1466,7 @@ const ruRU: Dictionary = {
     openLine: "Открыть строку",
     oursNow: "Наш сейчас",
     pickWording: "Наш сейчас: выберите формулировку, которую он меняет",
+    pickSide: "Наш сейчас: пол игрока неизвестен, выберите вариант, который он меняет",
     classWordKept: "Слово класса сохранено для этого задания: отменить",
     classWordOwn: "$c это собственное слово этого задания",
     stopPuttingBack: "Больше не возвращать слово класса этого задания в правки",

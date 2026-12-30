@@ -168,6 +168,7 @@ const frFR: Dictionary = {
       places: "Zones",
       readables: "Livres",
       bosses: "Boss",
+      stories: "Récits",
     },
     categories: {
       pronunciation: "Un mot mal prononcé",
@@ -768,6 +769,7 @@ const frFR: Dictionary = {
       readables: "Livres",
       names: "Noms",
       barks: "Répliques",
+      stories: "Récits",
     },
     ledes: {
       quests:
@@ -779,6 +781,7 @@ const frFR: Dictionary = {
       readables:
         "Chaque livre, lettre et plaque, page après page. Les mots de Blizzard, corrigés seulement là où un narrateur buterait.",
       barks: "Ce que disent les PNJ quand vous ouvrez leur fenêtre, la fermez ou cliquez sur eux sans cesse, pour que nos voix remplacent celles du jeu.",
+      stories: "Des récits au coin du feu qu'un personnage raconte dans la discussion, ligne après ligne. Écrits pour Spoken et doublés pour chaque race qui peut les raconter.",
     },
   },
   /** Le journal d'activité : ses filtres, son état vide et sa barre. */
@@ -803,6 +806,7 @@ const frFR: Dictionary = {
       places: "Zones",
       bosses: "Boss",
       readables: "Livres",
+      stories: "Récits",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -861,6 +865,8 @@ const frFR: Dictionary = {
       textEditedVersion: "a modifié le texte (v{version})",
       textRestored: "a restauré le texte v{version}",
       textRetired: "a retiré le texte v{version}",
+      storyArchived: "a archivé le récit",
+      storyUnarchived: "a sorti le récit des archives",
       lineDeleted: "a supprimé la réplique",
       playerWordsChanged: "a changé les mots dits pour le joueur",
       playerWordsRemoved: "a supprimé les mots dits pour le joueur",
@@ -1280,7 +1286,7 @@ const frFR: Dictionary = {
         title: "Demande une petite correction",
       },
       look: {
-        description: "Aucune réplique anglaise n'a été trouvée pour comparer. Lisez-la, puis gardez-la ou écartez-la.",
+        description: "Aucune réplique anglaise n'a été trouvée pour comparer, ou elle remplace une autre traduction. Lisez-la, puis gardez-la ou écartez-la.",
         title: "Demande un coup d'œil",
       },
     },
@@ -1345,6 +1351,17 @@ const frFR: Dictionary = {
     noClientAfter: ". Son texte est écrit sur la page propre à chaque réplique.",
     noClientBefore: "Les répliques viennent des clients de jeu des joueurs, et aucun client ne tourne en ",
     noEnglishLine: "Aucune réplique anglaise trouvée.",
+    pickEnglishLine: "Choisir la réplique anglaise",
+    changeEnglishLine: "Changer",
+    pickThisLine: "Choisir",
+    linePicked: "Choisie",
+    englishPicked: "Anglais, choisi à la main",
+    englishLineGone: "La réplique anglaise choisie n'existe plus. Choisissez-en une autre.",
+    searchEnglishLines: "Chercher dans les répliques de ce PNJ",
+    noEnglishLines: "Ce PNJ n'a pas de réplique anglaise de ce genre.",
+    notTranslatedYet: "Pas encore traduite",
+    currentTranslation: "Traduction actuelle",
+    replaceTranslation: "Remplacer la traduction",
     noRace: "aucune race",
     nothingHere: "Rien ici",
     nothingLeft: "Plus rien à relire",
@@ -1448,6 +1465,7 @@ const frFR: Dictionary = {
     openLine: "Ouvrir la réplique",
     oursNow: "Le nôtre",
     pickWording: "Le nôtre · choisissez la formulation qu'il modifie",
+    pickSide: "Le nôtre · genre du joueur inconnu : choisissez la version qu'il modifie",
     classWordKept: "Mot de classe conservé pour cette quête · annuler",
     classWordOwn: "$c est le mot propre de cette quête",
     stopPuttingBack: "Ne plus remettre le mot de classe de cette quête dans les contributions",

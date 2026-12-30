@@ -65,7 +65,7 @@ export const EN = {
         "Several NPCs can share one quest, such as the class trainers",
         "Names, and most classes and races, are read as “adventurer”",
       ],
-      browse: "Browse the quests",
+      browse: "Browse quests",
       position: "Position in the quests example",
     },
     gossip: {
@@ -76,14 +76,14 @@ export const EN = {
         "A guard line is shared by every guard that says it",
         "Silence NPC Voices mutes the game's own voice for the same NPC",
       ],
-      browse: "Browse the gossip",
+      browse: "Browse gossip",
       position: "Position in the gossip example",
     },
     places: {
       title: "Places",
       summary: "A narrator tells the lore of each zone and area as you enter it.",
       facts: ["Zone and subzone lore, one recording per place", "Starts when you cross into the area", "Available in ten languages"],
-      browse: "Browse the places",
+      browse: "Browse places",
       position: "Position in the places example",
     },
     readables: {
@@ -94,7 +94,7 @@ export const EN = {
         "Stop and Replay work on every line",
         "Book pages with no voice yet can be contributed",
       ],
-      browse: "Browse the readables",
+      browse: "Browse readables",
       position: "Position in the readables example",
     },
     bosses: {
@@ -105,7 +105,7 @@ export const EN = {
         "Shown once for each boss on each character",
         "Pick target or kill under Show a Boss's Story",
       ],
-      browse: "Browse the bosses",
+      browse: "Browse bosses",
       position: "Position in the bosses example",
     },
     examplesLabel: "{part} examples",
@@ -315,7 +315,7 @@ export const EN = {
   footer: {
     label: "Footer",
     releases: "Releases",
-    browse: "Browse the lines",
+    browse: "Browse lines",
     contribute: "Contribute",
     disclaimer:
       "Spoken is a fan project and is not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and the game artwork shown here belong to Blizzard Entertainment.",

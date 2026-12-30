@@ -1,0 +1,135 @@
+{
+  "id": "old-hatreds",
+  "title": "Orders from a Dead Man",
+  "teaser": "There's a white fort on Durotar's coast whose marines still follow a dead admiral's orders. This is how he died, and what his daughter chose.",
+  "teller": "horde",
+  "kind": "history",
+  "length": "medium",
+  "places": [
+    "Durotar",
+    "Dustwallow Marsh"
+  ],
+  "races": [
+    "orc",
+    "human"
+  ],
+  "sources": [
+    {
+      "title": "Old Hatreds - The Colonization of Kalimdor",
+      "url": "https://warcraft.wiki.gg/wiki/Old_Hatreds_-_The_Colonization_of_Kalimdor"
+    },
+    {
+      "title": "Daelin Proudmoore",
+      "url": "https://warcraft.wiki.gg/wiki/Daelin_Proudmoore"
+    },
+    {
+      "title": "Theramore Isle",
+      "url": "https://warcraft.wiki.gg/wiki/Theramore_Isle"
+    },
+    {
+      "title": "Tiragarde Keep",
+      "url": "https://warcraft.wiki.gg/wiki/Tiragarde_Keep"
+    }
+  ],
+  "parts": [
+    {
+      "title": "The White Fort",
+      "lines": [
+        {
+          "emote": "settles onto a log by the fire."
+        },
+        {
+          "say": "Ever ridden the coast past Razor Hill? There's a white fort out there on the red rocks. Sticks out like a bone."
+        },
+        {
+          "say": "Humans walk its walls, marines from across the sea, and they hate us like poison. Here's the thing, though. They're following orders from a dead man."
+        },
+        {
+          "say": "An old grunt in Razor Hill told me this one over a lot of grog. I still think about it."
+        },
+        {
+          "say": "The dead man's name was Daelin Proudmoore. Back in the old wars he was the humans' great admiral. Sank our ships like you'd swat flies."
+        },
+        {
+          "say": "But in one of those sea fights, orcs on red dragons tore apart a whole fleet of his. His eldest son, Derek, went down with it."
+        },
+        {
+          "emote": "stares into the flames."
+        },
+        {
+          "say": "After the battle they pulled a man out of the wreckage, and for a moment the old man let himself hope. Maybe Derek lived too. He didn't."
+        },
+        {
+          "say": "Some men bury a thing like that. He carried it for years, and then he carried it across an ocean."
+        }
+      ]
+    },
+    {
+      "title": "Sails on the Horizon",
+      "lines": [
+        {
+          "say": "So the wars end. Thrall brings our people here and calls the land Durotar. Down in the marsh, the humans build a stone port. Theramore."
+        },
+        {
+          "say": "Theramore was his daughter's. Jaina. She and Thrall had made a truce, and both of them meant it."
+        },
+        {
+          "say": "Then one day there are sails on the horizon. A whole fleet of them. Her father's."
+        },
+        {
+          "say": "He'd been at sea for months, hunting for her and anyone else who'd lived. And what's the first thing he finds on this shore? Orcs. Building homes."
+        },
+        {
+          "say": "He doesn't stop to ask questions. He hits our villages up and down the coast and throws up that white fort right on our doorstep."
+        },
+        {
+          "emote": "lets out a long breath."
+        },
+        {
+          "say": "Then he sails into Theramore and finds her alive. For about a heartbeat, he's the happiest man in the world."
+        },
+        {
+          "say": "Then he sees who she's been keeping company with. Friends of the Horde, right there beside her."
+        },
+        {
+          "say": "He won't even let her explain. Takes her city out from under her and turns it into his war camp."
+        },
+        {
+          "say": "So now she has to choose. Her father, or the peace."
+        }
+      ]
+    },
+    {
+      "title": "What She Chose",
+      "lines": [
+        {
+          "emote": "speaks more quietly now."
+        },
+        {
+          "say": "Think about it. Your own father on one side. On the other, orcs. To him, the same orcs who killed her brother."
+        },
+        {
+          "say": "She chose the peace. She helped Thrall, and the Horde fought its way into Theramore, right up to the Admiral's keep."
+        },
+        {
+          "say": "Thrall tried to talk to him, told him this wasn't the Horde he remembered. He wouldn't hear it. Came at them anyway, and a wanderer named Rexxar cut him down."
+        },
+        {
+          "say": "When it was over, she knelt by his body and asked him why he wouldn't listen. He never got to see he was wrong about us."
+        },
+        {
+          "say": "Thrall let her people go home in peace. That's why there's a truce, and why Theramore still stands down in the marsh."
+        },
+        {
+          "emote": "looks off into the dark."
+        },
+        {
+          "say": "But those marines in the white fort? Before he ever sailed, he'd written orders: keep fighting. They're still following them."
+        },
+        {
+          "say": "That's hate for you. Hold on to it long enough and it outlives you."
+        }
+      ]
+    }
+  ]
+}

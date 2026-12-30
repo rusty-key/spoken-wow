@@ -63,7 +63,7 @@ E.SoundUtils={WhyInaudible=function() end,IsMutedByPlayer=function() return fals
     MuteChannel=function() end,TestSound=function() return true end,
     PlaySound=function(_,clip) if clip.path=='missing' then return false end; clip.handle=1; return true end,
     StopSound=function(_,clip) clip.handle=nil end}
-E.StaticPortrait={Configure=function() return false end,Release=function() end,Resolved=function() return false end}
+E.StaticPortrait={OnlyFaceIsTrue=function() return false end,Configure=function() return false end,Release=function() end,Resolved=function() return false end}
 E.Portrait={Configure=function(_,frame) frame.active='mock-model' end}
 dofile(addons .. 'Spoken/UI/Actions.lua')
 dofile(addons .. 'Spoken/UI/PlaybackControl.lua')
@@ -1074,6 +1074,87 @@ do
         'a line the client cannot stop leaves its buttons faint and still')
     Q.CanBePaused=CanBePaused; S:UpdateControls()
     Check(S.pause:GetAlpha()==1 and S.pause.enabled==true,'...and live again with one it can')
+    Q:RemoveAllSoundsFromQueue(); Play(.6)
+    E.Addon:SetPlayerStyle(style); E.PlayerFrame:RefreshConfig(); T:RefreshConfig()
+end
+-- Right-Click to Skip: the subtitle hears the click without taking it.
+do
+    local style=E.Addon.db.profile.Frame.Style
+    E.Addon:SetPlayerStyle('subtitle'); E.PlayerFrame:RefreshConfig(); T:RefreshConfig()
+    WorldFrame=CreateFrame('Frame')
+    local focus=WorldFrame
+    local savedOver,savedFoci=MouseIsOver,GetMouseFoci
+    -- The pointer `beside` units in from the shadow's left edge.
+    local beside,facing=100,1
+    MouseIsOver=function(region,_,_,left) return region==S.shadow and beside>=(left or 0) end
+    GetPlayerFacing=function() return facing end
+    GetMouseFoci=function() return {focus} end
+    local first,second=Clip('rc1','The first line to skip.',20),Clip('rc2','The second line, waiting.',20)
+    local function Restart()
+        Q:RemoveAllSoundsFromQueue(); Play(.6)
+        source:Enqueue(first); source:Enqueue(second); Play(1)
+    end
+    local function Mouse(event,button)
+        if S.frame.events and S.frame.events[event] then S.frame:Fire('OnEvent',event,button) end
+    end
+    local function RightClick(during)
+        Mouse('GLOBAL_MOUSE_DOWN','RightButton'); Advance(.1)
+        if during then during() end
+        Mouse('GLOBAL_MOUSE_UP','RightButton')
+    end
+    local function Playing(clip) return Q:GetCurrentSound()==clip end
+    Restart()
+    Check(Playing(first) and S.clip==first,'the first line shows')
+    RightClick()
+    Check(Playing(first),'a right-click on the subtitles skips nothing until the setting is on')
+    cfg.SubtitleRightClickSkip=true
+    RightClick(function() Advance(.5) end)
+    Check(Playing(first),'a right button held, as to turn the camera, skips nothing')
+    RightClick(function() Mouse('GLOBAL_MOUSE_DOWN','LeftButton') end)
+    Check(Playing(first),'nor do both buttons')
+    RightClick(function() facing=1.5 end); facing=1
+    Check(Playing(first),'nor a quick flick that turns the character')
+    RightClick(function() cursor[1]=40 end); cursor[1]=0
+    Check(Playing(first),'nor a quick drag')
+    beside=30; RightClick(); beside=100
+    Check(Playing(first),'nor a right-click on the shadow past the words')
+    focus=S.moreHover; RightClick(); focus=WorldFrame
+    Check(Playing(first),'nor one on "+N"')
+    Q:PauseQueue(); RightClick()
+    Check(Playing(first) and Q:IsPaused(),'nor one while stopped, which would start the voice again')
+    Q:ResumeQueue(); Play(.1)
+    RightClick(function() Q:PauseQueue() end)
+    Check(Playing(first) and Q:IsPaused(),'nor one the line was stopped during')
+    Q:ResumeQueue(); Play(.1)
+    Q:RemoveAllSoundsFromQueue(); Play(.6)
+    held=true; source:Enqueue(first); source:Enqueue(second); Play(1)
+    Check(S.wanted and S.clip==first and not Q:IsPlaying(),'a line waiting for combat to end shows')
+    RightClick()
+    Check(Playing(first),'...and a right-click, as at an enemy behind it, does not drop it unheard')
+    held=false; Play(1.5)
+    Check(Q:IsPlaying(first),'...so it plays after')
+    beside=-1; RightClick(); beside=100
+    Check(Playing(first),'nor a right-click elsewhere')
+    focus=CreateFrame('Frame'); RightClick(); focus=WorldFrame
+    Check(Playing(first),'nor one on a panel over the subtitles')
+    RightClick(function() Q:Skip() end)
+    Check(Playing(second),'nor does a click begun on a line that has ended skip the next')
+    Restart()
+    -- North is both 0 and 2 pi; in an instance the facing is not told.
+    facing=.01
+    local skipped,Skip=0,E.Actions.Skip
+    E.Actions.Skip=function() skipped=skipped+1; return Skip() end
+    RightClick(function() facing=2*math.pi-.01 end)
+    Check(Playing(second) and skipped==1,'a quick right-click skips the line, through the Skip button\'s own function')
+    RightClick()
+    Check(Playing(second),'...and not the next one while the skipped words fade out')
+    E.Actions.Skip=Skip
+    facing=nil; Restart(); RightClick()
+    Check(Playing(second),'where the facing is not told a quick right-click still skips')
+    Check(S.frame.mouseEnabled==false,'the subtitle still takes no clicks from the game')
+    T:Reset()
+    Check(cfg.SubtitleRightClickSkip==false,'/sp transcript reset turns it off again')
+    MouseIsOver,GetMouseFoci,GetPlayerFacing=savedOver,savedFoci,nil
     Q:RemoveAllSoundsFromQueue(); Play(.6)
     E.Addon:SetPlayerStyle(style); E.PlayerFrame:RefreshConfig(); T:RefreshConfig()
 end

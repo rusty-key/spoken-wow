@@ -16,7 +16,7 @@ import { listReports, skippedIds } from "@/lib/reports/store";
 import { lineIdsOfAddress } from "@/lib/reports/target";
 import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import type { ReportGroup } from "@/lib/reports/rows";
-import { isSource } from "@/lib/sections";
+import { isLineSource } from "@/lib/sections";
 
 export const metadata: Metadata = { title: "Sort reports · Spoken" };
 
@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ params }: { params: Promise<{ lang: string; section: string }> }) {
   const lang = await pageLang(params);
   const { section } = await params;
-  if (!isSource(section)) notFound();
+  if (!isLineSource(section)) notFound();
   const session = await auth.api.getSession({ headers: await headers() });
   const viewer = await viewerOf(session);
   const queues = queuesOf(viewer, lang);

@@ -15,12 +15,14 @@
  * (compare.ts closeness), the first on a tie.
  *
  * A quest moment is matched as accept.ts's answersQuestMoment matches it -- the bare id or a
- * `:m`/`:f` variant -- and is "known" when any of them says the same. A greeting has no id to
- * match on (its id hashes the English text and the speaker's voice), so it is only ever known
- * or missing: known when the NPC that sent it already speaks a line saying it. A different
- * greeting from the same NPC is another line, never a correction of one. Spoken by an NPC drawn
- * as a body its voice is not, it is missing until that body is suggested to the site admin:
- * accepting the row is what suggests it (npc/suggestions.ts).
+ * `:m`/`:f` variant. A reader whose gender the addon sent is compared with their own side of a
+ * split wording alone, or a text saved on the wrong side would pass for known; without one,
+ * either side saying the same is "known". A greeting has no id to match on (its id hashes the
+ * English text and the speaker's voice), so it is only ever known or missing: known when the NPC
+ * that sent it already speaks a line saying it. A different greeting from the same NPC is
+ * another line, never a correction of one. Spoken by an NPC drawn as a body its voice is not, it
+ * is missing until that body is suggested to the site admin: accepting the row is what suggests
+ * it (npc/suggestions.ts).
  *
  * A readables row is compared through the readables matcher (book-match.ts): the same words on the page
  * it matches (the page a moderator named, if one did) are known, other words a correction. A zone has no text to compare.
@@ -39,7 +41,9 @@ import type { Contribution } from "./store";
 import { loadBookCorpus, matchBook } from "./book-match";
 import { closeness, sameLine } from "./compare";
 import type { ContributionStatus, Submission } from "./contributions";
+import { otherGender, sideOf, type ReaderGender } from "./gender";
 import { momentOf, wordingsOfMomentSql } from "./naming";
+import { readerGenderOf } from "./readers";
 
 export type CorpusText = { lineId: string; variant: number; text: string };
 
@@ -52,7 +56,8 @@ export type LineState =
   | { kind: "known"; lineId: string; variant: number }
   /**
    * The corpus's texts in the contribution's language: a quest moment's every wording, in
-   * order, one line apiece (a split wording by its first side), or a book page alone.
+   * order, or a book page alone. A split wording is its reader's side, or both sides where the
+   * reader's gender is unknown; in English, whose sides a correction writes together, one side.
    * `closest` indexes the one nearest the contribution's text.
    */
   | { kind: "changed"; wordings: CorpusText[]; closest: number };
@@ -107,10 +112,10 @@ function otherBody(row: Comparable, voiced: VoicedBodies | undefined): boolean {
 }
 
 /** A moment's wordings against a player's text: the one it matches, or the one it is closest to. */
-export function stateOfMoment(lines: CorpusText[], text: string): LineState {
-  const same = lines.find((line) => sameLine(line.text, text));
+export function stateOfMoment(lines: CorpusText[], text: string, lang: string, reader: ReaderGender | null): LineState {
+  const same = shownTo(reader, lines).find((line) => sameLine(line.text, text));
   if (same) return { kind: "known", lineId: same.lineId, variant: same.variant };
-  const wordings = oneLineEach(lines);
+  const wordings = wordingsFor(lines, lang, reader);
   return { kind: "changed", wordings, closest: closestOf(wordings, text) };
 }
 
@@ -134,7 +139,7 @@ export async function momentTexts(
   const { rows } = await (client ?? db()).query<{ locale: string; moment: string; lineId: string; variant: number; text: string }>(
     `select m."locale", m."moment", l."lineId", l."variant",
             coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text"
-       from unnest($1::text[], $2::text[]) as m ("locale", "moment")
+       from (select distinct * from unnest($1::text[], $2::text[]) as p ("locale", "moment")) m
        join ${tableOf(game, "quest_line")} l
          on l."lang" = m."locale" and l."isCurrent"
         and ${wordingsOfMomentSql(`l."questId"`, `l."source"`, `m."moment"`)}
@@ -151,11 +156,22 @@ export async function momentTexts(
   return found;
 }
 
-/** A moment's lines, one per wording and variant: the first of a wording split by player gender. */
-export function oneLineEach(lines: CorpusText[]): CorpusText[] {
+const wordingKey = (line: CorpusText) => `${momentOf(line.lineId)}|${line.variant}`;
+
+/** The lines `reader` hears: their side of each split wording, or the only side there is. */
+function shownTo(reader: ReaderGender | null, lines: CorpusText[]): CorpusText[] {
+  if (!reader) return lines;
+  const own = new Set(lines.filter((line) => sideOf(line.lineId) === reader).map(wordingKey));
+  return lines.filter((line) => sideOf(line.lineId) !== otherGender(reader) || !own.has(wordingKey(line)));
+}
+
+/** The lines of a moment a player's text may correct, as LineState's `wordings` lists them. */
+export function wordingsFor(lines: CorpusText[], lang: string, reader: ReaderGender | null): CorpusText[] {
+  const shown = shownTo(reader, lines);
+  if (lang !== BASE_LANG) return shown;
   const seen = new Set<string>();
-  return lines.filter((line) => {
-    const key = `${momentOf(line.lineId)}|${line.variant}`;
+  return shown.filter((line) => {
+    const key = wordingKey(line);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -280,7 +296,7 @@ export async function lineStates(game: Game, rows: readonly Comparable[]): Promi
     if (moment) {
       const lines = byMoment.get(`${row.locale}|${moment}`);
       if (!lines?.length) return MISSING;
-      return stateOfMoment(lines, text);
+      return stateOfMoment(lines, text, row.locale, readerGenderOf(row.meta));
     }
     const npcId = npcOf(row);
     const spoken = npcId === null ? undefined : byNpc.get(`${row.locale}|${npcId}`);

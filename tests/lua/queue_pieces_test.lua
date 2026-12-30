@@ -761,7 +761,7 @@ line = H.Clip({ pieces = "2 3 1.5" })
 quests:Enqueue(line)
 stub.Advance(3.0)
 Q:PauseQueue()
--- What WhyRefused reads, set alone: switching the part off for real would drop its lines.
+-- What RefusalOf reads, set alone: switching the part off for real would drop its lines.
 env.Addon.db.profile.Parts[quests.key] = false
 Expect("Play on a line paused at its sentence goes on from it, though a new line would be refused",
     tostring(Q:PlayNow(line, quests)) .. " " .. world.played[#world.played], "true " .. Piece(line, 2))

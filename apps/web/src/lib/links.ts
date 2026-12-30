@@ -1,4 +1,5 @@
 import type { Source } from "@/lib/sections";
+import { parseStoryLineId } from "@/lib/stories/naming";
 /**
  * Where one page sends you to another.
  *
@@ -94,6 +95,10 @@ export function reportHref(source: Source, target: string): string {
   return `/${source}/r/${target.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+export function storyHref(id: string): string {
+  return `/stories/${id}`;
+}
+
 /** The lexicon editor, with this name already filled in. */
 export function lexiconHref(grapheme: string): string {
   return `/lexicon?${new URLSearchParams({ grapheme })}`;
@@ -112,7 +117,15 @@ export function lexiconHref(grapheme: string): string {
  * on every line carrying the id, which is the set the report is about.
  */
 export function explorerHref(source: Source, lineId: string): string {
+  // A story is one page with all its lines, not a row of a list.
+  const story = source === "stories" ? parseStoryLineId(lineId) : null;
+  if (story) return `${storyHref(story.story)}#${story.key}`;
   return `/${source}?${new URLSearchParams({ line: lineId })}`;
+}
+
+/** For the plain ids players' packs send: the row without audio may be listed only as `{lineId}~{voice}`. */
+export function everyVoiceHref(lineId: string): string {
+  return `${explorerHref("quests", lineId)}&voices=1`;
 }
 
 /**

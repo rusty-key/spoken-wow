@@ -155,7 +155,7 @@ end
 local function Still(face, speaker)
     local guid = speaker.guid
     -- A quest-log GUID is made up, and names no unit.
-    if guid and UnitGUID and SetPortraitTexture and not string.find(guid, "^Creature%-0%-0%-0%-0%-") then
+    if guid and UnitGUID and SetPortraitTexture and not StaticPortrait.Synthetic(guid) then
         for _, unit in ipairs(UNITS) do
             if NotSecret(UnitGUID(unit)) == guid then
                 SetPortraitTexture(face.still, unit)

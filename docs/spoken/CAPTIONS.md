@@ -32,7 +32,7 @@ an in-game visual check.
 - `/sp rows 1` sets Rows at Once to one row; `/sp rows 2` to two.
 - `/sp settings` opens Spoken's page. Its rows for the captions are Show Narrator, Rows at Once,
   Word Size, Highlight Words, Type Words Out, Type Out By and **Auto-Scroll** (below), and for the
-  subtitles Subtitle Size, Sentences at Once, Shadow Behind Words, Show Name and Title, Hide
+  subtitles Subtitle Size, Right-Click to Skip, Sentences at Once, Shadow Behind Words, Show Name and Title, Hide
   Portrait and Show Progress Bar. Each style shows only the rows it reads.
 - Scroll over the captions in a window to read back or ahead; they hold there. Click the
   text to follow the recording again. With Ctrl held the wheel changes Window Size instead (Subtitle
@@ -41,7 +41,8 @@ an in-game visual check.
   begun on it skips nothing. Shift-right-click opens the Small Window's menu, or the settings over
   the other windows. With
   **Type Words Out** on, a row the voice has not reached yet shows blank until it does; turn
-  the setting off to read ahead. The subtitles cannot be scrolled by hand.
+  the setting off to read ahead. The subtitles cannot be scrolled by hand; with
+  **Right-Click to Skip** on (off by default) a quick right-click on them skips the line.
 - `/sp transcript reset` restores the caption and subtitle defaults and
   moves the subtitles back to where they start.
 

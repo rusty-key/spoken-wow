@@ -168,6 +168,7 @@ const esMX: Dictionary = {
       places: "Lugares",
       readables: "Libros",
       bosses: "Jefes",
+      stories: "Relatos",
     },
     categories: {
       pronunciation: "Pronunció mal una palabra",
@@ -768,6 +769,7 @@ const esMX: Dictionary = {
       readables: "Libros",
       names: "Nombres",
       barks: "Frases",
+      stories: "Historias",
     },
     ledes: {
       quests:
@@ -779,6 +781,7 @@ const esMX: Dictionary = {
       readables:
         "Cada libro, carta y placa, página por página. Las palabras de Blizzard, corregidas solo donde un narrador tropezaría.",
       barks: "Lo que dicen los PNJ al abrir su ventana, cerrarla o seguir haciéndoles clic, para que nuestras voces sustituyan a las del juego.",
+      stories: "Historias de fogata que un personaje cuenta en el chat, línea por línea. Escritas para Spoken, con voz para cada raza que puede contarlas.",
     },
   },
   /** El registro de actividad: sus filtros, su estado vacío y su barra de reproducción. */
@@ -803,6 +806,7 @@ const esMX: Dictionary = {
       places: "Lugares",
       bosses: "Jefes",
       readables: "Libros",
+      stories: "Relatos",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -861,6 +865,8 @@ const esMX: Dictionary = {
       textEditedVersion: "editó el texto (v{version})",
       textRestored: "restauró el texto v{version}",
       textRetired: "retiró el texto v{version}",
+      storyArchived: "archivó el relato",
+      storyUnarchived: "sacó el relato del archivo",
       lineDeleted: "eliminó la línea",
       playerWordsChanged: "cambió las palabras que se dicen para el jugador",
       playerWordsRemoved: "quitó las palabras que se dicen para el jugador",
@@ -1280,7 +1286,7 @@ const esMX: Dictionary = {
         title: "Necesita una corrección pequeña",
       },
       look: {
-        description: "No se encontró una línea en inglés para compararla. Léela y luego consérvala o descártala.",
+        description: "No se encontró una línea en inglés para compararla, o reemplaza otra traducción. Léela y luego consérvala o descártala.",
         title: "Necesita una revisión",
       },
     },
@@ -1345,6 +1351,17 @@ const esMX: Dictionary = {
     noClientAfter: ". Su texto se escribe en la página de cada línea.",
     noClientBefore: "Las líneas vienen de los clientes de los jugadores, y no hay ningún cliente en ",
     noEnglishLine: "No se encontró una línea en inglés.",
+    pickEnglishLine: "Elegir la línea en inglés",
+    changeEnglishLine: "Cambiar",
+    pickThisLine: "Elegir",
+    linePicked: "Elegida",
+    englishPicked: "Inglés, elegido a mano",
+    englishLineGone: "La línea en inglés elegida ya no existe. Elige otra.",
+    searchEnglishLines: "Buscar en las líneas de este PNJ",
+    noEnglishLines: "Este PNJ no tiene una línea en inglés así.",
+    notTranslatedYet: "Aún sin traducir",
+    currentTranslation: "Traducción actual",
+    replaceTranslation: "Reemplazar la traducción",
     noRace: "sin raza",
     nothingHere: "Aquí no hay nada",
     nothingLeft: "No queda nada por revisar",
@@ -1448,6 +1465,7 @@ const esMX: Dictionary = {
     openLine: "Abrir la línea",
     oursNow: "La nuestra ahora",
     pickWording: "La nuestra ahora · elige la redacción que cambia",
+    pickSide: "La nuestra ahora · no se sabe el género del jugador: elige la versión que cambia",
     classWordKept: "Palabra de clase conservada para esta misión · deshacer",
     classWordOwn: "$c es la palabra propia de esta misión",
     stopPuttingBack: "Dejar de regresar la palabra de clase de esta misión a las contribuciones",

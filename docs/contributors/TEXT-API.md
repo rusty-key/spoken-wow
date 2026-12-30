@@ -351,7 +351,7 @@ asked. Who sent a contribution is never included.
 | Field | Meaning |
 |---|---|
 | `kind` | `new`: the site has no such line. `correction`: it has other text, listed in `wordings`. `known`: it already says this, so there is nothing to do |
-| `wordings`, `closest` | what the site says now (`text`), the game's own text the player's was compared with (`printed`), and the index of the wording nearest the player's text. Where `text` and `printed` differ, someone edited the line |
+| `wordings`, `closest` | what the site says now (`text`), the game's own text the player's was compared with (`printed`), and the index of the wording nearest the player's text. A translation's line split by player gender lists the reader's side (`:m` or `:f`), or both sides where `readerGender` is null. Where `text` and `printed` differ, someone edited the line |
 | `englishText` | the English line it translates, where there is one |
 | `book` | for `readables`, the page it was matched to, and the candidates when that is ambiguous |
 | `waiting` | why accepting would be refused until an admin acts, such as an NPC with no known voice |
@@ -379,8 +379,9 @@ With `accepted` you may send:
 - `as`: `new` (the default), `fix` to replace our text, or `wording` to keep ours and add the
   player's beside it (quests only). A `correction` is accepted only with `fix` or `wording`, so a line
   that gained text since you read it is never overwritten by accident.
-- With `fix`: `lineId` and `variant`, the wording to replace, else the closest; `split`, `m` or `f`,
-  to keep both, the player's text for that player gender; and `drops`, the tokens a refusal listed in
+- With `fix`: `lineId` and `variant`, the wording to replace, else the closest. They are required where
+  `wordings` lists both the `:m` and the `:f` side, unless the text has a `$G`, which replaces both.
+  Also `split`, `m` or `f`, to keep both, the player's text for that player gender; and `drops`, the tokens a refusal listed in
   `dropped` that our line has wrongly.
 - `bookMatch`: the `book.match` you read. Accepting is refused if the row matches another page by then.
 
@@ -427,6 +428,112 @@ Send a `status`, or `as` to accept the game's text: `new`, `fix` (with optional 
 and `drops`) or `wording`, as for a contribution. Accepting needs **text** and marks the report
 `fixed`. Text already accepted is refused, so a repeated request never undoes a later edit. If it is refused, the text may stay stored as a new contribution, and the error names it.
 Nothing here makes audio.
+
+## Stories
+
+Campfire stories are for site admins until they are released; anybody else gets a 404. They are in
+English and for Classic only, so use an `enUS` token. Writing needs **text**.
+
+A story is one document. You send it whole, and each save is a version:
+
+```json
+{
+  "title": "Mankrik's Wife",
+  "teaser": "Shown in lists, never spoken.",
+  "teller": "horde",
+  "kind": "local",
+  "length": "short",
+  "places": ["The Barrens"],
+  "races": ["orc"],
+  "sources": [{ "title": "Mankrik", "url": "https://warcraft.wiki.gg/wiki/Mankrik" }],
+  "parts": [
+    {
+      "title": "He Asks Everybody",
+      "lines": [
+        { "say": "Most folk nod and keep walking." },
+        { "emote": "pokes at the embers with a stick." }
+      ]
+    }
+  ]
+}
+```
+
+- `teller` is `horde`, `alliance` or `any`. `kind` is `local`, `history` or `legend`. `length` is
+  `short`, `medium` or `long`.
+- `places` takes a zone's English name or its map id, and is stored as the id. An empty list means the
+  story belongs anywhere.
+- A line is one chat message of at most 255 bytes: `say`, `yell` or `emote`. Emotes are never voiced.
+- The story's id is in the address: lowercase words joined by dashes. It cannot be changed later.
+
+Create a story, with the document above in `story.json`:
+
+```sh
+jq '{story: ., note: "first draft"}' story.json |
+  curl -X PUT -H "Authorization: Bearer $SPOKEN_TOKEN" --json @- \
+    "https://spoken.quest/api/v1/stories/mankriks-wife"
+```
+
+The answer holds the stored document, in which every line has an `id`. To change the story, read it,
+edit `story`, and send it back with the version you read:
+
+```sh
+curl -H "Authorization: Bearer $SPOKEN_TOKEN" \
+  "https://spoken.quest/api/v1/stories/mankriks-wife" > stored.json
+# edit .story in stored.json, then
+jq '{story, expectedVersion: .version}' stored.json |
+  curl -X PUT -H "Authorization: Bearer $SPOKEN_TOKEN" --json @- \
+    "https://spoken.quest/api/v1/stories/mankriks-wife"
+```
+
+**Keep the line ids.** A line's audio belongs to its id. A line sent back with its id keeps its
+audio history however you reword or move it. A line sent without one is matched by its exact words,
+and is a new line when they differ. Never make an id up: one the site did not give out is refused.
+
+`kept`, `added` and `removed` count the lines, and `warnings` names lines whose words are already
+said elsewhere. `wrote` is `false` when nothing changed. Add `"dryRun": true` to get the same answer
+without saving. The ids it gives new lines are not kept, so to save, send your own document again and not
+the one in the answer.
+
+| Status | Meaning |
+|---|---|
+| 409 | `expectedVersion` is missing or old, or the story is archived. `currentVersion` is the one to read again |
+| 413 | the request is over 256 KB |
+| 422 | the story cannot be saved. `problems` lists each `path` and `message` |
+
+`GET /api/v1/stories` lists the stories, and `?archived=1` the archived ones.
+`GET /api/v1/stories/{id}/versions` gives the history, and `?version=2` one version's document.
+`POST /api/v1/stories/{id}/restore` with `{"version": 2}` makes that version current again.
+`POST /api/v1/stories/{id}/archive` with `{"archived": true}` hides a story and refuses edits;
+`false` brings it back. *Undoing a run* does not cover stories: restore does.
+
+### Voicing a story
+
+A story is voiced once for each teller: a race and gender that can tell it, as `orc-male`. A site
+admin picks the tellers on the Stories page. `GET /api/v1/stories/{id}` answers with `clips`, one per
+spoken line and teller, and the list counts them for each story. A clip's `state` is one of these:
+
+| State | Meaning |
+|---|---|
+| `ready` | its audio says the line's words in the teller's voice |
+| `outdated` | the words or the voice changed since |
+| `missing` | it was never voiced |
+| `no-voice` | the teller has no voice yet |
+
+`dirty` means that a pronunciation the clip uses changed after it was made.
+
+`POST /api/v1/stories/generate` queues audio with a generate token, on your key and within your limits:
+
+```sh
+curl -H "Authorization: Bearer $SPOKEN_TOKEN" \
+  --json '{"items": [{"id": "mankriks-wife"}], "tellers": ["orc-male"], "dryRun": true}' \
+  https://spoken.quest/api/v1/stories/generate
+```
+
+- `items` holds up to 1000 of `{id}`: a story's id, a line's (`st:mankriks-wife:ab12cd34`) or a clip's.
+- `tellers` narrows it to those tellers. Leave it out for all of them.
+- `only` is `needed` unless you send `all`, which voices ready clips again and pays for them again.
+- `label` and `dryRun` work as in `POST /api/v1/{section}/generate`, and so does the answer. Do a dry
+  run first: a long story told by eight tellers is several hundred clips.
 
 ## Undoing a run
 

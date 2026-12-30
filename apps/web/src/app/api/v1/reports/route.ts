@@ -1,6 +1,6 @@
 import { isCategory, isStatus, queuesOf, type Category, type Status } from "@/lib/reports/reports";
 import { reportPage } from "@/lib/reports/store";
-import { isSource, type Source } from "@/lib/sections";
+import { isLineSource, type LineSource } from "@/lib/sections";
 import { withToken } from "@/lib/text-api/guard";
 import { noQueue, reportItem } from "@/lib/text-api/reports";
 import { cut, parsePage } from "@/lib/text-api/triage";
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     if (queues.length === 0) return noQueue(lang);
     const page = parsePage(request, {
       status: { test: isStatus },
-      section: { test: isSource },
+      section: { test: isLineSource },
       category: { test: isCategory },
       lineId: { test: (value) => value !== "" && !hasNul(value) },
     });
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
       queues,
       {
         status: filter.status as Status | undefined,
-        source: filter.section as Source | undefined,
+        source: filter.section as LineSource | undefined,
         category: filter.category as Category | undefined,
         lineId: filter.lineId,
       },

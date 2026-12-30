@@ -6,10 +6,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { GrantsProvider } from "@/components/GrantsProvider";
 import { LangProvider } from "@/components/LangProvider";
 
+import { guardLeaving } from "@/lib/leave-guard";
+
 import UserMenu from "./UserMenu";
 
 const address = vi.hoisted(() => ({ path: "/enUS/quests" }));
 const viewer = vi.hoisted(() => ({ role: "admin", grants: [] as { lang: string; capability: string }[] }));
+
+const signOut = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -18,7 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth-client", () => ({
   useSession: () => ({ data: { user: { id: "owner", email: "owner@example.invalid", role: viewer.role } }, isPending: false }),
-  signOut: async () => {},
+  signOut,
 }));
 
 const teams = [
@@ -83,4 +87,14 @@ test("a maintainer of another language is not offered this one's NPCs", async ()
   await menuLinks("/enUS/quests");
   await waitFor(() => expect(screen.getAllByRole("link").map((link) => link.textContent)).toContain("Admin"));
   expect(screen.getAllByRole("link").map((link) => link.textContent)).not.toContain("NPCs");
+});
+
+test("signing out asks the page's leave first", async () => {
+  await menuLinks("/enUS/quests");
+  const release = guardLeaving(() => false);
+  await userEvent.setup().click(screen.getAllByRole("button", { name: "Sign out" })[0]);
+  expect(signOut).not.toHaveBeenCalled();
+  release();
+  await userEvent.setup().click(screen.getAllByRole("button", { name: "Sign out" })[0]);
+  expect(signOut).toHaveBeenCalledOnce();
 });

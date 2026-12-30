@@ -168,6 +168,7 @@ const ptBR: Dictionary = {
       places: "Lugares",
       readables: "Livros",
       bosses: "Chefes",
+      stories: "Histórias",
     },
     categories: {
       pronunciation: "Pronunciou uma palavra errado",
@@ -769,6 +770,7 @@ const ptBR: Dictionary = {
       readables: "Livros",
       names: "Nomes",
       barks: "Falas",
+      stories: "Histórias",
     },
     ledes: {
       quests:
@@ -780,6 +782,7 @@ const ptBR: Dictionary = {
       readables:
         "Cada livro, carta e placa, página por página. As palavras da Blizzard, corrigidas só onde um narrador tropeçaria.",
       barks: "O que os PNJs dizem quando você abre a janela deles, fecha ou continua clicando, para que nossas vozes substituam as do jogo.",
+      stories: "Histórias de fogueira que um personagem conta no bate-papo, linha por linha. Escritas para o Spoken, com voz para cada raça que pode contá-las.",
     },
   },
   /** A página de relatórios: a fila de queixas dos jogadores, e a fila de ordem. */
@@ -1071,7 +1074,7 @@ const ptBR: Dictionary = {
         title: "Precisa de um pequeno conserto",
       },
       look: {
-        description: "Nenhuma fala em inglês foi encontrada para comparar. Leia e então mantenha ou descarte.",
+        description: "Nenhuma fala em inglês foi encontrada para comparar, ou ela substitui outra tradução. Leia e então mantenha ou descarte.",
         title: "Precisa de uma olhada",
       },
     },
@@ -1136,6 +1139,17 @@ const ptBR: Dictionary = {
     noClientAfter: ". O texto dele é escrito na página de cada fala.",
     noClientBefore: "As falas vêm dos clientes de jogo dos jogadores, e nenhum cliente roda em ",
     noEnglishLine: "Nenhuma fala em inglês encontrada.",
+    pickEnglishLine: "Escolher a fala em inglês",
+    changeEnglishLine: "Trocar",
+    pickThisLine: "Escolher",
+    linePicked: "Escolhida",
+    englishPicked: "Inglês, escolhido à mão",
+    englishLineGone: "A fala em inglês escolhida não existe mais. Escolha outra.",
+    searchEnglishLines: "Buscar nas falas deste NPC",
+    noEnglishLines: "Este NPC não tem nenhuma fala em inglês assim.",
+    notTranslatedYet: "Ainda não traduzida",
+    currentTranslation: "Tradução atual",
+    replaceTranslation: "Substituir a tradução",
     noRace: "sem raça",
     nothingHere: "Nada aqui",
     nothingLeft: "Nada mais para revisar",
@@ -1233,6 +1247,7 @@ const ptBR: Dictionary = {
       places: "Lugares",
       bosses: "Chefes",
       readables: "Livros",
+      stories: "Histórias",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -1291,6 +1306,8 @@ const ptBR: Dictionary = {
       textEditedVersion: "editou o texto (v{version})",
       textRestored: "restaurou o texto v{version}",
       textRetired: "retirou o texto v{version}",
+      storyArchived: "arquivou a história",
+      storyUnarchived: "tirou a história do arquivo",
       lineDeleted: "excluiu a fala",
       playerWordsChanged: "mudou as palavras ditas para o jogador",
       playerWordsRemoved: "removeu as palavras ditas para o jogador",
@@ -1449,6 +1466,7 @@ const ptBR: Dictionary = {
     openLine: "Abrir a fala",
     oursNow: "O nosso agora",
     pickWording: "O nosso agora · escolha a redação que ele altera",
+    pickSide: "O nosso agora · gênero do jogador desconhecido: escolha a versão que ele altera",
     classWordKept: "Palavra de classe mantida para esta missão · desfazer",
     classWordOwn: "$c é a palavra própria desta missão",
     stopPuttingBack: "Parar de colocar a palavra de classe desta missão de volta nas contribuições",

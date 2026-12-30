@@ -23,6 +23,7 @@ import { countRecent, createReport, reportGame } from "@/lib/reports/store";
 import { envelopeFor } from "@/lib/reports/context";
 import { isContributionEnvelope, type Envelope } from "@/lib/contributions/envelope";
 import { keepClassWords } from "@/lib/contributions/class-words";
+import { dedupFor } from "@/lib/contributions/readers";
 import { submissionFrom } from "@/lib/contributions/submission";
 import {
   CONTRIBUTION_WINDOW_MS,
@@ -39,7 +40,7 @@ import { lineByPath as bossByPath } from "@/lib/bosses/catalogue";
 import { gameOfBuild, GAME_LABELS, type Game } from "@/lib/game";
 import { gameParam } from "@/lib/reports/reading";
 import { NoTeamError } from "@/lib/teams/store";
-import { type Source, isSource } from "@/lib/sections";
+import { type LineSource, isLineSource, isSource } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -69,8 +70,11 @@ export async function POST(request: Request) {
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
 
+  if (isSource(body.source) && !isLineSource(body.source)) {
+    return Response.json({ error: `${body.source} takes no reports` }, { status: 400 });
+  }
   // Absent means quests, so a client that predates the second section keeps working.
-  const source: Source = isSource(body.source) ? body.source : "quests";
+  const source: LineSource = isLineSource(body.source) ? body.source : "quests";
 
   // parseEnvelope refuses anything past its own MAX_BYTES before reading it.
   const envelope = envelopeFor(body.context, source);
@@ -197,7 +201,7 @@ async function contributeMissing(
   if (recent >= CONTRIBUTIONS_PER_HOUR) return;
   const [state] = await intakeStates(game, [submission]);
   if (state?.kind !== "known") {
-    await storeSubmission(game, submission, { ...identity, body: complaint });
+    await storeSubmission(game, { ...submission, dedup: dedupFor(submission, state) }, { ...identity, body: complaint });
   }
   await recordContributionHit(identity.ip);
 }

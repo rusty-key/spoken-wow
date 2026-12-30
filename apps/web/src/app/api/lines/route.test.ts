@@ -104,6 +104,7 @@ describe("DELETE /api/lines", () => {
     await seedQuest("enUS");
     expect((await remove("quests", QUEST, "deDE")).status).toBe(404);
     expect((await remove("nonsense", QUEST)).status).toBe(400);
+    expect((await remove("stories", "st:a-tale:k3f9x2ma")).status).toBe(400);
   });
 
   it("deletes a quest line's every version, speaker and ignore in one language, and no other", async () => {

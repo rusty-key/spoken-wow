@@ -2,6 +2,7 @@
  * The API describing itself, so a maintainer can hand an agent one URL and a token.
  */
 import { RESOLVE_MANY_MAX } from "@/lib/contributions/contributions";
+import { seesFeature } from "@/lib/features";
 import { MAX_OVERRIDE_LENGTH } from "@/lib/quests/override";
 import { MAX_ITEMS, MAX_NAME, MAX_TEXT } from "@/lib/text-api/apply";
 import { withToken } from "@/lib/text-api/guard";
@@ -9,6 +10,16 @@ import { sections } from "@/lib/text-api/index";
 import { PAGE_SIZE } from "@/lib/text-api/respond";
 
 export const dynamic = "force-dynamic";
+
+const STORY_ENDPOINTS = {
+  "GET /api/v1/stories": "Campfire stories, by title. ?archived=1 lists the archived ones instead. English tokens only, as for every story route.",
+  "GET /api/v1/stories/{id}": "One story: its document, its version and where each clip's audio stands.",
+  "PUT /api/v1/stories/{id}": "Create a story, or replace it whole: {story, expectedVersion?, note?, dryRun?}. Replacing needs expectedVersion. Send line ids back so a reworded line keeps its audio history. Needs text.",
+  "POST /api/v1/stories/generate": "Queue audio: {items: [{id}], tellers?, only?, label?, dryRun?}. An id is a story's, a line's or a clip's. Only what needs voicing, unless only is all. Needs generate.",
+  "GET /api/v1/stories/{id}/versions": "Its history, newest first. ?version= gives one version's document.",
+  "POST /api/v1/stories/{id}/restore": "Make an earlier version current again: {version}. Needs text.",
+  "POST /api/v1/stories/{id}/archive": "Hide a story and refuse edits, or bring it back: {archived: true | false}. Needs text.",
+};
 
 export async function GET(request: Request) {
   return withToken(request, { need: "any" }, async (context) =>
@@ -57,6 +68,7 @@ export async function GET(request: Request) {
         "GET /api/v1/reports": "Reports players filed, in id order: ?status=, ?section=, ?category=, ?lineId=, cursor, limit. Text reports need text, audio reports need edit; only the owner's are listed.",
         "GET /api/v1/reports/{id}": "One report, and what its text would do as a contribution.",
         "POST /api/v1/reports/{id}/resolve": "Answer one: {status: open | minor | fixed | not_an_issue}, or {as: new | fix | wording, lineId?, variant?, drops?} to accept its text, which also marks it fixed and needs text.",
+        ...(seesFeature(context.role, "stories") ? STORY_ENDPOINTS : {}),
       },
       notes: [
         "The language always comes from the token.",

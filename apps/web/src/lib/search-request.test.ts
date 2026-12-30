@@ -6,6 +6,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
+import { everyVoiceHref } from "./links";
 import { filtersFromParams } from "./search-request";
 
 // The zones on offer are the vouched sightings'; one is enough to read a zone by.
@@ -21,6 +22,12 @@ describe("filtersFromParams", () => {
   it("leaves the line filter out when the param is absent or empty", async () => {
     expect((await filtersFromParams(new URLSearchParams(""), "enUS")).line).toBeUndefined();
     expect((await filtersFromParams(new URLSearchParams("line="), "enUS")).line).toBeUndefined();
+  });
+
+  it("reads the every-voice flag a Missing audio link carries", async () => {
+    const { searchParams } = new URL(everyVoiceHref("q:374:accept"), "https://spoken.quest");
+    expect(await filtersFromParams(searchParams, "enUS")).toMatchObject({ line: "q:374:accept", everyVoice: true });
+    expect((await filtersFromParams(new URLSearchParams("line=q:374:accept"), "enUS")).everyVoice).toBe(false);
   });
 
   it("reads the filter that leaves out narrator lines", async () => {

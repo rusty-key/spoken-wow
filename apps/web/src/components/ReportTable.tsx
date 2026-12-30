@@ -68,7 +68,7 @@ import { SECTION_LABELS } from "@/lib/releases/sections";
 import type { ResultLine as BossLine } from "@/lib/bosses/search";
 import { placesSection } from "@/components/places/sections";
 import { bossesSection } from "@/components/bosses/sections";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 
 
@@ -81,7 +81,7 @@ const CATEGORY_OPTIONS = CATEGORIES.map((category) => ({
 
 
 /** One line of one corpus. Reports from all three share this table and its player. */
-function lineKey(source: Source, lineId: string): string {
+function lineKey(source: LineSource, lineId: string): string {
   return `${source}:${lineId}`;
 }
 
@@ -154,7 +154,7 @@ export default function ReportTable({
    */
   const [lines, setLines] = useState<Record<string, SourceLine | null>>({});
   /** The line the transport bar is pointed at, or null before anything has been played. */
-  const [playing, setPlaying] = useState<{ source: Source; lineId: string } | null>(null);
+  const [playing, setPlaying] = useState<{ source: LineSource; lineId: string } | null>(null);
   /**
    * Bumped by every press of a play button, including one that resumes the line already loaded.
    *
@@ -181,7 +181,7 @@ export default function ReportTable({
   const requests = useRef(new Map<string, Promise<SourceLine | null>>());
 
   const load = useCallback(
-    (reportSource: Source, lineId: string, fresh = false): Promise<SourceLine | null> => {
+    (reportSource: LineSource, lineId: string, fresh = false): Promise<SourceLine | null> => {
       const key = lineKey(reportSource, lineId);
       const known = requests.current.get(key);
       if (known && !fresh) return known;

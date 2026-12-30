@@ -609,6 +609,11 @@ local function Build()
     Requires(size, Narrator, L.REASON_NARRATOR)
     Only(layout:Checkbox(L.OPT_LOCK_FRAME, nil,
         function() return cfg().LockFrame end, function(v) cfg().LockFrame = v end, Told(refresh)), Shown)
+    local rightClick = layout:Checkbox(L.OPT_SUBTITLE_RIGHT_CLICK, L.OPT_SUBTITLE_RIGHT_CLICK_TIP,
+        function() return transcript().SubtitleRightClickSkip end,
+        function(v) transcript().SubtitleRightClickSkip = v end)
+    Only(rightClick, Subtitles)
+    Requires(rightClick, Narrator, L.REASON_NARRATOR)
     -- Nothing on the windows or the subtitles shows their wheel shortcuts.
     local wheel = layout:Note(L.WINDOW_WHEEL_HINT, nil, 40)
     Only(wheel, function() return Small() or DUI() or Subtitles() end)

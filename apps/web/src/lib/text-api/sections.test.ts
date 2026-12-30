@@ -23,7 +23,7 @@ import { sections } from "./index";
 import { listSql } from "./quests";
 import { parseList } from "./respond";
 import { createFixtures, LANG, type Fixtures } from "./testing";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 import { keyOf, type Page, type TextItem } from "./types";
 
@@ -40,7 +40,7 @@ afterAll(async () => {
   await closeDb();
 });
 
-async function all(section: Source, filter: Record<string, string>, limit = 500): Promise<TextItem[]> {
+async function all(section: LineSource, filter: Record<string, string>, limit = 500): Promise<TextItem[]> {
   const items: TextItem[] = [];
   let cursor: string | null = null;
   do {

@@ -162,4 +162,51 @@ stub.Secrets()
 Expect("a secret GUID raises nothing and asks for nothing", stub.SetUnitCount(), calls)
 world.npcGUID = "Creature-0-0-0-0-1234-0"
 
+-- The portrait is a 3D model where the look of the NPC met is certain, and their captured face where
+-- it is not: an id alone draws any of its looks. The looks' bodies are the shipped list's.
+do
+    dofile(QUESTS .. "Data/NPCLooks.lua")
+    local HUMAN_WOMAN, HUMAN_MAN, MAN, WOMAN = 119563, 119940, 3167, 5446
+    pack.BodyByModelFileID = { [HUMAN_MAN] = "human-male", [HUMAN_WOMAN] = "human-female" }
+    local otherMan, unlisted = nil, 999999
+    for look, body in pairs(_G.SpokenNPCLooks) do
+        if body == "human-male" and look ~= MAN then otherMan = look; break end
+    end
+    world.ownDisplay = 49
+    _G.SpokenEnv.Addon:SetPlayerStyle("classic")
+    local spawn = 0
+    local function Shown(creature, displays, modelFile)
+        spawn = spawn + 1
+        local guid = "Creature-0-1-0-1-" .. creature .. "-00000000" .. (10 + spawn)
+        world.creatureDisplays[creature] = displays
+        world.modelFileID = modelFile
+        if modelFile then VO.NPCModel:Prime(guid, "npc"); stub.FinishModelLoad() end
+        calls = stub.SetUnitCount()
+        local clip = { event = VO.Enums.SoundEvent.Gossip, unitGUID = guid, name = "Guard", text = "Hail." }
+        VO.Player:Prepare(clip)
+        Expect("...with no 3D load of its own", stub.SetUnitCount(), calls)
+        return clip.present.portrait.displayID
+    end
+    Expect("a guard met as a man is drawn as the man", Shown(9068, { MAN, WOMAN }, HUMAN_MAN), MAN)
+    Expect("...and one met as a woman as the woman", Shown(9068, { MAN, WOMAN }, HUMAN_WOMAN), WOMAN)
+    Expect("one whose model is not read has no certain look", Shown(9068, { MAN, WOMAN }), nil)
+    Expect("two men it could be are no certain look", Shown(9069, { MAN, otherMan, WOMAN }, HUMAN_MAN), nil)
+    Expect("nor is one beside a look of no known body", Shown(9073, { MAN, unlisted }, HUMAN_MAN), nil)
+    Expect("a creature of one look needs no model read", Shown(9070, { WOMAN }), WOMAN)
+    Expect("the only look seen is not theirs where their body is another's", Shown(9075, { MAN }, HUMAN_WOMAN), nil)
+    Expect("...and the looks are asked for again, the rare one seen now", Shown(9075, { MAN, WOMAN }, HUMAN_WOMAN), WOMAN)
+    world.displaysUncached = true
+    Expect("a creature the client has not cached has none yet", Shown(9071, { WOMAN }), nil)
+    world.displaysUncached = false
+    Expect("...and has it once cached", Shown(9071, { WOMAN }), WOMAN)
+    Expect("a look left from the creature before is not taken for this one's", Shown(9074, { WOMAN }), nil)
+    Expect("...however often it is asked", Shown(9074, { WOMAN }), nil)
+    Expect("a stand-in, the player's own look, is not taken for the creature's", Shown(9072, { 49 }), nil)
+    _G.SpokenEnv.Addon:SetPlayerStyle("minimal")
+    local rolls = stub.SetCreatureCount()
+    Expect("a style that draws no model asks for no look", Shown(9076, { WOMAN }), nil)
+    Expect("...nor rolls for one", stub.SetCreatureCount(), rolls)
+    world.ownDisplay, world.modelFileID = nil, nil
+end
+
 os.exit(Failures() == 0 and 0 or 1)

@@ -8118,6 +8118,7 @@ SpokenQuestsText = {
 		complete = "As quickly as it started, the Sparklematic 5200 comes to an abrupt halt. A simple \"ding\" is heard from the machine, and the mouth of the machine spirals upward. Inside the Sparklematic 5200 is a small box wrapped in a little bow. The machine would appear to wrap an object up after eliminating its grime-encrusted status. Even if the machine didn't work, at least the item is now wrapped in a pretty box.$B$BWell, there is one way to find out if it cleaned the item or not...",
 	},
 	[2953] = {
+		accept = "Opening the box produced by the Sparklematic 5200 reveals what you had suspected - a shiny ring!  Wearing the ring, you feel magic power surge through you body.\n\nInside the band is a small but nonetheless discernable imprint of the seal of Ironforge.  Next to that, three small initials are engraved: \"TdK\".  This may signify either the initials of the previous owner, or perhaps the initials of the ring's crafter.  Keep the ring... or return it to this person.  Decisions, decisions...",
 		progress = "The Sparklematic 5200 is empty, awaiting a grime-encrusted object to clean and three silver coins to start!",
 		complete = "The Sparklematic 5200 comes to life, lurching to and fro.  Inside, the helpless grime that has encrusted the object placed within it is being pulverized by the machine's gnomish cleaning agent.$B$BThe Sparklematic 5200 comes to a halt, heralded by a familiar \"ding!\"  The item receptacle of the machine spirals open, revealing a neatly wrapped box.",
 	},
@@ -20230,6 +20231,11 @@ SpokenQuestsText = {
 	[84184] = {
 		accept = "Valthalak's soul was stored in this amulet.  In our greed we foolishly split it into three parts, not knowing the curse that would await us.\n\nThe only way to stop Valthalak's spell is to put the medallion back together.  Return to Deliana and tell her that Bodley is her only hope for finding the remaining pieces.  Speak to her about any rewards you've arranged for.\n\nI, for once, shall rest in peace.  I wish you the best of luck; you shall need every bit of it!",
 	},
+	[84186] = {
+		accept = "Valthalak's soul was stored in this amulet.  In our greed we foolishly split it into three parts, not knowing the curse that would await us.\n\nThe only way to stop Valthalak's spell is to put the medallion back together.  Return to Deliana and tell her that Bodley is her only hope for finding the remaining pieces.  Speak to her about any rewards you've arranged for.\n\nI, for once, shall rest in peace.  I wish you the best of luck; you shall need every bit of it!",
+		progress = "You're back, $N.  You must tell me all about what you've found out.  But first let us arrange for your reward.",
+		complete = "I can't believe our lives are all but forfeit all because of a stupid medallion!  And you're sure Anthion mentioned Bodley?\n\nWell, you've done your job so let's get your reward out of the way.",
+	},
 	[84187] = {
 		accept = "Valthalak's soul was stored in this amulet.  In our greed we foolishly split it into three parts, not knowing the curse that would await us.\n\nThe only way to stop Valthalak's spell is to put the amulet back together.  Return to Mokvar and tell him that Bodley is his only hope for finding the remaining pieces.  Speak to him about any rewards you've arranged for.\n\nI, for once, shall rest in peace.  I wish you the best of luck; you shall need every bit of it!",
 		progress = "You've returned and I see in your eyes that you've much to tell me, $N.  Let us take care of your reward first.",
@@ -20270,6 +20276,11 @@ SpokenQuestsText = {
 	[84199] = {
 		accept = "That's an amazing story, $N! You have my thanks, and the heartfelt gratitude of all who were involved. Now maybe I'll be able to sleep at night with both eyes shut.\n\nAs to your reward, I believe I have a few things that you'll really enjoy.",
 		progress = "As per our deal, are you ready to hand over your Devout pieces in exchange for your new Virtuous Crown and Robe?",
+		complete = "I'm going to miss you, $N. I owe you such a debt of gratitude; I think I'll never be able to repay it.\n\nI hope that you enjoy your new head and chest armor, and that it protects you for a long time to come.",
+	},
+	[84202] = {
+		accept = "That's an amazing story, $N! You have my thanks, and the heartfelt gratitude of all who were involved. Now maybe I'll be able to sleep at night with both eyes shut.\n\nAs to your reward, I believe I have a few things that you'll really enjoy.",
+		progress = "As per our deal, are you ready to hand over your Valor pieces in exchange for your new Helm and Breastplate of Heroism?",
 		complete = "I'm going to miss you, $N. I owe you such a debt of gratitude; I think I'll never be able to repay it.\n\nI hope that you enjoy your new head and chest armor, and that it protects you for a long time to come.",
 	},
 	[84203] = {
@@ -21908,6 +21919,7 @@ SpokenQuestsText = {
 	},
 	[93058] = {
 		accept = "There was a brief battle between a few of the necromancers just around the hill, and I used that to take a closer look inside.\n\n$N, not all of our recent losses were defectors. There are Gelkis being held captive further in the valley! I was not able to investigate their situation because a hulking Magram brute started charging my direction. I consider myself fortunate he lost interest quickly.\n\nYou must go back into the Valley of Bones and free them. The Gelkis stand together.",
+		progress = "$N, I am sorry I am not able to offer any assistance. My combat capabilities are limited--I am only a scout.\n\nBe bold where I cannot.",
 		complete = "When I first heard the stamping of hooves, I thought I was about to be pushed back to the village. Imagine my delight the moment I saw my brethren retreating past these arches, alive and well!\n\nI have directed the survivors to report to Uthek to share anything they might have learned. I do not anticipate reinforcements, $N, but this bodes well for the future of our clan.\n\nLet us remain focused in our task.",
 	},
 	[93062] = {
@@ -22030,6 +22042,7 @@ SpokenQuestsText = {
 	},
 	[93314] = {
 		accept = "<Jereman shifts her weight, her feathers bristling in anger as she clacks her beak in displeasure.>\n\nI do not know what awaits us here, but there is an overwhelming sense of wrongness about the mountain I have not felt in centuries. Having gotten a taste of the Wild King's magic first-talon however, I know he must be stopped.\n\nI only pray we have arrived in time to save the other Wild Gods who reside here.",
+		progress = "The depravity I've witnessed here is enough to turn my feathers white, underwing.\n\nA single death is not nearly enough for this \"Wild King\". Those who seek power this grand seldom stop before the damage is irreversible. We must stop him.",
 		complete = "<Jereman bows her head in silence for a long moment.>\n\nThe mountain will remember and mourn the loss of Gharalis and Stormwraith, as will I, should I survive this madness. We can only hope that Al'aro will recover and find himself again, in time.\n\nBut there is no time for mourning now, dirtwalker. The way is open before us, and we must push deeper into this place and expel this evil, root and stem.",
 	},
 	[93317] = {
@@ -22328,6 +22341,7 @@ SpokenQuestsText = {
 	},
 	[93826] = {
 		accept = "The old ways are lost to Deadwood. Their claws rip the wood, their hearts burn with rage. They strike at us, and the wilds shake.\n\nYou, friend of furbolg, can help. Go to their den. Show them the wild will not bow to greed. Slay those who foul the roots, and come back when their cries fade from the trees. Bring an end to their wise, but sad, sages. They twist fel and foul vines.\n\nDo this, and we will speak to the spirits of your name.",
+		progress = "The Deadwood grow more bold with each blood moon.",
 		complete = "The forest sleeps now.",
 	},
 	[93827] = {
@@ -23009,6 +23023,8 @@ SpokenQuestsText = {
 	},
 	[94321] = {
 		accept = "<Penned in faded ink, the note is requesting 1 Flask of Chromatic Resistance, along with information about delivery location and payment.  At the bottom appears text denoting this writ is transferable.>",
+		progress = "Yes?",
+		complete = "Flasks of Chromatic Resistance are a vital tool when tampering with various elements at once.\n\nDespite my years of practice, I still find myself overwhelmed by these forces when I take my power for granted.\n\nA little boost will go a long way in my research. Should you ever decide to follow in my footsteps, I advise seeking many out long before your trials begin.\n\nThank you for bringing this to me.",
 	},
 	[94322] = {
 		accept = "<Penned in faded ink, the note is requesting 1 Limited Invulnerability Potion, along with information about delivery location and payment.  At the bottom appears text denoting this writ is transferable.>",
@@ -23042,6 +23058,7 @@ SpokenQuestsText = {
 	},
 	[94328] = {
 		accept = "<Penned in faded ink, the note is requesting 1 Mithril Spurs, along with information about delivery location and payment.  At the bottom appears text denoting this writ is transferable.>",
+		progress = "<A nearby Spectral Charger neighs sternly in greeting before Calliard says a word. He nods in agreement with it.>",
 		complete = "Are these the Mithril Spurs I requested? It's about time. Had Hastings ordered them when I first complained, these would have been my second order of replacements.\n\nHere is your payment.",
 	},
 	[94329] = {
@@ -23090,9 +23107,13 @@ SpokenQuestsText = {
 	},
 	[94338] = {
 		accept = "<Penned in faded ink, the note is requesting 1 Goblin Jumper Cables XL, along with information about delivery location and payment.  At the bottom appears text denoting this writ is transferable.>",
+		progress = "Want to hear a horror story?",
+		complete = "I am sure you can imagine that many bodies come my way to be disposed of. More than I can count, and certainly faster than I can bury. That is why we have mass graves such as this one all around the plaguelands.\n\nSometimes, though, the bodies are still moving. They aren't dead, nor are they undead, thankfully. They are not-dead. I suppose the term \"still alive\" is more appropriate.\n\nThese jumper cables are for that situation. Don't ask further questions.",
 	},
 	[94339] = {
 		accept = "<Penned in faded ink, the note is requesting 1 Field Repair Bot 74A, along with information about delivery location and payment.  At the bottom appears text denoting this writ is transferable.>",
+		progress = "Heya!",
+		complete = "Oh! Is that little ticking I hear a Field Repair Bot 74A? I'd recognize that noise anywhere.\n\nYou might be asking yourself why I would want such a simple model for a workshop this advanced. Well, its parts are hard to come by and VERY expensive to order individually. I figured I'd just order the whole thing and disassemble it for the parts I need.\n\nDon't be sad! This is a typical part of the cycle of engineering. I promise you, I will take good care of it.",
 	},
 	[94340] = {
 		accept = "<Penned in faded ink, the note is requesting 1 Truesilver Transformer, along with information about delivery location and payment.  At the bottom appears text denoting this writ is transferable.>",
@@ -23121,6 +23142,8 @@ SpokenQuestsText = {
 	},
 	[94345] = {
 		accept = "<Penned in faded ink, the note is requesting 1 Volcanic Breastplate, along with information about delivery location and payment.  At the bottom appears text denoting this writ is transferable.>",
+		progress = "<You approach the still smoking corpse of a dwarf.>",
+		complete = "<After a quick skim through the writ you were aiming to fulfil the delivery for, you come to the conclusion that this body belongs to none other than the customer in the writ.\n\nAlthough there is no chance he might need your goods or services now, a few stray coins seem to have fallen loose from his toasted pockets. Nothing is preventing you from completing this transaction, but nonetheless you couldn't bear the thought of stealing from the dead, so you ought to at least uphold your end of the deal.>",
 	},
 	[94346] = {
 		accept = "<Penned in faded ink, the note is requesting 1 Runic Leather Headband, along with information about delivery location and payment.  At the bottom appears text denoting this writ is transferable.>",
@@ -23139,6 +23162,8 @@ SpokenQuestsText = {
 	},
 	[94349] = {
 		accept = "<Penned in faded ink, the note is requesting 1 Heavy Scorpid Helm, along with information about delivery location and payment.  At the bottom appears text denoting this writ is transferable.>",
+		progress = "I have plenty of leatherworking supplies available, but I'm afraid we can't spare any leather or scales.",
+		complete = "I would prefer to craft a helm to my own specifications, but unfortunately our stockpile of supplies is dangerously low and I am far from qualified to take from our soldier's stockpile.\n\nDespite that, I will gladly trade some coin for some protection from the scorching sun.",
 	},
 	[94350] = {
 		accept = "<Penned in faded ink, the note is requesting 1 Runic Leather Bracers, along with information about delivery location and payment.  At the bottom appears text denoting this writ is transferable.>",
@@ -24306,6 +24331,7 @@ SpokenQuestsText = {
 	},
 	[95325] = {
 		accept = "I already spent good coin on that crate. We ain't just going to let them have it!\n\nYou want your shipment? Go to the Venture Co's camp up north and find out who's responsible for this backstabbin'! This ain't about money anymore, $N. This is about justice! And maybe a little about the money.",
+		complete = "<A grease covered tome filled with notes of business deals between the Venture Co. and its associates.>",
 	},
 	[95326] = {
 		accept = "<The ledger contains a log of each of Ruzzgot's deliveries. The final note marks the heist a success and Ruzzgot's valuables collected by a nearby Venture Co. agent. The goods must still be with him.>",
@@ -24725,6 +24751,7 @@ SpokenQuestsText = {
 	},
 	[95924] = {
 		accept = "Ye there! Aye, I'm talkin' ta ye! We've made the discovery of a lifetime down in Un'Goro! Can ye believe it?\n\nThere's just one problem... our dig site's been overrun by voracious beasts of the killin' nature. Very unpleasant indeed.\n\nWith yer help, we can reclaim our camp and git back ta workin'. Now, what do ye say? I'll make it worth yer while.",
+		progress = "'ello there! Have you come back from Un'Goro?",
 		complete = "Thank you, $c! You've made our digsite safe, but more importantly you've made it safe for us to collect the belongings of those we lost. I know their families will thank ye as well for this.\n\nAnyhow, I will send a team out immediately! I can't wait to hear what wonders they will discover there.",
 	},
 	[95925] = {
@@ -24920,6 +24947,7 @@ SpokenQuestsText = {
 	},
 	[96058] = {
 		accept = "Engineers like yourself can cook up all sorts of bits, bots, and bombs for fun and profit.\n\nI reckon I know someone that can teach you how to craft a Reagent Bot for your camp. This helpful automaton can help keep you well-supplied so that you and your allies never run out of the materials needed to fuel your spells.",
+		progress = "I can teach you once you've gained some skill with your profession.",
 		complete = "There you have it, you can now craft your very own Reagent Bot. Most folk don't care much for camps being set up in the center of town, so you'll need to head into the wilderness if you want to test it out.\n\nOh, and just remember, no camp is complete without a campfire. You'll need one of those before you start up your camp. Most cooks can teach you to make a fire. If you haven't already, you might want to check in with someone who can train you in the culinary arts to learn the basics.",
 	},
 	[96059] = {
@@ -25210,6 +25238,7 @@ SpokenQuestsText = {
 	},
 	[96351] = {
 		accept = "Have you had the opportunity to speak with Aisarra yet? I would assume the conversation has been fairly one-sided if so. As someone trained in keeping secrets, she prefers to stand watch rather than engage in pleasantries.\n\nShe is looking for someone with a mastery of a variety of trade skills, and your name was mentioned as someone she had hoped to mentor.\n\nUnfortunately I don't think your skills are quite up to her standards, but I think you two may get along if you practiced a little more.",
+		complete = "I suspected you would rise to the task.\n\nLet us talk.",
 	},
 	[96369] = {
 		accept = "<The King is dead--killed in an escape attempt just before the Naga attacked. Many Kor'kron died to learn this news, but this knowledge could shake the Alliance to its core. You need to return to Commander Folkar and tell him what you've learned as quickly as possible.>",
@@ -25287,6 +25316,7 @@ SpokenQuestsText = {
 	},
 	[96438] = {
 		accept = "$N, I need your aid. One of our brothers passing through Nigel's Point in Desolace overheard details of a battle that took place at the Mannoroc Coven. It was reported that one side brought powerful holy magic to bear in the battle against the warlocks there. Wielders of the light were certainly involved.\n\nI'd like to learn more of who was involved in this skirmish. If one of our people was involved--or fell there... I want to know about it.",
+		complete = "<A Broken Warhammer lies before you surrounded by Scarlet Crusade and Burning Blade Corpses.>",
 	},
 	[96449] = {
 		accept = "Come to think on it, I do know of a secluded spot far to the south of here. Someone once told me it was called Newman's Landing, though don't ask me who this \"Newman\" is. You should start looking for Ol' Aeonas there.\n\nYou are welcome to make use of my old dingy moored just over yonder just past the northernmost dock. She isn't much, but she'll get you there faster than swimming.\n\nI do hope nothin' happened to him. I'd rest easier if you went and checked on our friend.",
@@ -25649,6 +25679,7 @@ SpokenQuestsText = {
 	},
 	[96916] = {
 		accept = "Different scenery, same wetwork. Let's test your, uh... consistency.",
+		progress = "How'd it go? Did you drive your enemies before you? Hear the lamentations of their women? All that jazz?",
 		complete = "Alright pal, don't get too proud of yourself. You've still only seen the easy stuff until now. The next challenge I have will send you somewhere new, so rest up!",
 	},
 	[96917] = {
@@ -25862,6 +25893,7 @@ SpokenQuestsText = {
 	},
 	[97067] = {
 		progress = "A QUEENFISH? Well well, I didn't expect to be among royalty...\n\nBest I can do is a few tastyfish.",
+		complete = "I'm gonna be eating good tonight!",
 	},
 	[97074] = {
 		accept = "Hello, $c! It would seem you are now seasoned enough as an adventurer for me to teach you how to ride a saber, for a fee of course.\n\nLelanai will provide you with a free mount once ye have trained with me, and after you will be able to purchase any additional mounts ye would like. There are many creatures out in the world, and each requires their own riding skill, but you will have to find trainers for each.\n\nSpeak to me when you have enough coin, and I will teach you all I know about riding sabers.",
@@ -26682,6 +26714,7 @@ SpokenQuestsText = {
 	},
 	[97972] = {
 		accept = "Tailoring is a surprisingly potent tradeskill to invest in, and I'm sure it'll serve you well.\n\nI know someone that can teach you how to craft a Faction Banner for your camp, provided you have the skill for it. Inspiration and morale are a key part of success on any battlefield, and an inspirational banner can go a long way to keeping you energized.",
+		progress = "Come talk to me again once you've gained some skill with your profession.",
 		complete = "There you have it, you can now craft your very own Rallying Banner. Most folk don't care much for camps being set up in the center of town, so you'll need to head into the wilderness if you want to test it out.\n\nOh, and just remember, no camp is complete without a campfire. You'll need one of those before you start up your camp. Most cooks can teach you to make a fire. If you haven't already, you might want to check in with someone who can train you in the culinary arts to learn the basics.",
 	},
 	[97973] = {
@@ -27371,6 +27404,8 @@ SpokenQuestsText = {
 	},
 	[99004] = {
 		accept = "You wade through toil and torment in search of riches and glory, ever pushing onward and upward. The weight of such an existence weighs heavily on all of us who choose this life. Should we not unburden our enemies of that which weighs heavily on their shoulders?\n\nIn the city Stratholme reside two great, but opposing evils. Bring me the mantle of the false crusader, Dathrohan in his great bastion, and the pauldron of the one called Rivendare in his slaughterhouse sanctuary.",
+		progress = "Do you have what I require?",
+		complete = "Did they offer you thanks, when you so graciously lifted the burdens from their shoulders? Or were they too busy choking on their own cursed blood?\n\nIt matters not. You've done a great thing here today. May this armor serve you well.",
 	},
 	[99010] = {
 		accept = "The ruin known as Dire Maul is a solemn tomb. Countless kaldorei souls have died to pay the balance of a grim bargain struck with an unthinking, uncaring evil. All in the name of maintaining the splendor and immortality of a privileged few.\n\nGo there and slay the beast known as Immol'thar that lies at the center of the western wing of the city. Bring me a phial of its cursed blood and break the cycle of death in that haunted place. Then I will cleanse the artifact you carry.",
@@ -27605,6 +27640,7 @@ SpokenQuestsText = {
 	},
 	[99205] = {
 		accept = "You've returned, $N. Very good. It's time to learn to ride a proper mount, your armored sabercat.\n\nLelanai will provide you with a free mount once ye have trained with me, and after you will be able to purchase any additional mounts ye would like. There are many creatures out in the world, and each requires their own riding skill, but you will have to find trainers for each.\n\nSpeak to me when you have enough coin, and I will teach you all I know about riding sabers.",
+		complete = "Greetings again, $c. Your training is now complete.\n\nLet's get you your first armored saber.",
 	},
 	[99206] = {
 		accept = "I'm glad you made your way back to me. I can tell by the scratches on your skin and the dirt on your armor that you've seen much of the world. It's time we got you a proper steed.\n\nKatie will provide you with a free mount once ye have completed the final leg of your training with me, and after you will be able to purchase any additional mounts you would like just as before.\n\nSpeak to me when you have enough coin, and I will teach you all I know about riding armored horses.",
@@ -27641,6 +27677,7 @@ SpokenQuestsText = {
 	},
 	[99214] = {
 		accept = "Greetings, friend! I am pleased to see you again. Today you have enough experience and aptitude to bond with our fastest and fiercest sabers.\n\nThese sabers are, of course, extremely intelligent and fiercely loyal to their bonded rider. You won't find a more noble and steadfast companion.\n\nAs such, you have an important choice to make. You and your saber will traverse the world together, so choose wisely!\n\nGo, examine the armored sabers and return to me when you have made your choice.",
+		complete = "Excellent, $N. I can see in your eyes that you have made a choice.\n\nI am so happy to be able to provide you with one of our fine armored sabers. I must say the one you have picked seems fond of you already. I hope you will take good care of it, and it of you.\n\nMay you both go into the world with Elune's blessing.",
 	},
 	[99215] = {
 		accept = "Lok-tar, $N. It is good to see you again.\n\nAs you know, there is no stronger bond than that of an $r and their wolf, and now you have enough experience to handle and ride our fiercest and fastest wolves.\n\nMany of these fine wolves remember you from the last time you were here and have grown since you first met. They are stronger, faster and braver than before, much like yourself.\n\nGo and find which armored wolf speaks to you. Return to me when you have your answer.",
@@ -27701,6 +27738,7 @@ SpokenQuestsText = {
 	},
 	[99602] = {
 		accept = "Valdrus Blackthorne. The 'Wild King'.\n\n<Jereman lets out a low hiss.>\n\nHe has turned his back on his oath as a druid and will pay for his crimes against the natural order! Only blood can repay the harm he has done here.\n\nGo, $N! Enter the domain of Wild King and end him.\n\nI will remain here with Nythus to ensure that he is protected from any lingering remnants of Blackthorne's forces, and to ensure that none interfere as you bring the Wild King to justice.",
+		progress = "Be careful, my underwing. The Wild King is powerful and cunning beyond what I could have imagined.\n\nI only wish it had not come to this.",
 		complete = "It is done, then.\n\nYou and you allies have my eternal thanks for what you have done. You have ensured peace will return to Hyjal. Soon, the apex Wild Gods will return to the mountain and the healing can truly begin.\n\nHowever, I cannot help but feel that there is something else left undone here. Like sap sticking to my feathers. It's just a feeling, but one I cannot shake.\n\nGo with the blessings of the mountain, my underwing. Until we meet again!",
 	},
 	[99670] = {

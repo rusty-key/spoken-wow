@@ -5,7 +5,7 @@
 import { requireAdminSession } from "@/lib/generation/authz";
 import { langParam } from "@/lib/lang-server";
 import { deleteLine } from "@/lib/lines/delete";
-import { isSource } from "@/lib/sections";
+import { isLineSource } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ export async function DELETE(request: Request) {
   const params = new URL(request.url).searchParams;
   const source = params.get("source");
   const lineId = params.get("lineId");
-  if (!isSource(source)) return Response.json({ error: "unknown source" }, { status: 400 });
+  if (!isLineSource(source)) return Response.json({ error: "unknown source" }, { status: 400 });
   if (!lineId) return Response.json({ error: "unknown line" }, { status: 404 });
 
   const deleted = await deleteLine({ source, lineId, lang, by: session.user.id });

@@ -70,6 +70,7 @@ export type QueueJob = {
   preview: string;
   characters: number;
   attempts: number;
+  queuedAt: Date;
   createdBy: string | null;
   /** Fixed when the job was queued: the provider its estimate was shown for. */
   provider: Provider;
@@ -240,6 +241,18 @@ export async function enqueue(
   return { queued, skipped: jobs.length - queued };
 }
 
+/** Whether the acting team has a job for `file` that has not ended. */
+export async function isQueued(source: Source, lang: Lang, file: string): Promise<boolean> {
+  const { rowCount } = await asTeamOf(lang, (client) =>
+    client.query(
+      `select 1 from "regeneration_job"
+        where "source" = $1 and "lang" = $2 and "file" = $3 and "state" in ('pending', 'running')`,
+      [source, lang, file],
+    ),
+  );
+  return (rowCount ?? 0) > 0;
+}
+
 /**
  * Both columns are required of either table, so the row comparison under `not in` never meets
  * a null.
@@ -337,7 +350,7 @@ export async function claimNext(
       returning j."id"::text,
                 j."teamId",
                 j."batchId", j."source", j."lang", j."lineId", j."file", j."npcName",
-                j."preview", j."characters", j."attempts", j."provider", j."owner",
+                j."preview", j."characters", j."attempts", j."queuedAt", j."provider", j."owner",
                 (select b."createdBy" from "regeneration_batch" b where b."id" = j."batchId")
                   as "createdBy"`,
     params,

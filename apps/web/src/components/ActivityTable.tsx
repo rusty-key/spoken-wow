@@ -28,13 +28,13 @@ import type { ActivityRow } from "@/lib/activity/store";
 import { usd } from "@/lib/generation/money";
 import { isProvider, PROVIDER_NAME } from "@/lib/generation/providers";
 import { localeHref, withLang } from "@/lib/lang";
-import { explorerHref, lexiconHref } from "@/lib/links";
+import { explorerHref, lexiconHref, storyHref } from "@/lib/links";
 import { capabilityLabel, isCapability } from "@/lib/permissions";
 import { SOURCE_LABELS } from "@/lib/reports/reports";
 import { plural } from "@/lib/plural";
 import { fill as fillFrom } from "@/lib/site-text/format";
 import type { UiText } from "@/lib/ui-text/en";
-import { SOURCES, type Source } from "@/lib/sections";
+import type { Source } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
 type Filter = {
@@ -100,6 +100,8 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
   // A count or version the log did not carry reads as "?": a 0 would state something false.
   const version = num(d.version) ?? "?";
   const fill = fillFrom;
+  // A story's row is about the whole story and has no line to name it by.
+  const story = row.source === "stories" ? row.subject : null;
   switch (row.kind) {
     case "take.generated": {
       const cost =
@@ -171,12 +173,16 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
       }
       return {
         what: version ? fill(t.textEditedVersion, { version }) : t.textEdited,
-        quote: str(d.text),
+        quote: str(d.text) ?? story,
       };
     case "text.restored":
-      return { what: fill(t.textRestored, { version }), quote: null };
+      return { what: fill(t.textRestored, { version }), quote: story };
     case "text.retired":
       return { what: fill(t.textRetired, { version }), quote: null };
+    case "story.archived":
+      return { what: t.storyArchived, quote: story };
+    case "story.unarchived":
+      return { what: t.storyUnarchived, quote: story };
     case "line.deleted":
       return { what: t.lineDeleted, quote: null };
     case "text.player_words":
@@ -545,11 +551,15 @@ function join(head: string, tail: string | null): string {
 }
 
 /** Where a row points, if anywhere: the line, the page that manages the thing, or nothing. */
-function target(
+export function target(
   row: ActivityRow,
   t: UiText["activity"]["events"]["links"],
 ): { href: string; label: string } | null {
   if (row.source && row.lineId) return { href: explorerHref(row.source, row.lineId), label: row.lineId };
+  // A batch's subject is its own id, and a kept take's is its file, in its story's folder.
+  if (row.source === "stories" && row.subject && /^(text|story|take)\./.test(row.kind)) {
+    return { href: storyHref(row.subject.split("/")[0]), label: row.subject };
+  }
   if (categoryOf(row.kind) === "voices") {
     return row.subject ? { href: "/voices", label: row.subject } : null;
   }
@@ -638,6 +648,7 @@ export default function ActivityTable({
   paged,
   filter,
   actors,
+  sources,
 }: {
   rows: ActivityRow[];
   /** The cursor for the Older link, or null on the last page. */
@@ -646,11 +657,13 @@ export default function ActivityTable({
   paged: boolean;
   filter: Filter;
   actors: { id: string; name: string }[];
+  /** The sections to filter by: those the viewer may see. */
+  sources: readonly Source[];
 }) {
   const text = useUiText();
   const t = text.activity;
   const categoryOptions = CATEGORIES.map((category) => ({ value: category, label: t.categories[category] }));
-  const sourceOptions = SOURCES.map((source) => ({ value: source, label: t.sections[source] }));
+  const sourceOptions = sources.map((source) => ({ value: source, label: t.sections[source] }));
   const date = useLocalDates();
   const lang = useLang();
   const place = usePlace();

@@ -1,6 +1,6 @@
 import type { Lang } from "@/lib/lang";
 import { describeFolder } from "@/lib/pack-folders";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 
 import type { PathTotals } from "./store";
 
@@ -11,7 +11,7 @@ export type Counts = Record<Period, number>;
 export const PERIOD_HOURS: Record<Period, number> = { day: 24, week: 7 * 24, month: 30 * 24, total: Infinity };
 
 /** The page's columns, in its order. */
-export const SECTIONS = ["quests", "places", "bosses", "readables"] as const satisfies readonly Source[];
+export const SECTIONS = ["quests", "places", "bosses", "readables"] as const satisfies readonly LineSource[];
 type Section = (typeof SECTIONS)[number];
 export const QUEST_FOLDERS = ["alliance", "horde", "shared", "gossip"] as const;
 type QuestFolder = (typeof QUEST_FOLDERS)[number];

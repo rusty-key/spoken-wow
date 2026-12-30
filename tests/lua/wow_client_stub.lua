@@ -408,7 +408,7 @@ local function Widget(kind, name)
     function w:SetSequence(v) self.sequence = v end
     -- Model:GetModel returned a path and was removed; asking for it is an error rather than a
     -- nil, which is what absentAPI keeps the catch-all below from hiding.
-    function w:GetModelFileID() return self.creature and 119940 or nil end
+    function w:GetModelFileID() return self.model and 119940 or nil end
     function w:GetOwner() return self.owner end
     function w:SetOwner(o) self.owner = o end
     function w:Click(button)
@@ -562,7 +562,9 @@ function _G.Sound_ToggleSound()
     _G.SetCVar("Sound_EnableAmbience", on)
     _G.SetCVar("Sound_EnableDialog", on)
 end
+-- The client refuses every file on a channel switched off, as it does a missing one.
 function _G.PlaySoundFile(path, channel)
+    if _G.GetCVar("Sound_EnableAllSound") == "0" or _G.GetCVar("Sound_Enable" .. (channel or "SFX")) == "0" then return false end
     if world.missing[path] or (path:find("^Sound\\") and not world.outside[path]) then return false end
     table.insert(world.played, path)
     world.playedChannels[#world.played] = channel
@@ -692,9 +694,13 @@ function _G.CreateFrame(kind, name, parent, template)
     if kind == "DressUpModel" then
         -- A model with nothing loaded, or a creature the client has not cached (world.unloaded),
         -- answers with the player's own appearance (world.ownDisplay).
-        function f:SetUnit() self.display, self.touched = world.ownDisplay, true end
+        -- An NPC's unit hangs or crashes the Forever client.
+        function f:SetUnit(unit)
+            assert(unit == "player", "DressUpModel:SetUnit on an NPC hangs the Forever client")
+            self.display, self.touched = world.ownDisplay, true
+        end
         function f:SetCreature(id)
-            self.creature, self.touched = id, true
+            self.creature, self.touched, self.model = id, true, "creature/" .. tostring(id)
             setCreatureCount = setCreatureCount + 1
             local displays = world.creatureDisplays[id]
             local display = displays and displays[(setCreatureCount - 1) % #displays + 1] or nil
@@ -705,7 +711,9 @@ function _G.CreateFrame(kind, name, parent, template)
                 self.display = display
             end
         end
-        function f:ClearModel() self.creature = nil end
+        function f:ClearModel() self.creature, self.model = nil, nil end
+        -- A hidden model names no file.
+        function f:GetModelFileID() return self.shown and self.model and 119940 or nil end
         function f:GetDisplayInfo()
             if world.displaysUncached then return 0 end
             if not self.touched then return world.blankDisplay or 0 end

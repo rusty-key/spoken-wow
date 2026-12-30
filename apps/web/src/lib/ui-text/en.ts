@@ -185,6 +185,7 @@ export const EN = {
       places: "Places",
       readables: "Readables",
       bosses: "Bosses",
+      stories: "Stories",
     },
     /* A report, by the complaint it makes rather than its triage column. */
     categories: {
@@ -810,6 +811,7 @@ export const EN = {
       /** The contributions queue's extra tab for names the game itself supplied. */
       names: "Names",
       barks: "Barks",
+      stories: "Stories",
     },
     ledes: {
       quests: "Every quest and gossip line and what NPCs say after a quest. Search, listen, and fix a line.",
@@ -818,6 +820,7 @@ export const EN = {
       readables:
         "Every book, letter and plaque, page by page. Blizzard's words, corrected only where a narrator would stumble.",
       barks: "What NPCs say as you open their window, close it, or keep clicking them, so our voices can stand in for the game's.",
+      stories: "Campfire stories a character tells in chat, line by line. Written for Spoken, and voiced for each race that can tell them.",
     },
   },
   /**
@@ -2035,6 +2038,7 @@ export const EN = {
       places: "Places",
       bosses: "Bosses",
       readables: "Readables",
+      stories: "Stories",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -2088,6 +2092,8 @@ export const EN = {
       textEditedVersion: "edited the text (v{version})",
       textRestored: "restored text v{version}",
       textRetired: "took back text v{version}",
+      storyArchived: "archived the story",
+      storyUnarchived: "took the story out of the archive",
       lineDeleted: "deleted the line",
       playerWordsChanged: "changed the words said for the player",
       playerWordsRemoved: "removed the words said for the player",
@@ -2519,7 +2525,7 @@ export const EN = {
       },
       look: {
         title: "Needs a look",
-        description: "No English line was found to compare it with. Read it, then keep it or drop it.",
+        description: "No English line was found to compare it with, or it replaces another translation. Read it, then keep it or drop it.",
       },
       drop: {
         title: "Probably drop",
@@ -2582,6 +2588,17 @@ export const EN = {
     onePage: "1 page",
     englishLine: "This is the English line.",
     noEnglishLine: "No English line found.",
+    pickEnglishLine: "Pick the English line",
+    changeEnglishLine: "Change",
+    pickThisLine: "Pick",
+    linePicked: "Picked",
+    englishPicked: "English, picked by hand",
+    englishLineGone: "The English line picked here is gone. Pick another.",
+    searchEnglishLines: "Search this NPC's lines",
+    noEnglishLines: "This NPC has no such English line.",
+    notTranslatedYet: "Not translated yet",
+    currentTranslation: "Current translation",
+    replaceTranslation: "Replace translation",
     sentWord: "Sent",
     filed: "Filed {when}",
     prev: "← Prev",
@@ -2889,6 +2906,7 @@ export const EN = {
     openLine: "Open the line",
     oursNow: "Ours now",
     pickWording: "Ours now · pick the wording it changes",
+    pickSide: "Ours now · the player's gender is unknown: pick the side it changes",
     classWordKept: "Class word kept for this quest · undo",
     classWordOwn: "$c is this quest's own word",
     stopPuttingBack: "Stop putting this quest's class word back in contributions",

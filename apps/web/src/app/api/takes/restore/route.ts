@@ -14,6 +14,7 @@
  * same file is in flight would race it to decide which take is live, and whichever wrote
  * last would win without the other's author ever seeing why.
  */
+import { sourceDenied } from "@/lib/backstage";
 import { requireIn } from "@/lib/generation/authz";
 import { BUSY, withTakeLock } from "@/lib/generation/lock";
 
@@ -37,6 +38,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "source must be quests, places, readables or bosses" }, { status: 400 });
   }
   const source = body.source;
+  const hidden = await sourceDenied(source);
+  if (hidden) return hidden;
 
   if (typeof body.file !== "string" || !(await isAddressableFile(source, body.file, lang))) {
     return Response.json({ error: "unknown file" }, { status: 404 });

@@ -370,8 +370,34 @@ end
 -- of the valley the greeting is still to queue. Set where the greeting settles.
 local greetingSettled = false
 
+local function SameName(areaName, zoneName)
+	if areaName == zoneName then
+		return true
+	end
+	-- Nil for a Korean, Chinese or Russian name, which has no Latin letters: two nils are not one place.
+	local key = SpokenPlaces:NormaliseAreaKey(areaName)
+	return key ~= nil and key == SpokenPlaces:NormaliseAreaKey(zoneName)
+end
+
+-- At login the client has no area names for the first seconds, and a blank subzone then says nothing
+-- about where the player stands. Once they are in, the minimap names the zone on open ground.
+local function NamesLoading()
+	local subZone = SpokenPlaces:CurrentSubZone()
+	return (not subZone or subZone == "") and GetMinimapZoneText ~= nil and NotSecret(GetMinimapZoneText()) == ""
+end
+
+-- Whether the player stands in the zone itself and not in one of its areas, with a story or
+-- without. A city is districts from wall to wall: waiting for open ground would never read it.
+local function OnOpenGround(mapID, subZone)
+	if not subZone or subZone == "" or (SpokenPlaces.CityIn and SpokenPlaces.CityIn[mapID]) then
+		return true
+	end
+	local zoneName = SpokenPlaces:GetMapName(mapID)
+	return zoneName ~= nil and SameName(subZone, zoneName)
+end
+
 local function NarrateUnheard()
-	if not greetingSettled then
+	if not greetingSettled or NamesLoading() then
 		return
 	end
 	if not ReadsKnownPlaces() then
@@ -386,9 +412,8 @@ local function NarrateUnheard()
 		return
 	end
 
-	-- The zone first: entering a new zone at one of its subzones leaves both
-	-- unheard, and the wider piece is the one that sets up the other.
-	if Due(mapID, nil) and SpokenPlaces:GetLore(mapID) then
+	local subZone = SpokenPlaces:CurrentSubZone()
+	if OnOpenGround(mapID, subZone) and Due(mapID, nil) and SpokenPlaces:GetLore(mapID) then
 		Enqueue(mapID, nil)
 	end
 
@@ -396,7 +421,6 @@ local function NarrateUnheard()
 		return
 	end
 
-	local subZone = SpokenPlaces:CurrentSubZone()
 	if not subZone or subZone == "" then
 		return
 	end
@@ -418,38 +442,66 @@ end
 -- times, and its story may already have been read at an outdoor area of the same name. With Read
 -- Each Place on a day, week or month, again on any entry once that wait has passed.
 
--- The story { mapID, key } of the dungeon or raid the player is in, or nil.
-local function InstanceStory()
-	if not (IsInInstance and GetInstanceInfo) then
-		return nil
+-- The stories { mapID, key } of a place the client never announces as discovered: the dungeon or
+-- raid the player is in, an area that is a map of its own, which the client may not call an
+-- instance, and a building named only by its rooms.
+local function UnannouncedStories()
+	local stories = {}
+	if SpokenPlaces.RoomNames then
+		local _, zone = SpokenPlaces:GetLoreWithFallback(SpokenPlaces:GetPlayerMapID())
+		local rooms = zone and SpokenPlaces.RoomNames[zone]
+		local building = rooms and rooms[SpokenPlaces:CurrentSubZone() or ""]
+		if building then
+			table.insert(stories, { zone, building })
+		end
 	end
-	local inside, kind = IsInInstance()
-	if not inside or kind == "pvp" or kind == "arena" then
-		return nil
+	if not GetInstanceInfo then
+		return stories
 	end
-	local mapID, key = SpokenPlaces:InstanceStory(NotSecret((select(8, GetInstanceInfo()))))
-	return mapID and { mapID, key }
+	local map = NotSecret((select(8, GetInstanceInfo())))
+	local inside, kind
+	if IsInInstance then
+		inside, kind = IsInInstance()
+	end
+	if inside and kind ~= "pvp" and kind ~= "arena" then
+		local mapID, key = SpokenPlaces:InstanceStory(map)
+		if mapID then
+			table.insert(stories, { mapID, key })
+		end
+	end
+	for _, story in ipairs(map and SpokenPlaces.OwnMaps and SpokenPlaces.OwnMaps[map] or {}) do
+		table.insert(stories, story)
+	end
+	return stories
 end
 
-local function ReadInstance()
-	local story = InstanceStory()
-	if not story then
+local function ReadUnannounced()
+	local stories = UnannouncedStories()
+	if not stories[1] then
 		return
 	end
-	local mapID, key = story[1], story[2]
-	-- Found whatever the reading settings say: inside, the card has no other way to count.
-	if SpokenPlaces.MarkFound then
-		SpokenPlaces:MarkFound(mapID, key)
+	-- Found whatever the reading settings say: there, the card has no other way to count.
+	for _, story in ipairs(stories) do
+		if SpokenPlaces.MarkFound then
+			SpokenPlaces:MarkFound(story[1], story[2])
+		end
 	end
 	if not SpokenPlaces:Get("autoplay") or not SpokenPlaces:Get("autoplaySubzones") or not SpokenPlaces:IsVoiceEnabled() then
 		return
 	end
+	-- One place, so having heard any of its stories is having heard it.
+	for _, story in ipairs(stories) do
+		if not Due(story[1], story[2]) then
+			return
+		end
+	end
+	local mapID, key = stories[1][1], stories[1][2]
 	local entry = SpokenPlaces.Subzones[mapID] and SpokenPlaces.Subzones[mapID][key]
-	if not entry or SpokenPlaces:IsPending(entry) or not Due(mapID, key) then
+	if not entry or SpokenPlaces:IsPending(entry) then
 		return
 	end
 	if SpokenPlaces:Get("debug") then
-		SpokenPlaces:Print("entered instance -> %s/%s -- queued", tostring(mapID), key)
+		SpokenPlaces:Print("entered -> %s/%s -- queued", tostring(mapID), key)
 	end
 	Enqueue(mapID, key)
 end
@@ -545,22 +597,12 @@ local function SeedLoginArea(attempt)
 		return true
 	end
 
-	-- The subzone is the more specific answer, the same preference /spp play and the
-	-- lore window both apply.
-	if SpokenPlaces:SharesHistory() then
-		local story = SpokenPlaces:Get("autoplaySubzones") and entry
-		if story and not Due(storyMapID, key) or not story and not Due(mapID, nil) then
-			db.greeted = true
-			return true
-		end
-	end
-	if SpokenPlaces:Get("autoplaySubzones") and entry and Enqueue(storyMapID, key) then
-		db.greeted = true
+	-- The valley's own story or none: the zone is read when the character walks out into it. The
+	-- flag stays unset, so turning smaller areas on later still greets.
+	if not SpokenPlaces:Get("autoplaySubzones") or not entry then
 		return true
 	end
-
-	if (not SpokenPlaces:SharesHistory() or Due(mapID, nil)) and
-		SpokenPlaces:GetLore(mapID) and Enqueue(mapID, nil) then
+	if (SpokenPlaces:SharesHistory() and not Due(storyMapID, key)) or Enqueue(storyMapID, key) then
 		db.greeted = true
 		return true
 	end
@@ -583,10 +625,8 @@ end
 -- Discovery handling
 --------------------------------------------------------------------------------
 
--- `autoplayExplored` may have read a discovered place already: at login it reads a new
--- character's zone, which the game announces only when the character walks out into it. Once a
--- Day, Week or Month reads on the zone change that comes with a discovery, so a place it read
--- moments ago is not read twice.
+-- With Read Each Place on anything but Only When Discovered, the zone change that comes with a
+-- discovery reads the place too, so one read moments ago is not read twice.
 local function HeardAlready(mapID, key, areaName)
 	if (not ReadsKnownPlaces() and not SpokenPlaces:SharesHistory()) or Due(mapID, key) then
 		return false
@@ -605,12 +645,7 @@ local function IsZoneDiscovery(areaName, mapID)
 	if not zoneName then
 		return false
 	end
-	if areaName == zoneName then
-		return true
-	end
-	-- Nil for a Korean, Chinese or Russian name, which has no Latin letters: two nils are not one place.
-	local key = SpokenPlaces:NormaliseAreaKey(areaName)
-	return key ~= nil and key == SpokenPlaces:NormaliseAreaKey(zoneName)
+	return SameName(areaName, zoneName)
 end
 
 function SpokenPlaces:OnAreaDiscovered(areaName)
@@ -745,7 +780,7 @@ function SpokenPlaces:SetupAutoplay()
 			return
 		end
 		if event == "PLAYER_ENTERING_WORLD" then
-			ReadInstance()
+			ReadUnannounced()
 			return
 		end
 		local message = TextFrom(...)
@@ -765,7 +800,7 @@ function SpokenPlaces:SetupAutoplay()
 		self.source:AddGate(HoldReason)
 	end
 	self:OnZoneChanged(NarrateUnheard)
-	self:OnZoneChanged(ReadInstance)
+	self:OnZoneChanged(ReadUnannounced)
 	self.autoplayFrame = frame
 
 	-- Delayed because GetSubZoneText is not reliably populated the instant the
@@ -792,7 +827,7 @@ function SpokenPlaces:SetupAutoplay()
 		-- for this call and for every zone change after it: before, the zone would be
 		-- read ahead of the valley still to be greeted. The greeting runs first and
 		-- Enqueue refuses a duplicate, so the spawn area cannot end up queued by both.
-		local retry = not settled and attempts < LOGIN_SEED_ATTEMPTS
+		local retry = (not settled or NamesLoading()) and attempts < LOGIN_SEED_ATTEMPTS
 		if retry then
 			C_Timer.After(LOGIN_SEED_DELAY, seed)
 		else
@@ -803,7 +838,7 @@ function SpokenPlaces:SetupAutoplay()
 	C_Timer.After(LOGIN_SEED_DELAY, seed)
 	-- This runs inside the login's loading screen, which the frame above was too late to hear: a
 	-- login or /reload inside an instance is read from here.
-	C_Timer.After(LOGIN_SEED_DELAY, ReadInstance)
+	C_Timer.After(LOGIN_SEED_DELAY, ReadUnannounced)
 end
 
 -- Reports whether the client defined the strings this feature is built on, so a

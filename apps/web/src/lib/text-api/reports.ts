@@ -8,7 +8,7 @@ import type { HeardVariants } from "@/lib/reports/context";
 import { reportContribution, reportSubmission, type ReportContribution } from "@/lib/reports/contribute";
 import { queuesOf, type Category, type Queue, type Report, type Status } from "@/lib/reports/reports";
 import { reportById } from "@/lib/reports/store";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { gameOf } from "@/lib/teams/store";
 
 import { KINDS, type ContributionKind } from "./contributions";
@@ -17,7 +17,7 @@ import { idOf } from "./triage";
 /** Built field by field: the stored row also holds the reporter's name, email and account. */
 export type ReportItem = {
   id: number;
-  section: Source;
+  section: LineSource;
   lineId: string | null;
   target: string | null;
   category: Category;

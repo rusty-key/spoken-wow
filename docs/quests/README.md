@@ -551,6 +551,15 @@ correction with those words is accepted. While the correction is the line's text
 client shows under a later edit, the contribution can't be reopened or dropped: restore the line's
 earlier version in the explorer first.
 
+Where a translation's moment is split, a contribution is compared with its reader's side alone, and
+a correction is written to that side: a male player's text is never called known for matching `:f`,
+nor saved there. An older addon does not say the reader's gender. Its text is known if either side
+has it, and otherwise the corrections tab lists both sides and refuses Accept until the moderator
+picks one (`gender.ts` `needsSide`). A text with a `$G` needs no pick and replaces both sides. A
+correction to one side is also stored once per reader's gender (`readers.ts` `dedupFor`), because
+accepting the male copy leaves the female side as it was, and the same text from a female player
+must come up for review rather than count on the accepted row.
+
 Accepting a translation's correction refuses one with fewer player tokens than a line it would
 overwrite (`correction.ts` `droppedTokens`): a `$N`, `$C` or `$R` the client filled in and intake
 did not put back, or a `$G` the client resolved. It compares the text that would be written, a
@@ -668,7 +677,8 @@ lines are accepted and kept, but the explorer, a queued batch and the Missing au
 (`/missing-audio` and its dashboard tile) leave them out unless the client filter asks for
 them. The filter takes the Contributions pages' bins (`?client=low-effort`, `?client=anniversary`,
 `?client=all`; absent is `focus`, Era + Forever). A lookup by `?line=` finds a line whatever its
-client.
+client. It matches that exact id; `&voices=1`, which the Missing audio links carry, finds the line in
+every voice (`{lineId}~{voice}`).
 
 **A line can be in several clients,** and shows under each. No range of ids says which: Forever's
 quests are both below and above TBC's. What the Classic extract has is in Era and Forever. A quest
@@ -1376,7 +1386,9 @@ line from two characters is kept once. Class and race are swapped wherever they 
 whole words, so a warrior's "a warrior's discipline" arrives as "a `$c`'s discipline"; that
 false positive is accepted over voicing one player's class at everyone, except on a quest only
 that class can take (`questClasses` is that one class), where the class is left as
-written. The review page reads such a word against the other rows of the same key and language,
+written. A Chinese class or race word inside a longer name (亡灵天灾, 黑铁矮人, 法师区) is left as
+written too: `reader.ts` and the addon's `Contribute.lua` hold the same lists of what makes such a
+name, and `tests/fixtures/chinese-reader-names.tsv` checks both. The review page reads such a word against the other rows of the same key and language,
 whatever their status (`lib/contributions/reader-copies.ts`): where a player of another race or
 class saw the same word in the same place, the word is the line's own, and the row is offered
 with it put back; where copies disagree, the row asks for a look. Gossip keys a whole NPC, so a
@@ -1391,7 +1403,10 @@ mountains") is marked from its row on the corrections tab, per language (`quest_
 migration 0105). From then on that language's intake puts the word back wherever a `$c` (frFR's
 `$cs` too) lines up with one to three plain words in the corpus line, before the row is
 deduplicated, and marking does the same to the quest's rows in that language still waiting
-(`lib/contributions/class-words.ts`). A `$c` in a sentence the corpus lacks stays. On that tab a
+(`lib/contributions/class-words.ts`). A `$c` in a sentence the corpus lacks stays. Where koKR glues an
+ending to the slot (`$C들`, `$C를`, `$C|1이여;여;`), the slot stands for a word with that ending, a
+particle in either form, both here and where intake decides whether the corpus already has the line
+(`lib/contributions/compare.ts`). On that tab a
 moderator can also edit the player's text in place before accepting it; `raw` keeps the paste as
 sent, and a refused accept puts the text back. The contribution's id on its speaker row, or its note on the first
 version of a line it wrote without one, is the mark, not the line's origin, because an edit
@@ -1405,7 +1420,8 @@ rest. Once written, a contribution cannot
 be moved back to new. Rejecting it ignores every line it wrote, reason `Rejected contribution
 #N`: in its language, or in every language for an English row, so it needs the same right an
 ignore does (`ignore` in the language; for English, whoever configures generation). A line it
-only added a speaker to is ignored whole. Rows, takes and audio stay, so lifting the ignore in
+only added a speaker to is ignored whole. A line whose client text was replaced since is left alone,
+so the text that corrected it keeps its voice. Rows, takes and audio stay, so lifting the ignore in
 the explorer brings the line back.
 
 A quest row is accepted the same way whatever language its client was in. A line is the
@@ -1432,13 +1448,33 @@ A gossip row, in any language, is matched in three steps (`apps/web/src/lib/cont
 
 1. **By its words:** a line the language already has with the same text, case and spacing
    aside, spoken by the same race and gender. English asks the catalogue, as it always has; another
-   language asks its own rows' `localeText`.
+   language asks its own rows' `localeText`: the live version's, and an earlier one's only while no
+   later version has any.
 2. **By BroadcastText:** the lowest id whose text in the language reads the same, in the form the
    NPC's sex shows (`text` for male, `text1` for female, either side of a `$g` or `$u` branch, or
    the `$u` unresolved, as the client sends it), then a line of that id (`gossip_broadcast`)
    in the same race and gender. A line named after its id must also have the same flavor.
 3. **Otherwise a new line:** `g:b{id}-{voice}` when the id is known, else `g:{md5}` in English
    and `g:{lang}-{md5}` in another language.
+
+A greeting in another language can have an English line that no step finds, when BroadcastText lacks
+its words. The review page then says "No English line found" and offers **Pick the English line**:
+the current English greetings the row's NPC speaks, those with no translation yet first
+(`lib/contributions/english-line.ts`, `POST /api/contributions/english-line`). The pick is kept on the
+contribution (`matchLineId`, the column a readables row's page is kept in), can be cleared until the
+row is decided, and comes before the three steps. The row is checked against the picked line, and
+keeping it writes that line's translation, `localeText` included, with no new line and no new speaker.
+
+If the picked line already has a translation, the row shows it and Keep becomes **Replace
+translation**. The page sends which version it showed, so a translation changed since is not replaced;
+a bulk keep never replaces one. A text with fewer player tokens than the translation, or one plain
+line over a male and a female one, is refused until the reviewer confirms it, as a correction is
+(`dropped-tokens.ts`). The old text stays in the line's history. While the replacement is the line's text,
+or what its client shows under a later edit, the row cannot be reopened or dropped: put the old text back
+in the explorer first. A translation that was split by player gender comes back by writing its `$G` text
+again, then putting each side's earlier version back. Reopening or dropping the row then clears the
+undone text from `localeText`, since the export and the matcher read it from any version. A picked line that is
+gone by then, or that the NPC no longer speaks, is refused rather than written as a new line.
 
 What a match writes depends on what the line has. If it already has a row in the language,
 the NPC becomes one more speaker, unless it already is one. If it only has English, the

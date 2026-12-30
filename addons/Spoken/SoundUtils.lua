@@ -97,21 +97,22 @@ end)
 --- responses from whoever is reading the message.
 ---@param channel string "Master" | "SFX" | "Music" | "Ambience" | "Dialog"
 ---@return string|nil reason
+---@return string|nil volume  The volume at fault, a channel's or "Master"; nil with all sound off.
 function SoundUtils:WhyInaudible(channel)
     if tonumber(GetCVar("Sound_EnableAllSound")) ~= 1 then
         return "all sound is disabled"
     end
     if (tonumber(GetCVar("Sound_MasterVolume")) or 1) <= 0 then
-        return "the master volume is 0"
+        return "the master volume is 0", "Master"
     end
     if channel == "Master" then
         return nil
     end
     if tonumber(GetCVar(format("Sound_Enable%s", channel))) ~= 1 then
-        return format("the %s sound channel is disabled", channel)
+        return format("the %s sound channel is disabled", channel), channel
     end
     if (tonumber(GetCVar(format("Sound_%sVolume", channel))) or 1) <= 0 then
-        return format("the %s sound channel volume is 0", channel)
+        return format("the %s sound channel volume is 0", channel), channel
     end
     return nil
 end

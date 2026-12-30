@@ -1787,5 +1787,41 @@ do
     _G.C_QuestLog = questLog
 end
 
+-- A readable inside a dungeon and in the open too: in the zone of the entrance, or in its city.
+do
+    SpokenDungeons.dungeons[9104] = { zone = 1429, "Mill Cellar" }
+    local HYMNAL, ALMANAC = 990008, 990009
+    for id, place in pairs({
+        [HYMNAL] = { title = "Fen Hymnal", zones = { 9005 }, alsoDungeons = { 9103 } },
+        [ALMANAC] = { title = "Mill Almanac", zones = { 1429, 1453 }, dungeons = { 9104 } },
+    }) do
+        SpokenReadablesData.pages[id] = { book = id, number = 1, text = "Words of " .. place.title .. "." }
+        SpokenReadablesData.books[id] = { title = place.title, pages = { id } }
+        SpokenReadablesBookInfo.books[id] = { kind = "world", type = "book", zones = place.zones,
+            dungeons = place.dungeons, alsoDungeons = place.alsoDungeons }
+    end
+    B:ForgetCompendiumIndex()
+    local box
+    for _, child in ipairs(panel.children or {}) do if child.template == "SearchBoxTemplate" then box = child end end
+    local function ListedUnder(title)
+        box:SetText(title)
+        box.hooks.OnTextChanged[1](box)
+        Shown()
+        local under = {}
+        for _, row in ipairs(rows) do
+            if row.shown ~= false and row.row and row.row.kind == "group" then
+                table.insert(under, row.row.mapID .. (row.row.dungeon and ":" .. row.row.dungeon or ""))
+            end
+        end
+        table.sort(under)
+        return table.concat(under, " ")
+    end
+    Expect("a readable in a dungeon and in the zone around it is listed under both", ListedUnder("fen hymnal"), "9005 9005:9103")
+    Expect("...counted once in the zone", RowFor("Fenwatch").row.total, 2)
+    Expect("a readable in a dungeon and in the city of its zone is listed under both", ListedUnder("mill almanac"), "1429:9104 1453")
+    box:SetText("")
+    box.hooks.OnTextChanged[1](box)
+end
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll readables tests passed")

@@ -23,7 +23,7 @@
  * by a content hash. English stays exactly where it is -- the archive is irreplaceable and a
  * path it is already at is not moved -- and no English path can begin with a language code:
  * quests paths begin quests/ or gossip/, places and bosses paths a map id, readables paths a
- * page id.
+ * page id, and stories paths a story id, which has no capitals.
  */
 import "server-only";
 
@@ -43,6 +43,13 @@ function bossesHistory(): string {
   return (
     process.env.SPOKEN_BOSSES_AUDIO_HISTORY ??
     path.join(path.resolve(process.cwd(), "..", "..", PLACES_DIR), "bosses-audio-history")
+  );
+}
+
+function storiesHistory(): string {
+  return (
+    process.env.SPOKEN_STORIES_AUDIO_HISTORY ??
+    path.join(path.resolve(process.cwd(), "..", "..", PLACES_DIR), "stories-audio-history")
   );
 }
 
@@ -77,6 +84,10 @@ const ADAPTERS: Record<Source, StoreAdapter> = {
   },
   bosses: {
     root: bossesHistory,
+    relative: (file) => file,
+  },
+  stories: {
+    root: storiesHistory,
     relative: (file) => file,
   },
 };

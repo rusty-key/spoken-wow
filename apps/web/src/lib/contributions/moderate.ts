@@ -6,7 +6,7 @@ import { namesOneBook } from "@readables-tools/lib/owners.mjs";
 import { GAMES, type Game } from "@/lib/game";
 import { INT32_MAX } from "@/lib/npc/npc";
 
-import { resolveContribution, resolveContributions, type ResolveOutcome } from "./accept";
+import { resolveContribution, resolveContributions, type ResolveOutcome, type SeenPick } from "./accept";
 import { bulkAcceptable, loadBookCorpus, matchBook, titleIn, type BookMatchResult, type BookOwner } from "./book-match";
 import type { ContributionStatus, ResolveManyResult } from "./contributions";
 import { acceptAsWording, acceptCorrection, editCorrectionText, type WordingPick } from "./correction";
@@ -34,14 +34,18 @@ export async function resolveOne(
   id: number,
   status: ContributionStatus,
   userId: string,
-  options: { text?: string; reason?: string | null; bookMatch?: BookMatchResult; mayIgnore: boolean },
+  options: { text?: string; reason?: string | null; bookMatch?: BookMatchResult; pick?: SeenPick; mayIgnore: boolean },
 ): Promise<Moderated> {
-  const { text, reason, bookMatch, mayIgnore } = options;
-  const outcome = await resolveContribution(game, id, status, userId, undefined, mayIgnore, bookMatch, { text, reason });
+  const { text, reason, bookMatch, pick, mayIgnore } = options;
+  const outcome = await resolveContribution(game, id, status, userId, undefined, mayIgnore, bookMatch, { text, reason, pick });
   if (outcome.ok) return { contribution: outcome.contribution, refused: null };
   if (outcome.reason === "not-found") return refuse(404, { error: UNKNOWN });
   // 409 where the request was well formed and the contribution's current state refuses it.
-  return refuse(outcome.reason === "malformed" ? 400 : 409, { error: outcome.message, kind: outcome.reason });
+  return refuse(outcome.reason === "malformed" ? 400 : 409, {
+    error: outcome.message,
+    kind: outcome.reason,
+    dropped: outcome.reason === "drops-tokens" ? outcome.dropped : undefined,
+  });
 }
 
 /** `text` is the moderator's edit of the player's text, saved on the row before it is accepted. */

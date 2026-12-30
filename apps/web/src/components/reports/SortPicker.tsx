@@ -10,20 +10,20 @@ import { fill } from "@/lib/site-text/format";
 import Link from "@/components/LocaleLink";
 import { withLang } from "@/lib/lang";
 import { SOURCE_LABELS } from "@/lib/reports/reports";
-import type { Source } from "@/lib/sections";
+import type { LineSource } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
 /** The order a triager is most likely to want: quests carry most of the reports. */
-const ORDER: readonly Source[] = ["quests", "readables", "places", "bosses"];
+const ORDER: readonly LineSource[] = ["quests", "readables", "places", "bosses"];
 
-export default function SortPicker({ counts }: { counts: Record<Source, { left: number; skipped: number }> }) {
+export default function SortPicker({ counts }: { counts: Record<LineSource, { left: number; skipped: number }> }) {
   const t = useUiText();
   const place = usePlace();
   const router = useRouter();
-  const [busy, setBusy] = useState<Source | null>(null);
+  const [busy, setBusy] = useState<LineSource | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function reset(source: Source) {
+  async function reset(source: LineSource) {
     setBusy(source);
     setError(null);
     const response = await fetch(withLang(place, `/api/reports/skip?source=${source}`), { method: "DELETE" }).catch(

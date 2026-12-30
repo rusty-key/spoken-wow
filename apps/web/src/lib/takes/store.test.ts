@@ -217,3 +217,17 @@ describe("a restore", () => {
     expect(rows).toEqual([{ teamId: await teamOf("enUS") }]);
   });
 });
+
+it("finds the live takes of a folder whatever order the database sorts names in", async () => {
+  const folder = `folder${Math.random().toString(36).slice(2, 10)}`;
+  const plain = file;
+  file = `${folder}/n557779-orc.mp3`;
+  await record(1, true);
+  try {
+    expect((await liveTakes("quests", "enUS", folder)).map((take) => [take.file, take.takes])).toEqual([[file, 1]]);
+    expect(await liveTakes("quests", "enUS", folder.slice(0, -1))).toEqual([]);
+  } finally {
+    await asSystem.query(`delete from "take" where "file" = $1`, [file]);
+    file = plain;
+  }
+});

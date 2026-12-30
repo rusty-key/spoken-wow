@@ -8,18 +8,18 @@
 import "server-only";
 
 import type { Lang } from "@/lib/lang";
-import { isSource, type Source } from "@/lib/sections";
+import { isLineSource, type LineSource } from "@/lib/sections";
 
 import { recordableFiles } from "./store";
 
-export type Target = { source: Source; file: string; lineId: string };
+export type Target = { source: LineSource; file: string; lineId: string };
 
 export async function recordingTarget(
   source: unknown,
   file: unknown,
   lang: Lang,
 ): Promise<{ target: Target; denied: null } | { target: null; denied: Response }> {
-  if (!isSource(source) || typeof file !== "string" || !file) {
+  if (!isLineSource(source) || typeof file !== "string" || !file) {
     return { target: null, denied: new Response("bad recording", { status: 400 }) };
   }
   const lineId = (await recordableFiles(source, lang)).get(file);

@@ -168,6 +168,7 @@ const koKR: Dictionary = {
       places: "지역",
       readables: "책",
       bosses: "우두머리",
+      stories: "이야기",
     },
     categories: {
       pronunciation: "단어를 잘못 읽음",
@@ -768,6 +769,7 @@ const koKR: Dictionary = {
       readables: "책",
       names: "이름",
       barks: "인사말",
+      stories: "이야기",
     },
     ledes: {
       quests:
@@ -779,6 +781,7 @@ const koKR: Dictionary = {
       readables:
         "모든 책과 편지와 명패를 한 쪽씩. 블리자드의 문장이며, 낭독자가 걸릴 만한 곳만 고칩니다.",
       barks: "창을 열거나 닫을 때, 또는 계속 클릭할 때 NPC가 하는 말입니다. 게임의 목소리 대신 우리 목소리로 들려줍니다.",
+      stories: "캐릭터가 대화창에서 한 줄씩 들려주는 모닥불 이야기입니다. Spoken을 위해 쓰였으며, 이야기할 수 있는 종족마다 음성이 있습니다.",
     },
   },
   /** 신고 페이지: 플레이어 불만 대기열과 정렬 대기열입니다. */
@@ -1070,7 +1073,7 @@ const koKR: Dictionary = {
         title: "작은 수정 필요",
       },
       look: {
-        description: "비교할 영어 대사를 찾지 못했습니다. 읽어 보고 유지할지 버릴지 정하세요.",
+        description: "비교할 영어 대사를 찾지 못했거나 기존 번역을 교체하는 대사입니다. 읽어 보고 유지할지 버릴지 정하세요.",
         title: "확인 필요",
       },
     },
@@ -1135,6 +1138,17 @@ const koKR: Dictionary = {
     noClientAfter: ". 텍스트는 각 대사의 페이지에 쓰입니다.",
     noClientBefore: "대사는 플레이어의 게임 클라이언트에서 오며, 클라이언트가 실행되지 않는 곳은 ",
     noEnglishLine: "영어 대사를 찾지 못했습니다.",
+    pickEnglishLine: "영어 대사 고르기",
+    changeEnglishLine: "변경",
+    pickThisLine: "선택",
+    linePicked: "선택됨",
+    englishPicked: "영어 (직접 고름)",
+    englishLineGone: "골랐던 영어 대사가 없어졌습니다. 다른 대사를 고르세요.",
+    searchEnglishLines: "이 NPC의 대사 검색",
+    noEnglishLines: "이 NPC에게 해당하는 영어 대사가 없습니다.",
+    notTranslatedYet: "아직 번역되지 않음",
+    currentTranslation: "현재 번역",
+    replaceTranslation: "번역 교체",
     noRace: "종족 없음",
     nothingHere: "여기에는 아무것도 없습니다",
     nothingLeft: "검토할 것이 남지 않았습니다",
@@ -1232,6 +1246,7 @@ const koKR: Dictionary = {
       places: "지역",
       bosses: "우두머리",
       readables: "책",
+      stories: "이야기",
     },
     /** What one folded run is a count of, keyed by the kind that folds it. */
     nouns: {
@@ -1290,6 +1305,8 @@ const koKR: Dictionary = {
       textEditedVersion: "텍스트를 편집했다 (v{version})",
       textRestored: "v{version} 텍스트를 복원했다",
       textRetired: "v{version} 텍스트를 철회했다",
+      storyArchived: "이야기를 보관했다",
+      storyUnarchived: "이야기를 보관함에서 꺼냈다",
       lineDeleted: "대사를 삭제했다",
       playerWordsChanged: "플레이어 호칭을 변경했다",
       playerWordsRemoved: "플레이어 호칭을 삭제했다",
@@ -1448,6 +1465,7 @@ const koKR: Dictionary = {
     openLine: "대사 열기",
     oursNow: "현재 우리 것",
     pickWording: "현재 우리 것 · 바꿀 표현을 선택하세요",
+    pickSide: "현재 우리 것 · 플레이어의 성별을 알 수 없으니 바꿀 쪽을 선택하세요",
     classWordKept: "이 퀘스트의 직업 단어 유지됨 · 실행 취소",
     classWordOwn: "$c는 이 퀘스트 고유의 단어입니다",
     stopPuttingBack: "이 퀘스트의 직업 단어를 기여에 다시 넣지 않기",

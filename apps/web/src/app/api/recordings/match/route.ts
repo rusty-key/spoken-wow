@@ -9,7 +9,7 @@
 import { requireIn } from "@/lib/generation/authz";
 import { matchUploads } from "@/lib/recordings/match";
 import { recordableFiles } from "@/lib/recordings/store";
-import { isSource } from "@/lib/sections";
+import { isLineSource } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const names = body?.names;
   if (
     !body ||
-    !isSource(body.source) ||
+    !isLineSource(body.source) ||
     !Array.isArray(names) ||
     names.length > MAX_NAMES ||
     !names.every((name) => typeof name === "string")

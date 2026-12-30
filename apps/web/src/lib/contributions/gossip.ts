@@ -11,6 +11,8 @@
  *   3. failing both, a new line: `g:b{id}-{voice}` when the id is known, else `g:{md5}` in
  *      English and `g:{lang}-{md5}` in another language (naming.ts).
  *
+ * A reviewer's pick of the English line comes before all three.
+ *
  * A line found in step 2 may have no row in the contribution's language yet, and that row is
  * what accepting writes: a translation of its English, or, for a line English lacks, a row of
  * the language's own. Lines are never renamed: a moment minted twice before its id was known
@@ -143,13 +145,21 @@ async function momentLines(
     );
 }
 
-/** Lines whose text in `lang` (localeText: what that client shows) reads as `text`. */
+/**
+ * Lines whose text in `lang` (localeText: what that client shows) reads as `text`. An earlier version
+ * counts only while no later one has a client text: a live version can lack its own, but one a later
+ * text replaced can be another line's.
+ */
 export function linesByText(game: Game, q: Queryable, lang: Lang, text: string, speaker: GossipSpeaker) {
   return momentLines(
     game,
     q,
-    `select "lineId" from ${tableOf(game, "quest_line")}
-      where "lang" = $1 and "source" = 'gossip' and gossip_norm(coalesce("localeText", '')) = gossip_norm($2)`,
+    `select l."lineId" from ${tableOf(game, "quest_line")} l
+      where l."lang" = $1 and l."source" = 'gossip' and gossip_norm(coalesce(l."localeText", '')) = gossip_norm($2)
+        and (l."isCurrent" or not exists (
+          select 1 from ${tableOf(game, "quest_line")} n
+           where n."lineId" = l."lineId" and n."variant" = l."variant" and n."lang" = l."lang"
+             and n."version" > l."version" and n."localeText" is not null))`,
     [lang, text],
     lang,
     speaker,

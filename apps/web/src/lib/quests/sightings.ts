@@ -27,7 +27,7 @@ export const VOUCHERS = 2;
 const NOT_ZONES = new Set([947, 1414, 1415]);
 
 /** Every zone a sighting may name, by uiMapID: the places seed's. */
-const KNOWN_ZONES: ReadonlyMap<number, string> = new Map(
+export const KNOWN_ZONES: ReadonlyMap<number, string> = new Map(
   Object.entries(zoneSeed).flatMap(([id, row]) =>
     /^\d+$/.test(id) && !Array.isArray(row) && !NOT_ZONES.has(Number(id)) ? [[Number(id), row.name] as const] : [],
   ),

@@ -15,8 +15,8 @@ afterEach(cleanup);
 
 it.each([
   ["member", 4],
-  ["admin", 5],
-])("shows a %s %i tabs: barks are a site admin's alone until released", (role, count) => {
+  ["admin", 6],
+])("shows a %s %i tabs: barks and stories are a site admin's alone until released", (role, count) => {
   viewer.role = role;
   render(
     <LangProvider lang="enUS">
@@ -28,5 +28,7 @@ it.each([
     </LangProvider>,
   );
   expect(screen.getAllByRole("link")).toHaveLength(count);
-  expect(screen.queryByRole("link", { name: EN.pages.tabs.barks }) !== null).toBe(role === "admin");
+  for (const each of ["barks", "stories"] as const) {
+    expect(screen.queryByRole("link", { name: EN.pages.tabs[each] }) !== null).toBe(role === "admin");
+  }
 });
