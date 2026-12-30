@@ -95,15 +95,17 @@ async function show({ ai = true, stored = STORED } = {}) {
       <StoryEditor initial={stored} zones={[]} ai={ai} />
     </LangProvider>,
   );
-  await screen.findByText(/clips ready/);
+  await screen.findAllByText(/clips ready/);
   return userEvent.setup();
 }
 const button = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
+/** At the top of the page and above the lines. */
+const voiceNeeded = () => screen.getAllByRole("button", { name: /Voice what is needed/ }) as HTMLButtonElement[];
 const polls = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/regenerate/queue")).length;
 
 it("shows where each teller's clip of a spoken line stands", async () => {
   await show();
-  expect(screen.getByText("1 of 3 clips ready, 1 not voiced, 1 without a voice")).toBeTruthy();
+  expect(screen.getAllByText("1 of 3 clips ready, 1 not voiced, 1 without a voice")).toHaveLength(2);
   const chips = within(screen.getByRole("group", { name: "Audio of line 1 of part 1" })).getAllByRole("button");
   expect(chips.map((chip) => chip.title)).toEqual(["Orc, male: ready", "Troll, male: not voiced", "Tauren, male: without a voice"]);
   expect(screen.queryByRole("group", { name: "Audio of line 2 of part 1" })).toBeNull();
@@ -127,7 +129,7 @@ it("voices one clip and reads the clips again", async () => {
   };
   await user.click(button("Voice it"));
   expect(posted).toEqual([{ url: "/api/stories/regenerate", body: { lineId: TROLL.id } }]);
-  expect(await screen.findByText("2 of 3 clips ready, 1 without a voice")).toBeTruthy();
+  expect(await screen.findAllByText("2 of 3 clips ready, 1 without a voice")).toHaveLength(2);
   expect(button("Voice again").disabled).toBe(false);
 });
 
@@ -154,7 +156,7 @@ it("quotes what is needed, and queues exactly that once agreed", async () => {
     url.endsWith("/voicing")
       ? Response.json({ ids: [TROLL.id], characters: 6, matched: 2, skipped: { "no-voice": 1 } })
       : Response.json({ batchId: "b", queued: 1, skipped: 0 });
-  await user.click(button(/Voice what is needed \(1\)/));
+  await user.click(voiceNeeded()[0]);
   expect(posted).toEqual([{ url: "/api/stories/voicing", body: { ids: ["old-hatreds"] } }]);
   const dialog = await screen.findByRole("dialog");
   await waitFor(() => expect(within(dialog).getAllByRole("button").length).toBeGreaterThan(1));
@@ -184,7 +186,7 @@ it("reads the clips again when the queue finishes one of this story", async () =
 it("voices nothing while the text is unsaved, but still plays", async () => {
   const user = await show();
   await user.type(screen.getByRole("textbox", { name: "line 1 of part 1" }), "!");
-  expect(button(/Voice what is needed/).disabled).toBe(true);
+  expect(voiceNeeded().map((each) => each.disabled)).toEqual([true, true]);
   await user.click(button("Orc, male"));
   expect(button("Voice again").disabled).toBe(true);
   expect(button("Play").disabled).toBe(false);

@@ -13,7 +13,7 @@ export function StoryAudioBar({ audio, mayVoice, unsaved, title }: { audio: Stor
   const rest = CLIP_STATES.filter((state) => state !== "ready" && count[state] > 0).map((state) => `${count[state]} ${STATE_WORDS[state].toLowerCase()}`);
   return (
     <section className="bs-panel flex flex-wrap items-center gap-3 p-3 text-sm" aria-label="Audio">
-      <span role="status">
+      <span>
         {read === "reading"
           ? "Reading the audio…"
           : read === "failed"

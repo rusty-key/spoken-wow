@@ -178,6 +178,9 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
   // Not on a new story, where the id is taken: loading that one would drop the text for another tale.
   const newer = failure?.status === 409 && stored && failure.currentVersion !== stored.version ? failure.currentVersion : null;
 
+  // At the top to be found, and again beside the lines, a long way down.
+  const audioBar = stored && !archived && <StoryAudioBar audio={audio} mayVoice={mayVoice} unsaved={unsaved} title={stored.story.title} />;
+
   return (
     <div className="bs-wide">
       <div className="grid gap-4 pt-5">
@@ -213,6 +216,7 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
         {archived && <p className="bs-panel p-4 text-sm">This story is archived. Unarchive it to edit it.</p>}
         {!mayEdit && <p className="text-muted-foreground text-sm">Editing needs the text permission in English.</p>}
 
+        {audioBar}
         <fieldset disabled={locked} className="grid min-w-0 gap-4">
           <AboutEditor draft={draft} zones={zoneNames} problemsAt={problemsAt} onChange={edit}>
             {!stored && (
@@ -236,7 +240,7 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
             )}
           </AboutEditor>
         </fieldset>
-        {stored && !archived && <StoryAudioBar audio={audio} mayVoice={mayVoice} unsaved={unsaved} title={stored.story.title} />}
+        {audioBar}
         <PartsEditor
           parts={draft.parts}
           problemsAt={problemsAt}
