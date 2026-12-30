@@ -32,6 +32,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([rusty-key](https://github.com/rusty-key))*
 - **Books you found stay found when two copies of one are merged,** and older voice packs still read
   them. *([rusty-key](https://github.com/rusty-key))*
+- **Find a quest in the Compendium by its ID:** type the exact number in the Quests tab's search box.
+  *([anon1231823](https://github.com/anon1231823))*
 
 ## 3.18.0 — 2026-12-28
 
