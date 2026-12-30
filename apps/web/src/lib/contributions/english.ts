@@ -3,8 +3,9 @@
  *
  * Read only, and batched: one query for every quest moment (momentTexts, English's template with
  * its placeholders), one for every greeting (BroadcastText, which holds each language's text
- * under one id). Readables and places are answered by the caller, from what the page already
- * loads. A contribution in English has no English original to compare with, and gets none.
+ * under one id) whose English line no reviewer picked. Readables and places are answered by the
+ * caller, from what the page already loads. A contribution in English has no English original to
+ * compare with, and gets none.
  */
 import "server-only";
 
@@ -14,10 +15,15 @@ import { BASE_LANG, clientLang } from "@/lib/lang";
 import { tableOf } from "@/lib/tables";
 
 import { readable } from "./compare";
+import type { EnglishLine } from "./english-line";
 import { momentNamed, momentTexts } from "./known";
 import type { Contribution } from "./store";
 
-export async function englishFor(game: Game, rows: readonly Contribution[]): Promise<Map<number, string>> {
+export async function englishFor(
+  game: Game,
+  rows: readonly Contribution[],
+  picks: ReadonlyMap<number, EnglishLine>,
+): Promise<Map<number, string>> {
   const found = new Map<number, string>();
   const translated = rows.filter((row) => row.source === "quests" && (clientLang(row.locale) ?? BASE_LANG) !== BASE_LANG);
 
@@ -34,7 +40,7 @@ export async function englishFor(game: Game, rows: readonly Contribution[]): Pro
     }
   }
 
-  const greetings = translated.filter((row) => momentNamed(row) === null && row.text?.trim());
+  const greetings = translated.filter((row) => momentNamed(row) === null && !picks.has(row.id) && row.text?.trim());
   if (greetings.length > 0) {
     const { rows: matched } = await db().query<{ id: number; text: string }>(
       // The English form at the same place as the one the greeting matched: `text` and `text1` are
@@ -54,6 +60,7 @@ export async function englishFor(game: Game, rows: readonly Contribution[]): Pro
     );
     for (const row of matched) if (row.text) found.set(row.id, row.text);
   }
+  for (const [id, line] of picks) found.set(id, line.english);
   // English templates break lines with `$B`: shown, and checked, as the line breaks they are.
   for (const [id, text] of found) found.set(id, readable(text));
   return found;

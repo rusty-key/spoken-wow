@@ -1420,7 +1420,8 @@ rest. Once written, a contribution cannot
 be moved back to new. Rejecting it ignores every line it wrote, reason `Rejected contribution
 #N`: in its language, or in every language for an English row, so it needs the same right an
 ignore does (`ignore` in the language; for English, whoever configures generation). A line it
-only added a speaker to is ignored whole. Rows, takes and audio stay, so lifting the ignore in
+only added a speaker to is ignored whole. A line whose client text was replaced since is left alone,
+so the text that corrected it keeps its voice. Rows, takes and audio stay, so lifting the ignore in
 the explorer brings the line back.
 
 A quest row is accepted the same way whatever language its client was in. A line is the
@@ -1447,13 +1448,33 @@ A gossip row, in any language, is matched in three steps (`apps/web/src/lib/cont
 
 1. **By its words:** a line the language already has with the same text, case and spacing
    aside, spoken by the same race and gender. English asks the catalogue, as it always has; another
-   language asks its own rows' `localeText`.
+   language asks its own rows' `localeText`: the live version's, and an earlier one's only while no
+   later version has any.
 2. **By BroadcastText:** the lowest id whose text in the language reads the same, in the form the
    NPC's sex shows (`text` for male, `text1` for female, either side of a `$g` or `$u` branch, or
    the `$u` unresolved, as the client sends it), then a line of that id (`gossip_broadcast`)
    in the same race and gender. A line named after its id must also have the same flavor.
 3. **Otherwise a new line:** `g:b{id}-{voice}` when the id is known, else `g:{md5}` in English
    and `g:{lang}-{md5}` in another language.
+
+A greeting in another language can have an English line that no step finds, when BroadcastText lacks
+its words. The review page then says "No English line found" and offers **Pick the English line**:
+the current English greetings the row's NPC speaks, those with no translation yet first
+(`lib/contributions/english-line.ts`, `POST /api/contributions/english-line`). The pick is kept on the
+contribution (`matchLineId`, the column a readables row's page is kept in), can be cleared until the
+row is decided, and comes before the three steps. The row is checked against the picked line, and
+keeping it writes that line's translation, `localeText` included, with no new line and no new speaker.
+
+If the picked line already has a translation, the row shows it and Keep becomes **Replace
+translation**. The page sends which version it showed, so a translation changed since is not replaced;
+a bulk keep never replaces one. A text with fewer player tokens than the translation, or one plain
+line over a male and a female one, is refused until the reviewer confirms it, as a correction is
+(`dropped-tokens.ts`). The old text stays in the line's history. While the replacement is the line's text,
+or what its client shows under a later edit, the row cannot be reopened or dropped: put the old text back
+in the explorer first. A translation that was split by player gender comes back by writing its `$G` text
+again, then putting each side's earlier version back. Reopening or dropping the row then clears the
+undone text from `localeText`, since the export and the matcher read it from any version. A picked line that is
+gone by then, or that the NPC no longer speaks, is refused rather than written as a new line.
 
 What a match writes depends on what the line has. If it already has a row in the language,
 the NPC becomes one more speaker, unless it already is one. If it only has English, the

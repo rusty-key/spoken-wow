@@ -31,6 +31,7 @@ import { BookList, bookLabels, MatchCell, type BookChoice, type BookLabels, type
 import BulkKeepDialog from "@/components/BulkKeepDialog";
 import ClientSelect from "@/components/ClientSelect";
 import { SEARCH_IN_OPTIONS, STAGE_CHIP_OPTIONS } from "@/components/contribution-chips";
+import EnglishLinePicker from "@/components/EnglishLinePicker";
 import FilterChip, { type ChipOption } from "@/components/FilterChip";
 import MultiFilterChip from "@/components/MultiFilterChip";
 import { QuestLine, useNpcAnswers, WhoSpeaks, type NpcActions } from "@/components/NpcAnswers";
@@ -71,6 +72,7 @@ import {
 } from "@/lib/contributions/query";
 import type { Contribution } from "@/lib/contributions/store";
 import type { LineCheck, Verdict } from "@/lib/contributions/checks";
+import type { EnglishLine } from "@/lib/contributions/english-line";
 import { lineDropReasons } from "@/lib/contributions/reasons";
 import type { BookSummary, NpcSummary, QuestSummary } from "@/lib/contributions/triage";
 import type { Filter } from "@/lib/search";
@@ -104,6 +106,10 @@ export type ContributionRow = Pick<
   hasSpeaker: boolean;
   /** The English line this one translates, or null where none was found (and for English rows). */
   english: string | null;
+  /** Whether a reviewer may say which English line it translates: a greeting none was found for. */
+  pickable: boolean;
+  /** The English line a reviewer picked; `line` is null once that line is gone. */
+  picked: { lineId: string; line: EnglishLine | null } | null;
   /** What the review checks found, against `english` (lib/contributions/checks.ts). */
   check: LineCheck;
   /** Why the row waits on an admin, on the waiting tab; null everywhere else. */
@@ -141,7 +147,12 @@ const SORT_OPTIONS = [
 const BOOK_LIST = "contribution-readables";
 
 /** What a resolve may carry beside the status: the reviewer's edit on an accept, a reason on a reject. */
-type ResolveExtra = { text?: string; reason?: string };
+type ResolveExtra = {
+  text?: string;
+  reason?: string;
+  /** The player tokens the reviewer confirms a replaced translation loses. */
+  drops?: string[];
+};
 
 const STATUS_KEYS: Record<ContributionStatus, "statusNew" | "statusAccepted" | "statusRejected"> = {
   new: "statusNew",
@@ -236,7 +247,7 @@ export default function ContributionTable({
   /** Same overlay idea as `resolved`, for "Add to explorer" succeeding on an already-accepted row. */
   const [lineCreated, setLineCreated] = useState<Set<number>>(new Set());
   /** A refused resolve, in the words the route already gives -- cleared by the next attempt. */
-  const [refusals, setRefusals] = useState<Record<number, string>>({});
+  const [refusals, setRefusals] = useState<Refusals>({});
 
   const [matchBusy, setMatchBusy] = useState<number | null>(null);
   const refuse = useCallback(
@@ -245,29 +256,42 @@ export default function ContributionTable({
   );
   const answers = useNpcAnswers(roster, refuse);
 
-  /**
-   * A readables row placed by hand (api/contributions/page), or cleared with null. The error, when
-   * there is one, is the route's own words; the page re-reads the row's match on success.
-   */
-  const matchPage = useCallback(
-    async (contributionId: number, answer: MatchAnswer) => {
+  /** True when saved. */
+  const saveMatch = useCallback(
+    async (contributionId: number, path: string, answer: object): Promise<boolean> => {
       setMatchBusy(contributionId);
-      const response = await fetch(withLang(place, "/api/contributions/page"), {
+      const response = await fetch(withLang(place, path), {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: contributionId, ...(answer ?? { clear: true }) }),
+        body: JSON.stringify({ id: contributionId, ...answer }),
       }).catch(() => null);
       setMatchBusy(null);
 
       const body = (await response?.json().catch(() => null)) as { error?: unknown } | null;
       if (!response?.ok) {
         setRefusals(withRefusal(contributionId, t.contributions.failed, body?.error));
-        return;
+        return false;
       }
       setRefusals(withoutRefusal(contributionId));
       router.refresh();
+      return true;
     },
     [router],
+  );
+
+  /** Null clears the match. */
+  const matchPage = useCallback(
+    async (contributionId: number, answer: MatchAnswer) => {
+      await saveMatch(contributionId, "/api/contributions/page", answer ?? { clear: true });
+    },
+    [saveMatch],
+  );
+
+  /** Null clears the pick. */
+  const pickEnglish = useCallback(
+    (contributionId: number, lineId: string | null) =>
+      saveMatch(contributionId, "/api/contributions/english-line", lineId === null ? { clear: true } : { lineId }),
+    [saveMatch],
   );
 
   /** A row's status change landed: shown at once, without waiting for a reload. */
@@ -280,20 +304,25 @@ export default function ContributionTable({
   }, []);
 
   /** One row's status change, from its own buttons. True when it landed. */
-  const send = useCallback(async (id: number, next: ContributionStatus, extra: ResolveExtra = {}): Promise<boolean> => {
+  const send = useCallback(async (id: number, next: ContributionStatus, { drops, ...extra }: ResolveExtra = {}): Promise<boolean> => {
     // What the row was shown to match, so the accept refuses it if that has changed since.
-    const bookMatch = next === "accepted" ? initial.find((row) => row.id === id)?.book?.match : undefined;
+    const shown = next === "accepted" ? initial.find((row) => row.id === id) : undefined;
+    const bookMatch = shown?.book?.match;
+    const pick = shown?.pickable
+      ? shown.picked && { lineId: shown.picked.lineId, replaces: shown.picked.line?.stamp ?? null, drops }
+      : undefined;
     const response = await fetch(withLang(place, "/api/contributions/resolve"), {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id, status: next, bookMatch, ...extra }),
+      body: JSON.stringify({ id, status: next, bookMatch, pick, ...extra }),
     }).catch(() => null);
 
     if (!response?.ok) {
       // The route already gives a plain-words reason for needs-speaker and one-way (accept.ts);
       // anything else (bad status, unknown row) degrades the same way this always has.
       const body = await response?.json().catch(() => null);
-      setRefusals(withRefusal(id, t.contributions.failed, body?.error));
+      const lost = Array.isArray(body?.dropped) ? body.dropped : [];
+      setRefusals(withRefusal(id, t.contributions.failed, body?.error, lost.length > 0 ? { extra, drops: lost } : undefined));
       return false;
     }
     landed(id, next);
@@ -802,6 +831,8 @@ export default function ContributionTable({
         onResolve={resolve}
         npcActions={answers.actions}
         onMatchPage={matchPage}
+        onPickEnglish={pickEnglish}
+        onRefuse={refuse}
       />
     );
   }
@@ -832,6 +863,8 @@ const ReviewRow = memo(function ReviewRow({
   onResolve,
   npcActions,
   onMatchPage,
+  onPickEnglish,
+  onRefuse,
 }: {
   row: ContributionRow;
   books: BookLabels;
@@ -848,7 +881,7 @@ const ReviewRow = memo(function ReviewRow({
   npcBusy: boolean;
   /** A bulk run is in flight: every row's buttons hold still. */
   locked: boolean;
-  refusal: string | undefined;
+  refusal: Refusal | undefined;
   /** "Add to explorer" worked on this row this session. */
   lineCreated: boolean;
   /** The text this session kept it with, where the reviewer edited it. */
@@ -861,6 +894,9 @@ const ReviewRow = memo(function ReviewRow({
   onResolve: (id: number, next: ContributionStatus, extra?: ResolveExtra) => Promise<boolean>;
   npcActions: NpcActions;
   onMatchPage: (id: number, answer: MatchAnswer) => Promise<void>;
+  onPickEnglish: (id: number, lineId: string | null) => Promise<boolean>;
+  /** Null clears the row's refusal. */
+  onRefuse: (id: number, message: string | null) => void;
 }) {
   const when = useLocalDates();
   // A written page is one-way (accept.ts), so its match is no longer the moderator's to move.
@@ -874,6 +910,7 @@ const ReviewRow = memo(function ReviewRow({
       : book?.match.kind === "known"
         ? t.contributions.alreadyInCorpus
         : null;
+  const replacing = current === "new" ? (row.picked?.line?.current ?? null) : null;
   const { check } = row;
   const sent = editedText ?? row.text ?? "";
   const [editing, setEditing] = useState(false);
@@ -881,9 +918,11 @@ const ReviewRow = memo(function ReviewRow({
   const [dropping, setDropping] = useState(false);
   const [showNote, setShowNote] = useState(false);
   const hold = busy || locked;
+  const retry = refusal?.retry;
   const keepable = current !== "accepted" && bucket === "ready" && acceptHold === null;
 
   const startEdit = () => {
+    onRefuse(row.id, null);
     setDraft(check.fix?.text ?? check.draft ?? sent);
     setEditing(true);
     setDropping(false);
@@ -911,7 +950,7 @@ const ReviewRow = memo(function ReviewRow({
     actions = (
       <>
         {button(
-          t.contributions.keepMyVersion,
+          replacing === null ? t.contributions.keepMyVersion : t.contributions.replaceTranslation,
           "bs-btn-primary",
           () => {
             void onResolve(row.id, "accepted", { text: draft }).then((ok) => ok && setEditing(false));
@@ -919,12 +958,15 @@ const ReviewRow = memo(function ReviewRow({
           !keepable || !draft.trim(),
           acceptHold ?? undefined,
         )}
-        {button(t.contributions.cancel, "bs-btn-text", () => setEditing(false))}
+        {button(t.contributions.cancel, "bs-btn-text", () => {
+          onRefuse(row.id, null);
+          setEditing(false);
+        })}
       </>
     );
   } else if (current === "new") {
     const keep = (label: string, className: string, extra?: ResolveExtra) =>
-      button(label, className, () => void onResolve(row.id, "accepted", extra), !keepable, acceptHold ?? (bucket !== "ready" ? t.contributions.waitsOnAdmin : undefined));
+      button(replacing === null ? label : t.contributions.replaceTranslation, className, () => void onResolve(row.id, "accepted", extra), !keepable, acceptHold ?? (bucket !== "ready" ? t.contributions.waitsOnAdmin : undefined));
     const dropAsked = dropMenu(button(t.contributions.dropEllipsis, "bs-btn-text", () => setEditing(false)));
     actions =
       bucket !== "ready" ? (
@@ -1011,14 +1053,30 @@ const ReviewRow = memo(function ReviewRow({
       </div>
 
       <div className="min-w-0">
-        <p className="bs-label">{t.contributions.english}</p>
+        <p className="bs-label">{row.picked?.line ? t.contributions.englishPicked : t.contributions.english}</p>
         {row.english ? (
           <p className="bs-text bs-text-en">
             <TokenText text={row.english} />
           </p>
         ) : (
-          <p className="bs-text text-muted-foreground">{row.locale.startsWith("en") ? t.contributions.englishLine : t.contributions.noEnglishLine}</p>
+          <p className="bs-text text-muted-foreground">{row.locale.startsWith("en") ? t.contributions.englishLine : row.picked ? t.contributions.englishLineGone : t.contributions.noEnglishLine}</p>
         )}
+        {replacing !== null ? (
+          <>
+            <p className="bs-label mt-2">{t.contributions.currentTranslation}</p>
+            <p className="bs-text" lang={row.locale.slice(0, 2)}>
+              <TokenText text={replacing} />
+            </p>
+          </>
+        ) : null}
+        {row.pickable && current === "new" && bucket === "ready" ? (
+          <EnglishLinePicker
+            contributionId={row.id}
+            picked={row.picked?.lineId ?? null}
+            disabled={hold || npcBusy}
+            onPick={(lineId) => onPickEnglish(row.id, lineId)}
+          />
+        ) : null}
       </div>
 
       <div className="min-w-0">
@@ -1081,7 +1139,19 @@ const ReviewRow = memo(function ReviewRow({
       <div className="bs-actions">
         {actions}
         {moved ? <p className="bs-refusal text-muted-foreground">{bucket === "ready" ? t.contributions.readyNow : t.contributions.waitsNow}</p> : null}
-        {refusal ? <p className="bs-refusal">{refusal}</p> : null}
+        {refusal ? <p className="bs-refusal">{refusal.message}</p> : null}
+        {retry && current === "new"
+          ? button(
+              fill(t.corrections.acceptWithout, { tokens: retry.drops.join(", ") }),
+              "",
+              () =>
+                // The draft may have changed since it was refused.
+                void onResolve(row.id, "accepted", { ...retry.extra, ...(editing ? { text: draft } : {}), drops: retry.drops }).then(
+                  (ok) => ok && setEditing(false),
+                ),
+              !keepable || (editing && !draft.trim()),
+            )
+          : null}
       </div>
 
       <div className="bs-meta">
@@ -1143,16 +1213,19 @@ function Pager({
   );
 }
 
-type Refusals = Record<number, string>;
+/** `retry` is the refused keep, and the player tokens to confirm it loses. */
+type Refusal = { message: string; retry?: { extra: ResolveExtra; drops: string[] } };
+type Refusals = Record<number, Refusal>;
 
 /** A row's refusal, in the route's own words where it gave some. A setRefusals updater. */
 function withRefusal(
   id: number,
   fallback: string,
   error?: unknown,
+  retry?: Refusal["retry"],
 ): (current: Refusals) => Refusals {
   const message = typeof error === "string" ? error : fallback;
-  return (current) => ({ ...current, [id]: message });
+  return (current) => ({ ...current, [id]: { message, retry } });
 }
 
 /** A row's refusal cleared by the next attempt succeeding. A setRefusals updater. */
