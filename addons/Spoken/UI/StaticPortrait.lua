@@ -216,10 +216,8 @@ local function Looks(creature)
     return found
 end
 
---- The appearance of the NPC met as `guid`: its creature's only look, else the only one drawn with
---- `body` ("human-female"), the NPC's own where it is known; `bodies` names each look's. Nil where two
---- looks fit, or one's body is not known: they may differ in hair or armour, and a guess shows somebody
---- else.
+--- The appearance of the NPC met as `guid`: its creature's only look, else the one with their
+--- `body` ("human-female"), as `bodies` names each look's. Nil when unsure: a guess shows somebody else.
 function StaticPortrait:LookOf(guid, body, bodies)
     local creature = guid and not StaticPortrait.Synthetic(guid) and CreatureID(guid)
     local found = creature and Looks(creature)

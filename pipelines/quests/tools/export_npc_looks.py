@@ -3,10 +3,8 @@ which of them an NPC in front of the player wears.
 
     py -I pipelines/quests/tools/export_npc_looks.py     (needs no database)
 
-The addon reads an NPC's body from its model, and the looks its creature can have from the client, but
-the client names no look's body: a hidden model has no file to read. The creatures and their looks are
-Efficient Games' creature details, the bodies the client's own tables with character-models.json, both
-at the pins export_quest_faces uses.
+The client names no look's body: a hidden model has no file to read. The creatures and their looks are
+Efficient Games' creature details, the bodies the client's own tables with character-models.json.
 Writes addons/Spoken_Quests/Data/NPCLooks.lua: SpokenNPCLooks[displayID] = "human-female", or "other"
 for a look of no character's body.
 """
