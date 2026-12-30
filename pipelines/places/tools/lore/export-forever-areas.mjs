@@ -12,14 +12,16 @@
 //
 // It also writes what seed/forever-places.json says by hand: Forever's spelling of a place the
 // lore keeps under another key (ForeverNames: Legashi Encampment is the frozen legash
-// encampment), and the places listed that no Forever player can reach (NotOnForever), with the
+// encampment), and the places listed that Forever's client never reports (NotOnForever), with the
 // lore's entry under a renamed spelling, which is the same place twice.
 
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { loadEraAreas } from "../lib/era.mjs";
+import { LOCALES } from "../lib/locales.mjs";
 import { readJson, ROOT } from "../lib/wiki.mjs";
+import { FOREVER_BUILD, wagoTable } from "../../../lib/wago.mjs";
 
 const SUBZONES = join(ROOT, "addons/Spoken_Places/Data/enUS/Subzones.lua");
 const PLACES = join(ROOT, "pipelines/places/tools/seed/forever-places.json");
@@ -30,6 +32,33 @@ function table(name, byZone) {
   for (const mapID of [...byZone.keys()].sort((a, b) => a - b)) {
     lines.push(`\t[${mapID}] = {`);
     for (const key of [...byZone.get(mapID)].sort()) lines.push(`\t\t[${JSON.stringify(key)}] = true,`);
+    lines.push("\t},");
+  }
+  lines.push("}");
+  return lines;
+}
+
+// Every client language's names at once: a room's name in one language is no other place in the zone.
+async function roomLines(rooms) {
+  const tables = [];
+  for (const { code } of LOCALES) {
+    tables.push(await wagoTable("WMOAreaTable", { build: FOREVER_BUILD, locale: code }));
+  }
+  const lines = ["SpokenPlaces.RoomNames = {"];
+  for (const [mapID, places] of Object.entries(rooms)) {
+    lines.push(`\t[${mapID}] = {`);
+    for (const [key, { building }] of Object.entries(places)) {
+      const names = new Set();
+      for (const rows of tables) {
+        for (const row of rows) {
+          if (Number(row.WMOID) === building && row.AreaName_lang) names.add(row.AreaName_lang);
+        }
+      }
+      if (!names.size) throw new Error(`building ${building} (${key}) names no room`);
+      for (const name of [...names].sort()) {
+        lines.push(`\t\t[${JSON.stringify(name)}] = ${JSON.stringify(key)},`);
+      }
+    }
     lines.push("\t},");
   }
   lines.push("}");
@@ -84,7 +113,11 @@ async function main() {
       .map(([name, { key }]) => `\t[${JSON.stringify(name)}] = ${JSON.stringify(key)},`),
     "}",
     "",
-    "-- The places the lore lists that no Forever player can reach, and a renamed place's entry under",
+    "-- The rooms of a building the client names only by its rooms, in every client language: the zone,",
+    "-- then the room's name as the client gives it, and the key of the building's story.",
+    ...(await roomLines(places.rooms)),
+    "",
+    "-- The places the lore lists that Forever's client never reports, and a renamed place's entry under",
     "-- Forever's spelling: Lore of Azeroth leaves them out on Forever.",
     ...table("NotOnForever", notOnForever),
     "",
