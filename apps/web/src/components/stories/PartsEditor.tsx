@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import { byteLength, MAX_LINE_BYTES } from "@/lib/stories/validate";
 import { LINE_KINDS, linePath, type LineKind } from "@/lib/stories/types";
@@ -113,6 +113,7 @@ export function PartsEditor({
   voicing: Voicing;
   onChange: (parts: DraftPart[]) => void;
 }) {
+  const clipsByLine = useMemo(() => Map.groupBy(voicing.audio.clips, (clip) => clip.line), [voicing.audio.clips]);
   const setPart = (index: number, part: DraftPart) => onChange(parts.map((each, p) => (p === index ? part : each)));
 
   return (
@@ -154,7 +155,7 @@ export function PartsEditor({
                     name={name}
                     disabled={disabled}
                     // An emote is silent, and what is stored of a line just made one is on its way out.
-                    clips={line.id && line.kind !== "emote" && <LineClips clips={voicing.audio.clips.filter((clip) => clip.line === line.id)} name={name} voicing={voicing} />}
+                    clips={line.id && line.kind !== "emote" && <LineClips clips={clipsByLine.get(line.id) ?? []} name={name} voicing={voicing} />}
                     problems={
                       <>
                         {problemsAt(path)}

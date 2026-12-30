@@ -4,11 +4,11 @@
  */
 import { BASE_LANG } from "@/lib/lang";
 import { readPreference } from "@/lib/generation/preference";
-import { fieldsOf } from "@/lib/stories/api";
 import { planStories } from "@/lib/stories/plan";
 import { selectionOf } from "@/lib/stories/selection";
 import { withStoriesSession } from "@/lib/stories/session";
 import { invalid } from "@/lib/text-api/respond";
+import { fieldsOf } from "@/lib/text-api/triage";
 
 export const dynamic = "force-dynamic";
 

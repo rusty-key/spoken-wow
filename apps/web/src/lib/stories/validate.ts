@@ -3,7 +3,9 @@
  * editor and the API give the same answers. The zones are passed in because their list is the
  * server's.
  */
+import { objectOf } from "@/lib/api-body";
 import { VOICE_MARKER } from "@/lib/generation/narration";
+import { hasNul } from "@/lib/text-api/types";
 
 import { isLineKey } from "./naming";
 import {
@@ -28,14 +30,14 @@ export function byteLength(text: string): number {
 }
 
 /** Half a surrogate pair or a NUL is legal JSON that a jsonb column refuses. */
-const storable = (text: string) => !text.includes("\u0000") && text.isWellFormed();
+const storable = (text: string) => !hasNul(text) && text.isWellFormed();
 
 const UNSTORABLE = "holds a character that cannot be stored";
 
 type Fields = Record<string, unknown>;
 
 function isObject(value: unknown): value is Fields {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return objectOf(value) !== null;
 }
 
 /** Why a line cannot be sent to chat, or said by a voice. */

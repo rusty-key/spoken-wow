@@ -11,14 +11,16 @@ import RegenerationPanel from "@/components/RegenerationPanel";
 import { useCan } from "@/components/useCan";
 import { useSession } from "@/lib/auth-client";
 import { stopQueue } from "@/lib/generation/client";
+import { storyHref } from "@/lib/links";
 import { isAdmin } from "@/lib/permissions";
+import { plural } from "@/lib/plural";
 import type { StorySummary } from "@/lib/stories/store";
 import { TELLERS, type ClipCounts } from "@/lib/stories/types";
 
 import { StoryBatchDialogs } from "./StoryBatchDialogs";
 import { TellersDialog } from "./TellersDialog";
 import { useStoryBatch } from "./useStoryBatch";
-import { clipsWord, TELLER_WORDS } from "./words";
+import { TELLER_WORDS } from "./words";
 
 /** What a story still needs voiced. A teller without a voice is settled under Tellers, not here. */
 const needed = (counts: ClipCounts) => counts.outdated + counts.missing;
@@ -76,8 +78,9 @@ export function StoryList({
   );
 
   // Of the stories listed, so a filter narrows what is voiced to what is on the page.
-  const toVoice = rows.filter((story) => story.id in clips && needed(clips[story.id]) > 0);
-  const total = toVoice.reduce((sum, story) => sum + needed(clips[story.id]), 0);
+  const toVoice = (story: StorySummary) => (story.id in clips ? needed(clips[story.id]) : 0);
+  const unvoiced = rows.filter((story) => toVoice(story) > 0);
+  const total = unvoiced.reduce((sum, story) => sum + toVoice(story), 0);
   const narrowed = rows.length < listed.length;
 
   return (
@@ -119,7 +122,7 @@ export function StoryList({
               <button
                 type="button"
                 className="bs-btn"
-                onClick={() => void batch.ask(`${clipsWord(total)} of ${toVoice.length === 1 ? toVoice[0].title : `${toVoice.length} stories`}`, toVoice.map((story) => story.id))}
+                onClick={() => void batch.ask(`${plural(total, "clip")} of ${unvoiced.length === 1 ? unvoiced[0].title : plural(unvoiced.length, "story", "stories")}`, unvoiced.map((story) => story.id))}
               >
                 {narrowed ? "Voice everything listed" : "Voice everything"} ({total.toLocaleString()})
               </button>
@@ -162,7 +165,7 @@ export function StoryList({
                 {rows.map((story) => (
                   <tr key={story.id}>
                     <td>
-                      <Link className="font-medium hover:underline" href={`/stories/${story.id}`}>
+                      <Link className="font-medium hover:underline" href={storyHref(story.id)}>
                         {story.title}
                       </Link>
                     </td>
@@ -174,14 +177,14 @@ export function StoryList({
                     </td>
                     {mayVoice && (
                       <td className="text-right!">
-                        {story.id in clips && needed(clips[story.id]) > 0 && (
+                        {toVoice(story) > 0 && (
                           <button
                             type="button"
                             className="bs-btn -my-1.5 whitespace-nowrap"
                             aria-label={`Voice ${story.title}`}
-                            onClick={() => void batch.ask(`${clipsWord(needed(clips[story.id]))} of ${story.title}`, [story.id])}
+                            onClick={() => void batch.ask(`${plural(toVoice(story), "clip")} of ${story.title}`, [story.id])}
                           >
-                            Voice ({needed(clips[story.id])})
+                            Voice ({toVoice(story)})
                           </button>
                         )}
                       </td>

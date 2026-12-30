@@ -10,6 +10,7 @@ import { auditDetail, type ApiAudit } from "@/lib/activity/kinds";
 import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
 import { BASE_LANG } from "@/lib/lang";
+import { plural } from "@/lib/plural";
 import { withTextTeam } from "@/lib/teams/store";
 
 import { mintKey, settleKeys } from "./keys";
@@ -29,7 +30,7 @@ export class StoryConflict extends Error {
 export class StoryMissing extends Error {}
 export class StoryInvalid extends Error {
   constructor(readonly problems: Problem[]) {
-    super(`the story has ${problems.length} problem${problems.length === 1 ? "" : "s"}`);
+    super(`the story has ${plural(problems.length, "problem")}`);
   }
 }
 
@@ -55,7 +56,6 @@ export type StoryVersionInfo = {
   version: number;
   isCurrent: boolean;
   origin: "uploaded" | "edited";
-  editedBy: string | null;
   /** Null for an account since removed. */
   editedByName: string | null;
   note: string | null;
@@ -71,10 +71,11 @@ function toStory(row: Row): StoredStory {
   return { ...row, archivedAt: row.archivedAt?.toISOString() ?? null, createdAt: row.createdAt.toISOString() };
 }
 
-export async function listStories({ archived }: { archived: boolean }): Promise<StorySummary[]> {
+/** Archived and not, unless `archived` asks for one of them. */
+export async function listStories({ archived }: { archived?: boolean } = {}): Promise<StorySummary[]> {
   const rows = await query<Row>(
-    `${SELECT} where v."isCurrent" and (s."archivedAt" is not null) = $1 order by lower(v."doc"->>'title'), s."id"`,
-    [archived],
+    `${SELECT} where v."isCurrent" and ($1::boolean is null or (s."archivedAt" is not null) = $1) order by lower(v."doc"->>'title'), s."id"`,
+    [archived ?? null],
   );
   return rows.map((row) => {
     const lines = row.doc.parts.flatMap((part) => part.lines);
@@ -113,7 +114,7 @@ export async function currentStories(ids?: string[]): Promise<StoredStory[]> {
 /** Newest first. */
 export async function storyVersions(id: string): Promise<StoryVersionInfo[]> {
   const rows = await query<Omit<StoryVersionInfo, "createdAt"> & { createdAt: Date }>(
-    `select v."version", v."isCurrent", v."origin", v."editedBy", u."name" as "editedByName", v."note", v."createdAt"
+    `select v."version", v."isCurrent", v."origin", u."name" as "editedByName", v."note", v."createdAt"
        from "story_version" v left join "user" u on u."id" = v."editedBy"
       where v."storyId" = $1 and v."lang" = $2 order by v."version" desc`,
     [id, BASE_LANG],

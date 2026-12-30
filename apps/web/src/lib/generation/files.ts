@@ -23,7 +23,7 @@ import { FALLBACK, fromFileShape, type GenerationConfig } from "./config";
 import { directionFor, segmentDirection, segments, slotOf, type Segment } from "./narration";
 import { endsPartWithColon } from "./fish-tts";
 import { applyPronunciation } from "./pronunciation";
-import type { Layout } from "./layout";
+import { LAYOUTS, type Layout } from "./layout";
 import { SHAPE } from "./speakers/shape";
 import { spokenHash } from "./spoken-hash";
 
@@ -130,6 +130,21 @@ export function shapedText(
     raceTags,
     npc,
   });
+}
+
+/** What a line no NPC speaks, a bark or a story's, sends to its voice in `layout`. */
+export function spokenFor(
+  line: { text: string; voice: string | null },
+  lang: Lang,
+  layout: Layout,
+  raceTags: Record<string, string>,
+): string {
+  return shapedText(line.text, lang, { voice: line.voice ?? "", playerGender: null }, layout, raceTags, undefined);
+}
+
+/** The hash a current take of such a line may carry, in every layout. */
+export function spokenHashes(line: { text: string; voice: string | null }, lang: Lang, raceTags: Record<string, string>): string[] {
+  return LAYOUTS.map((layout) => spokenHash(spokenFor(line, lang, layout, raceTags)));
 }
 
 /**

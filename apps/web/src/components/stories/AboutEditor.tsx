@@ -9,7 +9,7 @@ import { newSource, type Draft } from "./draft";
 import type { ProblemsAt } from "./PartsEditor";
 import { KIND_WORDS, LENGTH_WORDS, TELLER_WORDS } from "./words";
 
-function Field({ label, hint, children, problems }: { label: string; hint?: string; children: ReactNode; problems?: ReactNode }) {
+export function Field({ label, hint, children, problems }: { label: string; hint?: string; children: ReactNode; problems?: ReactNode }) {
   return (
     <div>
       <label className="cat-field">
@@ -48,7 +48,6 @@ function Choice<T extends string>({
   );
 }
 
-/** Everything of a story but its lines. */
 export function AboutEditor({
   draft,
   zones,

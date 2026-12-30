@@ -2,10 +2,10 @@
 import { requireSpeakerToKeep } from "@/lib/generation/authz";
 import { isQueued } from "@/lib/generation/queue";
 import { BASE_LANG } from "@/lib/lang";
-import { fieldsOf } from "@/lib/stories/api";
 import { parseStoryLineId, storyClipFile } from "@/lib/stories/naming";
 import { regenerateStoryClip } from "@/lib/stories/regenerate";
 import { withStoriesSession } from "@/lib/stories/session";
+import { fieldsOf } from "@/lib/text-api/triage";
 
 export const dynamic = "force-dynamic";
 

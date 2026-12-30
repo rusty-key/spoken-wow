@@ -43,7 +43,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
-      // Read beside every story. Its own tests are in voicing.test.tsx.
+      // Read beside every story.
       if (url.endsWith("/clips")) return Response.json({ clips: [] });
       sent.push({ method: init.method!, url, body: init.body ? JSON.parse(init.body as string) : undefined });
       const answer = answers.shift()!;

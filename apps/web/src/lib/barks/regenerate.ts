@@ -5,6 +5,7 @@ import "server-only";
 import { durationOf } from "@/lib/places/tools";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { failure } from "@/lib/generation/errors";
+import { spokenFor } from "@/lib/generation/files";
 import { layoutOf } from "@/lib/generation/layout";
 import { regenerateNarrated } from "@/lib/generation/narrated";
 import type { RegenerateResult } from "@/lib/generation/regenerate";
@@ -13,7 +14,7 @@ import { spokenHash } from "@/lib/generation/spoken-hash";
 import type { Speaker } from "@/lib/generation/speakers/speaker";
 import { isVoiceable } from "@/lib/text-gate";
 
-import { barkEntry, spokenFor } from "./catalogue";
+import { barkEntry } from "./catalogue";
 
 export async function regenerateBark(
   lineId: string,

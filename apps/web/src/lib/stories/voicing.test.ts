@@ -26,6 +26,7 @@ import { asSystem, testUser } from "@/lib/teams/testing";
 import { loadRoster } from "@/lib/voices/roster-store";
 
 import { clipCounts, currentClips, withAudio } from "./clips";
+import { clipsAnswer } from "./handlers";
 import { planStories } from "./plan";
 import { regenerateStoryClip } from "./regenerate";
 import { saveStory, setArchived } from "./store";
@@ -159,7 +160,7 @@ describe("a story's clips", () => {
       [word, team.rows[0].teamId],
     );
     try {
-      const marked = (await audio(story.id)).filter((clip) => clip.version !== null);
+      const marked = (await clipsAnswer(story.id)).filter((clip) => clip.version !== null);
       expect(marked.map((clip) => [clip.state, clip.dirty])).toEqual([["ready", true], ["ready", false]]);
     } finally {
       await asSystem.query(`delete from "lexicon_change" where "grapheme" = $1`, [word]);

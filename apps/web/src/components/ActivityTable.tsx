@@ -28,7 +28,7 @@ import type { ActivityRow } from "@/lib/activity/store";
 import { usd } from "@/lib/generation/money";
 import { isProvider, PROVIDER_NAME } from "@/lib/generation/providers";
 import { localeHref, withLang } from "@/lib/lang";
-import { explorerHref, lexiconHref } from "@/lib/links";
+import { explorerHref, lexiconHref, storyHref } from "@/lib/links";
 import { capabilityLabel, isCapability } from "@/lib/permissions";
 import { SOURCE_LABELS } from "@/lib/reports/reports";
 import { plural } from "@/lib/plural";
@@ -558,7 +558,7 @@ export function target(
   if (row.source && row.lineId) return { href: explorerHref(row.source, row.lineId), label: row.lineId };
   // A batch's subject is its own id, and a kept take's is its file, in its story's folder.
   if (row.source === "stories" && row.subject && /^(text|story|take)\./.test(row.kind)) {
-    return { href: `/stories/${row.subject.split("/")[0]}`, label: row.subject };
+    return { href: storyHref(row.subject.split("/")[0]), label: row.subject };
   }
   if (categoryOf(row.kind) === "voices") {
     return row.subject ? { href: "/voices", label: row.subject } : null;

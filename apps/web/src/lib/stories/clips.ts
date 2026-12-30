@@ -5,17 +5,14 @@
  */
 import "server-only";
 
-import { spokenFor } from "@/lib/barks/catalogue";
 import { DEFAULT_GAME } from "@/lib/game";
-import { isDirty, loadDirtyContext } from "@/lib/generation/dirty";
-import { LAYOUTS } from "@/lib/generation/layout";
+import { spokenHashes } from "@/lib/generation/files";
 import { currentConfig } from "@/lib/generation/settings";
-import { spokenHash } from "@/lib/generation/spoken-hash";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { liveTakes, type LiveTake } from "@/lib/takes/store";
 import { gameOf } from "@/lib/teams/store";
 
-import { storyClipFile, storyClipId, storyLineId } from "./naming";
+import { storyClipFile, storyClipId } from "./naming";
 import { currentStories, type StoredStory } from "./store";
 import { readTellers, tellersOf, type Teller } from "./tellers";
 import { kindOf, textOf, type ClipCounts, type ClipState } from "./types";
@@ -36,12 +33,6 @@ export type StoryClip = {
 
 export type ClipWithAudio = StoryClip & {
   state: ClipState;
-  /** A pronunciation it uses changed after it was made. */
-  dirty: boolean;
-  /** The live take's, null without one. */
-  version: number | null;
-  takes: number;
-  /** The live take. */
   take: LiveTake | null;
 };
 
@@ -73,38 +64,27 @@ export async function currentClips(lang: Lang, ids?: string[]): Promise<StoryCli
   return stories.flatMap((story) => clipsOf(story, tellers));
 }
 
-/** Each clip with where its audio stands for the acting team. */
 export async function withAudio(clips: readonly StoryClip[]): Promise<ClipWithAudio[]> {
   if (clips.length === 0) return [];
   const only = clips.every((clip) => clip.story === clips[0].story) ? clips[0].story : undefined;
-  const [takes, dirt, { raceTags }] = await Promise.all([
+  const [takes, { raceTags }] = await Promise.all([
     liveTakes("stories", BASE_LANG, only),
-    loadDirtyContext("stories", BASE_LANG),
     currentConfig(BASE_LANG),
   ]);
   const live = new Map(takes.map((take) => [take.file, take]));
 
-  const state = (clip: StoryClip): ClipState => {
+  const state = (clip: StoryClip, take: LiveTake | null): ClipState => {
     if (!clip.voice) return "no-voice";
-    const take = live.get(clip.file);
     if (!take) return "missing";
     // A take does not say which generator's layout its words were sent in, so any of them will do.
     const current =
-      take.voice === clip.voice &&
-      LAYOUTS.some((layout) => take.spokenHash === spokenHash(spokenFor(clip, BASE_LANG, layout, raceTags)));
+      take.voice === clip.voice && spokenHashes(clip, BASE_LANG, raceTags).some((hash) => hash === take.spokenHash);
     return current ? "ready" : "outdated";
   };
 
   return clips.map((clip) => {
-    const take = live.get(clip.file);
-    return {
-      ...clip,
-      state: state(clip),
-      dirty: take !== undefined && isDirty({ file: clip.file, text: clip.text, generatedAt: take.createdAt.getTime() }, dirt),
-      version: take?.version ?? null,
-      takes: take?.takes ?? 0,
-      take: take ?? null,
-    };
+    const take = live.get(clip.file) ?? null;
+    return { ...clip, state: state(clip, take), take };
   });
 }
 
@@ -117,9 +97,4 @@ export async function clipCounts(): Promise<Map<string, ClipCounts>> {
     counts.set(story, of);
   }
   return counts;
-}
-
-/** Whether `id` names a clip: the clip itself, its line or its story. */
-export function names(id: string, clip: StoryClip): boolean {
-  return id === clip.id || id === storyLineId(clip.story, clip.key) || id === clip.story;
 }

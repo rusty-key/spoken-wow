@@ -10,12 +10,13 @@ import { useCan } from "@/components/useCan";
 import { useSounding } from "@/components/useSounding";
 import { stopQueue } from "@/lib/generation/client";
 import { localeHref, withLang } from "@/lib/lang";
+import { storyHref } from "@/lib/links";
 import { isStoryId } from "@/lib/stories/naming";
 import type { Clip, Problem } from "@/lib/stories/types";
 import { validateStory } from "@/lib/stories/validate";
 import { cn } from "@/lib/utils";
 
-import { AboutEditor } from "./AboutEditor";
+import { AboutEditor, Field } from "./AboutEditor";
 import { callStories, type Failure, type StoryAnswer } from "./client";
 import { draftOf, inputOf, settled, slugOf, type Draft } from "./draft";
 import { HistoryDialog } from "./HistoryDialog";
@@ -148,7 +149,7 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
     if (!stored) {
       firstSave = { id, warnings: answer.data.warnings ?? [] };
       setMoving(true);
-      router.replace(localeHref(place, `/stories/${id}`));
+      router.replace(localeHref(place, storyHref(id)));
       return;
     }
     take(answer.data, settled(draft, answer.data.story));
@@ -219,23 +220,24 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
         <fieldset disabled={locked} className="grid min-w-0 gap-4">
           <AboutEditor draft={draft} zones={zoneNames} problemsAt={problemsAt} onChange={edit}>
             {!stored && (
-              <div>
-                <label className="cat-field">
-                  <span className="cat-field-label">Id</span>
-                  <input
-                    className="cat-select font-mono"
-                    value={id}
-                    onChange={(event) => {
-                      setTypedId(event.target.value);
-                      setFailure(null);
-                    }}
-                  />
-                </label>
-                <p className="text-muted-foreground mt-1 text-xs">The story&apos;s address and its audio&apos;s name. It cannot change after the first save.</p>
-                {badId && (
-                  <p className="text-destructive mt-1 text-xs">Use lowercase words joined by dashes, at most 64 characters. A few words, such as new and audio, are taken by the site.</p>
-                )}
-              </div>
+              <Field
+                label="Id"
+                hint="The story's address and its audio's name. It cannot change after the first save."
+                problems={
+                  badId && (
+                    <p className="text-destructive mt-1 text-xs">Use lowercase words joined by dashes, at most 64 characters. A few words, such as new and audio, are taken by the site.</p>
+                  )
+                }
+              >
+                <input
+                  className="cat-select font-mono"
+                  value={id}
+                  onChange={(event) => {
+                    setTypedId(event.target.value);
+                    setFailure(null);
+                  }}
+                />
+              </Field>
             )}
           </AboutEditor>
         </fieldset>

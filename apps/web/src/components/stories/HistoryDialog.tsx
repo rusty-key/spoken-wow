@@ -4,17 +4,9 @@ import { useEffect, useState } from "react";
 
 import { usePlace } from "@/components/LangProvider";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { StoryVersionInfo } from "@/lib/stories/store";
 
 import { callStories, type StoryAnswer } from "./client";
-
-type Version = {
-  version: number;
-  isCurrent: boolean;
-  origin: "uploaded" | "edited";
-  editedByName: string | null;
-  note: string | null;
-  createdAt: string;
-};
 
 /** Stays open while it restores: the answer replaces the text on the page under it. */
 export function HistoryDialog({
@@ -30,13 +22,13 @@ export function HistoryDialog({
   onClose: () => void;
 }) {
   const place = usePlace();
-  const [versions, setVersions] = useState<Version[] | null>(null);
+  const [versions, setVersions] = useState<StoryVersionInfo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let left = false;
-    void callStories<{ items: Version[] }>(place, `${id}/versions`).then((answer) => {
+    void callStories<{ items: StoryVersionInfo[] }>(place, `${id}/versions`).then((answer) => {
       if (left) return;
       if (answer.ok) setVersions(answer.data.items);
       else setError(answer.error);

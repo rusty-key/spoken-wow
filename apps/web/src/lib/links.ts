@@ -95,6 +95,10 @@ export function reportHref(source: Source, target: string): string {
   return `/${source}/r/${target.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+export function storyHref(id: string): string {
+  return `/stories/${id}`;
+}
+
 /** The lexicon editor, with this name already filled in. */
 export function lexiconHref(grapheme: string): string {
   return `/lexicon?${new URLSearchParams({ grapheme })}`;
@@ -115,7 +119,7 @@ export function lexiconHref(grapheme: string): string {
 export function explorerHref(source: Source, lineId: string): string {
   // A story is one page with all its lines, not a row of a list.
   const story = source === "stories" ? parseStoryLineId(lineId) : null;
-  if (story) return `/stories/${story.story}#${story.key}`;
+  if (story) return `${storyHref(story.story)}#${story.key}`;
   return `/${source}?${new URLSearchParams({ line: lineId })}`;
 }
 

@@ -29,7 +29,6 @@ async function refused(request: Request, need: StoryNeed): Promise<Response | nu
   return (await requireIn(request, need)).denied;
 }
 
-/** The site's counterpart of withStoriesToken. */
 export async function withStoriesSession(
   request: Request,
   need: StoryNeed,

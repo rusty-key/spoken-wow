@@ -6,8 +6,8 @@ import type { Provider } from "@/lib/generation/speakers/speaker";
 import { knownRoster } from "@/lib/generation/voice-ready";
 import type { Lang } from "@/lib/lang";
 
-import { currentClips, names, withAudio, type ClipWithAudio } from "./clips";
-import { isStoryId, parseStoryLineId } from "./naming";
+import { currentClips, withAudio, type ClipWithAudio } from "./clips";
+import { isStoryId, parseStoryLineId, storyLineId } from "./naming";
 
 export const ONLY = ["needed", "all"] as const;
 
@@ -37,7 +37,7 @@ export async function planStories(
     knownRoster(userId, lang, provider),
   ]);
   const named = clips.filter((clip) => {
-    const by = [...wanted].filter((id) => names(id, clip));
+    const by = [clip.id, storyLineId(clip.story, clip.key), clip.story].filter((id) => wanted.has(id));
     by.forEach((id) => known.add(id));
     return by.length > 0 && (!tellers || tellers.includes(`${clip.race}-${clip.gender}`));
   });

@@ -1,21 +1,19 @@
 /** What every story route of /api/v1 checks and answers the same way. */
 import "server-only";
 
-import { bodyOf, objectOf } from "@/lib/api-body";
 import { seesFeature } from "@/lib/features";
 import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
+import { INT32_MAX } from "@/lib/npc/npc";
 import { gameOf } from "@/lib/teams/store";
 import { withToken, type TokenContext } from "@/lib/text-api/guard";
 import { decodeId, invalid } from "@/lib/text-api/respond";
 
 import { StoryConflict, StoryInvalid, StoryMissing, type StoredStory } from "./store";
 
-const MAX_INT = 2 ** 31 - 1;
-
 /** A version Postgres can compare: a larger number would fail the query and not just miss. */
 export const isVersion = (value: unknown): value is number =>
-  Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_INT;
+  Number.isInteger(value) && (value as number) >= 1 && (value as number) <= INT32_MAX;
 
 export const noStory = (id: string) => Response.json({ error: `no story ${id}` }, { status: 404 });
 
@@ -53,14 +51,6 @@ export function storyFailure(error: unknown): Response {
 
 export async function storyIdOf(params: Promise<{ id: string }>): Promise<string> {
   return decodeId((await params).id);
-}
-
-/** The body when it holds `fields` and nothing else: a misspelt expectedVersion must not be ignored. */
-export async function fieldsOf(request: Request, fields: string[]): Promise<Record<string, unknown> | Response> {
-  const body = objectOf(await bodyOf(request));
-  if (!body) return invalid("the body must be a JSON object");
-  const unknown = Object.keys(body).find((name) => !fields.includes(name));
-  return unknown === undefined ? body : invalid(`unknown field ${unknown}: this takes ${fields.join(", ")}`);
 }
 
 /** `story` can be sent back as it is. */

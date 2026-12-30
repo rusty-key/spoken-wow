@@ -17,11 +17,11 @@ export default function Page({ params }: { params: Promise<{ lang: string }> }) 
   return (
     <StoriesPage params={params}>
       {async () => {
-        const [current, archived, clips] = await Promise.all([listStories({ archived: false }), listStories({ archived: true }), clipCounts()]);
+        const [stories, clips] = await Promise.all([listStories(), clipCounts()]);
         return (
           // Suspense is required: StoryList calls useSearchParams().
           <Suspense>
-            <StoryList stories={[...current, ...archived]} zones={[...zoneIds]} clips={Object.fromEntries(clips)} ai={await aiAllowedIn(BASE_LANG)} />
+            <StoryList stories={stories} zones={[...zoneIds]} clips={Object.fromEntries(clips)} ai={await aiAllowedIn(BASE_LANG)} />
           </Suspense>
         );
       }}

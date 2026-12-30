@@ -6,10 +6,8 @@ import "server-only";
 
 import { barkFileName, barkLineId, parseBarkLineId } from "@/lib/contributions/naming";
 import { DEFAULT_GAME } from "@/lib/game";
-import { shapedText } from "@/lib/generation/files";
-import { LAYOUTS, type Layout } from "@/lib/generation/layout";
+import { spokenHashes } from "@/lib/generation/files";
 import { currentConfig } from "@/lib/generation/settings";
-import { spokenHash } from "@/lib/generation/spoken-hash";
 import type { Lang } from "@/lib/lang";
 import { sectionContext, type SearchContext } from "@/lib/places/catalogue";
 import { gameOf, readAs } from "@/lib/teams/store";
@@ -79,21 +77,12 @@ export async function barkCatalogue(lang: Lang, gameFile?: number): Promise<Bark
   return rows.map(entryOf);
 }
 
-
-/** What a bark sends to its voice in `layout`: the quest lines' shaping, with no NPC. */
-export function spokenFor(entry: Pick<BarkEntry, "text" | "voice">, lang: Lang, layout: Layout,
-  raceTags: Record<string, string>): string {
-  return shapedText(entry.text, lang, { voice: entry.voice ?? "", playerGender: null }, layout, raceTags, undefined);
-}
-
 /** The catalogue with the hash a current take of each bark may carry, in any layout. */
 export async function voicedCatalogue(lang: Lang): Promise<VoicedBark[]> {
   const [entries, config] = await Promise.all([barkCatalogue(lang), currentConfig(lang)]);
   return entries.map((entry) => ({
     ...entry,
-    hashes: entry.voice
-      ? LAYOUTS.map((layout) => spokenHash(spokenFor(entry, lang, layout, config.raceTags)))
-      : [],
+    hashes: entry.voice ? spokenHashes(entry, lang, config.raceTags) : [],
   }));
 }
 

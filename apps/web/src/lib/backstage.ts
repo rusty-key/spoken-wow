@@ -8,7 +8,7 @@ import "server-only";
 
 import { notFound, redirect } from "next/navigation";
 
-import { seesFeature, type Feature } from "@/lib/features";
+import { featureOf, seesFeature, type Feature } from "@/lib/features";
 import { viewerOf } from "@/lib/grants/store";
 import { localeHref, type Lang } from "@/lib/lang";
 import { pagePlace, redirectToSignIn, requireSeenTeam } from "@/lib/lang-server";
@@ -49,5 +49,6 @@ export async function featureDenied(feature: Feature): Promise<Response | null> 
 
 /** featureDenied for a route that takes any section, null for a released one. */
 export async function sourceDenied(source: Source): Promise<Response | null> {
-  return source === "stories" ? featureDenied("stories") : null;
+  const feature = featureOf(source);
+  return feature ? featureDenied(feature) : null;
 }

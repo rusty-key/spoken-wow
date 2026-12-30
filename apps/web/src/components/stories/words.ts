@@ -11,5 +11,3 @@ export function tellerName(teller: string, facets: { race: Record<string, string
   const [race, gender] = teller.split("-");
   return `${facets.race[race] ?? race}, ${(facets.gender[gender] ?? gender).toLowerCase()}`;
 }
-
-export const clipsWord = (count: number) => `${count.toLocaleString()} ${count === 1 ? "clip" : "clips"}`;

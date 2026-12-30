@@ -1,8 +1,8 @@
 /** Voicing one clip, on the shared queue's terms. */
 import "server-only";
 
-import { spokenFor } from "@/lib/barks/catalogue";
 import { failure } from "@/lib/generation/errors";
+import { spokenFor } from "@/lib/generation/files";
 import { layoutOf } from "@/lib/generation/layout";
 import { regenerateNarrated } from "@/lib/generation/narrated";
 import type { RegenerateResult } from "@/lib/generation/regenerate";
@@ -10,7 +10,7 @@ import { currentConfig } from "@/lib/generation/settings";
 import type { Speaker } from "@/lib/generation/speakers/speaker";
 import { spokenHash } from "@/lib/generation/spoken-hash";
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import type { LiveTake } from "@/lib/takes/store";
+import { liveTake, type LiveTake } from "@/lib/takes/store";
 
 import { currentClips, withAudio, type StoryClip } from "./clips";
 import { parseStoryLineId } from "./naming";
@@ -54,7 +54,8 @@ export async function regenerateStoryClip(
   if (!clip.voice) return refused(`${clip.race} ${clip.gender} has no voice to tell stories in`, 409);
 
   // Voiced by hand while the job waited: doing it again would pay twice for the same words.
-  if (options.queuedAt) {
+  const live = options.queuedAt && (await liveTake("stories", clip.file, lang));
+  if (options.queuedAt && live && new Date(live.createdAt) > options.queuedAt) {
     const [{ state, take }] = await withAudio([clip]);
     if (state === "ready" && take && take.createdAt > options.queuedAt) return keptTake(id, clip, take);
   }

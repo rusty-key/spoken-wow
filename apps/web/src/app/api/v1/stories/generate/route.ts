@@ -1,10 +1,11 @@
 /** Queue the audio of stories through a token, on the token owner's own key. */
 import { ensureQueueRunning } from "@/lib/generation/boot";
-import { fieldsOf, withStoriesToken } from "@/lib/stories/api";
+import { withStoriesToken } from "@/lib/stories/api";
 import { planStories } from "@/lib/stories/plan";
 import { selectionOf } from "@/lib/stories/selection";
 import { generateAnswer, isLabel, LABEL_ERROR } from "@/lib/text-api/generate";
 import { invalid } from "@/lib/text-api/respond";
+import { fieldsOf } from "@/lib/text-api/triage";
 
 export const dynamic = "force-dynamic";
 

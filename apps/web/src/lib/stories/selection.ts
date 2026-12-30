@@ -1,13 +1,12 @@
+import { MAX_ITEMS } from "@/lib/text-api/apply";
+
 import { isStoryId, parseStoryLineId } from "./naming";
 import { ONLY, type Selection } from "./plan";
 
-export const MAX_IDS = 1000;
-
-/** The selection a request asks for, or what is wrong with it. */
 export function selectionOf(input: { ids: unknown; tellers: unknown; only: unknown }): Selection | { error: string } {
   const { ids, tellers, only = "needed" } = input;
   if (!Array.isArray(ids) || ids.length === 0) return { error: "name at least one story, line or clip" };
-  if (ids.length > MAX_IDS) return { error: `at most ${MAX_IDS} ids per request` };
+  if (ids.length > MAX_ITEMS) return { error: `at most ${MAX_ITEMS} ids per request` };
   const bad = ids.find((id) => typeof id !== "string" || !(isStoryId(id) || parseStoryLineId(id)));
   if (bad !== undefined) return { error: `${JSON.stringify(bad)} is not the id of a story, a line or a clip` };
   if (tellers !== undefined) {

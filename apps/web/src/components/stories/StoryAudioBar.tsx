@@ -1,11 +1,11 @@
 "use client";
 
+import { plural } from "@/lib/plural";
 import { CLIP_STATES } from "@/lib/stories/types";
 
 import type { StoryAudio } from "./useStoryAudio";
-import { clipsWord, STATE_WORDS } from "./words";
+import { STATE_WORDS } from "./words";
 
-/** How much of the story is voiced, and the button that voices the rest. */
 export function StoryAudioBar({ audio, mayVoice, unsaved, title }: { audio: StoryAudio; mayVoice: boolean; unsaved: boolean; title: string }) {
   const { clips, read } = audio;
   const count = Object.fromEntries(CLIP_STATES.map((state) => [state, clips.filter((clip) => clip.state === state).length]));
@@ -28,7 +28,7 @@ export function StoryAudioBar({ audio, mayVoice, unsaved, title }: { audio: Stor
           className="bs-btn ml-auto"
           disabled={unsaved}
           title={unsaved ? "Save your changes first" : undefined}
-          onClick={() => void audio.ask(`${clipsWord(needed)} of ${title}`)}
+          onClick={() => void audio.ask(`${plural(needed, "clip")} of ${title}`)}
         >
           Voice what is needed ({needed})
         </button>
