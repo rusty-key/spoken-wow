@@ -114,6 +114,23 @@ describe("sameLine", () => {
     expect(sameLine("$N이다.", "$N가다.")).toBe(false);
   });
 
+  it("matches a particle escape the client left unfilled after the reader's own word", () => {
+    expect(sameLine("작은 $R|1이;가; 보인다!", "작은 스카이본|1이;가; 보인다!")).toBe(true);
+    expect(sameLine("젊은 $C|1이여;여;.", "젊은 사냥꾼|1이여;여;.")).toBe(true);
+    expect(sameLine("젊은 $C.", "젊은 사냥꾼|1이여;여;.")).toBe(false);
+  });
+
+  it("takes no other form of a particle from a word that stands alone", () => {
+    expect(sameLine("$N 이 땅을 지켜라.", "$N가 땅을 지켜라.")).toBe(false);
+    expect(sameLine("$N가 땅을 지켜라.", "$N 이 땅을 지켜라.")).toBe(false);
+  });
+
+  it("keeps apart two endings that only share a third form", () => {
+    expect(sameLine("$N이야.", "$N아.")).toBe(false);
+    expect(sameLine("$N이야.", "$N야.")).toBe(true);
+    expect(sameLine("$N아.", "$N야.")).toBe(true);
+  });
+
   it("ignores the space before a Korean ending, as any other", () => {
     expect(sameLine("$N 님, 어서 오세요.", "$N님, 어서 오세요.")).toBe(true);
   });

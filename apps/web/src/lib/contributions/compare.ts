@@ -42,7 +42,7 @@ export type Token = { kind: "word" | "mark" | "slot" | "amount"; value: string; 
 /** The most words a `$N`/`$C`/`$R` slot stands for. */
 const SLOT_WORDS = 3;
 
-const TOKEN = /\$\d+oa(?![\p{L}\p{N}\p{M}])|\$[cC][sS](?![\p{L}\p{N}\p{M}])|\$[nNcCrR]|(?<=\$[nNcCrR])\|1\p{sc=Hangul}+;\p{sc=Hangul}+;\p{sc=Hangul}*|[\p{L}\p{N}\p{M}]+(?:['’\-][\p{L}\p{N}\p{M}]+)*|[^\s\p{L}\p{N}\p{M}]/gu;
+const TOKEN = /\$\d+oa(?![\p{L}\p{N}\p{M}])|\$[cC][sS](?![\p{L}\p{N}\p{M}])|\$[nNcCrR]|(?<=\$[nNcCrR]|\p{sc=Hangul})\|1\p{sc=Hangul}+;\p{sc=Hangul}+;\p{sc=Hangul}*|[\p{L}\p{N}\p{M}]+(?:['’\-][\p{L}\p{N}\p{M}]+)*|[^\s\p{L}\p{N}\p{M}]/gu;
 
 const AMOUNT = /^\$\d+oa$/;
 
@@ -101,10 +101,12 @@ function hasEnding(word: string, endings: readonly string[]): boolean {
 }
 
 function sameToken(x: Token, y: Token): boolean {
-  if (x.kind !== y.kind) return false;
+  // Not by kind first: an unfilled escape is a word after a slot, and a mark after a word.
   if (x.value.toLocaleLowerCase() === y.value.toLocaleLowerCase()) return true;
-  const forms = y.endings ?? [y.value];
-  return (x.endings ?? [x.value]).some((form) => forms.includes(form));
+  // Only between two glued endings: a 이 that stands alone is the word "this", not a particle.
+  if (!x.endings || !y.endings) return false;
+  // Against the text written, not form to form: "이야" and "아" share "야" and are not one ending.
+  return x.endings.includes(y.value) || y.endings.includes(x.value);
 }
 
 function matches(a: Token[], b: Token[]): boolean {
