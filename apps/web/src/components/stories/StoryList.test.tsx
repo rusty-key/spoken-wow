@@ -133,18 +133,18 @@ describe("voicing from the list", () => {
 
   it("offers it on each story that needs some, and for all of them", async () => {
     titles("", true);
-    expect(screen.getByRole("button", { name: "Voice Mankrik's Wife" }).textContent).toBe("Voice (3)…");
+    expect(screen.getByRole("button", { name: "Voice Mankrik's Wife" }).textContent).toBe("Voice (3)");
     expect(screen.queryByRole("button", { name: "Voice The Wall" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Voice everything (3)…" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Voice everything (3)" })).toBeTruthy();
     cleanup();
     titles("q=barrens", true);
-    expect(screen.getByRole("button", { name: "Voice everything listed (3)…" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Voice everything listed (3)" })).toBeTruthy();
     cleanup();
     titles("teller=alliance", true);
     expect(screen.queryByRole("button", { name: /Voice/ })).toBeNull();
   });
 
-  it.each(["Voice Mankrik's Wife", "Voice everything (3)…"])("%s: quotes first, then queues what was quoted", async (name) => {
+  it.each(["Voice Mankrik's Wife", "Voice everything (3)"])("%s: quotes first, then queues what was quoted", async (name) => {
     titles("", true);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name }));

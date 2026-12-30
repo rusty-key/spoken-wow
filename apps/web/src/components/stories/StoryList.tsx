@@ -121,7 +121,7 @@ export function StoryList({
                 className="bs-btn"
                 onClick={() => void batch.ask(`${clipsWord(total)} of ${toVoice.length === 1 ? toVoice[0].title : `${toVoice.length} stories`}`, toVoice.map((story) => story.id))}
               >
-                {narrowed ? "Voice everything listed" : "Voice everything"} ({total.toLocaleString()})…
+                {narrowed ? "Voice everything listed" : "Voice everything"} ({total.toLocaleString()})
               </button>
             )}
             {isAdmin(session?.user.role) && (
@@ -181,7 +181,7 @@ export function StoryList({
                             aria-label={`Voice ${story.title}`}
                             onClick={() => void batch.ask(`${clipsWord(needed(clips[story.id]))} of ${story.title}`, [story.id])}
                           >
-                            Voice ({needed(clips[story.id])})…
+                            Voice ({needed(clips[story.id])})
                           </button>
                         )}
                       </td>

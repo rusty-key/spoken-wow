@@ -30,7 +30,7 @@ export function StoryAudioBar({ audio, mayVoice, unsaved, title }: { audio: Stor
           title={unsaved ? "Save your changes first" : undefined}
           onClick={() => void audio.ask(`${clipsWord(needed)} of ${title}`)}
         >
-          Voice what is needed ({needed})…
+          Voice what is needed ({needed})
         </button>
       )}
     </section>
