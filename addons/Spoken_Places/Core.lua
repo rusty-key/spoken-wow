@@ -256,7 +256,7 @@ function SpokenPlaces:TakeContent()
 	if not (Spoken and Spoken.ApplyContent) then return end
 	self.pictures = self.pictures or {}
 	if Spoken:DropBuiltinContent(self.pictures, self.AreaZones, self.OwnMaps, self.ForeverOnlyAreas, self.ForeverNames,
-			self.NotOnForever, self.Aliases, self.ZoneAliases) then
+			self.RoomNames, self.NotOnForever, self.Aliases, self.ZoneAliases) then
 		for code, kinds in pairs(self.CaptionLore or {}) do
 			for kind in pairs(kinds) do self:RegisterLoreData(code, kind, {}) end
 		end
@@ -345,6 +345,11 @@ end
 function SpokenPlaces:ResolveAreaKey(name, mapID)
 	if type(name) ~= "string" then
 		return nil
+	end
+	-- A building the client names only by its rooms (Data/ForeverAreas.lua): Northshire Abbey.
+	local rooms = mapID and self.RoomNames and self.RoomNames[mapID]
+	if rooms and rooms[name] then
+		return rooms[name]
 	end
 	local byZone = mapID and self.ZoneAliases and self.ZoneAliases[self.clientLocale]
 	local shared = byZone and byZone[name]

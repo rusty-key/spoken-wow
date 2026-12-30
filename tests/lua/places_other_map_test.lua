@@ -129,5 +129,17 @@ stub.FireEvent("ZONE_CHANGED")
 Expect("King's Alley, inside the Ruins of Lordaeron, is found by standing in it", Z:IsFound(1420, "kings alley"), true)
 Expect("...and no other area there is", Z:IsFound(1420, "lordaeron graveyard"), false)
 
+---------------------------------------------------------------- a building named by its rooms
+Z = Boot()
+stub.SetZone({ map = 1429, zone = "Elwynn Forest", subzone = "Main Hall" })
+Expect("before it is entered, Northshire Abbey is not found", Z:IsFound(1429, "northshire abbey"), false)
+stub.FireEvent("ZONE_CHANGED_INDOORS")
+Expect("standing in its Main Hall finds Northshire Abbey", Z:IsFound(1429, "northshire abbey"), true)
+Z = Boot()
+stub.SetZone({ map = 1429, zone = "Elwynn Forest", subzone = "", minimap = "Main Hall" })
+stub.FireEvent("ZONE_CHANGED_INDOORS")
+Expect("...as it does where only the minimap names the room", Z:IsFound(1429, "northshire abbey"), true)
+Expect("a Main Hall in another zone is not the abbey", (Z:ResolveAreaKey("Main Hall", 1423)), "main hall")
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll places on another map tests passed")

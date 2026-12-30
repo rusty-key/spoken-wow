@@ -7,6 +7,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 - **Timbermaw Hold, the Deeprun Tram and the Gates of Ironforge now count as found in every zone that
   lists them,** once you visit them. Boarding the tram also reads its story.
   *([rusty-key](https://github.com/rusty-key))*
+- **Entering Northshire Abbey now counts it as found,** on WoW Forever.
+  *([rusty-key](https://github.com/rusty-key))*
 - **On WoW Forever, Bael'dun Keep is no longer listed in the Compendium,** as the game no longer names it.
   *([rusty-key](https://github.com/rusty-key))*
 

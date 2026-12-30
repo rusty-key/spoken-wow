@@ -16,6 +16,14 @@
       "why": "Tirisfal Glades: Crusader Outpost in the lore, Crusader's Outpost on Forever's minimap. One place; its lines, clip and picture are frozen under the lore's key."
     }
   },
+  "rooms": {
+    "1429": {
+      "northshire abbey": {
+        "building": 20425,
+        "why": "AreaTable 24 is still in Forever's table, but the abbey is a new building whose rows name only its rooms: Main Hall, Library Wing, Hall of Arms. Main Hall seen in game."
+      }
+    }
+  },
   "notOnForever": {
     "1413": {
       "baeldun keep": "AreaTable 2157 is still in Forever's table, but nothing names it: the building (WMO 709, name set 1) lost its WMOAreaTable rows, and no terrain or map overlay has the area. Era still names it."

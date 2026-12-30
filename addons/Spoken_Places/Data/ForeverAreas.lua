@@ -147,6 +147,40 @@ SpokenPlaces.ForeverNames = {
 	["legashi encampment"] = "legash encampment",
 }
 
+-- The rooms of a building the client names only by its rooms, in every client language: the zone,
+-- then the room's name as the client gives it, and the key of the building's story.
+SpokenPlaces.RoomNames = {
+	[1429] = {
+		["Aile de la bibliothèque"] = "northshire abbey",
+		["Ala da Biblioteca"] = "northshire abbey",
+		["Ala de la Biblioteca"] = "northshire abbey",
+		["Der Bibliotheksflügel"] = "northshire abbey",
+		["Die Halle der Waffen"] = "northshire abbey",
+		["Die Haupthalle"] = "northshire abbey",
+		["Grand hall"] = "northshire abbey",
+		["Hall of Arms"] = "northshire abbey",
+		["Library Wing"] = "northshire abbey",
+		["Main Hall"] = "northshire abbey",
+		["Sala Principal"] = "northshire abbey",
+		["Sala de Armas"] = "northshire abbey",
+		["Salle d’armes"] = "northshire abbey",
+		["Salão Principal"] = "northshire abbey",
+		["Salão das Armas"] = "northshire abbey",
+		["Библиотечное крыло"] = "northshire abbey",
+		["Главный зал"] = "northshire abbey",
+		["Оружейная"] = "northshire abbey",
+		["主厅"] = "northshire abbey",
+		["主廳"] = "northshire abbey",
+		["武器大厅"] = "northshire abbey",
+		["武器大廳"] = "northshire abbey",
+		["藏书房"] = "northshire abbey",
+		["藏書房"] = "northshire abbey",
+		["서재"] = "northshire abbey",
+		["전투의 전당"] = "northshire abbey",
+		["주전당"] = "northshire abbey",
+	},
+}
+
 -- The places the lore lists that Forever's client never reports, and a renamed place's entry under
 -- Forever's spelling: Lore of Azeroth leaves them out on Forever.
 SpokenPlaces.NotOnForever = {
