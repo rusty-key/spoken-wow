@@ -24,6 +24,7 @@ Expect("...listed first among the narrator styles", env.Options:Styles()[1], "su
 Expect("Show Narrator on", D.Transcript.Enabled, true)
 Expect("Highlight Words on", D.Transcript.HighlightWord, true)
 Expect("Type Words Out off", D.Transcript.Typewriter, false)
+Expect("Right-Click to Skip off", D.Transcript.SubtitleRightClickSkip, false)
 Expect("Show Progress Bar off", D.Transcript.SubtitleProgress, false)
 Expect("...letter by letter", D.Transcript.TypewriterBy, "letter")
 Expect("no action hidden: Report shows", next(D.Frame.HiddenActions), nil)

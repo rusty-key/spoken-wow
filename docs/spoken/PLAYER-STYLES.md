@@ -97,7 +97,7 @@ The page builds only the rows a style reads, and greys a row whose switch is off
 
 | Style | Rows |
 | --- | --- |
-| Subtitles Only | Subtitle Size, Show Narrator, Word Size, Lock Position, Shadow Behind Words, Show Name and Title, Hide Portrait (under Show Name and Title), Show Progress Bar, Sentences at Once or Rows at Once, Auto-Scroll, Highlight Words, Type Words Out, Type Out By |
+| Subtitles Only | Subtitle Size, Show Narrator, Word Size, Lock Position, Right-Click to Skip, Shadow Behind Words, Show Name and Title, Hide Portrait (under Show Name and Title), Show Progress Bar, Sentences at Once or Rows at Once, Auto-Scroll, Highlight Words, Type Words Out, Type Out By |
 | Small Window | Window Size, Show Narrator, Word Size, Lock Position, Theme, Hide Portrait, Show Progress Bar, Rows at Once, Auto-Scroll, Highlight Words, Type Words Out, Type Out By |
 | Large Window | Window Size, Show Narrator, Word Size, Lock Position, Hide Portrait, Show Progress Bar, Auto-Scroll, Highlight Words, Type Words Out, Type Out By |
 | DialogueUI | Window Size, Show Narrator, Word Size, Lock Position, Theme, Show Progress Bar, Rows at Once, Fit Window to Words, Auto-Scroll, Highlight Words, Type Words Out, Type Out By |
@@ -136,6 +136,11 @@ and Stop All behave as they do in the windows.
   input through to the game; pointing at "+N" still lists the waiting lines. While the pointer is
   over it, the grabber, Previous Line, Stop or Replay, Next Line, Stop All and Report fade in
   under it.
+- **Right-Click to Skip** (off by default) skips the line on a quick right-click on the words, as Next
+  Line does. The subtitle only listens, and the click still reaches the game. Turning the camera, or
+  holding the button longer than a quarter of a second, skips nothing. Nor does a click on "+N", on a
+  panel or nameplate at the same spot, while the line is stopped or waiting to start, or while an
+  addon hosts the subtitle over its own window, which gets the click.
 - Drag the grabber to move the subtitle and controls together. The controls stay visible during
   the drag and remain within the screen. The position is saved, with snapping to the screen's
   edges and middle and a gold guide line where it holds; Shift drags it free. Lock Position, or an

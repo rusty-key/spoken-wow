@@ -48,6 +48,8 @@ local PROGRESS_SHARE = 0.45
 local SIZE_EASE = 10
 local CONTROL_SIZE, CONTROL_GAP, CONTROL_OFFSET = 24, 4, 2
 local CONTROLS_FADE = .15
+-- A right button held longer, or that turned the character further (in radians), turned the camera.
+local CLICK_SECONDS, CLICK_TURN = .25, .05
 local UTF8_CHAR = "[%z\1-\127\194-\244][\128-\191]*"
 
 local function Config()
@@ -284,6 +286,11 @@ function Subtitle:Build()
     frame:EnableMouse(false)
     frame:EnableMouseWheel(false)
     frame:SetScript("OnUpdate", function(_, elapsed) self:Tick(elapsed) end)
+    frame:RegisterEvent("GLOBAL_MOUSE_DOWN")
+    frame:RegisterEvent("GLOBAL_MOUSE_UP")
+    frame:SetScript("OnEvent", function(_, event, button)
+        if event == "GLOBAL_MOUSE_DOWN" then self:Pressed(button) else self:Released(button) end
+    end)
     frame:Hide()
     self:Place()
 
@@ -1022,6 +1029,45 @@ function Subtitle:BuildControls()
     Actions.OfferLogMenu(report)
     report:Hide()
     self.reportButton = report
+end
+
+--- The subtitle is under every panel, and a right-click on a map over it is the map's. "+N" covers
+--- it too: the client does not say what a click there goes through to.
+local function Uncovered()
+    local focus
+    if GetMouseFoci then focus = GetMouseFoci()[1] elseif GetMouseFocus then focus = GetMouseFocus() end
+    return focus == nil or focus == WorldFrame
+end
+
+--- The client tells no facing in instances.
+local function Turned(from)
+    local facing = GetPlayerFacing()
+    if not (from and facing) then return false end
+    local turn = math.abs(facing - from)
+    return math.min(turn, 2 * math.pi - turn) > CLICK_TURN
+end
+
+--- Any other button drops the press: both held walk the character. Only a line being spoken counts:
+--- skipping a stopped one starts the voice again, and a waiting one would go unheard.
+function Subtitle:Pressed(button)
+    self.press = nil
+    if button ~= "RightButton" or not Config().SubtitleRightClickSkip then return end
+    if not self.wanted or not SoundQueue:IsPlaying(self.clip) then return end
+    if IsMouseButtonDown and IsMouseButtonDown("LeftButton") then return end
+    if self.frame:IsVisible() and Actions.PointerOver(self.shadow, SHADOW_REACH) and Uncovered() then
+        self.press = { clip = self.clip, time = GetTime(), at = { GetCursorPosition() }, facing = GetPlayerFacing() }
+    end
+end
+
+--- The client can hold the cursor still while the camera turns, so time and facing count too.
+function Subtitle:Released(button)
+    local press = self.press
+    if button ~= "RightButton" or not press then return end
+    self.press = nil
+    -- The line can end or be stopped while the button is down.
+    if not SoundQueue:IsPlaying(press.clip) then return end
+    if GetTime() - press.time > CLICK_SECONDS or Actions.Dragged(press.at) or Turned(press.facing) then return end
+    Actions.Skip()
 end
 
 --- Ctrl-wheel steps Subtitle Size, Ctrl-Shift-wheel Text Size (Actions.WheelSize). Its top stays
