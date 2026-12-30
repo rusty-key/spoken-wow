@@ -122,7 +122,7 @@ const zhCN: Dictionary = {
     title: "Spoken Manager",
     lead: "适用于 Windows、macOS 和 Linux 的桌面应用。它为你电脑上的每个 WoW 安装安装和更新 Spoken 及其语音包。更新只下载有变化的文件，不必再下载整个语音包。",
     download: "下载 Manager",
-    files: "Windows 的 .exe、macOS 的 .dmg 或 Linux 的 .AppImage，来自 GitHub 发布页。",
+    files: "Windows 的 .exe、macOS 的 .dmg，或 Linux 的 .AppImage、.deb、.rpm，来自 GitHub 发布页。",
     step1: "它会找到你的游戏",
     step1Text: "Forever 和 Classic Era 各有一张卡片。",
     step2: "你来选择语言",
@@ -150,6 +150,8 @@ const zhCN: Dictionary = {
     macArm: "macOS，Apple 芯片（.dmg）",
     macIntel: "macOS，Intel（.dmg）",
     linux: "Linux（.AppImage）",
+    linuxDeb: "Linux（.deb）",
+    linuxRpm: "Linux（.rpm）",
     otherFiles: "其他文件在{link}。如果 Windows SmartScreen 拦截了安装程序，请选择“更多信息”，再选择“仍要运行”。",
     releasePage: "发布页",
     curseforgeText:

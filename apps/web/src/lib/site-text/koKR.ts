@@ -129,7 +129,7 @@ const ko: Dictionary = {
     title: "Spoken Manager",
     lead: "Windows, macOS, Linux용 데스크톱 앱입니다. 컴퓨터에 설치된 모든 WoW에 Spoken과 음성 팩을 설치하고 업데이트합니다. 업데이트할 때는 팩 전체가 아니라 바뀐 파일만 내려받습니다.",
     download: "Manager 다운로드",
-    files: "GitHub 릴리스 페이지의 Windows .exe, macOS .dmg, Linux .AppImage.",
+    files: "GitHub 릴리스 페이지의 Windows .exe, macOS .dmg, Linux .AppImage, .deb, .rpm.",
     step1: "게임을 찾아 줍니다",
     step1Text: "Forever와 Classic Era에 각각 카드가 생깁니다.",
     step2: "언어를 고릅니다",
@@ -157,6 +157,8 @@ const ko: Dictionary = {
     macArm: "macOS, Apple silicon (.dmg)",
     macIntel: "macOS, Intel (.dmg)",
     linux: "Linux (.AppImage)",
+    linuxDeb: "Linux (.deb)",
+    linuxRpm: "Linux (.rpm)",
     otherFiles: "다른 파일은 {link}에 있습니다. Windows SmartScreen이 설치 프로그램을 막으면 “추가 정보”를 누른 뒤 “실행”을 누르세요.",
     releasePage: "릴리스 페이지",
     curseforgeText:
