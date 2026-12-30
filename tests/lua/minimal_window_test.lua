@@ -209,14 +209,13 @@ Expect("a held line says why after its title", Try(function()
 end), "true • (in combat)")
 env.SoundQueue:RemoveAllSoundsFromQueue()
 Expect("a reason too long for the row leaves the title its room", Try(function()
-    M.held:SetText("• (" .. string.rep("Waiting ", 30) .. ")")
+    M.tail:SetHeld(string.rep("Waiting ", 30))
     M.title.text:SetText("One")
-    M.tail.reason = "Waiting"
     M.tail:SetCount(0)
     M.tail:Fit(M.title.text, 200)
     return tostring(M.held.anchor.x == 3 * 7 + 6) .. " " .. tostring(M.held.anchor.x + M.held.width <= 200)
 end), "true true")
--- The client measures a text as it is set, within the edges it has then.
+-- A client that measures a text only as it is set, within the edges it has then.
 Expect("a long title after a short one is measured whole, not in the short one's room", Try(function()
     local text = M.title.text
     local ClearAllPoints, SetPoint, SetText = text.ClearAllPoints, text.SetPoint, text.SetText

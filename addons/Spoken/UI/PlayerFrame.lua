@@ -50,7 +50,6 @@ local NAME_COLOR = { 1, .82, .02 }
 local WORDS_COLOR = { 1, 1, 1 }
 local TAIL_COLOR = { .6, .6, .6 }
 local LABEL_GAP = 6
-local LABEL_LEAST = SEPARATOR .. " ..."
 
 do
     local font = CreateFont("SpokenNameFont")
@@ -396,10 +395,7 @@ function PlayerFrame:LayoutHeader()
     local name, label, tail = container.name, container.label, self.tail
     local left = Left()
     local room = math.max(1, FRAME_WIDTH - CORNER_X - self.controls:GetWidth() - NAME_GAP - left)
-    -- Unbounded first, so the width measured is the text's own.
-    name:SetWidth(0)
-    name:SetText(name:GetText())
-    local whole = (name:GetStringWidth() or 0) + 1
+    local whole = Actions.WholeWidth(name, name:GetText()) + 1
     local tailRoom = tail:Room(room, whole)
     local nameWidth = math.min(whole, math.max(1, room - tailRoom))
     name:SetWidth(nameWidth)
@@ -540,14 +536,11 @@ function PlayerFrame:Update()
     self.labelWidth = nil
     if named then
         local label = container.label
-        label:SetWidth(0)
         Addon:ClipFont(label, head)
-        -- Measured once a line, unbounded, so the width is the text's own; the row is laid out often.
+        -- Measured once a line, as the row is laid out often.
         -- Less room than a dot and an ellipsis would draw only a stray fragment.
-        label:SetText(LABEL_LEAST)
-        self.labelLeast = (label:GetStringWidth() or 0) + 1
-        label:SetText(SEPARATOR .. " " .. Label(head))
-        self.labelWidth = (label:GetStringWidth() or 0) + 1
+        self.labelLeast = Actions.WholeWidth(label, Actions.LEAST) + 1
+        self.labelWidth = Actions.WholeWidth(label, SEPARATOR .. " " .. Label(head)) + 1
     end
 
     -- In EllesmereUI's look the speaker's captured face where there is one: a face can be cut round,

@@ -407,7 +407,6 @@ end
 -- lines waiting, "• +N", TAIL_GAP after it. One more fades the count in over TAIL_IN; Stopped fades in and
 -- out, and keeps its room until it has faded.
 local TAIL_GAP, TAIL_IN = 6, .25
-local HELD_LEAST = SEPARATOR .. " ..."
 local function EaseOut(t) return 1 - (1 - t) * (1 - t) end
 
 -- A line queued while Spoken is stopped waits unheard, and a count that only fades in reads as
@@ -492,6 +491,16 @@ function Pulse:Stop()
     self.text:SetAlpha(1)
 end
 
+Actions.LEAST = SEPARATOR .. " ..."
+
+--- Sets `words` in `text` and returns the width they take uncut. Set again even where unchanged,
+--- or the client may answer with the width they were last cut to.
+function Actions.WholeWidth(text, words)
+    text:SetWidth(0)
+    text:SetText(words)
+    return text:GetStringWidth() or 0
+end
+
 local Tail = {}
 
 --- The tail for the font strings the window made: `stopped`, its text already set, `count`, and
@@ -573,7 +582,7 @@ end
 function Tail:SetHeld(reason, brief)
     if not self.held or (reason == self.reason and brief == self.brief) then return end
     self.reason, self.brief = reason, brief
-    self.held:SetText(not reason and "" or brief and HELD_LEAST or SEPARATOR .. " (" .. reason .. ")")
+    self.held:SetText(not reason and "" or brief and Actions.LEAST or SEPARATOR .. " (" .. reason .. ")")
 end
 
 --- `waiting` lines behind the one playing: the count says it, fading in when it grew, or
@@ -590,8 +599,7 @@ function Tail:SetCount(waiting)
     self.parts = {}
     if self.held then
         self.held:SetShown(self.reason ~= nil)
-        if not self.reason then self.heldHover:Hide() end
-        if self.reason then table.insert(self.parts, self.held) end
+        if self.reason then table.insert(self.parts, self.held) else self.heldHover:Hide() end
     end
     local stoppedShown = self.want or self.alpha > 0
     self.stopped:SetShown(stoppedShown)
@@ -600,29 +608,24 @@ function Tail:SetCount(waiting)
     if waiting > 0 then table.insert(self.parts, self.count) end
 end
 
-function Tail:PartWidth(part)
-    return part == self.held and self.heldWidth or part:GetStringWidth() or 0
-end
-
 --- The width the tail takes of `width`, after a text `wanted` wide. The reason is cut short to
 --- leave that text whole, down to its dots.
 function Tail:Room(width, wanted)
     local held, room = self.held, 0
     for _, part in ipairs(self.parts) do
-        if part ~= held then room = room + self:PartWidth(part) + TAIL_GAP end
+        if part ~= held then room = room + (part:GetStringWidth() or 0) + TAIL_GAP end
     end
     if not self.reason then return room end
-    -- Unbounded, so the widths measured are the texts' own.
-    held:SetWidth(0)
-    local text = held:GetText()
-    held:SetText(HELD_LEAST)
-    local least = (held:GetStringWidth() or 0) + 1
-    held:SetText(text)
-    local full = (held:GetStringWidth() or 0) + 1
-    self.heldWidth = math.min(full, math.max(least, width - wanted - room - TAIL_GAP))
-    held:SetWidth(self.heldWidth)
-    self.heldHover:SetShown(self.brief or self.heldWidth < full)
-    return room + self.heldWidth + TAIL_GAP
+    local words = held:GetText()
+    local full = Actions.WholeWidth(held, words) + 1
+    local taken, left = full, width - wanted - room - TAIL_GAP
+    if full > left then
+        taken = math.min(full, math.max(left, Actions.WholeWidth(held, Actions.LEAST) + 1))
+        held:SetText(words)
+    end
+    held:SetWidth(taken)
+    self.heldHover:SetShown(self.brief or taken < full)
+    return room + taken + TAIL_GAP
 end
 
 --- Each part after the last, from `x` along `text`, where the title's words end.
@@ -630,7 +633,7 @@ function Tail:Place(text, x)
     for _, part in ipairs(self.parts) do
         part:ClearAllPoints()
         part:SetPoint("LEFT", text, "LEFT", x + TAIL_GAP, 0)
-        x = x + TAIL_GAP + self:PartWidth(part)
+        x = x + TAIL_GAP + ((part == self.held and part:GetWidth() or part:GetStringWidth()) or 0)
     end
 end
 
@@ -667,12 +670,14 @@ end
 function Tail:Fit(text, width)
     text:ClearAllPoints()
     text:SetPoint("TOPLEFT")
-    -- Set again with no right edge, or the width may be the title's as it was last cut.
-    text:SetText(text:GetText())
-    local wanted = text:GetStringWidth() or 0
+    if #self.parts == 0 then
+        text:SetPoint("BOTTOMRIGHT")
+        return
+    end
+    -- Before it has a right edge, which would bound the measure.
+    local wanted = Actions.WholeWidth(text, text:GetText())
     local room = self:Room(width, wanted)
     text:SetPoint("BOTTOMRIGHT", -room, 0)
-    if room == 0 then return end
     self:Place(text, math.min(wanted, math.max(0, width - room)))
     self:Paint()
 end

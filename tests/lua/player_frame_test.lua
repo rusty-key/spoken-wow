@@ -300,14 +300,14 @@ F:RefreshConfig()
 Expect("...and on shows it", F.progress.track:IsShown(), true)
 env.SoundQueue:RemoveAllSoundsFromQueue()
 
--- A reason longer than the row took the name's room, and ran on under the controls.
+-- A reason can be longer than the row: it must not take the name's room or run under the controls.
 do
     local reason, brief = "Waiting for the NPC to finish speaking.", nil
     env, quests = Boot(); F = env.PlayerFrame
     quests:AddGate(function() return reason, brief end)
     local function Hold()
         env.SoundQueue:RemoveAllSoundsFromQueue()
-        quests:Enqueue(H.Clip({ present = { header = "City Guard", label = "Gossip", portrait = { kind = "none" } } }))
+        Row("City Guard", "Gossip")
     end
     local function Tip()
         F.tail.heldHover:GetScript("OnEnter")(F.tail.heldHover)

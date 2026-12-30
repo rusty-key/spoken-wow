@@ -419,8 +419,9 @@ local function FirstReason(list, clip)
     end
 end
 
---- Why the clip is not playing, or nil. Player gates first, then its source's. Then whether the
---- wait is brief, for the windows to show dots rather than the reason.
+--- Why the clip is not playing, or nil. Player gates first, then its source's.
+---@return string? reason
+---@return boolean? brief  the windows show dots rather than the reason
 function SoundQueue:GetHeldReason(clip)
     local reason, brief = FirstReason(gates, clip)
     if not reason and clip.source then reason, brief = FirstReason(clip.source.gates, clip) end
