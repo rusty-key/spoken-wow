@@ -4,7 +4,7 @@
  * Needs DATABASE_URL and migrations applied. The quest lines are made by the test itself, under
  * a quest id far past any real one, and torn down after with everything accepting wrote.
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
 import { asSystem } from "@/lib/teams/testing";
@@ -33,11 +33,14 @@ const genderedQuest = quest - 4;
 const twoSidedQuest = quest - 5;
 // A deDE line whose accepted correction somebody tries to take back.
 const undoneQuest = quest - 6;
-const quests = [quest, contributedQuest, splitQuest, extractedQuest, genderedQuest, twoSidedQuest, undoneQuest];
+// A deDE moment split by player gender, corrected by players of each gender.
+const readerQuest = quest - 7;
+const quests = [quest, contributedQuest, splitQuest, extractedQuest, genderedQuest, twoSidedQuest, undoneQuest, readerQuest];
 const moments = quests.map((q) => `q:${q}:accept`);
 const linesOf = (q: number) => [`q:${q}:accept`, `q:${q}:accept:m`, `q:${q}:accept:f`];
 
-async function contribution(locale: string, text: string, event = "accept", questId = quest): Promise<number> {
+/** `readerSex` is UnitSex("player"): 2 male, 3 female, absent from an older addon. */
+async function contribution(locale: string, text: string, event = "accept", questId = quest, readerSex?: "2" | "3"): Promise<number> {
   const { rows } = await asSystem.query<{ id: number }>(
     `insert into "contribution" ("source", "key", "locale", "raw", "dedup", "text", "ip", "meta")
      values ('quests', $1, $2, 'raw', $3, $4, $5, $6::jsonb) returning "id"`,
@@ -47,7 +50,7 @@ async function contribution(locale: string, text: string, event = "accept", ques
       `${ip}-${Math.random().toString(36).slice(2, 10)}`,
       text,
       ip,
-      JSON.stringify({ quest: String(questId), event, title: "Test" }),
+      JSON.stringify({ quest: String(questId), event, title: "Test", ...(readerSex ? { readerSex } : {}) }),
     ],
   );
   return rows[0].id;
@@ -102,6 +105,15 @@ beforeAll(async () => {
      values ($1, 0, 'enUS', 1, true, 'extracted', 'accept', $2, 'Farewell.', 'Farewell.', null),
             ($1, 0, 'deDE', 1, true, 'extracted', 'accept', $2, 'Lebt wohl.', 'Farewell.', 'Lebt wohl.')`,
     [`q:${undoneQuest}:accept`, `${undoneQuest}-accept`],
+  );
+  await asSystem.query(
+    `insert into "quest_line"
+       ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "playerGender", "fileName",
+        "text", "originalText", "localeText")
+     select $1 || ':' || g, 0, 'deDE', 1, true, 'extracted', 'accept', g, g || '-' || $2,
+            'Seid gegrüßt, $gHeld:Heldin;.', 'Hail, $ghero:heroine;.', 'Seid gegrüßt, $gHeld:Heldin;.'
+       from unnest(array['m', 'f']) as g`,
+    [`q:${readerQuest}:accept`, `${readerQuest}-accept`],
   );
   // Every quest row carries its quest id, which is what known.ts finds a moment's lines by.
   await asSystem.query(
@@ -291,7 +303,7 @@ describe("acceptCorrection", () => {
   });
 
   it("accepts a correction without $g to one side, whose own branch no reader takes the other way", async () => {
-    const id = await contribution("deDE", "Sei willkommen, Heldin.", "accept", twoSidedQuest);
+    const id = await contribution("deDE", "Sei willkommen, Heldin.", "accept", twoSidedQuest, "3");
     expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
 
     const { rows } = await asSystem.query(
@@ -309,6 +321,53 @@ describe("acceptCorrection", () => {
     // :m's female side has a $N no female reader hears, since they read :f.
     const id = await contribution("deDE", "Willkommen, $gHeld, $N:Heldin;.", "accept", twoSidedQuest);
     expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
+  });
+
+  describe("to a translation's split moment", () => {
+    const before = "Seid gegrüßt, $gHeld:Heldin;.";
+
+    async function sides(): Promise<Record<string, string>> {
+      const { rows } = await asSystem.query<{ playerGender: string; text: string }>(
+        `select "playerGender", "text" from "quest_line"
+          where "lineId" = any($1::text[]) and "lang" = 'deDE' and "isCurrent"`,
+        [linesOf(readerQuest)],
+      );
+      return Object.fromEntries(rows.map((row) => [row.playerGender, row.text]));
+    }
+
+    beforeEach(async () => {
+      await asSystem.query(`delete from "quest_line" where "lineId" = any($1::text[]) and "version" > 1`, [linesOf(readerQuest)]);
+      await asSystem.query(`update "quest_line" set "isCurrent" = true where "lineId" = any($1::text[])`, [linesOf(readerQuest)]);
+    });
+
+    it("writes a male reader's text to the male side", async () => {
+      const id = await contribution("deDE", "Willkommen, Held.", "accept", readerQuest, "2");
+      expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
+      expect(await sides()).toEqual({ m: "Willkommen, Held.", f: before });
+    });
+
+    it("writes a female reader's text to the female side", async () => {
+      const id = await contribution("deDE", "Willkommen, Heldin.", "accept", readerQuest, "3");
+      expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
+      expect(await sides()).toEqual({ m: before, f: "Willkommen, Heldin." });
+    });
+
+    it("refuses a text whose reader is unknown until a side is picked", async () => {
+      const id = await contribution("deDE", "Willkommen, Held.", "accept", readerQuest);
+      expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: false, reason: "malformed" });
+      expect(await sides()).toEqual({ m: before, f: before });
+
+      const pick = { lineId: `q:${readerQuest}:accept:m`, variant: 0 };
+      expect(await acceptCorrection("classic", id, ACCEPTER, pick)).toMatchObject({ ok: true });
+      expect(await sides()).toEqual({ m: "Willkommen, Held.", f: before });
+    });
+
+    it("writes a $g text to both sides, whoever read it", async () => {
+      const text = "Willkommen, $gHeld:Heldin;.";
+      const id = await contribution("deDE", text, "accept", readerQuest);
+      expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
+      expect(await sides()).toEqual({ m: text, f: text });
+    });
   });
 
   it("splits a plain line the site wrote when the correction branches on $g", async () => {

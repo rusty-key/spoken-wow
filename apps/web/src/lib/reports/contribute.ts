@@ -31,6 +31,7 @@ import { isEnvelopeSource } from "@/lib/contributions/envelope";
 import { storeSubmission } from "@/lib/contributions/intake";
 import { lineStates, stateOfMoment, type LineState } from "@/lib/contributions/known";
 import { wordingsOfMomentSql } from "@/lib/contributions/naming";
+import { dedupFor, readerGenderOf } from "@/lib/contributions/readers";
 import { contributionByDedup, type Contribution } from "@/lib/contributions/store";
 import { submissionFrom } from "@/lib/contributions/submission";
 import { query } from "@/lib/db";
@@ -88,10 +89,8 @@ export function reportSubmission(report: Report): Submission | string {
 
 /** What the report's text is to the corpus, and whether it is stored yet. */
 export async function reportContribution(game: Game, submission: Submission): Promise<ReportContribution> {
-  const [state, stored] = await Promise.all([
-    reportState(game, submission),
-    contributionByDedup(game, submission.dedup),
-  ]);
+  const state = await reportState(game, submission);
+  const stored = await contributionByDedup(game, dedupFor(submission, state));
   return {
     locale: submission.locale,
     text: submission.text ?? "",
@@ -125,9 +124,10 @@ export async function contributeReport(
     return { ok: false, reason: "refused", message: "The line already speaks this text, so it is not a contribution." };
   }
 
+  const dedup = dedupFor(submission, state);
   // A refused accept already stored it, and storing again would count the player twice.
-  if (!(await contributionByDedup(game, submission.dedup))) {
-    await storeSubmission(game, submission, {
+  if (!(await contributionByDedup(game, dedup))) {
+    await storeSubmission(game, { ...submission, dedup }, {
       body: report.body,
       name: report.name,
       email: report.email,
@@ -135,7 +135,7 @@ export async function contributeReport(
       ip: null,
     });
   }
-  const stored = await contributionByDedup(game, submission.dedup);
+  const stored = await contributionByDedup(game, dedup);
   if (!stored) return { ok: false, reason: "not-found" };
 
   const outcome =
@@ -176,5 +176,5 @@ async function reportState(game: Game, submission: Submission): Promise<LineStat
       order by "lineId" ~ ':w[0-9]+(:[mf])?$', "lineId", "variant"`,
     [`q:${quest}:${event}`, submission.locale],
   );
-  return rows.length === 0 ? state : stateOfMoment(rows, submission.text);
+  return rows.length === 0 ? state : stateOfMoment(rows, submission.text, submission.locale, readerGenderOf(submission.meta));
 }

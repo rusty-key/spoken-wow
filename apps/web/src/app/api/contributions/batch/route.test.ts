@@ -85,6 +85,32 @@ describe("POST /api/contributions/batch", () => {
     ]);
   });
 
+  it("stores a split translation's text once for each player gender that sent it", async () => {
+    const questId = 2_000_000_000 - Math.floor(Math.random() * 1_000_000);
+    const lineIds = ["m", "f"].map((side) => `q:${questId}:accept:${side}`);
+    await db().query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "playerGender", "fileName", "text", "originalText", "localeText")
+       select id, 0, 'deDE', 1, true, 'extracted', 'accept', $2, right(id, 1), id, $3, 'Hail.', $3 from unnest($1::text[]) as id`,
+      [lineIds, questId, "Seid gegrüßt, $gHeld:Heldin;."],
+    );
+    try {
+      const envelope = (readerSex: number) => {
+        const body = `!SPOKEN1 quests\naddon=SpokenQuests/2.1.0\nbuild=1.60.1/69913\nlocale=deDE\nreaderSex=${readerSex}\nquest=${questId}\nevent=accept\ntitle=Test\ntext<<\nWillkommen.\n>>\n`;
+        return `${body}sum=${checksum(body)}\n`;
+      };
+      await POST(post({ envelopes: [envelope(2), envelope(3), envelope(2)] }));
+
+      const { rows } = await db().query(
+        `select "meta"->>'readerSex' as "sex", "count" from "contribution" where "ip" = $1 order by 1`,
+        [ip],
+      );
+      expect(rows).toEqual([{ sex: "2", count: 2 }, { sex: "3", count: 1 }]);
+    } finally {
+      await db().query(`delete from "quest_line" where "lineId" = any($1::text[])`, [lineIds]);
+    }
+  });
+
   it("thanks for a line the corpus already has and stores nothing for it", async () => {
     const questId = 2_000_000_000 - Math.floor(Math.random() * 1_000_000);
     const lineId = `q:${questId}:accept`;

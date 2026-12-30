@@ -19,7 +19,8 @@ import { tableOf } from "@/lib/tables";
 
 import { hasClassSlot, restoreClassWords } from "./compare";
 import type { Submission } from "./contributions";
-import { closestOf, momentNamed, momentTexts, oneLineEach, questIdOf } from "./known";
+import { closestOf, lineStates, momentNamed, momentTexts, questIdOf, wordingsFor } from "./known";
+import { dedupFor, readerGenderOf } from "./readers";
 import { CONTRIBUTION_COLUMNS, rewriteWaitingTexts, type Contribution } from "./store";
 import { dedupOf } from "./submission";
 
@@ -64,7 +65,7 @@ async function restoredTexts(game: Game, rows: readonly Row[]): Promise<(string 
   const byMoment = await momentTexts(game, [...restoring].map((row) => ({ locale: row.locale, moment: momentNamed(row)! })));
   return rows.map((row) => {
     if (!restoring.has(row) || !row.text) return null;
-    const lines = oneLineEach(byMoment.get(`${row.locale}|${momentNamed(row)}`) ?? []);
+    const lines = wordingsFor(byMoment.get(`${row.locale}|${momentNamed(row)}`) ?? [], row.locale, readerGenderOf(row.meta));
     if (lines.length === 0) return null;
     const restored = restoreClassWords(row.text, lines[closestOf(lines, row.text)].text);
     return restored === row.text ? null : restored;
@@ -128,10 +129,12 @@ export async function markClassWord(game: Game, id: number, kept: boolean, userI
     logged,
   ]);
   const restored = await restoredTexts(game, waiting.rows);
-  const changes = waiting.rows.flatMap((row, index) => {
+  const changed = waiting.rows.flatMap((row, index) => {
     const text = restored[index];
-    return text === null ? [] : [{ id: row.id, text, dedup: dedupOf(row.source, row.key, row.locale, text) }];
+    return text === null ? [] : [{ ...row, text }];
   });
+  const states = await lineStates(game, changed);
+  const changes = changed.map((row, index) => ({ id: row.id, text: row.text, dedup: dedupFor(row, states[index]) }));
   const rewritten = await rewriteWaitingTexts(game, changes);
   return { ok: true, questId, texts: Object.fromEntries(rewritten.map((row) => [row.id, row.text ?? ""])) };
 }

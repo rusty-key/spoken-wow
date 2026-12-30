@@ -1405,6 +1405,7 @@ const zhCN: Dictionary = {
     openLine: "打开该台词",
     oursNow: "我们当前的",
     pickWording: "我们当前的 · 选择它要改哪一段措辞",
+    pickSide: "我们当前的 · 玩家性别未知，请选择它要改哪一个版本",
     classWordKept: "这个任务保留了自己的职业名 · 撤销",
     classWordOwn: "$c 是这个任务自己的词",
     stopPuttingBack: "不再把这个任务的职业名替换回投稿里",

@@ -65,6 +65,21 @@ test("a fix refused for a lost token offers the same accept without it", async (
   expect(sent(2)).toEqual({ id: 290, lineId: "q:4132:complete", variant: 0, drops: ["$R"] });
 });
 
+test("a text whose reader is unknown waits for the side it changes", async () => {
+  const wordings = ["f", "m"].map((side) => ({ lineId: `q:4132:complete:${side}`, variant: 0, before: `旧${side}` }));
+  fetchMock
+    .mockResolvedValueOnce(Response.json({ ...answer, state: { ...answer.state, wordings } }))
+    .mockResolvedValueOnce(Response.json({ error: "Reload first." }, { status: 409 }));
+  const user = userEvent.setup();
+  render(<ReportContribution report={report} onFixed={() => {}} />);
+
+  const accept = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept" });
+  expect(accept.disabled).toBe(true);
+  await user.click(screen.getByRole("button", { name: "旧m" }));
+  await user.click(accept);
+  expect(sent(1)).toMatchObject({ lineId: "q:4132:complete:m", variant: 0 });
+});
+
 test("any other refusal offers nothing", async () => {
   fetchMock
     .mockResolvedValueOnce(Response.json(answer))

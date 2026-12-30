@@ -2889,6 +2889,7 @@ export const EN = {
     openLine: "Open the line",
     oursNow: "Ours now",
     pickWording: "Ours now · pick the wording it changes",
+    pickSide: "Ours now · the player's gender is unknown: pick the side it changes",
     classWordKept: "Class word kept for this quest · undo",
     classWordOwn: "$c is this quest's own word",
     stopPuttingBack: "Stop putting this quest's class word back in contributions",

@@ -1452,6 +1452,7 @@ const deDE: Dictionary = {
     openLine: "Die Zeile öffnen",
     oursNow: "Unserer jetzt",
     pickWording: "Unserer jetzt · die Formulierung wählen, die es ändert",
+    pickSide: "Unserer jetzt · Geschlecht des Spielers unbekannt: die Seite wählen, die es ändert",
     classWordKept: "Klassenwort für diese Quest behalten · rückgängig",
     classWordOwn: "$c ist das eigene Wort dieser Quest",
     stopPuttingBack: "Das Klassenwort dieser Quest nicht mehr in Beiträge zurücksetzen",

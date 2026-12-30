@@ -1449,6 +1449,7 @@ const ptBR: Dictionary = {
     openLine: "Abrir a fala",
     oursNow: "O nosso agora",
     pickWording: "O nosso agora · escolha a redação que ele altera",
+    pickSide: "O nosso agora · gênero do jogador desconhecido: escolha a versão que ele altera",
     classWordKept: "Palavra de classe mantida para esta missão · desfazer",
     classWordOwn: "$c é a palavra própria desta missão",
     stopPuttingBack: "Parar de colocar a palavra de classe desta missão de volta nas contribuições",
