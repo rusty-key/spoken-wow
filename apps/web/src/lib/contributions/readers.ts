@@ -41,7 +41,7 @@ export function dedupFor(
   const lines = state.kind === "changed" ? state.wordings : state.kind === "known" ? [state] : [];
   const oneSide =
     locale !== BASE_LANG && !branchesOnPlayerGender(text ?? "") && lines.some((line) => sideOf(line.lineId) !== null);
-  return dedupOf(source, key, locale, text, (oneSide && readerGenderOf(meta)) || undefined);
+  return dedupOf(source, key, locale, text, oneSide ? readerGenderOf(meta) : null);
 }
 
 /**

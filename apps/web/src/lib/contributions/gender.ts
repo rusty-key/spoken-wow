@@ -2,6 +2,7 @@
  * A player's gender as the corrections tab weighs it: the reader a client showed a line to, and
  * the side of a `$G` each text is. Node-free, for the tab's client component.
  */
+import { BASE_LANG } from "@/lib/lang";
 import { branchesOnPlayerGender } from "@/lib/player-words";
 import { fill } from "@/lib/site-text/format";
 import type { UiText } from "@/lib/ui-text/en";
@@ -24,8 +25,8 @@ export function sideOf(lineId: string): ReaderGender | null {
 }
 
 /**
- * Whether only a moderator can say which side of a split wording `text` replaces. known.ts lists
- * both sides only where the reader's gender is unknown, and a `$G` text replaces both.
+ * Whether only a moderator can say which side of a split wording `text` replaces. Both
+ * sides are listed only where the reader's gender is unknown, and a `$G` text replaces both.
  */
 export function needsSide(
   wordings: readonly { lineId: string; variant: number }[],
@@ -41,6 +42,12 @@ export function needsSide(
 
 export function sexWord(t: UiText, gender: ReaderGender): string {
   return gender === "m" ? t.reports.landing.facts.sex.male : t.reports.landing.facts.sex.female;
+}
+
+/** The side a line is for, in words. An English correction writes both sides, so neither is named. */
+export function sideWord(t: UiText, locale: string, lineId: string): string | null {
+  const side = locale === BASE_LANG ? null : sideOf(lineId);
+  return side && sexWord(t, side);
 }
 
 export function readingWord(t: UiText, genders: readonly ReaderGender[]): string {

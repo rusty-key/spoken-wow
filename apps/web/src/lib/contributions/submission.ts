@@ -47,6 +47,6 @@ export function submissionFrom(given: Envelope, description?: string | null): Su
  * What makes two pastes one row: the same text under the same key and language, and from the same
  * reader's gender where each has a line of their own.
  */
-export function dedupOf(source: string, key: string, locale: string, text: string | null, reader?: ReaderGender): string {
+export function dedupOf(source: string, key: string, locale: string, text: string | null, reader: ReaderGender | null = null): string {
   return createHash("sha256").update([source, key, locale, text ?? "", ...(reader ? [reader] : [])].join("\u0000")).digest("hex");
 }

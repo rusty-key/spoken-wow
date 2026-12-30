@@ -21,8 +21,7 @@ import { fill } from "@/lib/site-text/format";
 import { Marked } from "@/components/CorrectionTable";
 import { LiteButton } from "@/components/LiteControls";
 import { wordDiff } from "@/lib/contributions/compare";
-import { needsSide, sexWord, sideOf } from "@/lib/contributions/gender";
-import { BASE_LANG } from "@/lib/lang";
+import { needsSide, sideWord } from "@/lib/contributions/gender";
 import { explorerHref } from "@/lib/links";
 import type { WordingPick } from "@/lib/contributions/correction";
 import type { CorrectionAccept, ReportContribution as Answer } from "@/lib/reports/contribute";
@@ -83,11 +82,6 @@ export default function ReportContribution({
   const wording = state.kind === "changed" ? state.wordings[chosen] : null;
   const diff = wording ? wordDiff(wording.before, answer.text) : null;
   const sideless = state.kind === "changed" && picked === null && needsSide(state.wordings, chosen, answer.text);
-  // An English correction writes both sides, so neither is named.
-  const sideWord = (lineId: string) => {
-    const side = answer.locale === BASE_LANG ? null : sideOf(lineId);
-    return side && sexWord(ui, side);
-  };
   // Only for the wording on show: the tokens a fix drops depend on which one it replaces.
   const retry =
     refusal?.retry && wording && refusal.retry.pick.lineId === wording.lineId && refusal.retry.pick.variant === wording.variant
@@ -110,7 +104,7 @@ export default function ReportContribution({
           <div>
             <p className="text-muted-foreground text-xs">
               {sideless ? ui.corrections.pickSide : t.lineSpeaks}
-              {state.wordings.length === 1 && wording && sideWord(wording.lineId) ? <> · {sideWord(wording.lineId)}</> : null}
+              {state.wordings.length === 1 && wording && sideWord(ui, answer.locale, wording.lineId) ? <> · {sideWord(ui, answer.locale, wording.lineId)}</> : null}
             </p>
             {state.wordings.length > 1 ? (
               <ul className="space-y-2">
@@ -119,7 +113,7 @@ export default function ReportContribution({
                     key={`${line.lineId}|${line.variant}`}
                     className={cn("border-l-2 pl-2", index === chosen && !sideless ? "border-red-500/60" : "border-transparent")}
                   >
-                    {sideWord(line.lineId) ? <p className="text-muted-foreground text-xs">{sideWord(line.lineId)}</p> : null}
+                    {sideWord(ui, answer.locale, line.lineId) ? <p className="text-muted-foreground text-xs">{sideWord(ui, answer.locale, line.lineId)}</p> : null}
                     {index === chosen && !sideless ? (
                       <Marked parts={diff.before} tone="removed" />
                     ) : (

@@ -41,7 +41,7 @@ import type { Contribution } from "./store";
 import { loadBookCorpus, matchBook } from "./book-match";
 import { closeness, sameLine } from "./compare";
 import type { ContributionStatus, Submission } from "./contributions";
-import { sideOf, type ReaderGender } from "./gender";
+import { otherGender, sideOf, type ReaderGender } from "./gender";
 import { momentOf, wordingsOfMomentSql } from "./naming";
 import { readerGenderOf } from "./readers";
 
@@ -162,7 +162,7 @@ const wordingKey = (line: CorpusText) => `${momentOf(line.lineId)}|${line.varian
 function shownTo(reader: ReaderGender | null, lines: CorpusText[]): CorpusText[] {
   if (!reader) return lines;
   const own = new Set(lines.filter((line) => sideOf(line.lineId) === reader).map(wordingKey));
-  return lines.filter((line) => [null, reader].includes(sideOf(line.lineId)) || !own.has(wordingKey(line)));
+  return lines.filter((line) => sideOf(line.lineId) !== otherGender(reader) || !own.has(wordingKey(line)));
 }
 
 /** The lines of a moment a player's text may correct, as LineState's `wordings` lists them. */
