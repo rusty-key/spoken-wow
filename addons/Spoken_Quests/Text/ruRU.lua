@@ -2,7 +2,7 @@
 -- Quest text and titles in ruRU, for Azeroth's Compendium and the captions, from the database. Regenerate with:
 --   make compendium-languages
 
-if Spoken:TextLanguage() ~= "ruRU" or not Spoken:HasBuiltinContent() then return end
+if not Spoken:KeepsText("ruRU") or not Spoken:HasBuiltinContent() then return end
 
 Spoken:RegisterText("ruRU", "quests", {
 	titles = {

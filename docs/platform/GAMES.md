@@ -44,7 +44,7 @@ text in tables of its own.
 | A set per game | One set, shared |
 | --- | --- |
 | quest lines and speakers, spawns, levels | users, sessions, grants |
-| NPCs, bodies, sightings, names | teams, and their voices, lexicon, settings and text overrides |
+| NPCs, bodies, sightings, names, and the types an NPC can be | teams, and their voices, lexicon, settings and text overrides |
 | books, places, bosses | takes, recordings, the archive |
 | broadcast text and gossip links | the generation queue |
 | contributions and missing-audio counts | reports, releases and the limit on uploads per sender |
@@ -123,12 +123,12 @@ game. A build that names no team is Classic's. `pipelines/lib/games.mjs` and
 `pipelines/quests/tts_cli/games.py` name the tables, as `lib/tables.ts` does for the site, and
 `pipelines/lib/games.test.mjs` fails when the three disagree.
 
-The files a build reads from the repo are Classic's: `corpus.json.gz`, `ignored.json`, the quest
+The files a build reads from the repo are Classic's: `ignored.json`, the quest
 sides, gossip aliases and Compendium corrections, the places' Lua and `Books.lua`. So a Retail
 release:
 
-- exports its corpus and ignore list to `build/quests/retail/<lang>/`, and its corpus says
-  `"game": "retail"`, which tells the build to use none of the above;
+- exports its ignore list to `build/quests/retail/<lang>/`, and reads its corpus from Retail's
+  tables, which says `"game": "retail"` and so tells the build to use none of the above;
 - reads its places from `retail.lore_line`;
 - indexes every page it has in its readables pack, since `Books.lua` does not;
 - leaves out only the lines its own team ignored;
@@ -199,8 +199,8 @@ It is kept per line, in `quest_line.clientBuild`. The file is JSON, gzipped if i
   each NPC is answered from its lines. Leave the key out rather than give an empty list, which
   takes back the answers of the last import.
 - Every race and gender the lines name becomes a type, and each Retail team reads it in the voice its
-  lines name, unless the team already reads it in another. Types are shared, so Classic's lists of
-  them show Retail's races too; Classic's teams get none of the voices.
+  lines name, unless the team already reads it in another. The types are Retail's own (migration
+  0188), so Classic's lists of them and its teams' voices stay as they were.
 
 Make the team Retail's on the Teams page before the import. A team that becomes Retail's afterwards
 has no voice for most lines until the same file is imported again.

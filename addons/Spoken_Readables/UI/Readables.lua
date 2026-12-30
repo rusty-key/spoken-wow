@@ -1256,7 +1256,11 @@ function SpokenReadables:SetupReadables()
 		unlock = {
 			get = function() return SpokenReadablesSettings ~= nil and SpokenReadablesSettings.unlockUnfound == true end,
 			set = function(value)
-				if SpokenReadablesSettings then SpokenReadablesSettings.unlockUnfound = value end
+				if SpokenReadablesSettings then
+					SpokenReadablesSettings.unlockUnfound = value
+					-- Found Only would hide what was just unlocked, and the switch would seem to do nothing.
+					if value then SpokenReadablesSettings.compendiumFoundOnly = false end
+				end
 				SpokenReadables:RefreshReadables()
 			end,
 		},

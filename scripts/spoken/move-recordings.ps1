@@ -66,8 +66,8 @@ $player = Join-Path (Join-Path $addons 'Spoken') 'SoundUtils.lua'
 if (-not $Back -and -not ((Test-Path -LiteralPath $player) -and (Select-String -LiteralPath $player -SimpleMatch 'Sound\\Spoken' -Quiet))) {
     Stop-With 'The Spoken in this game cannot play from Sound\Spoken. Update it to 3.17.0 or newer first.'
 }
-# WowUp, the addon manager, and the game's voice chat helper can run without the game.
-if (Get-Process -Name 'Wow*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^Wow(Up|Voice)' }) {
+# WowUp (the addon manager), the game's voice chat helper, and Wowhead Client (the game data collection and upload utility) can run without the game.
+if (Get-Process -Name 'Wow*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^Wow(Up|Voice|headClient)' }) {
     Stop-With 'Close the game first.'
 }
 

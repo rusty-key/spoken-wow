@@ -91,14 +91,14 @@ Expect("a part switched off is saved in Spoken's profile", _G.Spoken:IsPartOn("g
 Expect("...and leaves the quests settings as they were", second.GossipFrequency, VO.Enums.GossipFrequency.Always)
 _G.Spoken:SetPartOn("gossip", true)
 
-_G.SpokenQuestsSettings.global = { Compendium = { FoundOnly = false, UnlockUnfound = true } }
+_G.SpokenQuestsSettings.global = { startedOnlyDefaultOn = true, Compendium = { FoundOnly = true, UnlockUnfound = true } }
 VO.Addon:OnInitialize()
 local compendium = VO.Addon.db.global.Compendium
-Expect("a Started Only saved off before it was on by default reads as on again", compendium.FoundOnly, nil)
+Expect("a Started Only saved while it was on by default reads as off", compendium.FoundOnly, nil)
 Expect("...leaving Unlock Unstarted Quests as it was", compendium.UnlockUnfound, true)
-compendium.FoundOnly = false
+compendium.FoundOnly = true
 VO.Addon:OnInitialize()
-Expect("...and turned off again, it stays off", VO.Addon.db.global.Compendium.FoundOnly, false)
+Expect("...and picked again, it stays on", VO.Addon.db.global.Compendium.FoundOnly, true)
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll quests saved settings tests passed")

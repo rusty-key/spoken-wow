@@ -11,6 +11,7 @@
 import { headers } from "next/headers";
 
 import { readApiKey } from "@/lib/api-key";
+import { storageRefusalResponse } from "@/lib/blobs/keep";
 import { KEY_PROVIDER_NAME, type KeyProvider, type Provider } from "@/lib/generation/providers";
 import { readPreference } from "@/lib/generation/preference";
 import { speakerFrom } from "@/lib/generation/speakers/for";
@@ -212,6 +213,14 @@ export async function requireSpeaker(
     return { speaker: null, provider: chosen, key: null, denied: noKey(`${why}. Connect it again in your profile.`) };
   }
   return { speaker, provider: chosen, key, denied: null };
+}
+
+/** For a route that pays at once: also refused when the team has nowhere to keep the take. */
+export async function requireSpeakerToKeep(userId: string, lang: Lang, provider?: Provider): Promise<SpeakerGuard> {
+  const guard = await requireSpeaker(userId, lang, provider);
+  if (guard.denied) return guard;
+  const denied = await storageRefusalResponse(lang);
+  return denied ? { speaker: null, provider: guard.provider, key: null, denied } : guard;
 }
 
 //------------------------------------------------------------------------------

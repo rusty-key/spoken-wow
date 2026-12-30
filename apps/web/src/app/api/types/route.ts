@@ -1,7 +1,7 @@
 /**
  * An admin's edits to the types an NPC can be (the Types tab of /npcs): add a type with or
  * without genders, give it a gender or a flavor, delete it, and choose the voice each
- * combination is read with.
+ * combination is read with. An edit is for the game of the team the admin works in.
  *
  * One route, an `action` per edit, because every edit answers with the whole roster: the tab
  * redraws from what is stored, not from what it hoped to store. A first gender or flavor for a
@@ -9,7 +9,9 @@
  * `discard` (types-store.ts NeedsChoice).
  */
 import { recordActivity } from "@/lib/activity/store";
+import type { Game } from "@/lib/game";
 import { requireAdmin } from "@/lib/generation/authz";
+import { gameOf } from "@/lib/teams/store";
 import { loadRoster } from "@/lib/voices/roster-store";
 import {
   addFlavor,
@@ -24,13 +26,13 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const ACTIONS: Record<string, (body: Record<string, unknown>) => Promise<void>> = {
-  "add-type": (b) => addType(b.key, b.genders),
-  "delete-type": (b) => deleteType(b.key),
-  "add-gender": (b) => addGender(b.race, b.gender, b.existing),
-  "add-flavor": (b) => addFlavor(b.race, b.gender, b.flavor, b.existing),
-  "delete-flavor": (b) => deleteFlavor(b.race, b.gender, b.flavor),
-  "assign-voice": (b) => assignVoice(b.race, b.gender, b.flavor, b.voice),
+const ACTIONS: Record<string, (game: Game, body: Record<string, unknown>) => Promise<void>> = {
+  "add-type": (game, b) => addType(game, b.key, b.genders),
+  "delete-type": (game, b) => deleteType(game, b.key),
+  "add-gender": (game, b) => addGender(game, b.race, b.gender, b.existing),
+  "add-flavor": (game, b) => addFlavor(game, b.race, b.gender, b.flavor, b.existing),
+  "delete-flavor": (game, b) => deleteFlavor(game, b.race, b.gender, b.flavor),
+  "assign-voice": (game, b) => assignVoice(game, b.race, b.gender, b.flavor, b.voice),
 };
 
 export async function POST(request: Request) {
@@ -42,7 +44,7 @@ export async function POST(request: Request) {
   if (!action) return Response.json({ error: "unknown action" }, { status: 400 });
 
   try {
-    await action(body);
+    await action(await gameOf(lang), body);
   } catch (error) {
     if (error instanceof NeedsChoice) {
       return Response.json({ error: error.message, choice: error.choice }, { status: 409 });

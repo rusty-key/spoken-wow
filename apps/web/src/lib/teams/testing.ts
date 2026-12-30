@@ -7,7 +7,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
 import { afterAll } from "vitest";
 
-import { db } from "@/lib/db";
+import { connectionOptions, db } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 
@@ -24,8 +24,8 @@ let fixtures: Pool | undefined;
  * a fixture's statement is one round trip, where withTeam's transaction is four.
  */
 function fixturePool(): Pool {
-  const role = process.env.DATABASE_ROLE ? `-c role=${process.env.DATABASE_ROLE} ` : "";
-  fixtures ??= new Pool({ connectionString: process.env.DATABASE_URL, max: 2, options: `${role}-c spoken.team=*` });
+  const own = connectionOptions();
+  fixtures ??= new Pool({ ...own, max: 2, options: `${own.options} -c spoken.team=*` });
   return fixtures;
 }
 

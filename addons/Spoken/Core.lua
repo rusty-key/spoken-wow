@@ -298,6 +298,11 @@ local function KeepFullName(db, waiting, atLogin)
     return true, took
 end
 
+--- Whether the character is not known yet, so its profile may be another one from PLAYER_LOGIN on.
+function Addon:WaitsForName()
+    return self.db ~= nil and waitingForName[self.db] ~= nil
+end
+
 --- An AceDB database for Spoken's or a feature addon's settings, whose character keeps its own key.
 --- Also returns whether the character had settings under its first name alone.
 function Addon:NewSettingsDB(name, defaults, defaultProfile)
@@ -370,6 +375,8 @@ function Addon:InitDB()
     -- the list of voices gets one now, as at login, so it plays in the order its page shows.
     if self.db.RegisterCallback then
         local function Apply()
+            -- PLAYER_LOGIN puts the character's own profile into effect, once every database is on it.
+            if Addon:WaitsForName() then return end
             Addon:BuildVoiceList()
             Addon:ForgetVoiceOrder()
             Addon:RebindModules()
@@ -422,8 +429,8 @@ function Addon:BindModule(name, atLogin)
     return true
 end
 
-function Addon:RebindModules()
-    for name in pairs(self.boundModules or {}) do self:BindModule(name, false) end
+function Addon:RebindModules(atLogin)
+    for name in pairs(self.boundModules or {}) do self:BindModule(name, atLogin) end
 end
 
 --- Put the profile's settings into effect: the window or subtitles, the captions, the minimap
@@ -754,6 +761,18 @@ local function RegisterSlashCommand()
         print("|cff66bbffSpoken|r")
         for _, line in ipairs(lines) do print("  " .. line[1] .. ": " .. line[2]) end
     end
+    -- The game's own /sp is /summonpet, and OPie shortens a macro's "/summonpet Name" to it.
+    local function SummonedPet(input)
+        local summon = SlashCmdList.SUMMON_BATTLE_PET
+        if not (summon and C_PetJournal and C_PetJournal.FindPetIDByName) then return false end
+        local pet = SecureCmdOptionParse(input)
+        -- nil: a macro's conditions were not met, so there is nothing to summon or explain.
+        if pet and not string.find(pet, "^%s*BattlePet%-") and not C_PetJournal.FindPetIDByName(strtrim(pet)) then
+            return false
+        end
+        summon(input)
+        return true
+    end
     SlashCmdList.SPOKEN = function(input)
         local command = strlower(strtrim(input or ""))
         local _, _, verb, rest = string.find(command, "^(%S*)%s*(.-)$")
@@ -820,7 +839,7 @@ local function RegisterSlashCommand()
             Options:ShowDiagnostics()
         elseif command == "history" then
             History:Show()
-        else
+        elseif not SummonedPet(input) then
             Help()
         end
     end
@@ -1041,8 +1060,16 @@ loader:SetScript("OnEvent", function(_, ev, name)
     elseif ev == "PLAYER_ENTERING_WORLD" then
         Addon:StopWhereNotRead()
     elseif ev == "PLAYER_LOGIN" then
+        local waited = Addon:WaitsForName()
         for db, waiting in pairs(waitingForName) do
-            if KeepFullName(db, waiting, true) then waitingForName[db] = nil end
+            KeepFullName(db, waiting, true)
+            waitingForName[db] = nil
+        end
+        if waited then
+            Addon:ForgetVoiceOrder()
+            -- Before the modules are bound again: Places reads the Text Language as it is.
+            Texts:Settle()
+            Addon:RebindModules(true)
         end
         Addon:TakeVoiceLanguageFromQuests()
         Addon:BuildVoiceList()

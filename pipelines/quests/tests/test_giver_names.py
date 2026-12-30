@@ -216,28 +216,37 @@ def name_version(conn, version, origin, name, current):
                     (KEPT, version, current, origin, name))
 
 
-def exported_esmx(tmp_path):
-    import gzip
-    import json
+def exported_esmx(monkeypatch, tmp_path):
+    from tts_cli import corpus_db
 
-    from tts_cli.corpus_db import export_giver_names
-
-    source = tmp_path / "corpus.json.gz"
-    with gzip.open(source, "wt", encoding="utf-8") as handle:
-        json.dump({"lines": [line("accept", "creature", int(KEPT), "Alba Fairmoon", 92745)]}, handle)
+    monkeypatch.setattr(corpus_db, "read_corpus", lambda: {
+        "lines": [line("accept", "creature", int(KEPT), "Alba Fairmoon", 92745)]})
     out = tmp_path / "Names"
     out.mkdir()
-    export_giver_names(str(source), str(out), verbose=False)
+    corpus_db.export_giver_names(str(out), verbose=False)
     path = out / "esMX.lua"
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-def test_each_language_ships_its_current_name_whoever_wrote_it(names_db, tmp_path):
+def test_each_language_ships_its_current_name_whoever_wrote_it(names_db, monkeypatch, tmp_path):
     name_version(names_db, 1, "extracted", "Alba la vieja", False)
     name_version(names_db, 2, "edited", "Alba Lunaclara", True)
-    assert f'[{KEPT}] = "Alba Lunaclara"' in exported_esmx(tmp_path)
+    assert f'[{KEPT}] = "Alba Lunaclara"' in exported_esmx(monkeypatch, tmp_path)
 
 
-def test_a_contributed_name_ships_too(names_db, tmp_path):
+def test_a_contributed_name_ships_too(names_db, monkeypatch, tmp_path):
     name_version(names_db, 1, "contributed", "Alba Lunaclara", True)
-    assert f'[{KEPT}] = "Alba Lunaclara"' in exported_esmx(tmp_path)
+    assert f'[{KEPT}] = "Alba Lunaclara"' in exported_esmx(monkeypatch, tmp_path)
+
+
+def test_a_language_no_client_runs_in_gets_no_file(monkeypatch, tmp_path):
+    from unittest.mock import MagicMock
+
+    from tts_cli import corpus_db
+
+    monkeypatch.setattr(corpus_db, "connect", MagicMock())
+    monkeypatch.setattr(corpus_db, "read_corpus", lambda: CORPUS)
+    monkeypatch.setattr(corpus_db, "_current_names", lambda cur: [
+        ("deDE", "creature", "237", "Bauer Furlbrow"), ("plPL", "creature", "237", "Farmer Furlbrow PL")])
+    corpus_db.export_giver_names(str(tmp_path), verbose=False)
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["Names.xml", "deDE.lua"]
