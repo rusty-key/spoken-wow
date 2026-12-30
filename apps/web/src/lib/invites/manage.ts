@@ -38,6 +38,7 @@ export async function manageableInvite(id: string): Promise<Manageable | Respons
     const team = (await teamIn(session.user.id, invite.lang)) ?? (await onlyTeamOf(invite.lang as Lang));
     if (team !== invite.teamId) return noSuchInvite();
   }
-  if (await refusedGrant(viewer, invite.capabilities, invite.lang, await teamKindOf(invite.teamId))) return notAllowed();
+  const teamKind = await teamKindOf(invite.teamId);
+  if (await refusedGrant(viewer, invite.capabilities, invite.lang, { teamKind })) return notAllowed();
   return { session, viewer };
 }

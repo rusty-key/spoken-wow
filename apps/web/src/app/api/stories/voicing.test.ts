@@ -55,7 +55,6 @@ let admin: Viewer;
 /** Holds regenerate in English, and nothing else. */
 let voicer: Viewer;
 let writer: Viewer;
-/** A story writer who may voice too. */
 let both: Viewer;
 let id: string;
 let file: string;

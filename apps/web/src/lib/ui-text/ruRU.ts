@@ -1731,6 +1731,7 @@ const ruRU: Dictionary = {
     lockImplied: "Уже есть у админа",
     lockOwnAdmin: "Себе админа снять нельзя; это может другой админ",
     lockTextByAdmin: "Ведущего текста назначает только админ сайта",
+    lockStoriesByAdmin: "Автора историй назначает только админ сайта",
     members: "Участники",
     nameOf: "Название {slug}",
     nativeName: "Название на самом языке",

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { backstageDenied, storiesDenied } from "@/lib/backstage";
+import { storiesDenied } from "@/lib/backstage";
 import { DEFAULT_GAME } from "@/lib/game";
 import { requireAdminSession, requireIn } from "@/lib/generation/authz";
 import { BASE_LANG } from "@/lib/lang";
@@ -12,12 +12,10 @@ import { invalid } from "@/lib/text-api/respond";
 
 import { storyFailure } from "./api";
 
-/** `work` is for whoever works on stories. `regenerate` is that grant on top. */
+/** `regenerate` is that grant on top of `work`. */
 export type StoryNeed = "work" | "regenerate" | "site-admin";
 
 async function refused(request: Request, need: StoryNeed): Promise<Response | null> {
-  const signedOut = await backstageDenied();
-  if (signedOut) return signedOut;
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
   const closed = await storiesDenied(lang);

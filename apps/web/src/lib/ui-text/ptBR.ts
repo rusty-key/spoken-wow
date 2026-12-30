@@ -1730,6 +1730,7 @@ const ptBR: Dictionary = {
     lockImplied: "Incluída na administração dela",
     lockOwnAdmin: "Você não pode tirar a sua própria administração; outro administrador pode",
     lockTextByAdmin: "Só um administrador do site nomeia um mantenedor do texto",
+    lockStoriesByAdmin: "Só um administrador do site nomeia um autor de histórias",
     members: "Membros",
     nameOf: "Nome de {slug}",
     nativeName: "Nome no próprio idioma",

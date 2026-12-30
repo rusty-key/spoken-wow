@@ -256,18 +256,18 @@ export async function addGrants(
 
 /**
  * The first of `capabilities` that `viewer` may not grant in `lang`, or null when they may grant
- * them all. `game` is the one `text` would be of, the reader's unless given.
+ * them all. `textGame` is the one `text` would be of, the reader's unless given. `teamGame` is the
+ * team's: were it to stand for `textGame`, a Retail team's admin could appoint Classic's text maintainers.
  */
 export async function refusedGrant(
   viewer: Viewer | null,
   capabilities: readonly Capability[],
   lang: Lang,
-  teamKind: TeamKind = "ai",
-  game?: Game,
+  { teamKind, teamGame, textGame }: { teamKind?: TeamKind; teamGame?: Game; textGame?: Game } = {},
 ): Promise<Capability | null> {
   // canGrant reads whose text it is only for `text`.
-  const byTeam = capabilities.includes("text") && (await textByTeam(lang, game));
-  return capabilities.find((capability) => !canGrant(viewer, capability, lang, byTeam, teamKind)) ?? null;
+  const byTeam = capabilities.includes("text") && (await textByTeam(lang, textGame));
+  return capabilities.find((capability) => !canGrant(viewer, capability, lang, byTeam, teamKind, teamGame)) ?? null;
 }
 
 /**

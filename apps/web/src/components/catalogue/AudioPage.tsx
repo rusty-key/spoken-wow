@@ -6,10 +6,9 @@ import { Tabs } from "@/components/backstage/Tabs";
 import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { useViewer } from "@/components/useCan";
-import { seesSection } from "@/lib/features";
 import { langName, localeHref, type Lang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
-import { mayWorkOnStories } from "@/lib/stories/access";
+import { seesSectionIn } from "@/lib/stories/access";
 
 export type AudioSection = "quests" | "barks" | "places" | "bosses" | "readables" | "stories";
 
@@ -32,9 +31,7 @@ export default function AudioPage({
   const t = useUiText().pages;
   const place = usePlace();
   const viewer = useViewer();
-  const sections = SECTIONS.filter((each) =>
-    each === "stories" ? mayWorkOnStories(viewer, lang) : seesSection(viewer?.role, each),
-  );
+  const sections = SECTIONS.filter((each) => seesSectionIn(viewer, each, lang));
   return (
     <main className="bs pb-36">
       <div className="bs-wide">

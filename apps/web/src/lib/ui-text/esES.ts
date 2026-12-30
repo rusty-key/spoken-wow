@@ -1730,6 +1730,7 @@ const esES: Dictionary = {
     lockImplied: "Incluido en su administración",
     lockOwnAdmin: "No puedes quitarte tu propia administración; otro administrador sí",
     lockTextByAdmin: "Solo un administrador del sitio nombra a un responsable del texto",
+    lockStoriesByAdmin: "Solo un administrador del sitio nombra a un autor de historias",
     members: "Miembros",
     nameOf: "Nombre de {slug}",
     nativeName: "Nombre en el propio idioma",

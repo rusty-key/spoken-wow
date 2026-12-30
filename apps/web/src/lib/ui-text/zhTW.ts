@@ -1720,6 +1720,7 @@ const zhTW: Dictionary = {
     lockImplied: "已包含在其管理員身分中",
     lockOwnAdmin: "你不能移除自己的管理員身分，其他管理員可以",
     lockTextByAdmin: "只有網站管理員能指派文本維護者",
+    lockStoriesByAdmin: "只有網站管理員能指派故事作者",
     members: "成員",
     nameOf: "{slug} 的名稱",
     nativeName: "原生名稱",

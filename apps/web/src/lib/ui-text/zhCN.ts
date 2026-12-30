@@ -1683,6 +1683,7 @@ const zhCN: Dictionary = {
     lockImplied: "已包含在其管理员权限中",
     lockOwnAdmin: "你不能移除自己的管理员权限，其他管理员可以",
     lockTextByAdmin: "只有站点管理员可以任命文本维护者",
+    lockStoriesByAdmin: "只有站点管理员可以任命故事作者",
     members: "成员",
     nameOf: "{slug} 的名称",
     nativeName: "该语言自身的名称",

@@ -33,6 +33,12 @@ vi.mock("@/lib/email", () => ({
   sendEmail: () => {},
   sendPasswordResetEmail: () => {},
 }));
+// A second English team would be there for every file that shares the database.
+const english = vi.hoisted(() => ({ game: null as Game | null }));
+vi.mock("@/lib/teams/store", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/teams/store")>();
+  return { ...real, gameOfTeam: async (team: string) => english.game ?? real.gameOfTeam(team) };
+});
 vi.mock("@/lib/grants/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/grants/store")>()),
   viewerOf: async () => who.viewer,
@@ -105,6 +111,19 @@ describe("/api/grants", () => {
   it("lets a language admin give the team's edit", async () => {
     expect((await put(["edit"])).status).toBe(200);
     expect(await grantsOf(target.id)).toEqual([{ lang: "deDE", capability: "edit", teamKind: "ai" }]);
+  });
+
+  it("makes a story writer in a Classic team only", async () => {
+    who.viewer = { role: "admin", grants: [] };
+    english.game = "retail";
+    try {
+      expect((await put(["stories"], "enUS")).status).toBe(403);
+      expect((await putTo("new-writer@example.invalid", ["stories"], "enUS")).status).toBe(403);
+    } finally {
+      english.game = null;
+    }
+    expect((await put(["stories"], "enUS")).status).toBe(200);
+    expect((await remove("stories", target.id, "enUS")).status).toBe(200);
   });
 
   it("lets a site owner appoint, and a language admin not dismiss", async () => {

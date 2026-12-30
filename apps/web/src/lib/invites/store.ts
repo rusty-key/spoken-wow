@@ -415,7 +415,10 @@ export async function acceptInvite(
   const inviterName = invite.invitedByName;
   const viewer = await viewerById(invite.invitedById);
   const game = await gameOfTeam(invite.teamId);
-  const refused = (await knownLang(lang)) ? await refusedGrant(viewer, capabilities, lang, await teamKindOf(invite.teamId), game) : capabilities[0];
+  const teamKind = await teamKindOf(invite.teamId);
+  const refused = (await knownLang(lang))
+    ? await refusedGrant(viewer, capabilities, lang, { teamKind, teamGame: game, textGame: game })
+    : capabilities[0];
   if (refused) return { ok: false, reason: "inviter-cannot-grant", inviterName, capability: refused };
 
   // `text` joins no team, so only the team capabilities can meet another team.

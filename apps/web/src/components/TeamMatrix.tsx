@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Toaster, useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
 import { giveGrants, listGrants, resendInvite, revokeInvite, takeGrant } from "@/lib/grants/client";
+import type { Game } from "@/lib/game";
 import type { GrantRow } from "@/lib/grants/store";
 import type { InviteRow } from "@/lib/invites/store";
 import { langName, type Lang } from "@/lib/lang";
@@ -44,6 +45,8 @@ type Props = {
   currentUserId: string;
   /** The kind of the team whose members these are. */
   teamKind?: TeamKind;
+  /** Classic unless given. */
+  game?: Game;
 };
 
 // A shell, because useToast has to find a provider above the component that calls it.
@@ -79,6 +82,7 @@ function Matrix({
   textByTeam,
   currentUserId,
   teamKind = "ai",
+  game,
 }: Props) {
   const place = usePlace();
   const t = useUiText();
@@ -92,14 +96,15 @@ function Matrix({
   const [error, setError] = useState<string | null>(null);
   const [invites, setInvites] = useState(initialInvites);
   const [email, setEmail] = useState("");
+  const mayGive = (capability: Capability) => canGrant(viewer, capability, lang, textByTeam, teamKind, game);
   // A voice actor team has nothing generated, so its matrix has no column for it.
   const columns = COLUMNS.filter(
     (capability) =>
       (teamKind === "ai" || !AI_CAPABILITIES.includes(capability)) &&
       (capability !== "text" || administersText(viewer, lang)) &&
-      (capability !== "stories" || canGrant(viewer, capability, lang, textByTeam, teamKind)),
+      (capability !== "stories" || mayGive(capability) || grants.some((grant) => grant.capability === "stories")),
   );
-  const offered = columns.filter((capability) => canGrant(viewer, capability, lang, textByTeam, teamKind));
+  const offered = columns.filter(mayGive);
   const [chosen, setChosen] = useState<Capability[]>(["edit"]);
   const global = isAdmin(viewer.role);
   // Which team each person works in here, shown to a site owner when the language has more than one.
@@ -127,7 +132,7 @@ function Matrix({
 
   /** Why a cell cannot be changed here, or null when it can. The server holds the same rules. */
   function lockOf(person: Person, capability: Capability): string | null {
-    if (!canGrant(viewer, capability, lang, textByTeam, teamKind)) return words.lockTextByAdmin;
+    if (!mayGive(capability)) return capability === "stories" ? words.lockStoriesByAdmin : words.lockTextByAdmin;
     if (implied(person.id, capability)) return words.lockImplied;
     if (removesOwnAdmin(viewer, currentUserId, person.id, capability)) {
       return words.lockOwnAdmin;
@@ -287,7 +292,7 @@ function Matrix({
           </h2>
           <ul className="bg-card divide-y rounded-lg border text-sm">
             {invites.map((invite) => {
-              const allowed = invite.capabilities.every((capability) => canGrant(viewer, capability, lang, textByTeam, teamKind));
+              const allowed = invite.capabilities.every(mayGive);
               return (
                 <li key={invite.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
                   <span className="font-semibold">{invite.email}</span>

@@ -1733,6 +1733,7 @@ const deDE: Dictionary = {
     lockImplied: "Im Admin-Recht enthalten",
     lockOwnAdmin: "Du kannst dir selbst das Admin-Recht nicht nehmen; ein anderer Admin kann es",
     lockTextByAdmin: "Nur ein Seiten-Admin ernennt einen Textbetreuer",
+    lockStoriesByAdmin: "Nur ein Seiten-Admin ernennt einen Geschichtenautor",
     members: "Mitglieder",
     nameOf: "Name von {slug}",
     nativeName: "Name in der Sprache selbst",

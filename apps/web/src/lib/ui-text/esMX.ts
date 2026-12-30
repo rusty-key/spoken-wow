@@ -1730,6 +1730,7 @@ const esMX: Dictionary = {
     lockImplied: "Incluido en su administrador",
     lockOwnAdmin: "No puedes quitarte tu propio administrador; otro administrador sí puede",
     lockTextByAdmin: "Solo un administrador del sitio nombra a un responsable del texto",
+    lockStoriesByAdmin: "Solo un administrador del sitio nombra a un autor de historias",
     members: "Miembros",
     nameOf: "Nombre de {slug}",
     nativeName: "Nombre en el propio idioma",

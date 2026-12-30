@@ -1,5 +1,5 @@
 /** Who works on campfire stories. Browser-safe, for the tab and the team page as for the routes. */
-import { seesFeature } from "@/lib/features";
+import { seesFeature, seesSection } from "@/lib/features";
 import type { Lang } from "@/lib/lang";
 import { can, type Viewer } from "@/lib/permissions";
 
@@ -9,4 +9,9 @@ import { can, type Viewer } from "@/lib/permissions";
  */
 export function mayWorkOnStories(viewer: Viewer | null, lang: Lang): boolean {
   return can(viewer, "stories", lang) || (seesFeature(null, "stories") && can(viewer, "text", lang));
+}
+
+/** Whether somebody sees `section` in `lang`. Unlike the other unreleased sections, stories open by grant. */
+export function seesSectionIn(viewer: Viewer | null, section: string, lang: Lang): boolean {
+  return section === "stories" ? mayWorkOnStories(viewer, lang) : seesSection(viewer?.role, section);
 }

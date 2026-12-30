@@ -37,7 +37,8 @@ export type TokenNeed = "read" | "write" | "generate" | "any";
  * Which of a token's scopes its owner's grants back: text access needs `text` or the override grant,
  * generate needs `regenerate`. A scope the token does not carry is false. `layers` says which
  * text its owner may write: the original under `text`, their team's overrides under the
- * grant canOverride checks in the team they work `lang` in.
+ * grant canOverride checks in the team they work `lang` in. `stories` is text access to the
+ * stories alone, so it never opens the other text routes.
  */
 export function backedScopes(
   viewer: Viewer | null,
@@ -45,10 +46,11 @@ export function backedScopes(
   access: TokenAccess,
   generate: boolean,
   overrideOk: boolean,
-): { text: boolean; generate: boolean; layers: Record<Layer, boolean> } {
+): { text: boolean; stories: boolean; generate: boolean; layers: Record<Layer, boolean> } {
   const layers = { original: can(viewer, "text", lang), override: overrideOk };
   return {
     text: access !== "none" && (layers.original || layers.override),
+    stories: access !== "none" && mayWorkOnStories(viewer, lang),
     generate: generate && can(viewer, "regenerate", lang),
     layers,
   };
@@ -162,7 +164,7 @@ async function checkToken(
     Promise.all([aiAllowedIn(lang), canOverride(viewer, lang)]),
   );
   const backed = backedScopes(viewer, lang, token.access, token.generate, overrideOk);
-  const textOk = backed.text || (options.stories === true && hasText && mayWorkOnStories(viewer, lang));
+  const textOk = backed.text || (options.stories === true && backed.stories);
   const generateOk = backed.generate;
 
   const noText = () =>

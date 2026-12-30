@@ -1178,6 +1178,7 @@ export const EN = {
     legendImplied: "comes with their admin",
     legendHint: "Point at a column for what it allows. A tick saves at once, and you can undo it.",
     lockTextByAdmin: "Only a site admin appoints a text maintainer",
+    lockStoriesByAdmin: "Only a site admin appoints a story writer",
     lockImplied: "Included in their admin",
     lockOwnAdmin: "You cannot remove your own admin; another admin can",
     saveFailed: "That did not save.",

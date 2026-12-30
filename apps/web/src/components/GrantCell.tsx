@@ -9,10 +9,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useUiText } from "@/components/UiTextProvider";
 import { GAME_LABELS, GAMES } from "@/lib/game";
 import type { GrantRow } from "@/lib/grants/store";
-import { allLangs, BASE_LANG, isLang, langName, type Lang } from "@/lib/lang";
-import { CAPABILITIES, type Capability } from "@/lib/permissions";
+import { allLangs, isLang, langName, type Lang } from "@/lib/lang";
+import { CAPABILITIES, canGrant, type Capability, type Viewer } from "@/lib/permissions";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
+
+/** Only a site admin opens the users page. */
+const SITE_ADMIN: Viewer = { role: "admin", grants: [] };
 
 /**
  * A tint per capability, so who can do what reads down the column without reading the
@@ -72,9 +75,7 @@ export default function GrantCell({
   }
   const offer = (lang: Lang) => {
     const held = new Set(byLang.get(lang)?.map(keyOf));
-    return CHOICES.filter(
-      (choice) => !held.has(keyOf(choice)) && (choice.capability !== "stories" || lang === BASE_LANG),
-    );
+    return CHOICES.filter((choice) => !held.has(keyOf(choice)) && canGrant(SITE_ADMIN, choice.capability, lang, true));
   };
 
   return (

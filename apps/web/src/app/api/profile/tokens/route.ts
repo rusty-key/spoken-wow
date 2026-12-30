@@ -5,7 +5,6 @@
 import { viewerOf } from "@/lib/grants/store";
 import { knownLang } from "@/lib/languages/catalogue";
 import { currentSession } from "@/lib/session";
-import { mayWorkOnStories } from "@/lib/stories/access";
 import { canOverride } from "@/lib/teams/kind";
 import { backedScopes } from "@/lib/text-api/guard";
 import { createToken, isTokenAccess, listTokens } from "@/lib/tokens/store";
@@ -55,7 +54,7 @@ export async function POST(request: Request) {
   if (lang) {
     const viewer = await viewerOf(session);
     const backed = backedScopes(viewer, lang, body.access, generate, await canOverride(viewer, lang));
-    const text = backed.text || (body.access !== "none" && mayWorkOnStories(viewer, lang));
+    const text = backed.text || backed.stories;
     if (text !== (body.access !== "none") || backed.generate !== generate) return FORBIDDEN();
   }
 

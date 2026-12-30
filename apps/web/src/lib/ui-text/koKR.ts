@@ -1728,6 +1728,7 @@ const koKR: Dictionary = {
     lockImplied: "관리자 권한에 포함됨",
     lockOwnAdmin: "자기 관리자 권한은 뺄 수 없습니다. 다른 관리자는 뺄 수 있습니다",
     lockTextByAdmin: "텍스트 관리자는 사이트 관리자만 지정합니다",
+    lockStoriesByAdmin: "이야기 작가는 사이트 관리자만 지정합니다",
     members: "팀원",
     nameOf: "{slug}의 이름",
     nativeName: "원어 이름",

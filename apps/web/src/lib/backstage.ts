@@ -48,9 +48,11 @@ export async function featureDenied(feature: Feature): Promise<Response | null> 
   return Response.json({ error: "not allowed" }, { status: 403 });
 }
 
-/** The 403 a route returns to somebody who does not work on stories in `lang`, or null to go on. */
+/** The 401 or 403 a route returns to somebody who does not work on stories in `lang`, or null to go on. */
 export async function storiesDenied(lang: Lang): Promise<Response | null> {
-  if (mayWorkOnStories(await viewerOf(await currentSession()), lang)) return null;
+  const session = await currentSession();
+  if (!session) return Response.json({ error: "sign in" }, { status: 401 });
+  if (mayWorkOnStories(await viewerOf(session), lang)) return null;
   return Response.json({ error: "not allowed" }, { status: 403 });
 }
 

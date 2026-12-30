@@ -1732,6 +1732,7 @@ const frFR: Dictionary = {
     lockImplied: "Inclus dans leur rôle d'administrateur",
     lockOwnAdmin: "Vous ne pouvez pas retirer votre propre rôle d'administrateur ; un autre administrateur le peut",
     lockTextByAdmin: "Seul un administrateur du site nomme un responsable du texte",
+    lockStoriesByAdmin: "Seul un administrateur du site nomme un auteur d’histoires",
     members: "Membres",
     nameOf: "Nom de {slug}",
     nativeName: "Nom dans la langue elle-même",

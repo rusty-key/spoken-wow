@@ -11,6 +11,7 @@
 import { createAccessControl } from "better-auth/plugins/access";
 import { adminAc, defaultStatements } from "better-auth/plugins/admin/access";
 
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { allLangs, BASE_LANG, type Lang } from "@/lib/lang";
 
 const statement = {
@@ -214,7 +215,7 @@ export function canManageVoices(viewer: Viewer | null, lang: Lang): boolean {
 /**
  * Whether somebody may hand out or take away `capability` in `lang`.
  *
- * `teamKind` is the kind of the team the capability would land in.
+ * `teamKind` and `teamGame` are of the team the capability would land in.
  * `textByTeam` is the language's flag that its teams' admins appoint text maintainers, as a site
  * admin does elsewhere. An admin of any AI team of the language may: those teams are equal.
  */
@@ -224,13 +225,13 @@ export function canGrant(
   lang: Lang,
   textByTeam: boolean,
   teamKind: TeamKind = "ai",
+  teamGame: Game = DEFAULT_GAME,
 ): boolean {
   // Even a site admin: a voice actor team holds nothing generated, and its table refuses the row.
   if (teamKind === "va" && AI_CAPABILITIES.includes(capability)) return false;
-  // Stories are in English only.
-  if (capability === "stories" && lang !== BASE_LANG) return false;
+  // Stories are in English and Classic only, so anywhere else the grant would open nothing.
+  if (capability === "stories") return isAdmin(viewer?.role) && lang === BASE_LANG && teamGame === DEFAULT_GAME;
   if (viewer?.role === "admin") return true;
-  if (capability === "stories") return false;
   if (capability === "text") return textByTeam && administersText(viewer, lang);
   return can(viewer, "admin", lang);
 }

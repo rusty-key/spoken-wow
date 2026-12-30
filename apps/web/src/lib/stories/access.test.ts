@@ -34,9 +34,10 @@ it("gives a story writer no other grant", () => {
   expect((["text", "edit", "regenerate", "admin"] as const).filter((each) => can(holder("stories"), each, "enUS"))).toEqual([]);
 });
 
-it("is given by a site admin only, in English", () => {
+it("is given by a site admin only, in an English Classic team", () => {
   expect(canGrant(SITE_ADMIN, "stories", "enUS", false)).toBe(true);
   expect(canGrant(SITE_ADMIN, "stories", "deDE", false)).toBe(false);
+  expect(canGrant(SITE_ADMIN, "stories", "enUS", false, "ai", "retail")).toBe(false);
   for (const each of ["admin", "stories", "text"] as const) {
     expect(canGrant(holder(each), "stories", "enUS", true)).toBe(false);
   }
