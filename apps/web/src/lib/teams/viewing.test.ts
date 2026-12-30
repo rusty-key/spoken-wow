@@ -186,6 +186,47 @@ describe("requireSeenTeam", () => {
   });
 });
 
+describe("requireSeenTeam for a page open to a maintainer of any language", () => {
+  const maintains = (code: Lang, capability: "edit" | "text" = "edit") => ({
+    role: "member",
+    grants: [{ lang: code, capability }],
+  });
+  const open = (viewer: ReturnType<typeof maintains>) => {
+    // The front page's Backstage button, on the page of a language the visitor has no team in.
+    jar.page = `/${lang}/quests`;
+    jar.rest = `/${lang}/quests?q=1`;
+    return requireSeenTeam(lang, viewer);
+  };
+
+  it("sends somebody in none of the teams to the same page of a language they work in", async () => {
+    await expect(open(maintains(otherLang))).rejects.toThrow(`redirect /${otherLang}/quests?q=1`);
+  });
+
+  it("sends them to their own team there, where that language has several", async () => {
+    const second = await newTeamIn(otherLang, false, "test-view-e");
+    try {
+      await addMember(second, user.id, otherLang, "edit");
+      await asSystem.query(`delete from "team_member" where "userId" = $1 and "lang" = $2`, [user.id, lang]);
+      const [row] = await systemRows<{ slug: string }>(`select "slug" from "team" where "id" = $1`, [second]);
+      await expect(asActor(user.id, () => open(maintains(otherLang)))).rejects.toThrow(
+        `redirect /${row.slug}/${otherLang}/quests?q=1`,
+      );
+    } finally {
+      await dropTeam(second);
+    }
+  });
+
+  it("prefers their own team of the page's language", async () => {
+    await expect(asActor(user.id, () => open(maintains(otherLang)))).rejects.toThrow(
+      `redirect /${slugs.get(b)}/${lang}/quests?q=1`,
+    );
+  });
+
+  it("answers 404 to somebody with no team to be sent to", async () => {
+    await expect(open(maintains(lang, "text"))).rejects.toThrow("not found");
+  });
+});
+
 describe("everyTeamOf", () => {
   it("groups a language under every team of it", async () => {
     const grouped = await everyTeamOf([lang, otherLang]);
