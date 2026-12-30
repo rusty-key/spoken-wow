@@ -49,6 +49,7 @@ function lineProblem(kind: LineKind, text: string): string | null {
   if (text.includes("|")) return "| is the game's escape character";
   if (kind === "emote") return null;
   if (/[<>$]/.test(text)) return "<, > and $ would show in chat as written and cannot be voiced";
+  if (/[[\]]/.test(text)) return "a voice takes words in [ ] as a direction and does not say them";
   if (VOICE_MARKER.test(text)) return "a voice marker would show in chat as written";
   return null;
 }

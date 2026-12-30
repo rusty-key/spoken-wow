@@ -34,7 +34,7 @@ import { SOURCE_LABELS } from "@/lib/reports/reports";
 import { plural } from "@/lib/plural";
 import { fill as fillFrom } from "@/lib/site-text/format";
 import type { UiText } from "@/lib/ui-text/en";
-import { SOURCES, type Source } from "@/lib/sections";
+import type { Source } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
 type Filter = {
@@ -644,6 +644,7 @@ export default function ActivityTable({
   paged,
   filter,
   actors,
+  sources,
 }: {
   rows: ActivityRow[];
   /** The cursor for the Older link, or null on the last page. */
@@ -652,11 +653,13 @@ export default function ActivityTable({
   paged: boolean;
   filter: Filter;
   actors: { id: string; name: string }[];
+  /** The sections to filter by: those the viewer may see. */
+  sources: readonly Source[];
 }) {
   const text = useUiText();
   const t = text.activity;
   const categoryOptions = CATEGORIES.map((category) => ({ value: category, label: t.categories[category] }));
-  const sourceOptions = SOURCES.map((source) => ({ value: source, label: t.sections[source] }));
+  const sourceOptions = sources.map((source) => ({ value: source, label: t.sections[source] }));
   const date = useLocalDates();
   const lang = useLang();
   const place = usePlace();

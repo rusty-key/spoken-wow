@@ -490,7 +490,8 @@ and is a new line when they differ. Never make an id up: one the site did not gi
 
 `kept`, `added` and `removed` count the lines, and `warnings` names lines whose words are already
 said elsewhere. `wrote` is `false` when nothing changed. Add `"dryRun": true` to get the same answer
-without saving.
+without saving. The ids it gives new lines are not kept, so to save, send your own document again and not
+the one in the answer.
 
 | Status | Meaning |
 |---|---|

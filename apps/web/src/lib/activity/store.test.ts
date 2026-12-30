@@ -403,3 +403,14 @@ describe("isDay", () => {
     expect(["2026-02-30", "2025-02-29", "2026-13-01", "0000-01-01", "2026-3-10", "", undefined].some(isDay)).toBe(false);
   });
 });
+
+describe("story events", () => {
+  beforeEach(() => recordActivity({ kind: "text.edited", lang: "deDE", source: "stories", actorId: actor, subject: "some-story", detail: { version: 1 } }));
+
+  it("are for a global admin only while stories are not released", async () => {
+    const kinds = async (global: boolean) => (await listActivity({ lang: "deDE", actorId: actor, global })).rows.map((row) => row.kind);
+    expect(await kinds(true)).toEqual(["text.edited"]);
+    expect(await kinds(false)).toEqual([]);
+    expect((await activityActors("deDE")).map((person) => person.id)).not.toContain(actor);
+  });
+});

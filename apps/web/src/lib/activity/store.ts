@@ -16,6 +16,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 
 import { ALL_TEAMS, withTeam } from "@/lib/db";
+import { seesFeature } from "@/lib/features";
 import type { Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
 import { freshOwners, readAs, type TeamId } from "@/lib/teams/store";
@@ -157,7 +158,11 @@ export type ActivityFilter = {
 const GLOBAL_ONLY_PREFIXES = ["user.", "pack.", "request."];
 
 /** SQL true when alias `a`'s row is one a viewer who is not a global admin may see. */
-const NOT_GLOBAL_ONLY = GLOBAL_ONLY_PREFIXES.map((prefix) => `a."kind" not like '${prefix}%'`).join(" and ");
+const NOT_GLOBAL_ONLY = [
+  ...GLOBAL_ONLY_PREFIXES.map((prefix) => `a."kind" not like '${prefix}%'`),
+  // Their ids and notes would tell a language's admins of a section that is not released.
+  ...(seesFeature(null, "stories") ? [] : [`a."source" is distinct from 'stories'`]),
+].join(" and ");
 
 const COLUMNS = `a."id"::text as "id", a."at", a."lang", a."kind", a."source", a."subject",
                  a."lineId", a."detail", a."actorId", u."name" as "actorName",
