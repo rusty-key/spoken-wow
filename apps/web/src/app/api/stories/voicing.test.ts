@@ -2,6 +2,7 @@
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { memoryBlobs, useArchiveForTests } from "@/lib/blobs/store";
 import { closeDb } from "@/lib/db";
 import { addGrants } from "@/lib/grants/store";
 import { saveStory } from "@/lib/stories/store";
@@ -175,4 +176,24 @@ it("answers with each clip's state, without its text", async () => {
 
 it.each(["../../etc/passwd", "no-such-story/aaaaaaaa-orc-male.mp3", "audio"])("plays nothing at %s", async (path) => {
   expect((await play(path)).status).toBe(404);
+});
+
+it("keeps an unreleased clip out of shared caches", async () => {
+  const team = await teamOf("enUS");
+  await asSystem.query(
+    `insert into "take" ("teamId", "source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes", "sha256")
+     values ($1, 'stories', 'enUS', $2, $3, 1, true, 'generated', 1, $4)`,
+    [team, file, lineId(), "a".repeat(64)],
+  );
+  const restoreArchive = useArchiveForTests(memoryBlobs(), "r2");
+  try {
+    const hear = others.find(([name]) => name === "hear a take")![1];
+    for (const response of [await play(`${file}.mp3`), await hear()]) {
+      expect(response.status).toBe(302);
+      expect(response.headers.get("Cache-Control")).toMatch(/^private, /);
+    }
+  } finally {
+    restoreArchive();
+    await asSystem.query(`delete from "take" where "source" = 'stories' and "file" = $1`, [file]);
+  }
 });
