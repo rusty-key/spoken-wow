@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from export_quest_faces import drawable, faces, known_models, live_models, speakers  # noqa: E402
+from export_quest_faces import drawable, faces, known_models, live_models, shipped_models, speakers  # noqa: E402
 
 
 def test_a_display_the_client_has_with_its_model_is_drawable():
@@ -44,3 +44,9 @@ def test_the_live_model_is_the_latest_build_that_saw_the_creature():
 def test_forevers_own_model_wins_over_the_repacks():
     # The repack gives Field Marshal Stonebridge (14721) a red-haired woman; Forever's has black hair.
     assert known_models([14721, 5], {14721: {14733}, 5: {100}}, {14721: {12923}, 9: {1}}) == {14721: {12923}, 5: {100}}
+
+
+def test_without_the_repack_the_shipped_faces_stand_but_where_forever_says_otherwise():
+    shipped = shipped_models("-- SpokenQuestFaces[creatureID] = displayID.\nSpokenQuestFaces = {\n\t[5]=100, [14721]=14733,\n}\n")
+    assert shipped == {5: {100}, 14721: {14733}}
+    assert known_models(shipped, shipped, {14721: {12923}, 9: {1}}) == {5: {100}, 14721: {12923}}
