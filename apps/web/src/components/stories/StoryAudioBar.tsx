@@ -3,7 +3,7 @@
 import { CLIP_STATES } from "@/lib/stories/types";
 
 import type { StoryAudio } from "./useStoryAudio";
-import { STATE_WORDS } from "./words";
+import { clipsWord, STATE_WORDS } from "./words";
 
 /** How much of the story is voiced, and the button that voices the rest. */
 export function StoryAudioBar({ audio, mayVoice, unsaved, title }: { audio: StoryAudio; mayVoice: boolean; unsaved: boolean; title: string }) {
@@ -28,7 +28,7 @@ export function StoryAudioBar({ audio, mayVoice, unsaved, title }: { audio: Stor
           className="bs-btn ml-auto"
           disabled={unsaved}
           title={unsaved ? "Save your changes first" : undefined}
-          onClick={() => void audio.ask(`${needed} ${needed === 1 ? "clip" : "clips"} of ${title}`)}
+          onClick={() => void audio.ask(`${clipsWord(needed)} of ${title}`)}
         >
           Voice what is needed ({needed})…
         </button>

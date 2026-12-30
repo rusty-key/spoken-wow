@@ -1,19 +1,24 @@
 "use client";
 
 import { SearchIcon } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useState } from "react";
 
 import { StateWord } from "@/components/catalogue/RowParts";
+import { usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
+import RegenerationPanel from "@/components/RegenerationPanel";
 import { useCan } from "@/components/useCan";
 import { useSession } from "@/lib/auth-client";
+import { stopQueue } from "@/lib/generation/client";
 import { isAdmin } from "@/lib/permissions";
 import type { StorySummary } from "@/lib/stories/store";
 import { TELLERS, type ClipCounts } from "@/lib/stories/types";
 
+import { StoryBatchDialogs } from "./StoryBatchDialogs";
 import { TellersDialog } from "./TellersDialog";
-import { TELLER_WORDS } from "./words";
+import { useStoryBatch } from "./useStoryBatch";
+import { clipsWord, TELLER_WORDS } from "./words";
 
 /** What a story still needs voiced. A teller without a voice is settled under Tellers, not here. */
 const needed = (counts: ClipCounts) => counts.outdated + counts.missing;
@@ -28,13 +33,22 @@ export function StoryList({
   stories,
   zones,
   clips,
+  ai,
 }: {
   stories: StorySummary[];
   zones: [name: string, id: number][];
   clips: Record<string, ClipCounts>;
+  /** Whether the team worked in may use AI tools. */
+  ai: boolean;
 }) {
   const params = useSearchParams();
-  const mayEdit = useCan()("text");
+  const place = usePlace();
+  const router = useRouter();
+  const may = useCan();
+  const mayEdit = may("text");
+  const mayVoice = ai && may("regenerate");
+  // The counts come with the page.
+  const batch = useStoryBatch(mayVoice, useCallback(() => router.refresh(), [router]));
   const { data: session } = useSession();
   const [tellers, setTellers] = useState(false);
 
@@ -60,6 +74,11 @@ export function StoryList({
       (!(audio in AUDIO) || (story.id in clips && AUDIO[audio](clips[story.id]))) &&
       `${story.title} ${story.id} ${where(story)}`.toLowerCase().includes(needle),
   );
+
+  // Of the stories listed, so a filter narrows what is voiced to what is on the page.
+  const toVoice = rows.filter((story) => story.id in clips && needed(clips[story.id]) > 0);
+  const total = toVoice.reduce((sum, story) => sum + needed(clips[story.id]), 0);
+  const narrowed = rows.length < listed.length;
 
   return (
     <div className="bs-wide">
@@ -95,7 +114,16 @@ export function StoryList({
             <input type="checkbox" checked={archived} onChange={(event) => set("archived", event.target.checked ? "1" : "")} />
             Archived
           </label>
-          <span className="ml-auto flex gap-2">
+          <span className="ml-auto flex flex-wrap gap-2">
+            {mayVoice && total > 0 && (
+              <button
+                type="button"
+                className="bs-btn"
+                onClick={() => void batch.ask(`${clipsWord(total)} of ${toVoice.length === 1 ? toVoice[0].title : `${toVoice.length} stories`}`, toVoice.map((story) => story.id))}
+              >
+                {narrowed ? "Voice everything listed" : "Voice everything"} ({total.toLocaleString()})…
+              </button>
+            )}
             {isAdmin(session?.user.role) && (
               <button type="button" className="bs-btn" onClick={() => setTellers(true)}>
                 Tellers
@@ -123,6 +151,11 @@ export function StoryList({
                   <th>Teller</th>
                   <th>Audio</th>
                   <th className="text-right!">Lines</th>
+                  {mayVoice && (
+                    <th>
+                      <span className="sr-only">Voice</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -139,10 +172,30 @@ export function StoryList({
                     <td className="bs-num" title={`${story.voicedLines} of them voiced, the rest are emotes`}>
                       {story.lines}
                     </td>
+                    {mayVoice && (
+                      <td className="text-right!">
+                        {story.id in clips && needed(clips[story.id]) > 0 && (
+                          <button
+                            type="button"
+                            className="bs-btn whitespace-nowrap"
+                            aria-label={`Voice ${story.title}`}
+                            onClick={() => void batch.ask(`${clipsWord(needed(clips[story.id]))} of ${story.title}`, [story.id])}
+                          >
+                            Voice ({needed(clips[story.id])})…
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        <StoryBatchDialogs batch={batch} />
+        {mayVoice && (
+          <div className="sticky bottom-4 z-10">
+            <RegenerationPanel queue={batch.queue} note={batch.note} onStop={() => void stopQueue(place)} onDismiss={batch.dropNote} />
           </div>
         )}
         {tellers && <TellersDialog onClose={() => setTellers(false)} />}

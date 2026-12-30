@@ -3,10 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import ApiKeyRequiredDialog from "@/components/ApiKeyRequiredDialog";
 import { usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
-import RegenerateDialog from "@/components/RegenerateDialog";
 import RegenerationPanel from "@/components/RegenerationPanel";
 import { useCan } from "@/components/useCan";
 import { useSounding } from "@/components/useSounding";
@@ -23,6 +21,7 @@ import { draftOf, inputOf, settled, slugOf, type Draft } from "./draft";
 import { HistoryDialog } from "./HistoryDialog";
 import { PartsEditor } from "./PartsEditor";
 import { StoryAudioBar } from "./StoryAudioBar";
+import { StoryBatchDialogs } from "./StoryBatchDialogs";
 import { useLeaveGuard } from "./useLeaveGuard";
 import { useStoryAudio } from "./useStoryAudio";
 
@@ -252,7 +251,7 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
         {/* One stack, so the queue never covers Save. */}
         <div className="sticky bottom-4 z-10 grid gap-2">
           {mayVoice && (
-            <RegenerationPanel queue={audio.queue} note={audio.note} onStop={() => void stopQueue(place)} onDismiss={audio.dropNote} />
+            <RegenerationPanel queue={audio.batch.queue} note={audio.batch.note} onStop={() => void stopQueue(place)} onDismiss={audio.batch.dropNote} />
           )}
           {!readOnly && (
             <div className="bs-panel flex flex-wrap items-center gap-3 p-3 shadow-lg">
@@ -305,8 +304,7 @@ export function StoryEditor({ initial, zones, ai }: { initial: StoryAnswer | nul
         <div {...events}>
           <audio ref={player} className="hidden" />
         </div>
-        <RegenerateDialog pending={audio.quote} status={audio.status} onConfirm={() => void audio.start()} onCancel={audio.forget} />
-        <ApiKeyRequiredDialog message={audio.keyRequired} onClose={audio.dropKeyRequired} />
+        <StoryBatchDialogs batch={audio.batch} />
         {history && stored && (
           <HistoryDialog
             id={stored.id}
