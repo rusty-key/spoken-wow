@@ -5,10 +5,11 @@
  * Signed-in only, unlike a contribution: these rows decide which line a text in another
  * language belongs to, so whoever sent them has to be someone we can ask.
  */
+import { languageName, otherLanguage } from "@/lib/broadcast/language";
 import { relinkGossip } from "@/lib/broadcast/relink";
-import { recordUpload, sameAsEnglish, uniqueById, type BroadcastRow } from "@/lib/broadcast/store";
+import { recordUpload, uniqueById, type BroadcastRow } from "@/lib/broadcast/store";
 import { DEFAULT_GAME, isGame } from "@/lib/game";
-import { BASE_LANG, isClientLang } from "@/lib/lang";
+import { BASE_LANG, isClientLang, langName } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { currentSession } from "@/lib/session";
 
@@ -19,9 +20,6 @@ const MAX_TEXTS = 20_000;
 // BroadcastText rows are a paragraph or two; this only stops a body built to fill the table.
 const MAX_TEXT = 4_000;
 const MAX_ID = 2_147_483_647;
-
-// Below this many rows English also has, a match rate says nothing.
-const MIN_COMPARED = 3;
 
 export async function POST(request: Request) {
   const session = await currentSession();
@@ -49,14 +47,13 @@ export async function POST(request: Request) {
       (row.text.length > 0 || row.text1.length > 0),
   ));
 
-  if (lang !== BASE_LANG) {
-    const { compared, same } = await sameAsEnglish(game, texts);
-    if (compared >= MIN_COMPARED && same * 2 > compared) {
-      return Response.json(
-        { error: "these read like English -- pick the cache from the folder named for this language" },
-        { status: 400 },
-      );
-    }
+  // An unsure one the page has asked the player about, so it is taken.
+  const other = otherLanguage(lang, texts);
+  if (other?.sure) {
+    return Response.json(
+      { error: `these read like ${languageName(other.language, BASE_LANG)}, not ${langName(lang)} -- pick the language of the folder they came from` },
+      { status: 400 },
+    );
   }
 
   const recorded = await recordUpload(game, session.user.id, lang, build, texts);

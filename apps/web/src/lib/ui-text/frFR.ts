@@ -1538,8 +1538,12 @@ const frFR: Dictionary = {
     sendAs: "Envoyer {texts} textes en {lang}",
     game: "Jeu",
     gameLanguage: "Langue du jeu",
+    pickGameLanguage: "Choisissez la langue du jeu",
     noCacheFiles: "Aucun fichier DBCache ici. Ils se trouvent dans Cache/ADB/<language>/.",
     cacheEmpty: "Ces fichiers ne contiennent pas de texte de PNJ. Parlez à quelques PNJ, déconnectez-vous, puis choisissez-les à nouveau.",
+    cacheOtherLanguage: "Pas en {lang} : {files}. Choisissez la langue du dossier d'où viennent les fichiers, et envoyez une seule langue à la fois.",
+    cacheDoubtfulLanguage: "Ce n'est peut-être pas du texte en {lang} : {files}. Est-ce bien {lang} ?",
+    sendAnyway: "Envoyer quand même",
     fieldLabels: {
       quest: "Quête",
       event: "Moment",

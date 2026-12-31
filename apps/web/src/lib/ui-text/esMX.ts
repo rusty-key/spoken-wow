@@ -1536,8 +1536,12 @@ const esMX: Dictionary = {
     sendAs: "Enviar {texts} textos como {lang}",
     game: "Juego",
     gameLanguage: "Idioma del juego",
+    pickGameLanguage: "Elige el idioma del juego",
     noCacheFiles: "No hay archivos DBCache ahí. Están en Cache/ADB/<language>/.",
     cacheEmpty: "Esos archivos no tienen texto de PNJ. Habla con algunos PNJ, cierra sesión y vuelve a elegirlos.",
+    cacheOtherLanguage: "No están en {lang}: {files}. Elige el idioma de la carpeta de donde vienen los archivos y envía un solo idioma a la vez.",
+    cacheDoubtfulLanguage: "Puede que esto no esté en {lang}: {files}. ¿Seguro que es {lang}?",
+    sendAnyway: "Enviar de todos modos",
     fieldLabels: {
       quest: "Misión",
       event: "Momento",

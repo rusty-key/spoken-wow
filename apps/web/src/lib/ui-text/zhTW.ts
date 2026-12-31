@@ -1526,8 +1526,12 @@ const zhTW: Dictionary = {
     sendAs: "以 {lang} 送出 {texts} 段文本",
     game: "遊戲",
     gameLanguage: "遊戲語言",
+    pickGameLanguage: "選擇遊戲語言",
     noCacheFiles: "那裡沒有 DBCache 檔案。它們在 Cache/ADB/<language>/ 裡。",
     cacheEmpty: "那些檔案裡沒有 NPC 文本。和幾個 NPC 說話後登出，再選一次。",
+    cacheOtherLanguage: "這些檔案不是{lang}：{files}。請選擇檔案所在資料夾的語言，並且每次只送出一種語言。",
+    cacheDoubtfulLanguage: "這可能不是{lang}：{files}。確定是{lang}嗎？",
+    sendAnyway: "仍然送出",
     fieldLabels: {
       quest: "任務",
       event: "時機",

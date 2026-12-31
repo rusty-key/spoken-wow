@@ -1537,8 +1537,12 @@ const ruRU: Dictionary = {
     sendAs: "Отправить тексты ({texts}) как {lang}",
     game: "Игра",
     gameLanguage: "Язык игры",
+    pickGameLanguage: "Выберите язык игры",
     noCacheFiles: "Файлов DBCache здесь нет. Они лежат в Cache/ADB/<language>/.",
     cacheEmpty: "В этих файлах нет текста персонажей. Поговорите с парой персонажей, выйдите из игры и выберите их снова.",
+    cacheOtherLanguage: "Другой язык, не {lang}: {files}. Выберите язык папки, из которой взяты файлы, и отправляйте по одному языку за раз.",
+    cacheDoubtfulLanguage: "Возможно, это не {lang}: {files}. Это точно {lang}?",
+    sendAnyway: "Всё равно отправить",
     fieldLabels: {
       quest: "Задание",
       event: "Момент",

@@ -1539,8 +1539,12 @@ const deDE: Dictionary = {
     sendAs: "{texts} Texte als {lang} schicken",
     game: "Spiel",
     gameLanguage: "Spielsprache",
+    pickGameLanguage: "Wähl die Spielsprache",
     noCacheFiles: "Dort sind keine DBCache-Dateien. Sie liegen in Cache/ADB/<language>/.",
     cacheEmpty: "In diesen Dateien ist kein NPC-Text. Sprich mit ein paar NPCs, logg dich aus und wähl sie nochmal.",
+    cacheOtherLanguage: "Nicht auf {lang}: {files}. Wähl die Sprache des Ordners, aus dem die Dateien stammen, und schick immer nur eine Sprache auf einmal.",
+    cacheDoubtfulLanguage: "Das ist vielleicht nicht {lang}: {files}. Stimmt {lang}?",
+    sendAnyway: "Trotzdem schicken",
     fieldLabels: {
       quest: "Quest",
       event: "Moment",

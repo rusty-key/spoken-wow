@@ -1762,8 +1762,9 @@ client ships almost none of the table, so every greeting a player sees passes th
 `DBCache.bin` and its per-session `DBCache.bin<n>.tmp` files from signed-in players, reads them
 in the browser (`apps/web/src/lib/broadcast/cache.ts`) and posts only the BroadcastText rows to
 `/api/broadcast-text`. A cache says nothing about its language except the folder it sat in, so
-the player picks it, and a non-English upload that mostly matches English under the same ids is
-refused.
+the player picks it, and an upload whose words are mostly in another language is refused
+(`apps/web/src/lib/broadcast/language.ts`). With only a line or two to go on,
+the page asks the player instead. esES and esMX, or zhCN and zhTW, are not told apart.
 
 A row's text is replaced only by one from the same or a newer client build, because a hotfix
 edits a row in place and keeps its id. One text can sit under several ids ("What are you

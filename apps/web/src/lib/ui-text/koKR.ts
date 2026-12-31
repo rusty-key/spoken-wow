@@ -1534,8 +1534,12 @@ const koKR: Dictionary = {
     sendAs: "{lang}(으)로 텍스트 {texts}개 보내기",
     game: "게임",
     gameLanguage: "게임 언어",
+    pickGameLanguage: "게임 언어를 선택하세요",
     noCacheFiles: "거기에 DBCache 파일이 없습니다. Cache/ADB/<language>/에 있습니다.",
     cacheEmpty: "그 파일에 NPC 텍스트가 없습니다. NPC 몇 명과 대화하고 로그아웃한 뒤 다시 선택하세요.",
+    cacheOtherLanguage: "{lang}가 아닌 파일이 있습니다: {files}. 파일이 있던 폴더의 언어를 선택하고, 한 번에 한 언어만 보내세요.",
+    cacheDoubtfulLanguage: "{lang}가 아닌 것 같은 파일이 있습니다: {files}. {lang}가 맞나요?",
+    sendAnyway: "그래도 보내기",
     fieldLabels: {
       quest: "퀘스트",
       event: "시점",
