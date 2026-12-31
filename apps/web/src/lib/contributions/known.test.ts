@@ -67,7 +67,7 @@ describe("lineStates", () => {
     expect(own).toEqual({ kind: "known", lineId: `q:${quest}:complete:m`, variant: 0 });
     expect(others).toEqual({
       kind: "changed",
-      wordings: [{ lineId: `q:${quest}:complete:m`, variant: 0, text: "Danke, Held." }],
+      wordings: [{ lineId: `q:${quest}:complete:m`, variant: 0, text: "Danke, Held.", currentText: "Thank you." }],
       closest: 0,
     });
   });
@@ -109,8 +109,8 @@ describe("lineStates", () => {
         kind: "changed",
         closest: 0,
         wordings: [
-          { lineId: `q:${quest}:accept`, variant: 0, text: "Hello, $n.$B$BTurn right at the tree." },
-          { lineId: `q:${quest}:accept:w1`, variant: 0, text: "Oh, you are back." },
+          { lineId: `q:${quest}:accept`, variant: 0, text: "Hello, $n.$B$BTurn right at the tree.", currentText: "Hello, $n.$B$BTurn right at the tree." },
+          { lineId: `q:${quest}:accept:w1`, variant: 0, text: "Oh, you are back.", currentText: "Oh, you are back." },
         ],
       },
     ]);
@@ -122,6 +122,7 @@ describe("lineStates", () => {
       lineId: `q:${quest}:accept:w1`,
       variant: 0,
       text: "Oh, you are back.",
+      currentText: "Oh, you are back.",
     });
   });
 

@@ -20,10 +20,7 @@ import { waitingReason, type Section, type WaitingReason } from "@/lib/contribut
 import { readerGenderOf } from "@/lib/contributions/readers";
 import { contributionsIn, type Contribution } from "@/lib/contributions/store";
 import { bookFor, questFor, type BookSummary, type NpcSummary, type QuestSummary } from "@/lib/contributions/triage";
-import { query } from "@/lib/db";
-import type { Game } from "@/lib/game";
 import { BASE_LANG, langName, type Lang } from "@/lib/lang";
-import { tableOf } from "@/lib/tables";
 import { gameOf } from "@/lib/teams/store";
 import { loadRoster } from "@/lib/voices/roster-store";
 
@@ -70,19 +67,6 @@ export type ContributionItem = {
   updatedAt: string;
 };
 
-const wordingKey = (line: { lineId: string; variant: number }) => `${line.lineId}|${line.variant}`;
-
-async function spokenTexts(game: Game, lang: Lang, states: readonly LineState[]): Promise<Map<string, string>> {
-  const lineIds = states.flatMap((state) => (state.kind === "changed" ? state.wordings.map((line) => line.lineId) : []));
-  if (lineIds.length === 0) return new Map();
-  const rows = await query<{ lineId: string; variant: number; text: string }>(
-    `select "lineId", "variant", "text" from ${tableOf(game, "quest_line")}
-      where "lang" = $1 and "isCurrent" and "lineId" = any($2::text[])`,
-    [lang, lineIds],
-  );
-  return new Map(rows.map((row) => [wordingKey(row), row.text]));
-}
-
 export async function contributionItems(lang: Lang, rows: Contribution[]): Promise<ContributionItem[]> {
   if (rows.length === 0) return [];
   const game = await gameOf(lang);
@@ -93,7 +77,7 @@ export async function contributionItems(lang: Lang, rows: Contribution[]): Promi
     pickedLines(game, rows).then((picks) => englishFor(game, rows, picks)),
     rows.some((row) => row.source === "readables") ? loadBookCorpus(game) : null,
   ]);
-  const [npcs, spoken] = await Promise.all([npcSummaries(game, rows, roster), spokenTexts(game, lang, states)]);
+  const npcs = await npcSummaries(game, rows, roster);
 
   return rows.map((row, index) => {
     const state = states[index];
@@ -124,7 +108,7 @@ export async function contributionItems(lang: Lang, rows: Contribution[]): Promi
           ? state.wordings.map((line) => ({
               lineId: line.lineId,
               variant: line.variant,
-              text: readable(spoken.get(wordingKey(line)) ?? line.text),
+              text: readable(line.currentText ?? line.text),
               printed: readable(line.text),
             }))
           : [],

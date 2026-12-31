@@ -551,6 +551,9 @@ correction with those words is accepted. While the correction is the line's text
 client shows under a later edit, the contribution can't be reopened or dropped: restore the line's
 earlier version in the explorer first.
 
+**Ours now** shows the explorer's saved wording. When a moderator keeps both gendered versions,
+each side keeps its game wording for upload matching and its reviewed wording for narration.
+
 Where a translation's moment is split, a contribution is compared with its reader's side alone, and
 a correction is written to that side: a male player's text is never called known for matching `:f`,
 nor saved there. An older addon does not say the reader's gender. Its text is known if either side

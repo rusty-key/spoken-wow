@@ -13,6 +13,7 @@ import type { PoolClient } from "pg";
 
 import { recordActivity } from "@/lib/activity/store";
 import { audioRelPath } from "@/lib/audio";
+import { textForReader, type ReaderText } from "@/lib/contributions/gender";
 import { answersQuestMomentSql, baseLineId, momentOf, playerGenderForms } from "@/lib/contributions/naming";
 import type { CorpusLine } from "@/lib/corpus";
 import { db, withTeam } from "@/lib/db";
@@ -86,8 +87,7 @@ export async function rewriteMoment(
 }
 
 type Correction = {
-  /** What a split's lines print: the correction's template. */
-  originalText: string;
+  originalText: ReaderText;
   contributionId: number;
   note: string;
 };
@@ -130,7 +130,10 @@ async function splitEnglish(
   userId: string,
   correction?: Correction,
 ): Promise<void> {
-  const forms = drafts.map((form) => ({ ...form, originalText: correction?.originalText ?? form.originalText }));
+  const forms = drafts.map((form) => ({
+    ...form,
+    originalText: correction ? textForReader(correction.originalText, form.playerGender) : form.originalText,
+  }));
   await inMoment(game, [plain.lineId], variant, async (client) => {
     await insertVersions(game, client, forms, variant, {
       userId,

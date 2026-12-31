@@ -76,7 +76,7 @@ export async function correctionRowsFor(
       lineId: line.lineId,
       variant: line.variant,
       editHref: explorerHref(source, line.lineId),
-      before: readable(line.text),
+      before: readable(line.currentText ?? line.text),
       split: momentOf(line.lineId) !== line.lineId,
       readBy: readers(row.locale, line.lineId, line.variant),
     }));

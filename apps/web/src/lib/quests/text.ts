@@ -19,6 +19,7 @@ import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
 import { tableOf } from "@/lib/tables";
 import { gameOf, withTextTeam } from "@/lib/teams/store";
+import { textForReader, type ReaderText } from "@/lib/contributions/gender";
 import { answersQuestMomentSql, baseLineId, momentOf, playerGenderForms } from "@/lib/contributions/naming";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { branchesOnPlayerGender } from "@/lib/player-words";
@@ -106,8 +107,7 @@ export async function saveQuestText(args: {
   note?: string | null;
   editedBy: string;
   expectedVersion?: number | null;
-  /** The contribution the text came from, for a correction accepted from the game. */
-  contribution?: number;
+  contribution?: { id: number; printed: ReaderText };
   audit?: ApiAudit;
 }): Promise<QuestTextVersion & { wrote: boolean; lines: string[] }> {
   refuseEnglish(args.lang);
@@ -161,13 +161,14 @@ export async function saveQuestText(args: {
       .filter((row) => (row.playerGender !== null) !== (targets[0].playerGender !== null))
       .map((row) => row.lineId);
 
-    const fromClient = args.contribution !== undefined;
+    const printed = args.contribution?.printed;
     // A save that changes nothing must not spend a version number.
     if (
       !retired.length &&
       targets.every((target) =>
         momentRows.some(
-          (row) => row.lineId === target.lineId && row.text === text && (!fromClient || row.localeText === text),
+          (row) => row.lineId === target.lineId && row.text === text &&
+            (printed === undefined || row.localeText === textForReader(printed, target.playerGender)),
         ),
       )
     ) {
@@ -214,7 +215,7 @@ export async function saveQuestText(args: {
           target.fileName,
           text,
           source.originalText,
-          fromClient ? text : ((own ?? current)?.localeText ?? null),
+          printed === undefined ? ((own ?? current)?.localeText ?? null) : textForReader(printed, target.playerGender),
           skipReason === null,
           skipReason,
           args.editedBy,
@@ -237,7 +238,7 @@ export async function saveQuestText(args: {
             note: args.note?.trim() || null,
             variant: args.variant,
             ...(retired.length ? { replaces: retired } : {}),
-            ...(args.contribution ? { contribution: args.contribution } : {}),
+            ...(args.contribution ? { contribution: args.contribution.id } : {}),
             ...auditDetail(args.audit, own?.version ?? null),
           },
         },
