@@ -224,11 +224,12 @@ export function titleIn(page: BookCorpusPage | undefined, lang: string): string 
   return page?.titles.get(lang)?.[0] ?? page?.titles.get(BASE_LANG)?.[0] ?? [...(page?.titles.values() ?? [])][0]?.[0] ?? "untitled";
 }
 
-// As the addon's reader asks of a page it finds by title (SAME_WORDS in Reader.lua).
+// A page with a reworded sentence or two keeps more of its words than this; another text under
+// the same title shares little beyond the commonest words.
 const SAME_WORDS = 0.6;
 
-// Written without spaces between words, or with endings joined to them, so compared by pairs of
-// characters: whole runs would share nothing over one changed ending.
+// Compared by pairs of characters: these scripts leave out spaces or join endings to words, so
+// whole runs would share nothing over one changed ending.
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu;
 
 function wordsOf(text: string): Set<string> {
@@ -242,7 +243,6 @@ function wordsOf(text: string): Set<string> {
   return words;
 }
 
-/** Whether two texts in one language are one page's: most of the words of the longer are in both. */
 function mostlySameWords(a: string, b: string): boolean {
   const [left, right] = [wordsOf(a), wordsOf(b)];
   let shared = 0;
@@ -379,14 +379,12 @@ export function matchBook(row: BookMatchInput, corpus: BookCorpus): BookMatchRes
   // 3. The title and page number, in this language.
   if (telling) {
     const found = corpus.byTitle.get(`${row.locale}\u0000${telling}`);
-    if (found && found.size === 1) {
-      const [bookId] = found;
-      const match = inBook(corpus, bookId, pageNumber, said, row, "title");
+    if (found?.size === 1) {
+      const match = inBook(corpus, [...found][0], pageNumber, said, row, "title");
       // The game gives one title to many items, and the corpus may lack the one that was read.
-      if (match.kind === "correction" && !mostlySameWords(said, match.current)) return { kind: "ambiguous", candidates: [bookId] };
-      return match;
+      if (match.kind !== "correction" || mostlySameWords(said, match.current)) return match;
     }
-    if (found && found.size > 1) return { kind: "ambiguous", candidates: [...found].sort() };
+    if (found) return { kind: "ambiguous", candidates: [...found].sort() };
   }
 
   // 4. Nothing has it.
