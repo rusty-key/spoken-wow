@@ -2,9 +2,6 @@
  * Writing a quest line's text in a language other than English: new quest_line versions,
  * the way lib/readables/text.ts writes pages and lib/places/lore.ts writes lore.
  *
- * English is not written here: it stores each $G side already resolved, where another language
- * keeps its tokens for player-words.ts.
- *
  * A line is addressed by its id and variant, because 103 ids name two different texts. The
  * first translation of a line copies its structure -- event, quest, file, player gender --
  * from the English row, since none of that differs by language, and every later one from
@@ -21,7 +18,7 @@ import { tableOf } from "@/lib/tables";
 import { gameOf, withTextTeam } from "@/lib/teams/store";
 import { answersQuestMomentSql, baseLineId, momentOf, playerGenderForms } from "@/lib/contributions/naming";
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import { branchesOnPlayerGender } from "@/lib/player-words";
+import { branchesOnPlayerGender, playerGenderSides } from "@/lib/player-words";
 import { skipReasonFor } from "@/lib/text-gate";
 
 export type QuestTextVersion = {
@@ -86,6 +83,14 @@ export async function questTextHistory(
   return rows.map(toVersion);
 }
 
+export function questTextForms(moment: string, fileName: string, text: string) {
+  const sides = branchesOnPlayerGender(text) ? playerGenderSides(text) : null;
+  return playerGenderForms(moment, fileName, sides !== null).map((form) => ({
+    ...form,
+    text: sides ? sides[form.playerGender === "f" ? 1 : 0] : text,
+  }));
+}
+
 /**
  * Save a line's text as a new live version.
  *
@@ -112,8 +117,8 @@ export async function saveQuestText(args: {
 }): Promise<QuestTextVersion & { wrote: boolean; lines: string[] }> {
   refuseEnglish(args.lang);
   args = { ...args, lineId: baseLineId(args.lineId) };
-  const text = args.text.trim();
-  if (!text) throw new Error("the text cannot be empty");
+  const template = args.text.trim();
+  if (!template) throw new Error("the text cannot be empty");
   const moment = momentOf(args.lineId);
   const game = await gameOf(args.lang);
 
@@ -150,11 +155,11 @@ export async function saveQuestText(args: {
 
     const split = momentRows.some((row) => row.playerGender !== null);
     const plainFile = from.playerGender ? from.fileName.slice(2) : from.fileName;
-    const gendered = branchesOnPlayerGender(text);
+    const forms = questTextForms(moment, plainFile, template);
     const targets =
-      split && from.playerGender && !gendered
-        ? [{ lineId: from.lineId, fileName: from.fileName, playerGender: from.playerGender }]
-        : playerGenderForms(moment, plainFile, gendered);
+      split && from.playerGender && forms.length === 1
+        ? [{ lineId: from.lineId, fileName: from.fileName, playerGender: from.playerGender, text: template }]
+        : forms;
     const written = targets.map((target) => target.lineId);
     // The plain line a split replaces.
     const retired = momentRows
@@ -167,7 +172,7 @@ export async function saveQuestText(args: {
       !retired.length &&
       targets.every((target) =>
         momentRows.some(
-          (row) => row.lineId === target.lineId && row.text === text && (!fromClient || row.localeText === text),
+          (row) => row.lineId === target.lineId && row.text === target.text && (!fromClient || row.localeText === template),
         ),
       )
     ) {
@@ -193,7 +198,7 @@ export async function saveQuestText(args: {
       // same rules the English uses: a stray bracket or a token this language has no word for
       // would be read aloud. Its $N does have one (player-words.ts), in the form the line's
       // player gender takes.
-      const skipReason = skipReasonFor(text, args.lang, target.playerGender, game);
+      const skipReason = skipReasonFor(target.text, args.lang, target.playerGender, game);
       const source = own ?? from;
       // localeText from the language's own row only, since the English has none.
       const { rows: inserted } = await client.query<Row>(
@@ -212,9 +217,9 @@ export async function saveQuestText(args: {
           source.questId,
           target.playerGender,
           target.fileName,
-          text,
+          target.text,
           source.originalText,
-          fromClient ? text : ((own ?? current)?.localeText ?? null),
+          fromClient ? template : ((own ?? current)?.localeText ?? null),
           skipReason === null,
           skipReason,
           args.editedBy,
@@ -233,7 +238,7 @@ export async function saveQuestText(args: {
           lineId: target.lineId,
           detail: {
             version,
-            text,
+            text: target.text,
             note: args.note?.trim() || null,
             variant: args.variant,
             ...(retired.length ? { replaces: retired } : {}),

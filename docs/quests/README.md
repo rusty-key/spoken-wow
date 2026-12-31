@@ -533,19 +533,22 @@ they differ in written as a `$G` branch, in any language (`compare.ts` `readerSi
 one text only adds words to the other or a differing run crosses a sentence's end, which a
 branch cannot hold. A moderator who knows better can still split any plain line from **Keep
 both…**: theirs for female players or for male players, ours for the other, whatever the evidence
-says. Either sends only the side (`split`); the server builds the template from the line as it
-then stands and writes it as the correction, which splits the moment as below, and the row keeps
-what the player's client showed. Otherwise a moderator splits it by writing the `$G` back in the explorer: the plain line stops being
-current and `:m` and `:f` take its place, both holding the template. In a translation, the version
-list of either side also shows the plain line's versions, and putting one back undoes the split. English splits the same way,
-except that each side holds its own reader's words. On a moment already split, a rewrite holding a
+says. Both choices send only the side (`split`). The server builds the template from the current
+line and the contribution keeps what the player's client showed. A moderator can also write
+the `$G` back in the explorer.
+
+In every language the plain line stops being current and `:m` and `:f` take its place. Each
+holds its reader's words in `text`, with `$N`, `$C` and `$R` intact. For example,
+`$GBienvenido:Bienvenida;, $N.` becomes `Bienvenido, $N.` and `Bienvenida, $N.`.
+In a translation, the version list of either side also shows the plain line's versions,
+and putting one back undoes the split. On a moment already split, a rewrite holding a
 `$G` overrides both sides and an accepted correction writes both (`apps/web/src/lib/quests/moment-rewrite.ts`). The site decides the shape: `extract` leaves out a dump
 line the site split and gives its speakers to both sides (`split_here` in
 `tts_cli/corpus_db.py`).
 
-Accepting a translation's correction writes the player's text as both what the line speaks
-(`text`) and what the client shows (`localeText`), so another copy of it is on file and intake
-drops it. **Edit** changes `text` alone: the game still shows its own words. A line whose
+Accepting a translation or correction saves the client's wording in `localeText`. For a split,
+both sides keep the full template there so intake recognises later uploads of either wording
+or the template itself. **Edit** changes only `text` because the game still shows its own words. A line whose
 `localeText` is behind its `text`, because an editor typed the game's new words, catches up when a
 correction with those words is accepted. While the correction is the line's text, or what its
 client shows under a later edit, the contribution can't be reopened or dropped: restore the line's

@@ -996,7 +996,7 @@ describe("resolveContribution: a translation", () => {
 
     it("writes two lines where its own text branches on the player's gender, though English has one", async () => {
       await englishLine();
-      const id = await translation(String(questId), "accept", "Saudações, $gsenhor:senhora;.", { kind: "creature", npc: `${npcId} Orador` });
+      const id = await translation(String(questId), "accept", "Saudações, $usenhor:senhora;.", { kind: "creature", npc: `${npcId} Orador` });
       expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
       const file = questFileName(questId, "accept");
@@ -1005,9 +1005,9 @@ describe("resolveContribution: a translation", () => {
         { lineId: `${momentId()}:m`, playerGender: "m", fileName: `m-${file}`, originalText: "Bring me six wolf pelts, druid." },
       ]);
       const listed = (await corpus(LOCALE)).lines.filter((line) => line.lineId.startsWith(momentId()));
-      expect(listed.map((line) => [line.lineId, line.npcId, line.english?.questTitle])).toEqual([
-        [`${momentId()}:f`, npcId, "A Test Quest"],
-        [`${momentId()}:m`, npcId, "A Test Quest"],
+      expect(listed.map((line) => [line.lineId, line.npcId, line.english?.questTitle, line.text])).toEqual([
+        [`${momentId()}:f`, npcId, "A Test Quest", "Saudações, senhora."],
+        [`${momentId()}:m`, npcId, "A Test Quest", "Saudações, senhor."],
       ]);
     });
 

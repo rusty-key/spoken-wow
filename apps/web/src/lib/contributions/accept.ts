@@ -45,7 +45,7 @@ import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
 import type { CorpusLine } from "@/lib/corpus";
 import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { isGeneratable, mintBookId, mintPageId } from "@/lib/readables/tools";
-import { branchesOnPlayerGender, speakPlayerTokens } from "@/lib/player-words";
+import { speakPlayerTokens } from "@/lib/player-words";
 import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import { forgetIgnores, writeIgnore } from "@/lib/quests/ignores";
 import {
@@ -59,6 +59,7 @@ import {
   type Speaker,
   type SpeakerRow,
 } from "@/lib/quests/speakers";
+import { questTextForms } from "@/lib/quests/text";
 import type { Roster } from "@/lib/voices/roster";
 import { loadRoster, loadSpeakerRosters } from "@/lib/voices/roster-store";
 import { tableOf } from "@/lib/tables";
@@ -76,7 +77,6 @@ import {
   lineIdentityFor,
   momentOf,
   momentSql,
-  playerGenderForms,
   questWordingFileName,
   questWordingLineId,
   wordingsOfMomentSql,
@@ -592,7 +592,7 @@ async function addSpeakerOnce(
 }
 
 /** The structure a language's row for a moment takes: the id, file and player gender. */
-type MomentRow = Pick<CorpusLine, "lineId" | "playerGender" | "fileName" | "questId"> & {
+type MomentRow = Pick<CorpusLine, "lineId" | "playerGender" | "fileName" | "questId" | "text"> & {
   source: string;
   questTitle: string | null;
   /** The English template, where English has the moment; the row's own text otherwise. */
@@ -616,7 +616,7 @@ async function insertLine(
   { next = false }: { next?: boolean } = {},
 ): Promise<number | null> {
   const english = lang === BASE_LANG;
-  const skipReason = english ? null : skipReasonFor(template, lang, row.playerGender, game);
+  const skipReason = english ? null : skipReasonFor(row.text, lang, row.playerGender, game);
   const { rows } = await client.query<{ version: number }>(
     `insert into ${tableOf(game, "quest_line")}
        ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
@@ -630,7 +630,7 @@ async function insertLine(
      returning "version"`,
     [
       row.lineId, lang, row.source, row.questId, row.questTitle, row.playerGender, row.fileName,
-      english ? writtenFromTemplate(template) : template, row.originalText ?? template,
+      english ? writtenFromTemplate(row.text) : row.text, row.originalText ?? template,
       english ? null : template, skipReason === null, skipReason,
       userId, next ? correctionNote(contributionId) : noteFor(contributionId),
       next, next ? "edited" : "contributed",
@@ -665,7 +665,7 @@ async function englishOriginals(game: Game, client: PoolClient, momentId: string
  */
 async function ownRows(game: Game, client: PoolClient, identity: LineIdentity, text: string, lang: Lang): Promise<MomentRow[]> {
   const originals = lang === BASE_LANG ? new Map<string, string>() : await englishOriginals(game, client, identity.lineId);
-  return playerGenderForms(identity.lineId, identity.fileName, branchesOnPlayerGender(text)).map((form) => ({
+  return questTextForms(identity.lineId, identity.fileName, text).map((form) => ({
     ...form,
     source: identity.source,
     questId: identity.questId,
@@ -1384,7 +1384,7 @@ async function acceptGossip(
     } else {
       await insertLine(
         game, client, contribution.id, userId,
-        { ...prepared.identity, playerGender: null, originalText: prepared.text },
+        { ...prepared.identity, playerGender: null, originalText: prepared.text, text: prepared.text },
         prepared.text, BASE_LANG,
       );
       await insertSpeaker(game, client, {
@@ -1522,7 +1522,7 @@ async function acceptPickedGossip(
           source: "quests",
           subject: row.lineId,
           lineId: row.lineId,
-          detail: { version, text, contribution: contribution.id },
+          detail: { version, text: row.text, contribution: contribution.id },
         },
         client,
       );

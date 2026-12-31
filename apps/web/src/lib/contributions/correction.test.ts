@@ -362,11 +362,11 @@ describe("acceptCorrection", () => {
       expect(await sides()).toEqual({ m: "Willkommen, Held.", f: before });
     });
 
-    it("writes a $g text to both sides, whoever read it", async () => {
+    it("writes each side of a $g correction in its reader's words, whoever read it", async () => {
       const text = "Willkommen, $gHeld:Heldin;.";
       const id = await contribution("deDE", text, "accept", readerQuest);
       expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
-      expect(await sides()).toEqual({ m: text, f: text });
+      expect(await sides()).toEqual({ m: "Willkommen, Held.", f: "Willkommen, Heldin." });
     });
   });
 
@@ -451,6 +451,34 @@ describe("acceptCorrection", () => {
     expect(rows).toEqual([
       { lineId: `${moments[4]}:f`, text: "Hail, sister.\n\nGo now." },
       { lineId: `${moments[4]}:m`, text: "Hail, brother.\n\nGo now." },
+    ]);
+  });
+
+  it("keeps both translations in their readers' words and recognises either on the next upload", async () => {
+    const male = "Bienvenido, $N. Eres poderoso.";
+    const female = "Bienvenida, $N. Eres poderosa.";
+    const template = "$GBienvenido:Bienvenida;, $N. Eres $Gpoderoso:poderosa;.";
+    await saveQuestText({ lineId, variant: 0, lang: "esMX", text: female, editedBy: ACCEPTER });
+    const id = await contribution("esMX", male, "accept", quest, "2");
+    const result = await acceptCorrection("classic", id, ACCEPTER, undefined, undefined, "m");
+    expect(result).toMatchObject({ ok: true, contribution: { status: "accepted", text: male } });
+
+    const { rows } = await asSystem.query(
+      `select "lineId", "text", "localeText" from "quest_line"
+        where "lineId" = any($1::text[]) and "lang" = 'esMX' and "isCurrent" order by "lineId"`,
+      [linesOf(quest)],
+    );
+    expect(rows).toEqual([
+      { lineId: `${lineId}:f`, text: female, localeText: template },
+      { lineId: `${lineId}:m`, text: male, localeText: template },
+    ]);
+    const meta = { quest: String(quest), event: "accept" };
+    expect(await lineStates("classic", [
+      { source: "quests", locale: "esMX", text: male, meta: { ...meta, readerSex: "2" } },
+      { source: "quests", locale: "esMX", text: female, meta: { ...meta, readerSex: "3" } },
+    ])).toEqual([
+      { kind: "known", lineId: `${lineId}:m`, variant: 0 },
+      { kind: "known", lineId: `${lineId}:f`, variant: 0 },
     ]);
   });
 

@@ -184,20 +184,21 @@ describe("a line split by the player's gender", () => {
     await save(english.lineId, "Olá.");
     const saved = await save(english.lineId, "Olá, $gsenhor:senhora;.");
 
-    expect(saved).toMatchObject({ lineId: `${english.lineId}:m`, version: 1, text: "Olá, $gsenhor:senhora;." });
+    expect(saved).toMatchObject({ lineId: `${english.lineId}:m`, version: 1, text: "Olá, senhor." });
     expect(await live(english.lineId)).toEqual([
-      { lineId: `${english.lineId}:f`, fileName: `f-${english.fileName}`, playerGender: "f", text: "Olá, $gsenhor:senhora;." },
-      { lineId: `${english.lineId}:m`, fileName: `m-${english.fileName}`, playerGender: "m", text: "Olá, $gsenhor:senhora;." },
+      { lineId: `${english.lineId}:f`, fileName: `f-${english.fileName}`, playerGender: "f", text: "Olá, senhora." },
+      { lineId: `${english.lineId}:m`, fileName: `m-${english.fileName}`, playerGender: "m", text: "Olá, senhor." },
     ]);
+    expect(await save(saved.lineId, "Olá, $gsenhor:senhora;.")).toMatchObject({ wrote: false, version: 1 });
   });
 
   it("edits one side alone while the text has no $G, and both sides with it", async () => {
     await save(english.lineId, "Olá, $gsenhor:senhora;.");
-    await save(`${english.lineId}:f`, "Olá, senhora.");
-    expect((await live(english.lineId)).map((row) => row.text)).toEqual(["Olá, senhora.", "Olá, $gsenhor:senhora;."]);
+    await save(`${english.lineId}:f`, "Boa tarde, senhora.");
+    expect((await live(english.lineId)).map((row) => row.text)).toEqual(["Boa tarde, senhora.", "Olá, senhor."]);
 
     await save(`${english.lineId}:f`, "Bom dia, $gsenhor:senhora;.");
-    expect((await live(english.lineId)).map((row) => row.text)).toEqual(["Bom dia, $gsenhor:senhora;.", "Bom dia, $gsenhor:senhora;."]);
+    expect((await live(english.lineId)).map((row) => row.text)).toEqual(["Bom dia, senhora.", "Bom dia, senhor."]);
   });
 
   it("is one line again when its plain version is put back, and refuses a side put back alone", async () => {
