@@ -4,8 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **A greeting that two lines have in the same words now plays** when either of them is voiced, such as
-  Varimathras's in Korean. *([eungkyu](https://github.com/eungkyu))*
+- **More voiced greetings play,** such as Varimathras's in Korean. *([eungkyu](https://github.com/eungkyu))*
 
 ## 3.20.0 — 2026-12-31
 

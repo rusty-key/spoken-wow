@@ -243,9 +243,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
     at a sound that will never be produced resolves to silence, and the addon has no way to
     tell that apart from a broken lookup.
 
-    A line only the pack's language has (`nativeLines`) is in the tables that name a file by id, and
-    in none keyed by its words or holding a name: those are read as English (LookupLocale), and the
-    addon carries its text itself (gossip_text.py).
+    A line only the pack's language has (`nativeLines`) is only in the tables that name a file by
+    id: the addon reads the ones that hold words or names as English.
     """
     gossip_by_id = {"creature": {}, "gameobject": {}}
     gossip_by_name = {"creature": {}, "gameobject": {}}

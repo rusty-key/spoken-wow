@@ -166,9 +166,8 @@ def moment_of(line_id: str) -> str:
 
 
 def every_line(corpus: dict) -> list:
-    """The corpus's lines and, for a language's pack, the ones only that language has
-    (corpus_db.read_corpus). A caller that writes the lines' words must read them apart: `lines` are
-    English, `nativeLines` are not."""
+    """The corpus's lines and, for a language's pack, the ones only that language has. For callers
+    that write no words: `lines` are English, `nativeLines` are not."""
     return [*corpus["lines"], *corpus.get("nativeLines", ())]
 
 
