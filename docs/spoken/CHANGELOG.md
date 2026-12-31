@@ -28,6 +28,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   settings, with Subtitles Only chosen. *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium lists a book under its dungeon even when the zone or city outside has a copy too.**
   *([rusty-key](https://github.com/rusty-key))*
+- **With the controller UI on, clicking a dropdown in Spoken's settings opens a single list.** So does
+  clicking the Compendium's filter. *([iwatkot](https://github.com/iwatkot))*
 
 ## 3.19.0 — 2026-12-30
 
