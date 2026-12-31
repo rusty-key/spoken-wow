@@ -1804,6 +1804,11 @@ tries a line's own file and then its aliases, within each language, so a take in
 language under a sibling's name beats the fallback language under the line's own. Lines are
 linked this way and never renamed.
 
+An NPC can also have two lines with no id to link them that say the same words, such as a
+contributed one and the English line's translation with other spacing. The addon asks for the other
+files with the same words after the line's own, in the same order (`DataModules.lua` `SameWords`);
+a quest moment's wordings are asked the same way. A line that is only similar is never asked for.
+
 The packs' own `generated/<lang>/` copies keep loading, for players on an older addon, and the
 addon's text outranks them.
 
