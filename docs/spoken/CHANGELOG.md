@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **An NPC you talk to as another line starts no longer greets you over it.**
+  *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.20.0 — 2026-12-31
 
 - **The Large Window shows the NPC you are talking to**, not another guard with other hair, armour or sex.
@@ -29,8 +34,6 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   names.
   *([rusty-key](https://github.com/rusty-key))*
 - **Field Marshal Stonebridge has her own face and armour** in the Large Window and the Compendium.
-  *([rusty-key](https://github.com/rusty-key))*
-- **An NPC you talk to as another line starts no longer greets you over it.**
   *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.19.0 — 2026-12-30
