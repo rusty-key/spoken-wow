@@ -145,17 +145,25 @@ Expect("...starting 80 left of the row's middle", check.anchor.x, middle - 80)
 check:SetChecked(false); check.scripts.OnClick(check)
 Expect("...and plays the game's sound as it is cleared", played[#played], 857)
 
+-- The middle of `control`, up from the middle of its row's hover band.
+local function AboveBand(control)
+    local band = control.layoutHit
+    return control.anchor.y - control.height / 2 - (band.anchor.y - band.height / 2)
+end
+
 ---------------------------------------------------------------- slider
 Expect("the slider is the game's, with steppers", slider.template, "MinimalSliderWithSteppersTemplate")
 Expect("...250 wide, 80 left of the middle", slider.width .. " " .. slider.anchor.x, "250 " .. (middle - 80))
 Expect("...set to the setting, its value on its right", slider.value .. " " .. slider.formatters[2](0.5), "0.5 50%")
 Expect("...in its steps", slider.steps, 20)
+Expect("...level with the band that lights its row", AboveBand(slider), 0)
 slider.callback(0.81)
 Expect("moving it snaps to the step and writes it", state.level, 0.8)
 
 ---------------------------------------------------------------- dropdown
 Expect("the dropdown is the game's settings dropdown, with steppers", menu.template, "SettingsDropdownWithButtonsTemplate")
 Expect("...220 wide, 48 left of the middle", menu.Dropdown.width .. " " .. menu.anchor.x, "220 " .. (middle - 48))
+Expect("...its button level with the band: the art is 2 above the frame's middle", AboveBand(menu), -2)
 menu.Dropdown:GenerateMenu()
 Expect("its menu offers each choice, the current one chosen", menu.Dropdown.radios[1].text .. ","
     .. menu.Dropdown.radios[2].text .. " " .. tostring(menu.Dropdown.radios[2].selected), "a,b true")

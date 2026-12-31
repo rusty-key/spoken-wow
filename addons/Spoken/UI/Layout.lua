@@ -36,6 +36,7 @@ local LABEL_END = 85          -- ...to 85 short of the row's middle
 local INDENT_STEP = 15        -- indentSize, and a child option's label is GameFontNormalSmall
 local CONTROL_X = -80         -- a checkbox or a slider starts 80 left of the middle
 local DROPDOWN_X = -48        -- a dropdown with its steppers, 48
+local DROPDOWN_ART = 2        -- how far its button is drawn above its frame's middle
 local CHECKBOX_W, CHECKBOX_H = 30, 29   -- SettingsCheckboxTemplate
 local SLIDER_WIDTH = 250      -- SettingsSliderControlMixin
 local DROPDOWN_WIDTH = 220    -- SettingsDropdownControlMixin
@@ -1346,7 +1347,7 @@ function Layout:Slider(label, minValue, maxValue, step, read, write, apply, show
         PlaceBand(self, hit, top)
         PlaceLabel(self, caption, x, top)
         local column = self:Column()
-        Put(frame, parent, column, top - math.floor((ROW_HEIGHT - (frame:GetHeight() or 20)) / 2) + 3)
+        Put(frame, parent, column, top - math.floor((ROW_HEIGHT - (frame:GetHeight() or 20)) / 2))
         frame.layoutColumn = column
     end)
     return frame
@@ -1706,7 +1707,7 @@ function Layout:Dropdown(label, tooltip, values, read, write, apply, describe, f
         PlaceBand(self, hit, top)
         PlaceLabel(self, caption, x, top)
         local start = self:Middle() + offset
-        Put(control, parent, start, top - math.floor((ROW_HEIGHT - (control:GetHeight() or 26)) / 2) + 3)
+        Put(control, parent, start, top - math.floor((ROW_HEIGHT - (control:GetHeight() or 26)) / 2) - DROPDOWN_ART)
         control.layoutColumn = self:Column()
     end)
     return control
