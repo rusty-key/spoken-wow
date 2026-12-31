@@ -9,7 +9,8 @@
 -- for each event, rather than its zones. Zones are uiMapIDs.
 -- `dungeons` are the instance maps of the dungeons and raids a readable is had in from inside
 -- alone, in a zone it is had nowhere else in; Spoken's Data/Dungeons.lua names each, with the zone
--- its entrance is in. A readable a player has read whose origin nothing gives has no `kind` and no
+-- its entrance is in. `alsoDungeons` are those one is had in where that zone has it outside too:
+-- it is listed under both. A readable a player has read whose origin nothing gives has no `kind` and no
 -- zones. `quests` are those no one completes without having had the readable, so a character that
 -- has completed one has found it. Regenerate with:  make readables-book-info
 --
