@@ -31,6 +31,7 @@ import { BookList, bookLabels, MatchCell, type BookChoice, type BookLabels, type
 import BulkKeepDialog from "@/components/BulkKeepDialog";
 import ClientSelect from "@/components/ClientSelect";
 import { SEARCH_IN_OPTIONS, STAGE_CHIP_OPTIONS } from "@/components/contribution-chips";
+import { Marked } from "@/components/CorrectionTable";
 import EnglishLinePicker from "@/components/EnglishLinePicker";
 import FilterChip, { type ChipOption } from "@/components/FilterChip";
 import MultiFilterChip from "@/components/MultiFilterChip";
@@ -72,6 +73,7 @@ import {
 } from "@/lib/contributions/query";
 import type { Contribution } from "@/lib/contributions/store";
 import type { LineCheck, Verdict } from "@/lib/contributions/checks";
+import { wordDiff } from "@/lib/contributions/compare";
 import type { EnglishLine } from "@/lib/contributions/english-line";
 import { lineDropReasons } from "@/lib/contributions/reasons";
 import type { BookSummary, NpcSummary, QuestSummary } from "@/lib/contributions/triage";
@@ -917,6 +919,8 @@ const ReviewRow = memo(function ReviewRow({
   const [draft, setDraft] = useState("");
   const [dropping, setDropping] = useState(false);
   const [showNote, setShowNote] = useState(false);
+  // Against what the main button would save: the draft, else the suggested fix, else the text as sent.
+  const diff = replacing === null ? null : wordDiff(replacing, editing ? draft : (check.fix?.text ?? sent));
   const hold = busy || locked;
   const retry = refusal?.retry;
   const keepable = current !== "accepted" && bucket === "ready" && acceptHold === null;
@@ -1053,6 +1057,14 @@ const ReviewRow = memo(function ReviewRow({
       </div>
 
       <div className="min-w-0">
+        {diff ? (
+          <div className="mb-3">
+            <p className="bs-label">{t.contributions.currentTranslation}</p>
+            <div className="bs-text" lang={row.locale.slice(0, 2)}>
+              <Marked parts={diff.before} tone="removed" tokens />
+            </div>
+          </div>
+        ) : null}
         <p className="bs-label">{row.picked?.line ? t.contributions.englishPicked : t.contributions.english}</p>
         {row.english ? (
           <p className="bs-text bs-text-en">
@@ -1061,14 +1073,6 @@ const ReviewRow = memo(function ReviewRow({
         ) : (
           <p className="bs-text text-muted-foreground">{row.locale.startsWith("en") ? t.contributions.englishLine : row.picked ? t.contributions.englishLineGone : t.contributions.noEnglishLine}</p>
         )}
-        {replacing !== null ? (
-          <>
-            <p className="bs-label mt-2">{t.contributions.currentTranslation}</p>
-            <p className="bs-text" lang={row.locale.slice(0, 2)}>
-              <TokenText text={replacing} />
-            </p>
-          </>
-        ) : null}
         {row.pickable && current === "new" && bucket === "ready" ? (
           <EnglishLinePicker
             contributionId={row.id}
@@ -1094,6 +1098,10 @@ const ReviewRow = memo(function ReviewRow({
             aria-label={t.contributions.editBeforeKeeping}
             onChange={(event) => setDraft(event.target.value)}
           />
+        ) : diff && sent && !check.fix ? (
+          <div className="bs-text" lang={row.locale.slice(0, 2)}>
+            <Marked parts={diff.after} tone="added" tokens />
+          </div>
         ) : (
           <p className="bs-text" lang={row.locale.slice(0, 2)}>
             {sent ? (
