@@ -24,6 +24,14 @@ export default function ManagerDownloads({ t, newTab }: { t: SiteText["install"]
           <BrandIcon name="linux" />
           {t.linux}
         </a>
+        <a className="bn-btn" href={MANAGER_DOWNLOADS.linuxDeb}>
+          <BrandIcon name="linux" />
+          {t.linuxDeb}
+        </a>
+        <a className="bn-btn" href={MANAGER_DOWNLOADS.linuxRpm}>
+          <BrandIcon name="linux" />
+          {t.linuxRpm}
+        </a>
       </div>
       <p className="bn-note">
         <WithLink
