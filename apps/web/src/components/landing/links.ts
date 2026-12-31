@@ -13,4 +13,6 @@ export const MANAGER_DOWNLOADS = {
   mac: `${MANAGER_FILES}-mac-arm64.dmg`,
   macIntel: `${MANAGER_FILES}-mac-x64.dmg`,
   linux: `${MANAGER_FILES}-linux.AppImage`,
+  linuxDeb: `${MANAGER_FILES}-linux.deb`,
+  linuxRpm: `${MANAGER_FILES}-linux.rpm`,
 };

@@ -128,7 +128,7 @@ const pt: Dictionary = {
     title: "Spoken Manager",
     lead: "Um aplicativo de desktop para Windows, macOS e Linux. Ele instala e atualiza o Spoken e seus pacotes de voz em cada instalação do WoW no seu computador. Uma atualização baixa só os arquivos que mudaram, não o pacote inteiro de novo.",
     download: "Baixar o Manager",
-    files: "Windows .exe, macOS .dmg ou Linux .AppImage, na página de versões do GitHub.",
+    files: "Windows .exe, macOS .dmg ou Linux .AppImage, .deb ou .rpm, na página de versões do GitHub.",
     step1: "Ele encontra seus jogos",
     step1Text: "O Forever e o Classic Era ganham um cartão cada um.",
     step2: "Você escolhe os idiomas",
@@ -156,6 +156,8 @@ const pt: Dictionary = {
     macArm: "macOS, Apple silicon (.dmg)",
     macIntel: "macOS, Intel (.dmg)",
     linux: "Linux (.AppImage)",
+    linuxDeb: "Linux (.deb)",
+    linuxRpm: "Linux (.rpm)",
     otherFiles: "Há outros arquivos na {link}. Se o Windows SmartScreen bloquear o instalador, escolha Mais informações e depois Executar assim mesmo.",
     releasePage: "página de versões",
     curseforgeText:

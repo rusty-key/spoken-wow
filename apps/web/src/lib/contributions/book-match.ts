@@ -4,8 +4,8 @@
  * The envelope names no page: its key is the checksum of the text on screen. So the page is
  * found the way a person would find it, most certain first -- the item or object the client
  * read it from, the same words in any language, then the title and page number the client
- * showed -- and where two candidates remain, nothing is guessed. A moderator's answer, stored on
- * the contribution, overrides all of it.
+ * showed -- and where two candidates remain, or a title's page has other words, nothing is
+ * guessed. A moderator's answer, stored on the contribution, overrides all of it.
  *
  * Computed against the corpus as it stands, never stored: once a new book's first page is
  * accepted, its other pages find it by title.
@@ -224,6 +224,32 @@ export function titleIn(page: BookCorpusPage | undefined, lang: string): string 
   return page?.titles.get(lang)?.[0] ?? page?.titles.get(BASE_LANG)?.[0] ?? [...(page?.titles.values() ?? [])][0]?.[0] ?? "untitled";
 }
 
+// A page with a reworded sentence or two keeps more of its words than this; another text under
+// the same title shares little beyond the commonest words.
+const SAME_WORDS = 0.6;
+
+// Compared by pairs of characters: these scripts leave out spaces or join endings to words, so
+// whole runs would share nothing over one changed ending.
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu;
+
+function wordsOf(text: string): Set<string> {
+  const lower = text.toLowerCase();
+  const words = new Set(lower.replace(UNSPACED, " ").match(/[\p{L}\p{M}\p{N}]+/gu));
+  for (const [run] of lower.matchAll(UNSPACED)) {
+    const characters = [...run];
+    if (characters.length === 1) words.add(run);
+    for (let i = 1; i < characters.length; i++) words.add(characters[i - 1] + characters[i]);
+  }
+  return words;
+}
+
+function mostlySameWords(a: string, b: string): boolean {
+  const [left, right] = [wordsOf(a), wordsOf(b)];
+  let shared = 0;
+  for (const word of left) if (right.has(word)) shared++;
+  return shared >= SAME_WORDS * Math.max(left.size, right.size);
+}
+
 /** Names a page, or a book given as `book:{id}`, by the title a language's clients show. */
 export function pageDescriber(corpus: BookCorpus): (lang: string) => (id: string) => string {
   return (lang) => (id) => {
@@ -353,8 +379,12 @@ export function matchBook(row: BookMatchInput, corpus: BookCorpus): BookMatchRes
   // 3. The title and page number, in this language.
   if (telling) {
     const found = corpus.byTitle.get(`${row.locale}\u0000${telling}`);
-    if (found && found.size === 1) return inBook(corpus, [...found][0], pageNumber, said, row, "title");
-    if (found && found.size > 1) return { kind: "ambiguous", candidates: [...found].sort() };
+    if (found?.size === 1) {
+      const match = inBook(corpus, [...found][0], pageNumber, said, row, "title");
+      // The game gives one title to many items, and the corpus may lack the one that was read.
+      if (match.kind !== "correction" || mostlySameWords(said, match.current)) return match;
+    }
+    if (found) return { kind: "ambiguous", candidates: [...found].sort() };
   }
 
   // 4. Nothing has it.

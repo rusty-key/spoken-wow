@@ -2,7 +2,7 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
-## Unreleased
+## 0.6.0 — 2026-12-31
 
 - **Add Spoken Manager to your Linux applications menu.** Choose Add to Applications when the
   AppImage first opens. *([anon1231823](https://github.com/anon1231823))*
