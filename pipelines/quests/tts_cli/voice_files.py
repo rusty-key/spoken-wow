@@ -54,6 +54,10 @@ def stored_stems(store_files) -> set:
 def with_voice_files(corpus: dict, stems: set, gossip_aliases: dict = None) -> dict:
     """The corpus with each row moved to its NPC's own voice's file, where that
     file has audio among `stems`. The rest are as they were."""
+    if corpus.get("nativeLines"):
+        native = with_voice_files({**corpus, "lines": corpus["nativeLines"], "nativeLines": []}, stems, gossip_aliases)
+        english = with_voice_files({**corpus, "nativeLines": []}, stems, gossip_aliases)
+        return {**english, "nativeLines": native["lines"]}
     voices = npc_voices(corpus)
     bodies = body_voices(corpus)
     body_voice = {(*key, body): voice for key, rows in bodies.items() for body, _, voice, _ in rows}

@@ -949,8 +949,18 @@ def _with_contribution(row, contribution_id, added_by=None):
     return row
 
 
-def _speaker_rows(cur, t=CLASSIC):
-    """Every exported row: a line and one NPC speaking it, in the corpus's row order."""
+def _speaker_rows(cur, t=CLASSIC, lang=LANG):
+    """Every exported row: a line and one NPC speaking it, in the corpus's row order. In another
+    `lang`, only the lines of moments English has no line of."""
+    native = lang != LANG
+    # The first language to have a moment writes its speakers, and may split it by player gender
+    # where this one does not, so another language's line is spoken by its moment's speakers.
+    moment = """regexp_replace({}, ':[mf]$', '')""" if native else "{}"
+    key, line_key = moment.format('s."lineId"'), moment.format('l."lineId"')
+    lacks_english = f"""and not exists (
+                select 1 from {t.quest_line} e
+                 where e."lang" = %(lang)s and e."isCurrent"
+                   and e."lineId" = any(array[{line_key}, {line_key} || ':m', {line_key} || ':f']))""" if native else ""
     # A line's speakers are every language's: English's where it has any, otherwise
     # the ones a language wrote when it accepted the moment first, each NPC once. The
     # web catalogue reads them the same way (catalogue.ts SPEAKERS). Ordered by the
@@ -975,32 +985,39 @@ def _speaker_rows(cur, t=CLASSIC):
                   l."generatable", l."skipReason"
              from (
                select * from (
-                 select s.*,
+                 select s.*, {key} as "key",
                         bool_or(s."lang" = %(lang)s)
-                          over (partition by s."lineId", s."variant") as "hasEnglish",
+                          over (partition by {key}, s."variant") as "hasEnglish",
                         row_number() over (
-                          partition by s."lineId", s."variant", s."npcType", s."npcId",
+                          partition by {key}, s."variant", s."npcType", s."npcId",
                                        s."lang" = %(lang)s
-                          order by s."ord", s."id") as "nth"
+                          order by s."ord", s."id") as "nth",
+                        first_value(s."lineId") over (
+                          partition by {key}, s."variant", s."lang" = %(lang)s
+                          order by s."ord", s."id") as "firstLine"
                    from {t.quest_line_speaker} s
                ) ranked
-               where case when "hasEnglish" then "lang" = %(lang)s else "nth" = 1 end
+               where case when "hasEnglish" then "lang" = %(lang)s and "lineId" = "firstLine" else "nth" = 1 end
              ) s
              join {t.quest_line} l
-               on l."lineId" = s."lineId" and l."variant" = s."variant"
-              and l."lang" = %(lang)s and l."isCurrent"
-            order by s."lang" <> %(lang)s, s."ord" """,
-        {"lang": LANG},
+               on {line_key} = s."key" and l."variant" = s."variant"
+              and l."lang" = %(textLang)s and l."isCurrent" {lacks_english}
+            order by s."lang" <> %(lang)s, s."ord", l."lineId" """,
+        {"lang": LANG, "textLang": lang},
     )
     return cur.fetchall()
 
 
-def read_corpus(team=None):
+def read_corpus(team=None, lang=LANG):
     """quest_line + quest_line_speaker + quest_spawn -> the corpus document, which the pack build
     and the Compendium's exports are made from.
 
     `team` is a release's, whose game's tables are read. Another game's corpus says whose it is,
     which is how the build tells (cli-main.py).
+
+    `lang` is a pack's. Another language's corpus also has `nativeLines`, the lines it has and English
+    lacks, in that language. They are apart from `lines` because everything else made from those is
+    English.
     """
     conn = connect()
     try:
@@ -1023,6 +1040,7 @@ def read_corpus(team=None):
                 )
 
             rows = _speaker_rows(cur, t)
+            native_rows = _speaker_rows(cur, t, lang) if lang != LANG else []
 
             cur.execute(
                 f"""select "npcType", "npcId", "map", "x", "y" from {t.quest_spawn}
@@ -1055,30 +1073,31 @@ def read_corpus(team=None):
     # The key order is the one tts_cli.corpus.build_corpus writes. It is load-bearing here
     # and nowhere else: json.dumps preserves insertion order, and a different order is a
     # different file even when it is the same data.
-    lines = [
-        _with_contribution({
-            "lineId": line_id,
-            "source": source,
-            "questId": quest_id,
-            "questTitle": quest_title,
-            "npcId": npc_id,
-            "npcName": npc_name,
-            "npcType": npc_type,
-            "race": race,
-            "gender": gender,
-            "flavor": flavor,
-            "voice": voice,
-            "playerGender": player_gender,
-            "text": text,
-            "originalText": original_text,
-            "fileName": file_name,
-            "generatable": generatable,
-            "skipReason": skip_reason,
-        }, contribution_id, added_by)
-        for (npc_type, npc_id, npc_name, race, gender, flavor, voice, contribution_id, added_by,
-             line_id, source, quest_id, quest_title, player_gender, text, original_text,
-             file_name, generatable, skip_reason) in rows
-    ]
+    def lines_of(speaker_rows):
+        return [_with_contribution({
+                "lineId": line_id,
+                "source": source,
+                "questId": quest_id,
+                "questTitle": quest_title,
+                "npcId": npc_id,
+                "npcName": npc_name,
+                "npcType": npc_type,
+                "race": race,
+                "gender": gender,
+                "flavor": flavor,
+                "voice": voice,
+                "playerGender": player_gender,
+                "text": text,
+                "originalText": original_text,
+                "fileName": file_name,
+                "generatable": generatable,
+                "skipReason": skip_reason,
+            }, contribution_id, added_by)
+            for (npc_type, npc_id, npc_name, race, gender, flavor, voice, contribution_id, added_by,
+                 line_id, source, quest_id, quest_title, player_gender, text, original_text,
+                 file_name, generatable, skip_reason) in speaker_rows]
+
+    lines = lines_of(rows)
 
     spawns = {}
     for npc_type, npc_id, map_id, x, y in spawn_rows:
@@ -1104,6 +1123,8 @@ def read_corpus(team=None):
         ],
         "npcBodies": body_rows,
     }
+    if native_rows:
+        corpus["nativeLines"] = lines_of(native_rows)
     # Only once there is one, so the files exported before the table existed stay identical.
     if removed_rows:
         corpus["removedSpeakers"] = [
