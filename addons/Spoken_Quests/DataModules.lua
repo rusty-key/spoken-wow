@@ -737,8 +737,8 @@ function DataModules:IsPackWorded(questID)
     return Spoken ~= nil and Spoken.ContentOrigin ~= nil and Spoken:ContentOrigin("quests", "text", questID) ~= nil
 end
 
---- The words Spoken ships of a quest moment in the client's language (Text/<locale>.lua), the
---- player's sex's first, or nil. A text pack's are its translators' own, which no client shows.
+--- A quest moment's text as Spoken ships it in the client's language, or nil. A text pack's is
+--- skipped: its translators wrote it, so no client shows it.
 local function ShippedQuestText(questID, moment)
     if not (Spoken and Spoken.TextIn) then return nil end
     for _, id in ipairs(DataModules:LineIds(format("%d-%s", questID, moment))) do
@@ -748,8 +748,8 @@ local function ShippedQuestText(questID, moment)
     return nil
 end
 
---- Whether `text` holds what FillPlayerTokens cannot write as the client does: a grammar code
---- ("|1이;가;", "|3-6($c)") or a lower-case Russian class or race. It would read as changed to everyone.
+--- Whether `text` has a form FillPlayerTokens cannot fill in as the client does: a grammar code
+--- ("|1이;가;") or a lower-case Russian class or race. Compared, it would read as changed to everyone.
 local function HasClientForms(text)
     return string.find(text, "|%d") ~= nil
         or (Language:GetClientLanguage() == "ruRU" and string.find(text, "%$[cr]") ~= nil)
@@ -759,9 +759,8 @@ end
 --- tokens filled in for this player. False where the speaker has lines in the client's language
 --- and none says this: Blizzard changed the words, or the corpus line was taken from a client
 --- that wrote a player's name into it. Nil where there is nothing in the client's language to
---- compare with, or where the client may write the text otherwise (HasClientForms). A quest moment
---- of one wording is compared with the Compendium's text: SpokenQuestsText in English, which holds
---- accept and complete only, and ShippedQuestText in another language.
+--- compare with (SpokenQuestsText, the English, has no progress text), or where the client may
+--- write the text otherwise (HasClientForms).
 ---@param soundData SoundData its event, text and speaker, with questID for a quest line
 ---@return boolean|nil
 function DataModules:IsTextKnown(soundData)
