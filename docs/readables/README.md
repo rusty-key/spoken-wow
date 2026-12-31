@@ -100,7 +100,9 @@ never one only hovered or targeted, because accepting the page saves the id on i
 copy with the same title and page number fills in the id a waiting page lacks. The site matches it
 the way a person would: by the owner first, and in its book by the words before the number, then the same words in any language, then the title and page number in the row's language
 (`apps/web/src/lib/contributions/book-match.ts`). Where two pages remain, nothing is guessed and a
-moderator picks one, or starts a new book and names the item or object that opens it.
+moderator picks one, or starts a new book and names the item or object that opens it. The same goes
+for a page found by title alone whose text in that language shares under 60% of its words with the
+one sent: the game gives one title to many items, and the corpus may have only one of them.
 
 Accepting a row for a page nothing in the corpus has mints it: `b:n{uuid}`, in the matched book or
 in a new `n{uuid}` book. A minted page is voiced, reported and shipped in packs like any other. If
