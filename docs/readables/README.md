@@ -390,7 +390,8 @@ world DB (`PLACES_MYSQL_*`) and its map files (`PLACES_MAPS`, the repack's `data
 stops without them). A minted book is placed from the item or object a player read it from, and one
 nothing places is listed under the origin not known. Without the repack, `make readables-book-info
 ARGS=--no-db` needs only `DATABASE_URL`: every book keeps the place `book-info.json` has, and a new
-minted book is under the origin not known until the next run with the repack. `Data/BookInfo.lua` holds the books with an English
+minted book is under the origin not known until the next run with the repack. `SPOTS_BY_HAND` in
+`book-info.mjs` adds the places the export missed, with the repack or without it. `Data/BookInfo.lua` holds the books with an English
 page; `pipelines/readables/book-info.json` holds every book's place, for the packs. A quest places a readable only when the quests corpus (`quest_line`) or the
 client's QuestV2 has it: the repack also carries Cataclysm's quest rows.
 
