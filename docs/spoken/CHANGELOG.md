@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Dropdowns and sliders in Spoken's settings are level with their names.**
+  *([iwatkot](https://github.com/iwatkot))*
+
 ## 3.20.0 — 2026-12-31
 
 - **The Large Window shows the NPC you are talking to**, not another guard with other hair, armour or sex.
@@ -30,8 +35,6 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([rusty-key](https://github.com/rusty-key))*
 - **Field Marshal Stonebridge has her own face and armour** in the Large Window and the Compendium.
   *([rusty-key](https://github.com/rusty-key))*
-- **Dropdowns and sliders in Spoken's settings are level with their names.**
-  *([iwatkot](https://github.com/iwatkot))*
 
 ## 3.19.0 — 2026-12-30
 
