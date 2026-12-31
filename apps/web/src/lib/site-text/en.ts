@@ -131,7 +131,7 @@ export const EN = {
     title: "Spoken Manager",
     lead: "A desktop app for Windows, macOS and Linux. It installs and updates Spoken and its voice packs for every WoW install on your computer. An update downloads only the files that changed, not the whole pack again.",
     download: "Download the Manager",
-    files: "Windows .exe, macOS .dmg or Linux .AppImage, from the GitHub release page.",
+    files: "Windows .exe, macOS .dmg or Linux .AppImage, .deb or .rpm, from the GitHub release page.",
     step1: "It finds your games",
     step1Text: "Forever and Classic Era each get a card.",
     step2: "You choose the languages",
@@ -159,6 +159,8 @@ export const EN = {
     macArm: "macOS, Apple silicon (.dmg)",
     macIntel: "macOS, Intel (.dmg)",
     linux: "Linux (.AppImage)",
+    linuxDeb: "Linux (.deb)",
+    linuxRpm: "Linux (.rpm)",
     otherFiles: "Other files are on the {link}. If Windows SmartScreen stops the installer, choose More info, then Run anyway.",
     releasePage: "release page",
     curseforgeText:
