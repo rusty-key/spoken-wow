@@ -1,0 +1,95 @@
+# Spoken Stories
+
+Campfire stories: a player picks a lore story in Azeroth's Compendium and tells it line by line in
+/say. Spoken plays each line in a voice of the teller's race and sex, for the teller and for every
+player near who has Spoken.
+
+`Spoken_Stories` is not in Spoken's zip yet (`scripts/spoken/package.sh`), and production has no
+stories: `Data/Stories.lua` is an empty export, with which the module adds nothing to the game.
+
+## How a line is heard
+
+Tell only sends the line to chat. When it comes back in `CHAT_MSG_SAY`, `CHAT_MSG_YELL` or
+`CHAT_MSG_EMOTE`, the teller's client plays it by the same code as everybody else's (`Listen.lua`),
+so the teller hears what the others hear. There are no addon messages. The game lets an addon speak
+only on a click or a key press, so no story tells itself.
+
+A line is known by its words (`Match.lua`), without letter case, punctuation and extra spaces. Two
+players may have two releases: a line keeps its older wordings (`was`), and where it is the next line
+of a story being told, up to two words of a line of eight or more may differ.
+
+The voice is the teller's race and sex, from `GetPlayerInfoByGUID`. A line no installed pack has is
+words alone, for the time it takes to read. An emote is always words alone.
+
+## What a listener's game refuses
+
+Anyone can type a story line, so each listener's own game decides (`Session.lua`, `Listen.lua`). The
+Tell button follows the same rules, so an honest teller never meets them.
+
+| Rule | |
+| --- | --- |
+| No stories in the six capital cities | fixed |
+| No stories in combat; a fight stops one | fixed |
+| Dungeons, raids and battlegrounds | off, a setting each; arenas and scenarios never |
+| One teller at a time, until the story ends or a minute passes in silence | fixed |
+| A minute's rest for the teller after a story | fixed |
+| Lines in order, up to two missed | fixed |
+| A line begun over the one before is dropped | fixed |
+| The same line from the same teller once in ten minutes | fixed, until /reload |
+| A yell only in a story the listener heard begin in /say | fixed |
+| Whom to hear | everyone; friends, guild and group; nobody |
+| Muted players, and the game's ignore list | the Mute button on the narrator |
+| Another player's line waits for nothing of Spoken's own, and is dropped for all of it | fixed |
+
+What the game hides (`issecretvalue`) counts as a no.
+
+## The data
+
+`Data/Stories.lua` is exported from `story` and `story_version` by `make stories-export`
+(`pipelines/places/tools/stories`): every current version of a story that is not archived. Never edit
+it by hand. The line keys and clip names are frozen (`apps/web/src/lib/stories/naming.ts`).
+
+```lua
+SpokenStories = {
+  ["mankriks-wife"] = {
+    teller = "horde", kind = "local", length = "short",
+    races = { "orc" },                       -- the client's names: the undead are "scourge"
+    zones = { 1413 },
+    sources = { { "Mankrik", "https://warcraft.wiki.gg/wiki/Mankrik" } },
+    text = { enUS = { title = "...", teaser = "...", parts = {
+      { title = "He Asks Everybody", lines = {
+        { "k3f9x2ma", say = "...", was = { "an older wording" } },
+        { "p0c4d8zz", emote = "pokes at the embers with a stick." },
+      } },
+    } } },
+  },
+}
+```
+
+## The sound pack
+
+Nothing builds one yet. The site voices each spoken line once per teller and files the take under the
+clip's name (`apps/web/src/lib/stories/clips.ts`). The module reads any
+`SpokenStoriesAudio` pack that registers itself like this (`Audio.lua`):
+
+```lua
+SpokenStoriesAudioPacks[ADDON_NAME] = {
+  version = 1, format = "ogg", language = "enUS", bitrate = 64,
+  stories = { ["mankriks-wife"] = { ["k3f9x2ma"] = {
+    ["orc-male"] = { file = "mankriks-wife\\k3f9x2ma-orc-male", len = 12.24, times = "0 .2 .4" },
+  } } },
+}
+```
+
+`file` is the take's own, in the pack's `Sounds` folder, `len` its seconds and `times` its word times
+(`packTimes`, `pipelines/lib/word-times.mjs`). A line is played from a pack in the language it was said
+in, the player's chosen voices first.
+
+## The windows
+
+The Stories tab has the list, by continent and zone, and the story's page. Minimize folds it to a small
+window with the next line and the buttons. Spoken's minimap menu opens whichever was open last. The key
+Tell the Next Story Line, under Spoken in the game's key bindings, is unbound.
+
+Progress is kept by line key, with the times told, favorites and filters, in `SpokenStoriesSettings`,
+for the account.

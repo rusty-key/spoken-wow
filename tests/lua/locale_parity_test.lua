@@ -1,4 +1,4 @@
--- Every locale file of Spoken, Quests, Places, Readables and Developer holds the same keys as
+-- Every locale file of Spoken, Quests, Places, Readables, Bosses, Stories and Developer holds the same keys as
 -- its English base, none left over, and each string takes the same arguments in the same positions
 -- (a %s stays a %s, possibly as %1$s). Places' own data files are checked by its language tests. Run with `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
@@ -46,6 +46,7 @@ local MODULES = {
     { name = "Places", base = "Spoken_Places/Locale/enUS.lua", dir = "Spoken_Places/Locale/" },
     { name = "Readables", base = "Spoken_Readables/Locale/enUS.lua", dir = "Spoken_Readables/Locale/" },
     { name = "Bosses", base = "Spoken_Bosses/Locale/enUS.lua", dir = "Spoken_Bosses/Locale/", min = 5 },
+    { name = "Stories", base = "Spoken_Stories/Locale/enUS.lua", dir = "Spoken_Stories/Locale/" },
     -- TITLE is the addon's name, the same in every language.
     { name = "Developer", base = "Spoken_Developer/Locale/enUS.lua", dir = "Spoken_Developer/Locale/", same = { TITLE = true } },
 }

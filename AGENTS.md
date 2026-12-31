@@ -16,6 +16,8 @@ covers how they are made. Spoken has no guide; `docs/spoken/` holds its changelo
     /contribute. All six ship in one zip, `Spoken-<v>.zip` (`scripts/spoken/package.sh`).
     The bosses' data is covered by the Places guide (`docs/places/BOSSES.md`), the module by
     `docs/bosses/README.md`.
+  - `Spoken_Stories` is the campfire stories' module (`docs/stories/README.md`). It is not in Spoken's
+    zip until its first release.
   - `Spoken_Developer` is for developers only: the debug log and the Developer page. It is
     not in Spoken's zip and has no store page or release; a developer links it from a checkout
     or builds it with `scripts/developer/package.sh` (`addons/Spoken_Developer/README.md`).
