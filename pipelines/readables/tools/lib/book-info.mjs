@@ -147,6 +147,28 @@ export function placeBook({ kind, type, event, spots }, entrance, wide) {
   return place;
 }
 
+// More spots for the books `added` names, beside those each already has; the ids `places` lacks come
+// back. A book with no place yet stands in the world there, and `worldType` types it where its title
+// did not. An event's or a wide one is listed under neither zones nor dungeons, so it stays as it is.
+export function addSpots(places, added, entrance, wide, worldType) {
+  const gone = [];
+  for (const [id, more] of added) {
+    const place = places.get(id);
+    if (!place) { gone.push(id); continue; }
+    if (place.event || place.wide) continue;
+    const inside = new Set((place.dungeons ?? []).map((map) => entrance[map]));
+    const spots = new Set([
+      ...(place.zones ?? []).filter((zone) => !inside.has(zone)),
+      ...[...place.dungeons ?? [], ...place.alsoDungeons ?? []].map((map) => -map),
+      ...more,
+    ]);
+    const type = place.kind || place.type !== "other" ? place.type : worldType(id);
+    const placed = placeBook({ kind: place.kind ?? "world", type, spots }, entrance, wide);
+    places.set(id, place.quests ? { ...placed, quests: place.quests } : placed);
+  }
+  return gone;
+}
+
 // A readable a player has read whose origin nothing in the world database gives, as most minted
 // ones are: it is had somewhere, so the Compendium lists it where the origin is not known rather
 // than leaving it out as it leaves out one nobody can have.

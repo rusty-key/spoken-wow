@@ -323,6 +323,9 @@ GossipText = {
         [464] = {
             ["Ave, $C.  Es sind schlimme Zeiten, mein Freund, denn unsere Stadt wird belagert!  Die Schwarzfels-Orks greifen von der Steinwache aus an, die Schattenhäute bedrohen den Turm von Ilgalar und das Gnollrudel von Redridge wird immer stärker.  Ich hoffe, du bist nicht wegen eines Urlaubs hier..."] = "6f87d92a661abe64c1fe3bdb763a0e8c",
         },
+        [466] = {
+            ["Seid gegrüßt, $C. Was führt Euch zu mir?"] = "deDE-aa99c68cf6751d71f83efcf216580dca",
+        },
         [469] = {
             ["Sei gegrüßt, $c.  Wenn du ein Freund von Oberst Kurzen bist, werde ich dich auf der Stelle abmurksen lassen, aber wenn du gekommen bist, um uns zu helfen, dann höre mir zu ..."] = "8cd6e7deb04827e4aff4f203914eeace",
             ["Seid gegrüßt, $C. Wenn Ihr ein Freund von Colonel Kurzen seid, dann lasse ich Euch an Ort und Stelle einen Kopf kürzen! Aber wenn Ihr gekommen seid, um uns zu helfen, dann hört gut zu..."] = "deDE-f7b89301cba169c8935756bc702458c8",
@@ -825,6 +828,7 @@ GossipText = {
         },
         [1313] = {
             ["Ich verkaufe nur die beste arkane Ausrüstung, gemacht von den Handwerkern und Magiern hier in Stormwind."] = "49e5864e02449db1b69ff60632939d53",
+            ["Ich verkaufe nur die beste arkane Ausrüstung, gemacht von den Handwerkern und Magiern hier in Sturmwind."] = "deDE-f6c06d98c80f2a7b7d812b3c8487f8d0",
             ["Seit dem Fall von Dalaran und der Zerstörung von Quel'Thalas sind solche Waren schwer zu bekommen. Aber Lucan Cordell und einige andere unserer Handwerker haben es geschafft, für unsere Bestellungen erstklassige Handelsware zu besorgen."] = "7b74123b73660b230105d037e31ae78f",
         },
         [1314] = {
@@ -1320,6 +1324,9 @@ GossipText = {
             ["Ich kann Euch nichts mehr lehren. Ich hörte aber, dass Old Man Heming in Booty Bay ein Exemplar von 'Der Barsch und du' vorrätig haben soll. Dieses Buch wird Eure Fertigkeiten sicherlich verbessern."] = "88fec34af6aec4e24b11fe1f3ad60422",
             ["Ihr könnt bei mir Eure Angelfertigkeit verbessern."] = "cc6057593751f84f1d2743551c270cf4",
             ["Ihr müsst Nat Pagle in den Marschen von Dustwallow finden, um Euch überhaupt verbessern zu können."] = "b4e4101905820aead3b6b58b95cdc8ed",
+        },
+        [1701] = {
+            ["Ich kann Euch das Handwerk des Bergbaus beibringen. Seid Ihr interessiert?"] = "deDE-f39b01c96749cd19659fa9d627139d9e",
         },
         [1702] = {
             ["Ich würd Euch ja ausbilden, wenn ich das könnte, aber ich brauch die Unterstützung von jemandem, der 'n bisschen mehr... wie soll ich das sagen - Hirn hat! Geht nach Ironforge und sucht dort Trixie Quickswitch auf. Sagt ihr, Bronk hätt Euch geschickt!"] = "b7795-dwarf-male-standard",
@@ -2006,6 +2013,7 @@ GossipText = {
             ["Warum überhaupt kochen, wenn doch sowieso alles nach Asche schmeckt, was man in den Mund nimmt? Falls man noch einen hat, versteht sich. Na, egal, geht nach Undercity südlich von Brill und lasst Euch dort von einem der Wächter von Undercity den Weg zu deren Kochkunstlehrer beschreiben. Ihr kommt hin, wenn Ihr im hinteren Teil der Ruinen von Lordaeron einen Aufzug nach unten nehmt."] = "8313213d75e6f7833f8797c2bdbcf6b2",
             ["Welchen Lehrer sucht Ihr?"] = "59f12cd78c4d26b8aee81e68100d276a",
             ["Welcher Beruf?"] = "8d09546b60b6d39bda2ac4ec0471ced5",
+            ["Wenn Ihr gewillt seid, das Risiko des Lichts einzugehen, dann könnt Ihr in der Nähe der Ställe mit Shari Stilwell sprechen. Sie wird gewillt sein, sich Euren Wahnsinn anzuhören."] = "deDE-a7cbb2a842b52f1b7e67fab933d8aeef",
             ["Wofür braucht Ihr denn bitte schön eine Bank? Na, wie dem auch sei, Ihr müsst jedenfalls durch die Ruinen von Lordaeron hindurch in den Süden von Brill. Im hinteren Teil gibt es einige Aufzüge, die nach Undercity führen. Wenn Ihr dort seid, haltet eine von diesen schwerfälligen Monstrositäten an, die manchmal auch Wächter von Undercity genannt werden, und fragt nach dem genauen Weg."] = "7184e5ed6132309035e3eec452e87a4d",
             ["Wollt Ihr etwa $GPräparator:Präparatorin; werden? Ich kann Leute nicht ausstehen, die denken, sie könnten mich ausstopfen und an die Wand hängen, nur weil sie glauben, dass ich tot sei. Nein? Gut! Dann sucht nach Rand Rhobart - er ist in einem Lager südöstlich der Stadt. Ihr kommt zu ihm, wenn Ihr der Straße aus Brill hinaus nach Südosten folgt und dann an der Kreuzung nach links geht."] = "3f5cc117ebd220215e10fa35e0a1dce8",
         },
@@ -2170,6 +2178,7 @@ GossipText = {
             ["Frustriert von der Unfähigkeit des Zauberers aus Dalaran jegliche Fortschritte im Kampf gegen Untoten während des Dritten Krieges zu machen, beschloss der Erzmagier Arugal extra-dimensionale Worgs zu beschwören, um seine Truppen zu verstärken. Die Wolfmenschen schlachteten die Geißel nieder, doch letztlich wandten sie sich gegen die Zauberer selbst und belagerten die Burg des adeligen Barons Silverlaine. Die Burg fiel schnell in Schatten und Ruin. Wahnsinning vor Schuld, adoptierte Arugal die Worgs als seine Kinder und zog sich in die umgetaufte 'Burg Shadowfang' zurück."] = "5561946a80fa1778f731cd1da49a7f21",
             ["Gnomeregan liegt im westlichen Dun Morogh."] = "45400c7ff98d6669e16f6f738a544da2",
             ["Gnomeregan, in Dun Morogh gelegen, war schon seit Generationen die Hauptstadt der Gnome, obgleich sie kürzlich von Trogg-Mutanten verseucht wurde. In einem verzweifelten Versuch Rache zu nehmen, befahl Hochtüftler Mekkatorque die Notfallöffnung der Tanks für den radioaktiven Abfall. Die Troggs wurden dadurch zwar bestrahlt, doch hielt ihre Belagerung dem stand und die Gnome sahen sich gezwungen in die Zwergenstadt Ironforge zu fliehen, wo Hochtüftler Mekkatorque nun mutige Seelen rekrutiert, um seinem Volk zu helfen ihre geliebte Stadt zurückzuerobern."] = "f6e7182f2b831d3e98ea00acd3a557b4",
+            ["Im nordwestlichsten Gebirgszug der Flusslande befindet sich die Ogerfestung Krol'dok."] = "deDE-097a516b1565fd400a27e4eb36bf5afd",
             ["Kürzlich fand ein Nachtelf Druide, genannt Naralex, ein Netzwerk an Untergrundhöhlen im Herzen des Brachlandes. Da er glaubte, er könne mithilfe der Quellen dem Brachland seine Fruchtbarkeit wiedergeben, begann er die Energien des Smaragdgrünen Traumes abzuziehen. Seine Vision endete jedoch in einem Alptraum und die Höhlen des Wehklagens verwandelten sich in eine Höhle mit teuflischen, tödlichen Raubtieren. Man sagt, dass Naralex dort noch immer irgendwo in dem Labyrinth haust, gefangen über die Grenzen des Smaragdgrünen Traumes hinaus."] = "5a0c8734a5baf412a3c8a6ea7f840971",
             ["Maraudon ist einer der heiligsten Orte in Desolace. Der große Tempel ist der Bestattungsort von Zaetar, einem der beiden unsterblichen Söhne, die dem Halbgott Cenarius geboren wurden. Den Legenden zufolge sollen Zaetar und die Prinzessin der Elementare Theradras das scheußliche Volk der Zentauren hervorgebracht haben, und man sagt sich, dass einer der barbarischen Zentauren den eigenen Vater tötete. Einige glauben, dass Theradras in ihrer Trauer Zaetars Seele in der gewundenen Höhle gefangenhält, um seine Energien für ihre unheilvollen Pläne zu missbrauchen."] = "465cf8b7ffede50d2c9d078908c27ebf",
             ["Maraudon liegt in der Mitte der westlichen Küste von Desolace, im Tal der Speere."] = "355f0eaf3e41bbd9ac2b4927dd3ae00d",
@@ -2222,10 +2231,12 @@ GossipText = {
         [2455] = {
             ["Hier wurde noch nie etwas gestohlen. Noch nie in der ganzen Geschichte von... der ganzen Geschichte!"] = "8aebd1628c8cd2becdb32845edc4fbe8",
             ["Willkommen bei der Bank von Stormwind. Wir bieten Bankkonten und Schließfächer für wertvolle Gegenstände. Habt Ihr bereits ein Konto bei uns, $gwerter Herr:gnädige Frau;?"] = "1cf62073cd912caabcc1fd6d29dd3aa6",
+            ["Willkommen bei der Bank von Sturmwind. Wir bieten Bankkonten und Schließfächer für wertvolle Gegenstände. Habt Ihr bereits ein Konto bei uns, werter Herr?"] = "deDE-00448e8791c45c254a11d6d8307129bd",
         },
         [2456] = {
             ["Hier wurde noch nie etwas gestohlen. Noch nie in der ganzen Geschichte von... der ganzen Geschichte!"] = "dcd77e7267840142a221c406ad8d42b0",
             ["Willkommen bei der Bank von Stormwind. Wir bieten Bankkonten und Schließfächer für wertvolle Gegenstände. Habt Ihr bereits ein Konto bei uns, $gwerter Herr:gnädige Frau;?"] = "884e826914eac49c2ac85af2e236b022",
+            ["Willkommen bei der Bank von Sturmwind. Wir bieten Bankkonten und Schließfächer für wertvolle Gegenstände. Habt Ihr bereits ein Konto bei uns, werter Herr?"] = "deDE-d13e764f42f42e641c347e246abad1a8",
         },
         [2457] = {
             ["Hier wurde noch nie etwas gestohlen. Noch nie in der ganzen Geschichte von... der ganzen Geschichte!"] = "dcd77e7267840142a221c406ad8d42b0",
@@ -2485,6 +2496,7 @@ GossipText = {
             ["Alles hat einen Geist, und wenn Ihr lernt, darauf zu hören, dann könnt Ihr diesen Geist nach Eurem Willen formen. Bei der Schmiedekunst geht es nicht darum, auf Metall herumzuschlagen und ihm den eigenen Willen aufzuzwingen. Es geht darum, auf den Geist im Stahl zu hören und ihn in die Form zu leiten, die er annehmen will."] = "b3954-tauren-male-elder",
             ["Ihr habt ein großes Potenzial, doch zuvörderst müsst Ihr verstehen. Ihr müsst die Geister akzeptieren und auf ihre Rufe hören. Erst dann werdet Ihr für den Weg bereit sein, den Ihr einschlagen müsst. Sprecht mit Thrag. Ich glaube, Ihr könnt viel voneinander lernen."] = "b5808-tauren-male-elder",
             ["Ihr habt viel gelernt, doch ich spüre, dass die Geister Euch noch mehr lehren können. Ich kann Euch auf den Weg geleiten, aber nicht Eure Schritte lenken. Geht zu Saru Steelfury in Orgrimmar, dort beginnt der nächste Abschnitt Eurer Reise."] = "b5810-tauren-male-elder",
+            ["Ihr leitet die Geister des Stahls mit weit mehr Fertigkeit, als ich es je könnte. Der Lehrling hat den Lehrmeister überflügelt, und nun muss ich Euch zu jemandem schicken, der Euch weiter voranbringen kann. $N, Ihr müsst Shayis Stahlzorn in Orgrimmar aufsuchen. Sie ist die beste Rüstungsschmiedin, die ich kenne, und sie kann Euch viel lehren."] = "deDE-d1ff773de3c61fb9028839d886576528",
             ["Ihr leitet die Geister des Stahls mit weit mehr Fertigkeit, als ich es je könnte. Der Lehrling hat den Lehrmeister überflügelt, und nun muss ich Euch zu jemandem schicken, der Euch weiter voranbringen kann. $N, Ihr müsst Shayis Steelfury in Orgrimmar aufsuchen. Sie ist die beste Rüstungsschmiedin, die ich kenne, und sie kann Euch viel lehren."] = "b3952-tauren-male-elder",
             ["Ihr seht mir aus wie $gein Mann:eine Frau; auf der Suche nach Wissen. Vielleicht sucht Ihr sogar die Lehre von Schmiede und Hammer. Vielleicht kann ich Euch auf diesem Weg geleiten. Aber erst müsst Ihr die Geister akzeptiert und ihre Rufe gehört haben."] = "b0b47cf8dcffc971f677db7811e6e84d",
             ["Reist nach Orgrimmar ins Tal der Ehre. Dort lebt sie mit ihrem Mann und ihren zwei Töchtern. Sie alle sind äußerst fähige Schmiede, doch die Geister sagen mir, dass sie die beste Lehrerin für Euch sein wird."] = "b3951-tauren-male-elder",
@@ -3543,6 +3555,9 @@ GossipText = {
         [3328] = {
             ["Boten von Rabenholdt haben mir heute Morgen diesen Brief ausgehändigt. Er ist an Euch adressiert, $N."] = "deDE-44055da3e310385e50efb7024bb84dc9",
             ["Boten von Ravenholdt haben mir heute Morgen diesen Brief ausgehändigt. Er ist an Euch adressiert, $N."] = "665345d33fb8e63831d075e7b6457308",
+            ["Der Scharlachrote Kreuzzug von Tyrs Hand in den Östlichen Pestländern verfügt über zahlreiche Schließkassetten, die Eure Fertigkeit herausfordern werden."] = "b9565-orc-male-shady",
+            ["Der Scharlachrote Kreuzzug von Tyrs Hand in den östlichen Pestländern verfügt über zahlreiche Schließkassetten, die Eure Fertigkeit herausfordern werden."] = "b9565-orc-male-shady",
+            ["Der Tränenteich in den Sümpfen des Elends birgt uralte verschlossene Kisten, die in einem anderen Zeitalter verloren gingen."] = "b9562-orc-male-shady",
             ["Die Venture Company, die ihren Sitz um die Scherwindklippe im Steinkrallengebirge hat, bewahrt ihre Vorräte in verschlossenen Kisten auf."] = "b9568-orc-male-shady",
             ["Die duale Talentspezialisierung ermöglicht Euch die Aktivierung von zwei Talentsets. Ihr könnt zwischen diesen beiden Spezialisierungen einfach hin- und herwechseln. Wenn Ihr zwischen den Sets wechselt, bekommt Ihr auch Zugriff auf ein zweites Set von Aktionsleisten. Wenn Ihr Euch im Kampf befindet, ist das Wechseln nicht möglich. Ein Wechsel wird Eure vorhandenen Ressourcen verbrauchen."] = "b33761-orc-male-shady",
             ["Durch rigoroses Abtrainieren musste ich vielen Schülern das abgewöhnen, was sie bisher gelernt hatten, damit ich sie von neuem unterrichten konnte. Der Dienst, den ich anbiete, ist jedes Mal schwieriger durchzuführen. Aus diesem Grunde wird er mit jeder Umschulung teurer. Wünscht Ihr, dass ich Euch die Talente nehme, die Ihr erlernt habt?"] = "3a364a4573d4825a6795e3bb454069d4",
@@ -3813,6 +3828,7 @@ GossipText = {
         },
         [3518] = {
             ["Die besten Preise in ganz Stormwind, was Besseres werdet Ihr nicht finden. Womit kann ich Euch denn nun dienen?"] = "0a50227fd4a79a221c5e74147031f06e",
+            ["Die besten Preise in ganz Sturmwind, was Besseres werdet Ihr nicht finden. Womit kann ich Euch denn nun dienen?"] = "deDE-2fc13a03c7cdf4281e4500d829cf49b5",
             ["Seht Ihr Euch nur um oder kann ich Euch irgendwie helfen?"] = "a86de99ac7614f683ab7eab24b0a0b93",
         },
         [3519] = {
@@ -4108,6 +4124,7 @@ GossipText = {
         [3848] = {
             ["Das Gleichgewicht der Natur ist empfindlich und gerät leicht ins Wanken.  Bist du mutig genug, die Dinge wieder in Ordnung zu bringen?"] = "cbed37216e2b581656842149819367bc",
             ["Das Gleichgewicht der Natur ist empfindlich und kann leicht gestört werden. Habt Ihr den Mut, die Dinge wieder ins Lot zu bringen?"] = "deDE-7680cd22fb9366967b921c8704fca340",
+            ["Es tut gut, wieder die Stimmen anderer hier in Waldeslied zu hören. Ich fürchtete schon, ich sei der letzte der Kaldorei, der diese Länder jemals zu Gesicht bekommt, bevor auch sie der Verderbnis anheim fallen."] = "deDE-15ea147c7f4b4afeb5da223b497380ce",
         },
         [3849] = {
             ["Endlich! Jemand, der mich aus dieser Zelle befreit!$b$bHochexekutor Hadrec schickte uns aus, Informationen über die Burg zu sammeln, sodass ein Plan entwickelt werden konnte, Arugal ein für alle Mal aus dem Weg zu räumen.$b$bAber der alte Hexer hat viele Asse im Ärmel und wir wurden von einem magischen Zauberschutz entdeckt. Ich wurde in den Kerker geworfen. Vincent hatte nicht so viel Glück.$b$bIch muss sofort zurück zu Hadrec zurückkehren und ihm Bericht erstatten. Aber erst werde ich Euch das Schloss der Tür zum Hof öffnen. Vielleicht wollt Ihr Euer Glück gegen die Feinde versuchen, die dahinter lauern."] = "bff5412197743f568f0b45a1bc5c5f04",
@@ -4150,6 +4167,7 @@ GossipText = {
             ["Die Scholomance ist in den Gruftgewölben unterhalb der früheren Burg Caer Darrow angesiedelt. Einst war sie im Besitz der adeligen Familie Barov, doch dann nach dem Zweiten Krieg zerfiel die Burg. Als der Hexer Kel'thuzad Anhänger für seinen Kult der Verdammten suchte, versprach er oft die Unsterblichkeit für all jene, die dem Lichkönig dienen würden. Die Barovs fielen in seinen Bann und spendeten ihre Burg, doch dann ermordeten die Anhänger des Kultes die Familie und machten in den Gruftgewölben eine Schule für Totenbeschwörung auf. Obwohl Kel'thuzad nicht mehr dort haust,  sind dort noch immer die Kultisten und Instrukteure zu finden."] = "2ace78d92e3daa88d503880d61a8825e",
             ["Die Schule der Totenbeschwörung, bekannt auch als Scholomance, liegt auf der verwüsteten Insel Caer Darrow in den westlichen Pestländern."] = "4d0ece2f2228a1a4c22ff7047c560d51",
             ["Die Todesminen liegen unter Moonbrook im Süden von Westfall."] = "2761a549194820781531b07e3ccf0a6f",
+            ["Die bedrohliche Festung steht unter der Kontrolle der Twilight-Hammer-Kultisten. Ihre Abscheulichkeiten hinterlassen einen Gestank in der Luft und mit jedem Tag wächst ihr Schatten wie eine Krankheit ohne Aussicht auf Besserung. Wir haben keine Einblicke in die Machenschaften hinter den Wänden ihrer Bergfestung, doch unsere Späher berichten von ihren Aktivitäten auf dem Gebirgspass, der ins Ödland führt."] = "deDE-ceee029a36aa6cf0ce4f40e193f46607",
             ["Die mächtige Festung, die in das Innere des Blackrock geschlagen ist, wurde seit Jahrzehnten von den Dunkeleisenzwergen gehalten, bis eines Tages Nefarian, der schlaue Sohn des Drachen Deathwing, die Kontrolle über die obere Blackrockspitze gewann und Krieg gegen die Stellungen der Zwerge in den vulkanischen Tiefen des Berges führte. Als er merkte, dass die Zwerge von dem mächtigen Feuerlord Ragnaros angeführt wurden, beschloss Nefarian einen Sturmangriff, um so den gesamten Blackrock in Besitz nehmen zu können."] = "9607305c9027305933951bfdb21a86f2",
             ["Die zerstörte Stadt Stratholme liegt in den Östlichen Pestländern, nördlich des Pestwaldes."] = "d3df88e9b21fb13e7181cf562fb15e42",
             ["Diese sonnenverwöhnte Stadt ist das Zuhause der Sandfurytrolle, die für ihre besondere Rücksichtslosigkeit und ihre dunkle Mystik bekannt sind. Legenden der Trolle erzählen von einem mächtigen Schwert, genannt Sul'thraze der Peitscher, das sogar den schrecklichsten Feinden Furcht einflößen könne. Vor langer Zeit wurde dieses Schwert in zwei Teile geteilt. Derzeit gehen Gerüchte um, dass diese beiden Teile irgendwo innerhalb der Mauern von Zul'Farrak zu finden seien."] = "134711fa5dcb6d2514b7dd12cb58353f",
@@ -4160,6 +4178,7 @@ GossipText = {
             ["Frustriert von der Unfähigkeit des Zauberers aus Dalaran jegliche Fortschritte im Kampf gegen Untoten während des Dritten Krieges zu machen, beschloss der Erzmagier Arugal extra-dimensionale Worgs zu beschwören, um seine Truppen zu verstärken. Die Wolfmenschen schlachteten die Geißel nieder, doch letztlich wandten sie sich gegen die Zauberer selbst und belagerten die Burg des adeligen Barons Silverlaine. Die Burg fiel schnell in Schatten und Ruin. Wahnsinning vor Schuld, adoptierte Arugal die Worgs als seine Kinder und zog sich in die umgetaufte 'Burg Shadowfang' zurück."] = "131cac36cbe3c50c8b0b73b5a5cc8e31",
             ["Gnomeregan liegt im westlichen Dun Morogh."] = "3a31427822c5fa1a87c7a675bd12855e",
             ["Gnomeregan, in Dun Morogh gelegen, war schon seit Generationen die Hauptstadt der Gnome, obgleich sie kürzlich von Trogg-Mutanten verseucht wurde. In einem verzweifelten Versuch Rache zu nehmen, befahl Hochtüftler Mekkatorque die Notfallöffnung der Tanks für den radioaktiven Abfall. Die Troggs wurden dadurch zwar bestrahlt, doch hielt ihre Belagerung dem stand und die Gnome sahen sich gezwungen in die Zwergenstadt Ironforge zu fliehen, wo Hochtüftler Mekkatorque nun mutige Seelen rekrutiert, um seinem Volk zu helfen ihre geliebte Stadt zurückzuerobern."] = "5d58291140199149e578fcbfbeed18cf",
+            ["Im nordwestlichsten Gebirgszug der Flusslande befindet sich die Ogerfestung Krol'dok."] = "deDE-5935aeaeb064be70a58c2b403d7ac95a",
             ["Kürzlich fand ein Nachtelf Druide, genannt Naralex, ein Netzwerk an Untergrundhöhlen im Herzen des Brachlandes. Da er glaubte, er könne mithilfe der Quellen dem Brachland seine Fruchtbarkeit wiedergeben, begann er die Energien des Smaragdgrünen Traumes abzuziehen. Seine Vision endete jedoch in einem Alptraum und die Höhlen des Wehklagens verwandelten sich in eine Höhle mit teuflischen, tödlichen Raubtieren. Man sagt, dass Naralex dort noch immer irgendwo in dem Labyrinth haust, gefangen über die Grenzen des Smaragdgrünen Traumes hinaus."] = "1631876c10990f6b69fb643f319f15da",
             ["Maraudon ist einer der heiligsten Orte in Desolace. Der große Tempel ist der Bestattungsort von Zaetar, einem der beiden unsterblichen Söhne, die dem Halbgott Cenarius geboren wurden. Den Legenden zufolge sollen Zaetar und die Prinzessin der Elementare Theradras das scheußliche Volk der Zentauren hervorgebracht haben, und man sagt sich, dass einer der barbarischen Zentauren den eigenen Vater tötete. Einige glauben, dass Theradras in ihrer Trauer Zaetars Seele in der gewundenen Höhle gefangenhält, um seine Energien für ihre unheilvollen Pläne zu missbrauchen."] = "b08c334deb14a22220d649a65f3c74fa",
             ["Maraudon liegt in der Mitte der westlichen Küste von Desolace, im Tal der Speere."] = "ee0633ddb8208d730c4a1f7e2f75724f",
@@ -4200,6 +4219,9 @@ GossipText = {
             ["Eure weitere Ausbildung übersteigt meine Fähigkeiten. Sprecht mit Telonis auf der Terrasse der Handwerker in Darnassus. Er hilft begabten Schülern immer gern."] = "5532319375f3bd5717bff7a213bcd295",
             ["Ich unterrichte nur Schüler, die bereits die Grundlagen bewältigt haben. Ihr müsst die Nachtelfin Darianna auf der Terrasse der Handwerker in Darnassus aufsuchen. Ihre Fertigkeiten sind eine perfekte Ergänzung zu Euren."] = "cc167e3fb84b9a39ae42b69bde413f14",
             ["Überprüft Eure Maße immer doppelt, bevor Ihr beginnt, das Leder zu zerschneiden. Wir können es uns nicht leisten, Material zu verschwenden."] = "49448f3f4a1c1a9215e803c7a9c4c70e",
+        },
+        [3978] = {
+            ["Auf der Suche nach Wissen gelangt man nie ans Ziel. Der Weg ist das Ziel."] = "deDE-1c2096b911935cc7168ba0d0848dcac3",
         },
         [3995] = {
             ["Die Geister sind ruhelos!"] = "deDE-c5df6bf4420f6a90e0efd619204f3cd3",
@@ -4406,6 +4428,9 @@ GossipText = {
         },
         [4241] = {
             ["Es ist mir eine Ehre, Abenteurern zu dienen, denn sie sind zukünftige Helden."] = "1245860919a037af19c20e24c625c670",
+        },
+        [4254] = {
+            ["Ich kann Euch das Handwerk des Bergbaus beibringen. Seid Ihr interessiert?"] = "deDE-f39b01c96749cd19659fa9d627139d9e",
         },
         [4256] = {
             ["Wenn Ihr mich fragt, gibt es keinen besseren Beruf als Minenarbeiter. Und wenn Ihr mich fragt, gibt es keinen besseren Minenarbeiter als einen Zwerg!"] = "77ab7ea3aff9f5b83ed9f444750c2f64",
@@ -4675,6 +4700,7 @@ GossipText = {
         [4582] = {
             ["Das Syndikat bewahrt viele verschlossene Vorratskisten in der Burg Durnholde in Hillsbrad auf."] = "b9569-scourge-female-warrior",
             ["Der Scharlachrote Kreuzzug von Tyrs Hand in den Östlichen Pestländern verfügt über zahlreiche Schließkassetten, die Eure Fertigkeit herausfordern werden."] = "b9565-scourge-female-warrior",
+            ["Der Scharlachrote Kreuzzug von Tyrs Hand in den östlichen Pestländern verfügt über zahlreiche Schließkassetten, die Eure Fertigkeit herausfordern werden."] = "b9565-scourge-female-warrior",
             ["Der Tränenteich in den Sümpfen des Elends birgt uralte verschlossene Kisten, die in einem anderen Zeitalter verloren gingen."] = "b9562-scourge-female-warrior",
             ["Die duale Talentspezialisierung ermöglicht Euch die Aktivierung von zwei Talentsets. Ihr könnt zwischen diesen beiden Spezialisierungen einfach hin- und herwechseln. Wenn Ihr zwischen den Sets wechselt, bekommt Ihr auch Zugriff auf ein zweites Set von Aktionsleisten. Wenn Ihr Euch im Kampf befindet, ist das Wechseln nicht möglich. Ein Wechsel wird Eure vorhandenen Ressourcen verbrauchen."] = "b33761-scourge-female-warrior",
             ["Durch rigoroses Abtrainieren musste ich vielen Schülern das abgewöhnen, was sie bisher gelernt hatten, damit ich sie von neuem unterrichten konnte. Der Dienst, den ich anbiete, ist jedes Mal schwieriger durchzuführen. Aus diesem Grunde wird er mit jeder Umschulung teurer. Wünscht Ihr, dass ich Euch die Talente nehme, die Ihr erlernt habt?"] = "568cdabe1d3684de59b70f0a2ef0c659",
@@ -4956,6 +4982,7 @@ GossipText = {
         },
         [4974] = {
             ["Willkommen bei der Gildenregistrierung von Stormwind. Wie kann ich Euch heute helfen?"] = "fcf3b1fc15ddd12af2f77de7cacba3b3",
+            ["Willkommen bei der Gildenregistrierung von Sturmwind. Wie kann ich Euch heute helfen?"] = "deDE-96bac41bdf891308c3158001f44f51ca",
         },
         [4981] = {
             ["Die besten Preise in ganz Stormwind, was Besseres werdet Ihr nicht finden. Womit kann ich Euch denn nun dienen?"] = "0a50227fd4a79a221c5e74147031f06e",
@@ -5085,6 +5112,7 @@ GossipText = {
             ["Die duale Talentspezialisierung ermöglicht Euch die Aktivierung von zwei Talentsets. Ihr könnt zwischen diesen beiden Spezialisierungen einfach hin- und herwechseln. Wenn Ihr zwischen den Sets wechselt, bekommt Ihr auch Zugriff auf ein zweites Set von Aktionsleisten. Wenn Ihr Euch im Kampf befindet, ist das Wechseln nicht möglich. Ein Wechsel wird Eure vorhandenen Ressourcen verbrauchen."] = "b33761-dwarf-male-standard",
             ["Dient dem Licht gut, $C."] = "852369f0d2fbc11e555e75fe5a433853",
             ["Durch rigoroses Abtrainieren musste ich vielen Schülern das abgewöhnen, was sie bisher gelernt hatten, damit ich sie von neuem unterrichten konnte. Der Dienst, den ich anbiete, ist jedes Mal schwieriger durchzuführen. Aus diesem Grunde wird er mit jeder Umschulung teurer. Wünscht Ihr, dass ich Euch die Talente nehme, die Ihr erlernt habt?"] = "31ab172e1a375db1c9157d594eb608d9",
+            ["Herzlichen Glückwunsch, Euer Bewusstsein wurde erweitert."] = "b33781-dwarf-male-standard",
             ["Ich hoffe, das Licht ist mit Euch, $n. Gibt es irgendetwas, das ich für Euch tun kann?"] = "238a7cdf16a7d258e1b3789d98c5e7fb",
             ["Wenn Ihr es wünscht, dann liegt es neben der Ausbildung in meiner Macht, das Wissen über Eure Talente aus Eurem Gehirn zu löschen. Doch ich warne Euch: Diese Prozedur wird mit jeder Durchführung schwieriger und daher auch teurer."] = "4145716fbb2d791ea5392285fe65f1b1",
         },
@@ -5349,6 +5377,7 @@ GossipText = {
             ["Die besten Preise in ganz Stormwind, was Besseres werdet Ihr nicht finden. Womit kann ich Euch denn nun dienen?"] = "930e45368ed7dcac8e799df8fa5bc730",
             ["Die besten Preise in ganz Sturmwind, was Besseres werdet Ihr nicht finden. Womit kann ich Euch denn nun dienen?"] = "deDE-9f814375f91673d20c99f480dc6781f8",
             ["Seht Ihr Euch nur um oder kann ich Euch irgendwie helfen?"] = "b27e9e38daaae8b0ac9e5d7775fe5a70",
+            ["Willkommen in Stormwind. Hat lange gedauert, die Stadt wieder aufzubauen, aber das war es wert. Seid Ihr nur zu Besuch oder geschäftlich hier?"] = "b3340-human-female-warrior",
         },
         [5495] = {
             ["Das Arkane verdirbt nur die Schwachen. Darum übt unbedingt weiter, sonst ereilt Euch ein ähnliches Schicksal."] = "c381816693d5bcf8cf6644c3ad7a0dea",
@@ -5433,6 +5462,7 @@ GossipText = {
         },
         [5509] = {
             ["Lasst Euch von den Menschen auf dem Basar nicht über den Tisch ziehen, $gBursche:Mädel;. Mit der von den Gnomen gebauten Untergrundbahn ist es leichter, als Ihr vielleicht glaubt, Waren von Ironforge hierher zu schaffen. Wenn sie Euch was von Importzöllen erzählen wollen, sagt Ihr einfach, Ihr kauft Eure Sachen bei mir."] = "5fa2b9d7e0e76cd011e8acc323829e46",
+            ["Lasst Euch von den Menschen auf dem Basar nicht über den Tisch ziehen, Bursche. Mit der von den Gnomen gebauten Untergrundbahn ist es leichter, als Ihr vielleicht glaubt, Waren von Eisenschmiede hierher zu schaffen. Wenn sie Euch was von Importzöllen erzählen wollen, sagt Ihr einfach, Ihr kauft Eure Sachen bei mir."] = "deDE-769a0ea550adb7fef6cdc8ffbb274d73",
         },
         [5510] = {
             ["Lasst Euch von den Menschen auf dem Basar nicht über den Tisch ziehen, $gBursche:Mädel;. Mit der von den Gnomen gebauten Untergrundbahn ist es leichter, als Ihr vielleicht glaubt, Waren von Ironforge hierher zu schaffen. Wenn sie Euch was von Importzöllen erzählen wollen, sagt Ihr einfach, Ihr kauft Eure Sachen bei mir."] = "5fa2b9d7e0e76cd011e8acc323829e46",
@@ -5450,6 +5480,7 @@ GossipText = {
         },
         [5512] = {
             ["Lasst Euch von den Menschen auf dem Basar nicht über den Tisch ziehen, $gBursche:Mädel;. Mit der von den Gnomen gebauten Untergrundbahn ist es leichter, als Ihr vielleicht glaubt, Waren von Ironforge hierher zu schaffen. Wenn sie Euch was von Importzöllen erzählen wollen, sagt Ihr einfach, Ihr kauft Eure Sachen bei mir."] = "8ee2a69ee63c41a11aeca4da11d55e13",
+            ["Lasst Euch von den Menschen auf dem Basar nicht über den Tisch ziehen, Bursche. Mit der von den Gnomen gebauten Untergrundbahn ist es leichter, als Ihr vielleicht glaubt, Waren von Eisenschmiede hierher zu schaffen. Wenn sie Euch was von Importzöllen erzählen wollen, sagt Ihr einfach, Ihr kauft Eure Sachen bei mir."] = "deDE-be1b71c31f27ad51acce9d30473de551",
         },
         [5513] = {
             ["Ich kam von Eisenschmiede hierher, um beim Wiederaufbau zu helfen. Wenn ich Euch genug von meinen Fertigkeiten lehre, kann ich diese Aufgabe vielleicht in Eure Hände legen und nach Hause zurückkehren."] = "deDE-d1bc2f669fea64d40812bffed39db7e7",
@@ -5542,6 +5573,7 @@ GossipText = {
             ["Brandur Ironhammer ist Euer Mann. Ihr findet ihn in der Halle der Mysterien, nördlich des Stadttors von Ironforge."] = "31c78e407d6e78277f84d7122edc2533",
             ["Das Gasthaus? Ah, Ihr wollt ein paar der besten Bierchen wegkippen, die Ironforge zu bieten hat, was? Dann müsst Ihr Euch auf den Weg zur Stonefire-Taverne machen. $B$BIhr findet sie links vom Eingang von Ironforge, wenn Ihr von draußen kommt, oder rechts, wenn Ihr die Stadt verlasst."] = "886fa9ce5bf2e50d6df39dca00c5e72c",
             ["Das Tüftler-Handwerk soll es also für Euch sein? Dann solltet Ihr zweifellos Springspindle Fizzlegear in der Tüftlerstadt aufsuchen.   Geht einfach vom Stadttor von Ironforge aus nach Osten oder folgt dem Knallen der Explosionen."] = "6edc9f2da8079aff91202f55fb3e3dc7",
+            ["Das Tüftlerhandwerk soll es also für Euch sein? Dann solltet Ihr zweifellos Sprungspindel Zischelgang in der Tüftlerstadt aufsuchen.  Geht einfach vom Stadttor von Eisenschmiede aus nach Osten oder folgt dem Knallen der Explosionen."] = "deDE-474d24c7487b2832f9a4cf050048bb0d",
             ["Der Bund von Arathor versucht seine alten Besitztümer im Arathibecken von den Verlassenen wieder zu beanspruchen. Wenn Ihr ihnen helfen wollt, $N, sprecht mit Donal Osgood in der Halle der Waffen."] = "44b04e19a4aa4b719b00c378a9acd900",
             ["Die Bank? Oh, Ihr meint 'Das Gewölbe'! Es gibt keinen sichereren Ort für Wertsachen als 'Das Gewölbe'. Ihr findet es gleich nordöstlich des Eingangs von Ironforge."] = "726ce72b8aa754ecf613d9315fa35780",
             ["Die Menschen brauchen Eure Unterstützung im Kampf gegen die Verlassenen im Arathibecken. Geht zur Halle der Waffen und sprecht mit ihrem Beauftragten, Donal Osgood."] = "a551a630e051c403297c7c5b9ebba84b",
@@ -5594,6 +5626,7 @@ GossipText = {
             ["Seid gegrüßt, $N. Ich bin Myolor Sunderfury, Bewahrer der großen Schmiede."] = "ea87f9213413c02d4186b43c3b1f15ad",
             ["Seid gegrüßt, $n. Ich bin Myolor Zornesbeben, Bewahrer der Großen Schmiede."] = "ea87f9213413c02d4186b43c3b1f15ad",
             ["Sieh an, sieh an! Wenn Ihr die Kunst des Bergbaus erlernen wollt, dann seid Ihr hier haargenau richtig, $GJungchen:Mädel;! Geofram Bouldertoe höchstpersönlich hält sich in der Deepmountain-Bergbaugilde auf. Einen besseren Lehrer als ihn werdet Ihr nirgendwo finden."] = "57c3f67ebbf0020b5e1987aa2869782f",
+            ["Sieh an, sieh an! Wenn Ihr die Kunst des Bergbaus erlernen wollt, dann seid Ihr hier haargenau richtig, Jungchen! Geofram Geröllzeh höchstpersönlich hält sich in der Tiefenbergbaugilde auf. Einen besseren Lehrer als ihn werdet Ihr nirgendwo finden."] = "deDE-ae361cb199d4f0303e028085c04361c3",
             ["Soso! Ihr möchtet also 'ne Ausbildung zum Krieger, wie? Kelstrum Stonebreaker zeigt Euch, wo's langgeht! Marschiert einfach rüber zur Halle der Waffen, östlich vom Stadttor von Ironforge."] = "740a72f70d8805a7b803e0d29dbe0d05",
             ["Vielleicht wisst Ihr's nich', aber Jormund is' nich' nur 'n fähiger Schneider, sondern auch 'n Riesentöter! Er hat mal gehört, wie 'n paar von uns Geschichten erzählten, und da hat er einfach dazwischengebrüllt, dass er mal sieben auf einen Streich getötet hätte.   Ihr solltet ihn echt mal in seinem Laden im Norden von der großen Schmiede aufsuchen - vielleicht erzählt er Euch die Geschichte!"] = "c8b7cc29723f78c9a33d40dd94b43a31",
             ["Was ist denn Euer Ziel?"] = "411e9efc17c0fa67fa3a65ddbceb693f",
@@ -5628,10 +5661,10 @@ GossipText = {
             ["Er in Inneres Ring von Schurkenviertel."] = "596411fcc841893551a6b6777faf8295",
             ["Er in inneres Ring von Schurkenviertel."] = "596411fcc841893551a6b6777faf8295",
             ["Es ist so kalt dort! Geht ins Königsviertel und sprecht mit Grizzle Halfmane."] = "b0d5b78e630efc0ede19e7a672145553",
-            ["Eunice Burch verkaufen Ersatzteilens. Ihr sie finden in Handwerksviertel."] = "7b62b79a08962f387fe3a1c75dbdca6d",
+            ["Eunice Burch verkaufen Ersatzteilens. Ihr sie finden in Handwerksviertel."] = "b5868-abomination",
             ["Fledermausmann auf obere Etage in Handwerksviertel."] = "53c05d14cbec59afe91a990eefcbe104",
             ["Graham Van Talen in Schurkenviertel an Außenring von Undercity."] = "34bee2c281887b5c024adf8cd1cd4a61",
-            ["He, Bombens, wir mögen Bombens. Graham Van Talen Euch zeigen, wie man machen. Er in Außenring von Schurkenviertel."] = "bcc791ca14dac1030653e231811c5cbc",
+            ["He, Bombens, wir mögen Bombens. Graham Van Talen Euch zeigen, wie man machen. Er in Außenring von Schurkenviertel."] = "b5872-abomination",
             ["Hexenmeisterlehrer in Magieviertel in Gebäude an Außenring mit Magiers."] = "8efa0ed8151b6d356e1901237cc7deef",
             ["Hmmm, das gut Idee. Vielleicht wir hingehen sollten und paar Stichens ersetzen lassen? Er gut nähen. Ihr finden Josef Gregorian in inneres Ring von Magieviertel."] = "16dda7a2686306646febdae14b233c03",
             ["Ich denke, er ist im Königsviertel zu finden. Kurden Bloodclaw ist ein kleiner Orc."] = "caa34685efa77d1b3148356598725757",
@@ -5641,7 +5674,7 @@ GossipText = {
             ["Ihr gehen zu inneres Ring von Apothekarium. Lavinia Crowe da sein."] = "8be13f6c7cfc2fc546646e0f0fde2ac6",
             ["Ihr gehen zu inneres Ring von Apothekarium. Lavinia Raab da sein."] = "deDE-0838eef4fca5ec096076e8dc3277abca",
             ["Ihr gehen zu inneres Ring von Kriegsviertel. Dort Brom Killian sein."] = "56691a7bececabec522491685434c674",
-            ["Ihr in Apothekarium nachkucken. Dort Doktor Herbert Halsey und Doktor Marsh praktizieren."] = "02a75238b6dadc02984b4fccbd272719",
+            ["Ihr in Apothekarium nachkucken. Dort Doktor Herbert Halsey und Doktor Marsh praktizieren."] = "b5863-abomination",
             ["Ihr suchen Martha Alliestar. Sie auf Inneres Ring von Apothekarium."] = "18d349358975ffc2a8e1eecb2e570dfe",
             ["Ihr suchen Martha Alliestar. Sie auf inneres Ring von Apothekarium."] = "18d349358975ffc2a8e1eecb2e570dfe",
             ["Ihr suchen nach Josef Gregorian. Er in Magieviertel auf inneres Ringseit von grün Kanal."] = "fad452416e75d936d397b3529f2b8ff0",
@@ -6054,8 +6087,10 @@ GossipText = {
             ["Ihr wollt mir schaden, $R?"] = "410da37bbc0ae8189c7e9c0401c35f85",
         },
         [6119] = {
+            ["Blöder Schnee... He, Ihr seid doch $N, nicht wahr? Ich habe gerade eine Nachricht erhalten, in der nach Euch gefragt wurde."] = "b2752-gnome-male-young",
             ["Blöder Schnee... He, Ihr seid doch $n, nicht wahr? Ich habe gerade eine Nachricht erhalten, in der nach Euch gefragt wurde."] = "b2752-gnome-male-young",
             ["Ich wünschte, der Schnee würde einfach wegschmelzen. Er macht meine Robe immer nass und hinterlässt nichts als Dreck!"] = "0e1456f0d5c9168f7737048858545bb6",
+            ["Ihr wurdet von Lago Blackwrench beschworen, dem Meister aller $C von Ironforge. Ihr tätet gut daran, Euch unverzüglich bei ihm zu melden. Ihr findet ihn in der Stadt im Distrikt des düsteren Viertels."] = "deDE-521db6ef4b68fc1f36e9c837d58a82a2",
             ["Ihr wurdet von Lago Blackwrench beschworen, dem Meister aller Hexenmeister von Ironforge. Ihr tätet gut daran, Euch unverzüglich bei ihm zu melden. Ihr findet ihn in der Stadt im Distrikt des düsteren Viertels."] = "b2754-gnome-male-young",
         },
         [6122] = {
@@ -6433,6 +6468,7 @@ GossipText = {
             ["Das Verlies von Stormwind liegt nahe des Magieviertels in Stormwind."] = "8f49377bcf39a38a76d2cf7cbacbefb0",
             ["Das alte Königreich von Lordaeron ist gefährlich. Wir raten jedem, der sich in die verfallenden Lande von Tirisfal vorwagt, Vorsicht walten zu lassen. Wenn es sein muss, dann begebt Euch nach Undercity. Sucht nach den oberen Innenhöfen."] = "b311234-nightelf-female-standard",
             ["Der Blackrock liegt zwischen der sengenden Schlucht im Norden und der brennenden Steppe im Süden."] = "aab40b74860886caa96dcfdaf979e180",
+            ["Der Eingang zu Whelgars Ausgrabungsstätte lässt sich im südlichen Tal des Sumpflands finden. Eine Höhle entlang des westlichen Bergkamms markiert den Pass."] = "deDE-15a29b258796ae54e0fee7fa4d818466",
             ["Der Eingang zu den Höhlen des Wehklagens liegt in der blühenden Oase südwestlich von Crossroads im Brachland."] = "d34171a9fbd911b8f1bf818f71cc3f32",
             ["Der Kral von Razorfen liegt bei der Südspitze des Brachlands, an der westlichen Seite der Straße."] = "25a80704f18ee56676b132bdded0fe94",
             ["Der Ragefireabgrund befindet sich in den Tiefen der Kluft der Schatten, im Herzen Orgrimmars."] = "7bef92afa79765ff95f06d3660786a79",
@@ -6473,6 +6509,7 @@ GossipText = {
             ["Wenn Ihr Parfüm oder Duftwasser auflegt, werdet Ihr wahrnehmen können, wer liebesempfänglich ist. Diese Leute werden Eure Zeichen der Liebe annehmen... und Euch im Gegenzug ein Geschenk machen.$B$BAber denkt daran: Um jemandem ein Zeichen der Liebe geben zu können, müsst Ihr verführerisch riechen! Männer mögen den Duft von Parfüm, Frauen bevorzugen Duftwasser."] = "136e146f620b6e7197755a682b68ce84",
             ["Wenn Ihr Stadtbewohnern Zeichen der Liebe gebt, erhaltet Ihr zum Dank dafür verschiedene Geschenke. Manche Geschenke wollt Ihr vermutlich behalten und selbst benutzen. Andere könnt Ihr zusammenpacken und Eurem Lieblingshelden geben!$B$BStattet Qixi Q. Pido einen Besuch ab, um sie abzugeben.$B$BQixi hält sich in der Nähe von Bolvar, Magni und Tyrande auf."] = "b19764fa4b6d3a891fa5f750b3dd2517",
             ["Wenn Ihr Stadtbewohnern Zeichen der Liebe gebt, erhaltet Ihr zum Dank dafür verschiedene Geschenke. Manche Geschenke wollt Ihr vermutlich behalten und selbst benutzen. Andere könnt Ihr zusammenpacken und Eurem Lieblingshelden geben!$B$BStattet Qixi Q. Pido einen Besuch ab, um sie abzugeben.$B$BQixi hält sich in der Nähe von Cairne, Sylvanas und Thrall auf."] = "f9432ed28b2dabcd595eddb702af9ca1",
+            ["Wir haben nicht viel zur Geschichte oder Vergangenheit der Ausgrabungsstätte des Sumpflands, doch wir wissen, dass ein Bergbautrupp von tödlicher Überheblichkeit versucht hat, einen Pfad in die südlichen Berge zu sprengen, die Dun Morogh überblicken. Im Schatten eines verlorenen Titanenhüters ist ein Sumpfgebiet in Vergessenheit geraten. Es wurden viele Kräfte entsandt, um das Schicksal der verlorenen Bergarbeiter aufzudecken."] = "deDE-2830d58c3c6e987dcd2f78cd43e417dd",
             ["Während dem Krieg der Urtume, nahte der Halbgott Agamaggan, um die Brennende Legion zu bekämpfen. Der Kolossale Eber wurde geschlagen und mit der Zeit wuchsen an den Orten, die sein Blut getränkt hatte, massive dornige Ranken. Die Stacheleber kamen und bevölkerten diese Gegenden und verehrten sie als heilig. Das Herz dieser massiven Dornenkolonien ist der Razorfen. Der Kral von Razorfen wurde von der Greisin Charlga Razorflank erobert, von der einige behaupten, sie stünde in Verhandlungen mit einigen Agenten der Geißel."] = "310fe6a22db0bf2928c1ff8e5c70cd20",
             ["Würdet Ihr gerne einen dieser Dungeons erkunden?"] = "f70c987e98c43a9ac4f1ef6eb271008a",
             ["Zeichen der Liebe sind kleine Zeichen der Zuneigung, die Ihr bestimmten Dorf- und Stadtbewohnern geben könnt. Zum Dank erhaltet Ihr dafür ein Geschenk der Verehrung.$B$BWenn Ihr bereits von jemandem verehrt werdet, erhaltet Ihr ein Geschenk der Freundschaft."] = "edd64941f9ca57aeaac37f4c4e0fdf4d",
@@ -6887,6 +6924,7 @@ GossipText = {
             ["Die Scholomance ist in den Gruftgewölben unterhalb der früheren Burg Caer Darrow angesiedelt. Einst war sie im Besitz der adeligen Familie Barov, doch dann nach dem Zweiten Krieg zerfiel die Burg. Als der Hexer Kel'thuzad Anhänger für seinen Kult der Verdammten suchte, versprach er oft die Unsterblichkeit für all jene, die dem Lichkönig dienen würden. Die Barovs fielen in seinen Bann und spendeten ihre Burg, doch dann ermordeten die Anhänger des Kultes die Familie und machten in den Gruftgewölben eine Schule für Totenbeschwörung auf. Obwohl Kel'thuzad nicht mehr dort haust,  sind dort noch immer die Kultisten und Instrukteure zu finden."] = "ff8b1db8360117b5bdb53aab8beec5c0",
             ["Die Schule der Totenbeschwörung, bekannt auch als Scholomance, liegt auf der verwüsteten Insel Caer Darrow in den westlichen Pestländern."] = "6abc40b0f13fa9364f217f02b8debe3c",
             ["Die Todesminen liegen unter Moonbrook im Süden von Westfall."] = "925eb79c2a5840bebb65045e96e8b3a9",
+            ["Die bedrohliche Festung steht unter der Kontrolle der Twilight-Hammer-Kultisten. Ihre Abscheulichkeiten hinterlassen einen Gestank in der Luft und mit jedem Tag wächst ihr Schatten wie eine Krankheit ohne Aussicht auf Besserung. Wir haben keine Einblicke in die Machenschaften hinter den Wänden ihrer Bergfestung, doch unsere Späher berichten von ihren Aktivitäten auf dem Gebirgspass, der ins Ödland führt."] = "deDE-04d118eaa81a4d4627ffa866b998aaaf",
             ["Die mächtige Festung, die in das Innere des Blackrock geschlagen ist, wurde seit Jahrzehnten von den Dunkeleisenzwergen gehalten, bis eines Tages Nefarian, der schlaue Sohn des Drachen Deathwing, die Kontrolle über die obere Blackrockspitze gewann und Krieg gegen die Stellungen der Zwerge in den vulkanischen Tiefen des Berges führte. Als er merkte, dass die Zwerge von dem mächtigen Feuerlord Ragnaros angeführt wurden, beschloss Nefarian einen Sturmangriff, um so den gesamten Blackrock in Besitz nehmen zu können."] = "5a436be58dba22f48b69234cde719196",
             ["Die zerstörte Stadt Stratholme liegt in den Östlichen Pestländern, nördlich des Pestwaldes."] = "3fec7afe1fa52e91615f06103d743c2d",
             ["Diese sonnenverwöhnte Stadt ist das Zuhause der Sandfurytrolle, die für ihre besondere Rücksichtslosigkeit und ihre dunkle Mystik bekannt sind. Legenden der Trolle erzählen von einem mächtigen Schwert, genannt Sul'thraze der Peitscher, das sogar den schrecklichsten Feinden Furcht einflößen könne. Vor langer Zeit wurde dieses Schwert in zwei Teile geteilt. Derzeit gehen Gerüchte um, dass diese beiden Teile irgendwo innerhalb der Mauern von Zul'Farrak zu finden seien."] = "13f411422b98e7aa9efa1bd8d0fe3cc0",
@@ -6898,6 +6936,7 @@ GossipText = {
             ["Gelehrte aus aller Welt versuchen fieberhaft, mehr über dieses Relikt des Ozeans herauszufinden. Wir wissen nur sehr wenig, und die Suche nach Informationen geht schleppend voran. Gerüchten zufolge handelt es sich bei den Ruinen um I'lalai, eine verlorene Stadt des alten Gurubashiimperiums. Langsam verbreiten sich in den Dörfern Geschichten, dass den Trollen vielleicht das Wissen über schändliche Rituale von einst wieder in die Hände fallen werden."] = "deDE-718b9476b71992120b3bb9e4f978d937",
             ["Gnomeregan liegt im westlichen Dun Morogh."] = "7a98a6957f6b0f4f5b616f085bcbbc4f",
             ["Gnomeregan, in Dun Morogh gelegen, war schon seit Generationen die Hauptstadt der Gnome, obgleich sie kürzlich von Trogg-Mutanten verseucht wurde. In einem verzweifelten Versuch Rache zu nehmen, befahl Hochtüftler Mekkatorque die Notfallöffnung der Tanks für den radioaktiven Abfall. Die Troggs wurden dadurch zwar bestrahlt, doch hielt ihre Belagerung dem stand und die Gnome sahen sich gezwungen in die Zwergenstadt Ironforge zu fliehen, wo Hochtüftler Mekkatorque nun mutige Seelen rekrutiert, um seinem Volk zu helfen ihre geliebte Stadt zurückzuerobern."] = "c2f38f12a7e864fbd106f38b24ac9ae5",
+            ["Im nordwestlichsten Gebirgszug der Flusslande befindet sich die Ogerfestung Krol'dok."] = "deDE-ad7657531bf749782384c43737d9d7d3",
             ["Kommt herein, kommt nur herein. Setzt Euch nur nicht zu nahe an den Ofen. Er ist heute zwar noch nicht explodiert, aber nur um sicherzugehen solltet Ihr Euch woanders hinsetzen."] = "4254fccc29e33d29bc22201a35c7d40d",
             ["Kürzlich fand ein Nachtelf Druide, genannt Naralex, ein Netzwerk an Untergrundhöhlen im Herzen des Brachlandes. Da er glaubte, er könne mithilfe der Quellen dem Brachland seine Fruchtbarkeit wiedergeben, begann er die Energien des Smaragdgrünen Traumes abzuziehen. Seine Vision endete jedoch in einem Alptraum und die Höhlen des Wehklagens verwandelten sich in eine Höhle mit teuflischen, tödlichen Raubtieren. Man sagt, dass Naralex dort noch immer irgendwo in dem Labyrinth haust, gefangen über die Grenzen des Smaragdgrünen Traumes hinaus."] = "f82b5fb869ffa62d622507892591005c",
             ["Maraudon ist einer der heiligsten Orte in Desolace. Der große Tempel ist der Bestattungsort von Zaetar, einem der beiden unsterblichen Söhne, die dem Halbgott Cenarius geboren wurden. Den Legenden zufolge sollen Zaetar und die Prinzessin der Elementare Theradras das scheußliche Volk der Zentauren hervorgebracht haben, und man sagt sich, dass einer der barbarischen Zentauren den eigenen Vater tötete. Einige glauben, dass Theradras in ihrer Trauer Zaetars Seele in der gewundenen Höhle gefangenhält, um seine Energien für ihre unheilvollen Pläne zu missbrauchen."] = "87ceed08e7766069a0854b8bfeb59834",
@@ -7316,6 +7355,7 @@ GossipText = {
             ["Die mächtige Festung, die in das Innere des Blackrock geschlagen ist, wurde seit Jahrzehnten von den Dunkeleisenzwergen gehalten, bis eines Tages Nefarian, der schlaue Sohn des Drachen Deathwing, die Kontrolle über die obere Blackrockspitze gewann und Krieg gegen die Stellungen der Zwerge in den vulkanischen Tiefen des Berges führte. Als er merkte, dass die Zwerge von dem mächtigen Feuerlord Ragnaros angeführt wurden, beschloss Nefarian einen Sturmangriff, um so den gesamten Blackrock in Besitz nehmen zu können."] = "5a436be58dba22f48b69234cde719196",
             ["Die zerstörte Stadt Stratholme liegt in den Östlichen Pestländern, nördlich des Pestwaldes."] = "3fec7afe1fa52e91615f06103d743c2d",
             ["Diese sonnenverwöhnte Stadt ist das Zuhause der Sandfurytrolle, die für ihre besondere Rücksichtslosigkeit und ihre dunkle Mystik bekannt sind. Legenden der Trolle erzählen von einem mächtigen Schwert, genannt Sul'thraze der Peitscher, das sogar den schrecklichsten Feinden Furcht einflößen könne. Vor langer Zeit wurde dieses Schwert in zwei Teile geteilt. Derzeit gehen Gerüchte um, dass diese beiden Teile irgendwo innerhalb der Mauern von Zul'Farrak zu finden seien."] = "13f411422b98e7aa9efa1bd8d0fe3cc0",
+            ["Eine tropische Insel abseits der Küsten des Brachlands und der Marschen von Dustwallow. Ihre sichere Lage und Nähe zu Theramore haben die Insel zu einem Ort von Interesse gemacht. Die Menschensiedlung, die dort seit Ewigkeiten bestand, ist mittlerweile in die Hände der Naga gefallen.  Doch das berüchtigte Tunnelsystem hat mehr als nur den Naga Zugang zu einem einfachen Zufluchtsort gewährt."] = "deDE-f2e2e27ae079a915a6418d685d6ec12a",
             ["Einst das Juwel des nördlichen Lordaeron ist es die Stadt Stratholme in der Prinz Arthas sich gegen seinen Mentor Uther Lightbringer stellte und hunderte seiner Getreuen ermordete, von denen man glaubte, sie hätten die Seuche des Untodes eingeschleppt. Arthas' Kapitulation vor dem Lichkönig folgte alsbald. Die zertrümmerte Stadt wird nun von der untoten Geißel bewohnt - angeführt von dem mächtigen Lich Kel'thuzad, sowie einem Kontingent des Scharlachroten Kreuzzugs, das vom obersten Kreuzzügler Dathrohan geführt wird. Beide Seiten befinden sich in einer andauernden, grausigen Schlacht."] = "de30340f0f1e3452d19e8b3db3520427",
             ["Einst die Hauptstadt der Dunkeleisenzwerge ist dieses vulkanische Labyrinth nun der Sitz von Ragnaros, dem Feuerlord. Er kam hinter das Geheimnis Lebende aus Stein zu erschaffen und plant jetzt den Aufbau einer Armee von unaufhaltsamen Golems, um ihm zu helfen den gesamten Blackrock zu erobern. Besessen von dem Wunsch Nefarian und sein dämonisches Gefolge zu besiegen würde Ragnaros alles tun, um den Sieg zu erlangen."] = "be2a049bfff27090d42fa86864cded42",
             ["Einst waren sie die größte Produktionsstätte für Gold im ganzen menschlichen Reich, doch jetzt bewohnt die Bruderschaft der Defias die Todesminen, die die düsteren Tunnel nun in ihr privates Reich verwandelt haben. Es gehen Gerüchte um, dass die Diebe schlaue Goblins zwangsverpflichtet hätten, um ihnen zu helfen etwas grauenhaftes in der Tiefe der Minen zu errichten - aber was genau vermag niemand zu sagen. Die Gerüchte besagen zudem, dass der Weg zu den Todesminen durch das ruhige, bescheidene Dorf von Moonbrook führe."] = "4686c688bccad5e4e3600624db8e96a6",
@@ -7494,6 +7534,7 @@ GossipText = {
             ["Ihr müsst Geduld mit mir haben, $n. Mein Spionagebot ist da drin und arbeitet an einer heiklen Sache. Ich bin sofort bei Euch.$B$BOh, und tut mir einen Gefallen, lasst Euch nicht von Lescovar sehen... wir wollen ihn in einen Hinterhalt locken."] = "63ffa6f99e7677f212b497febf231182",
         },
         [7771] = {
+            ["Ich weiß, ich weiß, ich befinde mich hier am Ende der Welt!  Eigentlich stamme ich ja aus Ratschet, aber nachdem ich hier mit meinem Zeppelin abgestürzt war, dachte ich, ich könnte auch gleich mit den Forschungen beginnen, deretwegen ich hergekommen bin."] = "deDE-42aa3530f3973fdad393eb65def918e3",
             ["Ich weiß, ich weiß, ich befinde mich hier am Ende der Welt!$B$BEigentlich stamme ich ja aus Ratchet, aber nachdem ich hier mit meinem Zeppelin abgestürzt war, dachte ich, ich könnte auch gleich mit den Forschungen beginnen, deretwegen ich hergekommen bin."] = "012cba0ea4f7f602188cc6eee3493caa",
         },
         [7772] = {
@@ -7578,6 +7619,7 @@ GossipText = {
         },
         [7879] = {
             ["Seid gegrüßt, $C. Was kann dieser bescheidene Diener der Festung Feathermoon heute für Euch tun?"] = "9bd1329116de10f1184fdf255ad9ce76",
+            ["Seid gegrüßt, $C. Was kann dieser bescheidene Diener der Mondfederfeste heute für Euch tun?"] = "deDE-e58d4895c5201302f4fc4edec5fe942d",
         },
         [7882] = {
             ["Wir sind hier, um Profit zu machen.  Und wenn unsere Waren gestohlen werden, ist das kein Weg, Profit zu machen."] = "9a608f14db1e7dfee61fa3b4662f2a05",
@@ -7852,6 +7894,7 @@ GossipText = {
             ["Ich musste mit ansehen wie Ragnaros' Verderbnis die Herzen und Gedanken der Dunkeleisennation vergiftete. Das einst ehrwürdige Volk, dem Wahnsinn verfallen... dem Bösen.$B$BAls der Bau der Spitze abgeschlossen war, schwand mein Wunsch, bei meinem Volk zu leben. Ich verschied als Held der neuen Dunkeleisennation. Dieses Grabmal wurde mir zu Ehren hier errichtet - am Eingang zu der Stadt, die ich geplant und erbaut hatte."] = "42970ea1c51bac4df67fd4dc66fc91bf",
             ["Ironfel, mein gewaltiger Hammer, wurde dem neuen Chefarchitekten weitergegeben, Fineous Darkvire: Ein Mann mit fragwürdigen Motiven und wenig Talent.$B$BUnd hier kommt Ihr ins Spiel, $N. Ich will, dass er aufgehalten wird. Er ist so unfähig, dass er die wahre Macht von Ironfel nicht begreift; sollte ihm jedoch jemand nachfolgen, der fähig ist, das ganze Potenzial von Ironfel zu nutzen, könnten die Verheerungen, die dessen Schöpfungen über die Welt bringen würden, katastrophal sein."] = "2c2818dcbcbdbda227ed1e41d7b52a77",
             ["Seid gegrüßt, $R. Ich bin Franclorn Forgewright. Seid Ihr hier, um etwas über die Spitze und die Dunkeleisenzwerge zu lernen?"] = "ee11d419f725f323959cf1466840e61b",
+            ["Seid gegrüßt, $R. Ich bin Franclorn Schmiedevater. Seid Ihr hier, um etwas über die Spitze und die Dunkeleisenzwerge zu lernen?"] = "deDE-c347e57f453434b82ed2274641843a4a",
         },
         [8931] = {
             ["Aus denselben Ranken wie der Kral von Razorfen erwachsen, bilden die Hügel von Razorfen die traditionelle Hauptstadt der Stacheleber. Das ausgedehnte, dornige Labyrinth beherbergt ein ganzes Heer an loyalen Stachelebern, sowie deren Hohepriester - den Totenkopfstamm. Doch seit Neuestem fällt ein Schatten auf das grobe Lager. Agenten der Geißel, angeführt von einem Lich namens Amnennar der Kältebringer, übernahmen die Kontrolle über das Volk der Stacheleber und verwandelten den Dornenhaufen in eine Bastion untoter Macht."] = "ae6bac71d95fa9cc576583cb12b00b0a",
@@ -7956,6 +7999,7 @@ GossipText = {
         [9047] = {
             ["Verschwörungen allerorten, sage ich. Vielen fehlt das visionäre Denken. Sie begreifen nicht, was ich mache, und würden mich am liebsten in Vergessenheit sehen!$B$BTretet nicht in den Schmutz."] = "af91358e01b26b90df86916c42d32ec1",
             ["Was ich mache? Seht Ihr das nicht? Ich bin ein Träumer, $gwerter Herr:werte Dame;, und ich träume von einer besseren Zukunft für uns alle. Ich bin eindeutig ein Visionär.$B$BEs gibt da freilich auch jene, die uns in Banalität zu halten trachten. Ich sagte dem Erzdruiden Staghelm, dass ich ein Träumer sei, worauf er antwortete: 'Die Welt braucht auch Straßenfeger.'$B$BBis zu der Zeit, da uns die Fesseln des Banalen abgestreift werden, helfe ich dem Zirkel des Cenarius diese Dreckballen herumzuschleppen."] = "912dd407768fd71b3934d051423f5235",
+            ["Was ich mache? Seht Ihr das nicht? Ich bin ein Träumer, werter Herr, und ich träume von einer besseren Zukunft für uns alle. Ich bin eindeutig ein Visionär.  Es gibt da freilich auch jene, die uns in Banalität zu halten trachten. Ich sagte dem Erzdruiden Hirschhaupt, dass ich ein Träumer sei, worauf er antwortete: 'Die Welt braucht auch Straßenfeger.'  Bis zu der Zeit, da uns die Fesseln des Banalen abgestreift werden, helfe ich dem Zirkel des Cenarius diese Dreckballen herumzuschleppen."] = "deDE-c582bbe0460f5a2662265e58dd224726",
         },
         [9076] = {
             ["Wisset, $gPrinz:Prinzessin;... mir ist nicht nach Kommentaren, die Ihr witzig oder komisch findet. Ich bin hier, um darauf achten, dass die Forschungsarbeit des Erzdruiden wie geplant vorankommt. Ich werde alle aussondern, die nicht das Zeug haben, um meinem geliebten Zirkel des Cenarius zu dienen."] = "8e2b442664f11c1d603c1dbdef886718",
@@ -8019,19 +8063,25 @@ GossipText = {
         },
         [9270] = {
             ["Hallo $gFremder:Fremde;, willkommen in der ungezähmten, majestätischen Wildnis des Un'Goro Kraters!$B$BIch heiße Williden Marshal. Meine Schwester, unsere Gefährten und ich sind 'Marshals Expeditionen' - Wissenschaftler und Erforscher der unbekannten Wildnis Azeroths.$B$BWir haben hier ein paar Probleme in Un'Goro und bräuchten Hilfe, falls Ihr ein bisschen Zeit erübrigen könntet!"] = "e0280ea403de38a99d9f00704dc83cf8",
+            ["Hallo Fremder, willkommen in der ungezähmten, majestätischen Wildnis des Kraters von Un'Goro!  Ich heiße Williden Marschall. Meine Schwester, unsere Gefährten und ich sind 'Marschalls Expeditionen' - Wissenschaftler und Erforscher der unbekannten Wildnis Azeroths.  Wir haben hier ein paar Probleme in Un'Goro und bräuchten Hilfe, falls Ihr ein bisschen Zeit erübrigen könntet!"] = "deDE-b053dc837791a87bb25ac97c3faac828",
         },
         [9271] = {
             ["Oh, hallo! Ich bin Hol'anyee, Chefwissenschaftler und Biologe bei 'Marshals Expeditionen'. Mein Bruder und ich reisen mit unseren Gefährten durch Azeroth und erforschen seine majestätische, ungezähmte Wildnis. Es ist aufregend... aber, ähm... Ich glaube, diesmal ist es ein bisschen zu aufregend für uns!"] = "7b7f229cfbe32d4ee349cb68442a6c44",
+            ["Oh, hallo! Ich bin Hol'anyee, Chefwissenschaftlerin und Biologin bei 'Marschalls Expeditionen'. Mein Bruder und ich reisen mit unseren Gefährten durch Azeroth und erforschen die majestätische, ungezähmte Wildnis. Es ist aufregend... aber, ähm... Ich glaube, diesmal ist es ein bisschen zu aufregend für uns!"] = "deDE-b24fe240cc01759ef42cd60341c43d26",
         },
         [9272] = {
+            ["Bei allem, was Euch lieb und teuer ist, sagt mir bitte, dass Ihr uns aus diesem verlassenen Land wegbringen wollt. Ich bin zwar mit 'Marschalls Expeditionen' hier, aber ich würde Euch jeden Goldzahn in meinem Mund geben, um in Euren Rucksack klettern und diesen Ort verlassen zu dürfen."] = "deDE-f7fcb93219fdd616ef9df342f649ef7a",
             ["Bei allem, was Euch lieb und teuer ist, sagt mir bitte, dass Ihr uns aus diesem verlassenen Land wegbringen wollt. Ich bin zwar mit 'Marshals Expeditionen' hier, aber ich würde Euch jeden Goldzahn in meinem Mund geben, um in Euren Rucksack klettern und diesen Ort verlassen zu dürfen."] = "6af8b6ef78b561f72f6edeacc7a46816",
             ["Ja, ja, ich weiß, dass Dadanga keinen Rauch mag. Seinem Geruch nach zu urteilen, mag er offenbar auch keine Bäder."] = "8bd505152491e64f21b57ed618cde404",
         },
         [9273] = {
             ["Hallo, mein Name ist Petra. Das da rechts von mir ist mein Kodo Dadanga. Wir gehören zu 'Marshals Expeditionen', und zwar seit Jahren, schon seit Dadanga ein Baby war.$B$BFalls Ihr brennende Fackeln oder andere offene Flammen bei Euch habt, seid so nett und haltet sie bitte fern. Dadanga mag keinen Rauch."] = "867d631c8296e1e605606fc3dd0d84da",
+            ["Na gut... Ich kenne den Weg von und nach Gadgetzan. Ihr müsst uns nur die Bestien vom Hals halten. Ich habe Dadanga beigebracht, wie sie sich verteidigen kann, aber dem völligen Wahnsinn da draußen können wir nicht lange trotzen. Lasst mich wissen, wenn Ihr zur Abreise bereit seid, $N."] = "b5511-orc-female-warrior",
+            ["Na gut... Ich kenne den Weg von und nach Gadgetzan. Ihr müsst uns nur die Bestien vom Hals halten. Ich habe Dadanga beigebracht, wie sie sich verteidigen kann, aber dem völligen Wahnsinn da draußen können wir nicht lange trotzen. Lasst mich wissen, wenn Ihr zur Abreise bereit seid, $n."] = "b5511-orc-female-warrior",
             ["Seit wir in diesen Krater gekommen sind, hat Dadanga eine Vorliebe für die großen Blutblütensprösslinge entwickelt, die hier überall wachsen.$B$BIch bin sicher, sie würde sich über einen kleinen Imbiss freuen, falls Ihr ihr ein paar bringen möchtet..."] = "3f5d4bc764114d94d0ff2b482cd2cd8d",
         },
         [9298] = {
+            ["Hallo! Was führt Euch nach Winterquell? Dieses kalte und weite Land mag trostlos erscheinen, doch es ist ein Ort zahlreicher Geheimnisse..."] = "deDE-c8eb2754c26fa88e1679461cf438057d",
             ["Hallo! Was führt Euch nach Winterspring? Dieses kalte und weite Land mag trostlos erscheinen, doch es ist ein Ort zahlreicher Geheimnisse..."] = "0b8f51a79876c6c5d2b0c15431dd36f8",
         },
         [9299] = {
@@ -8363,6 +8413,7 @@ GossipText = {
             ["Ein Schmied hat kein leichtes Leben, aber dafür Stahl in den Knochen und Feuer im Herzen. Mein Paps war Schmied und vor ihm mein Großvater in den Schmieden unter Grim Batol. Jetzt tritt mein Sohn in ihre Fußstapfen und der Junge bereitet mir nur Ehre."] = "d8e60ce5ca29731c4ca9356a1d489a59",
             ["Ihr lernt schnell und ein guter Schmied seid Ihr obendrein. Ich würde Eure Arbeiten jederzeit absegnen. Aber ich spüre, Ihr habt immer noch etwas zu erlernen. Geht zu Bengus Deepforge, er ist ein strenger Zuchtmeister, aber einer der Besten."] = "6ff1f5911fd79355d3991c42c4b661fa",
             ["Ihr wisst mehr als ich, das steht mal fest. Ich sag Euch was, sprecht mit meinem Paps. Ihr werdet Euch beweisen müssen, aber er is' echt 'n guter Lehrmeister. Sein Name ist Rotgath. Ihr findet ihn bei den Ambossen, wo er Stahl für den alten Bengus schmiedet."] = "8cb31fa91b233530a009b37757a52a1c",
+            ["Ihr zeigt ein kleines bisschen Geschick. Genug, um ein paar Dinge zu erlernen, denke ich. Mal sehen, was ich Euch alles beibringen kann, ja?"] = "e7e02c3d3ac0a13d76cb2cf9dc565fb0",
             ["Tut mir Leid, $gBursche:Mädel;, Ihr seid der Herausforderung meines Unterrichts nicht ganz gewachsen. Geht zu meinem Sohn Groum, der freut sich bestimmt über einen neuen Lehrling."] = "bd72d5e5581d2bb7837469dfbe7b0df0",
             ["Tut mir Leid, $gJungchen:holde Maid;, aber Ihr habt einfach nicht das Grundwissen, um zu erlernen, was ich Euch lehren kann. Doch jammert nicht, geht zu meinem Schüler Rotgath, er kann Euch weiterhelfen."] = "ae2d32ca31d33d2e9a8717028c168fb8",
             ["Tut mir leid, $gBursche:Mädel;, Ihr seid der Herausforderung meines Unterrichts nicht ganz gewachsen. Geht zu meinem Sohn Groum, der freut sich bestimmt über einen neuen Lehrling."] = "bd72d5e5581d2bb7837469dfbe7b0df0",
@@ -8392,11 +8443,13 @@ GossipText = {
             ["Vorsicht, sterbliches Wesen, es kommt höchst selten vor, dass einer der geringeren Klans in dieser Zitadelle solch einen Gegenstand besitzt. Eure Suche könnte Jahrzehnte dauern. Ich schlage vor, Ihr vernichtet diese Bestien ohne Unterschied."] = "c68826894514cd6d1e1162359ae8dbdd",
         },
         [10300] = {
+            ["Hallo! Ich bin gerade von der Erkundung der Ruinen von Kel'Theril im Südwesten zurückgekehrt. Jetzt möchte ich die Wildekin erforschen, die dort oben auf dem Grat im Eulenflügeldickicht lagern.  Habt Ihr schon mit Erelas Himmelsbern in Rut'theran gesprochen? Er hat mich gebeten, hierher zu kommen, und vielleicht hat er ja auch für Euch eine Aufgabe."] = "deDE-1eaeab8e5c1b430a09a3e17dbf6adf0e",
             ["Hallo! Ich bin gerade von der Erkundung der Ruinen von Kel'Theril im Südwesten zurückgekehrt. Jetzt möchte ich die Wildekin erforschen, die dort oben auf dem Grat im Eulenflügeldickicht lagern.$B$BHabt Ihr schon mit Erelas Ambersky in Rut'theran gesprochen? Er hat mich gebeten, hierher zu kommen, und vielleicht hat er ja auch für Euch eine Aufgabe."] = "17dd87ec78f0ac1fa26bdd906869278d",
             ["Ich bereite mich gerade darauf vor, auf den Grat hinaufzusteigen, $n. Dabei könnte ich etwas Hilfe gebrauchen - wollt Ihr nicht vielleicht mit mir kommen?"] = "1e3795fa61eca0a3ad809d0994bcae39",
             ["Nochmals danke, $n! Ich freue mich sehr über unseren Fund.$B$BViel Glück noch für Euch!"] = "3c5d2a9611ce5bf150c04f924634e640",
         },
         [10301] = {
+            ["Als Angehöriger der Forscherliga suche ich hier in der Gegend nach Artefakten. Es heißt, in Winterquell gäbe es hochgradig magische Gegenstände... die meisten davon schwer bewacht."] = "deDE-9f11e09da49cde2613878a465c3a1104",
             ["Als Angehöriger der Forscherliga suche ich hier in der Gegend nach Artefakten. Es heißt, in Winterspring gäbe es hochgradig magische Gegenstände... die meisten davon schwer bewacht."] = "f694c689e77899c4faf5ac919d971f4f",
         },
         [10304] = {
@@ -8406,7 +8459,9 @@ GossipText = {
         },
         [10305] = {
             ["Erfinderei, $g mein Lieber : meine Liebe;, die besteht zu 2% aus in Flaschen abgefüllter Eingebung, zu 4% aus Sonneneinwirkung, zu 6% aus Gewittern, die sich bis zum Nachmittag legen, und zu 93% aus Rumplesnicker.$B$BWartet mal, kommt das insgesamt auf hundert raus? Ich muss hier doch irgendwo meine Notizen rumliegen haben."] = "ce950915a538ac6011289e41f41d81a8",
+            ["Erfinderei, mein Lieber $C, die besteht zu 2% aus in Flaschen abgefüllter Eingebung, zu 4% aus Sonneneinwirkung, zu 6% aus Gewittern, die sich bis zum Nachmittag legen, und zu 93% aus Rumpelkicker.  Wartet mal, kommt das insgesamt auf hundert raus? Ich muss hier doch irgendwo meine Notizen rumliegen haben."] = "deDE-73ad7fc6e44f46a94b1c4cc209403b6d",
             ["Ich werde zuletzt lachen... die werden schon sehen! Oh, hallo $C, habe dich gar nicht bemerkt."] = "688e7a178f4c5a3e69d6b3cd086d6fdf",
+            ["Ich werde zuletzt lachen... die werden schon sehen! Oh, hallo $C. Hab' Euch gar nicht bemerkt."] = "deDE-84d2a7dce6b8f5e583325a8607d453e0",
             ["Tolles Wetter hier, oder was meint Ihr?"] = "63b0c2ab50bf6fff81cba4b99f297a2e",
             ["Warum kann man nie ein Gyrochronatom finden, wenn man mal eins braucht?"] = "60bef144ff90534acfd671fd7d8e653e",
         },
@@ -8491,11 +8546,13 @@ GossipText = {
         },
         [10618] = {
             ["Hallo, $GReisender:Reisende;. Es ist selten, dass ich Besuch hier draußen bekomme.$B$BIch heiße Rivern und ich bilde die Frostsäbler von Winterspring zu Reittieren aus.$B$BDiese Katzen sind die wildesten aller Säbler und am schwierigsten zu zähmen. Nur jemand, der aufs Höchste geachtet wird und dieses Vertrauen auch verdient, darf den Versuch unternehmen, auf einer von ihnen zu reiten.$B$BEin solches Reittier verkaufe ich nicht einfach so jedem dahergelaufenen Abenteurer; oh nein, Ihr müsst hart dafür arbeiten und Euch nicht nur meine Anerkennung, sondern auch die der Säbler verdienen."] = "36c8e9c4ac3bcc7350a02ddb82c11cbc",
+            ["Hallo, Reisender. Es ist selten, dass ich Besuch hier draußen bekomme.  Ich heiße Rivern und ich bilde die Frostsäbler von Winterquell zu Reittieren aus.  Diese Katzen sind die wildesten aller Säbler und am schwierigsten zu zähmen. Nur jemand, der aufs Höchste geachtet wird und dieses Vertrauen auch verdient, darf den Versuch unternehmen, auf einer von ihnen zu reiten.  Ein solches Reittier verkaufe ich nicht einfach so jedem dahergelaufenen Abenteurer; oh nein, Ihr müsst hart dafür arbeiten und Euch nicht nur meine Anerkennung, sondern auch die der Säbler verdienen."] = "deDE-f3723061acdf3c78c67c2e9ca8b9f43c",
         },
         [10637] = {
             ["Die Thoriumbruderschaft verschwendet ihre Zeit nicht mit Termiten. Hinfort mit Euch!"] = "807f545aa510396b39fd74ed72c9abcb",
             ["Für einen Handwerker von meinem Format ist das ein ganz einfacher Vorgang.$B$BDas Schwierigste bei der Herstellung von Gegenständen aus der Haut und den Panzern von Tieren ist die Beschaffung besagter Teile. Wenn Ihr mir also eine makellose Haut dieser Bestie brächtet, dann könnte ich Euch mehrere unterschiedliche, mächtige Gegenstände daraus herstellen."] = "5c51b2b4d2e369e2c9b1c95f23c50db1",
             ["Ich würde sagen, die Chancen, ein solches Stück zu bekommen, stehen bei eins zu einer Million! Eine solche Haut bekommt man nur einmal im Leben. Selbst die diszipliniertesten Fachleute müssten zweifellos Hunderte von Fehlschlägen hinnehmen, ehe es ihnen gelänge, die Bestie so zu häuten, dass sie ein makelloses Exemplar erhielten."] = "8a0cd35a24d37645220db16398cde660",
+            ["Was habt Ihr denn da, $N?  <Malyfous deutet auf die ungebrannten Plattenstulpen, die aus Eurem Pack hängen.>"] = "deDE-3760c79f6559f67660038dc422d6f7e5",
             ["Wenn Ihr mir tatsächlich die Haut der Bestie brächtet? Tja... Ich werde es Euch zeigen..."] = "dcf2194937d4f71a8dcd75edc4a3df89",
         },
         [10666] = {
@@ -8556,6 +8613,7 @@ GossipText = {
         },
         [10782] = {
             ["Willkommen in Stormwind! Ich bin ein Beamter der Stadt und helfe den Bürgern durch meine Arbeit im Volkszählungsbüro. Wenn Ihr jemanden Bestimmtes finden müsst, dann kann ich Euch vielleicht helfen. Mit arkanen Mitteln und dank strengster geistiger Disziplin bin ich in der Lage, auf diese Aufzeichnungen zuzugreifen.$B$BWenn Ihr also meine Dienste wünscht, so sprecht!"] = "8954229236666e51889cd5c64bc6eeb5",
+            ["Willkommen in Sturmwind! Ich bin ein Beamter der Stadt und helfe den Bürgern durch meine Arbeit im Volkszählungsbüro. Wenn Ihr jemanden Bestimmtes finden müsst, dann kann ich Euch vielleicht helfen. Mit arkanen Mitteln und dank strengster geistiger Disziplin bin ich in der Lage, auf diese Aufzeichnungen zuzugreifen.  Wenn Ihr also meine Dienste wünscht, so sprecht!"] = "deDE-29967a4335a3bbcf35699e2a72ed2d6c",
         },
         [10837] = {
             ["Willkommen an der Front, $C. Politiker mögen ja vielleicht an einem Tag untereinander gemeinsame Sache machen und am nächsten Tag Ranke gegeneinander schmieden, aber so etwas können wir uns hier nicht leisten. Dies ist das Bollwerk, hier kämpfen wir jeden Tag erneut um unser überleben.$B$BWenn Ihr hergekommen seid, um Euch als $GHeld:Heldin; zu beweisen, dann werdet Ihr hier reichlich Gelegenheit dazu haben... vor allem, sobald wir auf Andorhal vorstoßen - auf Andorhal und auf die bösartige Macht, die dort die Geißel kontrolliert."] = "4ac4718c375b9ac2eb798b72c74e2c6a",
@@ -8564,6 +8622,7 @@ GossipText = {
         },
         [10838] = {
             ["Willkommen an der Front, $C. Das Königreich Stormwind und seine Verbündeten haben mich hierher geschickt, um der wachsenden Bedrohung durch die Geißel zu begegnen. Hier auf der Chillwindspitze kämpfen wir jeden Tag erneut um unser Überleben.$B$BWenn Ihr hergekommen seid, um Euch als $GHeld:Heldin; zu beweisen, dann werdet Ihr hier reichlich Gelegenheit dazu haben... vor allem, sobald wir auf Andorhal vorstoßen - auf Andorhal und auf die bösartige Macht, die dort die Geißel kontrolliert."] = "7204425271757ed24a2756a3d1593f28",
+            ["Willkommen an der Front, $C. Das Königreich Sturmwind und seine Verbündeten haben mich hierher geschickt, um der wachsenden Bedrohung durch die Geißel zu begegnen. Hier im Zugwindlager kämpfen wir jeden Tag erneut um unser Überleben.  Wenn Ihr hergekommen seid, um Euch als Held zu beweisen, dann werdet Ihr hier reichlich Gelegenheit dazu haben... vor allem, sobald wir auf Andorhal vorstoßen - auf Andorhal und auf die bösartige Macht, die dort die Geißel kontrolliert."] = "deDE-5acca86faf4f8d9c31b9263fcf436ba1",
         },
         [10839] = {
             ["Seid gegrüßt. Ich bin Offizier Garush, und ich bin stolz darauf, Mitglied einer weltweiten Organisation namens Argentumdämmerung zu sein. Wir haben uns einer einzigen Sache verschrieben, und zwar dem schnellen und gnadenlosen Kampf gegen jedes Element des Bösen, das in Azeroth auftaucht, ganz gleich wo. Wir sind keine politische Organisation und möchten das auch nie werden. Wie gesagt verfolgen wir nur ein einziges Ziel, und für dieses Ziel ist sowohl die Allianz als auch die Horde unser Freund. Es sind Freunde, die uns dabei helfen, das Böse auszumerzen!$B$BFür die Dämmerung, $Gmein Bruder:meine Schwester;!"] = "571e467e9d1b4d0f258ad53d2287f355",
@@ -8656,6 +8715,7 @@ GossipText = {
             ["Netter Versuch, aber Ihr braucht etwas mehr Erfahrung, bevor ich Euch ausbilden kann! Zurück in den Schützengraben!"] = "1b37830fe8480ed6bd57b3d834cd2310",
         },
         [11019] = {
+            ["Hallo, $C. Ich bin Jessir Mondsichel. Ich komme aus Darnassus und bin auf der Suche nach zwei Freunden, die im Teufelswald nach Hinweisen auf den Schattenrat Ausschau halten wollten.  Es scheint, als versuchten diese üblen Kreaturen, die ja für einen Großteil des Leidens des Orcvolkes verantwortlich sind, wieder etwas von ihrer Macht zurückzugewinnen.  Meine Freunde gingen nach Jaedenar, um ein für alle Male festzustellen, was dort vorging oder eben nicht.  Ich hatte erwartet, sie hier vorzufinden, als ich ankam, aber jetzt sind sie schon mehrere Tage überfällig."] = "deDE-333373f06ef791247e9ff4352752537a",
             ["Hallo, $C. Ich bin Jessir Moonbow. Ich komme aus Darnassus und bin auf der Suche nach zwei Freunden, die im Teufelswald nach Hinweisen auf den Schattenrat Ausschau halten wollten.$B$BEs scheint, als versuchten diese üblen Kreaturen, die ja für einen Großteil des Leidens des Orc-Volkes verantwortlich sind, wieder etwas von ihrer Macht zurückzugewinnen.$B$BMeine Freunde gingen nach Jaedenar, um ein für alle Male festzustellen, was dort vorging oder eben nicht.$B$BIch hatte erwartet, sie hier vorzufinden, als ich ankam, aber jetzt sind sie schon mehrere Tage überfällig."] = "01ed61117dd6f345c1893b55ba7c3e87",
         },
         [11025] = {
@@ -9285,6 +9345,7 @@ GossipText = {
             ["Gewiss, $n.$B$BIhr müsst mir nur sagen, über welchen Ruf Ihr mehr erfahren möchtet."] = "95455c097e5501d0311f370c9de61cc0",
             ["Schließt Euch dem Kampf gegen das Böse an! Nehmt heute noch die Anstecknadel der Argentumdämmerung entgegen!"] = "b6877-dwarf-female-guard",
             ["Seid gegrüßt, $C. Mein Name ist Miranda Breechlock, und bin eine der wenigen offiziellen Rüstmeisterinnen für Ausrüstung und Material der Dämmerung.$B$BWenn Ihr in unserem Auftrag das Böse bekämpft - und Euch damit unseren Respekt und unser Vertrauen verdient -, erhaltet Ihr von Fürst Zverenhoff Ehrenmarken. Diese Marken kann man auf zweierlei Art verwenden: entweder, um Euer Ansehen in unseren Reihen zu verbessern, oder um sie als Zahlungsmittel beim Erwerb von besonderen Gegenständen einzusetzen.$B$BIhr werdet sehen: Je mehr Ansehen Ihr bei der Dämmerung erlangt, umso mehr Gegenstände stehen Euch zur Verfügung."] = "76e62df07e05db88a7485a8b88c9987d",
+            ["Seid gegrüßt, $C. Mein Name ist Miranda Knackschloss, und bin eine der wenigen offiziellen Rüstmeisterinnen für Ausrüstung und Material der Dämmerung.  Wenn Ihr in unserem Auftrag das Böse bekämpft - und Euch damit unseren Respekt und unser Vertrauen verdient -, erhaltet Ihr von Fürst Zverenhoff Ehrenmarken. Diese Marken kann man auf zweierlei Art verwenden: entweder, um Euer Ansehen in unseren Reihen zu verbessern, oder um sie als Zahlungsmittel beim Erwerb von besonderen Gegenständen einzusetzen.  Ihr werdet sehen: Je mehr Ansehen Ihr bei der Dämmerung erlangt, umso mehr Gegenstände stehen Euch zur Verfügung."] = "deDE-3856a35ca546d23f6152a520e5360110",
         },
         [11548] = {
             ["Da Ihr mir geholfen habt, sage ich Euch nun, was ich über dieses Land und die Dinge, die es hier zu sehen gibt, weiß. Mein Wissen ist nicht groß, doch vielleicht kann ich einige Dinge aufzeigen, die jemanden wie Euch möglicherweise interessieren könnten."] = "898b582dd44193bf71686d4995bc5367",
@@ -9293,6 +9354,7 @@ GossipText = {
             ["Es heißt, im Norden lebe ein mächtiger Magier, ein Mensch, der aus irgendeinem unbekannten Grund Wache über das Land hält. Ich bin selbst noch nicht dorthin gereist, aber es heißt, dass Gäste dort jederzeit willkommen seien und sogar seine Gunst gewinnen könnten, wenn sie bereit sind, Aufträge für ihn zu erledigen."] = "ce97a3f0d9b87cbf8e4913c174a68681",
             ["In den letzten Jahren habe ich mit angesehen, wie den Furbolgs schreckliche Dinge widerfahren sind - sie waren Opfer in vielerlei Hinsicht. Doch was aus diesem Stamm geworden ist, weiß ich nicht so recht. Wurden sie von derselben Seuche verderbt, die auch über den Teufelswald gekommen ist? Oder sind sie vielleicht einfach wütend darüber, was ihrem einst friedlichen Volk widerfahren ist, und versuchen sich lediglich zu verteidigen? Wie dem auch sei, die meisten von ihnen geben sich allen, die in ihr Gebiet eindringen, gegenüber feindlich."] = "b660919fd15bb4acba5ab26eedc550ac",
             ["Mein Wissen ob die Lehren der Nachtelfen ist zwar nur begrenzt, aber es heißt, dass vor langer Zeit - damals, als den Nachtelfen die Kunst des Wirkens von Arkanzaubern noch heilig war - dass jedenfalls damals Azshara die Größte von ihnen allen war. Sie war die Königin und eine wunderschöne Frau. Doch leider sollte sich ihre Sucht nach dem Arkanen eines Tages als Katalysator für die schlimmsten Ereignisse in der Geschichte dieser Welt erweisen."] = "cadc0e431f4794433c9f20b321f3f84d",
+            ["Seid gegrüßt, $C.  Die Schildwachen da drüben haben mir erlaubt, mich in ihrem Lager aufzuhalten, aber ich musste ihnen versprechen, dass es keinen Ärger geben würde. Ich bin sicher, Ihr versteht, dass hier ein wenig... Diplomatie angebracht ist, ja?  Ich untersuche gewisse Störungen, denen das Land unterworfen ist, und weil dies auch ihre Sache fördert, stimmten die Schildwachen zu, dass meine Gegenwart hier der unsicheren Allianz zwischen allen Völkern von Azeroth nur zugutekommen könne. Wenn Ihr mir helfen möchtet, dann weiß ich das zu schätzen, aber dennoch: Versucht bitte, keinen Ärger zu verursachen."] = "deDE-3303d5537c7a304bef98d4646b617285",
             ["Seid gegrüßt, $C.$B$BDie Schildwachen da drüben haben mir erlaubt, mich in ihrem Lager aufzuhalten, aber ich musste ihnen versprechen, dass es keinen Ärger geben würde. Ich bin sicher, Ihr versteht, dass hier ein wenig... Diplomatie angebracht ist, ja?$B$BIch untersuche gewisse Störungen, denen das Land unterworfen ist, und weil dies auch ihre Sache fördert, stimmten die Schildwachen zu, dass meine Gegenwart hier der unsicheren Allianz zwischen allen Völkern von Azeroth nur zugute kommen könne. Wenn Ihr mir helfen möchtet, dann weiß ich das zu schätzen, aber dennoch: Versucht bitte, keinen Ärger zu verursachen."] = "f54143d6861ddef271769d60b550b493",
         },
         [11554] = {
@@ -9335,6 +9397,7 @@ GossipText = {
             ["Meine Familie arbeitete früher im Sägewerk von Northridge - das liegt in dem Gebiet, wo heute die westlichen Pestländer sind. Sie arbeiteten für die Familie Dumah, aber jetzt hat der Scharlachrote Kreuzzug das Sägewerk zusammen mit dem Rest von Hearthglen einfach übernommen!$B$BIch werde nicht ruhen noch rasten, ehe diese Eiferer nicht von Azeroths Angesicht getilgt worden sind."] = "14f0d1fdd7afc2ea46056b354eced4c0",
         },
         [11616] = {
+            ["Vor langer Zeit, vor dem letzten großen Krieg, führte mein Vater das Sägewerk des Nordkamms. Das Sägewerk war sein ganzes Leben, es war sein Ein und Alles. Doch dann kam der Krieg, und so sehr ihn das auch schmerzte, wir mussten nach Sturmwind flüchten.  In jenen Tagen verloren wir eine ganze Reihe von Freunden und Verwandten, und es schmerzt mich zu wissen, dass der Scharlachrote Kreuzzug das Sägewerk für seine eigenen Zwecke mit Beschlag belegt hat.  Deswegen bin ich zurückgekommen."] = "deDE-5ad5e6d971e089b0a85c8e32c9a00899",
             ["Vor langer Zeit, vor dem letzten großen Krieg, führte mein Vater das Sägewerk von Northridge. Das Sägewerk war sein ganzes Leben, es war sein Ein und Alles. Doch dann kam der Krieg, und so sehr ihn das auch schmerzte, wir mussten nach Stormwind flüchten.$B$BIn jenen Tagen verloren wir eine ganze Reihe von Freunden und Verwandten, und es schmerzt mich zu wissen, dass der Scharlachrote Kreuzzug das Sägewerk für seine eigenen Zwecke mit Beschlag belegt hat.$B$BDeswegen bin ich zurückgekommen."] = "09280c8a100dbf6ab274fcbdf0803b69",
         },
         [11625] = {
@@ -9510,6 +9573,7 @@ GossipText = {
         [12196] = {
             ["Aus denselben Ranken wie der Kral von Razorfen erwachsen, bilden die Hügel von Razorfen die traditionelle Hauptstadt der Stacheleber. Das ausgedehnte, dornige Labyrinth beherbergt ein ganzes Heer an loyalen Stachelebern, sowie deren Hohepriester - den Totenkopfstamm. Doch seit Neuestem fällt ein Schatten auf das grobe Lager. Agenten der Geißel, angeführt von einem Lich namens Amnennar der Kältebringer, übernahmen die Kontrolle über das Volk der Stacheleber und verwandelten den Dornenhaufen in eine Bastion untoter Macht."] = "d204a8a00341a429174e0dbb644ab882",
             ["Das Kloster war einst eine Stätte der Studien und Erleuchtung. Mit der Erhebung der untoten Geißel während des Dritten Krieges wurde das friedvolle Kloster in eine Festung für den fanatischen Scharlachroten Kreuzzug umgewandelt. Die Kreuzzügler sind gegenüber allen nicht-menschlichen Völkern sehr intolerant, egal ob sie der Allianz oder anderen Mitgliedern zugehörig sind oder nicht. Sie glauben, dass jegliche und praktisch alle Ausgestoßenen potentielle Träger der untoten Seuche sind - und somit getötet werden müssen."] = "b4ca0c190cfd0a68f67e69a9ad1ec76b",
+            ["Das Königreich von Dalaran befindet sich westlich des Alteracgebirges. Begebt Euch zu den Feldern von Hillsbrad und reist nach Norden. Ihr solltet die hochragenden Türme der Kirin Tor nicht übersehen können."] = "deDE-ecf0bc8ff85c9663391b23befb56fb86",
             ["Das Scharlachrote Kloster liegt in den Hügeln nordöstlich von Tirisfal."] = "3549cdf0ffdc4b960c88a13a92c251c5",
             ["Das Verlies ist ein Hochsicherheitsgefängniskomplex, das unterhalb des Kanaldistrikts in Stormwind zu finden ist. Von Aufseher Thelwater überwacht, bildet das Verlies das Zuhause von unbedeutenden Ganoven, politischen Aufständischen, Mördern und einer Reihe der gefährlichsten Kriminellen im ganzen Land. Kürzlich führte eine Revolte der Insassen zu einem enormen Tumult im Verlies - die Wachen wurden vertrieben und die Häftlinge bewegen sich nun frei herum."] = "39d92fa9357e241705910cea426d1baf",
             ["Das Verlies von Stormwind liegt nahe des Magieviertels in Stormwind."] = "5a680486b1eed5318ac671810b927e65",
@@ -9816,6 +9880,7 @@ GossipText = {
         },
         [13283] = {
             ["Die Orcs haben viele verschlossene Vorratskisten im Immerruhsee im Rotkammgebirge versenkt."] = "b9566-human-male-official",
+            ["Die duale Talentspezialisierung ermöglicht Euch die Aktivierung von zwei Talentsets. Ihr könnt zwischen diesen beiden Spezialisierungen einfach hin- und herwechseln. Wenn Ihr zwischen den Sets wechselt, bekommt Ihr auch Zugriff auf ein zweites Set von Aktionsleisten. Wenn Ihr Euch im Kampf befindet, ist das Wechseln nicht möglich. Ein Wechsel wird Eure vorhandenen Ressourcen verbrauchen."] = "b33761-human-male-official",
             ["Durch rigoroses Abtrainieren musste ich vielen Schülern das abgewöhnen, was sie bisher gelernt hatten, damit ich sie von neuem unterrichten konnte. Der Dienst, den ich anbiete, ist jedes Mal schwieriger durchzuführen. Aus diesem Grunde wird er mit jeder Umschulung teurer. Wünscht Ihr, dass ich Euch die Talente nehme, die Ihr erlernt habt?"] = "f6708bdc5d32f47f0eaf4fce7cf2764c",
             ["Ich glaub nicht, dass Ihr irgendwas lernen wollt, was ich Euch beibringen kann. Ein $C kann Euch da wohl besser als Lehrer dienen."] = "0fac9f50e1fb5c48f7301ce81e131b5f",
             ["Ihr seht aus wie jemand, in dessen Gegenwart ich auf meinen Geldbeutel achten sollte. Kann ich Euch mit etwas behilflich sein?"] = "8ad40600a7b98e4dedc4ac4c244156c2",
@@ -10279,7 +10344,7 @@ GossipText = {
             ["Der Kral von Razorfen liegt bei der Südspitze des Brachlands, an der westlichen Seite der Straße."] = "4fc4c9e5597410fff374cd47a78e0c11",
             ["Der Ragefireabgrund befindet sich in den Tiefen der Kluft der Schatten, im Herzen Orgrimmars."] = "98b3652c532519a70698096ec3304949",
             ["Der Ragefireabgrund besteht aus einem Netzwerk an vulkanischen Höhlen, der sich unterhalb der Kluft der Schatten, in Orgrimmar befindet. Seit neuestem kursieren Gerüchte, das ein Kult, der dem demonischen Schattenrat loyal gegenübersteht, sich in den feurigen Tiefen niedergelassen hat. Diese Kult, der als der der Burning Blade bekannt ist, bedroht die Herrschaft Durotars. Viele glauben, dass der Kriegshäupling Thrall bereits über die Existenz der Burning Blade informiert ist und beschlossen hat sie vorerst nicht auszurotten, in der Hoffnung sie führten ihn vielleicht direkt zum Schattenrat."] = "adf1d697d358d75c99edae4134347af2",
-            ["Der Versunkene Tempel liegt inmitten eines großen Sees in den östlichen Sümpfen des Elends."] = "0ee26cb053b6fb8ce56085429073d58a",
+            ["Der Versunkene Tempel liegt inmitten eines großen Sees in den östlichen Sümpfen des Elends."] = "b9935-ogre-male-standard",
             ["Die Blackfathom-Tiefen befinden sich am nördlichen Ende des Zoramstrands entlang der Küste von Ashenvale."] = "9ec53ea33fa1f87cf4f2579dfbfedc6c",
             ["Die Burg Shadowfang befindet sich im südlichen Silberwald, leicht nördlich von Pyrewood."] = "45f2ff59f8b658974ed2d4c53aeb950d",
             ["Die Hügel von Razorfen liegen weit im Süden des Brachlands, auf der östlichen Seite der Straße."] = "e0c08594b7d3186042e7ea1e436cd7db",
@@ -10340,6 +10405,7 @@ GossipText = {
             ["Die Theorie, die hinter all dem steckt, ist, dass wir Euch - wo immer Ihr auch sein mögt - vollständig mit einer gewaltigen Explosion zerstören, diese Partikel durch einen dimensionalen Riss senden und Euch dann bei dieser Maschine hier reimplodieren. Blitztransport! Es mag vielleicht nicht IMMER funktionieren, aber was für ein Goblin-Ingenieur seid Ihr denn! Sollte Überleben Eure oberste Priorität sein, dann könntet Ihr niemals ein richtiger Goblin-Ingenieur sein! Hier ist die Anleitung, die Ihr zur Erstellung und Erprobung des Dimensionszerfetzers brauchen werdet!"] = "dfd0c3400fd8ac2bb161ce6bba353f92",
             ["Es ist schön einen Ingenieurskollegen zu treffen, der sich an die Herstellung des Geräts wagt. Hah, wir Goblin-Ingenieure lachen doch über die Gefahren unserer Zunft!"] = "8f5aefe9123fb8887c7b7bb32250448a",
             ["Ich habe gerade einen neue Dimensionale Implosionsmatrix fertiggestellt, die mich weit über meine wildesten Goblinträume hinaus reich machen wird! Ich brauche lediglich einen talentierten Goblin-Ingenieur, der einen passenden Dimensionszerfetzer baut und es dann ausprobiert!"] = "0c3633a7d4f6e9b798ba0e339ff2765c",
+            ["Ich habe gerade einen neue dimensionale Implosionsmatrix fertig gestellt, die mich weit über meine wildesten Goblinträume hinaus reich machen wird! Ich brauche lediglich einen talentierten Gobliningenieur, der einen passenden Dimensionszerfetzer baut und es dann ausprobiert!"] = "deDE-bcb0087f8d9ac1d227bb3dd0be46a6af",
         },
         [14743] = {
             ["Falls Ihr Ideen habt, wie man dieses Gerät noch verbessern könnte, lasst es mich wissen!"] = "34aa769372e7eb86724070a5f14c6f0a",
@@ -10631,6 +10697,9 @@ GossipText = {
         [15127] = {
             ["Ich bin Samuel Hawke, der Hauptlieferant für den Bund von Arathor hier im Arathibecken. Wenn sich Euer Ansehen bei uns verbessert, werde ich Euch eine ausgezeichnete Auswahl an Waren anbieten, die für Euch von Nutzen sein könnten. Solltet Ihr eine Reparatur Eurer Gegenstände benötigen, so werde ich Euch auch diesen Dienst gewähren."] = "2b18d0f222c8e7658616bae3c1e5d0a2",
             ["Um diesen Kampf zu gewinnen, können wir nicht tatenlos herumsitzen und einfach warten, dass der Sturm uns erfasst. Wir müssen zuschlagen, hart und schnell oder Arathi wird nie wieder unser sein."] = "b10383-human-male-warrior",
+        },
+        [15165] = {
+            ["Liebling, für diese Schuhe könnte man sterben! Das meine ich wörtlich. Wen hast du dafür umgebracht?"] = "deDE-8b846d5a249ef41af0fc6ab2bd6e787b",
         },
         [15169] = {
             ["Ich wurde schon hunderte Male getötet, doch wache ich immer wieder hier auf, lebendig. Einige behaupten, ich sei verflucht, andere jedoch..."] = "06b81739f0bafcfd039de7bee1020205",
@@ -10934,7 +11003,7 @@ GossipText = {
             ["Wir haben alle benötigten Vorräte angesammelt, $C. Die gesamten Materialien werden bereits zur Burg Cenarius transportiert und wir nehmen an, dass die letzten Lieferungen im Laufe des Tages dort eintreffen werden. Dann steht dem Krieg in Ahn'Qiraj nichts mehr im Wege und irgendein schwachsinniger Idiot kann losgeschickt werden, um den Gong an den Toren von Ahn'Qiraj zu schlagen."] = "b11241-scourge-male-dark",
         },
         [15526] = {
-            ["Für mich war der Grund des Ozeans immer ein sehr friedlicher Ort."] = "b11086-model-531",
+            ["Für mich war der Grund des Ozeans immer ein sehr friedlicher Ort."] = "b11086-human-female-standard",
         },
         [15532] = {
             ["Die Vorbereitungen sind nun abgeschlossen, $C. Wir erwarten nur noch die Ankunft der letzten Materialien in Silithus, welche in weniger als einem Tag ankommen sollten. Sobald dort alles organisiert ist, wird jemand mit dem Szepter der Sandstürme den Gong auf der Skarabäushöhe schlagen müssen. Dann wird der Krieg von Ahn'Qiraj beginnen. Möge die Erdenmutter über uns wachen."] = "b11250-tauren-female-official",
@@ -11534,6 +11603,7 @@ GossipText = {
             ["Ihr habt mich von Euren noblen Absichten überzeugt, $N, und es gebührt Euch meine Dankbarkeit dafür, dass Ihr den Mitgliedern meines ehemaligen Söldnerbundes, des Bundes der verhüllten Klinge, helfen wollt.  Lasst mich sehen, was gibt es als Nächstes zu tun?"] = "deDE-5088b8f3396baf6d55f5228e897efc3d",
             ["Ihr habt mich von Euren noblen Absichten überzeugt, $n, und es gebührt Euch meine Dankbarkeit dafür, dass Ihr den Mitgliedern meines ehemaligen Söldnerbundes, des Bundes der verhüllten Klinge, helfen wollt.$B$BLasst mich sehen, was gibt es als Nächstes zu tun?"] = "b11775-gnome-male-standard",
             ["Ihr könnt mich sehen? Ihr habt ja keine Ahnung, wie ich hier normalerweise ignoriert werde, weil mich niemand sehen kann. Wie erfrischend, endlich mal jemanden zum Reden zu haben!$B$BSo, Ihr wurdet also von einem überlebenden Mitglied meines ehemaligen Söldnerbundes geschickt, habe ich Recht? Natürlich habe ich Recht!$B$BAber jetzt genug der Plauderei, wir haben eine Menge Arbeit vor uns, wenn wir alles wieder in Ordnung bringen und Lord Valthalaks Seele wiederherstellen wollen!"] = "d8a5cf6d252aa70c9685e327fb97066f",
+            ["Ihr macht wohl Witze, oder? Okay, okay, keine Panik. Als ich es mit den Komponenten eingestimmt habe, habe ich mich gleichzeitig auch auf es abgestimmt. Ich sollte in der Lage sein, es von wo auch immer Ihr es verloren habt wieder herbeizubeschwören.  Seid Ihr auch ganz sicher, dass Ihr es verloren habt? Habt Ihr in all Euren Taschen und der Bank nachgeschaut?"] = "deDE-a19eb2fc3f80cb68c1fef195daedadb2",
             ["Im Prinzip ist die Sache recht simpel, $N. Mein Söldnerbund, der Bund der verhüllten Klinge, hat damals einfach den falschen Auftrag zur falschen Zeit angenommen.$B$BWir wurden von einem Goblinschmuggler aus Booty Bay, einem gewissen Gremnik Rizzlesprang, angeheuert, der es auf Lord Valthalaks Zauberbuch abgesehen hatte. Vielleicht eine alte Fehde? Wir werden es wohl nie erfahren, da Gremnik vor kurzem von einer Gruppe von Valthalaks spektralen Assassinen getötet wurde. Sie können wirklich verdammt tödlich sein, wenn sie in einer Gruppe auftreten.$B$BWo war ich?"] = "719549680790d3f20c149ecbf7c7c9a1",
             ["Immer mit der Ruhe!$B$B<Bodley grummelt etwas über die Ungeduld der Lebenden>$B$BWie ich schon sagte, Lord Valthalak und die, durch seine dunkle Nekromantie beschworenen, spektralen Assassine fielen über uns her. Wir waren zu diesem Zeitpunkt in keinster Verfassung zu Kämpfen, also flohen wir. Ich erinnere mich noch daran, wie Mor Grayhoof, einer unserer Druiden, ausrutschte und in die Tiefen der unteren Blackrockspitze hinabfiel.$B$BUnd der Rest ist Geschichte."] = "6952da64d9a42837f0f8a0e8e30b1e67",
             ["Kein Grund zu betteln, ich bin fast mit der Geschichte fertig.$B$BUnser ganzer Bund war also in dieser riesigen Kammer und stritt sich um das Amulett. Ihr wisst ja, wie es da drin echot. Am Ende haben wir es in drei Stücke aufgeteilt und darum gewürfelt, so dass verschiedene Leute unseres Bundes eines der Stücke bekamen.$B$BAn den Rest kann ich mich nicht mehr genau erinnern, da genau zu diesem Zeitpunkt auf einmal Lord Valthalaks Geist erschien und all diese spektralen Assassine auf uns hetzte."] = "58af390eae1d4f73c7b54ed1448a76db",
@@ -11648,6 +11718,7 @@ GossipText = {
         },
         [16197] = {
             ["$C, seht was sie unserem geliebten Land angetan haben. Die Geißel muss vernichtet werden!"] = "deDE-3a669702005471d67a187aa0e43867f2",
+            ["Die Lage ist düsterer, als viele es bis jetzt glauben wollten. Die Verlassenen sind hier, um uns im Kampf gegen unseren gemeinsamen Feind, die Geißel, beizustehen.  Glaubt mir, wenn ich Euch Folgendes sage: ohne sie wären die Geisterlande bereits verloren und die Geißel hätte den Immersangwald schon längst gänzlich eingenommen!  Wir brauchen Eure Hilfe mehr als alles andere, wenn wir unser einst so stolzes Land wiedererobern wollen!"] = "deDE-d01cf0e4a5bc348733b1658ebc7988d5",
             ["Manchmal habe ich das Gefühl, als würde ich nie mehr ein einfacher Beamter im Dienst von Dame Auriferous sein. Der Krieg lässt mich nicht los.  Glücklicherweise gibt es da noch solche wie Euch, die darauf brennen, Quel'Thalas wieder in seiner ursprünglichen Schönheit zu sehen. Zerstört die Geißel, $C! Zerstört sie mit allem, was in Eurer Macht steht!"] = "deDE-e9d5e0b944f9590e181fce9cc15e5303",
         },
         [16198] = {
@@ -12124,6 +12195,9 @@ GossipText = {
             ["Greetings, $N. I am Johnny McWeaksauce. I am used as a tool by developers to carry out specific functions for the purpose of testing. For this test period, I am set to do two specific things:$B$B(1) Flag you as having done the Naxxramas attunement quest so that you are able to accept the next quest, 'Echoes of War' from Commander Eligor Dawnbringer. You must first complete that quest to be able to access the quests for your Tier 3 armor set.$B$B(2) Teleport you to Naxxramas.$B$BWhat is it that you require?"] = "38921cd829ce0256aece4a48c2339b21",
             ["Hallo, $N. Wie ich sehe, seid Ihr bereits so markiert, als hättet Ihr die Quest, die Euch Zugang zu Naxxramas gewährt, bereits abgeschlossen. Sprecht mit Kommandant Eligor Dawnbringer bei der Kapelle des hoffnungsvollen Lichts in den östlichen Pestländern, um die Quest 'Echo des Krieges' zu erhalten. Ihr müsst diese Quest zunächst abschließen, um die Folgequest für Euer Rang 3-Rüstungsset starten zu können.$B$BIch kann Euch direkt nach Naxxramas teleportieren. Alternativ könnt Ihr auch das Portal im Westen des Pestwalds verwenden."] = "6a5bb71550a304cc28b7d2bae4771a81",
         },
+        [17089] = {
+            ["Als der anscheinend einzige Überlebende der 'Zerschlagenen' sehe ich es als meine Aufgabe an, die schamanistischen Lehren von Weissager Nobundo fortzuführen."] = "deDE-2409ce0da9dfa349e8a9d1f0c6a4bed3",
+        },
         [17209] = {
             ["Keine Sorge... meine Greifen sind vielleicht nicht mehr so sattelfest, aber sie werden Euch noch immer getreu an Euer Ziel bringen. Also... zu welchem Turm möchtet Ihr?"] = "8c3e5d1b67a507ae3bf5d583b20cea89",
         },
@@ -12183,6 +12257,12 @@ GossipText = {
             ["Ich habe es schon immer gemocht, Dinge zu sortieren und zu organisieren. Ich glaube, das kommt von meiner Mutter."] = "deDE-53cb8c80a0ed59b178728b73571c53ae",
             ["Neue Pflanzenarten zu untersuchen ist sehr wichtig für unsere Expedition. Und nicht nur die essbaren oder medizinisch nützlichen.  Pflanzen sind die Grundlage für viele andere Formen von Leben auf dieser Welt. Sie zu verstehen hilft uns, die Natur als Ganzes zu verstehen."] = "deDE-19a186c2b3bb441029eaf6b7d32bb97c",
         },
+        [17956] = {
+            ["Die Druiden beschützen mich vor den Naga und den bösartigen Verirrten. Dafür unterrichte ich sie über die Pflanzen und Tiere der Marschen."] = "deDE-75431f75f4211e88e37e16cfa81b3e43",
+        },
+        [18008] = {
+            ["Willkommen in der Oreborzuflucht, Freundin. Ihr habt hier nichts zu fürchten. Wir sind Zerschlagene, aber nicht Eure Feinde.  Ich bin Ikuti von den Kurenai, einer Gruppe Zerschlagener, die wieder Verbindung zu den Draenei und ihren neuen Verbündeten aufnehmen wollen."] = "deDE-bb4ab43b38c3232cb52c07609bdc9656",
+        },
         [18015] = {
             ["Als ich das erste mal Pilze gesehen haben, die höher als Häuser waren, war ich mir nicht mehr so sicher, diesen Ort meine Heimat nennen zu können. Nach einer Weile fällt das aber gar nicht mehr auf."] = "deDE-f774c84bcb429b733bf3fa9fa806fc46",
         },
@@ -12194,6 +12274,12 @@ GossipText = {
         },
         [18072] = {
             ["Wie kann mein Volk kämpfen, wenn die Elemente so in Aufruhr sind? Verstehen sie nicht, dass die Welt ohne die Unterstützung der Elemente einfach nicht existieren kann?"] = "deDE-99287c0cc252fb0c5c25674a783ada9b",
+        },
+        [18073] = {
+            ["Die Geister sind rastlos, $R. Achtet auf Eure Umgebung, während Ihr in Nagrand seid, oder Ihre Wut wird Euch verzehren."] = "deDE-f15c8a5d6b3c5982ee86e06b4e8edbab",
+        },
+        [18074] = {
+            ["Der Irdene Ring hat es sich zur Aufgabe gemacht, die Stärke und Größe der Elemente zu bewahren."] = "deDE-214445b430e7b2a139edde6e7c6e1920",
         },
         [18165] = {
             ["Lasst Euch von den Ruinen um uns herum nicht täuschen, $C. Dalaran ist so stark wie eh und je."] = "deDE-acc3de2ddbc75933e67f4bdf6e0bdf2d",
@@ -12210,6 +12296,9 @@ GossipText = {
         [18218] = {
             ["Da rang ich mit einem Talbukhirsch im Unterholz, Auge in Auge, nur mit meinem Messer bewaffnet... <hust> und meinem Können als Jäger, um mich zu retten.  Plötzlich haben mich zwei Windrocjäger aus der Luft angegriffen! Ihr feiger Angriff... <hust> hat ihnen aber nichts gebracht.  Ich habe ihre Schnäbel als Trophäen, aber eine infizierte Kratzwunde abbekommen. Hässlich, und tut mächtig weh, aber ich werde es überleben und in ein paar Tagen geht es mir wieder besser."] = "deDE-d2b4027764e0fa8b51a48e06f2fea839",
             ["Ja, ja, ich fühle mich besser, aber irgendwie mag ich es hier unten."] = "deDE-b4cde363242e27445ebf7ae94482e98e",
+        },
+        [18221] = {
+            ["Hallo, $C. Ich gehöre zu denen, die als die Zerschlagenen bezeichnet werden. Wie die Verirrten waren wir ursprünglich $R und wurden durch Teufelsenergien transformiert, doch wir sind nicht ganz so stark betroffen."] = "deDE-d7133edd65b21e4036ab4bf794e29dbd",
         },
         [18245] = {
             ["Wenn Ihr Euch ausruh'n wollt, braucht nur fragen!"] = "deDE-8a385745a3c243852e7071f5ca076424",
@@ -12238,8 +12327,14 @@ GossipText = {
         [18278] = {
             ["Wir wären nicht abgestürzt, wenn Hemet lernen könnte, nicht durch das Querruder zu schießen, wenn er auf Beute am Boden aus ist.  Aber keine Sorge, ich werde das schnell reparieren."] = "deDE-e6f35f50779ad61e97d8976ebcafb841",
         },
+        [18369] = {
+            ["Bring mich raus hier, $R!"] = "deDE-803d4aa1018e85618253a510d0b0a1e4",
+        },
         [18407] = {
             ["Schaut auf den Aushang, wenn Ihr Arbeit sucht, $R."] = "deDE-275a0c0b243befa9e90872c9f15a3188",
+        },
+        [18408] = {
+            ["Früher war ich unter dem Namen IoIoI bekannt. Doch dann gab es eine geheime Abstimmung in der Stadt und ich musste mich umbenennen. Ich hatte also die Wahl, entweder meinen Namen zu ändern oder den selben Weg wie Corki zu gehen. Ihr hättet dasselbe getan. Was haltet Ihr von meinem neuen Namen? Ist um einiges besser, nicht wahr?  Übrigens, wenn ihr auf der Suche nach Arbeit seid, dann seht doch mal auf dem Aushang nach."] = "deDE-1e49381f3aed11476a0859fc21e8d4e5",
         },
         [18414] = {
             ["Sie haben keinen Respekt für die Toten, $R. Den Ogern muss eine Lektion erteilt werden."] = "deDE-7bca77b338fcb82fe0341190dec7a85e",
@@ -12264,6 +12359,10 @@ GossipText = {
         },
         [18471] = {
             ["Ihr seid zweifellos stark, $R, aber verfügt Ihr auch über das, was man braucht, um Champion der Totschläger zu werden?"] = "deDE-2104f2078904b0b3beaeb8bffb4dd060",
+        },
+        [18482] = {
+            ["Nachdem ich jetzt übelst geschlagen wurde, was wollt Ihr von mir?"] = "deDE-bd30c6185d09df2ebd5fc25e18752daa",
+            ["Viel zu tun, viel zu tun! Was?"] = "deDE-a3a8b86cc183e2f0c4ca4a10010c9d94",
         },
         [18596] = {
             ["Könnt Ihr das glauben? Dieser Astrale hat kein einziges Basiliskenauge dabei!  Und sein Anführer hat die Frechheit sich 'Schmugglerprinz' zu nennen!"] = "deDE-dee0bf941ab90fc050830cd968c66b82",
@@ -12339,9 +12438,21 @@ GossipText = {
         [19011] = {
             ["Um in Nagrand Ruhe und Frieden wiederherzustellen, braucht es eine scharfe Klinge und verstärkte Rüstung. Soll ich Eure Ausrüstung reparieren, damit Ihr Gerechtigkeit walten lassen könnt?"] = "deDE-ca7fc280f90d8527e01f614f3b415443",
         },
+        [19012] = {
+            ["Um in Nagrand Ruhe und Frieden wiederherzustellen, braucht es eine scharfe Klinge und verstärkte Rüstung. Soll ich Eure Ausrüstung reparieren, damit Ihr Gerechtigkeit walten lassen könnt?"] = "deDE-3fc21adc68502cea317c7e2aff9ef459",
+        },
+        [19014] = {
+            ["Sucht Ihr Reagenzien oder Zutaten für Gifte? Dann seid Ihr hier richtig!"] = "deDE-daaa44060c48ada9d0b7c045179fcdaa",
+        },
+        [19017] = {
+            ["Ich verkaufe Waren für Handwerker. Nur die Grundlagen, nichts Ausgefallenes."] = "deDE-f74550ba2c388a75a583f44cb8579c30",
+        },
         [19035] = {
             ["Es treibt mich in den Wahnsinn. Ich kann diese verdammten Eier nicht erreichen!"] = "deDE-982e1fe1a5bbc548405348adc2064397",
             ["Gut, Euch wiederzusehen, $N. Nur ein paar Feineinstellungen mehr, und die Richtung des Sprungs sollte perfekt sein!"] = "deDE-7a96c6494cc5cb29f912bc44152f31db",
+        },
+        [19141] = {
+            ["Na sieh einer an. Seid Ihr aber groß und zäh... Vielleicht glaubt Ihr Euch ja stark genug, um in den Ring des Blutes zu steigen und den Champion der Totschläger zu bekämpfen?  <Der Grubenkämpfer lacht.>  Nicht sehr wahrscheinlich, aber wenn Ihr irgendwann einmal Eure Kräfte messen wollt, der Ring des Blutes liegt weit im Norden entgegen der Berge, die zwischen Nagrand und den Zangarmarschen liegen. Gurgthock unterhält das Spektakel bei den alten Ruinen des Lachenden Schädels und vergibt auch die Preise. Wo wir gerade von Preisen sprechen, ich habe gehört, dass sie diese Saison unglaublich sein sollen!"] = "deDE-54f1cf1229e740f258e977271a3c3d03",
         },
         [19148] = {
             ["Wir Feiern die, die sich befreit haben von was? Ts, ist doch egal?! Mehr Süßigkeiten!"] = "deDE-0ec1c4866c1f0618cca9dc9f79dc2984",
@@ -12405,6 +12516,9 @@ GossipText = {
         [19496] = {
             ["$C, stoppt Euren Angriff! Das ist nur eine Verkleidung. Ich bin ein Spion, der außerhalb von Shattrath für das Bündnis des unteren Viertels arbeitet!  Ich hoffe, Ihr kommt, um zu helfen!"] = "deDE-697f5fbc6c3a6d4a9afc3a76c1143d08",
         },
+        [19542] = {
+            ["Geben sie denn niemals Ruhe?!  Wenn wir die Zukunft des unteren Viertels sichern wollen, müssen wir uns um den Schattenrat kümmern, bevor sie noch eine größere Katastrophe verursachen als die Knochenwüste!  Da die Anführer von Shattrath nicht schnell handeln wollen, nahmen wir freien Leute aus dem unteren Viertel die Sache in unsere eigene Hand.  Aber unsere Spione wurden entdeckt. Wir werden die Agenten des Schattenrats in Schach halten, während Ihr Euch in das Labyrinth schleicht und seht, was Ihr dort herausfinden könnt."] = "deDE-448c4d27af51abe70a7deb545d8133d3",
+        },
         [19569] = {
             ["He da! Schön ein neues Gesicht zu sehen. Ich bekomme nur wenig Besuch und die Techniker sind nicht gerade gesprächig.  Ich wette, Ihr seid auf dem Weg nach Area 52. Habe ich Recht?"] = "deDE-ef388e670594914f7ba7128b64625342",
         },
@@ -12439,11 +12553,17 @@ GossipText = {
         [19645] = {
             ["Schredder?! Die schneiden einfach nicht mehr. Sie sind so was von von gestern!  Wenn wir Raketen bauen und die X-52 zum Abheben bringen wollen, brauchen wir bessere Technologie!"] = "deDE-ab4c03f68cba1716bad876a85ab0ecf2",
         },
+        [19678] = {
+            ["Wenn Ihr Reagenzien benötigt, seid Ihr hier genau richtig. Ihr werdet in ganz Shattrath keine bessere Auswahl finden."] = "deDE-9ac2663cff01a8e6bee724de39501fe1",
+        },
         [19690] = {
             ["Still! Ich möchte nicht, dass mich hier jemand sieht.  Oh, das regt mich wirklich auf. Für wen halten sich diese Astralen eigentlich?  Das ist MEIN Gebiet!"] = "deDE-c3e5bb7bbb70043ee43d7477960bada6",
         },
         [19709] = {
             ["Als Raketenchef Doppeldecker nach Freiwilligen für den Bau der X-52 Netherrakete gesucht hat, habe ich mich als Wachmann beworben.  Unglücklicherweise war nun noch die Stelle als Chefingenieur übrig. Zum Glück schaut mir Xyrol hier ab und zu über die Schulter."] = "deDE-f82783b5cfced57a014255146bacac93",
+        },
+        [19718] = {
+            ["Willkommen, Freund des freien Volkes aus dem unteren Viertel, aber verweilt nicht lange.  Vom Inneren erklingen Kampfgeräusche. Meine Gefährten könnten Eure Hilfe brauchen."] = "deDE-c60fcbea08e7854f8fc10d78060b4e23",
         },
         [19728] = {
             ["Könnt Ihr diese astrale Technologie fassen?!  Ich bin so froh, dass sie mich mit ihr hier draußen gelassen haben. Ich werde viel lernen... und vielleicht ein wenig davon für mich abzweigen!"] = "deDE-b820c83fca54cdb87d3ed8338ff0e849",
@@ -12512,6 +12632,9 @@ GossipText = {
         },
         [20515] = {
             ["Wohin würdet Ihr gerne fliegen?"] = "3e057055259d660918d6daacb764fb05",
+        },
+        [20812] = {
+            ["Bring mich raus hier, $R!"] = "deDE-803d4aa1018e85618253a510d0b0a1e4",
         },
         [21024] = {
             ["Hier durchtrennte Gul'dan die Verbindung zwischen den Orcs und den Elementargeistern. Sein unstillbarer Durst nach Macht konnte durch die Auslöschung der Draenei nicht gesättigt werden. Er musste außerdem noch Draenor zerstören, das Land auslöschen und dessen Energien für seinen Krieg absaugen.  Alles, was bleibt, sind Überreste seines Wahnsinns.  Schaut zum Altar, $R: Das Land ist für immer verflucht..."] = "deDE-758341098affb15ad62cbb080a813909",
@@ -12628,6 +12751,19 @@ GossipText = {
         [23048] = {
             ["Es interessiert mich nicht, wer Ihr außerhalb der Himmelswache seid oder was Ihr dort macht. Solange Ihr hier seid, macht Ihr, was ich sage."] = "deDE-86308fb54242cb2ef48f2565a9a4f808",
         },
+        [23268] = {
+            ["Mein Blick ist voller Visionen von Ereignissen, die überall auf der Welt stattfinden und vielleicht noch stattfinden werden. Viele von ihnen sind grausam, aber wir dürfen nicht glauben, dass wir sie nicht ändern können."] = "deDE-9166496b99931308e5703e9c4273a674",
+        },
+        [23373] = {
+            ["Die Expedition des Cenarius hat mich vor dem sicheren Tod in den Minen bewahrt. Ich schulde ihnen mein Leben! Ich biete meine Dienste für Reparaturen und Reagenzien für alle Verbündeten der Expedition des Cenarius an."] = "deDE-da8e2c5c6f856239ec1df0ad5e5711d7",
+        },
+        [23411] = {
+            ["Ich spüre, dass Ihr den Weg zu meinen Brüdern frei gemacht habt. Meine Verbindung zu ihnen und zum Tempel ist immer noch stark. Möchtet Ihr Euch weiter hineinwagen?"] = "deDE-ac7f52f4db15584e044a74a8dfc92c0f",
+        },
+        [23559] = {
+            ["Hört mal, $C, offensichtlich seid Ihr und Eure Freunde schon ganz schön in Azeroth herumgekommen. Ihr kennt bestimmt ein paar Leute, denen es nach Ruhm und Reichtum verlangt.  Schickt all diejenigen zu mir, die sich nach Zul'Aman wagen würden. Ich werde es auch angemessen belohnen."] = "deDE-556170e05020a41dcdf5c5ebb4c74835",
+            ["Schämt Euch für diesen Gedanken!  Ich will die Welt lediglich von einer fürchterlichen Bedrohung befreien! Solch ein Unterfangen hat meistens aber einen hohen Preis, leider, aber das wisst Ihr wohl selbst.  Seht das Ganze einmal so, $N. Ihr bietet ganz gewöhnlichen Leuten die Möglichkeit, Helden zu werden! Eine wahrhaft seltene Gelegenheit!  Ihr schickt sie einfach zu mir und ich kümmere mich um den Rest..."] = "deDE-1813c19bcf70af5fbe548e9e73677938",
+        },
         [23567] = {
             ["Ich werde Eure Hilfe bei diesen Ermittlungen annehmen, $C. Ihr dürft jedoch nicht davon ausgehen, dass ich Euren Schlussfolgerungen blind vertraue. Ich werde allen Hinweisen persönlich nachgehen."] = "deDE-52ecce1a8c3c2d39767f40e34a3c0e29",
         },
@@ -12636,6 +12772,9 @@ GossipText = {
         },
         [23704] = {
             ["Seid gegrüßt, $C. Ich erlerne die Kunst der Greifenhaltung von Baldruc dort drüben. Ich hoffe, dass ich eines Tages eine eigene Greifenzucht besitzen werde."] = "deDE-50cb8c2ca77aec1d0dbba49dfbac2f9a",
+        },
+        [23790] = {
+            ["Hört zu, Mann!  Ich sag' Euch alles, was ich weiß, aber zuerst müsst Ihr mich vor diesen Wilden hier und ihren wahnsinnigen Bären retten.  Alles klar?"] = "deDE-f386abc4c49a3414d16186f5d1706122",
         },
         [23904] = {
             ["Lange war ich verloren. Doch nun erkenne ich endlich, wie sehr sich meine Seele verfinstert hat."] = "deDE-eca7ed0a6144b42806104063da5e275f",
@@ -12650,6 +12789,14 @@ GossipText = {
             ["Habt Ihr den kopflosen Reiter gesehen? Wenn er sich hierher traut, werde ich gegen ihn kämpfen und ihm seinen Kürbis klauen!"] = "deDE-4d7c92f24a9fad0d3c992034ed25ee22",
             ["Man sagt, dass die Fässer und Eimer zum Feuerlöschen da sind. Gehört Ihr zur Brandwache?"] = "deDE-4ff5e71e9e50a1ffa40de0c5e4faaa07",
             ["Mein Freund hatte große Angst, aber ich kein bisschen."] = "deDE-7862cb4d4e65d31bec1249c65ebf28cf",
+        },
+        [24001] = {
+            ["Ich wollte meine Zauber draußen an Häschen üben, damit meine Magie besser wird und ich all die bösen Typen in Gnomeregan vernichten kann und all die Gnome wieder zurück nach Hause können, aber Mama hat gesagt, dass ich zu jung bin, um mich auf Abenteuer einzulassen... aber dann hab' ich den Herrn Budd getroffen und der hat mir gesagt, dass man nur so jung ist, wie man sich fühlt, und dass ich mit seinen Freunden hierher gehen kann und dass ich hier die richtige Übung bekommen würde, aber als man uns gefangen genommen und in Käfige gesteckt hat...  <Ashli holt tief Luft.>  Seid Ihr wirklich ein $R?"] = "deDE-f23a726e0800ca5eb86ac5989e594713",
+            ["Oh, hurra - Ihr habt den bösen Troll gerade rechtzeitig getötet und mich gerettet, bevor man mich hilflos abgeschlachtet und meine kleine Seele versklavt und dazu benutzt hätte, Macht zu gewinnen und dem bösen Vorhaben zu dienen, ganz Azeroth zu erobern... ich weiß, dass Ihr Euer Leben riskiert habt, um mich zu befreien, also muss ich Euch für Eure Güte entlohnen, ganz gleich wer Ihr seid und woher Ihr kommt... also helft mir hier raus und ich werde mein Bestes tun, um eine angemessene Belohnung für Euch zu finden...  <Ashli holt tief Luft.>  Mögt Ihr Süßigkeiten...?"] = "deDE-f156e6ac0ed8ded42a12fbec77f548b8",
+            ["Ohh, ich bin Euch so dankbar, dass Ihr mich aus dem Käfig befreit habt, weil ich war hier ja ganz lange drin und es hat wie gehacktes Hammelfleisch gestunken, das zu lange in der Sonne gelegen hat, und außerdem mag ich gar kein Hammelfleisch, weil, als ich klein war, naja kleiner, da hatte man mich mal für eine Minute in ein Schaf verwandelt und daher weiß ich, wie man sich als Schaf fühlt, und ich will nicht, dass man mich isst, vor allem nicht, dass mich ein übergroßer Troll in Katzengestalt isst...  <Ashli holt tief Luft.>  Sind meine Haare ok?"] = "deDE-5a8cad84622c64902fd99e5a083b0ee1",
+        },
+        [24358] = {
+            ["Seid kein Dummkopf, Fremder, geht wieder dorthin zurück, woher Ihr gekommen seid.  Dies ist kein Ort für unbekümmerte Abenteurer. Man frisst Euresgleichen hier auf, und was übrig bleibt, sind die Knochen."] = "deDE-cfd1a6d15d97e79736ae5ceaa1ab2d48",
         },
         [24366] = {
             ["Wohin würdet Ihr gerne fliegen?"] = "3e057055259d660918d6daacb764fb05",
@@ -12782,6 +12929,10 @@ GossipText = {
         [204503] = {
             ["Die Leiche eines jungen Hexenmeisters liegt vor Euch. In Anbetracht fehlender Wunden war die Todesursache wahrscheinlich übernatürlich."] = "deDE-de3edb646ae12b9b83151aa3b427b962",
         },
+        [204827] = {
+            ["Dieser Abenteurer hat hier vor langer Zeit ein unglückliches Ende gefunden."] = "deDE-0032891650a45924f1c9f62097c994dc",
+            ["Ihr spürt einen Geist, der schon lange in diesen Überresten gefangen ist und seine letzte Ruhe nicht finden kann. Wenn Ihr Eure Fähigkeiten mit einem anderen, in der Heilkünsten bewanderten Verbündeten kombiniert, könntet Ihr dem Geist helfen, dieses Reich zu verlassen."] = "deDE-169c9db4f226f41e6fb4b839002a04d4",
+        },
         [204989] = {
             ["Ich danke Euch, $C. Ihr habt mir das Leben gerettet. Ich dachte nicht, dass ich es schaffen würde."] = "deDE-ea83e444ea2682d652fc1bd386b12f01",
             ["Ich habe dies bei meinen Erkundungen gefunden. Ich weiß nicht, wozu es dient, aber es scheint mächtig zu sein. Bitte nehmt es als Zeichen der Dankbarkeit für die Rettung meines Lebens.  <Der Abenteurer überreicht Euch eine Rune.>"] = "deDE-3585c4b1060cbf1233d8a297fda15a37",
@@ -12875,6 +13026,9 @@ GossipText = {
         [218273] = {
             ["Hallöchen! Ich durchstreife diese Lande auf der Suche nach Duellanten, die mit mir die Klingen kreuzen. Meint Ihr, dass Ihr dieser Herausforderung gewachsen seid?"] = "deDE-74e8e184d32257fddaa9cb7e1082079c",
         },
+        [220930] = {
+            ["Heda! Danke für die Rettung, Kumpel. Jetzt, da mein 'dem Tod ins Auge blicken'-Problem gelöst ist, frage ich mich nur, wie ich von hier runter komme.  He, Ihr gehört doch zu den Paladinen, oder? Könntet Ihr mir einen dieser schicken Blasensegen hochschicken, damit ich mich relativ sicher von diesem Felsen stürzen kann?"] = "deDE-169dda0bcadfbc286c67fd3a86e1f21a",
+        },
         [221575] = {
             ["<Als Ihr Euch zu Elrick umdreht, schließt er den Griff enger um seinen Streitkolben. Sein Gesichtsausdruck verfinstert sich.>"] = "deDE-a96a3446af3632ec3f7ab4fb2470ac55",
             ["<Elrick tritt ungeduldig auf der Stelle>  Wir haben keine Zeit für Fragen! Der Händler wird entkommen, wenn wir nicht sofort handeln. Bitte, lasst uns schnell aufbrechen, bevor es zu spät ist!"] = "deDE-a4370268ec4219dabea19199ec118f23",
@@ -12915,9 +13069,24 @@ GossipText = {
         [227853] = {
             ["Impulskäufe sind die schönsten Käufe!"] = "5f4876d1844cead1bce8e8982eacc82c",
         },
+        [227996] = {
+            ["Macht Euch gefasst. Das ist es! Wir schreiben Geschichte!"] = "b269025-human-male-standard",
+            ["Thermische, dreiphasige Elektromantelresonanz!"] = "b269466-human-male-standard",
+            ["Und es sind alles meine Erfindungen!"] = "b269468-human-male-standard",
+        },
         [228216] = {
             ["<Nami ist damit beschäftigt, den Sucher des gigantischen Teleskops einzustellen.>"] = "deDE-12695ee8556d3906c59404033b20e813",
             ["Ohne frische Gewürze schmeckt er einfach nicht so gut. Kommt in ein paar Tagen wieder, dann bereite ich noch mal einen für Euch zu!"] = "deDE-34fb49e5cb26de2ae609f1a6a6e6e03e",
+        },
+        [228287] = {
+            ["Macht Euch gefasst. Das ist es! Wir schreiben Geschichte!"] = "b269025-human-male-standard",
+            ["Thermische, dreiphasige Elektromantelresonanz!"] = "b269466-human-male-standard",
+            ["Und es sind alles meine Erfindungen!"] = "b269468-human-male-standard",
+        },
+        [228956] = {
+            ["Ha! Die haltet Ihr schon für toll? Ihr solltet mal die anderen Gerätschaften sehen, die ich in meinem Labor habe. Das ist kein schlichtes Funkgerät, sondern ein Gerät, mit dem ich einige meiner Erfindungen fernsteuern kann. Ich habe sie selbst entworfen, gebaut und immer wieder angepasst. Monate des Experimentierens und Weiterentwickelns waren nötig, bis sie endlich so funktioniert hat, wie ich es mir vorgestellt hatte!"] = "b269463-human-male-standard",
+            ["Vor allem Träume, Visionen, die mich des Nachts oft ereilen. Ich sah seltsame Welten und wundersame Maschinen und als ich aufwachte, konnte ich mich an sie erinnern. Ich bin meinen Träumen gefolgt und habe sie verwirklicht."] = "b269462-human-male-standard",
+            ["Wir brauchen stets neue Mitarbeiter! Hm, vielleicht wärt Ihr ja als Sicherheitschef bestens geeignet?"] = "b269460-human-male-standard",
         },
         [229840] = {
             ["Wohin kann ich Euch heute schicken, $C?"] = "b10029-elemental-water",
@@ -12934,6 +13103,18 @@ GossipText = {
         },
         [235251] = {
             ["Willkommen bei Blubbs Bizarrem Basar! Ich habe nichts, was Ihr braucht, aber alles, was Ihr wollt!"] = "deDE-989f648c7f7ef3326aba7953426ce41a",
+        },
+        [235903] = {
+            ["Die Schwarzschlundfurbolgs halten durch."] = "deDE-2b3cc215a3bc4fc7afb9e3327f427481",
+        },
+        [235909] = {
+            ["<Der Furbolg liegt von Krankheit gezeichnet da.>"] = "deDE-151f8a7c2fb2f541829db39e5ceb15a4",
+            ["<Die neugefundene Kraft verlässt Fellse und sein Körper wird von schweren Krämpfen geschüttelt. Nach kurzer Zeit wird er unheimlich still.  Bramblesnap muss sofort davon erfahren.>"] = "deDE-bebc9e03fb63c37961a336b1c798f75d",
+            ["<Fellse beginnt, das Heilmittel zu trinken. Seine Augen leuchten auf.>  Meine Kraft kehrt zurück, $r! Ihr und die Älteste habt ein Wunder gewirkt.  Ich muss zu ihr gehen und ihr danken, sobald ich wieder...  <Er bricht abrupt ab.>"] = "deDE-8df5982726aef80fd1a0146a6ba7a50c",
+        },
+        [236770] = {
+            ["Mein Trupp wurde entdeckt und angegriffen. Einer von uns wurde getötet und ein anderer, Graal, gefangen genommen. Ich darf ihn nicht im Stich lassen. Ich kehre erst nach Ursolan zurück, wenn er gefunden ist."] = "deDE-37b98e0aec6029d83ccb550e6f12d6d9",
+            ["Verratet meine Position nicht, $C. Sprecht leise."] = "deDE-06cf41e4aa3058044b2a8a18dc456d29",
         },
         [238376] = {
             ["Wenn man ihren Schädel aufbricht, findet man dort kein Gehirn, aber jeder Ghul, jeder Schemen, Zombie, jedes Skelett, jede Banshee und Monstrosität hat eine Seele. Sie ALLE haben eine... und sie waren mir und Euch gar nicht so unähnlich.  Jedes Mal, wenn Ihr eine solche Geißel in ein Häufchen Asche verwandelt... All diese Erinnerungen, Erfahrungen, Gedanken, Gefühle... all diese Jahre. Fort. Für immer.  Und die Monstrositäten... habt Ihr Euch je gefragt, wie viele Körper es braucht, um einen Fleischgolem zu erschaffen? All das Fleisch, in eine Hülle aus Haut gestopft. Vernagelt, vernäht, vernietet... Ich habe es gesehen. Ich habe beobachtet, wie es geschah. Ich habe gehört, wessen Namen sie in ihren letzten Momenten ausrufen.  Ich bete für ihre Seelen. Ich bete für sie alle."] = "deDE-bd8d601c70e575d4c1a336a7800c9a53",
@@ -13030,7 +13211,7 @@ GossipText = {
             ["Ich komme nicht oft genug dort vorbei und ich vermisse diese Kinder. Wenn Ihr eine kleine Aufheiterung benötigt, dann schaut im Waisenhaus vorbei."] = "deDE-2275cdab5505bba40eb64e592c48054b",
             ["Ihr solltet dem Laden 'Glück bringende Textilien' im Handelsmarkt einen Besuch abstatten. Spruchwirker Thaldris ist unser örtlicher Transmogrifizierer."] = "deDE-949142abc59d6975680e7319bc24b428",
             ["Ihr sucht doch etwas. Was ist es?"] = "b4857-human-male-warrior",
-            ["Kann ich Euch behilflich sein?"] = "deDE-dcddc44eb699f9598d4016146b719335",
+            ["Kann ich Euch behilflich sein?"] = "052cf71096c7baff3a0d693775601cb4",
             ["Kann ich Euch helfen?"] = "frFR-c205a61eb1981abfdfd01721d0e62211",
             ["Magier scheinen einfach nicht in der Lage zu sein, sich selbst um ihre Haare zu kümmern. Ich habe mich immer gefragt, warum wir für einfache Messerarbeiten einen besonderen Laden brauchen, aber wir haben einen. Die Scherenfinsternis ist unter den Magiern hier offenbar sehr beliebt."] = "deDE-e7758f415b1f2822bab728f83615fd6d",
             ["Nach welchem Beruf sucht Ihr?"] = "deDE-d166e8400b9584aa22dc5c2d79bd1a1a",
@@ -13178,6 +13359,10 @@ GossipText = {
             ["Welchen Lehrer sucht Ihr?"] = "453b9c8037ce4d9e2cd70e18ad1d9620",
             ["Welcher Beruf?"] = "68b0bdb01281865de220bb8ce19e964a",
             ["Wenn Ihr gewillt seid, das Risiko des Lichts einzugehen, dann könnt Ihr in der Nähe der Ställe mit Shari Stilwell sprechen. Sie wird gewillt sein, sich Euren Wahnsinn anzuhören."] = "deDE-7534e7d49547271844d9504a9d87f254",
+        },
+        [251320] = {
+            ["<Der Arbeiter starrt ausdruckslos vor sich hin und arbeitet dann weiter. Eine leise Pfeifmelodie erklingt.>"] = "deDE-ea8f3e0d60de562cf972b2dda2664586",
+            ["Bereit zur Arbeit."] = "deDE-af346c62259b196c3a8e77df838a3af7",
         },
         [251361] = {
             ["Seid in Zukunft vorsichtiger damit."] = "deDE-d0c23f04d836cda71895d0ae8013c0e6",
@@ -13719,6 +13904,7 @@ GossipText = {
         [255693] = {
             ["<Kala'th schnaubt und rümpft die Nase.>  Dieses gesprenkelte Häufchen Federn? Er hat nichts zu meinem Vorhaben beigetragen. Er plappert nur irgendwelchen Unsinn darüber, dass der Kreislauf bestehen bleiben muss, aber er selbst steht an dessen Ende! Er kann überhaupt nicht wissen, wie wir gelitten haben. Er beendet Leiden, er erträgt sie nicht!  Und trotzdem ist er der vernünftigste der wilden Götter, die Ihr in letzter Zeit getroffen habt."] = "deDE-c9644581f6c170ae6e116c93f187d082",
             ["<Kala'th zuckt genervt mit einem Ohr.>  Ja, ja, die GELIEBTE Jereman. Ihre Possen rauben einem den letzten Nerv, und sie vergeudet ihre Zeit mit dummen kleinen Streichen. Es gibt Wichtigeres zu tun, als ständig nach der Zuneigung von Euch Sterblichen zu krähen. Sie macht sich völlig lächerlich.  Ich verstehe wirklich nicht, was sie an Euch findet."] = "deDE-da5165f6e305cfdb3ae9e619ec0d9486",
+            ["Die reine, personifizierte Gewalt! Sie ist der Inbegriff des Problems, dem ich und mein Gefolge gegenüberstehen. Sie sitzt da oben auf ihrem Hügel und sieht mit einem krankhaften Grinsen dabei zu, wie alle den Klauen ihrer Kinder zum Opfer fallen! Aber lasst es Euch gesagt sein, Sterbliche! Eines Tages wird sich der Spieß umdrehen, und SIE wird zur Beute."] = "deDE-b77b3772360f36283d7f3a6890903036",
             ["Die reine, personifizierte Gewalt! Sie ist der Inbegriff des Problems, dem ich und mein Gefolge gegenüberstehen. Sie sitzt da oben auf ihrem Hügel und sieht mit einem krankhaften Grinsen dabei zu, wie alle den Klauen ihrer Kinder zum Opfer fallen! Aber lasst es Euch gesagt sein, Sterblicher! Eines Tages wird sich der Spieß umdrehen, und SIE wird zur Beute."] = "deDE-999cf107ef1cc20ea104cda8081b596d",
             ["Macht schnell mit Euren Fragen! Ich habe keine Zeit zu verschwenden."] = "deDE-5b6d575eb7ac111cad3db928a48ac05a",
             ["Stört mich nicht, irdische Gestalt!"] = "deDE-b4d43bdcc758de4ba9c3b026665a9865",
@@ -13830,6 +14016,12 @@ GossipText = {
             ["Was wollt Ihr?"] = "1ce9bc82bb6914c043375c43adea804e",
             ["Wie auch immer, ich sollte mich wohl wieder an die Arbeit machen. Apropos, habt Ihr vielleicht Nahrungsmittel oder Wertsachen, um die ich Euch erleichtern könnte? Vielleicht ein paar Windsteine? Windsteine kann man immer gebrauchen."] = "2504140057e55cd844ca85f5e4b5dc28",
         },
+        [256626] = {
+            ["Jedes Blatt hat eine Bestimmung, jede Wurzel ein Geheimnis. Helft Ihr mir, sie aufzudecken?"] = "b305120-furbolg-male",
+        },
+        [256627] = {
+            ["Die Baumrindenfurbolgs überleben, weil wir den Berg ehren und ihm zuhören. Seid Ihr innen ruhig genug, um ihn zu hören?"] = "b314588-furbolg-female",
+        },
         [256628] = {
             ["Ich bin eine Hortwache, keine Hordewache. <Thalruk knurrt leise.>"] = "deDE-9e6d853256d31ba708b0d09e2728b81b",
         },
@@ -13842,6 +14034,9 @@ GossipText = {
         },
         [256646] = {
             ["Ich habe Euresgleichen gesehen. Wie jene, die ihre Heime über unseren errichten. Unser Kampf gilt den Totenwaldfellen, nicht Euch, Ihr von den Stumpfkrallen."] = "deDE-855d37b427a21f50735fb435e88b5e55",
+        },
+        [256650] = {
+            ["Die Wildnis gibt, doch sie nimmt auch. Wo steht Ihr?"] = "b314587-furbolg-male",
         },
         [256655] = {
             ["Dirge Quikcleave aus Gadgetzan ist ein Meister der Kochkunst. Um Euch verbessern zu können, werdet Ihr ihn ausfindig machen müssen."] = "b244595-orc-male-shady",
@@ -13918,7 +14113,10 @@ GossipText = {
             ["Wie die meisten meiner Gruppe. Entwurzelt, weil der Boden unter unseren Füßen wegbrach. Einige kamen sogar von ganz anderen Inseln. Ich stamme aus der Stadt Shen'dramar, auf der großen Insel. Nun, was einst mal die große Insel war, schätze ich.  Meine Familie und ich schafften es auf einen der letzten Himmelssegler, der die Insel verließ, bevor sie zerbrach. Wir dachten, Zephras würde uns retten. Nun, das hat es nicht. Sie sind alle schon lange tot und nun bin ich hier und erwarte meine Hinrichtung."] = "b765eca303d743aeaa8fcbfd2dbe0ae7",
         },
         [256978] = {
+            ["Ihr müssen finden Weg zu zeigen, dass Ihr beide kämpfen auf gleicher Seite. Baumrinden jetzt vielleicht angreifen, aber wenn Ihr bleiben stark, Ihr finden Wege.    Ihr nicht verletzen Baumrindensippe, sonst können nicht mehr sie machen zu Freunden.    Fangen mit Totenwaldfellen an. Streifen herum fast überall auf Hyjal. Totenwaldfelle sein Feinde von reiner Furbolgsippe. Ihr sie töten, dann Baumrinden sehen, dass Ihr aufrichtig."] = "b305555-furbolg-male",
+            ["Ihr müssen finden Weg zu zeigen, dass Ihr beide kämpfen auf gleicher Seite. Baumrinden jetzt vielleicht angreifen, aber wenn Ihr bleiben stark, Ihr finden Wege.  Ihr nicht verletzen Baumrindensippe, sonst können nicht mehr sie machen zu Freunden.  Fangen mit Totenwaldfellen an. Streifen herum fast überall auf Hyjal. Totenwaldfelle sein Feinde von reiner Furbolgsippe. Ihr sie töten, dann Baumrinden sehen, dass Ihr aufrichtig."] = "b305555-furbolg-male",
             ["Wir sein letzte von unsere Art. Baumrinden stehen noch, ohne Fäulnis wie Totenwaldfelle. Aber gleiches Schicksal bedrohen uns. Ihr denken, alle Furbolgs schlecht.    Zweifel machen Herzen hart. Meine Sippe greifen alle an, die kommen zu nah, weil Angst vor Tricks.    Aber Ihr können vorsichtig bewegen, zeigen, dass ehrlich, dann Vertrauen gewinnen. Ihr beweisen Eure Stärke. Dann Baumrinden nennen Euch Freund, nicht Feind."] = "b305554-furbolg-male",
+            ["Wir sein letzte von unsere Art. Baumrinden stehen noch, ohne Fäulnis wie Totenwaldfelle. Aber gleiches Schicksal bedrohen uns. Ihr denken, alle Furbolgs schlecht.  Zweifel machen Herzen hart. Meine Sippe greifen alle an, die kommen zu nah, weil Angst vor Tricks.  Aber Ihr können vorsichtig bewegen, zeigen, dass ehrlich, dann Vertrauen gewinnen. Ihr beweisen Eure Stärke. Dann Baumrinden nennen Euch Freund, nicht Feind."] = "b305554-furbolg-male",
         },
         [257003] = {
             ["Bei mir schauen nicht oft andere Kürschner wegen einer Ausbildung vorbei, aber ich kann Euch wohl das eine oder andere beibringen, wenn Ihr bereit seid."] = "799ff33e2991e4c6cd2bd945a2770456",
@@ -14271,6 +14469,9 @@ GossipText = {
             ["Ihr mögt kein Paladin sein, aber das Licht vermag Euch vielleicht trotzdem Trost zu spenden, wenn Ihr dies wünscht."] = "abc0bc3774958d865a2dfe9eb652c17d",
             ["Vergeudet meine Zeit nicht, $C."] = "3484fd102c48eb2fcac5e4f8ecc5347e",
         },
+        [260105] = {
+            ["<Auf einer Notiz auf dem Saatenkreuzer steht:  Werft zwei gleiche Samen hinein, um mehrere neue keimen zu lassen. Es empfiehlt sich, etwas Platz in den Taschen zu haben.>"] = "deDE-2bede6c5b0f1683545edf20eef840d17",
+        },
         [260146] = {
             ["<Sully nimmt einen tiefen Schluck aus seinem Becher, aber er lässt Euch dabei keine Sekunde aus den Augen.>"] = "deDE-c964a365a77f2cd94ed425cce224ba06",
         },
@@ -14537,6 +14738,9 @@ GossipText = {
         [265472] = {
             ["<Der Reitsäbler hebt den Kopf, um Euch zu beschnuppern, legt dann den Kopf auf seine Pfoten und beobachtet Euch interessiert.>"] = "296f519eda61cfee07eb3c4107664e8c",
             ["<Dieser Reitsäbler stößt ein langes, gelangweiltes Gähnen aus, als Ihr Euch nähert.  Seine Augen folgen Euch. Er ist entspannt, doch sein Blick ist klar und wach. Der Säbler mustert Euch, scheinbar neugierig.  Er streckt seine langen Beine, zeigt dabei tödlich scharfe Krallen und wartet auf Eure Reaktion. Auf ein letztes, beherztes Gähnen folgt ein Schnaufen der Anerkennung.  Es scheint, als würde dieser Säbler Eure Entschlossenheit erkennen und wertschätzen. Er ist bereit, Euch als Reiter und Begleiter zu akzeptieren.>"] = "deDE-8d9781c21760bb356b2258db2ce927f0",
+        },
+        [265586] = {
+            ["Der Kampf ist nun lange vorbei, doch ich weigere mich, untätig herumzustehen, bis der Berg frei von Verderbnis ist und jene, die unseren Verbündeten schaden wollen, keine Bedrohung mehr darstellen.  Greift zu den Waffen, wenn es sein muss. Wenn die Zeit kommt, seid gewiss, dass ich an Eurer Seite kämpfen werde."] = "deDE-95987e16ac8696bc18ff16966d76ee23",
         },
         [265654] = {
             ["Willkommen beim Gildenmeister von Valanaar. Wie kann ich Euch heute dienen?"] = "deDE-7aaa4483a343189610854a9c932a7a0c",
@@ -14806,6 +15010,7 @@ GossipText = {
         },
         [267321] = {
             ["Berufe unterteilen sich in zwei Kategorien: Haupt- und Nebenberufe.    Ihr könnt höchsten zwei Hauptberufe auf einmal ausüben. Zwar könnt Ihr einen Beruf jederzeit aufgeben, Eure darin gesammelte Erfahrung geht dann aber verloren. Wenn Ihr Euch entscheidet, wieder zu einem früheren Beruf zurückzukehren, müsst Ihr ihn von Grund auf neu erlernen, inklusive der Rezepte, die Ihr bereits kanntet.    Für Zweitberufe gelten diese Einschränkungen nicht. Diese Fertigkeiten dienen eher Eurer Unabhängigkeit und allem, was Ihr zum Überleben braucht. Ihr könnt sie alle erlernen, aber sie sind wahrscheinlich weniger lukrativ für Euch."] = "e7fccc6c2e5a9fc7b530de23bd52b9ee",
+            ["Berufe unterteilen sich in zwei Kategorien: Haupt- und Nebenberufe.  Ihr könnt höchsten zwei Hauptberufe auf einmal ausüben. Zwar könnt Ihr einen Beruf jederzeit aufgeben, Eure darin gesammelte Erfahrung geht dann aber verloren. Wenn Ihr Euch entscheidet, wieder zu einem früheren Beruf zurückzukehren, müsst Ihr ihn von Grund auf neu erlernen, inklusive der Rezepte, die Ihr bereits kanntet.  Für Zweitberufe gelten diese Einschränkungen nicht. Diese Fertigkeiten dienen eher Eurer Unabhängigkeit und allem, was Ihr zum Überleben braucht. Ihr könnt sie alle erlernen, aber sie sind wahrscheinlich weniger lukrativ für Euch."] = "e7fccc6c2e5a9fc7b530de23bd52b9ee",
             ["Eine hervorragende Wahl. Ich habe die Position auf Eurer Karte markiert."] = "b316839-tauren-male-warrior",
             ["Es freut mich, dass Ihr fragt!    Berufe umfassen Fertigkeiten wie Handwerkskunst, das Sammeln von Zutaten und allgemeine Überlebensfähigkeiten. Es gibt eine große Auswahl, und alle haben ihre eigenen Vorteile und Gelegenheiten zum Geldverdienen. Ob Ihr nun Wohlstand erlangen wollt, nach einer Möglichkeit sucht, das Lagerhaus Eurer Gilde mit nützlichen Gegenständen zu füllen oder einfach das gute Gefühl haben wollt, selbst hergestellte Ausrüstung zu tragen, für alles gibt es den richtigen Beruf.    Herstellungsrezepte könnt Ihr von Ausbildern wie diesen hier lernen, aber auch aus allen möglichen anderen Quellen überall auf Azeroth. Wenn Ihr ein Rezept einmal gelernt habt, könnt Ihr es so oft anwenden, wie Ihr wollt, vorausgesetzt, Ihr habt die benötigten Materialien."] = "53f8951b860f5950b64f7886bb46b3b0",
             ["Es freut mich, dass Ihr fragt!  Berufe umfassen Fertigkeiten wie Handwerkskunst, das Sammeln von Zutaten und allgemeine Überlebensfähigkeiten. Es gibt eine große Auswahl, und alle haben ihre eigenen Vorteile und Gelegenheiten zum Geldverdienen. Ob Ihr nun Wohlstand erlangen wollt, nach einer Möglichkeit sucht, das Lagerhaus Eurer Gilde mit nützlichen Gegenständen zu füllen oder einfach das gute Gefühl haben wollt, selbst hergestellte Ausrüstung zu tragen, für alles gibt es den richtigen Beruf.  Herstellungsrezepte könnt Ihr von Ausbildern wie diesen hier lernen, aber auch aus allen möglichen anderen Quellen überall auf Azeroth. Wenn Ihr ein Rezept einmal gelernt habt, könnt Ihr es so oft anwenden, wie Ihr wollt, vorausgesetzt, Ihr habt die benötigten Materialien."] = "53f8951b860f5950b64f7886bb46b3b0",
@@ -14977,6 +15182,12 @@ GossipText = {
         [268568] = {
             ["Bildung sollte gefeiert und geteilt werden."] = "b318439-human-male-standard",
         },
+        [268606] = {
+            ["Ishnu-alah. Willkommen zur Jagd, $N. Ihr seid begabt und wir freuen uns, Euch in unseren Reihen zu haben, $C."] = "deDE-394fed30ae46d5bb601bdc8a529c6d40",
+            ["Wir Wächter haben Tausende von Jahren über die Tiefengrabhügel gewacht, und doch waren sie innerhalb von Tagen verloren. Ein einziger Riss in unserer Verteidigung reichte aus, dass sich die Verderbnis wie ein Virus ausbreitete.    Es ist Zeit, dass wir das Virus ausrotten. Verschwendet also nicht meine Zeit mit Geschwätz, $R. Es ist unklug, einen Wächter bei der Jagd zu unterbrechen."] = "b318456-nightelf-female-sentinel",
+            ["Wir Wächter haben Tausende von Jahren über die Tiefengrabhügel gewacht, und doch waren sie innerhalb von Tagen verloren. Ein einziger Riss in unserer Verteidigung reichte aus, dass sich die Verderbnis wie ein Virus ausbreitete.  Es ist Zeit, dass wir das Virus ausrotten. Verschwendet also nicht meine Zeit mit Geschwätz, $C. Ein Kaldorei sollte besser als alle anderen wissen, dass man einen Wächter nicht bei der Jagd unterbrechen sollte."] = "deDE-1398540c9906133b529db636dc931651",
+            ["Wir Wächter haben Tausende von Jahren über die Tiefengrabhügel gewacht, und doch waren sie innerhalb von Tagen verloren. Ein einziger Riss in unserer Verteidigung reichte aus, dass sich die Verderbnis wie ein Virus ausbreitete.  Es ist Zeit, dass wir das Virus ausrotten. Verschwendet also nicht meine Zeit mit Geschwätz, $R. Es ist unklug, einen Wächter bei der Jagd zu unterbrechen."] = "b318456-nightelf-female-sentinel",
+        },
         [268679] = {
             ["<Die Kohlenpfanne der ewigen Flamme erwartet Eure Opfergabe.>"] = "deDE-0a08a5ac5ee37b7c13ed1bdf0980b56c",
         },
@@ -15014,7 +15225,7 @@ GossipText = {
             ["Seid gegrüßt, $n. Bitte entschuldigt, dass ich nicht aufstehe, um mich ordentlich vorzustellen. Ich erhole mich noch von einer kürzlichen Begegnung.    Ich bin Mus'hale, ein Abenteurer wie Ihr. Ich strebe danach, all die verschiedenen Kulturen kennenzulernen, die mir auf meinen Reisen begegnen."] = "deDE-b0dd8ba347e85ae6cd06bd85aac1fe6b",
         },
         [270054] = {
-            ["Es gibt noch immer viel zu tun, um die Bindung zwischen den Wildhammerzwergen und den Zwergen von Ironforge zu stärken, aber ich fühle mich geehrt, Teil dieses Prozesses zu sein."] = "deDE-cbe8696d4de7f6283cab4f981e0e7436",
+            ["Es gibt noch immer viel zu tun, um die Bindung zwischen den Wildhammerzwergen und den Zwergen von Ironforge zu stärken, aber ich fühle mich geehrt, Teil dieses Prozesses zu sein."] = "a4988203839681af0e78264891248056",
         },
         [270191] = {
             ["<Die Frau am Flussufer ist tot, von vielen sichtbaren Wunden blutüberströmt.>"] = "deDE-08d5c34d217e95d03d099e6630f57572",
@@ -15380,14 +15591,25 @@ GossipText = {
         [276790] = {
             ["<Das Pferd sieht Euch ruhig an und verscheucht mit seinem Schweif ein paar Fliegen.>"] = "deDE-3e20bb3eaa84520d25b8115d2d8304de",
         },
+        [276793] = {
+            ["<Als Ihr Euch diesem unheiligen Ross nähert, neigt die Kreatur ihren Kopf zur Seite und kaut an ihrem Zaumzeug; ihre bloßen Zähne machen ein leises Klickgeräusch, als es Euch betrachtet. Das fein geölte Ledergeschirr und die bunte handgenähte Schabracke, die seinen kräftigen Körper bedeckt, legen nahe, dass sich jemand gut um das Ross kümmert.  Als es Euch mit seinem Blick fixiert, wird es unnatürlich still. Es scheint Euch mit einem Intellekt zu untersuchen, der nicht von dieser Welt ist; als würde es direkt in Euer Wesen blicken und die Feinde und Herausforderungen bewerten, die Ihr überwunden habt.  Nach einer Weile schnaubt das Schlachtross und nickt mit seinem großen, gehörnten Kopf. Es scheint, als könnte dieses Ross Größe in Euch spüren und würde Euch zuversichtlich als seinen Reiter und Champion tragen.>"] = "deDE-7142e8f7f0a7ffcf053f19d3d76f849b",
+            ["<Das Schlachtross scharrt am Boden, was die unheiligen Flammen über seinen splitternden Huf aufflackern lässt.>"] = "b327932-narrator-male",
+            ["<Das untote Schlachtross neigt seinen Kopf zur Seite und kaut an seinem Zaumzeug, als es Euch betrachtet.>"] = "b327927-narrator-male",
+        },
+        [276796] = {
+            ["<Als Ihr Euch diesem Ross nähert, hört Ihr das Klirren trockener Knochen, die aneinander reiben, als diese unheilige Kreatur ihren Kopf in Eure Richtung streckt und Euch mit zwei trüben, unverwandten Augen anstarrt. Es scheint in Euer Wesen zu blicken, als würde es Eure Taten und Euren Wert als Reiter bewerten.  Nach einem Moment hallt ein weinerliches Wiehern aus seinen verkümmerten Stimmbändern wider, als es, was von seiner Mähne übrig ist, zurückwirft. Mit einem Schnauben senkt es seinen großen gehörnten Kopf in Eure Richtung. Es ist offensichtlich, dass Euch dieses untote Schlachtross als würdig befunden und Euch als seinen Reiter und Champion auserwählt hat.>"] = "deDE-5492b89c60afb579080ec8e18f4b0755",
+            ["<Das untote Schlachtross streckt seinen Kopf in Eure Richtung und starrt Euch mit zwei trüben, unverwandten Augen an.>"] = "b327930-narrator-male",
+        },
         [276797] = {
             ["<Das Schlachtross scharrt am Boden, was die unheiligen Flammen über seinen splitternden Huf aufflackern lässt.>"] = "b327932-narrator-male",
+            ["<Dieses verlassene Pferd scharrt mit einem aufgerissenen Huf am Boden, was die unheiligen Flammen um seinen aufgerissenen Huf bei der Bewegung aufflackern lässt.  Es erstarrt, als Ihr Euch nähert, legt seine Ohren an seinen kahlen Schädel an und schnaubt herausfordernd. Tiefe Furchen und getrocknete Flecken auf seinen Hörnen lassen darauf schließen, dass diese Kreatur schon viele Kämpfe erlebt hat und im Angesicht von Gefahr nicht zögern würde.  Als Ihr Euch nicht abwendet, neigt es seinen Kopf zur Seite und verfolgt Euch mit seinen grässlichen Augen. Es scheint, als wäre dieses Ross beeindruckt von Eurer Entschlossenheit und würde Euch voller Stolz als seinen Champion und Reiter tragen.>"] = "deDE-f85f8e7f5bae218c50dc0f7e013a9733",
         },
         [276800] = {
             ["<Der Raptor dreht sich um und fixiert Euch mit zwei leuchtend orangefarbenen Augen.>"] = "dabd4a08af75f145a4ea17005de3d92f",
         },
         [276801] = {
             ["<Der Raptor fletscht die Zähne.>"] = "deDE-9b15c1593fcee0448452df933a9bc840",
+            ["Die Trolle des Darkspearstamms müssen Euch mit Ehrfurcht begegnen, bevor ich Euch eine Reitfertigkeit lehre, $C."] = "b8438-narrator-male",
         },
         [276803] = {
             ["<Die goldenen Augen dieses Raptors verfolgen Euch mit diabolischen Glitzern.>"] = "deDE-30f3552d5741aebe9a6dd2cfd1ff2900",
@@ -15458,6 +15680,9 @@ GossipText = {
             ["Was kann ich für Euch tun?"] = "b8275-goblin-female-zany",
             ["What can I do for ya?"] = "b330058-goblin-female-zany",
         },
+        [281400] = {
+            ["Nein... noch nicht..."] = "b310778-spirit",
+        },
         [900100] = {
             ["Seid gegrüßt, $n."] = "b10783-gnome-female-standard",
         },
@@ -15488,6 +15713,7 @@ GossipText = {
         },
         [20923] = {
             ["Dieses Monument ist all denen gewidmet, die beim Schutz von Stormwind gefallen sind. Unsere Leute haben Unglaubliches durchgemacht, um ihre Freiheit zu bewahren und ihr Schicksal in die eigenen Hände zu nehmen. Hier erinnern wir uns an jedes einzelne Opfer, das unsere Bürger während des ersten Krieges gebracht haben, der unser Volk erschütterte."] = "18d65bf52e8854e76efbc0c79572690b",
+            ["Dieses Monument ist all denen gewidmet, die beim Schutz von Sturmwind gefallen sind. Unsere Leute haben Unglaubliches durchgemacht, um ihre Freiheit zu bewahren und ihr Schicksal in die eigenen Hände zu nehmen. Hier erinnern wir uns an jedes einzelne Opfer, das unsere Bürger während des ersten Krieges gebracht haben, der unser Volk erschütterte."] = "deDE-071440d20062cf6b9f1c98393efa8f14",
         },
         [138492] = {
             ["Der Glanz dieser Splitter wirkt unnatürlich. Sie beherbergen in ihrem Inneren ganz offensichtlich eine tiefe Macht."] = "deDE-638dbdeaed0c72f793e3aa9119a79527",
@@ -15548,6 +15774,7 @@ GossipText = {
             ["Der Altar scheint Euch anzuziehen, so, als sei er lebendig."] = "547f7a85e9b61fb09fdce63531b6446c",
         },
         [148836] = {
+            ["Der alte Altar von Hakkar steht stumm am Eingang des Raums.  Als Ihr zu den Altaren darüber hinaufschaut, bemerkt Ihr große, schlangenähnliche Statuen, die darauf ruhen. Die Statuen sehen genau wie die auf dem Altar vor Euch aus. Es muss einen Zusammenhang zwischen ihnen geben..."] = "deDE-aa851cef04651081616092f136b203a9",
             ["Der alte Altar von Hakkar steht stumm am Eingang des Raums.$B$BAls Ihr zu den Altaren darüber hinaufschaut, bemerkt Ihr große, schlangenähnliche Statuen, die darauf ruhen. Die Statuen sehen genau wie die auf dem Altar vor Euch aus. Es muss einen Zusammenhang zwischen ihnen geben..."] = "91b59c0582fdc11756948115c740b617",
             ["Der alte Altar von Hakkar steht stumm am Eingang des Raums.$B$BAls Ihr zu den Altären darüber hinaufschaut, bemerkt Ihr große, schlangenähnliche Statuen, die darauf ruhen. Die Statuen sehen genau wie die auf dem Altar vor Euch aus. Es muss einen Zusammenhang zwischen ihnen geben..."] = "91b59c0582fdc11756948115c740b617",
         },
@@ -15689,6 +15916,7 @@ GossipText = {
         },
         [176192] = {
             ["Das Buch spricht von Großdrachen, die gegen einen anderen, mächtigeren Großdrachen mit Namen Deathwing ein Bündnis eingingen. Nach allem, was Ihr dem Buch entnehmen könnt, wäre der chromatische Drachenschwarm beinahe auf die Welt losgelassen worden. Die Aspekte waren bereit."] = "a39f45feb88e61fcb589760afd9818ef",
+            ["Das Buch spricht von Großdrachen, die gegen einen anderen, mächtigeren Großdrachen mit Namen Todesschwinge ein Bündnis eingingen. Nach allem, was Ihr dem Buch entnehmen könnt, wäre der chromatische Drachenschwarm beinahe auf die Welt losgelassen worden. Die Aspekte waren bereit."] = "deDE-164aaf7369eff8d2e02a45c6a1a432f8",
             ["Die Fäden, die die Monstrositäten von Stratholme zusammenhalten, sind bei den meisten Handwerksfachleuten heiß begehrt. Sie sind extrem widerstandsfähig - so gut wie unzerreißbar."] = "b6390-narrator-male",
             ["Ist gewöhnlich bei den geringeren Angehörigen des chromatischen Drachenschwarms zu finden: Welpen, Brutlinge und geringe Wyrmkin."] = "b6388-narrator-male",
             ["Legenden besagen, dass an Orten extremer Konflikte - und zwar auf dem ganzen Gebiet dessen, was wir heute als die Pestländer kennen - bisweilen reine und heilige Quellen aus dem Boden entspringen. Zur Erinnerung an all diejenigen, die im Krieg gegen die Geißel gefallen sind, wird das Wasser dieser Quellen 'Blut von Helden' genannt, von Fachleuten ebenso wie von ganz gewöhnlichen Leuten."] = "b6389-narrator-male",

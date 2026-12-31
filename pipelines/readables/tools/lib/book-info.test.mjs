@@ -6,7 +6,7 @@ import pg from "pg";
 
 import { seedDatabase } from "../../../lib/test-db.mjs";
 import {
-  bookOwners, cannotBeHad, corpusQuestsSql, dungeonsOf, foreverQuests, isTemplateCopy, keptPlaces, placeBook, infoLua, provingQuests,
+  addSpots, bookOwners, cannotBeHad, corpusQuestsSql, dungeonsOf, foreverQuests, isTemplateCopy, keptPlaces, placeBook, infoLua, provingQuests,
   typeOf, unplacedPlace,
 } from "./book-info.mjs";
 
@@ -220,4 +220,24 @@ test("a merged book's quests go to the book it is part of now", () => {
   const { places } = keptPlaces(new Map([["nkept", book]]), known, merged);
   assert.deepEqual([...places], [["nkept", { type: "scroll", quests: [4, 9] }]]);
   assert.deepEqual(known.get("nkept").quests, [9]);
+});
+
+test("a place added by hand joins those a book has, and adding it again changes nothing", () => {
+  const entrance = { 189: 1420, 230: 1427, 329: 1423 };
+  const add = (place, spots) => {
+    const places = new Map([["book", place]]);
+    for (let run = 0; run < 2; run++) addSpots(places, new Map([["book", spots]]), entrance, 8, () => "plaque");
+    return places.get("book");
+  };
+  assert.deepEqual(add({ kind: "world", type: "book", zones: [1420, 1453] }, [-189]),
+    { kind: "world", type: "book", zones: [1420, 1453], alsoDungeons: [189] });
+  assert.deepEqual(add({ kind: "carried", type: "book", zones: [1420, 1423], dungeons: [189], alsoDungeons: [329], quests: [4] }, [-230]),
+    { kind: "carried", type: "book", zones: [1420, 1423, 1427], dungeons: [189, 230], alsoDungeons: [329], quests: [4] });
+  assert.deepEqual(add({ type: "other" }, [1417]), { kind: "world", type: "plaque", zones: [1417] });
+  assert.deepEqual(add({ type: "scroll" }, [-230]), { kind: "world", type: "scroll", zones: [1427], dungeons: [230] });
+  assert.deepEqual(add({ kind: "carried", type: "letter", wide: true }, [1417]), { kind: "carried", type: "letter", wide: true });
+});
+
+test("a place added by hand for a book the corpus lost is reported", () => {
+  assert.deepEqual(addSpots(new Map(), new Map([["ngone", [1417]]]), {}, 8, () => "plaque"), ["ngone"]);
 });
