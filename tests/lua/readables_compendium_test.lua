@@ -22,7 +22,7 @@ local MAPS = { [947] = { "Azeroth" }, [1414] = { "Kalimdor", 947 }, [1415] = { "
     -- Alterac Valley under Azeroth, as one client hangs it; Warsong Gulch in Ashenvale; an isle on
     -- no continent.
     [1459] = { "Alterac Valley", 947 }, [1440] = { "Ashenvale", 1414 }, [1460] = { "Warsong Gulch", 1440 },
-    [9001] = { "Zephras Isle", 947 },
+    [9001] = { "Zephras Isle", 947 }, [2548] = { "Riverglades", 1415 },
     -- A hill on Kalimdor with nothing to read, and a map on no continent with nothing either.
     [9002] = { "Bare Hills", 1414 }, [9003] = { "Empty Sea", 947 },
     -- Two zones on Kalimdor with dungeons: Cragmoor two, Fenwatch one.
@@ -712,7 +712,7 @@ Expect("...and so is its page's title", page.title.text, "Dark Keeper Nameplate 
 Search("civil war in the plaguelands")
 Click("Civil War in the Plaguelands")
 Expect("a readable in many zones: the line under its title names the first two and counts the rest",
-    page.sub.text.text, L.READABLES_IN_FMT:format("Map 1420, Map 1423") .. L.READABLES_MORE_FMT:format(5))
+    page.sub.text.text, L.READABLES_IN_FMT:format("Map 1420, Map 1423") .. L.READABLES_MORE_FMT:format(6))
 SpokenReadablesSettings.unlockUnfound = false
 Search("")
 

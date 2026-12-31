@@ -3396,7 +3396,9 @@ GossipText = {
         },
         [3328] = {
             ["Con la Doble especialización de talentos puedes tener dos conjuntos de talentos activos y podrás cambiar fácilmente entre ellos. Cuando cambies de especialización, también tendrás acceso a un segundo conjunto de barras de acción. El cambio no puede realizarse en combate y consumirá todos tus recursos disponibles."] = "b33761-orc-male-shady",
+            ["En la Charca de Lágrimas, en el Pantano de las Penas, hay cajas fuertes muy antiguas que se perdieron hace mucho tiempo."] = "b9562-orc-male-shady",
             ["He tenido que realizar una rigurosa reconversión con muchos estudiantes de todo lo que habían aprendido, para poder enseñarles desde cero. El servicio que ofrezco aumenta de dificultad cada vez que se hace. Por esa razón, también aumenta el precio de cada nueva instrucción. ¿Quieres que elimine todos los talentos que has aprendido?"] = "3a364a4573d4825a6795e3bb454069d4",
+            ["La Cruzada Escarlata de la Mano de Tyr, en las Tierras de la Peste del Este, tiene muchas cajas fuertes que pondrán a prueba tu habilidad."] = "b9565-orc-male-shady",
             ["Los Mano Destrozada recuperarán la antigua gloria de la Horda, sin el estorbo que suponía la timidez de su Jefe de Guerra."] = "5070548a9c45a19ece573bb4b49296f4",
             ["No entreno a tu clase, $c."] = "60044d7f82718835ed805cb5fdc7067b",
             ["Unos mensajeros de Ravenholdt me han entregado esta carta hoy por la mañana. Va dirigida a ti, $n."] = "665345d33fb8e63831d075e7b6457308",
@@ -4871,6 +4873,7 @@ GossipText = {
         [5143] = {
             ["Con la Doble especialización de talentos puedes tener dos conjuntos de talentos activos y podrás cambiar fácilmente entre ellos. Cuando cambies de especialización, también tendrás acceso a un segundo conjunto de barras de acción. El cambio no puede realizarse en combate y consumirá todos tus recursos disponibles."] = "b33761-dwarf-male-standard",
             ["Espero que la Luz esté contigo, $n. ¿Puedo hacer algo por ti?"] = "238a7cdf16a7d258e1b3789d98c5e7fb",
+            ["Felicitaciones, tu mente se ha expandido a nuevos confines."] = "b33781-dwarf-male-standard",
             ["He tenido que realizar una rigurosa reconversión con muchos estudiantes de todo lo que habían aprendido, para poder enseñarles desde cero. El servicio que ofrezco aumenta de dificultad cada vez que se hace. Por esa razón, también aumenta el precio de cada nueva instrucción. ¿Quieres que elimine todos los talentos que has aprendido?"] = "31ab172e1a375db1c9157d594eb608d9",
             ["Que la Luz te proteja, $c."] = "852369f0d2fbc11e555e75fe5a433853",
             ["Si lo deseas, además de la instrucción, tengo el poder de borrar el conocimiento de tus talentos de tu mente. Te advierto que cada vez que realizas este proceso es más difícil y, por lo tanto, es más caro."] = "4145716fbb2d791ea5392285fe65f1b1",
@@ -5111,6 +5114,7 @@ GossipText = {
         [5494] = {
             ["Ah, $gun compañero pescador:una compañera pescadora;. ¿Necesitas tal vez un poco de instrucción? Quizás pueda enseñarte un par de cosas."] = "b3339-human-female-warrior",
             ["Los mejores precios en todo Ventormenta, no encontrarás mejores precios. Y bien, ¿en qué puedo ayudarte?"] = "930e45368ed7dcac8e799df8fa5bc730",
+            ["Te doy la bienvenida a Ventormenta Me llevó mucho tiempo reconstruirla, pero mereció la pena con creces. ¿Estás de visita o has venido por motivos de negocios?"] = "b3340-human-female-warrior",
             ["¿Solo estás examinando mis mercancías o hay algo específico que quieras encontrar hoy?"] = "b27e9e38daaae8b0ac9e5d7775fe5a70",
         },
         [5495] = {
@@ -5390,10 +5394,10 @@ GossipText = {
             ["Encontrar goblin en parte superior de Barrio del Comercio; para verse mejor. Quizás poder recuperar cabello. Vernos hermosos si crecer cabello."] = "esMX-565a2e4fa794ab86c588dfcf5722b4be",
             ["Están en el Barrio de la Magia. Búscalos en el tenebroso edificio de las calaveras."] = "81dc829b9b9bb6f7252bf3a92104368e",
             ["Eunice Burch en el Barrio del Comercio."] = "2626f2a7400fe2faf7adba7d975d4da7",
-            ["Eunice Burch vende sobras. La encontrarás en el Barrio del Comercio."] = "7b62b79a08962f387fe3a1c75dbdca6d",
+            ["Eunice Burch vende sobras. La encontrarás en el Barrio del Comercio."] = "b5868-abomination",
             ["Goblin pequeño cortar en Barrio del Comercio, piso superior. Nosotros no ir. Silla pequeña, como goblin."] = "esMX-4328a0191fd9e73bb560c925602f35f2",
             ["Graham Van Talen en el Barrio de los Pícaros, en el anillo exterior de Entrañas."] = "34bee2c281887b5c024adf8cd1cd4a61",
-            ["Heh, bombas, a nosotros gustan las bombas. Graham Van Talen te enseña a hacer. En el anillo exterior del Barrio de los Pícaros."] = "bcc791ca14dac1030653e231811c5cbc",
+            ["Heh, bombas, a nosotros gustan las bombas. Graham Van Talen te enseña a hacer. En el anillo exterior del Barrio de los Pícaros."] = "b5872-abomination",
             ["Instructores de brujos en el Barrio de la Magia, en el edificio del cinturón exterior con los magos."] = "8efa0ed8151b6d356e1901237cc7deef",
             ["James Van Brunt en el Barrio de la Guerra en el cinturón exterior."] = "f19a5e26979c52e5c87c37e555020de9",
             ["Killian Hagey enseña a desollar en el Barrio de los Pícaros, en el anillo interior."] = "2fcc8c49ee4863f0ded56f1f76a1381e",
@@ -5421,7 +5425,7 @@ GossipText = {
             ["Tenemos casa de subastas en el cinturón central."] = "eba961acc66d09dcbe89aaaa485c4153",
             ["Tú buscar a Josef Gregorian. En el Barrio de la Magia, cinturón interior junto al canal verde."] = "fad452416e75d936d397b3529f2b8ff0",
             ["Tú ir a Barrio Real. Ver a Sir Malory Wheeler. Él dar miedo."] = "eb09c8f4b8fb5993e90515c0f1de2d60",
-            ["Tú miras en El Apothecarium. Allí consultas del doctor Herbert Halsey y del doctor Marsh."] = "02a75238b6dadc02984b4fccbd272719",
+            ["Tú miras en El Apothecarium. Allí consultas del doctor Herbert Halsey y del doctor Marsh."] = "b5863-abomination",
             ["Ummmm, buena idea. Podíamos ir allí a que nos vuelvan a hacer algunos remiendos. Remienda bien. Encontrarás a Josef Gregorian en el cinturón interior del Barrio de la Magia."] = "16dda7a2686306646febdae14b233c03",
             ["Uy, uy. Impuros en el Barrio de la Guerra alrededor del edificio principal en el cinturón exterior de la ciudad."] = "099068b367aea7e5f2bd4800a06162ca",
             ["Ve al cinturón interior de El Apothecarium. Lavinia Crowe está allí."] = "8be13f6c7cfc2fc546646e0f0fde2ac6",
@@ -7696,6 +7700,7 @@ GossipText = {
             ["Sí, sí, ya sé que a Dadanga no le gusta el humo. Y por el olor parece que a Dadanga tampoco del gusta bañarse."] = "8bd505152491e64f21b57ed618cde404",
         },
         [9273] = {
+            ["De acuerdo... Conozco el camino de ida y vuelta a Gadgetzan. Lo que necesito que hagas es que mantengas a las bestias alejadas de nosotros. He entrenado a Dadanga para que se defienda sola, pero no podemos controlar por mucho tiempo la locura que crece allí fuera. Dime cuándo estás $glisto:lista; para partir, $n."] = "b5511-orc-female-warrior",
             ["Desde que comenzó nuestra estancia en el cráter, Dadanga se ha aficionado a los brotes Sangrepétalo que crecen por toda la zona.$B$BEstoy segura de que le gustaría comer algo, si te apetece traerle algunos..."] = "3f5d4bc764114d94d0ff2b482cd2cd8d",
             ["Hola, mi nombre es Petra. A mi derecha está mi kodo, Dadanga. Estamos con Expediciones de Marshal. De hecho, lo hemos estado durante unos cuantos años, desde que Dadanga era pequeño.$B$BSi tienes antorchas encendidas o cualquier fuente de ignición, te pediría que las guardases si puedes. A Dadanga no le gusta el humo."] = "867d631c8296e1e605606fc3dd0d84da",
         },
@@ -8025,6 +8030,7 @@ GossipText = {
             ["Lo siento $gmuchacho:muchacha;, todavía no eres tan $gbueno:buena; como para aprender de mí. Ve a ver a mi hijo Groum, le alegrará el día conseguir un nuevo aprendiz."] = "bd72d5e5581d2bb7837469dfbe7b0df0",
             ["Sabes más que yo, eso es seguro. Pero te diré algo, ve a hablar con mi padre. Te querrá poner a prueba, pero es un buen instructor. Su nombre es Rotgath, lo encontrarás junto a los yunques, trabajando el acero para el viejo Bengus."] = "8cb31fa91b233530a009b37757a52a1c",
             ["Vaya, me encantaría enseñarte una cosa o dos sobre herrería. Coge un mandil y un martillo y veamos qué podemos hacer, ¿de acuerdo?"] = "d0ab183a7e4df704c1fbf1106d87c75f",
+            ["¿Ya tienes algo de idea, eh? Apostaría que basta para enseñarte algunas cosas. Vamos a ver lo que puedo enseñarte, ¿de acuerdo?"] = "e7e02c3d3ac0a13d76cb2cf9dc565fb0",
         },
         [10277] = {
             ["Sabes más que yo, eso es seguro. Pero te diré algo, ve a hablar con mi padre. Te querrá poner a prueba, pero es un buen instructor. Su nombre es Rotgath, lo encontrarás junto a los yunques, trabajando el acero para el viejo Bengus."] = "8cb31fa91b233530a009b37757a52a1c",
@@ -9477,6 +9483,7 @@ GossipText = {
             ["¡$gBienvenido:Bienvenida; de nuevo, $n! Has prestado tu valiosa ayuda en la lucha contra Ragnaros y siempre serás bien $grecibido:recibida; entre nosotros."] = "e27a1179415b13ee9118204798811bd7",
         },
         [13283] = {
+            ["Con la Doble especialización de talentos puedes tener dos conjuntos de talentos activos y podrás cambiar fácilmente entre ellos. Cuando cambies de especialización, también tendrás acceso a un segundo conjunto de barras de acción. El cambio no puede realizarse en combate y consumirá todos tus recursos disponibles."] = "b33761-human-male-official",
             ["Creo que no te interesa lo que puedo enseñarte. Quizás te interese encontrar a un instructor de $c que te ayude."] = "0fac9f50e1fb5c48f7301ce81e131b5f",
             ["He tenido que realizar una rigurosa reconversión con muchos estudiantes de todo lo que habían aprendido, para poder enseñarles desde cero. El servicio que ofrezco aumenta de dificultad cada vez que se hace. Por esa razón, también aumenta el precio de cada nueva instrucción. ¿Quieres que elimine todos los talentos que has aprendido?"] = "f6708bdc5d32f47f0eaf4fce7cf2764c",
             ["Los orcos hundieron muchas cajas de suministros en el Lago Sempiterno, en Crestagrana."] = "b9566-human-male-official",
@@ -9943,7 +9950,7 @@ GossipText = {
             ["El Monasterio Escarlata está en las colinas al noroeste de los Claros de Tirisfal."] = "33be706a3ca42ecacc7bb9aa90a4b78d",
             ["El Monasterio fue antiguamente un centro de aprendizaje y conocimiento. Con la Plaga de los no-muertos durante la Tercera Guerra, el pacífico Monasterio se convirtió en una fortaleza de la fanática Cruzada Escarlata. Los Cruzados no toleran a ninguna raza que no sea la humana, sin tener en cuenta alianzas ni afiliaciones. Creen que todos los forasteros son portadores potenciales de la peste, y deben ser destruidos."] = "f1616764bec4aa073f8fde1172a64efe",
             ["El Scholomance está en las criptas debajo del bastión de Castel Darrow. El bastión, que antiguamente pertenecía a la familia noble Barov, fue destruido tras la Segunda Guerra. El zahorí Kel'Thuzad reclutó seguidores para su Culto de los Malditos y prometió inmortalidad a quienes sirviesen a su rey Exánime. Los Barov cayeron bajo su influencia y donaron el bastión, pero los adeptos mataron a la familia y convirtieron las criptas en un colegio de necromancia. Si bien Kel'Thuzad ya no reside allí, todavía quedan adeptos e instructores."] = "804f985af7370a77ac81f20619df1abb",
-            ["El Templo Sumergido se encuentra en el centro de un gran lago, en la parte este del Pantano de las Penas."] = "0ee26cb053b6fb8ce56085429073d58a",
+            ["El Templo Sumergido se encuentra en el centro de un gran lago, en la parte este del Pantano de las Penas."] = "b9935-ogre-male-standard",
             ["El colegio de nigromancia conocido como Scholomance, está en la isla en ruinas de Castel Darrow en las Tierras de la Peste del Oeste."] = "83a9c2ac2e1fc5e19aabcf0c4c54933f",
             ["Esta ciudad abrasada por los rayos del sol es el hogar de los trols Furiarena, famosos por su particular falta de piedad y su oscuro misticismo. Las leyendas de los trols hablan de una poderosa espada llamada Sul'thraze la Azotadora, un arma capaz de infundir miedo y flaqueza incluso a los enemigos más formidables. Mucho tiempo atrás, la espada fue partida por la mitad. Sin embargo, hay rumores que dicen que las dos mitades se encuentran en algún lugar dentro de los muros de Zul'Farrak."] = "c30da11211ff29b7dc84cc0f45c78d13",
             ["Frustrado por la falta de progreso de los magos de Dalaran contra los no-muertos durante la Tercera Guerra, el archimago Arugal decidió invocar a los ferocanis extra-dimensionales para dar un empujón a sus tropas cada vez menores. Los lobizones atacaron a la Plaga y, rápidamente, se dirigieron a los magos y asediaron el bastión del noble barón Filargenta. Pronto, el fuerte fue presa de las sombras y se convirtió en cenizas. Enloquecido por la culpa, Arugal adoptó a los ferocanis como sus hijos y se retiró al Castillo de Colmillo Oscuro."] = "94f148b3ca34c24b4cd7a4a3a832c353",
@@ -10556,7 +10563,7 @@ GossipText = {
             ["Ya tenemos todo el material, $c. Todo lo que hemos reunido está siendo enviado al Fuerte Cenarion en Silithus y el último envío no debería tardar más de un día en llegar. La guerra de Ahn'Qiraj podrá dar comienzo cuando algún insensato valiente haga sonar el gong situado junto a las puertas."] = "b11241-scourge-male-dark",
         },
         [15526] = {
-            ["El fondo marino me resulta muy apacible."] = "b11086-model-531",
+            ["El fondo marino me resulta muy apacible."] = "b11086-human-female-standard",
         },
         [15532] = {
             ["Hemos acabado con los preparativos, $c. Estamos a la espera de que se haga el último envío de pertrechos a Silithus, que debería llegar en menos de un día. Y una vez que todo esté organizado allí, alguien tendrá que hacer sonar el gong situado en el Estrado del Escarabajo con el cetro del Mar de Dunas. ¡En ese momento comenzará la guerra de Ahn'Qiraj! Que la Madre Tierra vele por todos ustedes."] = "b11250-tauren-female-official",
@@ -14028,9 +14035,12 @@ GossipText = {
         },
         [276793] = {
             ["<El caballo de guerra $r inclina la cabeza hacia un lado y muerde la brida mientras te mira.>"] = "esMX-bef3ed40332da8179fe0dbb6efd2f54a",
+            ["<El caballo de guerra no-muerto inclina la cabeza hacia un lado y muerde la brida mientras te mira.>"] = "b327927-narrator-male",
+            ["<El caballo de guerra patea el suelo, lo cual hace que las llamas profanas que rodean su pezuña astillada parpadeen con el movimiento.>"] = "b327932-narrator-male",
         },
         [276796] = {
             ["<El caballo de guerra $r gira la cabeza hacia ti para mirarte fijo con dos ojos opacos e inmutables.>"] = "esMX-aacceb3e610bc7ac80ec7b67731e1d34",
+            ["<El caballo de guerra no-muerto gira la cabeza hacia ti para mirarte fijo con dos ojos opacos e inmutables.>"] = "b327930-narrator-male",
         },
         [276797] = {
             ["<El caballo de guerra patea el suelo, lo cual hace que las llamas profanas que rodean su pezuña astillada parpadeen con el movimiento.>"] = "b327932-narrator-male",
@@ -14040,6 +14050,7 @@ GossipText = {
         },
         [276801] = {
             ["<El raptor te muestra los dientes.>"] = "b327941-narrator-male",
+            ["Es necesario que los trols Lanza Negra te consideren $gun exaltado:una exaltada; para que te pueda enseñar la habilidad de equitación, $c."] = "b8438-narrator-male",
         },
         [276803] = {
             ["<Los ojos dorados de este raptor te siguen con un brillo salvaje.>"] = "b327943-narrator-male",
@@ -14422,6 +14433,11 @@ GossipText = {
         ["6395-complete"] = {
             ["Hoy has hecho una buena acción, $N. Aunque nuestra lucha contra la Plaga continúa, esperemos que Marla y Samuel encuentren la paz, juntos, en su última morada. Como muestra de mi gratitud, toma uno de estos manuales que encontré."] = "6395-complete-w1",
             ["Hoy has hecho una buena acción, $n. Aunque nuestra lucha contra la Plaga continúa, esperemos que Marla y Samuel encuentren la paz, juntos, en su última morada."] = "6395-complete",
+        },
+        ["663-accept"] = {
+            ["Lolo sees a tiny $r! Always on the lookout, Lolo is!$b$bWelcome to Faldir's Cove.  Captain O'Breen said we'd only be here for a few hours.  Just long enough to gather the treasure and get back to Booty Bay.$b$bBut Lolo thinks we're going to be here a lot longer than that.  We lost the other two ships from our formation.  Poor Spirit of Silverpine and Maiden's Folly.  On the bottom of the sea they rest now!$b$bLolo suggests you talk to Captain O'Breen if you plan on sticking around here."] = "663-accept",
+            ["Lolo ve a un minúsculo $r! ¡Siempre al loro, Lolo está!  Bienvenida a la Cala de Faldir. El capitán O’Breen dijo que solo estaríamos aquí durante unas horas. Lo justo para reunir el tesoro y volver a Bahía del Botín.  Pero Lolo piensa que vamos a estar allí más tiempo. Perdimos otros dos barcos de nuestra formación. Pobres Espíritu de argénteos y El Capricho. ¡En el fondo del mar ahora descansan!  Lolo sugiere que hables con el capitán O'Breen si te vas a quedar por aquí."] = "663-accept-w1",
+            ["Lolo ve a un minúsculo $r! ¡Siempre al loro, Lolo está!  Bienvenido a la Cala de Faldir. El capitán O’Breen dijo que solo estaríamos aquí durante unas horas. Lo justo para reunir el tesoro y volver a Bahía del Botín.  Pero Lolo piensa que vamos a estar allí más tiempo. Perdimos otros dos barcos de nuestra formación. Pobres Espíritu de argénteos y El Capricho. ¡En el fondo del mar ahora descansan!  Lolo sugiere que hables con el capitán O'Breen si te vas a quedar por aquí."] = "663-accept",
         },
         ["96608-accept"] = {
             ["Saludos, $c. Veo que tienes aspecto de aventurera. ¡Qué bien! El mundo necesita más almas inquietas como nosotros, en busca de fortuna y gloria.  Tendrás que aprender a sobrevivir en la naturaleza para tener éxito en este oficio. No conozco tus habilidades al aire libre, pero creo que puedo enseñarte un par de cosas, si estás dispuesta a aprenderlas.  Siéntate cerca del fuego y ponte cómoda. Te lo explicaré todo."] = "96608-accept-w1",

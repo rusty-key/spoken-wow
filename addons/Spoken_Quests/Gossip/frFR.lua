@@ -3428,9 +3428,11 @@ GossipText = {
         [3328] = {
             ["Des messagers de Ravenholdt ont apporté cette lettre ce matin. Elle vous est destinée, $n."] = "665345d33fb8e63831d075e7b6457308",
             ["Je n'entraîne pas les membres de votre classe, $c."] = "60044d7f82718835ed805cb5fdc7067b",
+            ["La Croisade écarlate, à la Main de Tyr dans les Maleterres de l'est, possède de nombreux coffres qui mettront votre habileté à l'épreuve."] = "b9565-orc-male-shady",
             ["La KapitalRisk, basée près de la Combe des Cisailles aux Serres-Rocheuses, garde ses réserves dans des coffres verrouillés."] = "b9568-orc-male-shady",
             ["La Main brisée verra la Horde dans sa gloire passée, libérée de la timidité du chef de guerre."] = "5070548a9c45a19ece573bb4b49296f4",
             ["La double spécialisation vous permet de conserver deux répartitions de talents actives. Vous pourrez facilement passer de l’une à l’autre. Quand vous changerez de répartition, vous aurez également accès à un deuxième ensemble de barres d’actions et de raccourcis. Le changement ne peut pas s’effectuer en combat, et il consomme toutes vos ressources."] = "b33761-orc-male-shady",
+            ["Le Bassin des larmes du marais des Chagrins recèle de vieux coffres verrouillés qui furent égarés dans les temps anciens."] = "b9562-orc-male-shady",
             ["À travers un vigoureux recyclage, j'ai dû contraindre bien des étudiants à oublier ce qu'ils avaient appris, afin qu'ils soient prêts à recevoir mon enseignement. Le service que je propose devient de plus en plus difficile à accomplir. C'est pour cela que c'est sans cesse plus cher. Voulez-vous que je vous fasse oublier ce que vous avez appris ?"] = "3a364a4573d4825a6795e3bb454069d4",
         },
         [3332] = {
@@ -5123,6 +5125,7 @@ GossipText = {
         },
         [5494] = {
             ["Ah, un pêcheur. Avez-vous besoin d'un peu d'entraînement ? Peut-être puis-je vous montrer une chose ou deux ?"] = "b3339-human-female-warrior",
+            ["Bienvenue à Stormwind. La reconstruction fut longue, mais nécessaire. Vous venez pour visiter ou pour affaires ?"] = "b3340-human-female-warrior",
             ["La meilleure affaire de Stormwind, mon $g ami:amie;, je vous le dis. Vous ne trouverez rien de meilleur. En quoi puis-je vous être utile ?"] = "930e45368ed7dcac8e799df8fa5bc730",
             ["La meilleure affaire de Stormwind, mon $gami:amie;, je vous le dis. Vous ne trouverez rien de meilleur. En quoi puis-je vous être utile ?"] = "930e45368ed7dcac8e799df8fa5bc730",
             ["Vous vouliez juste regarder ou y a-t-il quelque chose de précis que vous cherchez ?"] = "b27e9e38daaae8b0ac9e5d7775fe5a70",
@@ -5425,10 +5428,10 @@ GossipText = {
             ["C'est à la périphérie du Quartier de la guerre que travaille James Van Brunt. Il fait de bonnes chaînes."] = "f4e5857be879ef7a977b09cb3bdcea02",
             ["Dans le bâtiment du Quartier de la guerre, au pourtour de la cité."] = "64b3b3bac68ca19c43d58e7b5776afa1",
             ["Dans le bâtiment du quartier de la Guerre, au pourtour de la cité."] = "64b3b3bac68ca19c43d58e7b5776afa1",
-            ["Eh, les bombes, on aime les bombes. Graham Van Talen montre comment les faire. Il est à la périphérie du Quartier des voleurs."] = "bcc791ca14dac1030653e231811c5cbc",
+            ["Eh, les bombes, on aime les bombes. Graham Van Talen montre comment les faire. Il est à la périphérie du Quartier des voleurs."] = "b5872-abomination",
             ["Elfes dans goulet Warsong faire joli crac ! Vous bien écraser elfes. Parler à Kurden Bloodclaw dans Quartier royal."] = "35c56fc7f1c6d528fb87991140b82e3b",
             ["Eunice Burch ? Au Quartier des marchands."] = "2626f2a7400fe2faf7adba7d975d4da7",
-            ["Eunice Burch vend des pièces détachées. Vous la trouverez au Quartier des marchands."] = "7b62b79a08962f387fe3a1c75dbdca6d",
+            ["Eunice Burch vend des pièces détachées. Vous la trouverez au Quartier des marchands."] = "b5868-abomination",
             ["Fait froid là-haut ! Vous aller dans Quartier royal, parler à Grizzle Halfmane."] = "b0d5b78e630efc0ede19e7a672145553",
             ["Graham Van Talen dans Quartier des voleurs, à la périphérie d'Undercity."] = "34bee2c281887b5c024adf8cd1cd4a61",
             ["Graham Van Talen dans Quartier des voleurs, à la périphérie de Fossoyeuse."] = "frFR-c20a69a2a37828b7f34d38bef3b3a34b",
@@ -5478,7 +5481,7 @@ GossipText = {
             ["Vous aller dans Quartier royal.  Voir Sire Malory Wheeler.  Lui faire peur."] = "eb09c8f4b8fb5993e90515c0f1de2d60",
             ["Vous cherchez Josef Gregorian. Il est dans le Quartier de la magie, au centre, du côté du canal vert."] = "fad452416e75d936d397b3529f2b8ff0",
             ["Vous cherchez Martha Alliestar. Elle est au centre, à l'Apothicarium."] = "18d349358975ffc2a8e1eecb2e570dfe",
-            ["Vous cherchez l'Apothicarium. C'est là qu'exercent les docteurs Herbert Halsey et Marsh."] = "02a75238b6dadc02984b4fccbd272719",
+            ["Vous cherchez l'Apothicarium. C'est là qu'exercent les docteurs Herbert Halsey et Marsh."] = "b5863-abomination",
             ["Vous devez aller au centre de l'Apothicarium. C'est là que Martha Alliestar vous enseignera à reconnaître les plantes."] = "8ea4e9df81848a851ef25c12727f0ac4",
             ["Vous pouvez pas rater Armand Cromwell, au Quartier de la magie. Sur le dock."] = "c5ec42dc7931e337992ac46af312fe24",
         },
@@ -7661,6 +7664,7 @@ GossipText = {
         [9273] = {
             ["Bonjour, mon nom est Petra. À ma droite, mon kodo, Dadanga. Nous sommes avec les Expéditions Marshal, depuis quelques années déjà, à vrai dire depuis que Dadanga est tout bébé.$B$BSi vous avez des torches, ou n'importe quoi qui produit des flammes, merci de les garder à distance. Dadanga n'aime pas la fumée."] = "867d631c8296e1e605606fc3dd0d84da",
             ["Depuis que nous sommes dans le cratère, Dadanga semble apprécier tout particulièrement les grandes pousses de Pétales-de-sang qui foisonnent dans les alentours.$B$BJe crois qu’elle serait très contente si vous pouviez lui en apporter quelques-unes..."] = "3f5d4bc764114d94d0ff2b482cd2cd8d",
+            ["Très bien... Je sais aller à Gadgetzan et en revenir. J'ai besoin que vous mainteniez les bêtes à l'écart. J'ai entraîné Dadanga à se défendre, mais la folie qui se répand ici est trop pour nous. Prévenez-moi quand vous voudrez y aller, $n."] = "b5511-orc-female-warrior",
         },
         [9298] = {
             ["Salut ! Qu’est-ce qui vous amène au Berceau-de-l'Hiver ? Ces immenses terres gelées peuvent sembler sinistres, mais elles regorgent de secrets..."] = "0b8f51a79876c6c5d2b0c15431dd36f8",
@@ -7976,6 +7980,7 @@ GossipText = {
             ["Mille regrets, $gmon garçon:jeune fille;, mais vous n'êtes pas à la hauteur de mes enseignements. Mais ne vous faites pas de soucis, allez parler à mon étudiant, Rotgath, il vous aidera."] = "ae2d32ca31d33d2e9a8717028c168fb8",
             ["On apprend vite, à ce que je vois, et vous avez quelques bases comme forgeron. Je vous embauche quand vous voulez. Mais je vois que vous voulez encore en apprendre plus. Allez parler à Bengus Deepforge, ce n'est pas quelqu'un de facile mais c'est l'un des meilleurs maîtres."] = "6ff1f5911fd79355d3991c42c4b661fa",
             ["Salut ! Je suis tout à fait d'accord pour vous enseigner deux ou trois choses sur la forge. Prenez un tablier et un marteau et voyons ce que vous savez faire, d'accord ?"] = "d0ab183a7e4df704c1fbf1106d87c75f",
+            ["Vous avez une vague petite compétence, suffisamment pour apprendre deux ou trois bricoles. Voyons ce que je peux vous enseigner..."] = "e7e02c3d3ac0a13d76cb2cf9dc565fb0",
             ["Vous en savez plus long que moi, c'est sûr. Je vais vous dire, allez parler à mon père. Il vous demandera de faire vos preuves, mais c'est un bon professeur. Son nom est Rotgath, vous le trouverez près de l'enclume du vieux Bengus."] = "8cb31fa91b233530a009b37757a52a1c",
         },
         [10277] = {
@@ -9414,6 +9419,7 @@ GossipText = {
         [13283] = {
             ["Ce que j'enseigne ne risque pas de vous intéresser. Cherchez plutôt quelqu'un qui forme des gens de votre classe, $c."] = "0fac9f50e1fb5c48f7301ce81e131b5f",
             ["Je ne pense pas que vous souhaitiez apprendre rien de ce que j'enseigne. Cherchez un maître de votre classe pour vous aider, $c."] = "0fac9f50e1fb5c48f7301ce81e131b5f",
+            ["La double spécialisation vous permet de conserver deux répartitions de talents actives. Vous pourrez facilement passer de l’une à l’autre. Quand vous changerez de répartition, vous aurez également accès à un deuxième ensemble de barres d’actions et de raccourcis. Le changement ne peut pas s’effectuer en combat, et il consomme toutes vos ressources."] = "b33761-human-male-official",
             ["Un grand nombre de caisses de fournitures verrouillées ont été coulées par les orcs sur le Lac placide, aux Carmines."] = "b9566-human-male-official",
             ["Vous avez l'air de quelqu'un qui aime jouer avec les pièces d'or des autres. Je peux vous aider de quelque manière ?"] = "8ad40600a7b98e4dedc4ac4c244156c2",
             ["Vous êtes le genre de personne près de laquelle il faut surveiller sa bourse. Puis-je faire quelque chose pour vous aider ?"] = "8ad40600a7b98e4dedc4ac4c244156c2",
@@ -9874,7 +9880,7 @@ GossipText = {
             ["Lard garder ici. Lard aussi vendre poisson. Vous vouloir poisson ?"] = "b9926-ogre-male-standard",
             ["Le Gouffre de Ragefeu est un ensemble de cavernes volcaniques qui se trouvent sous Orgrimmar, la nouvelle capitale des orcs. Des rumeurs selon lesquelles un culte fidèle au démoniaque Conseil des ombres s'est établi dans les profondeurs rougeoyantes du Gouffre ont récemment circulé. Ce culte, connu sous le nom de Lame ardente, menace la souveraineté même de Durotar. Beaucoup pensent que le chef de guerre orc, Thrall, connaît son existence et a délibérément choisi de ne pas le détruire dans l'espoir que ses membres pourraient le conduire vers le Conseil des ombres."] = "adf1d697d358d75c99edae4134347af2",
             ["Le Gouffre de Ragefeu se trouve sous la Faille de l'Ombre au centre d'Orgrimmar."] = "98b3652c532519a70698096ec3304949",
-            ["Le Temple englouti se trouve au centre d'un grand lac dans l'est du marais des Chagrins."] = "0ee26cb053b6fb8ce56085429073d58a",
+            ["Le Temple englouti se trouve au centre d'un grand lac dans l'est du marais des Chagrins."] = "b9935-ogre-male-standard",
             ["Le donjon d'Ombrecroc se trouve dans le sud des Pins argentés juste au nord de Bois-du-Bûcher."] = "45f2ff59f8b658974ed2d4c53aeb950d",
             ["Le kraal de Tranchebauge se trouve à l'extrémité sud des Tarides du côté ouest de la route."] = "4fc4c9e5597410fff374cd47a78e0c11",
             ["Le monastère Écarlate se trouve dans les collines au nord-est des clairières de Tirisfal."] = "33be706a3ca42ecacc7bb9aa90a4b78d",
@@ -10477,7 +10483,7 @@ GossipText = {
             ["Toutes les collectes sont terminées, $c. Le fruit de nos efforts est en route pour Silithus, où il devrait arriver dans une journée au plus tard. Ensuite, la guerre d’Ahn’Qiraj commencera dès qu’un individu brave et imprudent actionnera le gong qui se trouve juste à l’extérieur des portes."] = "b11241-scourge-male-dark",
         },
         [15526] = {
-            ["Je trouve le fond de l’océan très paisible."] = "b11086-model-531",
+            ["Je trouve le fond de l’océan très paisible."] = "b11086-human-female-standard",
         },
         [15532] = {
             ["Tous nos préparatifs sont achevés, $c. Nous attendons que les dernières fournitures arrivent en Silithus. Ce sera chose faite dans moins d’une journée. Une fois que tout sera organisé là-bas, il faudra que quelqu’un sorte des rangs et fasse résonner le gong de l’Estrade du scarabée à l’aide du Sceptre des Sables changeants. La guerre d’Ahn’Qiraj commencera à ce moment-là. Puisse la Terre-mère veiller sur nous tous !"] = "b11250-tauren-female-official",
@@ -12572,7 +12578,7 @@ GossipText = {
         },
         [258568] = {
             ["La meilleure affaire de Stormwind, mon $g ami:amie;, je vous le dis. Vous ne trouverez rien de meilleur. En quoi puis-je vous être utile ?"] = "b3379-human-male-official",
-            ["La meilleure affaire de Stormwind, mon $gami:amie;, je vous le dis. Vous ne trouverez rien de meilleur. En quoi puis-je vous être utile ?"] = "0a50227fd4a79a221c5e74147031f06e",
+            ["La meilleure affaire de Stormwind, mon $gami:amie;, je vous le dis. Vous ne trouverez rien de meilleur. En quoi puis-je vous être utile ?"] = "b3380-human-male-official",
             ["Vous vouliez juste regarder ou y a-t-il quelque chose de précis que vous cherchez ?"] = "b3381-human-male-official",
         },
         [258572] = {
@@ -13449,6 +13455,7 @@ GossipText = {
         },
         [276801] = {
             ["<Le raptor vous montre les crocs.>"] = "b327941-narrator-male",
+            ["Vous devez être $gexalté:exaltée; par les trolls de la tribu Darkspear avant que je ne vous enseigne à monter, $c."] = "b8438-narrator-male",
         },
         [276803] = {
             ["<Les yeux dorés de ce raptor vous suivent avec une lueur malveillante.>"] = "b327943-narrator-male",
