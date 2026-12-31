@@ -152,9 +152,71 @@ Expect("a voiced line in other words is gathered", Gather:Count(), 4)
 Expect("...as shown, with who read it beside it, for the site to put the token back",
     ((_G.SpokenContributionsDB.Lines[4] or {}).envelope or ""):find("\nreader=Tester\n.*Kill seven of them, Tester%.") ~= nil, true)
 Expect("...and offers no Contribute button, since it plays", VoiceOver.ContributeButton.button:IsShown(), false)
+_G.SpokenQuestsText = questText
+
+-- A client in another language compares with the text Spoken ships in it, progress text included.
+do
+    local shipped = {
+        ["q:9124:accept"] = "그대가 힐스브래드에서 싸웠기에, $n, 이 훈장을 썼네.$B$B자랑스럽게 가게, $C.",
+        ["q:9124:progress"] = "무슨 일인가?",
+    }
+    local locale, class = stub.locale, world.playerClass
+    local textIn, clientLanguage = Spoken.TextIn, VoiceOver.Language.GetClientLanguage
+    local client, isShipped = "koKR", true
+    stub.SetLocale(client)
+    world.playerClass = "사제"
+    VoiceOver.Language.GetClientLanguage = function() return client end
+    Spoken.TextIn = function(_, code, section, kind, id)
+        if code == client and section == "quests" and kind == "lines" and shipped[id] then
+            return shipped[id], isShipped
+        end
+    end
+    local function Known(event, text)
+        return VoiceOver.DataModules:IsTextKnown({ event = VoiceOver.Enums.SoundEvent[event], questID = 9124, text = text })
+    end
+
+    local before = Gather:Count()
+    world.questText = "그대가 힐스브래드에서 싸웠기에, Tester, 이 훈장을 썼네.\n\n자랑스럽게 가게, 사제."
+    Expect("a Korean line saying what its text says is known", Known("QuestAccept", world.questText), true)
+    world.questText = "힐스브래드 전투에서 보여준 용기에 대해 추천서를 작성해 두었네."
+    Expect("...and one in other words is changed", Known("QuestAccept", world.questText), false)
+    Gather:Remove("q:9124:accept:12345")
+    before = Gather:Count()
+    stub.FireEvent("QUEST_DETAIL")
+    Expect("...so it is gathered", Gather:Count(), before + 1)
+    Expect("...with its words", ((Gather:Get("q:9124:accept:12345")) or ""):find(world.questText, 1, true) ~= nil, true)
+    Expect("progress text is compared too", Known("QuestProgress", "무슨 일인가?"), true)
+    Expect("...and found changed", Known("QuestProgress", "무엇을 원하는가?"), false)
+    Expect("a moment with no text in the language has nothing to compare with", Known("QuestComplete", "잘했네."), nil)
+
+    shipped["q:9124:accept:m"], shipped["q:9124:accept:f"] = "잘 왔네, 형제여.", "잘 왔네, 자매여."
+    local sex = world.unitSex
+    world.unitSex = 3
+    Expect("a line split by the reader's sex is compared with the reader's side", Known("QuestAccept", "잘 왔네, 자매여."), true)
+    Expect("...not the other", Known("QuestAccept", "잘 왔네, 형제여."), false)
+    world.unitSex = sex
+    shipped["q:9124:accept:m"], shipped["q:9124:accept:f"] = nil, nil
+
+    isShipped = false
+    Expect("a text pack's words are its translators', not the game's", Known("QuestAccept", world.questText), nil)
+    isShipped = true
+
+    shipped["q:9124:accept"] = "어서 오게, $C|1이여;여;."
+    Expect("a line whose particle the client picks is not called changed", Known("QuestAccept", "어서 오게, 사제여."), nil)
+    Expect("...and is known where the client leaves the code in", Known("QuestAccept", "어서 오게, 사제|1이여;여;."), true)
+
+    client, world.playerClass = "ruRU", "Жрец"
+    shipped["q:9124:accept"] = "Привет, $c."
+    Expect("nor a Russian class the client writes in lower case", Known("QuestAccept", "Привет, жрец."), nil)
+    shipped["q:9124:accept"] = "Привет, $C."
+    Expect("...but one written as it stands is compared", Known("QuestAccept", "Прощай, Жрец."), false)
+
+    Spoken.TextIn, VoiceOver.Language.GetClientLanguage = textIn, clientLanguage
+    stub.SetLocale(locale)
+    world.playerClass = class
+end
 world.questText = "Kill six of them.\nThen come back."
 world.questID = 9123
-_G.SpokenQuestsText = questText
 
 stub.HidePanels()
 local before = Gather:Count()

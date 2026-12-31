@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Collect Missing Lines now keeps quests that read differently in your game in every language,** not
+  only English. *([eungkyu](https://github.com/eungkyu))*
+
 ## 3.20.0 — 2026-12-31
 
 - **The Large Window shows the NPC you are talking to**, not another guard with other hair, armour or sex.

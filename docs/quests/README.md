@@ -1336,8 +1336,11 @@ The first click ever asks whether to send just that line or to collect as the pl
 also keeps a line that plays but whose words on screen are not the ones its text has, tokens,
 case and spacing aside (`DataModules:IsTextKnown`), so the site can correct it: gossip against
 the speaker's lines in the client's language, a quest moment against its wordings, or for one
-wording against the Compendium's English accept and complete text. Progress text, and a quest
-moment of one wording in another language, have nothing to compare with and are not checked.
+wording against the Compendium's text: English accept and complete, or in another language every
+moment `Text/<lang>.lua` has. English progress text, and any text while the Text Language is not
+the client's, have nothing to compare with and are not checked. Neither is a line the client may
+write in a form the addon cannot (a Korean particle or Russian case code, a Russian `$c` or `$r`),
+unless it matches.
 
 With collecting on, every quest or gossip window also keeps where its NPC was met, missing line or
 not: a `seen` envelope per NPC (`SeeSpeaker`, beside the lines in `Gather.lua`, at most
