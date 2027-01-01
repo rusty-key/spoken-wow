@@ -1,4 +1,4 @@
-/** The voices a rewrite's marker (`_goblin-male-zany_`) can hand a line to: the team's slots, by name. */
+/** The voices a rewrite's marker (`_goblin-male-zany_`) can name. */
 import { requireOverride } from "@/lib/generation/authz";
 import { loadRoster } from "@/lib/voices/roster-store";
 import { usedVoices } from "@/lib/voices/slots";

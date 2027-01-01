@@ -93,7 +93,7 @@ export default function SearchSelect({
         {making && create?.form ? (
           create.form(() => toggle(false))
         ) : (
-          // A value that is no option would leave no row selected, and Enter dead.
+          // A value that is no option selects no row, and Enter would do nothing.
           <Command defaultValue={value !== null && options.includes(value) ? value : undefined}>
             <CommandInput placeholder={words.search} className="h-8 text-xs" />
             <CommandList>

@@ -12,6 +12,7 @@ import {
   segments,
   slotsOf,
   voiceAfter,
+  markerCanStartAt,
   voiceMarkers,
 } from "./narration";
 
@@ -321,6 +322,11 @@ describe("voice markers", () => {
 
   it("accepts a slot that starts with a digit", () => {
     expect(segments("_7th-guard_ Halt!")).toEqual([{ speaker: "npc", voice: "7th-guard", text: "Halt!" }]);
+  });
+
+  it("can start after a space, but not in a word or a stage direction", () => {
+    const text = "Hm. <She waves. > snake";
+    expect([0, 4, 16, 18, 20].filter((start) => markerCanStartAt(text, start))).toEqual([0, 4, 18]);
   });
 
   it("are found where they stand, but not inside a stage direction", () => {
