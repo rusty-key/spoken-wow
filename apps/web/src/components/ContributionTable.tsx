@@ -73,7 +73,7 @@ import {
 } from "@/lib/contributions/query";
 import type { Contribution } from "@/lib/contributions/store";
 import type { LineCheck, Verdict } from "@/lib/contributions/checks";
-import { closeness, wordDiff } from "@/lib/contributions/compare";
+import { closestOf, wordDiff } from "@/lib/contributions/compare";
 import type { EnglishLine } from "@/lib/contributions/english-line";
 import { lineDropReasons } from "@/lib/contributions/reasons";
 import type { BookSummary, NpcSummary, QuestSummary } from "@/lib/contributions/triage";
@@ -912,19 +912,18 @@ const ReviewRow = memo(function ReviewRow({
       : book?.match.kind === "known"
         ? t.contributions.alreadyInCorpus
         : null;
-  const replacing = current === "new" ? (row.picked?.line?.current ?? null) : null;
+  const wordings = current === "new" ? (row.picked?.line?.wordings ?? []) : [];
+  const replacing = wordings.length > 0;
   const { check } = row;
   const sent = editedText ?? row.text ?? "";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [dropping, setDropping] = useState(false);
   const [showNote, setShowNote] = useState(false);
-  const wordings = replacing === null ? [] : row.picked!.line!.wordings;
   const offered = check.fix?.text ?? sent;
   // One side of a translation split by gender: set against both, the other side would read as removed.
-  const scores = wordings.map((text) => closeness(text, offered));
-  const nearest = scores.indexOf(Math.max(...scores));
-  const diff = wordings.length > 0 ? wordDiff(wordings[nearest], editing ? draft : offered) : null;
+  const nearest = closestOf(wordings.map((text) => ({ text })), offered);
+  const diff = replacing ? wordDiff(wordings[nearest], editing ? draft : offered) : null;
   const hold = busy || locked;
   const retry = refusal?.retry;
   const keepable = current !== "accepted" && bucket === "ready" && acceptHold === null;
@@ -958,7 +957,7 @@ const ReviewRow = memo(function ReviewRow({
     actions = (
       <>
         {button(
-          replacing === null ? t.contributions.keepMyVersion : t.contributions.replaceTranslation,
+          replacing ? t.contributions.replaceTranslation : t.contributions.keepMyVersion,
           "bs-btn-primary",
           () => {
             void onResolve(row.id, "accepted", { text: draft }).then((ok) => ok && setEditing(false));
@@ -974,7 +973,7 @@ const ReviewRow = memo(function ReviewRow({
     );
   } else if (current === "new") {
     const keep = (label: string, className: string, extra?: ResolveExtra) =>
-      button(replacing === null ? label : t.contributions.replaceTranslation, className, () => void onResolve(row.id, "accepted", extra), !keepable, acceptHold ?? (bucket !== "ready" ? t.contributions.waitsOnAdmin : undefined));
+      button(replacing ? t.contributions.replaceTranslation : label, className, () => void onResolve(row.id, "accepted", extra), !keepable, acceptHold ?? (bucket !== "ready" ? t.contributions.waitsOnAdmin : undefined));
     const dropAsked = dropMenu(button(t.contributions.dropEllipsis, "bs-btn-text", () => setEditing(false)));
     actions =
       bucket !== "ready" ? (
@@ -1061,12 +1060,12 @@ const ReviewRow = memo(function ReviewRow({
       </div>
 
       <div className="min-w-0">
-        {wordings.length > 0 ? (
+        {diff ? (
           <div className="mb-3">
             <p className="bs-label">{t.contributions.currentTranslation}</p>
             {wordings.map((text, index) => (
               <div key={index} className="bs-text" lang={row.locale.slice(0, 2)}>
-                {diff && index === nearest ? <Marked parts={diff.before} tone="removed" tokens /> : <TokenText text={text} />}
+                {index === nearest ? <Marked parts={diff.before} tone="removed" tokens /> : <TokenText text={text} />}
               </div>
             ))}
           </div>
