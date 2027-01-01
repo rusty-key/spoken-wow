@@ -17,9 +17,9 @@ import type { Game } from "@/lib/game";
 import { isLang } from "@/lib/lang";
 import { tableOf } from "@/lib/tables";
 
-import { hasClassSlot, restoreClassWords } from "./compare";
+import { closestOf, hasClassSlot, restoreClassWords } from "./compare";
 import type { Submission } from "./contributions";
-import { closestOf, lineStates, momentNamed, momentTexts, questIdOf, wordingsFor } from "./known";
+import { lineStates, momentNamed, momentTexts, questIdOf, wordingsFor } from "./known";
 import { dedupFor, readerGenderOf } from "./readers";
 import { CONTRIBUTION_COLUMNS, rewriteWaitingTexts, type Contribution } from "./store";
 import { dedupOf } from "./submission";

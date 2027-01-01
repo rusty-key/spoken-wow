@@ -14,6 +14,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { QuestLine, useNpcAnswers, WhoSpeaks } from "@/components/NpcAnswers";
 import SendersButton from "@/components/SendersButton";
+import TokenText from "@/components/backstage/TokenText";
 import { useLocalDates } from "@/components/useLocalDates";
 import { clientsLabel, type ClientSummary } from "@/lib/contributions/client";
 import { genderSplit, hasClassSlot, readerSide, wordDiff, type DiffPart } from "@/lib/contributions/compare";
@@ -582,7 +583,17 @@ export default function CorrectionTable({
 }
 
 /** One side of a correction, its differing words marked. */
-export function Marked({ parts, tone }: { parts: DiffPart[]; tone: "removed" | "added" }) {
+export function Marked({
+  parts,
+  tone,
+  tokens = false,
+}: {
+  parts: DiffPart[];
+  tone: "removed" | "added";
+  /** Mark the player's placeholders (`$n`) too. */
+  tokens?: boolean;
+}) {
+  const shown = (text: string) => (tokens ? <TokenText text={text} /> : text);
   return (
     <p className="whitespace-pre-wrap">
       {parts.map((part, index) =>
@@ -596,10 +607,10 @@ export function Marked({ parts, tone }: { parts: DiffPart[]; tone: "removed" | "
                 : "bg-green-500/20",
             )}
           >
-            {part.text}
+            {shown(part.text)}
           </mark>
         ) : (
-          <span key={index}>{part.text}</span>
+          <span key={index}>{shown(part.text)}</span>
         ),
       )}
     </p>
