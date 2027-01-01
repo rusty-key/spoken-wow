@@ -145,35 +145,29 @@ const initialQuestPublish = (store) => run(store, distOf({
   [shared.folder]: questFiles(shared, questIds, { split: true }),
 }), { packs: [shared], now: new Date("2026-01-01T00:00:00Z") });
 
-test("the release keeps quest clips reclassified from Shared to their faction", async () => {
+const moveToAlliance = async (extra = {}) => {
   const store = memoryStore();
   await initialQuestPublish(store);
-  const out = await run(store, distOf({
+  return run(store, distOf({
     [shared.folder]: questFiles(shared, []),
     [alliance.folder]: questFiles(alliance, questIds),
-  }), { packs: [shared, alliance], questSides, now: new Date("2026-01-02T00:00:00Z") });
+  }), { packs: [shared, alliance], questSides, now: new Date("2026-01-02T00:00:00Z"), ...extra });
+};
+
+test("the release keeps quest clips reclassified from Shared to their faction", async () => {
+  const out = await moveToAlliance();
   assert.deepEqual(out.changed, [shared.folder, alliance.folder]);
 });
 
 test("an unofficial team's plain packs keep clips that move between them", async () => {
-  const store = memoryStore();
-  await initialQuestPublish(store);
   const team = { slug: "plpl", name: "Polish", official: false };
-  const out = await run(store, distOf({
-    [shared.folder]: questFiles(shared, []),
-    [alliance.folder]: questFiles(alliance, questIds),
-  }), { packs: [{ ...shared, team }, { ...alliance, team }], questSides, now: new Date("2026-01-02T00:00:00Z") });
+  const out = await moveToAlliance({ packs: [{ ...shared, team }, { ...alliance, team }] });
   assert.deepEqual(out.changed, [shared.folder, alliance.folder]);
 });
 
 test("the log says how many files moved and to which pack", async () => {
-  const store = memoryStore();
-  await initialQuestPublish(store);
   const lines = [];
-  await run(store, distOf({
-    [shared.folder]: questFiles(shared, []),
-    [alliance.folder]: questFiles(alliance, questIds),
-  }), { packs: [shared, alliance], questSides, now: new Date("2026-01-02T00:00:00Z"), log: (line) => lines.push(line) });
+  await moveToAlliance({ log: (line) => lines.push(line) });
   assert.ok(lines.includes(`${shared.folder}: 12 files moved to ${alliance.folder}`), lines.join("\n"));
 });
 

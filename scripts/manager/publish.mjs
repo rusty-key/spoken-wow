@@ -323,8 +323,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
   if (reportPath) await writeFile(reportPath, formatPackDiff(diffs));
 
   const blocked = [];
-  for (const [i, packDiff] of diffs.entries()) {
-    const { folder, before: count, diff } = packDiff;
+  for (const [i, { folder, before: count, diff, paths }] of diffs.entries()) {
     const { files, before, requires, fromToc, entry, fields } = candidates[i];
     const requirementsChanged = Boolean(entry && entry.requires.Spoken !== requires.Spoken);
     if (diff.same && entry && !requirementsChanged) {
@@ -339,7 +338,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     log(`${folder}: +${diff.added} ~${diff.changed} -${diff.removed}`);
     // The build and the comparison read the same faction data, so a bad export's moves pass the
     // loss check: this line is where whoever releases can see them.
-    for (const [to, files] of movedFiles(packDiff)) log(`${folder}: ${files} files moved to ${to}`);
+    for (const [to, moved] of movedFiles(paths)) log(`${folder}: ${moved} files moved to ${to}`);
     if (!allowRemovals && diff.lost > MAX_REMOVED_FILES && diff.lost > count * MAX_REMOVED_SHARE) {
       blocked.push(`${folder} would lose ${diff.lost} of its ${count} files`);
     }

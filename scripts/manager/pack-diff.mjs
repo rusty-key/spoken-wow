@@ -9,13 +9,11 @@ const QUEST_PACKS = new Set(["shared", "alliance", "horde"]);
 const LENGTHS = "generated/sound_length_table.lua";
 const PIECES = "generated/sound_pieces_table.lua";
 
-function questPack(given, fields) {
-  const pack = describeFolder(given.folder);
-  if (pack?.section !== "quests" || !QUEST_PACKS.has(pack.pack) || fields.clients) return null;
-  if (pack.lang !== fields.lang || pack.pack !== fields.pack) return null;
-  // An unofficial team is listed by its slug even where its plain folders carry none.
-  if (pack.slug !== null && pack.slug !== fields.team?.slug) return null;
-  return pack;
+// By folder name alone: the index lists an unofficial team by its slug even where its plain
+// folders carry none, so comparing the two would count that team's moved clips as lost.
+function questPack(folder, { clients }) {
+  const pack = describeFolder(folder);
+  return pack?.section === "quests" && QUEST_PACKS.has(pack.pack) && !clients ? pack : null;
 }
 
 function groupKey({ lang, slug, pack }) {
@@ -59,12 +57,11 @@ async function playableQuestClips(distDir, { given, files }) {
 export async function comparePacks(candidates, { distDir, questSides, reportPath, stage }) {
   const diffs = candidates.map(({ given, before, files, entry, fields }) => {
     const paths = [];
-    const pack = questPack(given, fields);
-    const previous = entry && questPack(given, entry);
+    const pack = questPack(given.folder, fields);
     const diff = diffFiles(before, files, (kind, path, stem) => {
-      if (reportPath || (previous && pack && kind === "missing")) paths.push({ kind, path, stem });
+      if (reportPath || (entry && pack && kind === "missing")) paths.push({ kind, path, stem });
     });
-    return { folder: given.folder, before: before.length, diff, paths, pack, previous };
+    return { folder: given.folder, before: before.length, diff, paths, pack };
   });
   // A staged release pins only packs it changes. An unchanged sibling could disappear before promotion.
   const destinations = new Map(diffs.flatMap(({ pack, diff }, index) => {
@@ -74,8 +71,8 @@ export async function comparePacks(candidates, { distDir, questSides, reportPath
   }));
   const playable = new Map();
   let sides;
-  for (const { pack, previous, diff, paths } of diffs) {
-    if (!previous || !pack || !diff.lost) continue;
+  for (const { pack, diff, paths } of diffs) {
+    if (!pack || !diff.lost) continue;
     const siblings = pack.pack === "shared" ? ["alliance", "horde"] : ["shared"];
     const keys = new Map(siblings.flatMap((side) => {
       const key = groupKey({ ...pack, pack: side });
@@ -103,8 +100,7 @@ export async function comparePacks(candidates, { distDir, questSides, reportPath
   return diffs;
 }
 
-/** How many of a pack's files moved, by the pack they moved to. */
-export function movedFiles({ paths }) {
+export function movedFiles(paths) {
   const moved = new Map();
   for (const { kind, to } of paths) if (kind === "moved") moved.set(to, (moved.get(to) ?? 0) + 1);
   return moved;
