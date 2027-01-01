@@ -1370,12 +1370,19 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
     conn = connect()
     try:
         with conn, conn.cursor() as cur:
+            # A moment's speakers are written for the first line to have it. A line split by player
+            # gender since has none under its own id, and with none its text would be left out.
             cur.execute(
                 """select distinct l."lineId", s."npcType", s."npcId", s."race", s."gender",
                           s."flavor"
                      from "quest_line" l
-                     join "quest_line_speaker" s using ("lineId", "variant", "lang")
-                    where l."isCurrent" and l."source" = 'gossip'""")
+                     join "quest_line_speaker" s
+                       on s."variant" = l."variant"
+                      and regexp_replace(s."lineId", ':[mf]$', '') = regexp_replace(l."lineId", ':[mf]$', '')
+                    where l."isCurrent" and l."source" = 'gossip'
+                      and ((s."lineId" = l."lineId" and s."lang" = l."lang")
+                           or not exists (select 1 from "quest_line_speaker" o
+                                           where o."lineId" = l."lineId"))""")
             speakers = {}
             for line_id, *speaker in cur.fetchall():
                 speakers.setdefault(line_id, []).append(tuple(speaker))
@@ -1410,7 +1417,7 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
 
             # Quest text in every client locale, for the moments shown in more than one wording.
             quest_english, quest_translations, quest_natives = _client_texts(
-                cur, ("accept", "complete"), CLIENT_LOCALES)
+                cur, ("accept", "progress", "complete"), CLIENT_LOCALES)
     finally:
         conn.close()
 

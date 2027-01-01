@@ -1,5 +1,6 @@
 """Lines a language has and English lacks: its packs voice them, and no English table or export
 holds their words."""
+import contextlib
 import json
 import os
 import shutil
@@ -8,7 +9,7 @@ import sys
 
 import pytest
 
-from tts_cli.build import build_tables
+from tts_cli.build import build_tables, locale_name_tables, locale_tables
 from tts_cli.factions import pack_stems
 from tts_cli.ignores import ignored_files, pack_ignored
 from tts_cli.voice_files import with_voice_files
@@ -117,13 +118,13 @@ def database():
 QUEST = 987_654_321
 
 
-def write(cur, line_id, lang, speakers=(), current=True):
+def write(cur, line_id, lang, speakers=(), current=True, source="accept", text="Words."):
     cur.execute(
         """insert into "quest_line"
              ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
               "questTitle", "fileName", "text", "originalText")
-           values (%s, 0, %s, 1, %s, 'contributed', 'accept', %s, 'A Test Quest', %s, 'Words.', 'Words.')""",
-        (line_id, lang, current, QUEST, line_id))
+           values (%s, 0, %s, 1, %s, 'contributed', %s, %s, 'A Test Quest', %s, %s, %s)""",
+        (line_id, lang, current, source, QUEST, line_id, text, text))
     for npc in speakers:
         cur.execute(
             """insert into "quest_line_speaker"
@@ -192,3 +193,66 @@ runpy.run_path("cli-main.py", run_name="__main__")
              "--ignored", str(tmp_path / "ignored.json")], cwd=QUESTS, capture_output=True, text=True)
         assert built.returncode == 0, built.stderr
         assert (tmp_path / language / "Mod" / "generated" / "sounds" / "gossip" / f"{NATIVE}.ogg").exists() == carried
+
+
+def test_the_packs_own_client_text_has_it():
+    """A greeting accepted after a Spoken release is in no installed addon's text."""
+    rows = [{"lineId": f"g:{NATIVE}", "originalText": KOREAN, "localeText": KOREAN}]
+    assert locale_tables(CORPUS, rows)["npc_gossip_file_lookups"][1] == {2425: {KOREAN: NATIVE}}
+
+
+def test_the_english_lines_file_stands_where_both_say_the_same_words():
+    rows = [{"lineId": f"g:{NATIVE}", "originalText": KOREAN, "localeText": KOREAN},
+            {"lineId": "g:abc", "originalText": "Do not presume.", "localeText": KOREAN}]
+    assert locale_tables(CORPUS, rows)["npc_gossip_file_lookups"][1] == {2425: {KOREAN: "abc"}}
+
+
+def test_its_speaker_is_named_in_the_packs_language():
+    giver = line("q:8:accept", "accept", "8-accept", quest=8, npc=9)
+    corpus = {**CORPUS, "nativeLines": [giver]}
+    names = [{"kind": "creature", "entityId": npc, "name": name}
+             for npc, name in (("9", "한국인"), ("7", "주는 이"), ("10", "아무도"))]
+    assert locale_name_tables(corpus, build_tables(corpus), names) == {
+        "npc_name_lookups": ("NPCNameLookupByNPCID", {9: "한국인", 7: "주는 이"})}
+
+
+class Uncommitted:
+    """corpus_db.connect()'s answer over the test's own cursor, which nothing commits."""
+    def __init__(self, cur):
+        self.cur = cur
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def cursor(self):
+        return contextlib.nullcontext(self.cur)
+
+    def close(self):
+        pass
+
+
+def exported(cur, monkeypatch, tmp_path, lang):
+    from tts_cli import corpus_db
+    monkeypatch.setattr(corpus_db, "connect", lambda: Uncommitted(cur))
+    corpus_db.export_gossip_text(str(tmp_path), str(tmp_path / "aliases.json"), verbose=False)
+    return (tmp_path / f"{lang}.lua").read_text(encoding="utf-8")
+
+
+def test_the_addons_text_names_a_greeting_split_after_its_speaker_was_written(database, monkeypatch, tmp_path):
+    stem = "deDE-" + "0" * 32
+    write(database, f"g:{stem}", "deDE", [QUEST], current=False, source="gossip", text="Alte Worte.")
+    write(database, f"g:{stem}:m", "deDE", source="gossip", text="Seid gegrüßt, Bruder.")
+    write(database, f"g:{stem}:f", "deDE", source="gossip", text="Seid gegrüßt, Schwester.")
+    text = exported(database, monkeypatch, tmp_path, "deDE")
+    assert f'["Seid gegrüßt, Bruder."] = "{stem}"' in text
+    assert f'["Seid gegrüßt, Schwester."] = "{stem}"' in text
+
+
+def test_the_addons_text_names_a_progress_wording(database, monkeypatch, tmp_path):
+    write(database, f"q:{QUEST}:progress", "deDE", [1], source="progress", text="Seid Ihr fertig?")
+    write(database, f"q:{QUEST}:progress:w1", "deDE", [2], source="progress", text="Was wollt Ihr?")
+    text = exported(database, monkeypatch, tmp_path, "deDE")
+    assert f'["Was wollt Ihr?"] = "{QUEST}-progress-w1"' in text

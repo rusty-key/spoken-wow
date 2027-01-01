@@ -585,8 +585,10 @@ of its file.
 A line only the pack's language has (see "When there is no line at all") ships with the rest:
 `read_corpus` gives a language's pack those lines as `nativeLines`, apart from the English `lines`.
 `tts_cli/factions.py` places them as it does any line, and `build_tables` writes them only to the
-tables that name a file by id. Their words and names stay out of the English tables, and the
-addon finds the line by its own text (`Gossip/<lang>.lua`) or by the quest id.
+tables that name a file by id. Their words and names stay out of the English tables and go in the
+pack's own client-locale ones (`locale_tables`, `locale_name_tables`), so a greeting accepted after a
+Spoken release plays without waiting for the next. The addon finds the line by its text there or in
+`Gossip/<lang>.lua`, or by the quest id.
 
 #### A language no client runs in
 

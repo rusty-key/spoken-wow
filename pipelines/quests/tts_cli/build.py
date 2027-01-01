@@ -451,7 +451,8 @@ def locale_tables(corpus: dict, rows: list, ignored=()) -> dict:
     for row in rows:
         texts.setdefault((moment_of(row["lineId"]), row["originalText"]), []).append(row["localeText"])
     tables = {kind: {} for kind in LOCALE_TABLES}
-    for line in corpus["lines"]:
+    # English's last, so its stem stands where a line only this language has says the same words.
+    for line in [*corpus.get("nativeLines", ()), *corpus["lines"]]:
         # A line in another voice has the words of the line it is a voice of.
         base_id = split_voice(line["lineId"])[0]
         if line["source"] != "gossip" or base_id in ignored:
@@ -476,19 +477,22 @@ NAME_TABLES = {
 }
 
 
-def locale_name_tables(tables: dict, names: list) -> dict:
-    """One language's names for the entities `tables`' English name tables hold, as {output
-    filename: (lua table name, data)}. An entity the corpus never names is left out, as is a
-    name the same as the English, which the English table already answers."""
+def locale_name_tables(corpus: dict, tables: dict, names: list) -> dict:
+    """One language's names for the entities `tables`' English name tables hold and the speakers of
+    `nativeLines`, which those leave out, as {output filename: (lua table name, data)}. Any other
+    entity is left out, as is a name the same as the English, which the English table already answers."""
+    native = {(line["npcType"], line["npcId"]) for line in corpus.get("nativeLines", ())}
     out = {}
     for kind, filename in NAME_TABLES.items():
         table_name, english = tables[filename]
         data = {}
         for row in names:
-            entity_id = str(row["entityId"])
-            if row["kind"] == kind and entity_id.isdigit() and row["name"] \
-                    and english.get(int(entity_id), row["name"]) != row["name"]:
-                data[int(entity_id)] = row["name"]
+            if row["kind"] != kind or not str(row["entityId"]).isdigit() or not row["name"]:
+                continue
+            entity_id = int(row["entityId"])
+            known = entity_id in english or (kind, entity_id) in native
+            if known and english.get(entity_id) != row["name"]:
+                data[entity_id] = row["name"]
         if data:
             out[filename] = (table_name, data)
     return out
@@ -657,7 +661,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
     locale_rows = {}
     if locale_text is not None:
         localized = {**locale_tables(corpus, locale_text, ignored),
-                     **locale_name_tables(tables, locale_names)}
+                     **locale_name_tables(corpus, tables, locale_names)}
         for filename, (table_name, data) in sorted(localized.items()):
             write_lua_table(os.path.join(generated_dir, language, filename + ".lua"),
                             module_name, table_name, data, lang=language)
