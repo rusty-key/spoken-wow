@@ -32,6 +32,7 @@ export default function SearchSelect({
   disabled,
   className,
   trigger,
+  defaultOpen = false,
   modal,
   onCloseAutoFocus,
   onChange,
@@ -50,13 +51,14 @@ export default function SearchSelect({
   className?: string;
   /** Opens the list in place of the button. */
   trigger?: ReactElement;
+  defaultOpen?: boolean;
   /** Needed inside a Dialog, whose scroll lock otherwise stops the wheel over the list. */
   modal?: boolean;
   onCloseAutoFocus?: (event: Event) => void;
   onChange: (value: string | null) => void;
 }) {
   const words = useUiText().common;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [making, setMaking] = useState(false);
   const toggle = (next: boolean) => {
     setOpen(next);

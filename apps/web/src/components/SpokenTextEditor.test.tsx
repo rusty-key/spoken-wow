@@ -61,9 +61,35 @@ test("says which marked voice the team does not have", async () => {
   expect(screen.queryByText(/^dryad is not/)).toBeNull();
 });
 
-test("a text with no marker asks for no voices", () => {
-  render(<Editor text="Hello, <The note says _dryad_ on it.>" />);
-  expect(fetchMock).not.toHaveBeenCalled();
+test("two underscores open the list, and the pick becomes a marker", async () => {
+  const user = userEvent.setup();
+  render(<Editor text="Hello. Bye." />);
+  await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+  await user.type(box(), "__", { initialSelectionStart: 7, initialSelectionEnd: 7 });
+  await user.click(await screen.findByRole("option", { name: "dryad" }));
+  await waitFor(() => expect(box().value).toBe("Hello. _dryad_ Bye."));
+});
+
+test("closing the list keeps the underscores and the caret after them", async () => {
+  const user = userEvent.setup();
+  render(<Editor text="Hello. " />);
+
+  await user.type(box(), "__");
+  await screen.findByRole("option", { name: "dryad" });
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(box()));
+  await user.keyboard("x");
+  expect(box().value).toBe("Hello. __x");
+  expect(screen.queryByRole("option")).toBeNull();
+});
+
+test("underscores after a word open nothing", async () => {
+  const user = userEvent.setup();
+  render(<Editor text="_dryad_ snake" />);
+  await screen.findByRole("button", { name: "Change the voice dryad" });
+  await user.type(box(), "__");
+  expect(screen.queryByRole("option")).toBeNull();
 });
 
 test("says so when the voices cannot be read", async () => {

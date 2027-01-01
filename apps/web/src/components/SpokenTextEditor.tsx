@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 
 import { usePlace } from "@/components/LangProvider";
 import SearchSelect from "@/components/SearchSelect";
@@ -11,7 +11,10 @@ import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
 
 type Props = { id: string; value: string; onChange: (text: string) => void };
-type Marker = ReturnType<typeof voiceMarkers>[number];
+type Range = { start: number; end: number };
+
+/** The two underscores just typed. After a word or another underscore no marker could start. */
+const ASKS_FOR_VOICE = /(?<!\w)__$/;
 
 // Shared, because a marker is clickable only while both layers wrap at the same places.
 const LAYER = "[grid-area:1/1] min-w-0 px-3 py-2 text-sm whitespace-pre-wrap wrap-break-word";
@@ -24,15 +27,14 @@ export default function SpokenTextEditor({ id, value, onChange }: Props) {
   const t = useUiText().catalogue.dialogs.override;
   const place = usePlace();
   const box = useRef<HTMLTextAreaElement>(null);
-  const picked = useRef<{ marker: Marker; voice: string } | null>(null);
+  const picked = useRef<(Range & { text: string }) | null>(null);
   const [voices, setVoices] = useState<string[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [asking, setAsking] = useState<Range | null>(null);
 
   const markers = voiceMarkers(value);
-  const marked = markers.length > 0;
 
   useEffect(() => {
-    if (!marked) return;
     let open = true;
     void markerVoices(place).then((names) => {
       if (!open) return;
@@ -42,28 +44,71 @@ export default function SpokenTextEditor({ id, value, onChange }: Props) {
     return () => {
       open = false;
     };
-  }, [marked, place]);
+  }, [place]);
+
+  function type(event: ChangeEvent<HTMLTextAreaElement>) {
+    const { value: text, selectionEnd: end } = event.target;
+    const typed = (event.nativeEvent as InputEvent).data;
+    setAsking(typed?.endsWith("_") && ASKS_FOR_VOICE.test(text.slice(0, end)) ? { start: end - 2, end } : null);
+    onChange(text);
+  }
 
   /** Once the list has closed: until then it holds the focus that the insertion needs. */
   function replacePicked(event: Event) {
     const choice = picked.current;
     picked.current = null;
-    if (!choice || !box.current) return;
+    setAsking(null);
+    const range = choice ?? asking;
+    if (!range || !box.current) return;
     event.preventDefault();
-    const { marker, voice } = choice;
     box.current.focus();
-    box.current.setSelectionRange(marker.start + 1, marker.end - 1);
+    box.current.setSelectionRange(choice ? range.start : range.end, range.end);
     // Setting the value instead would empty the browser's undo history.
-    if (document.execCommand?.("insertText", false, voice)) return;
-    onChange(`${value.slice(0, marker.start)}_${voice}_${value.slice(marker.end)}`);
+    if (!choice || document.execCommand?.("insertText", false, choice.text)) return;
+    onChange(value.slice(0, choice.start) + choice.text + value.slice(choice.end));
   }
 
   const unknown = voices ? [...new Set(markers.map(({ voice }) => voice))].filter((voice) => !voices.includes(voice)) : [];
 
   const shown: ReactNode[] = [];
   let at = 0;
-  markers.forEach((marker, index) => {
+  const pickerFor = (range: Range, voice: string | null, trigger: ReactElement) => (
+    <SearchSelect
+      key={voice === null ? "asking" : `marker-${range.start}`}
+      value={voice}
+      options={voices ?? []}
+      placeholder=""
+      trigger={trigger}
+      defaultOpen={voice === null}
+      modal
+      onCloseAutoFocus={replacePicked}
+      onChange={(next) => {
+        if (!next) return;
+        // A word right after the marker would stop it being read as one.
+        const gap = voice === null && !/^\s/.test(value.slice(range.end)) ? " " : "";
+        picked.current = { start: range.start, end: range.end, text: `_${next}_${gap}` };
+      }}
+    />
+  );
+  const asked = voices && asking ? [{ ...asking, voice: null }] : [];
+  [...markers, ...asked].sort((a, b) => a.start - b.start).forEach((marker, index) => {
     const { start, end, voice } = marker;
+    if (voice === null) {
+      shown.push(
+        <span key="text-asking" aria-hidden>
+          {value.slice(at, start)}
+        </span>,
+        pickerFor(
+          marker,
+          null,
+          <span aria-hidden className="bg-primary/40 text-primary-ink rounded-sm">
+            {value.slice(start, end)}
+          </span>,
+        ),
+      );
+      at = end;
+      return;
+    }
     const label = fill(t.changeVoice, { voice });
     const mark = (
       <span
@@ -99,18 +144,7 @@ export default function SpokenTextEditor({ id, value, onChange }: Props) {
         {value.slice(at, start)}
       </span>,
       voices ? (
-        <SearchSelect
-          key={`marker-${index}`}
-          value={voice}
-          options={voices}
-          placeholder={voice}
-          trigger={mark}
-          modal
-          onCloseAutoFocus={replacePicked}
-          onChange={(next) => {
-            if (next) picked.current = { marker, voice: next };
-          }}
-        />
+        pickerFor(marker, voice, mark)
       ) : (
         <span key={`marker-${index}`} aria-hidden>
           {mark}
@@ -130,7 +164,7 @@ export default function SpokenTextEditor({ id, value, onChange }: Props) {
             autoFocus
             rows={6}
             value={value}
-            onChange={(event) => onChange(event.target.value)}
+            onChange={type}
             className={cn(
               LAYER,
               "caret-foreground h-full w-full resize-none overflow-hidden bg-transparent text-transparent outline-none selection:text-transparent",
@@ -148,7 +182,7 @@ export default function SpokenTextEditor({ id, value, onChange }: Props) {
           {fill(t.unknownVoice, { voice })}
         </p>
       ))}
-      {failed && marked && (
+      {failed && (markers.length > 0 || asking) && (
         <p role="alert" className="text-destructive text-xs">
           {t.voicesFailed}
         </p>

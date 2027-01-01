@@ -1119,7 +1119,7 @@ _goblin-male-zany_
 
 Use the full slot name from `/voices`, such as `_dryad_`, `_narrator-male_`, or
 `_goblin-male-zany_`. The rewrite dialog highlights each marker: click one to pick another of the
-team's voices. A name the team has no voice for shows in red. Standalone underscored slot names are reserved for voice markers.
+team's voices, or type `__` to pick one for a new marker. A name the team has no voice for shows in red. Standalone underscored slot names are reserved for voice markers.
 Stage directions inside a marked stretch still go to the narrator, and the marked speaker
 uses its own accent. If the account has no voice for the slot, generation stops before
 sending any audio requests.
