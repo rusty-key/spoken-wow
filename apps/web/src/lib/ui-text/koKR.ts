@@ -488,6 +488,9 @@ const koKR: Dictionary = {
         corpusSays: "코퍼스 원문",
         rescued:
           "이 대사는 텍스트에 {chars} 중 하나가 들어 있어 지금은 음성을 만들 수 없습니다. 저장하면 생성할 수 있게 됩니다.",
+        changeVoice: "목소리 {voice} 변경",
+        unknownVoice: "{voice}: 팀에 없는 목소리입니다. 클릭해서 목소리를 선택하세요.",
+        voicesFailed: "목소리를 불러오지 못해 여기서 표시된 목소리를 바꿀 수 없습니다. 이 창을 다시 열어 시도하세요.",
         genderedChild: "읽는 사람의 성별에 따라 갈리는 대사입니다: 이 대사의 각 쪽이 각자의 문구를 갖습니다.",
         cue: "{cue}는 지시문으로 전달됩니다. fish.audio S3 에서는 [hiccup]·[muttering] 같은 영어 지시문을 더 잘 연기합니다. VoiceStudio 는 대괄호 지시문을 그대로 읽습니다.",
         genderedParent:
