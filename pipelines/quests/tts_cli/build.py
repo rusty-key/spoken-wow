@@ -18,10 +18,10 @@ from tts_cli.games import DEFAULT_GAME, INTERFACES
 from tts_cli.ignores import ignored_files, wordless
 from tts_cli.length_table import write_sound_length_table_lua
 from tts_cli.lua import lua_global, lua_string, lua_value
-from tts_cli.naming import (BROADCAST_SOURCES, followup_stem_from_line_id, gossip_hash_from_line_id,
-                            moment_of, quest_moment_stem, quest_stem_from_line_id, several_wordings,
-                            split_player_gender_prefix, split_voice, subfolder_from_line_id,
-                            variant_file_name)
+from tts_cli.naming import (BROADCAST_SOURCES, followup_broadcast_id, followup_stem_from_line_id,
+                            gossip_hash_from_line_id, moment_of, quest_moment_stem,
+                            quest_stem_from_line_id, several_wordings, split_player_gender_prefix,
+                            split_voice, subfolder_from_line_id, variant_file_name)
 from tts_cli.npc_bodies import GENDER_SEX, body_name
 from tts_cli.pack_content import pack_quests
 from tts_cli.pack_content import render as render_content
@@ -296,7 +296,10 @@ def build_tables(corpus: dict, ignored=()) -> dict:
         # broadcast_text id from its own export, which is all this table is keyed on. NPC chat
         # (Chatter.lua) finds its recordings in the same table.
         if line["source"] in BROADCAST_SOURCES:
-            broadcast = int(line["lineId"].split(":")[1])
+            broadcast = followup_broadcast_id(line["lineId"])
+            # The addon's own export lists follow-ups by id, so this table has no key for one without.
+            if broadcast is None:
+                continue
             stem = followup_stem_from_line_id(line["lineId"])
             # A split NPC's follow-up is a file per body. The chat event names the speaker, but
             # its body is readable only while the speaker is a unit the player has up, so the

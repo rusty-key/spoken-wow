@@ -153,6 +153,34 @@ export function localizedGossipStem(lang: string, textHash: string): string {
   return `${lang}-${textHash}`;
 }
 
+/** naming.py's line_id_for_row for a follow-up: its BroadcastText id and whole voice. */
+export function broadcastFollowupLineId(broadcastTextId: number, voice: string): string {
+  return `f:${broadcastTextId}:${voice}`;
+}
+
+/** A follow-up with no BroadcastText id, named as a greeting is: an English hash, or localizedGossipStem. */
+export function followupLineId(stem: string): string {
+  return `f:${stem}`;
+}
+
+/** naming.py's followup_stem_from_line_id: a follow-up's file before any player-gender prefix. */
+export function followupFileName(lineId: string): string {
+  return momentOf(lineId).slice(2).replace(":", "-");
+}
+
+/** The voice a follow-up's id names, or null for one named after its text. */
+export function followupVoice(lineId: string): string | null {
+  return /^f:\d+:(.+)$/.exec(momentOf(lineId))?.[1] ?? null;
+}
+
+/**
+ * Whether a line is one a greeting can be, or with `followup` true, one a follow-up can be. NPC chat
+ * counts as a follow-up's: it shares the ids, and the player's client cannot tell which it heard.
+ */
+export function spokenSourceSql(source: string, followup: string): string {
+  return `${source} = any(case when ${followup} then array['followup', 'chatter'] else array['gossip'] end)`;
+}
+
 /** gossip_stem_rank: 0 broadcast, 1 English hash, 2 localized; the order one moment's stems are preferred in. */
 export function gossipStemRank(stem: string): 0 | 1 | 2 {
   if (stem.startsWith("b") && stem.includes("-")) return 0;

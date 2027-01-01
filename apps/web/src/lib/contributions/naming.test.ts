@@ -7,7 +7,10 @@ import {
   barkLineId,
   answersQuestMoment,
   baseLineId,
+  broadcastFollowupLineId,
   broadcastGossipStem,
+  followupFileName,
+  followupLineId,
   gossipFileName,
   gossipHash,
   gossipLineId,
@@ -51,6 +54,23 @@ describe("gossipHash / gossipLineId / gossipFileName", () => {
     const b = gossipHash("Halt!", "human", "female");
     const c = gossipHash("Halt!", "orc", "male");
     expect(new Set([a, b, c]).size).toBe(3);
+  });
+});
+
+describe("followupLineId / followupFileName", () => {
+  it("matches a real corpus id and file, named by its BroadcastText id and voice", async () => {
+    const line = (await corpus()).lines.find((l) => l.source === "followup" && l.playerGender === null);
+    expect(line).toBeDefined();
+    const [, id, voice] = line!.lineId.split(":");
+    expect(broadcastFollowupLineId(Number(id), voice)).toBe(line!.lineId);
+    expect(followupFileName(line!.lineId)).toBe(line!.fileName);
+  });
+
+  it("names a line with no id after its text, as a greeting is", () => {
+    const hash = gossipHash("Halt!", "human", "male");
+    expect(followupLineId(hash)).toBe(`f:${hash}`);
+    expect(followupFileName(`f:${hash}:m`)).toBe(hash);
+    expect(followupFileName(`f:deDE-${hash}`)).toBe(`deDE-${hash}`);
   });
 });
 

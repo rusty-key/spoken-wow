@@ -111,8 +111,8 @@ export function isQuestStage(value: unknown): value is QuestStage {
   return QUEST_STAGES.includes(value as QuestStage);
 }
 
-/** What the Stage dropdown offers: a quest panel, or gossip -- the quests rows tied to no quest. */
-export const STAGES = [...QUEST_STAGES, "gossip"] as const;
+/** What the Stage dropdown offers: a quest panel, what an NPC says in chat after one, or gossip -- the quests rows tied to no quest. */
+export const STAGES = [...QUEST_STAGES, "followup", "gossip"] as const;
 
 export type Stage = (typeof STAGES)[number];
 

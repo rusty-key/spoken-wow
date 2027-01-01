@@ -45,6 +45,17 @@ export function descriptionFrom(value: unknown): string | null {
 /** A bare digit string: the id fields below, never validated by the writer, must be this. */
 const DIGITS = /^\d+$/;
 
+/** The quest moments an NPC says something in chat after, as the envelope's `followup` names them. */
+const FOLLOWUP_MOMENTS: readonly string[] = ["accept", "complete"];
+
+/**
+ * Whether a quests row is what an NPC said in chat after the player's quest. Its moment is in
+ * `followup`, never `event`: everything reading `event` takes the row for the quest window's text.
+ */
+export function isFollowup(row: { source: string; meta: Record<string, string> }): boolean {
+  return row.source === "quests" && !row.meta.event && FOLLOWUP_MOMENTS.includes(row.meta.followup);
+}
+
 export type EnvelopeCheck = { ok: true; key: string } | { ok: false; message: string };
 
 /**
@@ -56,6 +67,9 @@ export type EnvelopeCheck = { ok: true; key: string } | { ok: false; message: st
  *
  * A gossip envelope has no quest, by design -- it is an NPC saying something the corpus has
  * never heard -- so it keys on the creature id alone.
+ *
+ * A follow-up keys on the creature too, under a prefix of its own: the same NPC can greet with the
+ * same words, and the two are different lines.
  *
  * This is a public, unauthenticated paste box, not a channel the addon controls: nothing stops
  * someone typing quest="npc" by hand, which -- unvalidated -- would produce "npc:12345" and
@@ -89,6 +103,12 @@ export function checkEnvelope(envelope: Envelope): EnvelopeCheck {
     const npc = f.npc?.match(/^(\d+)(?:\s|$)/)?.[1];
     if (!npc) {
       return { ok: false, message: "This has neither a quest and moment nor an NPC to key it on." };
+    }
+    if (f.followup) {
+      if (!isFollowup({ source: envelope.source, meta: f }) || !DIGITS.test(f.quest ?? "")) {
+        return { ok: false, message: "This doesn't say which quest the NPC was talking about -- this paste was edited by hand." };
+      }
+      return withText(envelope, `followup:${npc}`);
     }
     return withText(envelope, `npc:${npc}`);
   }

@@ -6,6 +6,7 @@ from tts_cli.naming import (
     broadcast_gossip_stem,
     filename_for_row,
     filename_from_line_id,
+    followup_broadcast_id,
     followup_stem_from_line_id,
     gossip_hash_from_line_id,
     gossip_stem_rank,
@@ -83,6 +84,26 @@ def test_followup_voice_without_a_flavor():
     row = {**FOLLOWUP, "voice_name": "bloodelf-male"}
     assert line_id_for_row(row) == "f:4377:bloodelf-male"
     assert filename_from_line_id(line_id_for_row(row)) == "4377-bloodelf-male"
+
+
+@pytest.mark.parametrize("line_id, file_name, stem", [
+    ("f:900150983cd24fb0d6963f7d28e17f72", "900150983cd24fb0d6963f7d28e17f72",
+     "900150983cd24fb0d6963f7d28e17f72"),
+    ("f:900150983cd24fb0d6963f7d28e17f72:m", "m-900150983cd24fb0d6963f7d28e17f72",
+     "900150983cd24fb0d6963f7d28e17f72"),
+    ("f:koKR-900150983cd24fb0d6963f7d28e17f72", "koKR-900150983cd24fb0d6963f7d28e17f72",
+     "koKR-900150983cd24fb0d6963f7d28e17f72"),
+    ("f:koKR-900150983cd24fb0d6963f7d28e17f72:f~orc-male", "f-koKR-900150983cd24fb0d6963f7d28e17f72-orc-male",
+     "koKR-900150983cd24fb0d6963f7d28e17f72-orc-male"),
+])
+def test_a_contributed_followup_is_named_after_its_text(line_id, file_name, stem):
+    assert filename_from_line_id(line_id) == file_name
+    assert followup_stem_from_line_id(line_id) == stem
+    assert followup_broadcast_id(line_id) is None
+
+
+def test_followup_broadcast_id():
+    assert followup_broadcast_id("f:4377:dwarf-male-standard:f") == 4377
 
 
 def test_followup_lookup_stem_drops_the_gender_prefix():
