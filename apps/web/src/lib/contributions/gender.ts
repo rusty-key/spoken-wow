@@ -10,6 +10,12 @@ import type { UiText } from "@/lib/ui-text/en";
 /** As quest_line's playerGender and readerGenders write it. */
 export type ReaderGender = "m" | "f";
 
+export type ReaderText = string | Record<ReaderGender, string>;
+
+export function textForReader(text: ReaderText, gender: ReaderGender | null): string {
+  return typeof text === "string" ? text : text[gender ?? "m"];
+}
+
 export function otherGender(gender: ReaderGender): ReaderGender {
   return gender === "f" ? "m" : "f";
 }

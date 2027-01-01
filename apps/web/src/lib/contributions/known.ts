@@ -35,6 +35,7 @@ import { BASE_LANG } from "@/lib/lang";
 import { raceOfModel } from "@/lib/npc/models";
 import { bodyName, isSex, SEX_GENDER } from "@/lib/npc/npc";
 import { splitBody, suggestionStands } from "@/lib/npc/store";
+import type { QuestTextVersion } from "@/lib/quests/text";
 import { tableOf } from "@/lib/tables";
 
 import type { Contribution } from "./store";
@@ -45,7 +46,14 @@ import { otherGender, sideOf, type ReaderGender } from "./gender";
 import { momentOf, wordingsOfMomentSql } from "./naming";
 import { readerGenderOf } from "./readers";
 
-export type CorpusText = { lineId: string; variant: number; text: string };
+export type CorpusText = {
+  lineId: string;
+  variant: number;
+  text: string;
+  /** A quest's saved wording may differ from the template used for upload matching. */
+  currentText?: string;
+  origin?: QuestTextVersion["origin"];
+};
 
 export type LineState =
   | { kind: "missing" }
@@ -130,9 +138,10 @@ export async function momentTexts(
 ): Promise<Map<string, CorpusText[]>> {
   const found = new Map<string, CorpusText[]>();
   if (pairs.length === 0) return found;
-  const { rows } = await (client ?? db()).query<{ locale: string; moment: string; lineId: string; variant: number; text: string }>(
+  const { rows } = await (client ?? db()).query<CorpusText & { locale: string; moment: string }>(
     `select m."locale", m."moment", l."lineId", l."variant",
-            coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text"
+            coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text",
+            l."text" as "currentText", l."origin"
        from (select distinct * from unnest($1::text[], $2::text[]) as p ("locale", "moment")) m
        join ${tableOf(game, "quest_line")} l
          on l."lang" = m."locale" and l."isCurrent"
@@ -140,12 +149,11 @@ export async function momentTexts(
       order by l."lineId" ~ ':w[0-9]+(:[mf])?$', l."lineId", l."variant"`,
     [pairs.map((p) => p.locale), pairs.map((p) => p.moment), BASE_LANG],
   );
-  for (const row of rows) {
-    const key = `${row.locale}|${row.moment}`;
+  for (const { locale, moment, ...line } of rows) {
+    const key = `${locale}|${moment}`;
     const group = found.get(key);
-    const text = { lineId: row.lineId, variant: row.variant, text: row.text };
-    if (group) group.push(text);
-    else found.set(key, [text]);
+    if (group) group.push(line);
+    else found.set(key, [line]);
   }
   return found;
 }

@@ -7,13 +7,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
+import { playerGenderSides } from "@/lib/player-words";
 import { asSystem } from "@/lib/teams/testing";
 import { saveBookText } from "@/lib/readables/text";
 import { restoreQuestText, saveQuestText } from "@/lib/quests/text";
 
-import { createContribution } from "./store";
+import { contributionById, createContribution } from "./store";
 
 import { resolveContribution } from "./accept";
+import { correctionRowsFor } from "./correction-rows";
 import { acceptCorrection, editCorrectionText } from "./correction";
 import { correctionNote } from "./notes";
 import { lineStates } from "./known";
@@ -35,9 +37,24 @@ const twoSidedQuest = quest - 5;
 const undoneQuest = quest - 6;
 // A deDE moment split by player gender, corrected by players of each gender.
 const readerQuest = quest - 7;
-const quests = [quest, contributedQuest, splitQuest, extractedQuest, genderedQuest, twoSidedQuest, undoneQuest, readerQuest];
+const editedQuest = quest - 8;
+const editedSplitQuests = [quest - 9, quest - 10];
+const quests = [
+  quest, contributedQuest, splitQuest, extractedQuest, genderedQuest, twoSidedQuest, undoneQuest, readerQuest,
+  editedQuest, ...editedSplitQuests,
+];
 const moments = quests.map((q) => `q:${q}:accept`);
 const linesOf = (q: number) => [`q:${q}:accept`, `q:${q}:accept:m`, `q:${q}:accept:f`];
+
+async function importSpanish(questId: number, text: string, narration = text) {
+  await asSystem.query(
+    `insert into "quest_line"
+       ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "fileName",
+        "text", "originalText", "localeText")
+     values ($1, 0, 'esES', 1, true, 'extracted', 'accept', $2, $3, $5, 'Hello.', $4)`,
+    [`q:${questId}:accept`, questId, `${questId}-accept`, text, narration],
+  );
+}
 
 /** `readerSex` is UnitSex("player"): 2 male, 3 female, absent from an older addon. */
 async function contribution(locale: string, text: string, event = "accept", questId = quest, readerSex?: "2" | "3"): Promise<number> {
@@ -148,6 +165,74 @@ afterAll(async () => {
   await asSystem.query(`delete from "quest_line" where "lineId" = any($1::text[])`, [lines]);
   await asSystem.query(`delete from "user" where "id" = $1`, [ACCEPTER]);
   await closeDb();
+});
+
+describe("corrections after an Explorer edit", () => {
+  it("exposes the game text and the Explorer rewrite separately", async () => {
+    const printed = "$No dice nada más.";
+    const current = "Ya no tiene nada que decir.";
+    const sent = "Thorieno dice nada más.";
+    const extracted = "$No dice nada más. <sigh>";
+    await importSpanish(editedQuest, printed, extracted);
+    const moment = `q:${editedQuest}:accept`;
+    const id = await contribution("esES", sent, "accept", editedQuest);
+    const row = (await contributionById("classic", id))!;
+    const review = {
+      listed: [row],
+      source: "quests",
+      client: "all",
+      stage: [],
+      minSent: undefined,
+      q: "",
+      searchIn: "text",
+      pageHref: () => "",
+    } satisfies Omit<Parameters<typeof correctionRowsFor>[1], "states">;
+    const [beforeEdit] = await correctionRowsFor("classic", { ...review, states: await lineStates("classic", [row]) });
+    expect(beforeEdit.wordings[0]).toMatchObject({ before: printed, narration: extracted });
+    expect(beforeEdit.wordings[0].rewritten).toBeFalsy();
+
+    await saveQuestText({ lineId: moment, variant: 0, lang: "esES", text: current, editedBy: ACCEPTER });
+    const states = await lineStates("classic", [row]);
+    for (const q of ["", printed, current]) {
+      const rows = await correctionRowsFor("classic", { ...review, states, q });
+      expect(rows).toMatchObject([{
+        id,
+        wordings: [{ lineId: moment, variant: 0, before: printed, narration: current, rewritten: true }],
+        after: sent,
+      }]);
+    }
+    expect(await lineStates("classic", [{ ...row, text: printed }])).toEqual([{ kind: "known", lineId: moment, variant: 0 }]);
+  });
+
+  it.each([
+    ["Saludos, hermano. Ve al puerto.", editedSplitQuests[0]],
+    ["Saludos, hermano. Ve ahora al bosque.", editedSplitQuests[1]],
+  ])("keeps the Explorer edit and the game wording when splitting %s", async (printed, questId) => {
+    const moment = `q:${questId}:accept`;
+    const current = "Saludos, hermano. Ve al bosque.";
+    const sent = "Saludos, hermana. Ve al bosque.";
+    await importSpanish(questId, printed);
+    const id = await contribution("esES", sent, "accept", questId, "3");
+    await saveQuestText({ lineId: moment, variant: 0, lang: "esES", text: current, editedBy: ACCEPTER });
+
+    expect(await acceptCorrection("classic", id, ACCEPTER, undefined, undefined, "f")).toMatchObject({ ok: true });
+    const { rows } = await asSystem.query<{ playerGender: "m" | "f"; text: string }>(
+      `select "playerGender", "text" from "quest_line"
+        where "lineId" = any($1::text[]) and "lang" = 'esES' and "isCurrent"`,
+      [linesOf(questId)],
+    );
+    expect(Object.fromEntries(rows.map(({ playerGender, text }) => [
+      playerGender, playerGenderSides(text)[playerGender === "f" ? 1 : 0],
+    ]))).toEqual({ m: current, f: sent });
+    const meta = { quest: String(questId), event: "accept" };
+    expect(await lineStates("classic", [
+      { source: "quests", locale: "esES", text: printed, meta: { ...meta, readerSex: "2" } },
+      { source: "quests", locale: "esES", text: sent, meta: { ...meta, readerSex: "3" } },
+    ])).toEqual([
+      { kind: "known", lineId: `${moment}:m`, variant: 0 },
+      { kind: "known", lineId: `${moment}:f`, variant: 0 },
+    ]);
+  });
 });
 
 describe("acceptCorrection", () => {

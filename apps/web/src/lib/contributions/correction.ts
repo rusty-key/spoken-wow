@@ -48,7 +48,7 @@ import { tableOf } from "@/lib/tables";
 import { writeWording } from "./accept";
 import { genderSplit, readable } from "./compare";
 import { droppedTokens, type ReadLine } from "./dropped-tokens";
-import { needsSide, type ReaderGender } from "./gender";
+import { needsSide, type ReaderGender, type ReaderText } from "./gender";
 import { MAX_BYTES } from "./envelope";
 import { lineStates, type CorpusText, type LineState } from "./known";
 import { baseLineId, momentOf } from "./naming";
@@ -136,9 +136,10 @@ export async function acceptCorrection(
   }
 
   let text = contribution.text;
+  let printed: ReaderText = contribution.text;
   if (split) {
     const plain = contribution.source === "quests" && momentOf(target.lineId) === target.lineId;
-    const template = plain ? genderSplit(readable(target.text), contribution.text, split) : null;
+    const template = plain ? genderSplit(readable(target.currentText ?? target.text), contribution.text, split) : null;
     if (!template) {
       return {
         ok: false,
@@ -147,6 +148,11 @@ export async function acceptCorrection(
       };
     }
     text = template;
+    // The two clients' texts may differ in ways a single game template cannot express.
+    printed = genderSplit(readable(target.text), contribution.text, split) ?? {
+      m: split === "m" ? contribution.text : target.text,
+      f: split === "f" ? contribution.text : target.text,
+    };
   }
 
   const dropped = await tokensLost(game, contribution.source, lang, target, text);
@@ -163,7 +169,7 @@ export async function acceptCorrection(
     if (contribution.source === "readables") {
       await saveBookText({ lineId: target.lineId, text, note: correctionNote(id), editedBy: userId, lang });
     } else if (lang === BASE_LANG) {
-      const refusal = await correctEnglish(game, momentOf(target.lineId), target.variant, text, id, userId);
+      const refusal = await correctEnglish(game, momentOf(target.lineId), target.variant, text, printed, id, userId);
       if (refusal) return refusal;
     } else {
       await saveQuestText({
@@ -173,7 +179,7 @@ export async function acceptCorrection(
         text,
         note: correctionNote(id),
         editedBy: userId,
-        contribution: id,
+        contribution: { id, printed },
       });
     }
   } catch (error) {
@@ -342,6 +348,7 @@ async function correctEnglish(
   moment: string,
   variant: number,
   template: string,
+  printed: ReaderText,
   contributionId: number,
   userId: string,
 ): Promise<Extract<CorrectionOutcome, { ok: false }> | null> {
@@ -359,7 +366,7 @@ async function correctEnglish(
     };
   }
   await writeEnglishOriginal(game, rows, variant, text, userId, {
-    originalText: template,
+    originalText: printed,
     contributionId,
     note: correctionNote(contributionId),
   });

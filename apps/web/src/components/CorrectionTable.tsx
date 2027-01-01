@@ -35,8 +35,11 @@ export type CorrectionWording = {
   variant: number;
   /** Where the line is edited, locale prefix not yet applied. */
   editHref: string;
-  /** The corpus's current text, its `$B` breaks already made line breaks. */
+  /** The wording used to match player submissions. */
   before: string;
+  narration?: string;
+  /** Extraction can format narration without a rewrite by a reviewer. */
+  rewritten?: boolean;
   /** One side of a moment already split by player gender. */
   split: boolean;
   /** The player genders whose client has shown this text word for word (lib/contributions/readers.ts). */
@@ -279,8 +282,9 @@ export default function CorrectionTable({
    */
   const splitsOf = (wording: CorrectionWording, after: string): Record<ReaderGender, string> | null => {
     if (source !== "quests" || wording.split) return null;
-    const f = genderSplit(wording.before, after, "f");
-    return f ? { f, m: genderSplit(wording.before, after, "m")! } : null;
+    const ours = wording.narration ?? wording.before;
+    const f = genderSplit(ours, after, "f");
+    return f ? { f, m: genderSplit(ours, after, "m")! } : null;
   };
   return (
     <div className="bs-rows">
@@ -290,9 +294,10 @@ export default function CorrectionTable({
         const chosen = chosenOf(row);
         const wording = row.wordings[chosen];
         const after = afterOf(row);
-        const diff = wordDiff(wording.before, after);
         const editing = drafts[row.id] !== undefined;
         const sideless = picked[row.id] === undefined && needsSide(row.wordings, chosen, after);
+        const multiple = row.wordings.length > 1;
+        const diff = sideless ? null : wordDiff(wording.before, after);
         const classWord = classWordOf(row);
         // A speaker still saving would refuse Keep both as unset.
         const hold = busy.has(row.id) || answers.busyId === row.id;
@@ -330,38 +335,44 @@ export default function CorrectionTable({
 
             <div className="min-w-0">
               <p className="bs-label">
-                {sideless ? t.corrections.pickSide : row.wordings.length > 1 ? t.corrections.pickWording : t.corrections.oursNow}
-                {row.wordings.length === 1 && sideWord(t, row.locale, wording.lineId) ? <> · {sideWord(t, row.locale, wording.lineId)}</> : null}
+                {source === "quests" ? t.corrections.originalText : t.corrections.oursNow}
+                {sideless ? <> · {t.corrections.pickSide}</> : multiple ? <> · {t.corrections.pickWording}</> : null}
+                {!multiple && sideWord(t, row.locale, wording.lineId) ? <> · {sideWord(t, row.locale, wording.lineId)}</> : null}
                 {row.book ? <> · <OwnerLinks owners={row.book.matchedOwners} /></> : null}
               </p>
-              {row.wordings.length > 1 ? (
-                <ul className="flex flex-col gap-2">
-                  {row.wordings.map((line, index) => (
-                    <li key={`${line.lineId}|${line.variant}`}>
-                      {sideWord(t, row.locale, line.lineId) ? <p className="bs-label">{sideWord(t, row.locale, line.lineId)}</p> : null}
-                      {index === chosen && !sideless ? (
-                        <Marked parts={diff.before} tone="removed" />
-                      ) : (
-                        <button
-                          type="button"
-                          title={t.corrections.setAgainst}
-                          className="text-muted-foreground hover:text-foreground text-left whitespace-pre-wrap"
-                          onClick={() => {
-                            forgetRetry(row.id);
-                            setPicked((all) => ({ ...all, [row.id]: index }));
-                          }}
+              <ul className={multiple ? "flex flex-col gap-2" : "bs-text-en"}>
+                {row.wordings.map((line, index) => (
+                  <li key={`${line.lineId}|${line.variant}`}>
+                    {multiple && sideWord(t, row.locale, line.lineId) ? <p className="bs-label">{sideWord(t, row.locale, line.lineId)}</p> : null}
+                    {index === chosen && diff ? (
+                      <Marked parts={diff.before} tone="removed" />
+                    ) : (
+                      <button
+                        type="button"
+                        title={t.corrections.setAgainst}
+                        className="text-muted-foreground hover:text-foreground text-left whitespace-pre-wrap"
+                        onClick={() => {
+                          forgetRetry(row.id);
+                          setPicked((all) => ({ ...all, [row.id]: index }));
+                        }}
+                      >
+                        {line.before}
+                      </button>
+                    )}
+                    {line.rewritten ? (
+                      <details className="mt-1">
+                        <summary
+                          className="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-xs"
+                          title={t.catalogue.row.rewrittenTitle}
                         >
-                          {line.before}
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="bs-text-en">
-                  <Marked parts={diff.before} tone="removed" />
-                </div>
-              )}
+                          {t.catalogue.row.rewritten}
+                        </summary>
+                        <p className="mt-1 whitespace-pre-wrap">{line.narration}</p>
+                      </details>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
             </div>
 
             <div className="min-w-0">
@@ -380,8 +391,10 @@ export default function CorrectionTable({
                     setDrafts((all) => ({ ...all, [row.id]: event.target.value }));
                   }}
                 />
-              ) : (
+              ) : diff ? (
                 <Marked parts={diff.after} tone="added" />
+              ) : (
+                <p className="whitespace-pre-wrap">{after}</p>
               )}
               {row.quest && current === "new" && (classWord || hasClassSlot(after)) ? (
                 <button
