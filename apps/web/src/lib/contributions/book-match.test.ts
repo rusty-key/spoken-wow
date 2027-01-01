@@ -136,6 +136,40 @@ describe("matchBook", () => {
       .toEqual({ kind: "ambiguous", candidates: ["500", "600"] });
   });
 
+  describe("a title the corpus has on another book", () => {
+    // Item 4100's note and item 282419's are both "Crumpled Note", and the corpus has only the first.
+    const zanzil = "Fleeing from the Zanzil in that rotting boat seemed wise at the time, but I start to think death would have been a more suitable fate.";
+    const sword = "$N, you've got a good sword arm and I've taken notice. Things are a fine mess here on Zephras Isle, there's no doubt about that.";
+    const notes = indexCorpus([
+      page("b:308", "308", 1, { enUS: zanzil, koKR: "그 썩어가는 배를 타고 잔질로부터 도망치는 것이 그 당시에는 현명해 보였지만" }, { enUS: "Crumpled Note", koKR: "구겨진 쪽지" }, ["item", 4100]),
+    ]);
+    const meta = { book: "Crumpled Note", number: "1" };
+
+    it("leaves the page to a moderator when its words are another page's", () => {
+      expect(matchBook(row({ locale: "enUS", text: sword, meta }), notes)).toEqual({ kind: "ambiguous", candidates: ["308"] });
+      expect(matchBook(row({ locale: "enUS", text: sword, meta: { ...meta, item: "282419" } }), notes))
+        .toEqual({ kind: "ambiguous", candidates: ["308"] });
+    });
+
+    it("compares a language written without spaces too", () => {
+      const korean = { ...meta, book: "구겨진 쪽지" };
+      expect(matchBook(row({ locale: "koKR", text: "$N 님, 검을 다루는 솜씨가 제법이더군요. 줄곧 눈여겨보고 있었습니다.", meta: korean }), notes))
+        .toEqual({ kind: "ambiguous", candidates: ["308"] });
+      expect(matchBook(row({ locale: "koKR", text: "그 썩어가는 배를 타고 잔질로부터 도망치는 것이 그때는 현명해 보였지만", meta: korean }), notes))
+        .toMatchObject({ kind: "correction", lineId: "b:308", via: "title" });
+    });
+
+    it("corrects the page when most of the words are its own", () => {
+      expect(matchBook(row({ locale: "enUS", text: zanzil.replace("wise", "clever"), meta }), notes))
+        .toMatchObject({ kind: "correction", lineId: "b:308", via: "title" });
+    });
+
+    it("takes the moderator's word that the page was rewritten", () => {
+      expect(matchBook(row({ locale: "enUS", text: sword, meta, matchBookId: "308", matchPageNumber: 1 }), notes))
+        .toMatchObject({ kind: "correction", lineId: "b:308", via: "moderator" });
+    });
+  });
+
   it("starts a new book when nothing matches", () => {
     expect(matchBook(row({ text: "Trotamundos de los elfos:", meta: { book: "Instrucciones del consejero Nazgrel", number: "1" } }), corpus))
       .toEqual({ kind: "new-book", title: "Instrucciones del consejero Nazgrel", pageNumber: 1, via: "none" });
@@ -212,7 +246,7 @@ describe("matchBook", () => {
 
     it("leaves a book of the same title alone when another item or object opened it", () => {
       for (const opener of ["item", "object"]) {
-        expect(matchBook(row({ locale: "deDE", text: "Neue Worte", meta: { [opener]: "12", book: "Schlichter Brief", number: "1" } }), letters))
+        expect(matchBook(row({ locale: "deDE", text: "Hallo nochmal, $C", meta: { [opener]: "12", book: "Schlichter Brief", number: "1" } }), letters))
           .toMatchObject({ kind: "correction", lineId: "b:nsfk", via: "title" });
       }
     });
@@ -257,7 +291,7 @@ describe("matchBook", () => {
   });
 
   it("trims the corpus's titles too", () => {
-    expect(matchBook(row({ text: "Otras", meta: { book: "Espaciado", number: "1" } }), corpus))
+    expect(matchBook(row({ text: "Linea uno\nlinea tres", meta: { book: "Espaciado", number: "1" } }), corpus))
       .toMatchObject({ kind: "correction", lineId: "b:950", via: "title" });
   });
 

@@ -100,6 +100,7 @@ export type RunView = {
   log?: string | null;
   /** The output was longer than `log`, which is its end. */
   logCut?: boolean;
+  hasPackDiff?: boolean;
   /** ISO times: when it was pressed, and when it settled. */
   startedAt?: string;
   finishedAt?: string | null;

@@ -1,13 +1,29 @@
 // A language's quests packs in dist/ for the Manager channel, from pointers to the Oggs, so with no
 // transcode and no zip. `cli-main.py build` makes them, so zips and the channel share one definition
 // of a module.
+import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { DEFAULT_GAME } from "../../pipelines/lib/games.mjs";
 import { BASE_LOCALE, isClientLocale } from "../../pipelines/lib/locales.mjs";
 import { tocExtra } from "./stage-pack.mjs";
+
+function questPython(dir) {
+  const venv = join(dir, ".venv/bin/python");
+  return existsSync(venv) ? venv : "python3";
+}
+
+export async function readQuestSides() {
+  const cwd = fileURLToPath(new URL("../../pipelines/quests/", import.meta.url));
+  const { stdout } = await promisify(execFile)(questPython(cwd), ["-B", "-c",
+    "import json; from tts_cli.factions import load_sides; print(json.dumps(load_sides()))",
+  ], { cwd, encoding: "utf8" });
+  return JSON.parse(stdout);
+}
 
 // The changelog lists its newest section first.
 export function englishVersion(changelog) {
@@ -57,12 +73,11 @@ export async function questsSteps(lang, { root, plan, run }) {
   // The ignore list the build reads by default is a committed file, and Classic's.
   const ignored = plan.game === DEFAULT_GAME ? [] : ["--ignored", join(root, "build/quests", plan.game, lang, "ignored.json")];
   const badge = existsSync(join(quests, "assets/icon", `spoken-quests-${lang}.tga`));
-  const venv = join(quests, ".venv/bin/python");
   const env = {
     PYTHONPATH: join(quests, "vendor"),
     PYTHONUNBUFFERED: "1",
   };
-  const python = (args) => run(existsSync(venv) ? venv : "python3", ["cli-main.py", ...args], { cwd: quests, env, label: `cli-main.py ${args[0]}` });
+  const python = (args) => run(questPython(quests), ["cli-main.py", ...args], { cwd: quests, env, label: `cli-main.py ${args[0]}` });
   return [
     ["export the ignore list", () => python(["export-ignores", "--lang", lang, ...ignored])],
     ...(localeText

@@ -100,7 +100,9 @@ never one only hovered or targeted, because accepting the page saves the id on i
 copy with the same title and page number fills in the id a waiting page lacks. The site matches it
 the way a person would: by the owner first, and in its book by the words before the number, then the same words in any language, then the title and page number in the row's language
 (`apps/web/src/lib/contributions/book-match.ts`). Where two pages remain, nothing is guessed and a
-moderator picks one, or starts a new book and names the item or object that opens it.
+moderator picks one, or starts a new book and names the item or object that opens it. The same goes
+for a page found by title alone whose text in that language shares under 60% of its words with the
+one sent: the game gives one title to many items, and the corpus may have only one of them.
 
 Accepting a row for a page nothing in the corpus has mints it: `b:n{uuid}`, in the matched book or
 in a new `n{uuid}` book. A minted page is voiced, reported and shipped in packs like any other. If
@@ -390,7 +392,8 @@ world DB (`PLACES_MYSQL_*`) and its map files (`PLACES_MAPS`, the repack's `data
 stops without them). A minted book is placed from the item or object a player read it from, and one
 nothing places is listed under the origin not known. Without the repack, `make readables-book-info
 ARGS=--no-db` needs only `DATABASE_URL`: every book keeps the place `book-info.json` has, and a new
-minted book is under the origin not known until the next run with the repack. `Data/BookInfo.lua` holds the books with an English
+minted book is under the origin not known until the next run with the repack. `SPOTS_BY_HAND` in
+`book-info.mjs` adds the places the export missed, with the repack or without it. `Data/BookInfo.lua` holds the books with an English
 page; `pipelines/readables/book-info.json` holds every book's place, for the packs. A quest places a readable only when the quests corpus (`quest_line`) or the
 client's QuestV2 has it: the repack also carries Cataclysm's quest rows.
 

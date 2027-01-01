@@ -4,29 +4,36 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **The speaker's name stays in the Large Window while a line waits.** Waiting for the NPC's own voice now
-  shows as "...", with the reason under the pointer. *([rusty-key](https://github.com/rusty-key))*
+- **An NPC you talk to as another line starts no longer greets you over it.**
+  *([rusty-key](https://github.com/rusty-key))*
+
+## 3.20.0 — 2026-12-31
+
 - **The Large Window shows the NPC you are talking to**, not another guard with other hair, armour or sex.
   *([rusty-key](https://github.com/rusty-key))*
-- **Field Marshal Stonebridge has her own face and armour** in the Large Window and the Compendium.
-  *([rusty-key](https://github.com/rusty-key))*
+- **A zone's story now waits until you leave its smaller areas** instead of playing as you enter one. Cities
+  still read theirs in any district. *([rusty-key](https://github.com/rusty-key))*
 - **With the game's sound off, Spoken still shows its lines,** and chat says once why you hear nothing.
   Turn the sound back on and the voice joins in. *([rusty-key](https://github.com/rusty-key))*
+- **The speaker's name stays in the Large Window while a line waits.** Waiting for the NPC's own voice now
+  shows as "...", with the reason under the pointer. *([rusty-key](https://github.com/rusty-key))*
+- **Entering Northshire Abbey now counts it as found and reads its story,** on WoW Forever.
+  *([rusty-key](https://github.com/rusty-key))*
 - **Timbermaw Hold, the Deeprun Tram and the Gates of Ironforge now count as found in every zone that
   lists them,** once you visit them. Boarding the tram also reads its story.
   *([rusty-key](https://github.com/rusty-key))*
-- **Entering Northshire Abbey now counts it as found and reads its story,** on WoW Forever.
+- **Quest, gossip and book text is up to date** with the corrections made on spoken.quest.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Skip a line with a quick right-click on the subtitles.** Turn on Right-Click to Skip in Spoken's
+  settings, with Subtitles Only chosen. *([rusty-key](https://github.com/rusty-key))*
+- **Four Forever dungeon bosses have their current names in the Compendium and their stories:** Arcanic
+  Enigma, Deathless Marrow, War Handler Ashka and Overlord Mugg. *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium lists a book under its dungeon even when the zone or city outside has a copy too.**
   *([rusty-key](https://github.com/rusty-key))*
 - **On WoW Forever, the Compendium no longer lists Bael'dun Keep and four other places** that the game never
   names.
   *([rusty-key](https://github.com/rusty-key))*
-- **A zone's story now waits until you leave its smaller areas** instead of playing as you enter one. Cities
-  still read theirs in any district. *([rusty-key](https://github.com/rusty-key))*
-- **Four Forever dungeon bosses have their current names in the Compendium and their stories:** Arcanic
-  Enigma, Deathless Marrow, War Handler Ashka and Overlord Mugg. *([rusty-key](https://github.com/rusty-key))*
-- **Skip a line with a quick right-click on the subtitles.** Turn on Right-Click to Skip in Spoken's
-  settings, with Subtitles Only chosen. *([rusty-key](https://github.com/rusty-key))*
-- **The Compendium lists a book under its dungeon even when the zone or city outside has a copy too.**
+- **Field Marshal Stonebridge has her own face and armour** in the Large Window and the Compendium.
   *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.19.0 — 2026-12-30

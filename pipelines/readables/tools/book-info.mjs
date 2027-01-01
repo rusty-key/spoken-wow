@@ -45,7 +45,7 @@ import { areaReader } from "./lib/area.mjs";
 import { corpusSql, mergedSql } from "./lib/corpus.mjs";
 import { booksOf, compareIds, luaTableId } from "./lib/lua.mjs";
 import {
-  bookOwners, cannotBeHad, corpusQuestsSql, foreverQuests, isTemplateCopy, keptPlaces, placeBook,
+  addSpots, bookOwners, cannotBeHad, corpusQuestsSql, foreverQuests, isTemplateCopy, keptPlaces, placeBook,
   provingQuests, typeOf, unplacedPlace,
 } from "./lib/book-info.mjs";
 import { readBookInfo } from "./lib/book-info-json.mjs";
@@ -106,6 +106,28 @@ const ZONES_BY_HAND = {
   124: [1434], // Green Hills of Stranglethorn: the cover of Hemet Nesingwary's book, whose pages are found in Stranglethorn Vale
   11007: [1454], // Advisor Nazgrel's Instructions: Nazgrel hands it over in Grommash Hold, by gossip
 };
+// Places the export has missed, by book id: a uiMapID, or -map inside a dungeon. Wowhead's Forever
+// object pages list them. Applied without the world DB too, where a book otherwise keeps the place it
+// had. They only add: a place Wowhead lacks is no proof the book is not there.
+const SPOTS_BY_HAND = new Map([
+  [1906, [-189]], // Aegwynn and the Dragon Hunt
+  [1976, [-230]], // The Alliance of Lordaeron
+  [2064, [-230]], // The Scourge of Lordaeron
+  [2097, [-230]], // Civil War in the Plaguelands
+  ["n6ccad1bb-4359-4ad5-a36b-86bbd0753696", [-189]], // Archivists of the Monastery
+  ["n98d48532-3d96-44cd-8948-1459ce7f5db6", [-230]], // The Alliance Splinters
+  ["n85cbbc26-0799-4063-b218-5ccf7a460567", [-230]], // Torn Scroll
+  ["n65d87fb6-df46-4602-8220-fb537615e90e", [1417]], // Burnt Page
+  ["na3d43708-2f6c-4b9c-a827-9fed4092ab6d", [1428]], // Altar of Reverence
+  ["n578003e4-ec7f-4b22-8347-1a7246d8b393", [2548]], // Alden Amberhall
+  ["n690da527-02b3-45de-bdc9-0ffee651917d", [2548]], // Brienne Stormhart
+  ["naf92c80c-4b1e-4c94-bc32-1276fbbd1822", [2548]], // Fern Crimsonleaf
+  ["n19f10b05-7c25-49e0-9706-46f1f573df76", [2548]], // Knights of the Brotherhood
+  ["n5856f262-14a0-404b-b46a-5ad380c6e887", [2548]], // Lady Isolde Brightlance
+  ["nd3e7f1fb-9145-478b-b90c-f24cae6c48d5", [2548]], // Roderick the Unbroken
+  ["nc1336659-5004-452e-a5e4-2716021bdc58", [2548]], // Rosalind Ashwood
+  ["n0aeef281-2c53-4975-bd58-58ab2e03e322", [2548]], // Sir Howard Armstrong
+]);
 // Types no title, icon or first page gives away, by book id: read off the words or the wiki.
 const TYPE_BY_HAND = {
   15: "letter", // William's Shipment: "Hello Morgan, ..."
@@ -159,8 +181,15 @@ const books = booksOf(rows.map((row) => ({ ...row, pageId: luaTableId(row.pageId
   text: spokenText(row.text ?? "") })));
 const textsOf = (book) => book.rows.map((row) => row.text);
 
+function placeByHand(places) {
+  const gone = addSpots(places, SPOTS_BY_HAND, INSTANCE_ZONE, WIDE,
+    (id) => typeOf({ title: books.get(id).title, world: true, texts: textsOf(books.get(id)) }));
+  if (gone.length) console.log(`SPOTS_BY_HAND names books the corpus no longer has: ${gone.join(", ")}`);
+}
+
 if (keepPlaces) {
   const { places, added, left } = keptPlaces(books, await readBookInfo(), merged);
+  placeByHand(places);
   await writeBookInfo(books, places);
   console.log(`${places.size} readables: ${added.length} new, their origin not known until a run with the world DB; ` +
     `${left.length} with no place left out${left.length ? `: ${left.join(", ")}` : ""}`);
@@ -493,6 +522,7 @@ for (const [id, book] of [...books].sort((a, b) => compareIds(a[0], b[0]))) {
   bookInfo.set(id, place);
 }
 
+placeByHand(bookInfo);
 await writeBookInfo(books, bookInfo);
 console.log(`${counts.world} in the world, ${counts.carried} carried (${counts.wide} across Azeroth, ${counts.event} at events), ` +
   `${counts.unplaced} read by players from nowhere known, ${counts.nowhere} with no place, ${counts.gone} that cannot be had, ` +
