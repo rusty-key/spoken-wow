@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { takeHash } from "./files";
+import { directedTurns, takeHash } from "./files";
+import { LAYOUTS } from "./layout";
+import { absentVoice } from "./needed-voice";
+import { SHAPE } from "./speakers/shape";
 import { spokenHash } from "./spoken-hash";
 
 const NARRATED = "Excellent.\n<He opens the note.>\nThere we are.";
@@ -22,6 +25,9 @@ describe("the hash a quests take records", () => {
 
   it("is the text's own for ElevenLabs, several voices or not", () => {
     expect(takeHash(NARRATED, "elevenlabs", VOICE, {}, undefined)).toBe(spokenHash(NARRATED));
+    expect(takeHash(MARKED, "elevenlabs", VOICE, {}, undefined)).toBe(spokenHash(MARKED));
+    const direction = "<The note says _dryad_ on it.>";
+    expect(takeHash(direction, "elevenlabs", VOICE, {}, undefined)).toBe(spokenHash(direction));
   });
 
   it("moves for a fish.audio line of several voices, so a take with speaker tags reads as outdated", () => {
@@ -44,6 +50,24 @@ describe("the hash a quests take records", () => {
   it("stays for a colon with words after it in the same request", () => {
     const inside = "Dice así: hay que esperar.";
     expect(takeHash(inside, "fish", VOICE, {}, undefined)).toBe(spokenHash(inside));
+  });
+
+  it.each(LAYOUTS)("marks a take from before a bare voice marker was understood as outdated on %s", (layout) => {
+    const text = "_narrator-male_ They meet. _dryad_ Hello.";
+    const oldTurn = { speaker: "npc", voice: "narrator-male", text: "They meet. _dryad_ Hello.", instructions: null };
+    const oldHash = spokenHash(layout === "voicestudio" ? JSON.stringify([oldTurn]) : text);
+    expect(takeHash(text, layout, VOICE, {}, undefined)).not.toBe(oldHash);
+  });
+
+  it.each(LAYOUTS)("reads a bare marker as a required voice and sends its words to that voice on %s", (layout) => {
+    const text = "_narrator-male_ They meet. _dryad_ Hello.";
+    const hasNarrator = (slot: string) => slot === "narrator-male";
+    expect(absentVoice(text, VOICE, layout, hasNarrator)).toBe("dryad");
+    const turns = directedTurns(SHAPE[layout](text, undefined), VOICE, {}, undefined);
+    expect(turns.map(({ slot, text }) => [slot, text])).toEqual([
+      ["narrator-male", "They meet."],
+      ["dryad", "Hello."],
+    ]);
   });
 });
 
