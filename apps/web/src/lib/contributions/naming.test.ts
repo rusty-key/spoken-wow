@@ -66,11 +66,11 @@ describe("followupLineId / followupFileName", () => {
     expect(followupFileName(line!.lineId)).toBe(line!.fileName);
   });
 
-  it("names a line with no id after its text, as a greeting is", () => {
+  it("names a line with no id after its text, in a file no greeting has", () => {
     const hash = gossipHash("Halt!", "human", "male");
     expect(followupLineId(hash)).toBe(`f:${hash}`);
-    expect(followupFileName(`f:${hash}:m`)).toBe(hash);
-    expect(followupFileName(`f:deDE-${hash}`)).toBe(`deDE-${hash}`);
+    expect(followupFileName(`f:${hash}:m`)).toBe(`f${hash}`);
+    expect(followupFileName(`f:deDE-${hash}`)).toBe(`fdeDE-${hash}`);
   });
 });
 

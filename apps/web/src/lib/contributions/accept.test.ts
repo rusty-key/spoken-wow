@@ -2103,7 +2103,7 @@ describe("resolveContribution: a follow-up", { timeout: 20_000 }, () => {
     const row = await keep(await sent(BASE_LANG, ENGLISH));
     const hash = gossipHash(ENGLISH, "tauren", "male");
     expect(await writtenBy(row.id)).toEqual([
-      { lineId: followupLineId(hash), lang: BASE_LANG, source: "followup", questId, fileName: hash, originalText: ENGLISH, localeText: null },
+      { lineId: followupLineId(hash), lang: BASE_LANG, source: "followup", questId, fileName: `f${hash}`, originalText: ENGLISH, localeText: null },
     ]);
     expect((await speakersOf(row.id)).map((s) => s.lineId)).toEqual([followupLineId(hash)]);
     expect(await lineIsInExplorer("classic", row)).toBe(true);
@@ -2121,7 +2121,7 @@ describe("resolveContribution: a follow-up", { timeout: 20_000 }, () => {
     const row = await keep(await sent(LOCALE, SENT));
     const stem = localizedGossipStem(LOCALE, gossipHash(SENT, "tauren", "male"));
     expect(await writtenBy(row.id)).toEqual([
-      { lineId: followupLineId(stem), lang: LOCALE, source: "followup", questId, fileName: stem, originalText: SENT, localeText: SENT },
+      { lineId: followupLineId(stem), lang: LOCALE, source: "followup", questId, fileName: `f${stem}`, originalText: SENT, localeText: SENT },
     ]);
   });
 

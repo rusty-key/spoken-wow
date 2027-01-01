@@ -87,19 +87,25 @@ def test_followup_voice_without_a_flavor():
 
 
 @pytest.mark.parametrize("line_id, file_name, stem", [
-    ("f:900150983cd24fb0d6963f7d28e17f72", "900150983cd24fb0d6963f7d28e17f72",
-     "900150983cd24fb0d6963f7d28e17f72"),
-    ("f:900150983cd24fb0d6963f7d28e17f72:m", "m-900150983cd24fb0d6963f7d28e17f72",
-     "900150983cd24fb0d6963f7d28e17f72"),
-    ("f:koKR-900150983cd24fb0d6963f7d28e17f72", "koKR-900150983cd24fb0d6963f7d28e17f72",
-     "koKR-900150983cd24fb0d6963f7d28e17f72"),
-    ("f:koKR-900150983cd24fb0d6963f7d28e17f72:f~orc-male", "f-koKR-900150983cd24fb0d6963f7d28e17f72-orc-male",
-     "koKR-900150983cd24fb0d6963f7d28e17f72-orc-male"),
+    ("f:900150983cd24fb0d6963f7d28e17f72", "f900150983cd24fb0d6963f7d28e17f72",
+     "f900150983cd24fb0d6963f7d28e17f72"),
+    ("f:900150983cd24fb0d6963f7d28e17f72:m", "m-f900150983cd24fb0d6963f7d28e17f72",
+     "f900150983cd24fb0d6963f7d28e17f72"),
+    ("f:koKR-900150983cd24fb0d6963f7d28e17f72", "fkoKR-900150983cd24fb0d6963f7d28e17f72",
+     "fkoKR-900150983cd24fb0d6963f7d28e17f72"),
+    ("f:koKR-900150983cd24fb0d6963f7d28e17f72:f~orc-male", "f-fkoKR-900150983cd24fb0d6963f7d28e17f72-orc-male",
+     "fkoKR-900150983cd24fb0d6963f7d28e17f72-orc-male"),
 ])
 def test_a_contributed_followup_is_named_after_its_text(line_id, file_name, stem):
     assert filename_from_line_id(line_id) == file_name
     assert followup_stem_from_line_id(line_id) == stem
     assert followup_key(line_id) == line_id.split(":")[1]
+
+
+@pytest.mark.parametrize("text", ["900150983cd24fb0d6963f7d28e17f72", "koKR-900150983cd24fb0d6963f7d28e17f72"])
+def test_a_followup_and_a_greeting_of_the_same_words_are_two_files(text):
+    # The addon looks a sound up by its bare file name, before it picks the folder.
+    assert filename_from_line_id(f"f:{text}") != filename_from_line_id(f"g:{text}")
 
 
 def test_followup_key_is_the_broadcast_id_where_there_is_one():

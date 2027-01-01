@@ -163,9 +163,13 @@ export function followupLineId(stem: string): string {
   return `f:${stem}`;
 }
 
-/** naming.py's followup_stem_from_line_id: a follow-up's file before any player-gender prefix. */
+/**
+ * naming.py's followup_stem_from_line_id: a follow-up's file before any player-gender prefix. The `f`
+ * keeps one named after its text apart from a greeting of the same words, whose hash is the same.
+ */
 export function followupFileName(lineId: string): string {
-  return momentOf(lineId).slice(2).replace(":", "-");
+  const name = momentOf(lineId).slice(2);
+  return followupVoice(lineId) === null ? `f${name}` : name.replace(":", "-");
 }
 
 /** The voice a follow-up's id names, or null for one named after its text. */
