@@ -20,7 +20,7 @@ file: leaving it out of a pack would strand the line that still needs it.
 import json
 import os
 
-from tts_cli.naming import moment_of, split_voice, subfolder_from_line_id
+from tts_cli.naming import every_line, moment_of, split_voice, subfolder_from_line_id
 from tts_cli.quest_text import MOMENTS, left_out, removed_quests
 
 DEFAULT_IGNORED_PATH = "corpus/ignored.json"
@@ -57,8 +57,9 @@ def pack_ignored(corpus: dict, ignored: dict, removed=()) -> dict:
     the quest log named its giver. `removed` is removed_quests(), the hand corrections' list.
     """
     out = dict(ignored)
-    dropped = left_out(corpus, ignored, removed)
-    for line in corpus["lines"]:
+    lines = every_line(corpus)
+    dropped = left_out({"lines": lines}, ignored, removed)
+    for line in lines:
         base = split_voice(line["lineId"])[0]
         if base in out:
             continue
@@ -71,7 +72,7 @@ def wordless(corpus: dict) -> dict:
     """Lines with no words, as {lineId: reason}: 3646's offer is one line break, and its file
     was a breath. A pack leaves their audio out but keeps their lookup entries, because the
     quest log's giver comes from the offer and still names the quest's hand-in."""
-    return {split_voice(line["lineId"])[0]: "no words to say" for line in corpus["lines"]
+    return {split_voice(line["lineId"])[0]: "no words to say" for line in every_line(corpus)
             if not (line.get("originalText") or "").strip()}
 
 
@@ -86,7 +87,7 @@ def ignored_files(corpus: dict, ignored: dict) -> list:
     only where the decisions do.
     """
     owners, moment_owners = {}, {}
-    for line in corpus["lines"]:
+    for line in every_line(corpus):
         folder = subfolder_from_line_id(line["lineId"])
         # A line in another voice is ignored with the line it is a voice of.
         base = split_voice(line["lineId"])[0]

@@ -26,7 +26,7 @@ import json
 import os
 import re
 
-from tts_cli.naming import CHATTER, split_player_gender_prefix, subfolder_from_line_id
+from tts_cli.naming import CHATTER, every_line, split_player_gender_prefix, subfolder_from_line_id
 
 DEFAULT_FACTIONS_PATH = "corpus/factions.json"
 DEFAULT_COMPENDIUM_PATH = os.path.normpath(os.path.join(
@@ -137,7 +137,7 @@ def pack_stems(corpus: dict, sides: dict, pack: str, aliases: dict = None) -> se
         raise ValueError(f"unknown pack '{pack}' (expected: {', '.join(PACKS)})")
 
     packs_by_stem = {}
-    for line in corpus["lines"]:
+    for line in every_line(corpus):
         stem = stem_of_line(line)
         found = pack_of_line(line, sides)
         if packs_by_stem.setdefault(stem, found) != found:

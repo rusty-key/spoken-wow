@@ -7,32 +7,59 @@
  * or the whole folder, because each file holds only the texts of a session or two: the client
  * keeps a DBCache.bin<n>.tmp per session beside the main file.
  *
- * The language is asked for rather than guessed: nothing in the file says which it is, only
- * the folder it came from.
+ * The language is filled in from the words and left empty when they do not settle it: players send
+ * a guess from anything else, such as the page's language, without a look. Files are checked one
+ * at a time, because a dropped ADB folder holds every language the client has run in.
  */
 import Link from "@/components/LocaleLink";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useFileDrop } from "@/components/useFileDrop";
 import { useSignInHref } from "@/components/useSignInHref";
 import type { RecordedTexts } from "@/lib/broadcast/store";
-import { newestBroadcastByBuild, parseBroadcastCache, type CachedBroadcastText } from "@/lib/broadcast/cache";
+import { CLIENT_LOCALES, detectedLocale, languageName, otherLanguage, type OtherLanguage } from "@/lib/broadcast/language";
+import { newestBroadcastByBuild, parseBroadcastCache, type BroadcastCache, type CachedBroadcastText } from "@/lib/broadcast/cache";
 import { sendFailureMessage } from "@/lib/contributions/send-failure";
 import { fill } from "@/lib/site-text/format";
 import { useUiText } from "@/components/UiTextProvider";
 import { DEFAULT_GAME, GAME_LABELS, GAMES, type Game } from "@/lib/game";
-import { BASE_LANG, BUILTIN, isClientLang, type Lang } from "@/lib/lang";
+import { elevenLabsCode, type Lang } from "@/lib/lang";
 
-const CLIENT_LOCALES = BUILTIN.filter((locale) => locale.client);
+type CacheFile = BroadcastCache & { name: string };
 
-/** Every text the files hold, grouped by the client build that sent it. */
-type Loaded = { files: number; texts: number; byBuild: Map<number, CachedBroadcastText[]> };
+/** The files read, and every text they hold, grouped by the client build that sent it. */
+type Loaded = { files: CacheFile[]; texts: number; byBuild: Map<number, CachedBroadcastText[]> };
 
-export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boolean; lang: Lang }) {
+/**
+ * The files whose words are not in `lang`. Each build's rows are checked together as well, since
+ * the server reads them that way: files too short to be sure of alone can be refused as one, and
+ * by then the builds before them are already stored.
+ */
+function inOtherLanguages(lang: Lang, { files, byBuild }: Loaded): { name: string; other: OtherLanguage }[] {
+  const found = files.map(({ name, build, texts }) => ({ name, build, other: otherLanguage(lang, texts) }));
+  for (const [build, texts] of byBuild) {
+    const together = otherLanguage(lang, texts);
+    if (!together?.sure) continue;
+    const sameBuild = found.filter((file) => file.build === build);
+    const suspects = sameBuild.filter((file) => file.other);
+    for (const file of suspects.length > 0 ? suspects : sameBuild) {
+      file.other = { language: file.other?.language ?? together.language, sure: true };
+    }
+  }
+  return found.flatMap(({ name, other }) => (other ? [{ name, other }] : []));
+}
+
+/** The language all these files are in, or "" when it is for the player to say. */
+function filledIn(loaded: Loaded): Lang | "" {
+  const locale = detectedLocale([...loaded.byBuild.values()].flat());
+  return locale && !inOtherLanguages(locale, loaded).some(({ other }) => other.sure) ? locale : "";
+}
+
+export default function UploadBroadcastCache({ signedIn, reader }: { signedIn: boolean; reader: Lang }) {
   const t = useUiText().contribute;
   const loginHref = useSignInHref();
-  const [locale, setLocale] = useState<Lang>(isClientLang(lang) ? lang : BASE_LANG);
+  const [chosen, setChosen] = useState<Lang | "">("");
   const [game, setGame] = useState<Game>(DEFAULT_GAME);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,6 +67,18 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
   const [sent, setSent] = useState<RecordedTexts | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const drop = useFileDrop((files) => void read(files));
+  const detected = useMemo(() => (loaded ? filledIn(loaded) : ""), [loaded]);
+  const locale = chosen || detected;
+  const foreign = useMemo(
+    () =>
+      (locale && loaded ? inOtherLanguages(locale, loaded) : []).map(({ name, other }) => ({
+        label: `${name} (${languageName(other.language, reader)})`,
+        sure: other.sure,
+      })),
+    [locale, loaded, reader],
+  );
+  const refused = foreign.some((file) => file.sure);
+  const doubted = foreign.length > 0 && !refused;
 
   if (!signedIn) {
     return (
@@ -65,7 +104,7 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
     const parsed = await Promise.all(
       picked.map(async (file) => {
         try {
-          return parseBroadcastCache(await file.arrayBuffer());
+          return { name: file.name, ...parseBroadcastCache(await file.arrayBuffer()) };
         } catch {
           return null;
         }
@@ -73,13 +112,13 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
     );
     const caches = parsed.filter((cache) => cache !== null);
     const byBuild = newestBroadcastByBuild(caches);
-    const next = { files: caches.length, texts: [...byBuild.values()].reduce((count, texts) => count + texts.length, 0), byBuild };
+    const next = { files: caches, texts: [...byBuild.values()].reduce((count, texts) => count + texts.length, 0), byBuild };
     setLoaded(next.texts > 0 ? next : null);
     if (next.texts === 0) setError(t.cacheEmpty);
   }
 
   async function send() {
-    if (!loaded) return;
+    if (!loaded || !locale || refused) return;
     setBusy(true);
     setError(null);
     const total: RecordedTexts = { texts: 0, added: 0, changed: 0 };
@@ -126,9 +165,15 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
         {t.gameLanguage}
         <select
           value={locale}
-          onChange={(event) => setLocale(event.target.value as Lang)}
+          onChange={(event) => {
+            setChosen(event.target.value as Lang);
+            setError(null);
+          }}
           className="bg-background rounded border px-2 py-1"
         >
+          <option value="" disabled>
+            {t.pickGameLanguage}
+          </option>
           {CLIENT_LOCALES.map((option) => (
             <option key={option.code} value={option.code}>
               {option.name} ({option.code})
@@ -154,7 +199,7 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
         }
       >
         <strong>
-          {loaded ? fill(t.cacheCounts, { files: loaded.files.toLocaleString(), texts: loaded.texts.toLocaleString() }) : t.dropCache}
+          {loaded ? fill(t.cacheCounts, { files: loaded.files.length.toLocaleString(), texts: loaded.texts.toLocaleString() }) : t.dropCache}
         </strong>
         <span className="text-muted-foreground">{t.orClickThem}</span>
         <input
@@ -166,9 +211,13 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
         />
       </div>
 
-      {error ? (
-        <p role="alert" className="text-sm text-red-400">
-          {error}
+      {error || foreign.length > 0 ? (
+        <p role="alert" className={"text-sm " + (error || refused ? "text-red-400" : "text-amber-400")}>
+          {error ??
+            fill(refused ? t.cacheOtherLanguage : t.cacheDoubtfulLanguage, {
+              lang: languageName(elevenLabsCode(locale), reader),
+              files: foreign.map((file) => file.label).join(", "),
+            })}
         </p>
       ) : null}
 
@@ -180,8 +229,14 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
 
       {loaded ? (
         <div>
-          <Button onClick={() => void send()} disabled={busy}>
-            {busy ? t.sending : fill(t.sendAs, { texts: loaded.texts.toLocaleString(), lang: locale })}
+          <Button onClick={() => void send()} disabled={busy || !locale || refused}>
+            {busy
+              ? t.sending
+              : !locale
+                ? t.pickGameLanguage
+                : doubted
+                  ? t.sendAnyway
+                  : fill(t.sendAs, { texts: loaded.texts.toLocaleString(), lang: locale })}
           </Button>
         </div>
       ) : null}

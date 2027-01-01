@@ -950,8 +950,8 @@ local EDGE_INK = { 1, 0.82, 0, 0.9 }
 -- them, the chosen row's edge in its accent, banners as flat boxes and the rows in its
 -- font, where it writes the client's language.
 local flatBanners, listFont
--- Every list and page built, for what follows EllesmereUI's live changes (OnLooksChanged).
-local lists, pages = {}, {}
+-- Every list built, for what follows EllesmereUI's live changes (OnLooksChanged).
+local lists = {}
 C.Ellesmere(function(skin)
 	NAME_INK, MISSING_INK = { 1, 1, 1 }, { 0.62, 0.62, 0.62 }
 	local r, g, b = skin.GetAccentColor()
@@ -1262,11 +1262,9 @@ function C.NewList(panel, opts)
 			list.filterButton = button
 			-- The game's menu, opened from an addon's arrow under the controller UI, taints the
 			-- frame controls manager and leaves the controller's own filter open beside it.
-			local down = button:GetScript("OnMouseDown")
-			button:SetScript("OnMouseDown", function(self, ...)
-				if Pad.OpenFilter(list) then return end
-				if down then down(self, ...) end
-			end)
+			if not list.filterMenu then
+				SpokenLayout.ReplaceMenu(button, function() return Pad.OpenFilter(list) end)
+			end
 			list.filterSections = sections
 			button.OnSmartNavClick = function() Pad.Filter(list) end
 		end
@@ -2462,12 +2460,18 @@ end
 -- this falls back to.
 local INK = { 0.25, 0.16, 0.08 }
 if _G.SPELLBOOK_FONT_COLOR and SPELLBOOK_FONT_COLOR.GetRGB then INK = { SPELLBOOK_FONT_COLOR:GetRGB() } end
--- The line under the title under the pointer, where a click on it goes up a level: the places'
--- page's link colour.
-local LINK = { 0.5, 0.12, 0.04 }
--- On EllesmereUI's dark shell in place of the parchment: light words, the title and
--- the parts' headings white, as its windows write them, and links in its accent colour.
-local LIGHT_INK, LIGHT_TITLE = { 0.9, 0.9, 0.9 }, { 1, 1, 1 }
+-- One table, not a local each: Lua allows a file 200 locals, and this one is at the limit.
+local PAGE = {
+	-- A page with no picture.
+	paper = { 0.86, 0.76, 0.56 },
+	plateAlpha = 0.55,
+	-- The line under the title, under the pointer, where a click on it goes up a level.
+	link = { 0.5, 0.12, 0.04 },
+	-- Theme set to Dark: a tint rather than a flat colour, so the parchment keeps its grain.
+	plain = { 1, 1, 1 }, tint = { 0.2, 0.2, 0.24 }, darkInk = { 0.87, 0.82, 0.72 }, darkTitle = { 1, 0.82, 0 },
+	-- On EllesmereUI's dark shell, white as its windows write their titles.
+	shellInk = { 0.9, 0.9, 0.9 }, shellTitle = { 1, 1, 1 },
+}
 local PAD, TOP, RIGHT = 24, 36, 36
 -- The spellbook header's backplate behind the title, as the places' page lays it: laid out as if it
 -- started this far left of the page, and cut there.
@@ -2549,7 +2553,7 @@ function C.NewPage(parent, addon, play, report, look)
 	local titleSize = look.titleSize or 26
 	local self = setmetatable({ playing = play, reporting = report, defaultPlaying = play,
 		defaultReporting = report, top = top, right = right,
-		titleSize = titleSize, extra = {}, shift = 0, ink = INK, link = LINK, addon = addon,
+		titleSize = titleSize, extra = {}, shift = 0, ink = INK, link = PAGE.link, dark = false, addon = addon,
 		noFace = look.noFace }, Page)
 	local frame = CreateFrame("Frame", nil, parent)
 	frame:SetAllPoints()
@@ -2567,7 +2571,8 @@ function C.NewPage(parent, addon, play, report, look)
 		bg:SetTexture(file)
 		bg:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
 	elseif not Atlas(bg, "spellbook-Page-Right-C60") then
-		bg:SetColorTexture(0.86, 0.76, 0.56, 1)
+		bg:SetColorTexture(PAGE.paper[1], PAGE.paper[2], PAGE.paper[3], 1)
+		self.plain = true
 	end
 	self.bg, self.bgFile, self.bgCoords = bg, file, coords
 	-- Off the pixel grid, as the text's fade cut from the same picture is: snapped apart, the two
@@ -2584,7 +2589,7 @@ function C.NewPage(parent, addon, play, report, look)
 		backplate:SetTexture(ZONES_ART .. "spellbook-list-backplate")
 		backplate:SetHeight(plate.height)
 		backplate:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 28 - top)
-		backplate:SetAlpha(0.55)
+		backplate:SetAlpha(PAGE.plateAlpha)
 		local plateRight, plateBottom = 0.617188, 0.828125
 		local function Fit()
 			local shown = plate.full - BACKPLATE_CUT
@@ -2763,8 +2768,77 @@ function C.NewPage(parent, addon, play, report, look)
 			Spoken:RegisterCallback("AUDIO_CHANGED", function() self:RefreshPlay() end)
 		end
 	end
+	self:ApplyTheme()
 	C.Ellesmere(function(skin) self:Darken(skin) end)
 	return self
+end
+
+-- A plain line where the divider stood: its own art is dark ink, which a tint cannot lighten.
+function Page:PlainLine(r, g, b, a)
+	local line = self.line
+	if not line then
+		line = self.frame:CreateTexture(nil, "ARTWORK")
+		line:SetHeight(Pixels(self.frame, 1))
+		line:SetPoint("LEFT", self.divider, "LEFT", 6, 0)
+		line:SetPoint("RIGHT", self.frame, "RIGHT", -self.right, 0)
+		self.line = line
+	end
+	line:SetColorTexture(r, g, b, a)
+	line:Show()
+	self.divider:SetAlpha(0)
+end
+
+--- The page's words in `ink`, its links in `link`, its title in `title` and its parts' headings in
+--- `head`, nil for the text view's own near-black.
+function Page:SetInks(ink, link, title, head)
+	self.ink, self.link = ink, link
+	Tint(self.title, title)
+	Ink(self.sub.text, ink)
+	local body = self.body
+	body:SetInk(ink[1], ink[2], ink[3])
+	body:SetColor(ink[1], ink[2], ink[3])
+	body:SetThumbColor(ink[1], ink[2], ink[3])
+	if head then body:SetHeadInk(head[1], head[2], head[3]) else body:SetHeadInk(nil) end
+end
+
+--- The page on parchment or dark, as Theme in the Compendium section of Spoken's settings has it.
+--- EllesmereUI's shell is dark whichever is chosen (Page:Darken).
+function Page:ApplyTheme()
+	local profile = Profile()
+	local dark = profile ~= nil and profile.CompendiumTheme == "dark"
+	if self.onShell or dark == self.dark then return end
+	self.dark = dark
+	local tint = dark and PAGE.tint or PAGE.plain
+	if self.plain then
+		local paper = PAGE.paper
+		self.bg:SetColorTexture(paper[1] * tint[1], paper[2] * tint[2], paper[3] * tint[3], 1)
+	else
+		self.bg:SetVertexColor(tint[1], tint[2], tint[3])
+	end
+	if self.backplate then
+		self.backplate:SetVertexColor(tint[1], tint[2], tint[3])
+		-- After the colour: one set without an opacity can make the texture solid.
+		self.backplate:SetAlpha(PAGE.plateAlpha)
+	end
+	if dark then
+		self:PlainLine(PAGE.darkInk[1], PAGE.darkInk[2], PAGE.darkInk[3], 0.35)
+	else
+		self.line:Hide()
+		self.divider:SetAlpha(1)
+	end
+	if dark then
+		self:SetInks(PAGE.darkInk, PAGE.darkTitle, PAGE.darkTitle, PAGE.darkTitle)
+	else
+		self:SetInks(INK, PAGE.link, INK)
+	end
+	if self.bgFile then self.body:SetFadeSource(self.frame, self.bgFile, self.bgCoords, tint) end
+	self.body:Redraw()
+	if self.empty then self:PaintMark(true) end
+end
+
+--- Reaches the page beside the map too, which is outside the window.
+function C.ApplyTheme()
+	for _, page in ipairs(Pad.pages) do page:ApplyTheme() end
 end
 
 --- Changes the actions for the next page shown; nil restores the one the page was built with.
@@ -2787,8 +2861,7 @@ end
 --- cut from the parchment. Its pictures and faces stay as they are.
 function Page:Darken(skin)
 	local accent = { skin.GetAccentColor() }
-	self.ink, self.link = LIGHT_INK, accent[1] and accent or LIGHT_TITLE
-	table.insert(pages, self)
+	self.onShell = true
 	-- No page of its own: the window's backdrop, the list's, shows through.
 	self.bg:SetAlpha(0)
 	if self.backplate then self.backplate:SetAlpha(0) end
@@ -2801,26 +2874,15 @@ function Page:Darken(skin)
 	local file = path
 	if face and addon and addon.FontFor then file = addon:FontFor(face) end
 	if file then self.title:SetFont(file, self.titleSize, "") end
-	self.title:SetTextColor(LIGHT_TITLE[1], LIGHT_TITLE[2], LIGHT_TITLE[3])
 	if file then
 		local _, size = self.sub.text:GetFont()
 		self.sub.text:SetFont(file, size or 12, "")
 	end
-	Ink(self.sub.text, self.ink)
 	-- EllesmereUI's plain line in place of the spellbook's divider, where the divider stood.
-	self.divider:SetAlpha(0)
-	local line = self.frame:CreateTexture(nil, "ARTWORK")
-	line:SetColorTexture(1, 1, 1, 0.25)
-	line:SetHeight(Pixels(self.frame, 1))
-	line:SetPoint("LEFT", self.divider, "LEFT", 6, 0)
-	line:SetPoint("RIGHT", self.frame, "RIGHT", -self.right, 0)
-	self.line = line
+	self:PlainLine(1, 1, 1, 0.25)
 	local body = self.body
 	if file then body:SetFace(face) end
-	body:SetInk(self.ink[1], self.ink[2], self.ink[3])
-	body:SetColor(self.ink[1], self.ink[2], self.ink[3])
-	body:SetThumbColor(self.ink[1], self.ink[2], self.ink[3])
-	body:SetHeadInk(LIGHT_TITLE[1], LIGHT_TITLE[2], LIGHT_TITLE[3])
+	self:SetInks(PAGE.shellInk, accent[1] and accent or PAGE.shellTitle, PAGE.shellTitle, PAGE.shellTitle)
 	body:SetFadeColors(BackdropAt(skin, "TOP"), BackdropAt(skin, "BOTTOM"))
 	body:SetCleanPictures()
 	skin.Button(self.contribute)
@@ -2841,7 +2903,9 @@ C.Ellesmere(function(skin)
 					if row.edge then row.edge:SetColorTexture(EDGE_INK[1], EDGE_INK[2], EDGE_INK[3], EDGE_INK[4]) end
 				end
 			end
-			for _, page in ipairs(pages) do page.link = accent[1] and accent or LIGHT_TITLE end
+			for _, page in ipairs(Pad.pages) do
+				if page.onShell then page.link = accent[1] and accent or PAGE.shellTitle end
+			end
 			flatTabs = TabColor(skin)
 			for _, tab in ipairs(tabButtons or {}) do
 				if tab.flat then tab.flat.backing:SetColorTexture(unpack(flatTabs)) end

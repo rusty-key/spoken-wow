@@ -1536,8 +1536,12 @@ const ptBR: Dictionary = {
     sendAs: "Enviar {texts} textos como {lang}",
     game: "Jogo",
     gameLanguage: "Idioma do jogo",
+    pickGameLanguage: "Escolha o idioma do jogo",
     noCacheFiles: "Não há arquivos DBCache ali. Eles ficam em Cache/ADB/<language>/.",
     cacheEmpty: "Esses arquivos não têm texto de NPC. Converse com alguns NPCs, saia do jogo e escolha-os de novo.",
+    cacheOtherLanguage: "Não estão em {lang}: {files}. Escolha o idioma da pasta de onde os arquivos vieram e envie um idioma de cada vez.",
+    cacheDoubtfulLanguage: "Isto talvez não esteja em {lang}: {files}. É {lang} mesmo?",
+    sendAnyway: "Enviar mesmo assim",
     fieldLabels: {
       quest: "Missão",
       event: "Momento",

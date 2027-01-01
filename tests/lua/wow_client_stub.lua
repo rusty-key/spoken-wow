@@ -582,6 +582,14 @@ local setUnitCount = 0
 local setCreatureCount = 0
 function M.SetUnitCount() return setUnitCount end
 function M.SetCreatureCount() return setCreatureCount end
+--- A mouse press on `frame`. The game's DropdownButton has a handler of its own that opens its menu, and
+--- one set with SetScript runs after it, not in its place.
+function M.Press(frame, button)
+    if frame.gameMenus then frame:SetMenuOpen(not frame:IsMenuOpen()) end
+    local script = frame:GetScript("OnMouseDown")
+    if script then script(frame, button or "LeftButton") end
+end
+
 function _G.CreateFrame(kind, name, parent, template)
     frameCount = frameCount + 1
     local f = name and Frame(name) or MakeFrame(nil)
@@ -691,6 +699,14 @@ function _G.CreateFrame(kind, name, parent, template)
     end
     -- Kept apart from the PlayerModel above on purpose: that one is the addon's model probe,
     -- tracked as M.playerModel, and the appearance roller must never replace it.
+    if kind == "DropdownButton" then
+        f.gameMenus = 0
+        function f:IsMenuOpen() return self.menuOpen == true end
+        function f:SetMenuOpen(on)
+            if on then self.gameMenus = self.gameMenus + 1 end
+            self.menuOpen = on
+        end
+    end
     if kind == "DressUpModel" then
         -- A model with nothing loaded, or a creature the client has not cached (world.unloaded),
         -- answers with the player's own appearance (world.ownDisplay).
