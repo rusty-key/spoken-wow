@@ -1220,6 +1220,7 @@ GiverNames = {
         [255038] = "Veterano da Terceira Guerra",
         [255151] = "Rhylin Petrechifre",
         [255191] = "Veterano da Terceira Guerra",
+        [255305] = "Veterano da Terceira Guerra",
         [255486] = "Historiador Biraxas",
         [255597] = "Padre Túlio",
         [255829] = "Fortapunho",

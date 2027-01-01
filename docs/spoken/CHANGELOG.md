@@ -2,20 +2,21 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
-## Unreleased
+## 3.21.0 — 2027-01-01
 
-- **More voiced greetings play,** such as Varimathras's in Korean. *([eungkyu](https://github.com/eungkyu))*
-- **With the controller UI on, clicking a dropdown in Spoken's settings opens a single list.** So does
-  clicking the Compendium's filter. *([iwatkot](https://github.com/iwatkot))*
 - **An NPC you talk to as another line starts no longer greets you over it.**
   *([rusty-key](https://github.com/rusty-key))*
-- **An NPC window with no words no longer shows Contribute** or adds an empty line to the ones you collect.
-  *([eungkyu](https://github.com/eungkyu))*
-
-- **Read Azeroth's Compendium and the story panel beside the map on a dark page.** Choose Dark under Theme
-  in the Azeroth's Compendium section of Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
+- **More voiced greetings play,** such as Varimathras's in Korean. *([eungkyu](https://github.com/eungkyu))*
+- **Quest, gossip, book, place and boss text is up to date** with the corrections made on spoken.quest.
+  *([rusty-key](https://github.com/rusty-key))*
 - **Next Line also works on the last line,** ending it instead of being greyed out.
   *([rusty-key](https://github.com/rusty-key))*
+- **Read Azeroth's Compendium and the story panel beside the map on a dark page.** Choose Dark under Theme
+  in the Azeroth's Compendium section of Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
+- **An NPC window with no words no longer shows Contribute** or adds an empty line to the ones you collect.
+  *([eungkyu](https://github.com/eungkyu))*
+- **With the controller UI on, clicking a dropdown in Spoken's settings opens a single list.** So does
+  clicking the Compendium's filter. *([iwatkot](https://github.com/iwatkot))*
 
 ## 3.20.0 — 2026-12-31
 
