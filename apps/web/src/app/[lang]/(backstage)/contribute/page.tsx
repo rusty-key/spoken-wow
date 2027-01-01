@@ -30,7 +30,8 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
 
 export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
   const lang = await pageLang(params);
-  const t = (await uiText(await readingLang(lang))).contribute;
+  const reader = await readingLang(lang);
+  const t = (await uiText(reader)).contribute;
   const session = await currentSession();
   // The name if they have one, the email otherwise: better to say "Filed as you@example.com"
   // than "Filed as ." for an account that never set a display name.
@@ -69,7 +70,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
               World of Warcraft/&lt;game folder&gt;/Cache/ADB/
               <strong className="text-foreground whitespace-nowrap">&lt;language&gt;</strong>/
             </Path>
-            <UploadBroadcastCache signedIn={session !== null} lang={lang} />
+            <UploadBroadcastCache signedIn={session !== null} reader={reader} />
           </Section>
         </div>
       </Contained>
