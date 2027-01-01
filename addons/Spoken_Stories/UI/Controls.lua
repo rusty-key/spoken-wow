@@ -44,7 +44,6 @@ function Stories.PartTally(text, lines, at)
 	return done, total
 end
 
---- The share of each part that is over, 0 to 1.
 function Stories.PartShares(text, lines, at)
 	local done, total = Stories.PartTally(text, lines, at)
 	local shares = {}

@@ -1,7 +1,6 @@
 local _, Stories = ...
 
--- The stories as this player keeps them: which they told and how far they are in the others, their
--- favorites, and the filters of the list. The account's, as a teller is a player and not a character.
+-- What this player keeps of the stories. The account's, as a teller is a player and not a character.
 
 local L = Stories.L
 local C = SpokenCompendium

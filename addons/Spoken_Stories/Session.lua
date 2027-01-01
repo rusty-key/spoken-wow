@@ -7,7 +7,8 @@ local Session = {}
 Session.__index = Session
 Stories.Session = Session
 
--- Seconds of silence that end a teller's turn.
+-- Seconds of silence that end a teller's turn. At least REST: a teller who leaves out the closing emote
+-- rests by waiting this out.
 Session.SILENCE = 60
 -- Seconds a teller waits after a story. Without it a story's last line, which ends the turn, could be
 -- played again and again.
@@ -88,7 +89,7 @@ function Session:Hear(now, guid, name, text, kind, own)
 	return telling, line
 end
 
--- Whether the emote `line` comes next in the story `floor` tells, and was not shown yet.
+-- Whether the emote `line` comes next and was not shown yet.
 local function Due(floor, line)
 	return line.after >= floor.order and line.after <= floor.order + Stories.Match.MISSED and not floor.shown[line.key]
 end
@@ -96,7 +97,7 @@ end
 --- Whether those who follow the story `floor` tells would hear `line` of it now.
 function Session.Follows(floor, line)
 	if line.kind == "emote" then return Due(floor, line) end
-	return line.order > floor.order and line.order <= floor.order + 1 + Stories.Match.MISSED
+	return line.order > floor.order and line.order <= Stories.Match.Reach(floor.order)
 end
 
 --- An emote came from `guid`. Returns its telling and line when it is the next thing in the story that
@@ -114,15 +115,16 @@ function Session:See(now, guid, text)
 	return nil
 end
 
---- The line just heard or seen takes `seconds`, after the clip before it. The story's last spoken line
---- starts the teller's rest, but the turn stays theirs for an emote that closes the story.
+--- The line just heard or seen takes `seconds`, after the clip before it. A story may end
+--- with an emote, which listeners see only while the turn is on.
 function Session:Speaks(seconds)
 	local floor = self.floor
 	floor.quiet = floor.quiet + seconds
 	if floor.order == #floor.telling.said then
 		local emotes = floor.telling.emotes
 		local closing = emotes[#emotes]
-		floor.ended = not (closing and Due(floor, closing))
+		if closing and Due(floor, closing) then return end
+		floor.ended = true
 		self.rests[floor.guid] = floor.quiet + self.REST
 	end
 end

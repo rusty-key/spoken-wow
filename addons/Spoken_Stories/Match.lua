@@ -67,11 +67,16 @@ function Match.Index(tellings)
 	return index
 end
 
+--- The order of the last line a listener who heard the spoken line `order` still follows.
+function Match.Reach(order)
+	return order + 1 + Match.MISSED
+end
+
 --- The line of `telling` that `words` is, if it comes next after the spoken line `order` or a missed line
 --- or two later. The exact words of a later line come before a near miss of an earlier one.
 function Match.Next(telling, order, words)
 	for _, same in ipairs({ function(wording) return wording == words end, function(wording) return Match.Near(wording, words) end }) do
-		for at = order + 1, math.min(#telling.said, order + 1 + Match.MISSED) do
+		for at = order + 1, math.min(#telling.said, Match.Reach(order)) do
 			local line, found = telling.said[at], false
 			EachWording(line, function(wording) found = found or same(wording) end)
 			if found then return line end

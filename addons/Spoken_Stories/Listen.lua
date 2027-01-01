@@ -1,7 +1,6 @@
 local _, Stories = ...
 
--- The story lines said, yelled and acted around the player, the player's own among them, told by their
--- exact text.
+-- The story lines said, yelled and acted around the player, the player's own among them.
 
 local L = Stories.L
 
@@ -18,7 +17,6 @@ local function Emote(turns, guid, text, own)
 	if own then return Stories:SentLine(text) end
 end
 
--- Whether the player `guid` is one of the player's own people: a friend, a guild member, or in the group.
 -- An answer the game hides is a no.
 local function IsFriendly(guid)
 	local account = Spoken.NotSecret(C_BattleNet.GetAccountInfoByGUID(guid))
@@ -62,6 +60,14 @@ local MUTE = {
 	onClick = function(clip) Stories:Mute(clip.teller, clip.present.header) end,
 }
 
+-- Whether Spoken reads, or is about to read, something other than a story.
+local function IsReadingElse()
+	for _, queued in ipairs(Spoken:GetQueue()) do
+		if queued.source ~= Stories.source then return true end
+	end
+	return false
+end
+
 --- Plays the line if it is one and this is the time and place for it. Returns whether it is played.
 function Stories:Listen(kind, text, sender, guid, own)
 	local turns = self:Turns()
@@ -84,14 +90,13 @@ function Stories:Listen(kind, text, sender, guid, own)
 		turns:Speaks(clip.length)
 	end
 	-- The story still holds the fire: the player's own Tell waits for it, as the others hear it.
-	if not own and not self:Hears(guid) then return true end
+	if not own and (not self:Hears(guid) or IsReadingElse()) then return true end
 	if not own then
 		clip.teller = guid
 		clip.present.actions = { MUTE }
 	end
 	-- Low, as gossip is: a stranger's story waits for nothing of the player's and is dropped for all of it.
 	clip.priority = own and "normal" or "low"
-	if not own and self:IsReadingElse() then return true end
 	-- Words alone are worth a place in the queue only where the narrator shows them.
 	if not clip.textOnly or Spoken:ShowsNarratorFor("stories") then self.source:Enqueue(clip, own) end
 	return true

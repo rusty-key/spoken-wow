@@ -20,7 +20,7 @@ local function Data()
 	return _G.SpokenStories or {}
 end
 
---- The story's words in `language`: { title, teaser, parts }, or nil.
+--- { title, teaser, parts }, or nil.
 local function TextIn(key, language)
 	local story = Data()[key]
 	return story and story.text and story.text[language]
@@ -38,7 +38,6 @@ function Stories:HasStories()
 	return next(Data()) ~= nil
 end
 
---- Every story's key, by title.
 function Stories:Keys()
 	local keys = {}
 	for key in pairs(Data()) do
@@ -127,23 +126,13 @@ function Stories:Turns()
 	return self.turns
 end
 
---- Whether Spoken reads, or is about to read, something other than a story.
-function Stories:IsReadingElse()
-	for _, queued in ipairs(Spoken:GetQueue()) do
-		if queued.source ~= self.source then return true end
-	end
-	return false
-end
-
--- Another player's story never delays what the player's own game reads. Gossip and the bosses' stories
--- are low too, and the queue alone would have them wait for it.
+-- Gossip and the bosses' stories are low priority too, so the queue alone would have them wait for a
+-- stranger's.
 local function GiveWay(clip)
 	if clip.source == Stories.source then return end
-	local strangers = {}
 	for _, queued in ipairs(Spoken:GetQueue()) do
-		if queued.source == Stories.source and queued.priority == "low" then table.insert(strangers, queued) end
+		if queued.source == Stories.source and queued.priority == "low" then Stories.source:Remove(queued) end
 	end
-	for _, queued in ipairs(strangers) do Stories.source:Remove(queued) end
 end
 
 --- With no pack installed, Spoken would tell the player to download one from a settings page this part

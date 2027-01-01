@@ -13,7 +13,7 @@ _G.BINDING_NAME_SPOKEN_STORIES_TELL = L.BIND_TELL
 
 local layout
 
---- Draws the page again when a storyteller is muted while it is open.
+--- For a storyteller muted while the page is open.
 function Stories:RefreshOptions()
 	if layout then layout:Refresh() end
 end

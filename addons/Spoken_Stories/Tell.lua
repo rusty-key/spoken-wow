@@ -59,13 +59,11 @@ local function WhyNot(now, line)
 	local current = Spoken:GetCurrent()
 	if current and current.source ~= Stories.source then return L.WAIT_BUSY end
 	local rest = not current and turns:RestLeft(now, me) or 0
-	local follows = floor and turns.Follows(floor, line)
-	if rest > 0 and not follows then return L.WAIT_REST_FMT:format(math.ceil(rest)) end
-	if floor and now >= floor.quiet and not follows then return L.WAIT_ORDER end
+	if rest > 0 then return L.WAIT_REST_FMT:format(math.ceil(rest)) end
+	if floor and now >= floor.quiet and not turns.Follows(floor, line) then return L.WAIT_ORDER end
 	return nil
 end
 
--- Whether the line before is still being heard or read.
 local function Lingers(now)
 	if Stories.pause and now < Stories.pause.to then return true end
 	local floor = Stories:Turns():Floor(now)
@@ -134,10 +132,16 @@ function Stories:Tell()
 	self:Changed()
 end
 
+-- What Tell sent, if `text` is its words.
+local function Returned(text)
+	local sent = Stories.sent or Stories.late
+	return sent and Stories.Match.Normalize(text) == sent.words and sent or nil
+end
+
 --- The telling and line Tell sent and `text` is, or nil.
 function Stories:SentLine(text)
-	local sent = self.sent or self.late
-	if not sent or self.Match.Normalize(text) ~= sent.words then return nil end
+	local sent = Returned(text)
+	if not sent then return nil end
 	local words, language = self:Text(sent.story)
 	return { story = sent.story, language = language, title = words.title }, sent.line
 end
@@ -145,8 +149,8 @@ end
 --- The player's own line came back from chat. The story moves on here and not on the click, so a line
 --- the game blocked is still the next one. `played` is whether the listening rules let it through.
 function Stories:CameBack(event, text, played)
-	local sent = self.sent or self.late
-	if not sent or event ~= sent.event or self.Match.Normalize(text) ~= sent.words then return end
+	local sent = Returned(text)
+	if not sent or event ~= sent.event then return end
 	self.sent, self.late, self.problem = nil, nil, nil
 	local now, lines = GetTime(), self.Lines((self:Text(sent.story)))
 	local line, next = sent.line, lines[sent.at + 1]
