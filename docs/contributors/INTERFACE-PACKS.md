@@ -43,14 +43,15 @@ its modules, and only when the pack's language is the Interface Language.
 ## Registering the strings
 
 The pack calls `Spoken:RegisterInterfaceStrings(code, module, strings)` once for each module it
-translates. `module` is one of `Spoken`, `Quests`, `Places`, `Readables`, `Bosses` and `Developer`.
+translates. `module` is one of `Spoken`, `Quests`, `Places`, `Readables`, `Bosses`, `Stories` and
+`Developer`.
 The keys are the module's own, as in its English strings file:
 
 | Module | English strings |
 | --- | --- |
 | `Spoken` | `addons/Spoken/Strings.lua` |
 | `Quests` | `addons/Spoken_Quests/Strings.lua` |
-| `Places`, `Readables`, `Bosses`, `Developer` | `addons/Spoken_<module>/Locale/enUS.lua` |
+| `Places`, `Readables`, `Bosses`, `Stories`, `Developer` | `addons/Spoken_<module>/Locale/enUS.lua` |
 
 ```lua
 Spoken:RegisterInterfaceStrings("plPL", "Spoken", {

@@ -1,0 +1,47 @@
+## Interface: 16001
+## Title: |cffb48cffSpoken|r |cff6cb8ffStories|r
+## Notes: Lore stories to tell at a campfire, line by line in /say, each line voiced for everyone near who has Spoken.
+## Notes-deDE: Geschichten fürs Lagerfeuer, Zeile für Zeile in /sagen erzählt und für alle in der Nähe vertont, die Spoken haben.
+## Notes-esES: Historias para contar junto a una hoguera, línea a línea en /decir, con voz para todos los que estén cerca y tengan Spoken.
+## Notes-esMX: Historias para contar junto a una hoguera, línea a línea en /decir, con voz para todos los que estén cerca y tengan Spoken.
+## Notes-frFR: Des récits à raconter au coin du feu, ligne par ligne en /dire, avec une voix pour tous ceux qui sont proches et ont Spoken.
+## Notes-ptBR: Histórias para contar junto à fogueira, linha a linha em /dizer, com voz para todos por perto que tenham o Spoken.
+## Notes-ruRU: Истории, которые рассказывают у костра строка за строкой в /сказать, с озвучкой для всех рядом, у кого есть Spoken.
+## Notes-koKR: 모닥불 곁에서 /말로 한 줄씩 들려주는 이야기. 주변에서 Spoken을 쓰는 모두에게 음성으로 들립니다.
+## Notes-zhCN: 在篝火旁用 /说 逐句讲述的故事，附近安装了 Spoken 的玩家都能听到配音。
+## Notes-zhTW: 在營火旁用 /說 逐句講述的故事，附近安裝了 Spoken 的玩家都能聽到配音。
+## Version: 3.20.0
+## Author: iwatkot
+## Dependencies: Spoken
+## OptionalDeps: SpokenStoriesAudio
+# Spoken is what this module runs on, and ships in the same zip.
+# Forever alone: the cities no story is told in are known by Classic's map ids, which Retail does not have.
+## IconTexture: Interface\Icons\Spell_Fire_Fire
+## Group: Spoken
+## SavedVariables: SpokenStoriesSettings
+## X-Part-Of: Spoken
+## X-License: Addon code MIT. Story text adapted from warcraft.wiki.gg contributors (CC BY-SA 4.0).
+
+Locale/enUS.lua
+Locale/deDE.lua
+Locale/esES.lua
+Locale/frFR.lua
+Locale/ptBR.lua
+Locale/ruRU.lua
+Locale/koKR.lua
+Locale/zhCN.lua
+Locale/zhTW.lua
+Locale/Interface.lua
+Core.lua
+Library.lua
+Data/Stories.lua
+Match.lua
+Session.lua
+Audio.lua
+Tell.lua
+Listen.lua
+UI/Controls.lua
+UI/Reader.lua
+UI/Stories.lua
+UI/Small.lua
+UI/Options.lua
