@@ -67,10 +67,13 @@ function markedVoice(piece: string): string | undefined {
   return match && match[0] === piece.trim() ? match[1] : undefined;
 }
 
+// Takes marked with these names already switch voices, so their hashes must not move.
+const HYPHENATED_SLOT = /^[a-z].*-/;
+
 export function hasPreviouslyLiteralMarker(text: string): boolean {
   return text.includes("_") && text.split(CUT).some((piece) => {
     const slot = markedVoice(piece);
-    return slot !== undefined && (!slot.includes("-") || /^\d/.test(slot));
+    return slot !== undefined && !HYPHENATED_SLOT.test(slot);
   });
 }
 
