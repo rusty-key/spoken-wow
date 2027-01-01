@@ -9,6 +9,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   clicking the Compendium's filter. *([iwatkot](https://github.com/iwatkot))*
 - **An NPC you talk to as another line starts no longer greets you over it.**
   *([rusty-key](https://github.com/rusty-key))*
+- **An NPC window with no words no longer shows Contribute** or adds an empty line to the ones you collect.
+  *([eungkyu](https://github.com/eungkyu))*
 
 - **Read Azeroth's Compendium and the story panel beside the map on a dark page.** Choose Dark under Theme
   in the Azeroth's Compendium section of Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
