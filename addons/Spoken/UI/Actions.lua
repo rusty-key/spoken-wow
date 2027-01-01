@@ -295,9 +295,9 @@ end
 --- Skip: the round button with the play glyph against a bar, the usual "next" mark.
 function Actions.SkipButton(parent, name)
     local skip = StepButton(parent, name)
-    -- Next Line advances to a waiting line; Eject is the control that ends the current one.
+    -- Live on the last line too, where it ends the line as Stop All does: greyed out, it read as broken.
     skip.canAct = function()
-        return SoundQueue:GetQueueSize() > 1 and SoundQueue:CanBePaused()
+        return SoundQueue:GetQueueSize() > 0 and SoundQueue:CanBePaused()
     end
     skip:SetScript("OnClick", Actions.Skip)
     return skip

@@ -14,6 +14,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Read Azeroth's Compendium and the story panel beside the map on a dark page.** Choose Dark under Theme
   in the Azeroth's Compendium section of Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
+- **Next Line also works on the last line,** ending it instead of being greyed out.
+  *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.20.0 — 2026-12-31
 
