@@ -1,16 +1,8 @@
-"""What an NPC says in chat after a quest, as each client shows it, for the addon's Followup.lua.
+"""What an NPC says in chat after a quest, as each client shows it, by speaker.
 
-FollowupLines.lua comes from the world DB's scripts: English words, each with a broadcast_text id.
-A client in another language shows other words, and a line a player sent in may be in no script.
-This writes the words the site has in every language to addons/Spoken_Quests/FollowupText.lua, by
-speaker, each with the key the packs' FollowupLookup files it under (naming.followup_key).
-
-A line's words in a language come from its translation row, while that translates the current
-English; from the line itself, where that language is the only one to have it; and from
-BroadcastText in that language, under the id the line is named after.
-
-Committed into the addon, not a pack: the words follow the client, not the voice. Needs no
-database: corpus_db.export_followup_text does the queries.
+FollowupLines.lua has only the world DB's English scripts, so a client in another language, or a
+line a player sent in, would match nothing there. Each line's key must be the one the packs'
+FollowupLookup files it under (naming.followup_key), or the addon finds no sound for it.
 """
 import os
 

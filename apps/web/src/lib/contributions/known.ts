@@ -175,7 +175,7 @@ export function wordingsFor(lines: CorpusText[], lang: string, reader: ReaderGen
 const spokenKey = ({ locale, npcId, followup }: { locale: string; npcId: number; followup: boolean }) =>
   `${locale}|${npcId}|${followup}`;
 
-/** Every current greeting, or with `followup` every line said in chat, each (language, NPC) speaks, in one query. */
+/** What each (language, NPC) speaks now: its greetings, or with `followup` its lines said in chat. */
 async function spokenTexts(
   game: Game,
   pairs: { locale: string; npcId: number; followup: boolean }[],

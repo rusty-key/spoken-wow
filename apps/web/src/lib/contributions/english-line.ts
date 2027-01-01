@@ -1,7 +1,7 @@
 /**
- * The English line a reviewer picks for a greeting or a follow-up whose words BroadcastText lacks. The pick is the
- * contribution's `matchLineId`, without `:m`/`:f`. Only a line the row's own NPC already speaks can be
- * picked, so keeping it never adds a speaker.
+ * The English line a reviewer picks for a greeting or a follow-up whose words BroadcastText lacks.
+ * The pick is the contribution's `matchLineId`, without `:m`/`:f`. Only a line the row's own NPC
+ * already speaks can be picked, so keeping it never adds a speaker.
  */
 import type { PoolClient } from "pg";
 
@@ -30,7 +30,7 @@ export type EnglishLine = {
   stamp: string | null;
 };
 
-/** Whether a row can carry a pick at all: a greeting or a follow-up sent in a language other than English. */
+/** Only a greeting or a follow-up in a language other than English can carry a pick. */
 export function takesEnglishLine(row: Pick<Contribution, "source" | "locale" | "meta">): boolean {
   return row.source === "quests" && (clientLang(row.locale) ?? BASE_LANG) !== BASE_LANG && momentNamed(row) === null;
 }

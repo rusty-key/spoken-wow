@@ -1361,8 +1361,9 @@ export async function resolveContribution(
 }
 
 /**
- * Accepting a greeting or a follow-up. In English, a new line and this NPC as its speaker, or this NPC added as
- * one more speaker of a line the tables have; in another language, acceptTranslatedGossip.
+ * Accepting a greeting or a follow-up. In English, a new line and this NPC as its speaker, or this
+ * NPC added as one more speaker of a line the tables have; in another language,
+ * acceptTranslatedGossip.
  */
 async function acceptGossip(
   game: Game,

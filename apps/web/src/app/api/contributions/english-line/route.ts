@@ -1,6 +1,6 @@
 /**
- * GET lists the English lines a greeting's or a follow-up's NPC speaks, POST picks one or clears the pick. Only for
- * whoever may edit the row's language.
+ * GET lists the English lines a greeting's or a follow-up's NPC speaks, POST picks one or clears
+ * the pick. Only for whoever may edit the row's language.
  */
 import type { NextRequest } from "next/server";
 

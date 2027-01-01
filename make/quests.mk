@@ -447,8 +447,9 @@ export-gossip-text: ## quest_line, broadcast_text -> addons/Spoken_Quests/Gossip
 export-chatter-lines: ## quest_line chatter lines -> addons/Spoken_Quests/ChatterLines.lua
 	@$(QUESTS_CLI) export-chatter-lines --out $(abspath addons/Spoken_Quests/ChatterLines.lua)
 
-# What an NPC says in chat after a quest as every client shows it, for Followup.lua to match. Committed
-# for export-gossip-text's reason. Rerun after follow-up lines are accepted or translated.
+# What an NPC says in chat after a quest as every client shows it. Committed into the addon, not a
+# pack: the text follows the client, not the voice. Rerun after follow-up lines are accepted or
+# translated.
 export-followup-text: ## quest_line, broadcast_text -> addons/Spoken_Quests/FollowupText.lua
 	@$(QUESTS_CLI) export-followup-text --out $(abspath addons/Spoken_Quests/FollowupText.lua)
 

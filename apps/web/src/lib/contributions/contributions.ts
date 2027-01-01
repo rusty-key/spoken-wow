@@ -45,7 +45,6 @@ export function descriptionFrom(value: unknown): string | null {
 /** A bare digit string: the id fields below, never validated by the writer, must be this. */
 const DIGITS = /^\d+$/;
 
-/** The quest moments an NPC says something in chat after, as the envelope's `followup` names them. */
 const FOLLOWUP_MOMENTS: readonly string[] = ["accept", "complete"];
 
 /**

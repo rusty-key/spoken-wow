@@ -181,7 +181,7 @@ export function linesByText(game: Game, q: Queryable, lang: Lang, text: string, 
   );
 }
 
-/** linesByText for what is said in chat. English's rows have no client text of their own, only the template. */
+/** English's rows have no client text of their own, only the template. */
 function followupsByText(game: Game, q: Queryable, lang: Lang, text: string, speaker: GossipSpeaker) {
   return momentLines(
     game,
