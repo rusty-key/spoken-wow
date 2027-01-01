@@ -311,6 +311,16 @@ Expect("the lines heard before are passed over, and the new ones after them hear
 table.remove(FIXTURE.wolf.text.enUS.parts[2].lines)
 
 Reset()
+Say("There was a wolf by the road.")
+stub.Advance(1)
+Say("It was old, and it was grey.")
+others:Enqueue({ key = "q:1:accept", path = "quest.ogg", length = 3 })
+stub.Advance(70)
+for i = #queued, 1, -1 do queued[i] = nil end
+Say("It was old, and it was grey.")
+Expect("a line taken out of the queue unheard is heard when told again", Keys(), "st:wolf:wolf0007")
+
+Reset()
 SpokenStoriesSettings.hear = "nobody"
 for _, text in ipairs({ "There was a wolf by the road.", "It was old, and it was grey." }) do
     Say(text)
@@ -746,6 +756,20 @@ Expect("...each shown or played in its turn", Keys(), "st:horn:horn0002 st:horn:
 Expect("...with nothing gone wrong", State().problem, nil)
 
 Reset()
+world.chatSent = {}
+Stories:StartOver()
+Stories:Move(1)
+Stories:Tell()
+stub.Advance(61)
+Stories:Move(1)
+Stories:Tell()
+Expect("after a minute's silence a yell waits, as it begins no story", #world.chatSent .. "|" .. State().hint, "1|" .. L.WAIT_YELL)
+Stories:Move(1)
+Stories:Tell()
+Expect("...and the said line after it does begin one", world.chatSent[2], "SAY:And nobody came.")
+stub.Advance(5)
+
+Reset()
 Say("To the gate!", ORC, "Grubnak", "CHAT_MSG_YELL")
 Expect("a yell begins no story: it carries across the zone", Keys(), "")
 Say("They blew it once.", ORC, "Grubnak", "CHAT_MSG_YELL")
@@ -945,6 +969,15 @@ Stories:Toggle()
 Expect("the minimap menu closes it", tostring(Stories:IsSmall()) .. "|" .. tostring(SpokenCompendium:IsOpen()), "false|false")
 Stories:Toggle()
 Expect("...and opens it again, not the tab", tostring(Stories:IsSmall()) .. "|" .. tostring(SpokenCompendium:IsOpen()), "true|false")
+Stories:Toggle()
+SpokenCompendium:Open("stories")
+-- The stub's Show runs only hooks, not the window's own OnShow.
+SpokenCompendium.window.scripts.OnShow(SpokenCompendium.window)
+SpokenCompendium:Toggle()
+Stories:Toggle()
+Expect("the tab opened by another way is what the menu opens next", tostring(Stories:IsSmall()) .. "|" .. tostring(SpokenCompendium:IsOpen("stories")), "false|true")
+Stories:ShowSmall()
+SpokenCompendium:Toggle()
 small.expand:Click()
 Expect("its other button opens the tab", tostring(Stories:IsSmall()) .. "|" .. tostring(SpokenCompendium:IsOpen("stories")), "false|true")
 Stories:Toggle()

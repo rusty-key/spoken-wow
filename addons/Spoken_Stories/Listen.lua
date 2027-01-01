@@ -97,9 +97,12 @@ function Stories:Listen(kind, text, sender, guid, own)
 	end
 	-- Low, as gossip is: a stranger's story waits for nothing of the player's and is dropped for all of it.
 	clip.priority = own and "normal" or "low"
+	-- Marked as it starts, as the queue may yet drop it unheard.
+	clip.startCallback = function() turns:Played(GetTime(), guid, telling, line) end
 	-- Words alone are worth a place in the queue only where the narrator shows them.
-	local queued = (not clip.textOnly or Spoken:ShowsNarratorFor("stories")) and self.source:Enqueue(clip, own)
-	if own or queued then turns:Played(GetTime(), guid, telling, line) end
+	if not clip.textOnly or Spoken:ShowsNarratorFor("stories") then self.source:Enqueue(clip, own) end
+	-- The others near heard it, whatever this queue does with it.
+	if own then turns:Played(GetTime(), guid, telling, line) end
 	return true
 end
 

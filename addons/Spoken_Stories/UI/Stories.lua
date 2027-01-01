@@ -297,7 +297,7 @@ function Stories:SetupTab()
 		build = Build,
 		onShow = function()
 			-- Opened by another way than the small window's own button.
-			Stories:HideSmall()
+			Stories:LeaveSmall()
 			list:ScrollToChosen(list.items or {})
 		end,
 		minimize = function(window) return Stories:ShowSmall(window) end,

@@ -66,6 +66,7 @@ local function WhyNot(now, line)
 	local rest = not current and turns:RestLeft(now, me) or 0
 	if rest > 0 then return L.WAIT_REST_FMT:format(math.ceil(rest)) end
 	if floor and now >= floor.quiet and not turns.Follows(floor, line) then return L.WAIT_ORDER end
+	if not floor and line.kind == "yell" then return L.WAIT_YELL end
 	return nil
 end
 

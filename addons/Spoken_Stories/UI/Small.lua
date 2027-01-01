@@ -182,9 +182,14 @@ function Stories:HideSmall()
 	if small then small:Hide() end
 end
 
-function Stories:ShowTab()
+--- Hides the small window for the tab, which is then what Toggle opens next.
+function Stories:LeaveSmall()
 	Settings().on = nil
 	self:HideSmall()
+end
+
+function Stories:ShowTab()
+	self:LeaveSmall()
 	C:Open("stories")
 	C:Expand()
 end
