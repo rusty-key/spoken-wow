@@ -343,7 +343,7 @@ function Contribute:Capture(reworded, module)
     local fields = BaseFields()
     FolderFields(fields, module)
 
-    if event and text then
+    if text then
         local questID = GetQuestID and NotSecret(GetQuestID()) or 0
         if questID and questID > 0 then
             fields[#fields + 1] = { "quest", questID }
@@ -446,7 +446,7 @@ end
 --- ask the question must not be mistaken afterwards for a clip that plays.
 local function SoundDataForCurrent()
     local event, text = EventOnScreen()
-    if event and text then
+    if text then
         -- The text and giver too: a moment in several wordings is found by the words on screen.
         return { event = event, questID = GetQuestID and NotSecret(GetQuestID()) or 0,
             text = text, unitGUID = Utils:GetNPCGUID() }
@@ -499,8 +499,8 @@ end
 --- Observations runs, which is exactly the model-probe cost HasGap must not pay on every
 --- quest and gossip event just to answer a yes/no question.
 local function HasSomethingToSend()
-    local event, text = EventOnScreen()
-    if event and text then
+    local _, text = EventOnScreen()
+    if text then
         return true
     end
     local gossip = ReadableGossip()
@@ -526,7 +526,7 @@ end
 --- it. It may well play, so it offers no button; it is only gathered, for the site to correct.
 local function IsChanged()
     local event, text = EventOnScreen()
-    if event and text then
+    if text then
         return DataModules:IsTextKnown({ event = event, questID = GetQuestID and NotSecret(GetQuestID()) or 0,
             text = text }) == false
     end
