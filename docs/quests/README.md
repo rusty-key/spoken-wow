@@ -1848,6 +1848,12 @@ a line of its own. The first keeps the moment's id and file; each other is
 `q:{quest}:{event}:w{n}`, file `{quest}-{event}-w{n}` (naming.py), numbered across languages
 so a translation shares its English's id.
 
+A hand-in can arrive under the quest its speaker offers next: an object that ends one quest and
+starts another has the client name the next one while the last one's words are still up, and addons
+up to 3.21.0 sent that. Where the speaker starts the quest named, does not end it, and already says
+those words for another quest, the site counts the row as known (`lib/contributions/known.ts`
+`misfiledLines`), so it never reaches the corrections tab. A row with no speaker is not caught.
+
 A correction whose text is such a wording, not a fix, is accepted on the corrections tab with
 **Accept as new line**: the corpus line stays and the player's text becomes the moment's next
 wording in its language, spoken by the NPC that showed it (`correction.ts` acceptAsWording).

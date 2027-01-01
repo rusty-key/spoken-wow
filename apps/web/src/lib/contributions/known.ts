@@ -237,8 +237,77 @@ async function voicedBodies(game: Game, npcIds: number[]): Promise<Map<number, V
   return voiced;
 }
 
-/** Each contribution's LineState, in the order given: three queries for the lot, and the readables corpus when a readables row is in it. */
+/**
+ * The line each "changed" row's words belong to where the addon filed a hand-in under the quest its
+ * speaker offers next, by index in `rows`. An object that ends one quest and offers the next can
+ * have the client name the next one while the last one's words are still up.
+ *
+ * All three must hold, since quests do share texts: the speaker starts the quest the row names,
+ * does not speak the moment it names, and says these words for that moment of another quest.
+ */
+async function misfiledLines(
+  game: Game,
+  rows: readonly Comparable[],
+  states: readonly LineState[],
+): Promise<Map<number, CorpusText>> {
+  const suspects = rows.flatMap((row, index) => {
+    const moment = row.source === "quests" ? momentNamed(row) : null;
+    const npcId = npcOf(row);
+    return states[index].kind === "changed" && moment && npcId !== null && row.meta.kind
+      ? [{ index, locale: row.locale, moment, npcType: row.meta.kind, npcId }]
+      : [];
+  });
+  const found = new Map<number, CorpusText>();
+  if (suspects.length === 0) return found;
+  const speaker = tableOf(game, "quest_line_speaker");
+  const speaks = (event: string) =>
+    `exists (select 1 from ${speaker} x
+              where x."npcType" = m."npcType" and x."npcId" = m."npcId"
+                and split_part(x."lineId", ':', 1) = 'q'
+                and split_part(x."lineId", ':', 2) = split_part(m."moment", ':', 2)
+                and split_part(x."lineId", ':', 3) = ${event})`;
+  const { rows: lines } = await db().query<CorpusText & { index: number }>(
+    `select distinct m."index", l."lineId", l."variant",
+            coalesce(case when l."lang" = $6 then l."originalText" else l."localeText" end, l."text") as "text"
+       from unnest($1::int[], $2::text[], $3::text[], $4::text[], $5::int[])
+              as m ("index", "locale", "moment", "npcType", "npcId")
+       join ${speaker} s on s."npcType" = m."npcType" and s."npcId" = m."npcId"
+       join ${tableOf(game, "quest_line")} l
+         on l."lineId" = s."lineId" and l."variant" = s."variant"
+        and l."lang" = m."locale" and l."isCurrent"
+        and l."source" = split_part(m."moment", ':', 3)
+        and l."questId" <> split_part(m."moment", ':', 2)::int
+      where ${speaks("'accept'")} and not ${speaks(`split_part(m."moment", ':', 3)`)}
+      order by m."index", l."lineId"`,
+    [
+      suspects.map((s) => s.index),
+      suspects.map((s) => s.locale),
+      suspects.map((s) => s.moment),
+      suspects.map((s) => s.npcType),
+      suspects.map((s) => s.npcId),
+      BASE_LANG,
+    ],
+  );
+  for (const { index, ...line } of lines) {
+    if (!found.has(index) && sameLine(line.text, rows[index].text!)) found.set(index, line);
+  }
+  return found;
+}
+
+/**
+ * Each contribution's LineState, in the order given. Words filed under the wrong quest
+ * (misfiledLines) are "known": the corpus has them, under the quest they belong to.
+ */
 export async function lineStates(game: Game, rows: readonly Comparable[]): Promise<LineState[]> {
+  const states = await statesAsFiled(game, rows);
+  for (const [index, { lineId, variant }] of await misfiledLines(game, rows, states)) {
+    states[index] = { kind: "known", lineId, variant };
+  }
+  return states;
+}
+
+/** Each contribution's LineState, taking the quest it names as right: three queries for the lot, and the readables corpus when a readables row is in it. */
+async function statesAsFiled(game: Game, rows: readonly Comparable[]): Promise<LineState[]> {
   const books = rows.some((row) => row.source === "readables" && row.text) ? await loadBookCorpus(game) : null;
   const moments: { locale: string; moment: string }[] = [];
   const greetings: { locale: string; npcId: number }[] = [];
