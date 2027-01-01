@@ -352,8 +352,8 @@ gender's, a wording's or a voice's. Such a quest has no zone, races
 or chain: the committed `Data/Compendium.lua`, which has them from the world DB and Forever's client
 data, does not have it, and the Compendium lists it under Place Unknown, for anyone. The file loads only where
 the pack's language is the Text Language, as the text tables do, and is not written where the pack
-lacks nothing the addon has. A quest only another language has lines for is in no faction pack's
-share (`pack_stems` reads the English corpus), so only an All pack carries it today.
+lacks nothing the addon has. A quest only the pack's language has lines for is in the share of the
+pack its side puts it in, Shared where no side is known.
 
 `install` moves any existing install aside to `<module>.replaced` rather than deleting it.
 
@@ -582,10 +582,13 @@ an old shape's takes stay live but would otherwise still play. A moment split or
 silent in that language until its new files are generated. Ignoring a line ignores every form
 of its file.
 
-A language's pack is built from its whole store, not from the English corpus, so a take of a
-quest line only that language has (see "When there is no line at all") ships with the rest.
-The addon finds a quest sound by its file name alone. A language split into faction packs would need
-`tts_cli/factions.py` to place such lines, since the split reads the English corpus.
+A line only the pack's language has (see "When there is no line at all") ships with the rest:
+`read_corpus` gives a language's pack those lines as `nativeLines`, apart from the English `lines`.
+`tts_cli/factions.py` places them as it does any line, and `build_tables` writes them only to the
+tables that name a file by id. Their words and names stay out of the English tables and go in the
+pack's own client-locale ones (`locale_tables`, `locale_name_tables`), so a greeting accepted after a
+Spoken release plays without waiting for the next. The addon finds the line by its text there or in
+`Gossip/<lang>.lua`, or by the quest id.
 
 #### A language no client runs in
 
@@ -1816,6 +1819,11 @@ gender, and when it has several, `Gossip/Aliases.lua` lists each one's siblings.
 tries a line's own file and then its aliases, within each language, so a take in the chosen
 language under a sibling's name beats the fallback language under the line's own. Lines are
 linked this way and never renamed.
+
+An NPC can also have two lines with no id to link them that say the same words, such as a
+contributed one and the English line's translation with other spacing. The addon asks for the other
+files with the same words after the line's own, in the same order (`DataModules.lua` `SameWords`);
+a quest moment's wordings are asked the same way. A line that is only similar is never asked for.
 
 The packs' own `generated/<lang>/` copies keep loading, for players on an older addon, and the
 addon's text outranks them.

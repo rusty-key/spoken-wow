@@ -86,7 +86,7 @@ def main() -> None:
         # The build's own reader: planned from another copy, a clip could be staged for a line the
         # build leaves out, or left out for one it ships.
         from tts_cli.corpus_db import read_corpus
-        corpus = read_corpus(os.environ.get("SPOKEN_RELEASE_TEAM") or None)
+        corpus = read_corpus(os.environ.get("SPOKEN_RELEASE_TEAM") or None, args.language)
     skip = set(ignored_files(corpus, load_ignored(args.ignored or ignored_path(args.language))))
 
     encode = copy = 0

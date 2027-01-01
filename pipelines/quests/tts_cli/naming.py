@@ -165,6 +165,17 @@ def moment_of(line_id: str) -> str:
     return line_id[:-2] if line_id[-2:] in (":m", ":f") else line_id
 
 
+def moment_sql(column: str) -> str:
+    """moment_of in SQL, for a lineId column."""
+    return f"regexp_replace({column}, ':[mf]$', '')"
+
+
+def every_line(corpus: dict) -> list:
+    """The corpus's lines and, for a language's pack, the ones only that language has. For callers
+    that write no words: `lines` are English, `nativeLines` are not."""
+    return [*corpus["lines"], *corpus.get("nativeLines", ())]
+
+
 WORDING_PREFIX = "w"
 
 
