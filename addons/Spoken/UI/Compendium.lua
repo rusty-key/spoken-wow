@@ -2464,6 +2464,8 @@ if _G.SPELLBOOK_FONT_COLOR and SPELLBOOK_FONT_COLOR.GetRGB then INK = { SPELLBOO
 local PAGE = {
 	-- A page with no picture.
 	paper = { 0.86, 0.76, 0.56 },
+	-- The opacity of the backplate behind the title.
+	plateAlpha = 0.55,
 	-- The line under the title under the pointer, where a click on it goes up a level: the places'
 	-- page's link colour.
 	link = { 0.5, 0.12, 0.04 },
@@ -2591,7 +2593,7 @@ function C.NewPage(parent, addon, play, report, look)
 		backplate:SetTexture(ZONES_ART .. "spellbook-list-backplate")
 		backplate:SetHeight(plate.height)
 		backplate:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 28 - top)
-		backplate:SetAlpha(0.55)
+		backplate:SetAlpha(PAGE.plateAlpha)
 		local plateRight, plateBottom = 0.617188, 0.828125
 		local function Fit()
 			local shown = plate.full - BACKPLATE_CUT
@@ -2806,7 +2808,11 @@ function Page:ApplyTheme()
 	else
 		self.bg:SetVertexColor(tint[1], tint[2], tint[3])
 	end
-	if self.backplate then self.backplate:SetVertexColor(tint[1], tint[2], tint[3]) end
+	if self.backplate then
+		self.backplate:SetVertexColor(tint[1], tint[2], tint[3])
+		-- After the colour: one set without an opacity can make the texture solid.
+		self.backplate:SetAlpha(PAGE.plateAlpha)
+	end
 	if dark then
 		self:PlainLine(PAGE.darkInk[1], PAGE.darkInk[2], PAGE.darkInk[3], 0.35)
 	else

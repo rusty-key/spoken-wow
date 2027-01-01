@@ -1781,8 +1781,16 @@ do
     local source = { under = page.frame, file = "page", coords = { 0, 1, 0, 1 } }
     page.bgFile, page.bgCoords = source.file, source.coords
 
+    -- A texture whose colour and opacity are one value, as the client's may be: a colour set without
+    -- an opacity makes it solid.
+    local plate, backplate = { alpha = 0.55 }, page.backplate
+    function plate:SetVertexColor(_, _, _, a) self.alpha = a or 1 end
+    function plate:SetAlpha(a) self.alpha = a end
+    page.backplate = plate
+
     profile.CompendiumTheme = "dark"
     env.Addon:ApplyProfile()
+    Expect("Dark keeps the plate behind the title faint", plate.alpha, 0.55)
     Expect("Dark writes the page, its headings and its words light",
         tostring(Light(page.ink)) .. " " .. tostring(Light(body.ink)) .. " " .. tostring(Light(body.headInk)), "true true true")
     Expect("...draws what is on the page again", redrawn, 1)
@@ -1798,6 +1806,8 @@ do
     env.Addon:ApplyProfile()
     Expect("Parchment puts the page back", tostring(page.ink == ink) .. " " .. tostring(body.headInk) .. " "
         .. tostring(body.fadeSource.tint) .. " " .. tostring(page.line:IsShown()), "true nil nil false")
+    Expect("...its plate as faint as before", plate.alpha, 0.55)
+    page.backplate = backplate
     body.SetParts, body.SetText = setParts, setText
     page.bgFile, page.bgCoords = nil, nil
     body:SetFadeSource(nil)
