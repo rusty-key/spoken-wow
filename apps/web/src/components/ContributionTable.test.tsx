@@ -120,10 +120,3 @@ test("a translation split by gender is marked on the side nearest the sent text,
   expect(marks(container)).toEqual(["나의"]);
   expect(screen.getByText("어서 오시오, 형제.")).toBeTruthy();
 });
-
-test("a Chinese translation is shown without marks", () => {
-  const { container } = show(row("我们必须摧毁它，朋友。", { locale: "zhCN", text: "我们必须摧毁它。" }));
-  expect(marks(container)).toEqual([]);
-  expect(screen.getByText("我们必须摧毁它，朋友。")).toBeTruthy();
-  expect(screen.getByText("我们必须摧毁它。")).toBeTruthy();
-});

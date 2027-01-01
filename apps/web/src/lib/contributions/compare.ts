@@ -217,11 +217,6 @@ function wordPairs(x: string, y: string): { a: string[]; b: string[]; pair: Int3
   return { a, b, pair: lcsPairs(words(a), words(b)) };
 }
 
-/** Whether wordDiff can mark a language: Chinese has no spaces, so one changed character would mark the whole text. */
-export function marksWords(locale: string): boolean {
-  return !locale.startsWith("zh");
-}
-
 /** A run of one side's text, and whether the other side lacks it. */
 export type DiffPart = { text: string; changed: boolean };
 

@@ -73,7 +73,7 @@ import {
 } from "@/lib/contributions/query";
 import type { Contribution } from "@/lib/contributions/store";
 import type { LineCheck, Verdict } from "@/lib/contributions/checks";
-import { closeness, marksWords, wordDiff } from "@/lib/contributions/compare";
+import { closeness, wordDiff } from "@/lib/contributions/compare";
 import type { EnglishLine } from "@/lib/contributions/english-line";
 import { lineDropReasons } from "@/lib/contributions/reasons";
 import type { BookSummary, NpcSummary, QuestSummary } from "@/lib/contributions/triage";
@@ -924,7 +924,7 @@ const ReviewRow = memo(function ReviewRow({
   // One side of a translation split by gender: set against both, the other side would read as removed.
   const scores = wordings.map((text) => closeness(text, offered));
   const nearest = scores.indexOf(Math.max(...scores));
-  const diff = wordings.length > 0 && marksWords(row.locale) ? wordDiff(wordings[nearest], editing ? draft : offered) : null;
+  const diff = wordings.length > 0 ? wordDiff(wordings[nearest], editing ? draft : offered) : null;
   const hold = busy || locked;
   const retry = refusal?.retry;
   const keepable = current !== "accepted" && bucket === "ready" && acceptHold === null;
