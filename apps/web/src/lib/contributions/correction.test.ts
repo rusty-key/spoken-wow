@@ -46,13 +46,13 @@ const quests = [
 const moments = quests.map((q) => `q:${q}:accept`);
 const linesOf = (q: number) => [`q:${q}:accept`, `q:${q}:accept:m`, `q:${q}:accept:f`];
 
-async function importSpanish(questId: number, text: string) {
+async function importSpanish(questId: number, text: string, narration = text) {
   await asSystem.query(
     `insert into "quest_line"
        ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "fileName",
         "text", "originalText", "localeText")
-     values ($1, 0, 'esES', 1, true, 'extracted', 'accept', $2, $3, $4, 'Hello.', $4)`,
-    [`q:${questId}:accept`, questId, `${questId}-accept`, text],
+     values ($1, 0, 'esES', 1, true, 'extracted', 'accept', $2, $3, $5, 'Hello.', $4)`,
+    [`q:${questId}:accept`, questId, `${questId}-accept`, text, narration],
   );
 }
 
@@ -168,19 +168,17 @@ afterAll(async () => {
 });
 
 describe("corrections after an Explorer edit", () => {
-  it("shows the Explorer edit while matching uploads with the game text", async () => {
+  it("exposes the game text and the Explorer rewrite separately", async () => {
     const printed = "$No dice nada más.";
-    const current = "No dice nada más.";
+    const current = "Ya no tiene nada que decir.";
     const sent = "Thorieno dice nada más.";
-    await importSpanish(editedQuest, printed);
+    const extracted = "$No dice nada más. <sigh>";
+    await importSpanish(editedQuest, printed, extracted);
     const moment = `q:${editedQuest}:accept`;
     const id = await contribution("esES", sent, "accept", editedQuest);
-    await saveQuestText({ lineId: moment, variant: 0, lang: "esES", text: current, editedBy: ACCEPTER });
-
     const row = (await contributionById("classic", id))!;
-    const rows = await correctionRowsFor("classic", {
+    const review = {
       listed: [row],
-      states: await lineStates("classic", [row]),
       source: "quests",
       client: "all",
       stage: [],
@@ -188,8 +186,21 @@ describe("corrections after an Explorer edit", () => {
       q: "",
       searchIn: "text",
       pageHref: () => "",
-    });
-    expect(rows).toMatchObject([{ id, wordings: [{ lineId: moment, variant: 0, before: current }], after: sent }]);
+    } satisfies Omit<Parameters<typeof correctionRowsFor>[1], "states">;
+    const [beforeEdit] = await correctionRowsFor("classic", { ...review, states: await lineStates("classic", [row]) });
+    expect(beforeEdit.wordings[0]).toMatchObject({ before: printed, narration: extracted });
+    expect(beforeEdit.wordings[0].rewritten).toBeFalsy();
+
+    await saveQuestText({ lineId: moment, variant: 0, lang: "esES", text: current, editedBy: ACCEPTER });
+    const states = await lineStates("classic", [row]);
+    for (const q of ["", printed, current]) {
+      const rows = await correctionRowsFor("classic", { ...review, states, q });
+      expect(rows).toMatchObject([{
+        id,
+        wordings: [{ lineId: moment, variant: 0, before: printed, narration: current, rewritten: true }],
+        after: sent,
+      }]);
+    }
     expect(await lineStates("classic", [{ ...row, text: printed }])).toEqual([{ kind: "known", lineId: moment, variant: 0 }]);
   });
 

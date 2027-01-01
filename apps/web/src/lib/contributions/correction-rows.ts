@@ -72,15 +72,22 @@ export async function correctionRowsFor(
     if (source === "quests" && !matchesStage(quest, stage)) return [];
     const observed = observedFrom(observationMeta(row));
     const npc = observed.npcId === null ? null : { npcId: observed.npcId, npcName: observed.npcName };
-    const wordings = state.wordings.map((line) => ({
-      lineId: line.lineId,
-      variant: line.variant,
-      editHref: explorerHref(source, line.lineId),
-      before: readable(line.currentText ?? line.text),
-      split: momentOf(line.lineId) !== line.lineId,
-      readBy: readers(row.locale, line.lineId, line.variant),
-    }));
-    const corpusText = wordings.map((line) => line.before).join("\n");
+    const wordings = state.wordings.map((line) => {
+      const before = readable(line.text);
+      const current = readable(line.currentText ?? line.text);
+      return {
+        lineId: line.lineId,
+        variant: line.variant,
+        editHref: explorerHref(source, line.lineId),
+        before,
+        ...(current !== before
+          ? { narration: current, rewritten: line.origin !== undefined && line.origin !== "extracted" }
+          : {}),
+        split: momentOf(line.lineId) !== line.lineId,
+        readBy: readers(row.locale, line.lineId, line.variant),
+      };
+    });
+    const corpusText = wordings.flatMap(({ before, narration }) => narration === undefined ? [before] : [before, narration]).join("\n");
     // Readables have no NPC or quest, so a number there is text to find, not an id.
     const searchedIn = source === "readables" ? "text" : searchIn;
     if (!matchesSearch({ text: `${row.text ?? ""}\n${corpusText}`, npc: npc ?? undefined, quest }, q, searchedIn)) return [];

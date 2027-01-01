@@ -35,6 +35,7 @@ import { BASE_LANG } from "@/lib/lang";
 import { raceOfModel } from "@/lib/npc/models";
 import { bodyName, isSex, SEX_GENDER } from "@/lib/npc/npc";
 import { splitBody, suggestionStands } from "@/lib/npc/store";
+import type { QuestTextVersion } from "@/lib/quests/text";
 import { tableOf } from "@/lib/tables";
 
 import type { Contribution } from "./store";
@@ -51,6 +52,7 @@ export type CorpusText = {
   text: string;
   /** A quest's saved wording may differ from the template used for upload matching. */
   currentText?: string;
+  origin?: QuestTextVersion["origin"];
 };
 
 export type LineState =
@@ -145,7 +147,7 @@ export async function momentTexts(
   const { rows } = await (client ?? db()).query<CorpusText & { locale: string; moment: string }>(
     `select m."locale", m."moment", l."lineId", l."variant",
             coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text",
-            l."text" as "currentText"
+            l."text" as "currentText", l."origin"
        from (select distinct * from unnest($1::text[], $2::text[]) as p ("locale", "moment")) m
        join ${tableOf(game, "quest_line")} l
          on l."lang" = m."locale" and l."isCurrent"

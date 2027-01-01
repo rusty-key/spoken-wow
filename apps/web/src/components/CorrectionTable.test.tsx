@@ -46,6 +46,41 @@ const row: CorrectionRow = {
 const refused = () => Response.json({ error: "The correction has fewer $N.", dropped: ["$N"] }, { status: 409 });
 const sent = (call: number) => JSON.parse(fetchMock.mock.calls[call][1].body);
 
+test("a rewritten quest keeps the game text as the diff baseline and reveals the saved wording", async () => {
+  const user = userEvent.setup();
+  const before = "Greetings, brother. Go to the harbor.";
+  const rewrite = "Greetings, brother. Go to the forest.";
+  const after = "Greetings, sister. Go to the forest.";
+  const { container } = render(<CorrectionTable source="quests" initial={[{
+    ...row,
+    wordings: [{ ...row.wordings[0], before, narration: rewrite, rewritten: true }],
+    readerGender: "f",
+    after,
+  }]} />);
+
+  expect(screen.getByText("Original text")).toBeTruthy();
+  expect([...container.querySelectorAll("mark")].map((mark) => mark.textContent)).toEqual([
+    "brother.", "harbor.", "sister.", "forest.",
+  ]);
+  const marker = screen.getByText("rewritten", { selector: "summary" });
+  const disclosure = marker.closest("details")!;
+  expect(disclosure.open).toBe(false);
+  await user.click(marker);
+  expect(disclosure.open).toBe(true);
+  expect(disclosure.textContent).toContain(rewrite);
+
+  await user.click(screen.getByRole("button", { name: "Keep both…" }));
+  const split = screen.getByRole("button", { name: "Theirs for female players · the reader's gender" });
+  expect(split.getAttribute("title")).toContain("Go to the forest.");
+  expect(split.getAttribute("title")).not.toContain("harbor");
+});
+
+test("a quest with no rewrite shows no rewrite marker", () => {
+  render(<CorrectionTable source="quests" initial={[row]} />);
+  expect(screen.getByText("Original text")).toBeTruthy();
+  expect(screen.queryByText("rewritten", { selector: "summary" })).toBeNull();
+});
+
 async function replaceRefused() {
   fetchMock.mockResolvedValueOnce(refused());
   const user = userEvent.setup();
@@ -115,6 +150,7 @@ test("a text whose reader is unknown waits for the side it changes", async () =>
   const replace = () => screen.getByRole<HTMLButtonElement>("button", { name: "Replace ours" });
   expect(replace().disabled).toBe(true);
   expect(screen.getByText("male")).toBeTruthy();
+  expect(screen.getByText(sides.after).querySelector("mark")).toBeNull();
 
   await user.click(screen.getByRole("button", { name: "Hola, cazadora." }));
   expect(replace().disabled).toBe(false);
@@ -129,7 +165,7 @@ test("a $G text needs no side, and a known reader's side is named", () => {
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Replace ours" }).disabled).toBe(false);
   cleanup();
   render(<CorrectionTable source="quests" initial={[{ ...sides, wordings: [sides.wordings[1]], readerGender: "m" }]} />);
-  expect(screen.getByText(/Ours now · male/)).toBeTruthy();
+  expect(screen.getByText(/Original text · male/)).toBeTruthy();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Replace ours" }).disabled).toBe(false);
 });
 
