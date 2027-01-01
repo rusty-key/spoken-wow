@@ -66,6 +66,47 @@ describe("validateStory", () => {
     expect(paths(line({ say: "é".repeat(128) }))).toEqual(["parts[0].lines[0]"]);
   });
 
+  const directed = (voiceText: unknown, words: Record<string, string> = { say: "He asks everybody." }) =>
+    line({ ...words, voiceText });
+
+  it.each(["[chuckles softly] He asks... EVERYBODY.", "He asks [short pause] everybody!", "[sad][whispers] He asks everybody."])(
+    "takes the line's words directed as %s",
+    (voiceText) => {
+      const result = validateStory(directed(` ${voiceText} `), "a-tale", ZONES);
+      expect(result.ok && result.draft.parts[0].lines[0]).toEqual({ id: null, say: "He asks everybody.", voiceText });
+    },
+  );
+
+  it.each([undefined, null, "", "  ", "He asks everybody."])("stores no voice text for %j, which directs nothing", (voiceText) => {
+    const result = validateStory(directed(voiceText), "a-tale", ZONES);
+    expect(result.ok && result.draft.parts[0].lines[0]).toEqual({ id: null, say: "He asks everybody." });
+  });
+
+  it.each([
+    "He asks nobody.",
+    "[sighs]",
+    "He asks.",
+    "He asks ... everybody.",
+    "He asks every body.",
+    "[sighs He asks everybody.",
+    "sighs] He asks everybody.",
+    "[] He asks everybody.",
+    "[[sighs]] He asks everybody.",
+    "<sighs> He asks everybody.",
+    "He asks | everybody.",
+    "He asks\neverybody.",
+    "_orc-male-standard_ He asks everybody.",
+    `[${"a".repeat(1000)}] He asks everybody.`,
+    7,
+  ])("refuses the voice text %j", (voiceText) => {
+    expect(paths(directed(voiceText))).toEqual(["parts[0].lines[0].voiceText"]);
+  });
+
+  it("refuses voice text on an emote, and names a wrong line once", () => {
+    expect(paths(directed("[sighs] nods.", { emote: "nods." }))).toEqual(["parts[0].lines[0].voiceText"]);
+    expect(paths(directed("[sighs] Hi.", { say: "[sighs] Hi." }))).toEqual(["parts[0].lines[0]"]);
+  });
+
   it("trims text and refuses a blank line", () => {
     const result = validateStory(line({ say: "  Hi.  " }), "a-tale", ZONES);
     expect(result.ok && result.draft.parts[0].lines[0]).toEqual({ id: null, say: "Hi." });

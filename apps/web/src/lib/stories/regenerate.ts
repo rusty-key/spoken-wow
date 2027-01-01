@@ -67,7 +67,7 @@ export async function regenerateStoryClip(
   const spoken = spokenFor(clip, lang, layoutOf(speaker.provider, speaker.modelId), raceTags);
   return regenerateNarrated(
     "stories",
-    { lineId: id, file: clip.file, voice: clip.voice, spoken, shown: clip.text, hash: spokenHash(spoken) },
+    { lineId: id, file: clip.file, voice: clip.voice, spoken, shown: clip.shown, hash: spokenHash(spoken) },
     createdBy,
     { ...options, lang },
   );

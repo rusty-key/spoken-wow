@@ -6,7 +6,7 @@ import {
   type StoryDoc,
 } from "@/lib/stories/types";
 
-export type DraftLine = { uid: number; id: string | null; kind: LineKind; text: string };
+export type DraftLine = { uid: number; id: string | null; kind: LineKind; text: string; voiceText: string | null };
 export type DraftPart = { uid: number; title: string; lines: DraftLine[] };
 export type DraftSource = { uid: number; title: string; url: string };
 export type Draft = Pick<StoryDoc, "title" | "teaser" | "teller" | "kind" | "length" | "places"> & {
@@ -18,13 +18,13 @@ export type Draft = Pick<StoryDoc, "title" | "teaser" | "teller" | "kind" | "len
 
 /** What the save route takes: the server refuses what is not a story yet. */
 export type StoryInput = Omit<StoryDoc, "parts"> & {
-  parts: { title: string; lines: ({ id?: string } & Partial<Record<LineKind, string>>)[] }[];
+  parts: { title: string; lines: ({ id?: string; voiceText?: string } & Partial<Record<LineKind, string>>)[] }[];
 };
 
 let last = 0;
 const uid = () => ++last;
 
-export const newLine = (kind: LineKind = "say"): DraftLine => ({ uid: uid(), id: null, kind, text: "" });
+export const newLine = (kind: LineKind = "say"): DraftLine => ({ uid: uid(), id: null, kind, text: "", voiceText: null });
 export const newPart = (): DraftPart => ({ uid: uid(), title: "", lines: [newLine()] });
 export const newSource = (): DraftSource => ({ uid: uid(), title: "", url: "" });
 
@@ -49,7 +49,13 @@ export function draftOf(doc: StoryDoc | null): Draft {
     parts: doc.parts.map((part) => ({
       uid: uid(),
       title: part.title,
-      lines: part.lines.map((line) => ({ uid: uid(), id: line.id, kind: kindOf(line), text: textOf(line) })),
+      lines: part.lines.map((line) => ({
+        uid: uid(),
+        id: line.id,
+        kind: kindOf(line),
+        text: textOf(line),
+        voiceText: line.voiceText ?? null,
+      })),
     })),
   };
 }
@@ -73,7 +79,12 @@ export function inputOf(draft: Draft): StoryInput {
     sources: draft.sources.map(({ title, url }) => ({ title, url: url.trim() })),
     parts: draft.parts.map(({ title, lines }) => ({
       title,
-      lines: lines.map(({ id, kind, text }) => ({ ...(id !== null && { id }), [kind]: text })),
+      lines: lines.map(({ id, kind, text, voiceText }) => ({
+        ...(id !== null && { id }),
+        [kind]: text,
+        // Kept in the draft while the line is an emote, so switching back brings it back.
+        ...(voiceText?.trim() && kind !== "emote" ? { voiceText } : {}),
+      })),
     })),
   };
 }

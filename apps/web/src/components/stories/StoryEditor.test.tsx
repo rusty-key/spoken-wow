@@ -66,6 +66,21 @@ const box = (name: string) => screen.getByRole("textbox", { name }) as HTMLTextA
 const button = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
 
 describe("a stored story", () => {
+  it("adds voice text from the line's words, and removes it", async () => {
+    const user = show(STORED);
+    await user.click(button("Add the voice text of line 1 of part 1"));
+    const voice = box("Voice text of line 1 of part 1");
+    expect(voice.value).toBe("First.");
+    await user.type(voice, " [[sighs]");
+    const line = { id: "aaaaaaaa", say: "First.", voiceText: "First. [sighs]" };
+    const story = { ...DOC, parts: [{ title: "One", lines: [line, DOC.parts[0].lines[1]] }] };
+    answers.push({ status: 200, body: { ...STORED, version: 4, story, wrote: true, warnings: [] } });
+    await user.click(button("Save"));
+    await waitFor(() => expect(sent[0].body).toMatchObject({ story }));
+    await user.click(button("Remove the voice text of line 1 of part 1"));
+    expect(screen.queryByRole("textbox", { name: "Voice text of line 1 of part 1" })).toBeNull();
+  });
+
   it("sends the edited lines with their ids and the version they were made from", async () => {
     const user = show(STORED);
     expect(button("Save").disabled).toBe(true);

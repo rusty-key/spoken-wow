@@ -15,7 +15,7 @@ import { gameOf } from "@/lib/teams/store";
 import { storyClipFile, storyClipId } from "./naming";
 import { currentStories, type StoredStory } from "./store";
 import { readTellers, tellersOf, type Teller } from "./tellers";
-import { kindOf, textOf, type ClipCounts, type ClipState } from "./types";
+import { kindOf, textOf, voiceTextOf, type ClipCounts, type ClipState } from "./types";
 
 export type StoryClip = {
   id: string;
@@ -26,7 +26,10 @@ export type StoryClip = {
   race: string;
   gender: "male" | "female";
   file: string;
+  /** What the voice is sent, directions and all. */
   text: string;
+  /** What chat shows. */
+  shown: string;
   /** Null when the teller has none in the acting team. */
   voice: string | null;
 };
@@ -50,7 +53,8 @@ export function clipsOf(story: Pick<StoredStory, "id" | "doc">, tellers: readonl
             race,
             gender,
             file: storyClipFile(story.id, line.id, race, gender),
-            text: textOf(line),
+            text: voiceTextOf(line),
+            shown: textOf(line),
             voice,
           })),
     ),
