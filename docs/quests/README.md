@@ -1765,6 +1765,11 @@ in the browser (`apps/web/src/lib/broadcast/cache.ts`) and posts only the Broadc
 the player picks it, and a non-English upload that mostly matches English under the same ids is
 refused.
 
+Spoken Manager's **Send What Spoken Collects** sends those rows anonymously through
+`/api/contributions/batch`, with the same per-install and IP limits as gathered lines. A
+shared row fills a missing language and ID. Upload a cache through `/contribute` to replace
+an existing text.
+
 A row's text is replaced only by one from the same or a newer client build, because a hotfix
 edits a row in place and keeps its id. One text can sit under several ids ("What are you
 looking for?" is 4857, 5907 and 6788); they read alike, so whichever matches is as good as the

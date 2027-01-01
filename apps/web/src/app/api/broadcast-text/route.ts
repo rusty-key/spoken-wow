@@ -6,9 +6,9 @@
  * language belongs to, so whoever sent them has to be someone we can ask.
  */
 import { relinkGossip } from "@/lib/broadcast/relink";
-import { recordUpload, sameAsEnglish, uniqueById, type BroadcastRow } from "@/lib/broadcast/store";
+import { isBroadcastRow, readsLikeEnglish, recordUpload, uniqueById } from "@/lib/broadcast/store";
 import { DEFAULT_GAME, isGame } from "@/lib/game";
-import { BASE_LANG, isClientLang } from "@/lib/lang";
+import { isClientLang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { currentSession } from "@/lib/session";
 
@@ -16,12 +16,6 @@ export const dynamic = "force-dynamic";
 
 // A long-played client caches a few thousand rows; one file is never near this.
 const MAX_TEXTS = 20_000;
-// BroadcastText rows are a paragraph or two; this only stops a body built to fill the table.
-const MAX_TEXT = 4_000;
-const MAX_ID = 2_147_483_647;
-
-// Below this many rows English also has, a match rate says nothing.
-const MIN_COMPARED = 3;
 
 export async function POST(request: Request) {
   const session = await currentSession();
@@ -41,22 +35,12 @@ export async function POST(request: Request) {
     return Response.json({ error: "expected { lang, build, texts: [...] }" }, { status: 400 });
   }
 
-  const texts = uniqueById((body.texts as Partial<BroadcastRow>[]).filter(
-    (row): row is BroadcastRow =>
-      Number.isInteger(row?.id) && row.id! > 0 && row.id! <= MAX_ID &&
-      typeof row.text === "string" && typeof row.text1 === "string" &&
-      row.text.length <= MAX_TEXT && row.text1.length <= MAX_TEXT &&
-      (row.text.length > 0 || row.text1.length > 0),
-  ));
-
-  if (lang !== BASE_LANG) {
-    const { compared, same } = await sameAsEnglish(game, texts);
-    if (compared >= MIN_COMPARED && same * 2 > compared) {
-      return Response.json(
-        { error: "these read like English -- pick the cache from the folder named for this language" },
-        { status: 400 },
-      );
-    }
+  const texts = uniqueById(body.texts.filter(isBroadcastRow));
+  if (await readsLikeEnglish(game, lang, texts)) {
+    return Response.json(
+      { error: "these read like English -- pick the cache from the folder named for this language" },
+      { status: 400 },
+    );
   }
 
   const recorded = await recordUpload(game, session.user.id, lang, build, texts);

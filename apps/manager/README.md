@@ -194,3 +194,9 @@ wrote them (the text on screen, the quest or NPC, the game's version, the langua
 your voice packs) and a random id the manager made for itself, which Settings can replace. Nothing
 about your Battle.net account or your characters is in it. The site uses lines it does not have to
 add them, and counts the ones it has but your pack could not play, to know what to voice next.
+
+**Send What Spoken Collects** also sends BroadcastText IDs and text from the registered
+games' `Cache/ADB/<language>/DBCache.bin` and session files. The manager parses those files
+locally and uses the same anonymous sharing endpoint for both sources. The site uses the
+cache rows to link NPC greetings across languages. A greeting without a BroadcastText match
+can still play when your voice pack has a recording for it.

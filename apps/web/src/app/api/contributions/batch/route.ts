@@ -25,6 +25,8 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 
 import { auth } from "@/lib/auth";
+import { relinkGossip } from "@/lib/broadcast/relink";
+import { acceptSharedCaches } from "@/lib/broadcast/shared-cache";
 import { clientIp } from "@/lib/reports/client-ip";
 import { parseGatheredEnvelope, type Envelope } from "@/lib/contributions/envelope";
 import {
@@ -61,28 +63,32 @@ import { GAMES, gameOfBuild, type Game } from "@/lib/game";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
 
   // 200 and not 400, as on the single route: a bot that believes it succeeded stops adapting.
   if (typeof body.website === "string" && body.website.trim()) {
     return Response.json({ ok: true, accepted: 0, known: 0, counted: 0, seen: 0, refused: {} });
   }
 
-  const envelopes = body.envelopes;
-  if (!Array.isArray(envelopes) || envelopes.length === 0) {
+  const envelopes = body.envelopes ?? [];
+  const broadcast = body.broadcast ?? [];
+  if (!Array.isArray(envelopes) || !Array.isArray(broadcast) || (!envelopes.length && !broadcast.length)) {
     return Response.json({ error: "missing" }, { status: 400 });
   }
-  if (envelopes.length > MAX_ENVELOPES) {
+  if (envelopes.length > MAX_ENVELOPES || broadcast.length > MAX_ENVELOPES) {
     return Response.json({ error: "too many" }, { status: 413 });
   }
 
   const ip = clientIp(request);
   const installId = installIdFrom(body.installId);
+  if (broadcast.length && !installId) {
+    return Response.json({ error: "game caches require an install id" }, { status: 400 });
+  }
   // One hit per upload against the single route's allowance -- see intake.ts.
   const [recent, installRecent, session] = await Promise.all([
     countRecentContributions(ip, CONTRIBUTION_WINDOW_MS),
     installId ? countRecentInstallUploads(installId, CONTRIBUTION_WINDOW_MS) : 0,
-    auth.api.getSession({ headers: await headers() }),
+    envelopes.length ? auth.api.getSession({ headers: await headers() }) : null,
   ]);
   if (recent >= CONTRIBUTIONS_PER_HOUR || installRecent >= INSTALL_UPLOADS_PER_HOUR) {
     return Response.json({ error: "too many contributions" }, { status: 429 });
@@ -167,17 +173,22 @@ export async function POST(request: Request) {
     speakers.push({ game, speakers: speakersOf(unknown) });
   }
 
+  const caches = broadcast.length ? await acceptSharedCaches(broadcast) : null;
   await recordContributionHit(ip, installId);
 
   // After the response: Cloudflare gives up on an origin at 100 seconds, and the lines are stored
   // by now. Worked out first so the file's text is not held in memory for the whole run.
   after(async () => {
     for (const each of speakers) await resolveSpeakers(each.game, each.speakers);
+    for (const { game, lang } of caches?.changed ?? []) {
+      await relinkGossip(game, { lang }).catch((error) => console.error("relink after a cache share failed", error));
+    }
   });
 
   return Response.json({
     ok: true,
     ...counts,
     refused,
+    ...(caches ? { broadcast: caches.accepted } : {}),
   });
 }

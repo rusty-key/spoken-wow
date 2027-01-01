@@ -23,15 +23,16 @@ function contributionsFile(game: GameInstall, account: string, folder = 'SavedVa
   return path.join(game.root, 'WTF', 'Account', account, folder, name)
 }
 
-type Posted = { envelopes: string[]; installId: string; name?: string }
+type Posted = { envelopes: string[]; broadcast?: unknown[]; installId: string; name?: string }
 
 /** A fetch that records each request and answers with the next status (200 once they run out). */
 function fakeSite(statuses: number[] = []) {
   const posted: Posted[] = []
   const fetchImpl = (async (_url: string, init?: RequestInit) => {
-    posted.push(JSON.parse(String(init?.body)) as Posted)
+    const body = JSON.parse(String(init?.body)) as Posted
+    posted.push(body)
     const status = statuses.shift() ?? 200
-    return new Response(JSON.stringify({ ok: status === 200 }), { status })
+    return Response.json({ ok: status === 200, ...(body.broadcast ? { broadcast: body.broadcast.length } : {}) }, { status })
   }) as unknown as typeof fetch
   return { posted, fetchImpl }
 }
@@ -72,6 +73,28 @@ describe('findContributionFiles', () => {
 })
 
 describe('sendPending', () => {
+  it('sends game cache rows alongside gathered lines and retries a failed cache without resending the lines', async () => {
+    const { dataPath, game } = await setup()
+    write(contributionsFile(game, 'A'), savedVariables([envelope(1)]))
+    const dir = path.join(game.root, 'Cache', 'ADB', 'esMX')
+    write(path.join(dir, 'DBCache.bin'), broadcastCache(70000, [[7, 'Viejo'], [8, 'Tabla distinta', 1]]))
+    write(path.join(dir, 'DBCache.bin70001.tmp'), broadcastCache(70001, [[7, 'Hola']]))
+    write(path.join(dir, 'DBCache.bin.bak'), broadcastCache(70005, [[9, 'Ignorado']]))
+
+    const site = fakeSite([200, 500, 200])
+    const opts = { dataPath, games: [game], appVersion: '0.1.0', fetchImpl: site.fetchImpl }
+    expect(await sendPending(opts)).toMatchObject({ outcome: 'failed', count: 1 })
+    expect(await sendPending(opts)).toEqual({ outcome: 'sent', count: 1 })
+    expect(await sendPending({ ...opts, all: true })).toEqual({ outcome: 'nothing' })
+    const cache = { game: 'classic', lang: 'esMX', build: 70001, id: 7, text: 'Hola', text1: '' }
+    expect(site.posted.map((post) => post.envelopes ?? post.broadcast)).toEqual([[envelope(1)], [cache], [cache]])
+    expect(new Set(site.posted.map((post) => post.installId)).size).toBe(1)
+
+    write(path.join(dir, 'DBCache.bin70001.tmp'), broadcastCache(70001, [[7, 'Hola'], [8, 'Adiós']]))
+    expect(await sendPending(opts)).toEqual({ outcome: 'sent', count: 1 })
+    expect(site.posted[3]?.broadcast).toEqual([{ ...cache, id: 8, text: 'Adiós' }])
+  })
+
   it('sends each envelope once, across accounts, with a lasting install id', async () => {
     const { game, dataPath } = await setup()
     write(contributionsFile(game, 'A'), savedVariables([envelope(1), envelope(2)]))
@@ -156,6 +179,23 @@ describe('sendPending', () => {
     expect(sent[hashEnvelope(envelope(1))]).toBeDefined()
   })
 })
+
+function broadcastCache(build: number, rows: Array<[number, string, number?]>): Buffer {
+  const header = Buffer.alloc(44)
+  header.write('XFTH')
+  header.writeUInt32LE(build, 8)
+  const records = rows.map(([id, text, table = 0x021826bb]) => {
+    const payload = Buffer.from(`${text}\0\0`)
+    const record = Buffer.alloc(32)
+    record.write('XFTH')
+    record.writeUInt32LE(table, 16)
+    record.writeUInt32LE(id, 20)
+    record.writeUInt32LE(payload.length, 24)
+    record.writeUInt32LE(1, 28)
+    return Buffer.concat([record, payload])
+  })
+  return Buffer.concat([header, ...records])
+}
 
 describe('Sent.lua', () => {
   const summed = (n: number): string => `!SPOKEN1 quests\nquest=${n}\ntext<<\nLíne ${n}.\n>>\nsum=${1000 + n}\n`
@@ -267,6 +307,21 @@ describe('sharing settings', () => {
 })
 
 describe('ManagerService sharing', () => {
+  it('uses the same setting to share both sources without signing in', async () => {
+    const { svc, game, site } = await service()
+    write(path.join(game.root, 'Cache', 'ADB', 'esMX', 'DBCache.bin'), broadcastCache(70001, [[7, 'Hola']]))
+    write(contributionsFile(game, 'A'), savedVariables([envelope(1)]))
+
+    expect(await svc.shareTick(false)).toBeNull()
+    expect(site.posted).toHaveLength(0)
+
+    svc.setSettings({ sharing: 'on' })
+    expect(await svc.sendNow()).toEqual({ outcome: 'nothing' })
+    expect(site.posted.map((post) => post.envelopes ?? post.broadcast)).toEqual([
+      [envelope(1)], [{ game: 'classic', lang: 'esMX', build: 70001, id: 7, text: 'Hola', text1: '' }]
+    ])
+  })
+
   async function service(statuses: number[] = []) {
     const { game, dataPath } = await setup()
     const site = fakeSite(statuses)

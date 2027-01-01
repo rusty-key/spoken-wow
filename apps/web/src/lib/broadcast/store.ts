@@ -13,6 +13,18 @@ export type BroadcastRow = { id: number; text: string; text1: string };
 
 export type RecordedTexts = { texts: number; added: number; changed: number };
 
+const MAX_TEXT = 4_000;
+const MAX_ID = 2_147_483_647;
+
+export function isBroadcastRow(value: unknown): value is BroadcastRow {
+  const row = value as Partial<BroadcastRow> | null | undefined;
+  return typeof row?.id === "number" && Number.isInteger(row.id) && row.id > 0 && row.id <= MAX_ID &&
+    typeof row.text === "string" && typeof row.text1 === "string" &&
+    row.text.length <= MAX_TEXT && row.text1.length <= MAX_TEXT &&
+    !row.text.includes("\0") && !row.text1.includes("\0") &&
+    (row.text.length > 0 || row.text1.length > 0);
+}
+
 /** One row per id, the last copy winning: Postgres refuses an upsert that touches a row twice. */
 export function uniqueById(rows: BroadcastRow[]): BroadcastRow[] {
   return [...new Map(rows.map((row) => [row.id, row])).values()];
@@ -69,6 +81,18 @@ export async function recordUpload(
     [lang, build, rows.map((r) => r.id), rows.map((r) => r.text), rows.map((r) => r.text1), userId],
   );
   return counts;
+}
+
+export async function recordSharedCache(game: Game, lang: Lang, rows: BroadcastRow[]): Promise<number> {
+  // Anonymous uploads can fill gaps. Leave the build unset so any signed-in cache can correct them.
+  const inserted = await query(
+    `insert into ${tableOf(game, "broadcast_text")} ("lang", "broadcastTextId", "text", "text1")
+     select $1, i."id", i."text", i."text1" from unnest($2::int[], $3::text[], $4::text[]) as i ("id", "text", "text1")
+     on conflict ("lang", "broadcastTextId") do nothing
+     returning 1`,
+    [lang, rows.map((row) => row.id), rows.map((row) => row.text), rows.map((row) => row.text1)],
+  );
+  return inserted.length;
 }
 
 /** A BroadcastText id a gossip line speaks, and how it was found (migration 0067). */
@@ -145,4 +169,10 @@ export async function sameAsEnglish(game: Game, rows: BroadcastRow[]): Promise<{
     [rows.map((r) => r.id), rows.map((r) => r.text), rows.map((r) => r.text1), BASE_LANG],
   );
   return found[0] ?? { compared: 0, same: 0 };
+}
+
+export async function readsLikeEnglish(game: Game, lang: Lang, rows: BroadcastRow[]): Promise<boolean> {
+  if (lang === BASE_LANG || rows.length < 3) return false;
+  const { compared, same } = await sameAsEnglish(game, rows);
+  return compared >= 3 && same * 2 > compared;
 }
