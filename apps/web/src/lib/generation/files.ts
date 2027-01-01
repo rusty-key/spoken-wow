@@ -20,7 +20,7 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { speakQuestTokens } from "@/lib/player-words";
 
 import { FALLBACK, fromFileShape, type GenerationConfig } from "./config";
-import { directionFor, segmentDirection, segments, slotOf, type Segment } from "./narration";
+import { directionFor, hasPreviouslyLiteralMarker, segmentDirection, segments, slotOf, type Segment } from "./narration";
 import { endsPartWithColon } from "./fish-tts";
 import { applyPronunciation } from "./pronunciation";
 import { LAYOUTS, type Layout } from "./layout";
@@ -161,6 +161,9 @@ const FISH_LAYOUT = "\u0000fish:one-voice-per-request";
  */
 const FISH_CLOSING_COLON = "\u0000fish:closing-colon-sent-as-stop";
 
+// Parsing the marker changes who speaks even when the shaped text stays identical.
+const VOICE_SLOT_MARKERS = "\u0000voice:all-slot-names";
+
 export type DirectedTurn = Segment & { slot: string; instructions: string | undefined };
 
 /**
@@ -200,14 +203,15 @@ export function takeHash(
     }));
     return spokenHash(JSON.stringify(turns));
   }
+  const markerLayout = hasPreviouslyLiteralMarker(shaped) ? VOICE_SLOT_MARKERS : "";
   // fish-s3 sends a change of voice as requests of their own, with no speaker tags to sob at.
-  if (layout !== "fish") return spokenHash(shaped);
+  if (layout !== "fish") return spokenHash(shaped + markerLayout);
   // A line of one voice was always sent bare, so its takes never had the sound.
   const parts = segments(shaped).map((part) => ({ text: part.text, speaker: slotOf(part, voice) }));
   const several = new Set(parts.map((part) => part.speaker)).size > 1;
   // Segments, not the shaped text: a line that is only a stage direction is sent without its
   // brackets, so its request can end in a colon the shaped text hides.
   return spokenHash(
-    shaped + (several ? FISH_LAYOUT : "") + (endsPartWithColon(parts) ? FISH_CLOSING_COLON : ""),
+    shaped + markerLayout + (several ? FISH_LAYOUT : "") + (endsPartWithColon(parts) ? FISH_CLOSING_COLON : ""),
   );
 }

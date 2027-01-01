@@ -13,6 +13,9 @@ export type Gender = "male" | "female";
 
 export const GENDERS: readonly Gender[] = ["female", "male"];
 
+// The voice table restricts names to this shape because they can become file paths.
+export const VOICE_NAME_PATTERN = "[a-z0-9]+(?:-[a-z0-9]+)*";
+
 /**
  * A voice keyed by a creature's model rather than a race: `model-{ModelID}`.
  *

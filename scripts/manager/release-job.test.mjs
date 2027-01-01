@@ -138,6 +138,18 @@ test("a failing release is recorded, not thrown", async () => {
   assert.match(readFileSync(join(runDir, "log"), "utf8"), /error: nope/);
 });
 
+test("the pack comparison survives cleanup after a release fails", async () => {
+  const tools = fakeTools(`
+    import { writeFileSync } from "node:fs";
+    writeFileSync(process.env.SPOKEN_PACK_DIFF, "missing 42-accept");
+    process.exit(1);
+  `);
+  const runDir = runDirectory();
+  assert.equal(await runJob({ runDir, job: { section: "quests", lang: "esMX" }, env: {}, tools }), 1);
+  assert.equal(existsSync(join(runDir, "work")), false);
+  assert.equal(readFileSync(join(runDir, "pack-diff.txt"), "utf8"), "missing 42-accept");
+});
+
 test("tools that cannot be copied still end the run, with the reason in the log", async () => {
   const runDir = runDirectory();
   assert.equal(await runJob({ runDir, job: { section: "bosses", lang: "enUS" }, env: {}, tools: join(runDir, "absent") }), 1);

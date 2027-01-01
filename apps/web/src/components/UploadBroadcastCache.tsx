@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { useFileDrop } from "@/components/useFileDrop";
 import { useSignInHref } from "@/components/useSignInHref";
 import type { RecordedTexts } from "@/lib/broadcast/store";
-import { parseBroadcastCache, type CachedBroadcastText } from "@/lib/broadcast/cache";
+import { newestBroadcastByBuild, parseBroadcastCache, type CachedBroadcastText } from "@/lib/broadcast/cache";
 import { sendFailureMessage } from "@/lib/contributions/send-failure";
 import { fill } from "@/lib/site-text/format";
 import { useUiText } from "@/components/UiTextProvider";
@@ -28,23 +28,6 @@ const CLIENT_LOCALES = BUILTIN.filter((locale) => locale.client);
 
 /** Every text the files hold, grouped by the client build that sent it. */
 type Loaded = { files: number; texts: number; byBuild: Map<number, CachedBroadcastText[]> };
-
-/**
- * One copy of each text, from the newest build that has it: DBCache.bin and its .tmp siblings
- * overlap, and the newest build's text is the one the server keeps anyway.
- */
-function merge(caches: { build: number; texts: CachedBroadcastText[] }[]): Loaded {
-  const newest = new Map<number, { build: number; text: CachedBroadcastText }>();
-  for (const { build, texts } of caches) {
-    for (const text of texts) {
-      const seen = newest.get(text.id);
-      if (!seen || build >= seen.build) newest.set(text.id, { build, text });
-    }
-  }
-  const byBuild = new Map<number, CachedBroadcastText[]>();
-  for (const { build, text } of newest.values()) byBuild.set(build, [...(byBuild.get(build) ?? []), text]);
-  return { files: caches.length, texts: newest.size, byBuild };
-}
 
 export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boolean; lang: Lang }) {
   const t = useUiText().contribute;
@@ -88,7 +71,9 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
         }
       }),
     );
-    const next = merge(parsed.filter((cache) => cache !== null));
+    const caches = parsed.filter((cache) => cache !== null);
+    const byBuild = newestBroadcastByBuild(caches);
+    const next = { files: caches.length, texts: [...byBuild.values()].reduce((count, texts) => count + texts.length, 0), byBuild };
     setLoaded(next.texts > 0 ? next : null);
     if (next.texts === 0) setError(t.cacheEmpty);
   }

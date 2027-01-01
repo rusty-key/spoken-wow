@@ -3,11 +3,12 @@
 import { Check, Copy, Download, ScrollText, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useUiText } from "@/components/UiTextProvider";
 import { useLocalDates } from "@/components/useLocalDates";
-import { langName } from "@/lib/lang";
+import { langName, withLang } from "@/lib/lang";
 import { parseLog, type LogLine, type Tone } from "@/lib/releases/log";
 import { isSettled, type RunView } from "@/lib/releases/sections";
 import { fill } from "@/lib/site-text/format";
@@ -56,6 +57,7 @@ export default function ReleaseLog({ run }: { run: RunView }) {
 }
 
 function LogDialog({ run }: { run: RunView }) {
+  const place = usePlace();
   const date = useLocalDates();
   const words = useUiText();
   const t = words.releases;
@@ -138,6 +140,14 @@ function LogDialog({ run }: { run: RunView }) {
             <Download className="size-4" aria-hidden />
             .txt
           </Button>
+          {run.hasPackDiff && run.id && (
+            <Button asChild variant="ghost" size="sm">
+              <a href={withLang(place, `/api/releases/${run.id}/pack-diff`)}>
+                <Download className="size-4" aria-hidden />
+                {t.packDiff}
+              </a>
+            </Button>
+          )}
         </div>
       </header>
 

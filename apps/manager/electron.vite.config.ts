@@ -8,7 +8,7 @@ const siteContributions = resolve(__dirname, '../web/src/lib/contributions')
 
 export default defineConfig({
   main: {
-    resolve: { alias: { '@shared': shared, '@site-contributions': siteContributions } },
+    resolve: { alias: { '@shared': shared, '@site-contributions': siteContributions, '@site-broadcast-cache': resolve(__dirname, '../web/src/lib/broadcast/cache.ts') } },
     build: { rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts') } } }
   },
   preload: {
