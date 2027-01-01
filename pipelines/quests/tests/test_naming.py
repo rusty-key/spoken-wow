@@ -6,7 +6,7 @@ from tts_cli.naming import (
     broadcast_gossip_stem,
     filename_for_row,
     filename_from_line_id,
-    followup_broadcast_id,
+    followup_key,
     followup_stem_from_line_id,
     gossip_hash_from_line_id,
     gossip_stem_rank,
@@ -99,11 +99,11 @@ def test_followup_voice_without_a_flavor():
 def test_a_contributed_followup_is_named_after_its_text(line_id, file_name, stem):
     assert filename_from_line_id(line_id) == file_name
     assert followup_stem_from_line_id(line_id) == stem
-    assert followup_broadcast_id(line_id) is None
+    assert followup_key(line_id) == line_id.split(":")[1]
 
 
-def test_followup_broadcast_id():
-    assert followup_broadcast_id("f:4377:dwarf-male-standard:f") == 4377
+def test_followup_key_is_the_broadcast_id_where_there_is_one():
+    assert followup_key("f:4377:dwarf-male-standard:f") == 4377
 
 
 def test_followup_lookup_stem_drops_the_gender_prefix():

@@ -293,10 +293,11 @@ def gossip_hash_from_line_id(line_id: str) -> str:
 _TEXT_STEM = re.compile(r"(?:[a-z]{2}[A-Z]{2}-)?[0-9a-f]{32}")
 
 
-def followup_broadcast_id(line_id: str) -> int | None:
-    """The broadcast_text id a follow-up's id names, or None for one named after its text."""
-    name = line_id.split(":")[1]
-    return None if _TEXT_STEM.fullmatch(name) else int(name)
+def followup_key(line_id: str) -> int | str:
+    """What FollowupLookup and FollowupText file a follow-up under: the broadcast_text id its id
+    names, or the stem of one named after its text."""
+    name = split_voice(line_id)[0].split(":")[1]
+    return name if _TEXT_STEM.fullmatch(name) else int(name)
 
 
 def followup_stem_from_line_id(line_id: str) -> str:

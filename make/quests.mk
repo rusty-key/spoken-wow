@@ -59,7 +59,7 @@ endef
         package-meta icon \
         downloads-status \
         factions followup-lines language-words compendium-text compendium release release-audio release-audio-dry release-wago release-curse \
-        release-dry import-corpus import-locale import-npc-bodies import-barks import-npc-types export-barks fill-locales export-corpus export-ignores export-locale-text export-giver-names export-gossip-text export-chatter-lines \
+        release-dry import-corpus import-locale import-npc-bodies import-barks import-npc-types export-barks fill-locales export-corpus export-ignores export-locale-text export-giver-names export-gossip-text export-chatter-lines export-followup-text \
         sync check-synced full-release upload upload-dry
 
 help: ## Show this help
@@ -446,6 +446,11 @@ export-gossip-text: ## quest_line, broadcast_text -> addons/Spoken_Quests/Gossip
 # it needs no database.
 export-chatter-lines: ## quest_line chatter lines -> addons/Spoken_Quests/ChatterLines.lua
 	@$(QUESTS_CLI) export-chatter-lines --out $(abspath addons/Spoken_Quests/ChatterLines.lua)
+
+# What an NPC says in chat after a quest as every client shows it, for Followup.lua to match. Committed
+# for export-gossip-text's reason. Rerun after follow-up lines are accepted or translated.
+export-followup-text: ## quest_line, broadcast_text -> addons/Spoken_Quests/FollowupText.lua
+	@$(QUESTS_CLI) export-followup-text --out $(abspath addons/Spoken_Quests/FollowupText.lua)
 
 # The Gossip pack's barks: what plays, what the game mutes, and each creature's type, read by the
 # build rather than the database, as every other pack input is.

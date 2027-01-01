@@ -1494,8 +1494,10 @@ lines too. Three things differ:
   English and `f:{lang}-{md5}` in another language, the md5 a greeting's.
 - The line is listed under the quest it was said after.
 
-The pack build ships the file of a line named `f:{md5}` or `f:{lang}-{md5}`, but leaves it out of
-`FollowupLookup`, which is keyed by BroadcastText id. The addon does not send or play these yet.
+The pack build files a line named `f:{md5}` or `f:{lang}-{md5}` in `FollowupLookup` under that file name,
+where one with a BroadcastText id is under the id. `make quests-export-followup-text`
+(`tts_cli/followup_text.py`) writes every follow-up's words in each client language, with that key, to
+`addons/Spoken_Quests/FollowupText.lua` for the addon to match.
 
 #### Who is speaking
 
