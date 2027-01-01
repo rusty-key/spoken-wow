@@ -10,7 +10,7 @@
 ## Notes-koKR: 모닥불 곁에서 /말로 한 줄씩 들려주는 이야기. 주변에서 Spoken을 쓰는 모두에게 음성으로 들립니다.
 ## Notes-zhCN: 在篝火旁用 /说 逐句讲述的故事，附近安装了 Spoken 的玩家都能听到配音。
 ## Notes-zhTW: 在營火旁用 /說 逐句講述的故事，附近安裝了 Spoken 的玩家都能聽到配音。
-## Version: 3.19.0
+## Version: 3.20.0
 ## Author: iwatkot
 ## Dependencies: Spoken
 ## OptionalDeps: SpokenStoriesAudio
