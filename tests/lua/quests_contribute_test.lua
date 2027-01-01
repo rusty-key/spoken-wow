@@ -492,6 +492,42 @@ do
 end
 world.greetingText = nil
 
+---------------------------------------------------------------- a window with no words
+do
+    local Gather = SpokenEnv.Spoken.Gather
+    local questText, questID = world.questText, world.questID
+    local function Greeting() stub.ShowPanel("QuestFrameGreetingPanel") end
+    local function Detail() stub.ShowPanel("QuestFrameDetailPanel") end
+    local function Opens(what, show, event, kept)
+        Gather:Clear()
+        stub.HidePanels()
+        show()
+        stub.FireEvent(event)
+        Expect(what .. (kept and " offers the button" or " offers no button"), button:IsShown(), kept)
+        Expect(kept and "...and is kept" or "...and keeps nothing", #Gather:Lines(), kept and 1 or 0)
+        Expect(kept and "...and is sent" or "...and has nothing to send", VoiceOver.Contribute:Capture() ~= nil, kept)
+    end
+    world.greetingText = " "
+    Opens("a greeting of one space", Greeting, "QUEST_GREETING", false)
+    world.greetingText = "Well met."
+    Opens("a greeting with words", Greeting, "QUEST_GREETING", true)
+    world.greetingText = nil
+    world.questID, world.questText = 9124, " \n "
+    Opens("a quest text of spaces and line breaks", Detail, "QUEST_DETAIL", false)
+    world.questText = "Kill six of them."
+    Opens("the same quest with words", Detail, "QUEST_DETAIL", true)
+    world.questText, world.questID = questText, questID
+
+    Opens("a gossip text of one space", function() stub.ShowGossip(" ") end, "GOSSIP_SHOW", false)
+
+    local real = VoiceOver.Contribute.QuestLogDescription
+    VoiceOver.Contribute.QuestLogDescription = function() return " " end
+    Expect("a quest log text of one space has nothing to send", VoiceOver.Contribute:CaptureFromLog(9123, "A Rough Start"), nil)
+    VoiceOver.Contribute.QuestLogDescription = real
+    Gather:Clear()
+    stub.HidePanels()
+end
+
 ---------------------------------------------------------------- the closing gossip frame
 -- CloseGossip fires GOSSIP_CLOSED, which refreshes the button, and on a real client the
 -- gossip text is still readable for that instant while the unit behind it is already gone.

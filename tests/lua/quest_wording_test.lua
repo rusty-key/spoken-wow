@@ -50,6 +50,17 @@ Expect("a moment with one wording is named from its id alone", Accept(VO, 21, "A
 Expect("with no text on screen, the moment's file", Accept(VO, 20, nil), "20-accept")
 Expect("an empty text is no text: the moment's file", Accept(VO, 20, ""), "20-accept")
 
+-- Two wordings that differ in spacing alone are one text on screen; only one has a recording.
+do
+    local wordings = { ["20-accept"] = { [HORDE] = "20-accept", ["Oh,  you are back."] = "20-accept-w2",
+        ["Oh, you are$B$Bback."] = "20-accept-w1" } }
+    local pack = VO.DataModules:GetModule("Pack")
+    local shipped = pack.QuestWordingLookup
+    pack.QuestWordingLookup = wordings
+    Expect("a wording with no recording plays the one that says the same", Accept(VO, 20, "Oh,  you are back."), "20-accept-w1")
+    pack.QuestWordingLookup = shipped
+end
+
 do
     local soundData = { event = VO.Enums.SoundEvent.QuestAccept, questID = 20, text = "Oh, you are back.",
         unitGUID = "Creature-0-0-0-0-2-0" }

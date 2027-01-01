@@ -452,18 +452,17 @@ Run(pad, "OnHide")
 -- The game's menu, opened from an addon's arrow under the controller UI, taints the manager.
 Open()
 C.window:FocusGamepad()
-presses = {}
-filter:GetScript("OnMouseDown")(filter, "LeftButton")
+stub.Press(filter)
 Expect("a mouse click on the filter arrow opens the controller's own filter", pad:IsShown(), true)
-Expect("...not the game's menu", #presses, 0)
-filter:GetScript("OnMouseDown")(filter, "LeftButton")
+Expect("...not the game's menu", filter.gameMenus, 0)
+stub.Press(filter)
 Run(pad, "OnHide")
 Expect("...and a second click closes it", pad:IsShown(), false)
 -- In combat the manager refuses addons, but the game's menu still joins it.
 restricted, calls = true, {}
-filter:GetScript("OnMouseDown")(filter, "LeftButton")
+stub.Press(filter)
 Expect("in combat a click still opens the controller's own filter", pad:IsShown(), true)
-Expect("...not the game's menu", #presses, 0)
+Expect("...not the game's menu", filter.gameMenus, 0)
 Expect("...leaving the manager alone", Called("popup shown filter"), false)
 pad:Hide()
 Run(pad, "OnHide")

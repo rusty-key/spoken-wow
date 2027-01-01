@@ -310,7 +310,7 @@ elif args.mode == "build":
         corpus = load_corpus(args.corpus)
     else:
         from tts_cli.corpus_db import read_corpus
-        corpus = read_corpus(release_team)
+        corpus = read_corpus(release_team, language)
     classic = corpus.get("game", DEFAULT_GAME) == DEFAULT_GAME
     if not classic and not args.ignored:
         raise SystemExit(f'a {corpus["game"]} corpus needs --ignored: {ignored} is Classic\'s')

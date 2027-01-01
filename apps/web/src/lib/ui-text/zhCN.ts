@@ -1489,8 +1489,12 @@ const zhCN: Dictionary = {
     sendAs: "以 {lang} 发送 {texts} 条文本",
     game: "游戏",
     gameLanguage: "游戏语言",
+    pickGameLanguage: "选择游戏语言",
     noCacheFiles: "那里没有 DBCache 文件。它们在 Cache/ADB/<language>/ 里。",
     cacheEmpty: "那些文件里没有 NPC 文本。和几个 NPC 对话后退出游戏，再选一次。",
+    cacheOtherLanguage: "这些文件不是{lang}：{files}。请选择文件所在文件夹的语言，并且每次只发送一种语言。",
+    cacheDoubtfulLanguage: "这可能不是{lang}：{files}。确定是{lang}吗？",
+    sendAnyway: "仍然发送",
     fieldLabels: {
       quest: "任务",
       event: "时机",

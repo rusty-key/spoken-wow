@@ -97,13 +97,46 @@ describe("POST /api/broadcast-text", () => {
     expect(await row("deDE", base)).toMatchObject({ text: "Neu.", build: 70291, observations: 3 });
   });
 
-  it("refuses a cache that reads like English under a language's name", async () => {
-    const english = [0, 1, 2, 3].map((i) => ({ id: base + i, text: `Hello ${i}.`, text1: "" }));
-    await post({ lang: "enUS", build: 1, texts: english });
+  const ENGLISH = [
+    "I would suggest looking in the Cathedral of Light in Cathedral Square.",
+    "The auction house is right next to the bank, in the Trade District.",
+    "You should speak with the innkeeper if you need a place to rest.",
+  ];
+  const PORTUGUESE = [
+    "A Catedral da Luz na Praça da Catedral é o lar dos sacerdotes de Ventobravo.",
+    "Você pode encontrar a Casa de Leilões no Distrito Comercial, perto do banco.",
+    "Fale com o estalajadeiro se você precisa de um lugar para descansar.",
+  ];
+  const rows = (texts: string[]) => texts.map((text, i) => ({ id: base + i, text, text1: "" }));
 
-    const response = await post({ lang: "deDE", build: 1, texts: english });
+  it("refuses another language's cache sent as English, with nothing stored to compare it to", async () => {
+    const response = await post({ lang: "enUS", build: 1, texts: rows(PORTUGUESE) });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toContain("Portuguese");
+    expect(await row("enUS", base)).toBeUndefined();
+  });
+
+  it("refuses an English cache sent as another language", async () => {
+    const response = await post({ lang: "deDE", build: 1, texts: rows(ENGLISH) });
     expect(response.status).toBe(400);
     expect(await row("deDE", base)).toBeUndefined();
+  });
+
+  it("takes a pair of rows it cannot be sure of, which the page has already asked about", async () => {
+    const response = await post({ lang: "enUS", build: 1, texts: rows(PORTUGUESE.slice(0, 2)) });
+    expect(response.status).toBe(200);
+  });
+
+  it("takes a language's own cache when the same words are already filed as English", async () => {
+    for (const { id, text } of rows(PORTUGUESE)) {
+      await db().query(
+        `insert into "broadcast_text" ("lang", "broadcastTextId", "text", "text1", "build") values ('enUS', $1, $2, '', 1)`,
+        [id, text],
+      );
+    }
+    const response = await post({ lang: "ptBR", build: 1, texts: rows(PORTUGUESE) });
+    expect(response.status).toBe(200);
+    expect(await row("ptBR", base)).toMatchObject({ text: PORTUGUESE[0] });
   });
 
   it("drops malformed rows and keeps the rest", async () => {

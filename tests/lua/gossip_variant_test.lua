@@ -249,6 +249,52 @@ do
     stub.ResetAddOns()
 end
 
+---------------------------------------------------------------- one text under two files
+-- A contributed line and the English line's translation say the same with other spacing, and only
+-- one has a recording. Both entry orders, since pairs() may offer either first.
+do
+    local SPACED = "감히 나와 맞먹으려고 하지 말라.  나에게 경의를 표시하라."
+    local BROKEN = "감히 나와 맞먹으려고 하지 말라.$B$B나에게 경의를 표시하라."
+    local SHOWN = "감히 나와 맞먹으려고 하지 말라.\n\n나에게 경의를 표시하라."
+    local CLOSE = "감히 나와 맞먹으려고 하지 말라. 나에게 경의를 표시하지 마라."
+    local function Pack(language, files, tables)
+        local data = { LookupLocale = "enUS", SoundLengthLookupByFileName = files,
+            GetSoundPath = function(_, name) return name .. ".ogg" end }
+        for key, value in pairs(tables or {}) do data[key] = value end
+        return { name = "Gossip_" .. language, language = language, version = "1.0.0", data = data }
+    end
+    local function Twins(texts, ...)
+        local vo = Boot("koKR", nil, nil, nil, { ... })
+        vo.GossipText = { GossipLookupByNPCID = { [TRAINER] = texts } }
+        return vo
+    end
+    for _, order in ipairs({ { "first", "second" }, { "second", "first" } }) do
+        local voiced, silent = order[1], order[2]
+        for _, spaced in ipairs({ voiced, silent }) do
+            local texts = { [SPACED] = spaced, [BROKEN] = spaced == voiced and silent or voiced }
+            VO = Twins(texts, Pack("koKR", { [voiced] = 3 }))
+            Expect("the file with a recording plays, of two with one text", Lookup(VO, SHOWN), voiced)
+            Expect("...and where the screen is the silent one's key", Lookup(VO, SPACED), voiced)
+        end
+    end
+    VO = Twins({ [SPACED] = "first", [CLOSE] = "close" }, Pack("koKR", { close = 3 }))
+    Expect("a line that only reads alike is not played for it", Lookup(VO, SHOWN), nil)
+    VO = Twins({ [SPACED] = "first", [BROKEN] = "second" }, Pack("koKR", { second = 3 }), Pack("enUS", { first = 3 }))
+    local data = { event = VO.Enums.SoundEvent.Gossip, unitGUID = world.npcGUID, text = SPACED }
+    VO.DataModules:PrepareSound(data)
+    Expect("the player's language under one file wins over another language under the other",
+        data.language .. " " .. data.fileName, "koKR second")
+    VO = Twins({ [SPACED] = "first", [BROKEN] = "second" }, Pack("koKR", { ["second-other"] = 3 },
+        { GossipFileLookupByNPCID = { [TRAINER] = { second = "second-other" } } }))
+    Expect("the other file is heard in the NPC's own voice too", Lookup(VO, SPACED), "second-other")
+    VO = Twins({ [SPACED] = "first", [BROKEN] = "second" }, Pack("koKR", { second = 3, ["second-woman"] = 3 },
+        { GossipFileLookupByNPCSex = { [TRAINER] = { [3] = { second = "second-woman" } } } }))
+    data = { event = VO.Enums.SoundEvent.Gossip, unitGUID = world.npcGUID, text = SPACED, npcSex = 3 }
+    VO.DataModules:PrepareSound(data)
+    Expect("...and in its body's", data.fileName, "second-woman")
+    stub.ResetAddOns()
+end
+
 ---------------------------------------------------------------- an NPC with many lines and no voice
 -- On a French client with an English-keyed pack no text equals a key, so asking by text would score
 -- each one against all the others.

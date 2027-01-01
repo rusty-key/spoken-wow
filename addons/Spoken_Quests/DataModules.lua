@@ -604,6 +604,11 @@ local function Words(text)
     return text
 end
 
+--- A line's words with the spacing gone, so two texts that sound the same compare equal.
+local function Said(text)
+    return (string.gsub(string.gsub(Words(text), "%s+", " "), "^ ?(.-) ?$", "%1"))
+end
+
 --- The keys still hold the server's tokens ($N, $g...), so each is filled in for this player
 --- before it is compared.
 local function ClosestGossipLine(shown, lines)
@@ -641,13 +646,29 @@ local function CollectTexts(table, key, inClientLocale, into)
     return into
 end
 
---- The file of the text on screen among `entries`: its exact key, else the closest above the floor.
-local function MatchShown(text, entries)
-    if entries[text] then
-        return entries[text]
+--- The files of the entries that say what `text`, one of them, says: a line a player contributed and
+--- the English line's translation can differ in spacing alone. A take may be under any of them.
+local function SameWords(text, entries)
+    local words, seen, files = Said(Utils:FillPlayerTokens(text)), { [entries[text]] = true }, {}
+    for key, file in pairs(entries) do
+        if not seen[file] and Said(Utils:FillPlayerTokens(key)) == words then
+            seen[file] = true
+            table.insert(files, file)
+        end
     end
-    local best = ClosestGossipLine(text, entries)
-    return best and best.value or nil
+    table.sort(files) -- pairs() has no order, and the same line must play every time
+    return files
+end
+
+--- The file of the text on screen among `entries`: its exact key, else the closest above the floor.
+---@return string|nil file
+---@return string[]|nil same the other files with the same words
+local function MatchShown(text, entries)
+    local best = entries[text] and { text = text, value = entries[text] } or ClosestGossipLine(text, entries)
+    if not best then
+        return nil
+    end
+    return best.value, SameWords(best.text, entries)
 end
 
 --- A speaker's texts in the client's own language, or the rest where it has none, mapped to their files.
@@ -690,6 +711,7 @@ end
 
 ---@param soundData SoundData
 ---@return string|nil hash
+---@return string[]|nil same the other files with the same words
 function DataModules:GetNPCGossipTextHash(soundData)
     local table, npc = GossipLookupKey(soundData)
     if not table then
@@ -719,11 +741,6 @@ function DataModules:GetNPCGossipTextHash(soundData)
         end
     end
     return file
-end
-
---- A line's words with the spacing gone, so two texts that sound the same compare equal.
-local function Said(text)
-    return (string.gsub(string.gsub(Words(text), "%s+", " "), "^ ?(.-) ?$", "%1"))
 end
 
 local QUEST_MOMENTS = {
@@ -999,7 +1016,7 @@ local function QuestFile(soundData, event)
     return MatchShown(text, wordings)
 end
 
----@type table<SoundEvent, fun(soundData: SoundData): string|nil>
+---@type table<SoundEvent, fun(soundData: SoundData): string|nil, string[]|nil>
 local getFileNameForEvent =
 {
     [Enums.SoundEvent.QuestAccept]   = function(soundData) return QuestFile(soundData, "accept") end,
@@ -1213,17 +1230,19 @@ function DataModules:PrepareSound(soundData)
     if Enums.SoundEvent:IsGossipEvent(soundData.event) and Spoken:IsUnreadable(soundData.text) then
         return UseUnreadableNotice(soundData)
     end
-    soundData.fileName = getFileNameForEvent[soundData.event](soundData)
+    local same
+    soundData.fileName, same = getFileNameForEvent[soundData.event](soundData)
     if soundData.fileName == nil then
         return false, "no file name for it (no quest ID, or a text no pack's wording or greeting matches)"
     end
-    return self:FindLine(soundData)
+    return self:FindLine(soundData, same)
 end
 
 --- PrepareSound for a line whose file is known, without matching its text.
 ---@param soundData SoundData Its fileName the line's own file
+---@param same string[]|nil other lines' files with the same words, asked in each language after its own
 ---@return boolean found
-function DataModules:FindLine(soundData)
+function DataModules:FindLine(soundData, same)
     -- A quest given by NPCs of different voices is a file per voice: this giver's own first,
     -- then the line's, in each language before the next, so a voice no pack in the player's
     -- language has yet plays the line in that language rather than the voice in another.
@@ -1231,9 +1250,16 @@ function DataModules:FindLine(soundData)
     -- The line's own file, before a giver's voice or the player's sex names another: what its id is
     -- read from (LineIds).
     soundData.lineFile = line
-    local own = self:GetFileForBody(soundData, line) or self:GetQuestFileForGiver(soundData)
-    soundData.fileName = own or line
-    if self:ResolveSoundFile(soundData, own and line or GreetingOfVoice(line)) then
+    local files = {}
+    for _, each in ipairs({ line, unpack(same or {}) }) do
+        soundData.fileName = each
+        local own = self:GetFileForBody(soundData, each) or self:GetQuestFileForGiver(soundData)
+        local instead = own and each or GreetingOfVoice(each)
+        table.insert(files, own or each)
+        if instead then table.insert(files, instead) end
+    end
+    soundData.fileName = table.remove(files, 1)
+    if self:ResolveSoundFile(soundData, files) then
         return true
     end
     soundData.fileName = line
@@ -1296,9 +1322,9 @@ end
 --- Find the pack holding `soundData.fileName` and fill in the path, length and language.
 --- Split from PrepareSound for a caller that already knows the file it wants rather than
 --- the line - Followup.lua, whose packs name a follow-up line's file in FollowupLookup.
---- `instead`, where given, is the file to try in each language when that one is missing there.
+--- `instead`, where given, are the files to try in each language when that one is missing there.
 ---@param soundData SoundData
----@param instead string|nil
+---@param instead string[]|nil
 ---@return boolean found
 function DataModules:ResolveSoundFile(soundData, instead)
     -- Voice before priority. A pack that holds the line in the voice the player asked for
@@ -1319,7 +1345,7 @@ function DataModules:ResolveSoundFile(soundData, instead)
     local voices = Language:ResolutionOrder()
 
     local candidates = {}
-    for _, name in ipairs({ soundData.fileName, instead }) do
+    for _, name in ipairs({ soundData.fileName, unpack(instead or {}) }) do
         table.insert(candidates, name)
         local aliases = GossipAliases and GossipAliases[name]
         if aliases then

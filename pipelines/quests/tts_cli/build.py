@@ -18,7 +18,7 @@ from tts_cli.games import DEFAULT_GAME, INTERFACES
 from tts_cli.ignores import ignored_files, wordless
 from tts_cli.length_table import write_sound_length_table_lua
 from tts_cli.lua import lua_global, lua_string, lua_value
-from tts_cli.naming import (BROADCAST_SOURCES, followup_key, followup_stem_from_line_id,
+from tts_cli.naming import (BROADCAST_SOURCES, every_line, followup_key, followup_stem_from_line_id,
                             gossip_hash_from_line_id, moment_of, quest_moment_stem,
                             quest_stem_from_line_id, several_wordings, split_player_gender_prefix,
                             split_voice, subfolder_from_line_id, variant_file_name)
@@ -242,6 +242,9 @@ def build_tables(corpus: dict, ignored=()) -> dict:
     Ignored lines are left out entirely: an entry pointing
     at a sound that will never be produced resolves to silence, and the addon has no way to
     tell that apart from a broken lookup.
+
+    A line only the pack's language has (`nativeLines`) is only in the tables that name a file by
+    id: the addon reads the ones that hold words or names as English.
     """
     gossip_by_id = {"creature": {}, "gameobject": {}}
     gossip_by_name = {"creature": {}, "gameobject": {}}
@@ -279,14 +282,17 @@ def build_tables(corpus: dict, ignored=()) -> dict:
     # NPCs two English names, and another order would flip them.
     ranks = {}
 
-    for line in corpus["lines"]:
+    english_followups = set()
+    # English's first: a native line gives way to what English already named.
+    for native, line in [*((False, line) for line in corpus["lines"]),
+                         *((True, line) for line in corpus.get("nativeLines", ()))]:
         base_id, voice = split_voice(line["lineId"])
         if base_id in ignored:
             continue
 
         kind = line["npcType"]
         rank = name_rank(line)
-        if rank and rank >= ranks.get((kind, line["npcId"]), 0):
+        if not native and rank and rank >= ranks.get((kind, line["npcId"]), 0):
             ranks[(kind, line["npcId"])] = rank
             names.setdefault(kind, {})[line["npcId"]] = speaker_name(line["npcName"])
 
@@ -298,6 +304,12 @@ def build_tables(corpus: dict, ignored=()) -> dict:
         if line["source"] in BROADCAST_SOURCES:
             key = followup_key(line["lineId"])
             stem = followup_stem_from_line_id(line["lineId"])
+            # The tables hold one file per speaker and broadcast, and a second voice's would hide
+            # the takes of the line English has.
+            if not native:
+                english_followups.add((line["npcId"], key))
+            elif (line["npcId"], key) in english_followups:
+                continue
             # A split NPC's follow-up is a file per body. The chat event names the speaker, but
             # its body is readable only while the speaker is a unit the player has up, so the
             # man's fallback body's file stays the line's for when it is not.
@@ -334,6 +346,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
                     bodies_of[line["npcId"]] = {body_name(npc["race"], npc["gender"]): True}
             if voice and not line.get("npcBody"):
                 gossip_voices[kind].setdefault(line["npcId"], {})[own] = digest
+            if native:
+                continue
             gossip_by_id[kind].setdefault(line["npcId"], {})[text] = digest
             # Same-named NPCs of different voices share one entry here, so it names the line's
             # own file, never a voice's that only some of them speak.
@@ -342,11 +356,14 @@ def build_tables(corpus: dict, ignored=()) -> dict:
             continue
 
         stem = quest_stem_from_line_id(base_id)
-        wordings.setdefault(quest_moment_stem(base_id), {})[
-            escape_lua_string(line["originalText"])] = stem
+        if not native:
+            wordings.setdefault(quest_moment_stem(base_id), {})[
+                escape_lua_string(line["originalText"])] = stem
 
         if line["source"] == "accept" and kind in questlog:
-            questlog[kind][line["questId"]] = line["npcId"]
+            # The addon asks for one giver, and English's is the one its own line is voiced for.
+            if not native or not any(line["questId"] in givers for givers in questlog.values()):
+                questlog[kind][line["questId"]] = line["npcId"]
 
         if line.get("npcBody") and kind == "creature":
             file_name = variant_file_name(stem, voice) if voice else stem
@@ -359,6 +376,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
         elif voice and kind in quest_files:
             quest_files[kind].setdefault(stem, {})[line["npcId"]] = variant_file_name(stem, voice)
 
+        if native:
+            continue
         quest_ids.setdefault(line["source"], {}) \
                  .setdefault(escape_lua_string(line["questTitle"]), {}) \
                  .setdefault(escape_lua_string(speaker_name(line["npcName"])), {}) \
@@ -430,7 +449,8 @@ def locale_tables(corpus: dict, rows: list, ignored=()) -> dict:
     for row in rows:
         texts.setdefault((moment_of(row["lineId"]), row["originalText"]), []).append(row["localeText"])
     tables = {kind: {} for kind in LOCALE_TABLES}
-    for line in corpus["lines"]:
+    # English's last, so its stem stands where a line only this language has says the same words.
+    for line in [*corpus.get("nativeLines", ()), *corpus["lines"]]:
         # A line in another voice has the words of the line it is a voice of.
         base_id = split_voice(line["lineId"])[0]
         if line["source"] != "gossip" or base_id in ignored:
@@ -455,19 +475,22 @@ NAME_TABLES = {
 }
 
 
-def locale_name_tables(tables: dict, names: list) -> dict:
-    """One language's names for the entities `tables`' English name tables hold, as {output
-    filename: (lua table name, data)}. An entity the corpus never names is left out, as is a
-    name the same as the English, which the English table already answers."""
+def locale_name_tables(corpus: dict, tables: dict, names: list) -> dict:
+    """One language's names for the entities `tables`' English name tables hold and the speakers of
+    `nativeLines`, which those leave out, as {output filename: (lua table name, data)}. Any other
+    entity is left out, as is a name the same as the English, which the English table already answers."""
+    native = {(line["npcType"], line["npcId"]) for line in corpus.get("nativeLines", ())}
     out = {}
     for kind, filename in NAME_TABLES.items():
         table_name, english = tables[filename]
         data = {}
         for row in names:
-            entity_id = str(row["entityId"])
-            if row["kind"] == kind and entity_id.isdigit() and row["name"] \
-                    and english.get(int(entity_id), row["name"]) != row["name"]:
-                data[int(entity_id)] = row["name"]
+            if row["kind"] != kind or not str(row["entityId"]).isdigit() or not row["name"]:
+                continue
+            entity_id = int(row["entityId"])
+            known = entity_id in english or (kind, entity_id) in native
+            if known and english.get(entity_id) != row["name"]:
+                data[entity_id] = row["name"]
         if data:
             out[filename] = (table_name, data)
     return out
@@ -636,7 +659,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
     locale_rows = {}
     if locale_text is not None:
         localized = {**locale_tables(corpus, locale_text, ignored),
-                     **locale_name_tables(tables, locale_names)}
+                     **locale_name_tables(corpus, tables, locale_names)}
         for filename, (table_name, data) in sorted(localized.items()):
             write_lua_table(os.path.join(generated_dir, language, filename + ".lua"),
                             module_name, table_name, data, lang=language)
@@ -695,7 +718,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
 
     content_rows = {}
     if listed is not None:
-        corpus_titles = {line["questId"]: line["questTitle"] for line in corpus["lines"]
+        corpus_titles = {line["questId"]: line["questTitle"] for line in every_line(corpus)
                          if line.get("questId") and line.get("questTitle")}
         stems = {os.path.splitext(rel)[0] for rel in audio} | \
             {stem for stem in written_lines if carried(stem)}

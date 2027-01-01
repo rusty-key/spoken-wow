@@ -93,6 +93,8 @@ Defaults = {
             -- The chat line naming a voice pack that a guild, party or raid member has newer.
             HidePackUpdates = false,
         },
+        -- The pages of Azeroth's Compendium and of the panel beside the map: "parchment" or "dark".
+        CompendiumTheme = "parchment",
         Transcript = {
             Enabled = true,
             -- Sources whose words are not shown while Enabled, by source key; empty shows every source's.
@@ -444,6 +446,7 @@ function Addon:ApplyProfile()
     PlaybackControl:RefreshConfig()
     if Transcript and Transcript.RefreshConfig then Transcript:RefreshConfig() end
     Subtitle:Update()
+    if SpokenCompendium then SpokenCompendium.ApplyTheme() end
     -- Hands LibDBIcon the new profile's table: it keeps the one it was given.
     if Minimap and Minimap.Refresh then Minimap:Refresh() end
     if OtherSounds and OtherSounds.IsAvailable and OtherSounds:IsAvailable() then OtherSounds:RefreshConfig() end

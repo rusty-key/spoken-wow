@@ -34,7 +34,7 @@ _G.CreateFrame = function(kind, name, parent, template)
         function slider:SetValue(v) self.value = v; if self.callback then self.callback(v) end end
         function slider:IsEnabled() return self.enabled ~= false end
     elseif template == "SettingsDropdownWithButtonsTemplate" then
-        f.Dropdown = create("Frame", nil, f)
+        f.Dropdown = create("DropdownButton", nil, f)
         f.IncrementButton = create("Button", nil, f)
         f.DecrementButton = create("Button", nil, f)
         f.clicks = {}
@@ -44,8 +44,6 @@ _G.CreateFrame = function(kind, name, parent, template)
         function f.Dropdown:IsEnabled() return f.enabled ~= false end
         function f.Dropdown:MouseDown() table.insert(f.clicks, "down") end
         function f.Dropdown:MouseUp() table.insert(f.clicks, "open") end
-        -- What the game's DropdownButton does on a click: open its menu.
-        f.Dropdown:SetScript("OnMouseDown", function() table.insert(f.clicks, "game menu") end)
     end
     return f
 end
@@ -370,10 +368,9 @@ do
     local rows = Page()
     local menu = rows.menu
     state.choice = "b"
-    menu.clicks = {}
-    menu.Dropdown:GetScript("OnMouseDown")(menu.Dropdown, "LeftButton")
+    stub.Press(menu.Dropdown)
     local own = _G.SpokenLayoutMenu
-    Expect("a click on a dropdown opens no game menu", table.concat(menu.clicks, " "), "")
+    Expect("a click on a dropdown opens no game menu", menu.Dropdown.gameMenus, 0)
     Expect("...but Spoken's own", own ~= nil and own:IsShown(), true)
     -- The stub fires OnShow hooks but not OnHide ones; the client fires both.
     local stubHide = own.Hide
@@ -400,6 +397,10 @@ do
     Expect("a choice in it is taken", state.choice, "c")
     Expect("...and closes it", own:IsShown(), false)
     Expect("...handing the focus back", calls[2] and calls[2][1], "hide")
+    stub.Press(menu.Dropdown)
+    stub.Press(menu.Dropdown)
+    Expect("a second click on the dropdown closes it", own:IsShown(), false)
+    Expect("...still with no game menu", menu.Dropdown.gameMenus, 0)
 
     menu.clicks = {}
     menu.layoutHit:OnSmartNavClick()
@@ -430,9 +431,8 @@ do
     Expect("...and the menu closes", own:IsShown(), false)
 
     gamepadUI = false
-    menu.clicks = {}
-    menu.Dropdown:GetScript("OnMouseDown")(menu.Dropdown, "LeftButton")
-    Expect("with the mouse UI a dropdown opens the game's menu", table.concat(menu.clicks, " "), "game menu")
+    stub.Press(menu.Dropdown)
+    Expect("with the mouse UI a dropdown opens the game's menu", menu.Dropdown.gameMenus, 1)
     Expect("...and Spoken's stays closed", own:IsShown(), false)
     add.scripts.OnClick(add)
     Expect("...and so does Add a Voice", gameMenus[1], add)

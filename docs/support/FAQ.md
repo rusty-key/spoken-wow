@@ -124,6 +124,10 @@ Spoken's queue is stopped, so nothing new plays until you carry on. Press **Repl
 
 Type `/sp compendium`, or right-click Spoken's minimap button and choose it from the menu. You can also set a key for it in Spoken's settings.
 
+## Can I read the Compendium on a dark background?
+
+Yes. In Spoken's settings, set **Theme** under Azeroth's Compendium to **Dark**. It also darkens the story panel beside the map. The game's own book window does not change.
+
 ## An NPC or quest is silent
 
 Spoken has no recording of that line yet. This is common for quests and NPCs that WoW: Forever added or changed. When Spoken has no voice for something on screen, it shows a **Contribute** button: send the line and it can be voiced in a later pack update. Also check that the matching pack is installed: gossip needs the **Gossip** pack, and a quest needs your faction's pack and **Shared**.

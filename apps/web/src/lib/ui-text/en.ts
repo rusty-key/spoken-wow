@@ -2980,8 +2980,12 @@ export const EN = {
     sendAs: "Send {texts} texts as {lang}",
     game: "Game",
     gameLanguage: "Game language",
+    pickGameLanguage: "Choose the game's language",
     noCacheFiles: "No DBCache files there. They are in Cache/ADB/<language>/.",
     cacheEmpty: "Those files hold no NPC text. Talk to a few NPCs, log out, and pick them again.",
+    cacheOtherLanguage: "Not in {lang}: {files}. Choose the language of the folder the files came from, and send one language at a time.",
+    cacheDoubtfulLanguage: "This may not be {lang}: {files}. Is {lang} right?",
+    sendAnyway: "Send anyway",
     fieldLabels: {
       quest: "Quest",
       event: "Moment",

@@ -4,7 +4,7 @@
  */
 import { query } from "@/lib/db";
 import type { Game } from "@/lib/game";
-import { BASE_LANG, type Lang } from "@/lib/lang";
+import type { Lang } from "@/lib/lang";
 import { tableOf } from "@/lib/tables";
 
 import type { BroadcastStatus } from "./status";
@@ -172,31 +172,4 @@ export async function broadcastStatuses(game: Game): Promise<Map<string, Exclude
     `select "lineId", bool_or("matchedBy" = 'extract') as "extract" from ${tableOf(game, "gossip_broadcast")} group by "lineId"`,
   );
   return new Map(rows.map(({ lineId, extract }) => [lineId, extract ? "extract" : "text"]));
-}
-
-/**
- * How many of these rows say exactly what English says under the same id.
- *
- * A cache is per client language, and the folder it sits in is the only sign of which; an
- * English cache sent as German would file English text as German's. Rows that read
- * identically in both languages are rare outside names and punctuation.
- */
-async function sameAsEnglish(game: Game, rows: BroadcastRow[]): Promise<{ compared: number; same: number }> {
-  const found = await query<{ compared: number; same: number }>(
-    `select count(*)::int as "compared",
-            count(*) filter (where e."text" = t."text" and e."text1" = t."text1")::int as "same"
-       from unnest($1::int[], $2::text[], $3::text[]) as t("id", "text", "text1")
-       join ${tableOf(game, "broadcast_text")} e on e."lang" = $4 and e."broadcastTextId" = t."id"`,
-    [rows.map((r) => r.id), rows.map((r) => r.text), rows.map((r) => r.text1), BASE_LANG],
-  );
-  return found[0] ?? { compared: 0, same: 0 };
-}
-
-// Below this many rows English also has, a match rate says nothing.
-const MIN_COMPARED = 3;
-
-export async function readsLikeEnglish(game: Game, lang: Lang, rows: BroadcastRow[]): Promise<boolean> {
-  if (lang === BASE_LANG || rows.length < MIN_COMPARED) return false;
-  const { compared, same } = await sameAsEnglish(game, rows);
-  return compared >= MIN_COMPARED && same * 2 > compared;
 }

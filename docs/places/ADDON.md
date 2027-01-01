@@ -50,8 +50,8 @@ One page, Game Menu, Options, AddOns, Spoken, Places:
 
 Defaults resets the settings in the table, the tab's two filters, the folded panel and the two
 Developer settings. It leaves the chosen voice pack, Share Across Characters (an account setting, outside
-the profile), Unlock Undiscovered Places and Text Size. Two Compendium settings are on Spoken's own page, in its Compendium section: Text Size (`Spoken:CompendiumFontSize()`, one size
-for every tab and the map panel) and Unlock Undiscovered Places (`showUndiscovered`, off by
+the profile), Unlock Undiscovered Places and Text Size. Three Compendium settings are on Spoken's own page, in its Compendium section: Text Size (`Spoken:CompendiumFontSize()`, one size
+for every tab and the map panel), Theme (Parchment or Dark, `CompendiumTheme` in Spoken's profile, for the same pages) and Unlock Undiscovered Places (`showUndiscovered`, off by
 default). Spoken's Language section holds Voice Language, If a Voice Is Missing and Text Language,
 which every module reads (`Spoken:TextLanguage()`, Spoken's `Texts.lua`). This page had its own
 Text Language (`language`) until then. Spoken takes a profile's choice before it fixes the

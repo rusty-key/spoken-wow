@@ -194,4 +194,4 @@ folds it.
   OpenMap nothing here runs.
 - A map with no story of its own shows its parent zone's, and says so on the line under the
   title. A place with no story yet says so and offers Contribute. The panel's page uses the Text
-  Language, Text Size and Show Pictures settings.
+  Language, Text Size, Theme and Show Pictures settings.

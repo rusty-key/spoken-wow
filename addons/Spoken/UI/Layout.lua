@@ -1574,6 +1574,15 @@ local function CloseMenuWith(anchor)
     end)
 end
 
+--- Run `open` when the game's dropdown button `dropdown` is about to open its menu; the menu stays closed
+--- where `open` answers true. SetScript cannot do it: the button's own OnMouseDown still runs.
+function Layout.ReplaceMenu(dropdown, open)
+    local setMenuOpen = dropdown.SetMenuOpen
+    function dropdown:SetMenuOpen(on)
+        if not (on and open()) then setMenuOpen(self, on) end
+    end
+end
+
 -- `values` as Layout.OpenMenu's entries, each running `pick(value)`; ticked where `isChosen(value)`.
 local function MenuEntries(values, describe, fontOf, pick, isChosen)
     local entries = {}
@@ -1646,9 +1655,10 @@ function Layout:Dropdown(label, tooltip, values, read, write, apply, describe, f
             if dropdown:IsEnabled() then Layout.OpenMenu(dropdown, Entries, gameMenu) end
         end
         CloseMenuWith(dropdown)
-        local down = dropdown:GetScript("OnMouseDown")
-        Script(dropdown, "OnMouseDown", function(self, button)
-            openList(function() if down then down(self, button) end end)
+        Layout.ReplaceMenu(dropdown, function()
+            if not GamepadUI() then return false end
+            openList()
+            return true
         end)
     else
         dropdowns = dropdowns + 1
