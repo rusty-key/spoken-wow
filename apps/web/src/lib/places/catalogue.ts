@@ -17,6 +17,7 @@ import type { Game } from "@/lib/game";
 import type { LiveRecording } from "@/lib/recordings/live";
 import { memoByLang, memoByTeamLang, memoOn } from "@/lib/memo";
 import { nameStamp, versionStamp } from "@/lib/stamp";
+import type { TakeProvider } from "@/lib/generation/providers";
 import { loadDirtyContext, NO_DIRT, type DirtyContext } from "@/lib/generation/dirty";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 
@@ -83,6 +84,7 @@ export type Take = {
   version: number;
   file: string;
   textHash: string;
+  provider: TakeProvider;
   chars: number;
   credits: number | null;
   durationSec: number | null;
@@ -454,6 +456,7 @@ export async function sectionContext(
           version: row.version,
           file: row.file,
           textHash: row.spokenHash ?? "",
+          provider: row.provider,
           chars: row.characters ?? 0,
           credits: row.credits,
           durationSec: row.durationSec,

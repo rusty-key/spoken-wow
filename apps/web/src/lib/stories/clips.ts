@@ -6,7 +6,7 @@
 import "server-only";
 
 import { DEFAULT_GAME } from "@/lib/game";
-import { spokenHashes } from "@/lib/generation/files";
+import { saysNow } from "@/lib/generation/files";
 import { currentConfig } from "@/lib/generation/settings";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { liveTakes, type LiveTake } from "@/lib/takes/store";
@@ -80,9 +80,7 @@ export async function withAudio(clips: readonly StoryClip[]): Promise<ClipWithAu
   const state = (clip: StoryClip, take: LiveTake | null): ClipState => {
     if (!clip.voice) return "no-voice";
     if (!take) return "missing";
-    // A take does not say which generator's layout its words were sent in, so any of them will do.
-    const current =
-      take.voice === clip.voice && spokenHashes(clip, BASE_LANG, raceTags).some((hash) => hash === take.spokenHash);
+    const current = take.voice === clip.voice && saysNow(take, clip, BASE_LANG, raceTags);
     return current ? "ready" : "outdated";
   };
 

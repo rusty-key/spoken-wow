@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { directedTurns, takeHash } from "./files";
-import { LAYOUTS } from "./layout";
-import { absentVoice } from "./needed-voice";
+import { directedTurns, saysNow, spokenFor, takeHash } from "./files";
+import { LAYOUTS, type Layout } from "./layout";
+import { absentVoice, hasEveryVoice } from "./needed-voice";
 import { SHAPE } from "./speakers/shape";
 import { spokenHash } from "./spoken-hash";
 
@@ -69,6 +69,31 @@ describe("the hash a quests take records", () => {
       ["dryad", "Hello."],
     ]);
   });
+});
+
+describe("whether a take still says its line", () => {
+  const plain = { text: "Hello.", voice: VOICE };
+  const directed = { text: "[sighs] Hello.", voice: VOICE };
+  const made = (provider: "elevenlabs" | "voicestudio" | "import", line = plain) => ({
+    provider,
+    modelId: null,
+    spokenHash: provider === "import" ? null : spokenHash(spokenFor(line, "enUS", provider, {})),
+  });
+
+  it("is asked of what its own generator is sent", () => {
+    expect(saysNow(made("elevenlabs"), plain, "enUS", {})).toBe(true);
+    expect(saysNow(made("elevenlabs"), directed, "enUS", {})).toBe(false);
+    expect(saysNow(made("voicestudio"), directed, "enUS", {})).toBe(true);
+  });
+
+  it("is no for an imported take, which has no hash", () => {
+    expect(saysNow(made("import"), plain, "enUS", {})).toBe(false);
+  });
+});
+
+it.each(["[laughs]", "<laughs>"])("needs no voice for %s on VoiceStudio, which is sent neither", (text) => {
+  const ready = (layout: Layout) => hasEveryVoice(text, VOICE, layout, () => true);
+  expect([ready("voicestudio"), ready("elevenlabs")]).toEqual([false, true]);
 });
 
 describe("the hash a VoiceStudio take records", () => {

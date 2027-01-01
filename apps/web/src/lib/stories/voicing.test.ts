@@ -171,6 +171,15 @@ describe("a story's clips", () => {
     expect(await ready()).toBe("outdated");
   });
 
+  it("go outdated when only directions are added, which VoiceStudio is not sent", async () => {
+    const story = await save({ parts: [{ title: "One", lines: [{ say: "He asks everybody." }] }] });
+    const [{ id }] = story.doc.parts[0].lines;
+    expect(await regenerateStoryClip(`st:${story.id}:${id}:orc-male`, user, { speaker: speaker() })).toMatchObject({ ok: true });
+    const line = { id, say: "He asks everybody.", voiceText: "[sighs] He asks everybody." };
+    await save({ parts: [{ title: "One", lines: [line] }] } as never, story.id, 1);
+    expect((await states(story.id))[`${id}:orc-male`]).toBe("outdated");
+  });
+
   it("are marked when a pronunciation they use changes, and stay ready", async () => {
     const word = `Xq${Math.random().toString(36).slice(2, 8)}`;
     const story = await save({ parts: [{ title: "One", lines: [{ say: `${word} came.` }, { say: "Nobody came." }] }] });

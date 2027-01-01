@@ -6,7 +6,7 @@ export type LineKind = (typeof LINE_KINDS)[number];
 
 /**
  * One chat message, one click of Tell. Its text is under the name of its kind. `voiceText` is the same
- * words as the voice is sent them, with directions such as [sighs] that players must not see.
+ * words with directions such as [sighs], which players must not see.
  */
 export type StoryLine<Id = string> = { id: Id; voiceText?: string } & ({ say: string } | { yell: string } | { emote: string });
 
@@ -46,7 +46,6 @@ export function textOf(line: StoryLine<unknown>): string {
   return (line as Record<string, string>)[kindOf(line)];
 }
 
-/** What the voice is sent for a line. */
 export function voiceTextOf(line: StoryLine<unknown>): string {
   return line.voiceText ?? textOf(line);
 }
