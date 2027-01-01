@@ -235,7 +235,6 @@ Expect("...where the fade leaves it alone", tonumber(GetCVar("Sound_DialogVolume
 _G.Spoken:StopAll()
 stub.Advance(1.6)
 Expect("...and the voice comes back after the line", GetCVar("Sound_EnableDialog"), "1")
-world.cvars.Sound_DialogVolume = nil
 
 ---------------------------------------------------------------- the player's own Dialog off stays off
 -- With NPC voices switched off and Spoken on SFX, lifting the mute after the line would switch

@@ -42,7 +42,7 @@ function SoundUtils:MuteChannel(channel, muted, fadeOut)
     end
     if (mutedByPlayer[channel] or false) == (muted or false) then
         -- A channel still fading out can be heard, and a cut asked for meanwhile cannot wait it out.
-        if muted and not fadeOut and fade and channel == "Dialog" then
+        if fade and not fadeOut and channel == "Dialog" then
             SetCVar(cvar, 0)
             EndFade()
         end
