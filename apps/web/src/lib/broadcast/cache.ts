@@ -5,7 +5,8 @@
  * the rows it was sent in `Cache/ADB/<locale>/DBCache.bin` (and in `DBCache.bin<n>.tmp` while
  * it runs). That is the only place a gossip text's id is written down: no Lua API returns it.
  *
- * Parsed on the player's machine so only the rows travel to the server.
+ * Parsed on the player's machine so only the rows travel to the server: by the page, and by the
+ * Spoken Manager, which imports this file, so it stays free of Node and of site aliases.
  *
  * The file is a 44-byte header (`XFTH`, u32 version, u32 build, 32-byte hash), then records of
  * a 32-byte header -- `XFTH`, i32 region, i32 pushId, u32 uniqueId, u32 tableHash, u32 recordId,

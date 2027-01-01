@@ -191,7 +191,15 @@ function remember(entries: Record<string, string>, additions: Iterable<readonly 
   for (const key of keys.slice(0, Math.max(0, keys.length - LEDGER_CAP))) delete entries[key]
 }
 
-async function postSharing(opts: SendOptions, body: string, count: number): Promise<Response | Extract<SendResult, { outcome: 'failed' | 'rate-limited' }>> {
+/** Whether the files read now are the ledger's: an unchanged file's entry is the ledger's own object. */
+function sameEntries<T>(now: Record<string, T>, before: Record<string, T>): boolean {
+  const files = Object.keys(now)
+  return files.length === Object.keys(before).length && files.every((file) => now[file] === before[file])
+}
+
+type SendFailure = Extract<SendResult, { outcome: 'failed' | 'rate-limited' }>
+
+async function postSharing(opts: SendOptions, body: string, count: number): Promise<Response | SendFailure> {
   opts.signal?.throwIfAborted()
   let res: Response
   try {
@@ -212,7 +220,8 @@ async function postSharing(opts: SendOptions, body: string, count: number): Prom
   return res
 }
 
-async function sendCaches(opts: SendOptions, ledger: ShareLedger, count: number): Promise<SendResult> {
+/** Null once the site took every row. `count` is the lines sent before, which a failure reports. */
+async function sendCaches(opts: SendOptions, ledger: ShareLedger, count: number): Promise<SendFailure | null> {
   const files: Record<string, LocalFile> = {}
   const pending = new Map<string, { body: string; build: number; digest: string }>()
   for await (const { game, lang, stamps, byBuild } of broadcastChanges(opts.games, ledger.cacheFiles, opts.signal)) {
@@ -222,7 +231,9 @@ async function sendCaches(opts: SendOptions, ledger: ShareLedger, count: number)
         const key = `${game}:${lang}:${text.id}`
         const digest = `${build}:${sha256Text(JSON.stringify(text)).slice(0, 32)}`
         const prior = ledger.cacheRows[key]
-        if (prior === digest || Math.max(Number(prior?.split(':', 1)[0] ?? 0), pending.get(key)?.build ?? 0) > build) continue
+        const sentBuild = Number(prior?.split(':', 1)[0] ?? 0)
+        const queuedBuild = pending.get(key)?.build ?? 0
+        if (prior === digest || sentBuild > build || queuedBuild > build) continue
         pending.set(key, { body: JSON.stringify({ game, lang, build, ...text }), build, digest })
       }
     }
@@ -233,22 +244,16 @@ async function sendCaches(opts: SendOptions, ledger: ShareLedger, count: number)
     const res = await postSharing(opts, `{"installId":"${ledger.installId}","broadcast":[${chunk.join(',')}]}`, count)
     if ('outcome' in res) return res
     const result = (await res.json().catch(() => null)) as { broadcast?: unknown } | null
-    const sent = result?.broadcast
-    if (typeof sent !== 'number' || !Number.isInteger(sent) || sent < 0 || sent > chunk.length) {
-      return { outcome: 'failed', count, error: t('share.badResponse') }
-    }
+    if (typeof result?.broadcast !== 'number') return { outcome: 'failed', count, error: t('share.badResponse') }
     remember(ledger.cacheRows, entries.slice(offset, offset + chunk.length).map(([key, row]) => [key, row.digest]))
     offset += chunk.length
-    count += sent
-    if (sent > 0) ledger.lastSent = { at: new Date().toISOString(), count }
     saveLedger(opts.dataPath, ledger)
   }
-  const paths = Object.keys(files)
-  if (paths.length !== Object.keys(ledger.cacheFiles).length || paths.some((file) => ledger.cacheFiles[file] !== files[file])) {
+  if (!sameEntries(files, ledger.cacheFiles)) {
     ledger.cacheFiles = files
     saveLedger(opts.dataPath, ledger)
   }
-  return count ? { outcome: 'sent', count } : { outcome: 'nothing' }
+  return null
 }
 
 /**
@@ -308,15 +313,13 @@ export async function sendPending(opts: SendOptions): Promise<SendResult> {
     }
   }
   // Replaced whole: a file that went away is forgotten, so it is read again if it comes back.
-  // Written only when it changed: a poll that found nothing new leaves share.json alone. An
-  // unchanged file's entry is the ledger's own object, so comparing them is enough.
+  // Written only when it changed: a poll that found nothing new leaves share.json alone.
   const done = async (result: SendResult): Promise<SendResult> => {
     for (const [file, inFile] of read) {
       const marks = [...inFile].flatMap(([h, mark]) => (ledger.sent[h] ? [mark] : []))
       if (marks.length) seen[file]!.marks = marks
     }
-    const files = Object.keys(seen)
-    let dirty = files.length !== Object.keys(ledger.seen).length || files.some((f) => seen[f] !== ledger.seen[f])
+    let dirty = !sameEntries(seen, ledger.seen)
     ledger.seen = seen
     const lists = JSON.stringify(ledger.lists)
     for (const [game, paths] of filesOf) {
@@ -341,8 +344,13 @@ export async function sendPending(opts: SendOptions): Promise<SendResult> {
     ledger.lastSent = { at, count }
     saveLedger(opts.dataPath, ledger)
   }
-  const result = await sendCaches(opts, ledger, count)
-  return done({ ...result, ...unreadPart })
+  // Only after a logout, when the game writes Spoken's file: a session's cache grows as the player
+  // meets NPCs, and an upload at each poll would spend the hourly allowance the lines need.
+  if (read.size > 0 || opts.all) {
+    const failure = await sendCaches(opts, ledger, count)
+    if (failure) return failure
+  }
+  return done(count ? { outcome: 'sent', count, ...unreadPart } : { outcome: 'nothing', ...unreadPart })
 }
 
 /** A new install id; what was sent stays sent. */

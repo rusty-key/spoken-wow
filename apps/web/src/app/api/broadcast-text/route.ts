@@ -3,7 +3,8 @@
  *
  * The page parses the cache in the browser (lib/broadcast/cache.ts) and posts only the rows.
  * Signed-in only, unlike a contribution: these rows decide which line a text in another
- * language belongs to, so whoever sent them has to be someone we can ask.
+ * language belongs to, and one sent here replaces the text already kept, so whoever sent them
+ * has to be someone we can ask. Rows shared with no account only fill gaps.
  */
 import { relinkGossip } from "@/lib/broadcast/relink";
 import { isBroadcastRow, readsLikeEnglish, recordUpload, uniqueById } from "@/lib/broadcast/store";

@@ -84,15 +84,35 @@ describe('sendPending', () => {
     const site = fakeSite([200, 500, 200])
     const opts = { dataPath, games: [game], appVersion: '0.1.0', fetchImpl: site.fetchImpl }
     expect(await sendPending(opts)).toMatchObject({ outcome: 'failed', count: 1 })
-    expect(await sendPending(opts)).toEqual({ outcome: 'sent', count: 1 })
+    // Cache rows are not lines: the count the player reads stays the lines'.
+    expect(await sendPending(opts)).toEqual({ outcome: 'nothing' })
+    expect(loadLedger(dataPath).lastSent?.count).toBe(1)
     expect(await sendPending({ ...opts, all: true })).toEqual({ outcome: 'nothing' })
     const cache = { game: 'classic', lang: 'esMX', build: 70001, id: 7, text: 'Hola', text1: '' }
     expect(site.posted.map((post) => post.envelopes ?? post.broadcast)).toEqual([[envelope(1)], [cache], [cache]])
     expect(new Set(site.posted.map((post) => post.installId)).size).toBe(1)
+  })
 
-    write(path.join(dir, 'DBCache.bin70001.tmp'), broadcastCache(70001, [[7, 'Hola'], [8, 'Adiós']]))
-    expect(await sendPending(opts)).toEqual({ outcome: 'sent', count: 1 })
-    expect(site.posted[3]?.broadcast).toEqual([{ ...cache, id: 8, text: 'Adiós' }])
+  it('leaves a cache that grows during a session until the logout, or each poll would be an upload', async () => {
+    const { dataPath, game } = await setup()
+    const lines = contributionsFile(game, 'A')
+    write(lines, savedVariables([envelope(1)]))
+    const session = path.join(game.root, 'Cache', 'ADB', 'esMX', 'DBCache.bin70001.tmp')
+    write(session, broadcastCache(70001, [[7, 'Hola']]))
+    const site = fakeSite()
+    const opts = { dataPath, games: [game], appVersion: '0.1.0', fetchImpl: site.fetchImpl }
+    await sendPending(opts)
+    expect(site.posted).toHaveLength(2)
+
+    write(session, broadcastCache(70001, [[7, 'Hola'], [8, 'Adiós']]))
+    expect(await sendPending(opts)).toEqual({ outcome: 'nothing' })
+    expect(site.posted).toHaveLength(2)
+
+    // The game writes the file again at logout, new lines or not.
+    const logout = new Date(Date.now() + 60_000)
+    fs.utimesSync(lines, logout, logout)
+    expect(await sendPending(opts)).toEqual({ outcome: 'nothing' })
+    expect(site.posted[2]?.broadcast).toEqual([{ game: 'classic', lang: 'esMX', build: 70001, id: 8, text: 'Adiós', text1: '' }])
   })
 
   it('sends each envelope once, across accounts, with a lasting install id', async () => {

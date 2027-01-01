@@ -11,7 +11,7 @@ const SCHEMAS: Record<Game, string> = { classic: "public", retail: "retail" };
 export const GAME_TABLES = [
   "book_line", "book_page",
   "boss", "boss_instance", "boss_line",
-  "broadcast_text", "broadcast_text_upload", "gossip_broadcast", "gossip_merge",
+  "broadcast_text", "broadcast_text_share", "broadcast_text_upload", "gossip_broadcast", "gossip_merge",
   "contribution", "contribution_sender",
   "name_contribution", "name_contribution_uploader",
   "entity_name", "flavor", "gender", "language_grant", "lore_line", "missing_audio_hit",

@@ -197,6 +197,7 @@ add them, and counts the ones it has but your pack could not play, to know what 
 
 **Send What Spoken Collects** also sends BroadcastText IDs and text from the registered
 games' `Cache/ADB/<language>/DBCache.bin` and session files. The manager parses those files
-locally and uses the same anonymous sharing endpoint for both sources. The site uses the
+locally and uses the same anonymous sharing endpoint for both sources. The rows go with the
+lines, after a logout, and are not counted in "Last sent". The site uses the
 cache rows to link NPC greetings across languages. A greeting without a BroadcastText match
 can still play when your voice pack has a recording for it.

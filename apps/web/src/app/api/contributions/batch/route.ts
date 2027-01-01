@@ -14,6 +14,9 @@
  * its own beside the IP's. Without one, as from a file uploaded on /contribute, known lines are
  * dropped as before.
  *
+ * A manager also sends the BroadcastText rows of the game's cache, as `broadcast`. They are
+ * refused without an install id, which is the only record of who sent a row.
+ *
  * A `seen` envelope is no contribution: it says which zones the player met an NPC in
  * (lib/contributions/sighting.ts), and goes to npc_sighting under who sent it (lib/quests/sightings.ts).
  * The name it carries is offered to the language's translators where the addon shows another.
@@ -173,15 +176,15 @@ export async function POST(request: Request) {
     speakers.push({ game, speakers: speakersOf(unknown) });
   }
 
-  const caches = broadcast.length ? await acceptSharedCaches(broadcast) : null;
+  const caches = installId && broadcast.length ? await acceptSharedCaches(installId, broadcast) : null;
   await recordContributionHit(ip, installId);
 
   // After the response: Cloudflare gives up on an origin at 100 seconds, and the lines are stored
   // by now. Worked out first so the file's text is not held in memory for the whole run.
   after(async () => {
     for (const each of speakers) await resolveSpeakers(each.game, each.speakers);
-    for (const { game, lang } of caches?.changed ?? []) {
-      await relinkGossip(game, { lang }).catch((error) => console.error("relink after a cache share failed", error));
+    for (const { game, lang, ids } of caches?.changed ?? []) {
+      await relinkGossip(game, { lang, ids }).catch((error) => console.error("relink after a cache share failed", error));
     }
   });
 
