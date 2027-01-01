@@ -1,6 +1,9 @@
 // Publishing to the channel with what the environment holds: the keys, and the latest Spoken.
+import { join } from "node:path";
+
 import { MIN_SPOKEN, MIN_SPOKEN_TEAM } from "../lib/packs.mjs";
 import { latestSpokenRelease, publish } from "./publish.mjs";
+import { readQuestSides } from "./quests-pack.mjs";
 import { ConflictError, r2Store } from "./store.mjs";
 
 export function signingKeyFromEnv() {
@@ -17,6 +20,15 @@ export async function publishFromEnv(options) {
     minSpokenTeam: MIN_SPOKEN_TEAM,
     latestSpoken: await latestSpokenRelease(),
     archiveUrl: process.env.SPOKEN_ARCHIVE_URL,
+    reportPath: join(options.distDir, "pack-diff.txt"),
+    questSides: async () => {
+      try {
+        return await readQuestSides();
+      } catch (error) {
+        (options.log ?? console.log)(`quest faction data unavailable: ${error.message}`);
+        return {};
+      }
+    },
     ...options,
   });
 }

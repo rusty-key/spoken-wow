@@ -15,7 +15,8 @@
     "types": ["node"],
     "paths": {
       "@shared/*": ["./src/shared/*"],
-      "@site-contributions/*": ["../web/src/lib/contributions/*"]
+      "@site-contributions/*": ["../web/src/lib/contributions/*"],
+      "@site-broadcast-cache": ["../web/src/lib/broadcast/cache.ts"]
     }
   },
   "include": ["src", "tests", "electron.vite.config.ts", "vitest.config.ts"]

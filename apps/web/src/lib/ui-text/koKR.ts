@@ -2915,6 +2915,7 @@ const koKR: Dictionary = {
     versionLabel: "버전 ",
     versionWorkflow: "배포 워크플로가 선택함",
     viewLog: "기록 보기",
+    packDiff: "팩 변경 사항",
     waitingForReview: "검토 대기",
     wentWrong: "문제가 발생했습니다.",
     whyNotApproved: "승인하지 않는 이유",

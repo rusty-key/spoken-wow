@@ -114,6 +114,7 @@ const EN = {
 
   'share.reachSite': 'The site could not be reached ({why}).',
   'share.siteStatus': 'The site answered {status}.',
+  'share.badResponse': 'The site returned an unexpected response.',
 
   'upload.reachStore': 'Could not reach {store}.',
   'upload.storeHttp': '{store} answered HTTP {status}{text}',
@@ -248,6 +249,7 @@ const ZH_CN: Record<MessageKey, string> = {
 
   'share.reachSite': '无法连接网站（{why}）。',
   'share.siteStatus': '网站返回 {status}。',
+  'share.badResponse': '网站返回了意外的响应。',
 
   'upload.reachStore': '无法连接 {store}。',
   'upload.storeHttp': '{store} 返回 HTTP {status}{text}',
@@ -381,6 +383,7 @@ const DE: Record<MessageKey, string> = {
 
   'share.reachSite': 'Die Website ist nicht erreichbar ({why}).',
   'share.siteStatus': 'Die Website antwortete mit {status}.',
+  'share.badResponse': 'Die Website hat unerwartet geantwortet.',
 
   'upload.reachStore': '{store} ist nicht erreichbar.',
   'upload.storeHttp': '{store} antwortete mit HTTP {status}{text}',
@@ -511,6 +514,7 @@ const ES: Record<MessageKey, string> = {
 
   'share.reachSite': 'No se pudo acceder al sitio ({why}).',
   'share.siteStatus': 'El sitio respondió {status}.',
+  'share.badResponse': 'El sitio devolvió una respuesta inesperada.',
 
   'upload.reachStore': 'No se pudo acceder a {store}.',
   'upload.storeHttp': '{store} respondió HTTP {status}{text}',
@@ -641,6 +645,7 @@ const FR: Record<MessageKey, string> = {
 
   'share.reachSite': 'Impossible de joindre le site ({why}).',
   'share.siteStatus': 'Le site a répondu {status}.',
+  'share.badResponse': 'Le site a renvoyé une réponse inattendue.',
 
   'upload.reachStore': 'Impossible de joindre {store}.',
   'upload.storeHttp': '{store} a répondu HTTP {status}{text}',
@@ -771,6 +776,7 @@ const KO: Record<MessageKey, string> = {
 
   'share.reachSite': '사이트에 연결할 수 없습니다({why}).',
   'share.siteStatus': '사이트가 {status}(으)로 응답했습니다.',
+  'share.badResponse': '사이트가 예상과 다른 응답을 반환했습니다.',
 
   'upload.reachStore': '{store}에 연결할 수 없습니다.',
   'upload.storeHttp': '{store}이(가) HTTP {status}{text}(으)로 응답했습니다.',
@@ -901,6 +907,7 @@ const PT: Record<MessageKey, string> = {
 
   'share.reachSite': 'Não foi possível acessar o site ({why}).',
   'share.siteStatus': 'O site respondeu {status}.',
+  'share.badResponse': 'O site retornou uma resposta inesperada.',
 
   'upload.reachStore': 'Não foi possível acessar {store}.',
   'upload.storeHttp': '{store} respondeu HTTP {status}{text}',
@@ -1031,6 +1038,7 @@ const RU: Record<MessageKey, string> = {
 
   'share.reachSite': 'Не удалось связаться с сайтом ({why}).',
   'share.siteStatus': 'Сайт ответил {status}.',
+  'share.badResponse': 'Сайт вернул неожиданный ответ.',
 
   'upload.reachStore': 'Не удалось связаться с {store}.',
   'upload.storeHttp': '{store} ответил HTTP {status}{text}',
@@ -1161,6 +1169,7 @@ const ZH_TW: Record<MessageKey, string> = {
 
   'share.reachSite': '無法連線到網站（{why}）。',
   'share.siteStatus': '網站回應 {status}。',
+  'share.badResponse': '網站傳回了非預期的回應。',
 
   'upload.reachStore': '無法連線到 {store}。',
   'upload.storeHttp': '{store} 回應 HTTP {status}{text}',

@@ -5,7 +5,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@shared': resolve(__dirname, 'src/shared'),
-      '@site-contributions': resolve(__dirname, '../web/src/lib/contributions')
+      '@site-contributions': resolve(__dirname, '../web/src/lib/contributions'),
+      '@site-broadcast-cache': resolve(__dirname, '../web/src/lib/broadcast/cache.ts')
     }
   },
   test: { include: ['tests/**/*.test.ts'], environment: 'node' }

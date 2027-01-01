@@ -228,7 +228,7 @@ export const S_EN = {
   },
   sharingPrompt: {
     title: 'Help Voice More of the Game',
-    text: 'Automatically send the lines Spoken had no voice for?',
+    text: 'Automatically send unvoiced lines and game text from the cache to help match NPC greetings?',
     note: 'You can change this in Settings.',
     no: 'No Thanks',
     yes: 'Send Automatically'
@@ -286,7 +286,7 @@ export const S_EN = {
     useSystemProxy: 'Follow the System',
     sharing: 'Sharing',
     sharingSwitch: 'Send What Spoken Collects',
-    sharingText: 'Sent to spoken.quest after each logout, with your pack versions and a random id. Nothing about your account.',
+    sharingText: 'Sends collected lines, pack versions, and game text with BroadcastText IDs to spoken.quest after logout. Uses a random install ID. No game account data is sent.',
     lastSent: (count: number, when: string) => `Last sent: ${count} ${pluralForm(count, { one: 'line', other: 'lines' })}, ${when}`,
     neverSent: 'Nothing sent yet.',
     sending: 'Sending',

@@ -86,7 +86,7 @@ describe("/api/contributions/english-line", () => {
   it("lists the English lines the row's NPC speaks", async () => {
     editable.add("ptBR");
     const response = await get(await contribution());
-    expect(await response.json()).toEqual({ lines: [{ lineId: lines[0], english: "Greetings.", current: null, stamp: null }] });
+    expect(await response.json()).toEqual({ lines: [{ lineId: lines[0], english: "Greetings.", current: null, wordings: [], stamp: null }] });
   });
 
   it("records a pick and clears it, logging both", async () => {

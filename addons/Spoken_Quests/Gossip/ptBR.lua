@@ -6008,6 +6008,7 @@ GossipText = {
             ["A cidade arruinada de Stratholme fica nas Terras Pestilentas Orientais, a norte do Bosque Pestilento."] = "8d0c3e032d49fe079017a90965f53922",
             ["A cidade devastada pelo sol é lar dos trolls Zangareia, conhecidos por sua malevolência e rituais sombrios. Lendas trólicas falam de uma espada chamada Sul'thraze, a Açoitadora, uma arma capaz de instigar o medo e a fraqueza mesmo no mais formidável dos inimigos. Há muito tempo, a arma fora partida ao meio. Segundo rumores, as duas metades se encontram entre os muros de Zul'Farrak."] = "94fa40981e2a4d5c4b4b0b68b37f782c",
             ["A entrada da Caverna Ululante fica no Oásis das Águas Claras, a sudoeste da Encruzilhada, nos Sertões."] = "d34171a9fbd911b8f1bf818f71cc3f32",
+            ["A entrada do Sítio de Escavação de Whelgar fica no vale sul do Pantanal. Uma caverna ao longo da cordilheira ocidental marca a passagem."] = "deDE-15a29b258796ae54e0fee7fa4d818466",
             ["A poderosa fortaleza, escavada no âmago da Montanha Rocha Negra, pertencera aos sinistros anões Rocha Negra durante séculos, até que Nefarian, o ardiloso filho de Asa da Morte, tomou posse do pico superior e engendrou uma guerra contra os anões que detinham as profundezas vulcânicas da montanha. Ao descobrir que os anões eram liderados pelo poderoso elemental do fogo Ragnaros, Nefarian jurou que esmagaria seus inimigos e clamaria a Montanha Rocha Negra para si."] = "8f57f5e81f55defd22e287d36b233496",
             ["A tribo Bocanera fez seu lar nesta fortaleza. Se você estiver viajando para o norte de Azshara, fique em alerta: a tribo Bocanera desconfia de todos os estranhos, já que muitos dos seus sucumbiram para a corrupção, e a animosidade que demonstramos é retribuída por eles como medida de segurança."] = "b311269-nightelf-female-standard",
             ["Ao dar provas de amor para os cidadãos, eles lhe darão, em troca, presentes diversos. Alguns você pode querer manter para si e usar, enquanto outros você pode juntar para dar ao seu herói favorito! Para entregá-los, fale com Ligeirinho Coração.$B$BO Ligeirinho fica perto de Bolvar, Magni ou Tyrande."] = "b19764fa4b6d3a891fa5f750b3dd2517",
@@ -7785,6 +7786,7 @@ GossipText = {
             ["Desculpe, $gguri:guria;, tu ainda não tá $gpreparado:preparada; pro que eu tenho pra ensinar. Fala com meu filho, Groum. Ele vai ficar feliz em arranjar um aprendiz."] = "bd72d5e5581d2bb7837469dfbe7b0df0",
             ["Sinto muito, $gguri:guria;, mas você não tem a base necessária para aprender o que eu ensino. Mas não se preocupe, vá falar com meu aluno Rotgath, ele pode te ajudar."] = "ae2d32ca31d33d2e9a8717028c168fb8",
             ["Tu aprende rápido além de ser $Gbom:boa; no que faz. Eu aprovaria qualquer trabalho teu. Mas sinto que ainda há coisas para tu aprender. Fale com Bengus Baixaforja, um capataz durão mas, ainda assim, dos melhores que há."] = "6ff1f5911fd79355d3991c42c4b661fa",
+            ["Tu já tem alguma habilidade. O suficiente pra aprender umas coisinhas, aposto. Vamos ver o que eu posso te ensinar?"] = "e7e02c3d3ac0a13d76cb2cf9dc565fb0",
             ["Tu sabe mais do que eu, disso não tenho dúvida. Mas vou te dizer uma coisa: fala com o meu pai. Ele vai querer te pôr à prova, mas é um ótimo professor, pode crer. O nome dele é Rotgath, e você encontra ele perto da bigorna, trabalhando o ferro pro velho Bengus"] = "8cb31fa91b233530a009b37757a52a1c",
         },
         [10277] = {
@@ -12132,7 +12134,7 @@ GossipText = {
         },
         [258568] = {
             ["Os melhores preços de Ventobravo, $Gamigo:amiga;. Não vai achar nada mais barato. Em que posso ajudar?"] = "0a50227fd4a79a221c5e74147031f06e",
-            ["Os melhores preços de Ventobravo, $Uamigo:amiga;. Não vai achar nada mais barato. Em que posso ajudar?"] = "0a50227fd4a79a221c5e74147031f06e",
+            ["Os melhores preços de Ventobravo, $Uamigo:amiga;. Não vai achar nada mais barato. Em que posso ajudar?"] = "b3380-human-male-official",
             ["Você está só dando uma olhada ou está procurando alguma coisa específica?"] = "b3381-human-male-official",
         },
         [258570] = {
@@ -13150,6 +13152,7 @@ GossipText = {
         },
         [276801] = {
             ["<O raptor arreganha as presas para você.>"] = "ptBR-a2fff9439c7c97ce07d2b3909edfbfff",
+            ["Você precisa ser $Uexaltado:exaltada; pelos trolls da tribo Lançanegra antes que eu lhe ensine a cavalgar, $c."] = "b8438-narrator-male",
         },
         [276805] = {
             ["<Ao se aproximar deste lobo, ele sacode a enorme cabeça; sua armadura reluz suavemente contra a pelagem cinzenta.>"] = "b327805-narrator-male",

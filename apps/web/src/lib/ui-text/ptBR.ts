@@ -2917,6 +2917,7 @@ const ptBR: Dictionary = {
     versionLabel: "Versão ",
     versionWorkflow: "escolhida pelo fluxo de publicação",
     viewLog: "Ver o registro",
+    packDiff: "Alterações do pacote",
     waitingForReview: "Esperando revisão",
     wentWrong: "Algo deu errado.",
     whyNotApproved: "Por que não está aprovado",

@@ -2871,6 +2871,7 @@ export const EN = {
     sinceDate: "since {date}",
     /** A release run's log: its steps, its lines, and how it ended. */
     viewLog: "View log",
+    packDiff: "Pack changes",
     started: "Started {date}",
     byWho: " by {who}",
     finishedTook: " · finished {finished} · took {took}",

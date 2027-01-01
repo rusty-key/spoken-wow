@@ -2918,6 +2918,7 @@ const frFR: Dictionary = {
     versionLabel: "Version ",
     versionWorkflow: "choisie par le flux de publication",
     viewLog: "Voir le journal",
+    packDiff: "Modifications du pack",
     waitingForReview: "En attente de vérification",
     wentWrong: "Quelque chose a mal tourné.",
     whyNotApproved: "Pourquoi il n'est pas approuvé",

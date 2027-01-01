@@ -3,11 +3,12 @@
  *
  * The page parses the cache in the browser (lib/broadcast/cache.ts) and posts only the rows.
  * Signed-in only, unlike a contribution: these rows decide which line a text in another
- * language belongs to, so whoever sent them has to be someone we can ask.
+ * language belongs to, and one sent here replaces the text already kept, so whoever sent them
+ * has to be someone we can ask. Rows shared with no account only fill gaps.
  */
 import { languageName, otherLanguage } from "@/lib/broadcast/language";
 import { relinkGossip } from "@/lib/broadcast/relink";
-import { recordUpload, uniqueById, type BroadcastRow } from "@/lib/broadcast/store";
+import { isBroadcastRow, recordUpload, uniqueById } from "@/lib/broadcast/store";
 import { DEFAULT_GAME, isGame } from "@/lib/game";
 import { BASE_LANG, isClientLang, langName } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
@@ -17,9 +18,6 @@ export const dynamic = "force-dynamic";
 
 // A long-played client caches a few thousand rows; one file is never near this.
 const MAX_TEXTS = 20_000;
-// BroadcastText rows are a paragraph or two; this only stops a body built to fill the table.
-const MAX_TEXT = 4_000;
-const MAX_ID = 2_147_483_647;
 
 export async function POST(request: Request) {
   const session = await currentSession();
@@ -39,13 +37,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "expected { lang, build, texts: [...] }" }, { status: 400 });
   }
 
-  const texts = uniqueById((body.texts as Partial<BroadcastRow>[]).filter(
-    (row): row is BroadcastRow =>
-      Number.isInteger(row?.id) && row.id! > 0 && row.id! <= MAX_ID &&
-      typeof row.text === "string" && typeof row.text1 === "string" &&
-      row.text.length <= MAX_TEXT && row.text1.length <= MAX_TEXT &&
-      (row.text.length > 0 || row.text1.length > 0),
-  ));
+  const texts = uniqueById(body.texts.filter(isBroadcastRow));
 
   // An unsure one the page has asked the player about, so it is taken.
   const other = otherLanguage(lang, texts);

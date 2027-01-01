@@ -214,7 +214,7 @@ export const S_ZH: Dict = {
   },
   sharingPrompt: {
     title: '帮助更多内容配上语音',
-    text: '自动发送 Spoken 找不到语音的台词吗？',
+    text: '要自动发送未配音的台词和游戏缓存中的文本，以便匹配 NPC 问候语吗？',
     note: '之后可在设置中更改。',
     no: '不用了',
     yes: '自动发送'
@@ -272,7 +272,7 @@ export const S_ZH: Dict = {
     useSystemProxy: '跟随系统',
     sharing: '共享',
     sharingSwitch: '发送 Spoken 收集的内容',
-    sharingText: '每次退出游戏后发送到 spoken.quest，包含语音包版本和一个随机 id。不含任何账号信息。',
+    sharingText: '退出游戏后，将收集的台词、语音包版本和带有 BroadcastText ID 的游戏文本发送到 spoken.quest。使用随机安装 ID。不会发送游戏账号信息。',
     lastSent: (count: number, when: string) => `上次发送：${count} 条台词，${when}`,
     neverSent: '尚未发送过。',
     sending: '发送中',

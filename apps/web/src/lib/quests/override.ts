@@ -11,6 +11,7 @@ import type { Game } from "../game";
 import type { Lang } from "../lang";
 import { branchesOnPlayerGender, playerGenderSides, speakQuestTokens } from "../player-words";
 import { INVALID_CHARS, hasInvalidChars } from "../text-gate";
+import { VOICE_NAME_PATTERN } from "../voices/voices";
 
 export type LineOverride = {
   file: string;
@@ -80,8 +81,7 @@ export function rewriteHasInvalidChars(text: string, lang: Lang, game?: Game): b
   return playerGenderSides(text).some((side) => hasInvalidChars(speakQuestTokens(side, lang, null, game)));
 }
 
-/** A voice's name as migration 0071's voice table allows it, or a model slot's. */
-const VOICE_SHAPE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const VOICE_SHAPE = new RegExp(`^${VOICE_NAME_PATTERN}$`);
 
 /**
  * A file's override, or for a voice's file (`{file}-{voice}`, naming.ts variantFileName) its

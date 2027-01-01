@@ -2920,6 +2920,7 @@ const deDE: Dictionary = {
     versionLabel: "Version ",
     versionWorkflow: "vom Veröffentlichungs-Workflow gewählt",
     viewLog: "Protokoll ansehen",
+    packDiff: "Paketänderungen",
     waitingForReview: "Wartet auf Prüfung",
     wentWrong: "Etwas ist schiefgelaufen.",
     whyNotApproved: "Warum es nicht genehmigt ist",

@@ -6,6 +6,7 @@
 import { flavorOptionsFor } from "@/lib/contributions/speaker";
 import type { Roster } from "@/lib/voices/roster";
 import type { NpcResolution, NpcRowKind, Provenance } from "@/lib/npc/store";
+import { plural } from "@/lib/plural";
 import { sentOwners, type BookCandidate, type BookMatchResult, type BookOwner } from "./book-match";
 import { isQuestStage, type QuestStage } from "./query";
 
@@ -90,7 +91,7 @@ export function labelOf(match: BookMatchResult, describe: (lineId: string) => st
     case "translation": return `Translation · ${describe(match.lineId)}`;
     case "new-page": return `New page · ${describe(`book:${match.bookId}`)} p.${match.pageNumber}`;
     case "new-book": return `New book · ${match.title || "untitled"} p.${match.pageNumber}`;
-    case "ambiguous": return `Ambiguous · ${match.candidates.length} candidates`;
+    case "ambiguous": return `Ambiguous · ${plural(match.candidates.length, "candidate")}`;
   }
 }
 

@@ -2907,6 +2907,7 @@ const zhTW: Dictionary = {
     versionLabel: "版本 ",
     versionWorkflow: "由發佈工作流程決定",
     viewLog: "查看紀錄",
+    packDiff: "語音包變更",
     waitingForReview: "等待審核",
     wentWrong: "出了點問題。",
     whyNotApproved: "未核准的原因",
