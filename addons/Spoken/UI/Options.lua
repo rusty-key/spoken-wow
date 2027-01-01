@@ -762,6 +762,10 @@ local function Build()
         local compendium = Compendium()
         return compendium and compendium.Tab and compendium:Tab(key)
     end
+    local function ThemeRow(get, set, after)
+        return layout:Dropdown(L.OPT_DUI_THEME, nil, { "parchment", "dark" }, get, set, after,
+            function(v) return v == "dark" and L.OPT_DUI_THEME_DARK or L.OPT_DUI_THEME_PARCHMENT end)
+    end
     layout:Section(L.OPT_COMPENDIUM_TITLE)
     local open = layout:Button(L.OPT_COMPENDIUM_OPEN, 200, function() Options:ToggleCompendium() end)
     Only(open, function() local compendium = Compendium(); return compendium ~= nil and compendium.Toggle ~= nil end)
@@ -776,15 +780,10 @@ local function Build()
         function(v) Spoken:SetCompendiumFontSize(v) end, nil, Layout.Number)
     Only(size, function() return Compendium() ~= nil end)
     Requires(size, Available, L.REASON_COMPENDIUM_OFF)
-    -- The page of every tab, and Places' panel beside the map. None in EllesmereUI's look, which is
-    -- dark already.
-    local theme = layout:Dropdown(L.OPT_DUI_THEME, nil, { "parchment", "dark" },
-        function() return Addon.db.profile.CompendiumTheme end,
-        function(v)
-            Addon.db.profile.CompendiumTheme = v
-            Compendium().ApplyTheme()
-        end, nil,
-        function(v) return v == "dark" and L.OPT_DUI_THEME_DARK or L.OPT_DUI_THEME_PARCHMENT end)
+    -- Places' panel beside the map follows it too. None in EllesmereUI's look, which is dark already.
+    local theme = ThemeRow(function() return Addon.db.profile.CompendiumTheme end,
+        function(v) Addon.db.profile.CompendiumTheme = v end,
+        function() Compendium().ApplyTheme() end)
     Only(theme, function() return Compendium() ~= nil and not Ellesmere:On() end)
     Requires(theme, Available, L.REASON_COMPENDIUM_OFF)
     -- In the order of the window's tabs.
@@ -827,9 +826,7 @@ local function Build()
     -- Parchment or Dark, for each window that has a choice: the Small Window's own, and the
     -- DialogueUI window's, which can also follow DialogueUI's. None in EllesmereUI's look, which
     -- has its own.
-    Only(layout:Dropdown(L.OPT_DUI_THEME, nil, { "parchment", "dark" },
-        function() return cfg().MinimalBackground end, function(v) cfg().MinimalBackground = v end, refresh,
-        function(v) return v == "dark" and L.OPT_DUI_THEME_DARK or L.OPT_DUI_THEME_PARCHMENT end),
+    Only(ThemeRow(function() return cfg().MinimalBackground end, function(v) cfg().MinimalBackground = v end, refresh),
         function() return Small() and not Ellesmere:On() end)
     DialogueUIOptions:ThemeRow(layout, function(row) return Only(row, DUI) end, refresh)
     local shadow = layout:Slider(L.TRANSCRIPT_SHADOW, 0, 1, 0.05,

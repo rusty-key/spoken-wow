@@ -395,19 +395,19 @@ end
 --- then see-through, and a strip of any one colour drew as a bar over whatever lay behind it.
 --- `tint` = { r, g, b }, the vertex colour the page itself is drawn in; nil for none.
 function TextView:SetFadeSource(under, file, coords, tint)
-	self.fadeSource = file and { under = under, file = file, coords = coords, tint = tint } or nil
+	self.fadeSource = file and { under = under, file = file, coords = coords, tint = tint or PLAIN } or nil
 	self:PaintFade()
 end
 
 --- The fade in a colour for each edge, { r, g, b }: the backdrop's there, on a page with no
 --- picture of its own under the words (EllesmereUI's look).
 function TextView:SetFadeColors(top, bottom)
-	self.fadeSource = { colors = { TOP = top, BOTTOM = bottom } }
+	self.fadeSource = { colors = { TOP = top, BOTTOM = bottom }, tint = PLAIN }
 	self:PaintFade()
 end
 
 local function PaintStrip(strip, source)
-	local tint = source.tint or PLAIN
+	local tint = source.tint
 	strip:SetVertexColor(tint[1], tint[2], tint[3])
 	if source.colors then
 		local c = source.colors[strip.fadeEdge or "TOP"]
@@ -474,7 +474,7 @@ function TextView:PaintFade()
 		painted = PaintStrip(strip, source) and painted
 	end
 	self.fadePainted = painted
-	for _, ramp in ipairs(self.ramps) do Gradient(ramp[1], ramp[2], ramp[3], source.tint or PLAIN) end
+	for _, ramp in ipairs(self.ramps) do Gradient(ramp[1], ramp[2], ramp[3], source.tint) end
 	self:UpdateFade()
 end
 
@@ -717,7 +717,7 @@ end
 -- Content
 --------------------------------------------------------------------------------
 
---- What is shown laid out and painted again, in the colours and the width of now.
+--- Lays out and paints what is shown again: a changed colour or width reaches no words already drawn.
 function TextView:Redraw()
 	if self.lastParts then
 		self:SetParts(self.lastParts)

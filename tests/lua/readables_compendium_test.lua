@@ -1767,7 +1767,7 @@ do
     _G.Spoken:SetCompendiumFontSize(12)
 end
 
--- Theme, on Spoken's page: the page built goes dark and back at once.
+-- Theme, on Spoken's page.
 do
     local page, profile = panel.page, env.Addon.db.profile
     local function Light(colour) return colour ~= nil and (colour[1] + colour[2] + colour[3]) / 3 > 0.5 end
@@ -1805,7 +1805,7 @@ do
     profile.CompendiumTheme = "parchment"
     env.Addon:ApplyProfile()
     Expect("Parchment puts the page back", tostring(page.ink == ink) .. " " .. tostring(body.headInk) .. " "
-        .. tostring(body.fadeSource.tint) .. " " .. tostring(page.line:IsShown()), "true nil nil false")
+        .. body.fadeSource.tint[1] .. " " .. tostring(page.line:IsShown()), "true nil 1 false")
     Expect("...its plate as faint as before", plate.alpha, 0.55)
     page.backplate = backplate
     body.SetParts, body.SetText = setParts, setText
