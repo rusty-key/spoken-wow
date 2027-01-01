@@ -985,7 +985,6 @@ Stories:Toggle()
 Expect("...which the minimap menu then opens", tostring(Stories:IsSmall()) .. "|" .. tostring(SpokenCompendium:IsOpen("stories")), "false|true")
 Minimize()
 SpokenCompendium:Open("stories")
--- The stub's Show runs only hooks, not the window's own OnShow.
 SpokenCompendium.window.scripts.OnShow(SpokenCompendium.window)
 Expect("the two are never open together", Stories:IsSmall(), false)
 Minimize()

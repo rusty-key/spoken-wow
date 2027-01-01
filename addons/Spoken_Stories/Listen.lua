@@ -60,7 +60,6 @@ local MUTE = {
 	onClick = function(clip) Stories:Mute(clip.teller, clip.present.header) end,
 }
 
--- Whether Spoken reads, or is about to read, something other than a story.
 local function IsReadingElse()
 	for _, queued in ipairs(Spoken:GetQueue()) do
 		if queued.source ~= Stories.source then return true end
@@ -97,12 +96,11 @@ function Stories:Listen(kind, text, sender, guid, own)
 	end
 	-- Low, as gossip is: a stranger's story waits for nothing of the player's and is dropped for all of it.
 	clip.priority = own and "normal" or "low"
-	-- Marked as it starts, as the queue may yet drop it unheard.
-	clip.startCallback = function() turns:Played(GetTime(), guid, telling, line) end
+	local function Played() turns:Played(GetTime(), guid, telling, line) end
+	-- The queue may yet drop a stranger's line unheard. The player's own was heard by the others near.
+	if own then Played() else clip.startCallback = Played end
 	-- Words alone are worth a place in the queue only where the narrator shows them.
 	if not clip.textOnly or Spoken:ShowsNarratorFor("stories") then self.source:Enqueue(clip, own) end
-	-- The others near heard it, whatever this queue does with it.
-	if own then turns:Played(GetTime(), guid, telling, line) end
 	return true
 end
 
