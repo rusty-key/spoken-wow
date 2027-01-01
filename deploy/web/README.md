@@ -837,8 +837,9 @@ bucket. `DO_USER` and `DO_HOST` are repository secrets. A manual CurseForge uplo
 `CURSEFORGE_TOKEN` in `production`.
 
 **A publish that would empty a pack is refused.** A pack losing more than 5 files and more than 5% of
-them stops the run, since that is what a short sync or pull looks like. If the loss is meant, dispatch
-the workflow by hand with `allow_removals`.
+them stops the run, since that is what a short sync or pull looks like. A quest clip that moved to
+the right sibling pack of the same release is not a loss: the log counts the moves, and View log →
+Pack changes names them. If the loss is meant, dispatch the workflow by hand with `allow_removals`.
 
 **Deploy and the workflow go together.** The workflow file on the default branch must already
 have the `manager_only` and `release_id` inputs, or GitHub rejects the dispatch and every press

@@ -2914,6 +2914,7 @@ const ruRU: Dictionary = {
     versionLabel: "Версия ",
     versionWorkflow: "выбрано процессом выпуска",
     viewLog: "Открыть журнал",
+    packDiff: "Изменения пакета",
     waitingForReview: "Ждут проверки",
     wentWrong: "Что-то пошло не так.",
     whyNotApproved: "Почему не одобрено",
