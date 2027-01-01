@@ -340,12 +340,15 @@ P:RefreshConfig()
 env.Options:UpdateRows()
 local main = _G.SpokenOptionsPanel.layout
 main:Refresh()
-local row
+local themes, offered = 0, 0
 for _, entry in ipairs(main.entries) do
-    if entry.label == env.L.OPT_DUI_THEME then row = entry.frame; break end
+    if entry.label == env.L.OPT_DUI_THEME then
+        themes = themes + 1
+        if entry.frame:IsShown() then offered = offered + 1 end
+    end
 end
-Expect("Spoken's page has no Parchment or Dark for the small window in EllesmereUI's look",
-    row ~= nil and row:IsShown(), false)
+Expect("Spoken's page has no Parchment or Dark for the small window or the Compendium in EllesmereUI's look",
+    themes > 0 and offered, 0)
 
 -- Azeroth's Compendium on a client without the fold template: its own fold button, flat in every
 -- state.
