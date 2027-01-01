@@ -67,6 +67,17 @@ function markedVoice(piece: string): string | undefined {
   return match && match[0] === piece.trim() ? match[1] : undefined;
 }
 
+/** Every marker that hands the line over, and where it stands. One inside a stage direction does not. */
+export function voiceMarkers(text: string): { start: number; end: number; voice: string }[] {
+  let end = 0;
+  return text.split(CUT).flatMap((piece) => {
+    const start = end;
+    end += piece.length;
+    const voice = markedVoice(piece);
+    return voice === undefined ? [] : [{ start, end, voice }];
+  });
+}
+
 // Takes marked with these names already switch voices, so their hashes must not move.
 const HYPHENATED_SLOT = /^[a-z].*-/;
 
