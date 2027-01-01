@@ -1767,6 +1767,42 @@ do
     _G.Spoken:SetCompendiumFontSize(12)
 end
 
+-- Theme, on Spoken's page: the page built goes dark and back at once.
+do
+    local page, profile = panel.page, env.Addon.db.profile
+    local function Light(colour) return colour ~= nil and (colour[1] + colour[2] + colour[3]) / 3 > 0.5 end
+    Expect("the Compendium's pages are on parchment unless the player chooses otherwise",
+        profile.CompendiumTheme .. " " .. tostring(Light(page.ink)), "parchment false")
+
+    local body, ink, redrawn = page.body, page.ink, 0
+    local setParts, setText = body.SetParts, body.SetText
+    body.SetParts = function(...) redrawn = redrawn + 1; return setParts(...) end
+    body.SetText = function(...) redrawn = redrawn + 1; return setText(...) end
+    local source = { under = page.frame, file = "page", coords = { 0, 1, 0, 1 } }
+    page.bgFile, page.bgCoords = source.file, source.coords
+
+    profile.CompendiumTheme = "dark"
+    env.Addon:ApplyProfile()
+    Expect("Dark writes the page, its headings and its words light",
+        tostring(Light(page.ink)) .. " " .. tostring(Light(body.ink)) .. " " .. tostring(Light(body.headInk)), "true true true")
+    Expect("...draws what is on the page again", redrawn, 1)
+    Expect("...draws a plain line for the divider, whose ink is dark", page.line:IsShown(), true)
+    Expect("...and fades the words into a page as dark as the one under them",
+        body.fadeSource.tint ~= nil and body.fadeSource.tint[1] < 0.5, true)
+    local ramp = body.ramps and body.ramps[1]
+    if ramp and ramp[1].gradient and _G.CreateColor then
+        Expect("...the gradient too, which replaces a texture's own tint", ramp[1].gradient.from.r, body.fadeSource.tint[1])
+    end
+
+    profile.CompendiumTheme = "parchment"
+    env.Addon:ApplyProfile()
+    Expect("Parchment puts the page back", tostring(page.ink == ink) .. " " .. tostring(body.headInk) .. " "
+        .. tostring(body.fadeSource.tint) .. " " .. tostring(page.line:IsShown()), "true nil nil false")
+    body.SetParts, body.SetText = setParts, setText
+    page.bgFile, page.bgCoords = nil, nil
+    body:SetFadeSource(nil)
+end
+
 -- Quests completed since the tab was last open.
 do
     local questLog, refresh, drawn = _G.C_QuestLog, B.RefreshReadables, 0

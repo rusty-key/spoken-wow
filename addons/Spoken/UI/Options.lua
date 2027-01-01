@@ -776,6 +776,17 @@ local function Build()
         function(v) Spoken:SetCompendiumFontSize(v) end, nil, Layout.Number)
     Only(size, function() return Compendium() ~= nil end)
     Requires(size, Available, L.REASON_COMPENDIUM_OFF)
+    -- The page of every tab, and Places' panel beside the map. None in EllesmereUI's look, which is
+    -- dark already.
+    local theme = layout:Dropdown(L.OPT_DUI_THEME, nil, { "parchment", "dark" },
+        function() return Addon.db.profile.CompendiumTheme end,
+        function(v)
+            Addon.db.profile.CompendiumTheme = v
+            Compendium().ApplyTheme()
+        end, nil,
+        function(v) return v == "dark" and L.OPT_DUI_THEME_DARK or L.OPT_DUI_THEME_PARCHMENT end)
+    Only(theme, function() return Compendium() ~= nil and not Ellesmere:On() end)
+    Requires(theme, Available, L.REASON_COMPENDIUM_OFF)
     -- In the order of the window's tabs.
     for _, unlock in ipairs({
         { tab = "quests", part = "quests", label = L.OPT_UNLOCK_QUESTS, module = L.OPT_PART_QUESTS },

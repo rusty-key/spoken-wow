@@ -178,12 +178,23 @@ env.SoundQueue:RemoveAllSoundsFromQueue()
 -- The setting, on Spoken's page, for the small window only.
 env.Options:UpdateRows()
 local main = _G.SpokenOptionsPanel.layout
-local function Row(label)
-    for _, entry in ipairs(main.entries) do if entry.label == label then return entry.frame end end
+local function Row(label, which)
+    local found = 0
+    for _, entry in ipairs(main.entries) do
+        if entry.label == label then
+            found = found + 1
+            if found == (which or 1) then return entry.frame end
+        end
+    end
 end
 main:Refresh()
--- Theme, the row the DialogueUI window's Theme shares its name with: the first of the two.
-local row = Row(L.OPT_DUI_THEME)
+-- Three rows are named Theme: the Compendium's, then this window's, then the DialogueUI window's.
+local pages = Row(L.OPT_DUI_THEME)
+pcall(function() pages.layoutChoose("dark") end)
+Expect("the Compendium's Theme darkens its pages and leaves the small window alone",
+    env.Addon.db.profile.CompendiumTheme .. " " .. frame.MinimalBackground, "dark parchment")
+pcall(function() pages.layoutChoose("parchment") end)
+local row = Row(L.OPT_DUI_THEME, 2)
 Expect("Theme is on Spoken's page with the small window chosen", row ~= nil and row:IsShown(), true)
 Expect("...offering Parchment and Dark", row and row.layoutValues and table.concat(row.layoutValues, ","), "parchment,dark")
 pcall(function() row.layoutChoose("dark") end)

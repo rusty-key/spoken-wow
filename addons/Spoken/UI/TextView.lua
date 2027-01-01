@@ -318,12 +318,16 @@ end
 -- The fade at a cut edge
 --------------------------------------------------------------------------------
 
--- Opacity running from `bottom` to `top` up the texture, with whichever call the client has.
-local function Gradient(texture, bottom, top)
+local PLAIN = { 1, 1, 1 }
+
+-- Opacity running from `bottom` to `top` up the texture, with whichever call the client has. In
+-- `tint`, because a gradient replaces the texture's vertex colour.
+local function Gradient(texture, bottom, top, tint)
+	local r, g, b = tint[1], tint[2], tint[3]
 	if texture.SetGradient and CreateColor then
-		texture:SetGradient("VERTICAL", CreateColor(1, 1, 1, bottom), CreateColor(1, 1, 1, top))
+		texture:SetGradient("VERTICAL", CreateColor(r, g, b, bottom), CreateColor(r, g, b, top))
 	elseif texture.SetGradientAlpha then
-		texture:SetGradientAlpha("VERTICAL", 1, 1, 1, bottom, 1, 1, 1, top)
+		texture:SetGradientAlpha("VERTICAL", r, g, b, bottom, r, g, b, top)
 	end
 end
 
@@ -389,8 +393,9 @@ end
 --- `under`, the frame that background fills. Each strip shows the part of it lying under the
 --- strip, so the text dissolves into the page. With no file there are no strips: the page is
 --- then see-through, and a strip of any one colour drew as a bar over whatever lay behind it.
-function TextView:SetFadeSource(under, file, coords)
-	self.fadeSource = file and { under = under, file = file, coords = coords } or nil
+--- `tint` = { r, g, b }, the vertex colour the page itself is drawn in; nil for none.
+function TextView:SetFadeSource(under, file, coords, tint)
+	self.fadeSource = file and { under = under, file = file, coords = coords, tint = tint } or nil
 	self:PaintFade()
 end
 
@@ -402,6 +407,8 @@ function TextView:SetFadeColors(top, bottom)
 end
 
 local function PaintStrip(strip, source)
+	local tint = source.tint or PLAIN
+	strip:SetVertexColor(tint[1], tint[2], tint[3])
 	if source.colors then
 		local c = source.colors[strip.fadeEdge or "TOP"]
 		strip:SetColorTexture(c[1], c[2], c[3], 1)
@@ -467,7 +474,7 @@ function TextView:PaintFade()
 		painted = PaintStrip(strip, source) and painted
 	end
 	self.fadePainted = painted
-	for _, ramp in ipairs(self.ramps) do Gradient(ramp[1], ramp[2], ramp[3]) end
+	for _, ramp in ipairs(self.ramps) do Gradient(ramp[1], ramp[2], ramp[3], source.tint or PLAIN) end
 	self:UpdateFade()
 end
 
@@ -697,11 +704,7 @@ function SpokenTextView.Create(parent, owner)
 		local width = self:GetWidth() or 0
 		-- Taller or shorter too: the words may run past the view now, or fit.
 		if width > 0 and (width ~= view.wrappedAt or (self:GetHeight() or 0) ~= view.wrappedHigh) then
-			if view.lastParts then
-				view:SetParts(view.lastParts)
-			elseif view.lastText then
-				view:SetText(view.lastText)
-			end
+			view:Redraw()
 		end
 	end)
 
@@ -713,6 +716,15 @@ end
 --------------------------------------------------------------------------------
 -- Content
 --------------------------------------------------------------------------------
+
+--- What is shown laid out and painted again, in the colours and the width of now.
+function TextView:Redraw()
+	if self.lastParts then
+		self:SetParts(self.lastParts)
+	elseif self.lastText then
+		self:SetText(self.lastText)
+	end
+end
 
 function TextView:SetText(str)
 	self.lastText = str or ""
