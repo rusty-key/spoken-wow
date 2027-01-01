@@ -38,7 +38,7 @@ from tts_cli.corpus import (DEFAULT_CORPUS_PATH, GENERIC_TYPES, NO_VOICE, SCHEMA
                             load_corpus, write_corpus)
 from tts_cli.flavors import fallback_flavors, is_model_voice
 from tts_cli.games import CLASSIC, DEFAULT_GAME, RETAIL, Tables, team_tables
-from tts_cli.naming import moment_of
+from tts_cli.naming import moment_of, moment_sql
 from tts_cli.npc_bodies import body_name
 from tts_cli.retail_corpus import build_number, load_retail, refuse_retail
 
@@ -955,8 +955,8 @@ def _speaker_rows(cur, t=CLASSIC, lang=LANG):
     native = lang != LANG
     # The first language to have a moment writes its speakers, and may split it by player gender
     # where this one does not, so another language's line is spoken by its moment's speakers.
-    moment = """regexp_replace({}, ':[mf]$', '')""" if native else "{}"
-    key, line_key = moment.format('s."lineId"'), moment.format('l."lineId"')
+    moment = moment_sql if native else str
+    key, line_key = moment('s."lineId"'), moment('l."lineId"')
     lacks_english = f"""and not exists (
                 select 1 from {t.quest_line} e
                  where e."lang" = %(lang)s and e."isCurrent"
@@ -1370,15 +1370,15 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
     conn = connect()
     try:
         with conn, conn.cursor() as cur:
-            # A moment's speakers are written for the first line to have it. A line split by player
-            # gender since has none under its own id, and with none its text would be left out.
+            # A line split by player gender after its speakers were written has none under its own id,
+            # and its text would be left out.
             cur.execute(
-                """select distinct l."lineId", s."npcType", s."npcId", s."race", s."gender",
+                f"""select distinct l."lineId", s."npcType", s."npcId", s."race", s."gender",
                           s."flavor"
                      from "quest_line" l
                      join "quest_line_speaker" s
                        on s."variant" = l."variant"
-                      and regexp_replace(s."lineId", ':[mf]$', '') = regexp_replace(l."lineId", ':[mf]$', '')
+                      and {moment_sql('s."lineId"')} = {moment_sql('l."lineId"')}
                     where l."isCurrent" and l."source" = 'gossip'
                       and ((s."lineId" = l."lineId" and s."lang" = l."lang")
                            or not exists (select 1 from "quest_line_speaker" o

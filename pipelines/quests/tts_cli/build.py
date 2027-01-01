@@ -282,10 +282,10 @@ def build_tables(corpus: dict, ignored=()) -> dict:
     # NPCs two English names, and another order would flip them.
     ranks = {}
 
-    english_lines = len(corpus["lines"])
     english_followups = set()
-    for index, line in enumerate(every_line(corpus)):
-        native = index >= english_lines
+    # English's first: a native line gives way to what English already named.
+    for native, line in [*((False, line) for line in corpus["lines"]),
+                         *((True, line) for line in corpus.get("nativeLines", ()))]:
         base_id, voice = split_voice(line["lineId"])
         if base_id in ignored:
             continue
@@ -362,9 +362,7 @@ def build_tables(corpus: dict, ignored=()) -> dict:
 
         if line["source"] == "accept" and kind in questlog:
             # The addon asks for one giver, and English's is the one its own line is voiced for.
-            if not native:
-                questlog[kind][line["questId"]] = line["npcId"]
-            elif not any(line["questId"] in givers for givers in questlog.values()):
+            if not native or not any(line["questId"] in givers for givers in questlog.values()):
                 questlog[kind][line["questId"]] = line["npcId"]
 
         if line.get("npcBody") and kind == "creature":

@@ -1,6 +1,5 @@
 """Lines a language has and English lacks: its packs voice them, and no English table or export
 holds their words."""
-import contextlib
 import json
 import os
 import shutil
@@ -216,27 +215,10 @@ def test_its_speaker_is_named_in_the_packs_language():
         "npc_name_lookups": ("NPCNameLookupByNPCID", {9: "한국인", 7: "주는 이"})}
 
 
-class Uncommitted:
-    """corpus_db.connect()'s answer over the test's own cursor, which nothing commits."""
-    def __init__(self, cur):
-        self.cur = cur
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        return False
-
-    def cursor(self):
-        return contextlib.nullcontext(self.cur)
-
-    def close(self):
-        pass
-
-
 def exported(cur, monkeypatch, tmp_path, lang):
+    from test_retail_corpus import Uncommitted
     from tts_cli import corpus_db
-    monkeypatch.setattr(corpus_db, "connect", lambda: Uncommitted(cur))
+    monkeypatch.setattr(corpus_db, "connect", lambda: Uncommitted(cur.connection))
     corpus_db.export_gossip_text(str(tmp_path), str(tmp_path / "aliases.json"), verbose=False)
     return (tmp_path / f"{lang}.lua").read_text(encoding="utf-8")
 
