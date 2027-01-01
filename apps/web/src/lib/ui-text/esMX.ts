@@ -489,6 +489,9 @@ const esMX: Dictionary = {
         corpusSays: "El corpus dice",
         rescued:
           "Esta línea no tiene voz hoy porque su texto contiene uno de {chars}. Si lo guardas, ya se podrá generar.",
+        changeVoice: "Cambiar la voz {voice}",
+        unknownVoice: "{voice} no es una de las voces de tu equipo. Haz clic en ella para elegir una.",
+        voicesFailed: "No se pudieron cargar las voces, así que aquí no se puede cambiar una voz marcada. Vuelve a abrir este diálogo para intentarlo de nuevo.",
         genderedChild: "Esto se ramifica según el género de quien lee: cada lado de esta línea recibe sus propias palabras.",
         cue: "{cue} se envía como acotación. Con fish.audio S3, una acotación en inglés como [hiccup] o [muttering] se interpreta mejor. VoiceStudio lee en voz alta una acotación entre corchetes.",
         genderedParent:

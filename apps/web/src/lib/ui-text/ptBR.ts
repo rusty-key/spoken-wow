@@ -489,6 +489,9 @@ const ptBR: Dictionary = {
         corpusSays: "O corpus diz",
         rescued:
           "Esta fala não é dublada hoje porque o texto dela traz um destes caracteres: {chars}. Salvar a torna possível de gerar.",
+        changeVoice: "Trocar a voz {voice}",
+        unknownVoice: "{voice} não é uma das vozes da sua equipe. Clique nela para escolher uma.",
+        voicesFailed: "Não foi possível carregar as vozes, então uma voz marcada não pode ser trocada aqui. Reabra esta janela para tentar de novo.",
         genderedChild: "Isso ramifica pelo gênero de quem lê: cada lado desta fala ganha as suas próprias palavras.",
         cue: "{cue} é enviado como indicação de cena. No fish.audio S3, uma indicação em inglês como [hiccup] ou [muttering] é interpretada melhor. O VoiceStudio lê em voz alta uma indicação entre colchetes.",
         genderedParent:

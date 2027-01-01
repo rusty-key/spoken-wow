@@ -512,6 +512,9 @@ export const EN = {
         corpusSays: "The corpus says",
         rescued:
           "This line is not voiced today because its text holds one of {chars}. Saving this makes it generatable.",
+        changeVoice: "Change the voice {voice}",
+        unknownVoice: "{voice} is not one of your team's voices. Click it to choose one.",
+        voicesFailed: "The voices could not be loaded, so a marked voice cannot be changed here. Reopen this dialog to try again.",
         genderedChild: "This branches on the reader's gender: each side of this line gets its own words.",
         cue: "{cue} is voiced as a cue. On fish.audio S3, an English cue such as [hiccup] or [muttering] is performed better. VoiceStudio reads a bracketed cue aloud.",
         genderedParent:

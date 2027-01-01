@@ -67,14 +67,32 @@ function markedVoice(piece: string): string | undefined {
   return match && match[0] === piece.trim() ? match[1] : undefined;
 }
 
+/** Every marker that hands the line over, and where it stands. One inside a stage direction does not. */
+export function voiceMarkers(text: string): { start: number; end: number; voice: string }[] {
+  let end = 0;
+  return text.split(CUT).flatMap((piece) => {
+    const start = end;
+    end += piece.length;
+    const voice = markedVoice(piece);
+    return voice === undefined ? [] : [{ start, end, voice }];
+  });
+}
+
+export function markerText(voice: string): string {
+  return `_${voice}_`;
+}
+
+/** Whether a marker put at `start`, with a space after it, would hand the line over. */
+export function markerCanStartAt(text: string, start: number): boolean {
+  const sample = `${text.slice(0, start)}${markerText("a")} ${text.slice(start)}`;
+  return voiceMarkers(sample).some((found) => found.start === start);
+}
+
 // Takes marked with these names already switch voices, so their hashes must not move.
 const HYPHENATED_SLOT = /^[a-z].*-/;
 
 export function hasPreviouslyLiteralMarker(text: string): boolean {
-  return text.includes("_") && text.split(CUT).some((piece) => {
-    const slot = markedVoice(piece);
-    return slot !== undefined && !HYPHENATED_SLOT.test(slot);
-  });
+  return text.includes("_") && voiceMarkers(text).some(({ voice }) => !HYPHENATED_SLOT.test(voice));
 }
 
 /** The race a slot is cast from, which is what an accent direction is keyed by. */
