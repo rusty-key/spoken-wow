@@ -5,6 +5,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 ## Unreleased
 
 - **More voiced greetings play,** such as Varimathras's in Korean. *([eungkyu](https://github.com/eungkyu))*
+- **With the controller UI on, clicking a dropdown in Spoken's settings opens a single list.** So does
+  clicking the Compendium's filter. *([iwatkot](https://github.com/iwatkot))*
 - **An NPC you talk to as another line starts no longer greets you over it.**
   *([rusty-key](https://github.com/rusty-key))*
 

@@ -6,10 +6,11 @@
  * language belongs to, and one sent here replaces the text already kept, so whoever sent them
  * has to be someone we can ask. Rows shared with no account only fill gaps.
  */
+import { languageName, otherLanguage } from "@/lib/broadcast/language";
 import { relinkGossip } from "@/lib/broadcast/relink";
-import { isBroadcastRow, readsLikeEnglish, recordUpload, uniqueById } from "@/lib/broadcast/store";
+import { isBroadcastRow, recordUpload, uniqueById } from "@/lib/broadcast/store";
 import { DEFAULT_GAME, isGame } from "@/lib/game";
-import { isClientLang } from "@/lib/lang";
+import { BASE_LANG, isClientLang, langName } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { currentSession } from "@/lib/session";
 
@@ -37,9 +38,12 @@ export async function POST(request: Request) {
   }
 
   const texts = uniqueById(body.texts.filter(isBroadcastRow));
-  if (await readsLikeEnglish(game, lang, texts)) {
+
+  // An unsure one the page has asked the player about, so it is taken.
+  const other = otherLanguage(lang, texts);
+  if (other?.sure) {
     return Response.json(
-      { error: "these read like English -- pick the cache from the folder named for this language" },
+      { error: `these read like ${languageName(other.language, BASE_LANG)}, not ${langName(lang)} -- pick the language of the folder they came from` },
       { status: 400 },
     );
   }

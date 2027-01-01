@@ -1765,8 +1765,10 @@ client ships almost none of the table, so every greeting a player sees passes th
 `DBCache.bin` and its per-session `DBCache.bin<n>.tmp` files from signed-in players, reads them
 in the browser (`apps/web/src/lib/broadcast/cache.ts`) and posts only the BroadcastText rows to
 `/api/broadcast-text`. A cache says nothing about its language except the folder it sat in, so
-the player picks it, and a non-English upload that mostly matches English under the same ids is
-refused.
+the page fills the language in from the words, and the player can change it
+(`apps/web/src/lib/broadcast/language.ts`). An upload whose words are mostly in another language
+is refused; with only a line or two to go on, the page asks the player instead. esES and esMX, or
+zhCN and zhTW, are not told apart, so for those, and for too little text, the player picks.
 
 Spoken Manager's **Send What Spoken Collects** sends those rows anonymously through
 `/api/contributions/batch`, with the same per-install and IP limits as gathered lines. A
@@ -1777,7 +1779,7 @@ because a session's cache grows all through it and each upload counts against th
 Nobody can be asked about a shared row, so `broadcast_text_share` (migration 0192) keeps the
 install that filled each one and the build it read it from. When a shared row is wrong, that
 names the other rows the install sent; a row still shared has no `build` in `broadcast_text`.
-A share is not checked against English: it holds only the rows new since the last, too few to
+A share is not checked for its language: it holds only the rows new since the last, too few to
 tell a mislabelled cache from a few untranslated rows.
 
 A row's text is replaced only by one from the same or a newer client build, because a hotfix
