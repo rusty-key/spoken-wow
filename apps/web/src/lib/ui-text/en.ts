@@ -33,6 +33,7 @@ export const EN = {
       places: "Places",
       bosses: "Bosses",
       readables: "Readables",
+      stories: "Stories",
       contribute: "Contribute",
     },
   },

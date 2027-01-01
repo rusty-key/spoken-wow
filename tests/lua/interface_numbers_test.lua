@@ -40,7 +40,7 @@ local function Check(where, line)
 end
 
 local FOLDERS = { "Spoken", "Spoken_Quests", "Spoken_Places", "Spoken_Readables", "Spoken_Developer",
-    "SpokenContributions", "SpokenPlacesAudio", "SpokenReadablesAudio", "Spoken_Bosses", "SpokenBossesAudio", "Spoken_Stories" }
+    "SpokenContributions", "SpokenPlacesAudio", "SpokenReadablesAudio", "Spoken_Bosses", "SpokenBossesAudio", "Spoken_Stories", "SpokenStoriesAudio" }
 -- Spoken and the four modules load on Retail; the sound packs, all Classic's, must not.
 local RETAIL = { Spoken = true, Spoken_Quests = true, Spoken_Places = true, Spoken_Readables = true, Spoken_Bosses = true }
 local SUFFIXES = { "", "_Vanilla", "_TBC" }

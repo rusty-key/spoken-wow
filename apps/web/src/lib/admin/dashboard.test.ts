@@ -4,6 +4,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { closeDb } from "@/lib/db";
 import { asSystem, ownTeam, testUser } from "@/lib/teams/testing";
 
+import { sectionsOf } from "@/lib/releases/sections";
+
 import { dashboard } from "./dashboard";
 
 describe("dashboard", () => {
@@ -31,20 +33,20 @@ describe("dashboard", () => {
          ('quests', 'wrong_voice', 'dashboard-test 3', 'deDE', 'fixed', $1)`,
       [de.team],
     );
-    const before = await dashboard("deDE", ["audio", "text"]);
+    const before = await dashboard("deDE", ["audio", "text"], sectionsOf("deDE", "classic"));
     expect(before.reports.pronunciation).toBeGreaterThanOrEqual(2);
     expect(before.reports.wrong_voice).toBe(0);
     expect(before.release).toHaveLength(4);
   });
 
   it("counts this week's takes from the activity log", async () => {
-    const start = (await dashboard("deDE", ["audio"])).week.takes;
+    const start = (await dashboard("deDE", ["audio"], ["quests"])).week.takes;
     await asSystem.query(
       `insert into "activity" ("lang", "kind", "source", "subject", "detail", "teamId")
        values ('deDE', 'take.generated', 'quests', 'dashboard-test', '{"version":1}', $1)`,
       [de.team],
     );
-    expect((await dashboard("deDE", ["audio"])).week.takes).toBe(start + 1);
+    expect((await dashboard("deDE", ["audio"], ["quests"])).week.takes).toBe(start + 1);
   });
 
   it("counts only the report queues the viewer works, as /reports shows them", async () => {
@@ -54,9 +56,9 @@ describe("dashboard", () => {
          ('quests', 'wrong_text', 'dashboard-test audio', 'deDE', 'open', 'audio', $1)`,
       [de.team],
     );
-    const both = (await dashboard("deDE", ["audio", "text"])).reports.wrong_text;
-    expect((await dashboard("deDE", ["audio"])).reports.wrong_text).toBe(both - 1);
-    expect((await dashboard("deDE", [])).reports.wrong_text).toBe(0);
+    const both = (await dashboard("deDE", ["audio", "text"], ["quests"])).reports.wrong_text;
+    expect((await dashboard("deDE", ["audio"], ["quests"])).reports.wrong_text).toBe(both - 1);
+    expect((await dashboard("deDE", [], ["quests"])).reports.wrong_text).toBe(0);
   });
 
   it("counts somebody who holds admin as able to do what admin includes", async () => {
@@ -66,7 +68,7 @@ describe("dashboard", () => {
         `insert into "team_member" ("teamId", "userId", "lang", "capability") values ($1, $2, 'deDE', 'admin')`,
         [de.team, user.id],
       );
-      const { holders } = await dashboard("deDE", ["audio"]);
+      const { holders } = await dashboard("deDE", ["audio"], ["quests"]);
       for (const capability of ["edit", "regenerate", "admin"] as const) {
         expect(holders[capability].map((h) => h.id)).toContain(user.id);
       }

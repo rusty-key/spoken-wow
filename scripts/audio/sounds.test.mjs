@@ -111,6 +111,29 @@ for (const section of ["readables", "quests", "bosses"]) {
   });
 }
 
+test("a stories release holds the clips current stories have, each as one file", { skip }, () => {
+  const { sql, lit } = seed;
+  const story = `s${randomInt(1e9)}`;
+  const gone = `${story}-gone`;
+  const line = (id, text) => ({ id, ...text });
+  const doc = { title: "T", teller: "horde", parts: [{ title: "P", lines: [line("aaaaaaaa", { say: "One. Two." }), line("bbbbbbbb", { emote: "nods." })] }] };
+  for (const [id, archived] of [[story, "null"], [gone, "now()"]]) {
+    sql(`insert into "story" ("id", "archivedAt") values (${lit(id)}, ${archived})`);
+    sql(`insert into "story_version" ("storyId", "lang", "version", "isCurrent", "doc", "origin")
+         values (${lit(id)}, 'enUS', 1, true, ${lit(JSON.stringify(doc))}, 'uploaded')`);
+    seed.onCleanup(`delete from "story" where "id" = ${lit(id)}`);
+    seed.onCleanup(`delete from "story_version" where "storyId" = ${lit(id)}`);
+  }
+  const take = (sha256, id, key, teller) =>
+    seed.take({ source: "stories", lang, team: b.id, sha256, file: `${id}/${key}-${teller}`, lineId: `st:${id}:${key}:${teller}` });
+  take(A_SHA, story, "aaaaaaaa", "orc-male");
+  take(B_SHA, story, "aaaaaaaa", "human-male"); // the other side
+  take(C_SHA, story, "bbbbbbbb", "orc-male"); // an emote now
+  take(R_SHA, story, "cccccccc", "orc-male"); // cut from the story
+  take(OLD_SHA, gone, "aaaaaaaa", "orc-male"); // archived
+  assert.deepEqual(listing("stories", b), [`blobs/takes/${A_SHA}`]);
+});
+
 test("a voice actor team's release points each recorded line at its recording's Ogg", { skip }, async () => {
   const archive = createServer((_request, response) => response.writeHead(200, { "content-length": "10" }).end());
   await new Promise((resolve) => archive.listen(0, "127.0.0.1", resolve));

@@ -51,6 +51,7 @@ const files = builds();
 
 test("the scan follows a release into its builds and their data", () => {
   for (const file of ["pipelines/readables/tools/lib/lookup.mjs", "pipelines/places/tools/bosses/build-lookup.mjs",
+    "pipelines/places/tools/stories/build-lookup.mjs",
     "pipelines/quests/tts_cli/build.py", "addons/Spoken_Quests/Data/Compendium.lua"]) assert.ok(files.has(file), file);
 });
 

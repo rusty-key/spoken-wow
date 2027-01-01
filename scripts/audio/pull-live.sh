@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fetch the archived takes a section's pack is built from, and no others.
 #
-#   scripts/audio/pull-live.sh <quests|places|readables|bosses>
+#   scripts/audio/pull-live.sh <quests|places|readables|bosses|stories>
 #   scripts/audio/pull-live.sh <section> <lang>   another language's pack
 #   scripts/audio/pull-live.sh <section> <lang> recorded
 #                                                 the voice actors' live recordings instead,
@@ -28,7 +28,7 @@
 #   SPOKEN_ARCHIVE_URL          the archive bucket's public address, when it has the clips
 set -euo pipefail
 
-section=${1:?usage: pull-live.sh <quests|places|readables|bosses> [lang]}
+section=${1:?usage: pull-live.sh <quests|places|readables|bosses|stories> [lang]}
 # A language's takes live under <lang>/ in the same archive, and the list sounds.mjs prints
 # already carries that prefix, so the rsync below is the same for every language and lands
 # them beside English's rather than over them.
@@ -41,9 +41,9 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 what=${3:-takes}
 case "$what" in
   takes) lister="$root/scripts/audio/sounds.mjs"; next="make $section-sounds";;
-  # No bosses-package-acted exists, so a bosses pull of recordings names no next step.
+  # Neither has a -package-acted target, so their pulls of recordings name no next step.
   recorded) lister="$root/scripts/audio/acted.mjs"; next="make $section-package-acted"
-    [ "$section" = bosses ] && next="";;
+    case "$section" in bosses|stories) next="";; esac;;
   *) echo "usage: pull-live.sh <section> [lang] [recorded]" >&2; exit 2;;
 esac
 # Where sounds.mjs reads the archive from, including its SPOKEN_<SECTION>_AUDIO_HISTORY

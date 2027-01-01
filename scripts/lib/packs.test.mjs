@@ -1,10 +1,11 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  SECTIONS,
   actedFolder, derivedFolders, describeFolder, englishFolder, LEGACY_PACK_ID, PACK_ID, teamFolder,
   changelogSection, findPack, isLanguageHeading, managerFolders, loadPacks, metaFor, MIN_SPOKEN, packsFor,
 } from "./packs.mjs";
@@ -177,7 +178,7 @@ test("manager may only be true", () => {
 });
 
 test("every section names the oldest Spoken its packs need", () => {
-  for (const section of ["quests", "places", "readables", "bosses"]) assert.match(MIN_SPOKEN[section], /^\d+\.\d+\.\d+$/);
+  for (const section of SECTIONS) assert.match(MIN_SPOKEN[section], /^\d+\.\d+\.\d+$/);
 });
 
 test("the bosses pack is SpokenBossesAudio, and a language's is that plus its code", () => {
@@ -192,6 +193,13 @@ test("the bosses pack is SpokenBossesAudio, and a language's is that plus its co
   assert.equal(german.folder, "SpokenBossesAudio_deDE");
   assert.equal(german.tag, "bosses-audio-deDE/v1.0.0");
   assert.deepEqual(managerFolders(packs), [{ folder: "SpokenBossesAudio", section: "bosses", lang: "enUS" }]);
+});
+
+test("the stories pack is the Manager's alone, for the client its module loads on", () => {
+  const packs = loadPacks().filter((pack) => pack.section === "stories");
+  assert.deepEqual(packs.map((p) => [p.folder, p.lang, p.manager, p.github, p.curseforge ?? null]), [["SpokenStoriesAudio", "enUS", true, false, null]]);
+  const interfaceLine = (folder) => /^## Interface:.*$/m.exec(readFileSync(new URL(`../../addons/${folder}/${folder}.toc`, import.meta.url), "utf8"))[0];
+  assert.equal(interfaceLine("SpokenStoriesAudio"), interfaceLine("Spoken_Stories"));
 });
 
 test("the English bosses pack is its own CurseForge project, apart from the places pack", () => {

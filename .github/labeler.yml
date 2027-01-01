@@ -41,6 +41,7 @@
   - changed-files:
       - any-glob-to-any-file:
           - addons/Spoken_Stories/**
+          - addons/SpokenStoriesAudio/**
           - pipelines/places/tools/stories/**
 
 # Issues opened from the API request form carry it too, and the sweep still classifies them.

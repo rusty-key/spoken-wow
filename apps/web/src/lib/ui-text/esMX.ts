@@ -25,6 +25,7 @@ const esMX: Dictionary = {
       places: "Lugares",
       bosses: "Jefes",
       readables: "Libros",
+      stories: "Relatos",
       contribute: "Contribuir",
     },
   },

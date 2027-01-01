@@ -25,6 +25,7 @@ const esES: Dictionary = {
       places: "Zonas",
       bosses: "Jefes",
       readables: "Libros",
+      stories: "Relatos",
       contribute: "Contribuir",
     },
   },

@@ -15,7 +15,7 @@ import { viewersIn } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
 import { can, CAPABILITIES, isAdmin, type Capability } from "@/lib/permissions";
 import { pendingBySection } from "@/lib/releases/pending";
-import { RELEASE_SECTIONS, type PendingView, type ReleaseSection } from "@/lib/releases/sections";
+import type { PendingView, ReleaseSection } from "@/lib/releases/sections";
 import type { Category, Queue } from "@/lib/reports/reports";
 import { openReportCounts } from "@/lib/reports/store";
 import { readAs } from "@/lib/teams/store";
@@ -51,10 +51,13 @@ const RECENT_RUNS = 6;
 
 const WEEK = `now() - interval '7 days'`;
 
-/** `queues` are the report queues the viewer triages, as /reports lists them for the same viewer. */
-export async function dashboard(lang: Lang, queues: readonly Queue[]): Promise<Dashboard> {
+/**
+ * `queues` are the report queues the viewer triages, as /reports lists them for the same viewer, and
+ * `sections` the ones they may release (releases/access.ts).
+ */
+export async function dashboard(lang: Lang, queues: readonly Queue[], sections: readonly ReleaseSection[]): Promise<Dashboard> {
   const [pending, contributions, reports, ranking, grants, week, recent] = await Promise.all([
-    pendingBySection(lang),
+    pendingBySection(lang, sections),
     pendingCounts(lang),
     openReportCounts(lang, queues),
     missingAudioRanking(lang),
@@ -76,7 +79,7 @@ export async function dashboard(lang: Lang, queues: readonly Queue[]): Promise<D
   }
 
   return {
-    release: RELEASE_SECTIONS.map((section) => ({ ...pending[section], section })),
+    release: sections.map((section) => ({ ...pending[section]!, section })),
     contributions,
     reports,
     missing: {

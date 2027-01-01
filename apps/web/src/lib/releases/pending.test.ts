@@ -157,7 +157,7 @@ describe("pendingChanges", () => {
         await recordActivity({ kind: "name.edited", lang: "deDE", actorId: null, subject, detail: { version: 2 } });
       }
     });
-    expect(added).toEqual({ places: 1, quests: 2, readables: 0, bosses: 0 });
+    expect(added).toEqual({ places: 1, quests: 2, readables: 0, bosses: 0, stories: 0 });
   });
 
   it("counts an ignore set in every language, in the section it belongs to", async () => {
@@ -165,7 +165,7 @@ describe("pendingChanges", () => {
     const added = await textChangesAddedBy(() =>
       recordActivity({ kind: "ignore.set", lang: null, actorId: null, source: "quests", subject: line, lineId: line, detail: {} }),
     );
-    expect(added).toEqual({ places: 0, quests: 1, readables: 0, bosses: 0 });
+    expect(added).toEqual({ places: 0, quests: 1, readables: 0, bosses: 0, stories: 0 });
   });
 
   it("counts a line edited and then cut again once, as its new audio", async () => {
@@ -385,5 +385,65 @@ describe("pendingChanges for a voice actor team", () => {
       expect.objectContaining({ file: "only", lineId: "q:only:accept", version: 1, kind: "restored", at: new Date(after).toISOString() }),
     ]);
     expect(view.count).toBe(1);
+  });
+});
+
+describe("the stories' pending changes", () => {
+  const STORY = "pending-story-test";
+  let en: Awaited<ReturnType<typeof ownTeam>>;
+
+  beforeAll(async () => {
+    en = await ownTeam("enUS");
+    const doc = {
+      title: "The Wolf",
+      teller: "horde",
+      parts: [{ title: "Dusk", lines: [{ id: "aaaaaaaa", say: "A wolf." }, { id: "bbbbbbbb", emote: "nods." }] }],
+    };
+    await asSystem.query(`insert into "story" ("id") values ($1)`, [STORY]);
+    await asSystem.query(
+      `insert into "story_version" ("storyId", "lang", "version", "isCurrent", "doc", "origin") values ($1, 'enUS', 1, true, $2, 'uploaded')`,
+      [STORY, JSON.stringify(doc)],
+    );
+    for (const clip of ["aaaaaaaa:orc-male", "aaaaaaaa:human-male", "bbbbbbbb:orc-male", "cccccccc:orc-male"]) {
+      await asSystem.query(
+        `insert into "take" ("source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes", "createdAt", "teamId")
+         values ('stories', 'enUS', $1, $2, 1, true, 'generated', 1, $3, $4)`,
+        [`${STORY}/${clip.replace(":", "-")}`, `st:${STORY}:${clip}`, after, en.team],
+      );
+    }
+  });
+
+  afterAll(async () => {
+    await asSystem.query(`delete from "take" where "file" like $1`, [`${STORY}/%`]);
+    await asSystem.query(`delete from "activity" where "subject" = $1`, [STORY]);
+    await asSystem.query(`delete from "story_version" where "storyId" = $1`, [STORY]);
+    await asSystem.query(`delete from "story" where "id" = $1`, [STORY]);
+    await en.restore();
+    await closeDb();
+  });
+
+  const ours = async () =>
+    (await pendingChanges("stories", "enUS", CUTOFF)).changes.filter((change) => change.file.startsWith(STORY));
+
+  it("are the clips the pack would hold, titled by their story", async () => {
+    expect((await ours()).map(({ file, title, text }) => ({ file, title, text }))).toEqual([
+      { file: `${STORY}/aaaaaaaa-orc-male`, title: "The Wolf", text: "A wolf." },
+    ]);
+  });
+
+  it("drop an archived story's clips, and count its archiving but no edit of its words", async () => {
+    const changes = async () => (await pendingChanges("stories", "enUS", CUTOFF, { list: false })).textChanges;
+    const log = (kind: "text.edited" | "story.archived") =>
+      asSystem.query(
+        `insert into "activity" ("at", "lang", "kind", "source", "subject", "detail", "teamId") values ($1, 'enUS', $2, 'stories', $3, '{}', $4)`,
+        [after, kind, STORY, en.team],
+      );
+    const start = await changes();
+    await log("text.edited");
+    expect(await changes()).toBe(start);
+    await log("story.archived");
+    expect(await changes()).toBe(start + 1);
+    await asSystem.query(`update "story" set "archivedAt" = now() where "id" = $1`, [STORY]);
+    expect(await ours()).toEqual([]);
   });
 });

@@ -1,9 +1,10 @@
-import type { Lang } from "@/lib/lang";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
+import { BASE_LANG, type Lang } from "@/lib/lang";
 
 import type { RunProgress } from "./log";
 
 /** Browser-safe: the panel imports it, and store.ts is server-only. */
-export const RELEASE_SECTIONS = ["quests", "places", "readables", "bosses"] as const;
+export const RELEASE_SECTIONS = ["quests", "places", "readables", "bosses", "stories"] as const;
 
 export type ReleaseSection = (typeof RELEASE_SECTIONS)[number];
 
@@ -13,6 +14,7 @@ export const SECTION_LABELS: Record<ReleaseSection, string> = {
   places: "Places",
   readables: "Readables",
   bosses: "Bosses",
+  stories: "Stories",
 };
 
 export function isReleaseSection(value: unknown): value is ReleaseSection {
@@ -26,6 +28,11 @@ export function isReleaseSection(value: unknown): value is ReleaseSection {
  */
 export const TEAM_RELEASES_CLOSED =
   "Releases for your team are not open on this site yet; your takes stay on the site.";
+
+/** The sections with a pack in `lang`. Stories are told in English, on Classic, and have none elsewhere. */
+export function sectionsOf(lang: Lang, game: Game): ReleaseSection[] {
+  return RELEASE_SECTIONS.filter((section) => section !== "stories" || (lang === BASE_LANG && game === DEFAULT_GAME));
+}
 
 export const RELEASE_BUMPS = ["patch", "minor", "major"] as const;
 
@@ -214,6 +221,6 @@ export type ReleaseView = {
    * press while another release runs waits its turn rather than being refused.
    */
   onDroplet: boolean;
-  /** Per section: what a release would send that players do not have yet. */
-  pending: Record<string, PendingView>;
+  /** Per section the viewer may release: what it would send that players do not have yet. */
+  pending: Partial<Record<ReleaseSection, PendingView>>;
 };

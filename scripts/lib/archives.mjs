@@ -16,7 +16,8 @@ export const ENCODING_PROFILE = PLAIN;
 
 // Where a section's build keeps its Oggs between runs, one folder per profile: a cache, not a
 // record. Quests' is scripts/quests/package-audio.sh's, by language and keyed on each master's md5
-// (CACHE_ROOT moves it); the others' are sounds.mjs's, keyed on its SHA-256, and Bosses share Places'.
+// (CACHE_ROOT moves it); the others' are sounds.mjs's, keyed on its SHA-256, and
+// Bosses and Stories share Places'.
 export function encodesOf(section, lang = "enUS", profile = ENCODING_PROFILE) {
   if (section === "quests") {
     const root = process.env.CACHE_ROOT ?? join(ROOT, "pipelines/quests/audio-transcoded");
@@ -26,9 +27,12 @@ export function encodesOf(section, lang = "enUS", profile = ENCODING_PROFILE) {
   return join(ROOT, "pipelines", pipeline, "audio-transcoded", profile);
 }
 
-// Bosses have no pipeline of their own: their takes sit beside places', in a directory of their
-// own (apps/web/src/lib/takes/adapters.ts says the same).
-const DEFAULTS = { bosses: join(ROOT, "pipelines", "places", "bosses-audio-history") };
+// Bosses and stories have no pipeline of their own: their takes sit beside places', each in a
+// directory of its own (apps/web/src/lib/takes/adapters.ts says the same).
+const DEFAULTS = {
+  bosses: join(ROOT, "pipelines", "places", "bosses-audio-history"),
+  stories: join(ROOT, "pipelines", "places", "stories-audio-history"),
+};
 
 export function archiveOf(section) {
   return process.env[`SPOKEN_${section.toUpperCase()}_AUDIO_HISTORY`]

@@ -245,12 +245,12 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        {RELEASE_SECTIONS.map((section) => (
+        {RELEASE_SECTIONS.filter((section) => view.pending[section]).map((section) => (
           <SectionCard
             key={section}
             section={section}
             lang={lang}
-            pending={view.pending[section]}
+            pending={view.pending[section]!}
             icon={icons[section] ?? null}
             // A new icon is something to release, so the cards ask again once one is set.
             onIconChange={() => void refresh()}

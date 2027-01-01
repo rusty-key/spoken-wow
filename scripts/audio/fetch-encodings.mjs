@@ -82,8 +82,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const lang = process.argv.find((arg) => arg.startsWith("--lang="))?.slice(7) || "enUS";
   const team = process.argv.find((arg) => arg.startsWith("--team="))?.slice(7) || null;
   const section = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
-  if (!["quests", "places", "readables", "bosses"].includes(section)) {
-    console.error("usage: fetch-encodings.mjs [--lang=<code>] [--team=<slug>] <quests|places|readables|bosses>");
+  if (!["quests", "places", "readables", "bosses", "stories"].includes(section)) {
+    console.error("usage: fetch-encodings.mjs [--lang=<code>] [--team=<slug>] <quests|places|readables|bosses|stories>");
     process.exit(2);
   }
   const base = process.env.SPOKEN_ARCHIVE_URL;

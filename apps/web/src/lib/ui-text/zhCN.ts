@@ -25,6 +25,7 @@ const zhCN: Dictionary = {
       places: "地点",
       bosses: "首领",
       readables: "书籍",
+      stories: "故事",
       contribute: "投稿",
     },
   },
