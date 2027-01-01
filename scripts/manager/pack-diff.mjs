@@ -12,7 +12,9 @@ const PIECES = "generated/sound_pieces_table.lua";
 function questPack(given, fields) {
   const pack = describeFolder(given.folder);
   if (pack?.section !== "quests" || !QUEST_PACKS.has(pack.pack) || fields.clients) return null;
-  if (pack.lang !== fields.lang || pack.pack !== fields.pack || pack.slug !== (fields.team?.slug ?? null)) return null;
+  if (pack.lang !== fields.lang || pack.pack !== fields.pack) return null;
+  // An unofficial team is listed by its slug even where its plain folders carry none.
+  if (pack.slug !== null && pack.slug !== fields.team?.slug) return null;
   return pack;
 }
 
@@ -99,6 +101,13 @@ export async function comparePacks(candidates, { distDir, questSides, reportPath
     }
   }
   return diffs;
+}
+
+/** How many of a pack's files moved, by the pack they moved to. */
+export function movedFiles({ paths }) {
+  const moved = new Map();
+  for (const { kind, to } of paths) if (kind === "moved") moved.set(to, (moved.get(to) ?? 0) + 1);
+  return moved;
 }
 
 function showClips(paths) {

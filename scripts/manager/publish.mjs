@@ -25,7 +25,7 @@ import { readPointer } from "../lib/clip-pointer.mjs";
 import { archiveBase, fetchRetrying } from "../lib/download.mjs";
 import { describeFolder, LEGACY_PACK_ID, PACK_ID } from "../lib/packs.mjs";
 import { buildManifest, caseDuplicate, hashFolder, revOf } from "./manifest.mjs";
-import { comparePacks, formatPackDiff } from "./pack-diff.mjs";
+import { comparePacks, formatPackDiff, movedFiles } from "./pack-diff.mjs";
 import { iconPath } from "./pack-icon.mjs";
 import { bumpVersion, tocVersion, withTocVersion } from "./pack-version.mjs";
 import { buildReleaseNotes } from "./release-notes.mjs";
@@ -323,7 +323,8 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
   if (reportPath) await writeFile(reportPath, formatPackDiff(diffs));
 
   const blocked = [];
-  for (const [i, { folder, before: count, diff }] of diffs.entries()) {
+  for (const [i, packDiff] of diffs.entries()) {
+    const { folder, before: count, diff } = packDiff;
     const { files, before, requires, fromToc, entry, fields } = candidates[i];
     const requirementsChanged = Boolean(entry && entry.requires.Spoken !== requires.Spoken);
     if (diff.same && entry && !requirementsChanged) {
@@ -336,6 +337,9 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
       continue;
     }
     log(`${folder}: +${diff.added} ~${diff.changed} -${diff.removed}`);
+    // The build and the comparison read the same faction data, so a bad export's moves pass the
+    // loss check: this line is where whoever releases can see them.
+    for (const [to, files] of movedFiles(packDiff)) log(`${folder}: ${files} files moved to ${to}`);
     if (!allowRemovals && diff.lost > MAX_REMOVED_FILES && diff.lost > count * MAX_REMOVED_SHARE) {
       blocked.push(`${folder} would lose ${diff.lost} of its ${count} files`);
     }

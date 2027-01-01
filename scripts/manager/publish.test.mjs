@@ -155,6 +155,28 @@ test("the release keeps quest clips reclassified from Shared to their faction", 
   assert.deepEqual(out.changed, [shared.folder, alliance.folder]);
 });
 
+test("an unofficial team's plain packs keep clips that move between them", async () => {
+  const store = memoryStore();
+  await initialQuestPublish(store);
+  const team = { slug: "plpl", name: "Polish", official: false };
+  const out = await run(store, distOf({
+    [shared.folder]: questFiles(shared, []),
+    [alliance.folder]: questFiles(alliance, questIds),
+  }), { packs: [{ ...shared, team }, { ...alliance, team }], questSides, now: new Date("2026-01-02T00:00:00Z") });
+  assert.deepEqual(out.changed, [shared.folder, alliance.folder]);
+});
+
+test("the log says how many files moved and to which pack", async () => {
+  const store = memoryStore();
+  await initialQuestPublish(store);
+  const lines = [];
+  await run(store, distOf({
+    [shared.folder]: questFiles(shared, []),
+    [alliance.folder]: questFiles(alliance, questIds),
+  }), { packs: [shared, alliance], questSides, now: new Date("2026-01-02T00:00:00Z"), log: (line) => lines.push(line) });
+  assert.ok(lines.includes(`${shared.folder}: 12 files moved to ${alliance.folder}`), lines.join("\n"));
+});
+
 test("a stage only relies on destination packs pinned for promotion", async () => {
   const store = memoryStore();
   await initialQuestPublish(store);
