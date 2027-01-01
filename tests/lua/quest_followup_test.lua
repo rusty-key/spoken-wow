@@ -172,8 +172,8 @@ local function Reset()
     stub.Advance(1)
 end
 
-local function Say(text, guid, sender, event)
-    stub.FireEvent(event or "CHAT_MSG_MONSTER_SAY", text, sender or "Marshal Test", "", "", "", "", 0, 0, "", 0, 1,
+local function Say(text, guid, sender, event, target)
+    stub.FireEvent(event or "CHAT_MSG_MONSTER_SAY", text, sender or "Marshal Test", "", "", target or "", "", 0, 0, "", 0, 1,
         guid)
 end
 
@@ -679,8 +679,45 @@ Say("The Light go with you, Tester.", nil)
 Expect("a player who turned follow-up lines off still collects them", #Gathered(), 1)
 VO.Addon.db.profile.Audio.FollowupLines = true
 
+---------------------------------------------------------------- said to somebody else
+Finish(900, "QUEST_TURNED_IN")
+Say("Thanks, Bobby!", nil)
+Say("Thanks, Valaas Dawnsight!", nil)
+Expect("a known line is not kept with another player's name in it", #Gathered(), 0)
+Say("Well done. She is a fine night elf Hunter.", nil)
+Expect("...nor with another's sex, race and class", #Gathered(), 0)
+Say("Thanks, Bobby, and farewell!", nil)
+Expect("...but other words around the name are another line", #Gathered(), 1)
+
+Finish(900, "QUEST_TURNED_IN")
+Say("Rest now, Bobby.", nil, nil, nil, "Bobby")
+Expect("a line the event says went to another player is not kept", #Gathered(), 0)
+Say("Rest now, Tester.", nil, nil, nil, "Tester")
+Expect("...and one to this player is", #Gathered(), 1)
+Finish(901, "QUEST_ACCEPTED", nil, nil, function() Say("Rest now, Bobby.", nil, nil, nil, "Bobby") end)
+Expect("...the same for a line ahead of the accept", #Gathered(), 0)
+
+Finish(900, "QUEST_TURNED_IN")
+Say(stub.Secrets("Hidden words."), nil)
+Expect("secret words are not kept", #Gathered(), 0)
+Say("Plain words.", nil, stub.Secrets("Marshal Test"))
+Expect("...nor words of a secret speaker", #Gathered(), 0)
+Say("Plain words.", nil, nil, nil, stub.Secrets("Bobby"))
+Expect("...and a secret listener tells nothing", #Gathered(), 1)
+stub.Secrets()
+
+---------------------------------------------------------------- after several quests of one NPC
+Finish(900, "QUEST_TURNED_IN")
+Say("The Light go with you, Tester.", nil)
+Expect("a line after one quest names no other", (Gathered()[1] or ""):find("\nalsoAfter=", 1, true), nil)
+Offer(901)
+stub.FireEvent("QUEST_ACCEPTED", 901)
+Say("Be careful out there.", nil)
+Expect("a line that may follow either of two quests names both",
+    (Gathered()[2] or ""):match("\nquest=901\nfollowup=accept\nalsoAfter=900:complete\n") ~= nil, true)
+
 ---------------------------------------------------------------- told by the words in the client's language
-local MINTED = "koKR-0123456789abcdef0123456789abcdef"
+local MINTED = "fkoKR-0123456789abcdef0123456789abcdef"
 local WORDS = {
     [SPEAKER] = {
         -- Quest 300's first line, with its broadcast text id.
@@ -731,7 +768,19 @@ Say("빛이 함께하길, 성기사여.", "Creature-0-0-0-0-999-0", "마셜 테�
 Expect("...nor from another NPC", Keys(), "")
 After("QUEST_TURNED_IN", 301)
 Say("빛이 함께하길, 성기사여.", nil, "마셜 테스트")
-Expect("...nor after another quest", Keys(), "")
+Expect("...nor after another NPC's quest", Keys(), "")
+Finish(901, "QUEST_TURNED_IN", nil, "koKR")
+Say("빛이 함께하길, 성기사여.", nil)
+Expect("...but after any quest of the same NPC", Keys(), MINTED)
+Expect("...where it is not collected again", #Gathered(), 0)
+
+After("QUEST_ACCEPTED", 900)
+stub.FireEvent("QUEST_TURNED_IN", 900)
+Say("빛이 함께하길, 성기사여.", nil, "마셜 테스트")
+stub.Advance(5)
+Say("빛이 함께하길, 성기사여.", nil, "마셜 테스트")
+Expect("a line heard once is not listened for after the other moment", Keys(), MINTED)
+
 
 Finish(900, "QUEST_TURNED_IN", nil, "koKR")
 Say("빛이 함께하길, 성기사여.", nil)
@@ -746,6 +795,29 @@ After("QUEST_TURNED_IN", 300)
 Say("고맙네!", SPEAKER_GUID)
 Say("잘했네.", SPEAKER_GUID)
 Expect("a line told by its words uses up the speaker's turn", Keys(), MINTED .. ", line-2")
+ALL_LINES[SPEAKER][777], allFiles["line-777"] = "line-777", 2
+BootWith({ [SPEAKER] = { { id = 777, quest = 300, text = "쉬게." } } }, "koKR")
+After("QUEST_TURNED_IN", 300)
+Say("쉬게.", SPEAKER_GUID)
+Say("고맙네!", SPEAKER_GUID)
+Expect("...but one with a broadcast text id of its own does not", Keys(), "line-777, line-1")
+
+BootWith({ [SPEAKER] = { { id = MINTED, quest = 300, text = "고맙네!" } } }, "koKR")
+After("QUEST_TURNED_IN", 300)
+stub.Advance(20)
+Say("잘했네.", SPEAKER_GUID)
+Expect("a script's lines expire with the script", Keys(), "")
+Say("고맙네!", SPEAKER_GUID)
+Expect("...and the NPC's other lines later", Keys(), MINTED)
+
+-- One quest's script has the line, and the NPC's next quest listens for it by its words.
+BootWith(WORDS, "koKR")
+After("QUEST_TURNED_IN", 300)
+Offer(901)
+stub.FireEvent("QUEST_ACCEPTED", 901)
+Say("고맙네, Tester!", nil)
+Say("고맙네, Tester!", nil)
+Expect("a line two quests listen for plays once", Keys(), "line-1")
 
 BootWith({ [SPEAKER] = { { id = 1, quest = 300, text = "Thanks, $n!" }, { id = MINTED, quest = 300, text = "Rest now." } } })
 Reset()

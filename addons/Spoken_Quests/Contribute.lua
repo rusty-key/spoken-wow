@@ -796,6 +796,11 @@ function Contribute:NoteQuestNPC()
         fields = fields, opened = GetTime() }
 end
 
+--- The creature whose window `questID` was last seen in, or nil.
+function Contribute:QuestNPC(questID)
+    return questNPC[questID] and questNPC[questID].npcID
+end
+
 --- The player accepted or turned in `questID`: `moment` is "accept" or "complete", and `lasts` how
 --- long the quest's known script runs, nil for none.
 function Contribute:ExpectFollowup(moment, questID, lasts)
@@ -807,6 +812,7 @@ function Contribute:ExpectFollowup(moment, questID, lasts)
     end
 end
 
+--- The quests whose NPC `sender` is, newest first.
 local function ExpectedFrom(sender, guid, heard)
     for index = #expected, 1, -1 do
         if expected[index].expires < GetTime() then
@@ -814,32 +820,58 @@ local function ExpectedFrom(sender, guid, heard)
         end
     end
     local npcID = guid and Utils:GetCreatureIDFromGUID(guid)
+    local quests = {}
     for _, quest in ipairs(expected) do
         -- Said before this quest's window opened, a line is an earlier quest's.
         if heard >= quest.npc.opened and sender == quest.npc.name and (npcID or quest.npc.npcID) == quest.npc.npcID then
-            return quest
+            table.insert(quests, quest)
         end
     end
+    return quests
+end
+
+--- Whether the chat event names a listener who is not this player, by the whole name or a part of it.
+local function SaidToAnother(target, sender)
+    if not target or target == "" or target == sender then
+        return false
+    end
+    for _, name in ipairs(Spoken.Contribute:NameWords(NotSecret(UnitName("player")))) do
+        if target == name then
+            return false
+        end
+    end
+    return true
 end
 
 --- Keep what an NPC said in chat, where it follows the player's own quest and no export has it. The
 --- event is not gated on the player's follow-up setting: that is about hearing lines.
+---@param target string|nil who the chat event says it was said to
 ---@param heard number|nil when it was said, where that is not now
-function Contribute:GatherFollowup(message, sender, guid, heard)
+function Contribute:GatherFollowup(message, sender, guid, target, heard)
     if not expected[1] or not (Spoken.Gather and Spoken.Gather:IsEnabled()) then
         return
     end
     message, sender, guid = NotSecret(message), NotSecret(sender), NotSecret(guid)
-    if not (message and sender) or message == "" or Spoken:IsUnreadable(message) then
+    if not (message and sender) or message == "" or Spoken:IsUnreadable(message)
+        or SaidToAnother(NotSecret(target), sender) then
         return
     end
-    local quest = ExpectedFrom(sender, guid, heard or GetTime())
+    local quests = ExpectedFrom(sender, guid, heard or GetTime())
+    local quest = quests[1]
     if not quest or Followup.IsKnown(quest.npc.npcID, message, sender) then
         return
     end
     local fields = BaseFields()
     fields[#fields + 1] = { "quest", quest.questID }
     fields[#fields + 1] = { "followup", quest.moment }
+    -- Nothing tells which of them the line follows, so whoever reviews it sees them all.
+    if quests[2] then
+        local others = {}
+        for index = 2, #quests do
+            others[#others + 1] = quests[index].questID .. ":" .. quests[index].moment
+        end
+        fields[#fields + 1] = { "alsoAfter", table.concat(others, ",") }
+    end
     for _, field in ipairs(quest.npc.fields) do
         fields[#fields + 1] = field
     end

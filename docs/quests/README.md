@@ -1358,10 +1358,13 @@ quest window. For 30 seconds after the player's own accept or turn-in, or longer
 knows a longer script, a message from an NPC of that name is kept as `followup=accept` or
 `followup=complete`; where the event has a GUID, its creature id must agree too. What was said up to two
 seconds before the accept or turn-in reached the client counts as well, if the quest's window was already
-open. Words `FollowupText.lua` has
-for that NPC in the client's language are left out, and on an English client those of
-`FollowupLines.lua` and `ChatterLines.lua` too; the site drops the rest of what it knows. A line said by someone other than the quest's NPC is not kept, and words the
-NPC said to another player in that time are, for a reviewer to drop.
+open. Where the line may follow any of several quests of that NPC, it is filed under the newest and
+`alsoAfter=900:complete,…` names the others. Words `FollowupText.lua` has for that NPC in the client's
+language are left out, whichever player's name, class, race or sex is in them, and on an English client
+those of `FollowupLines.lua` and `ChatterLines.lua` too; the site drops the rest of what it knows. A line
+said by someone other than the quest's NPC is not kept, nor one the chat event addresses to somebody else.
+Where the event names no listener, unknown words the NPC said to another player are kept, for a reviewer
+to drop.
 
 With collecting on, every quest or gossip window also keeps where its NPC was met, missing line or
 not: a `seen` envelope per NPC (`SeeSpeaker`, beside the lines in `Gather.lua`, at most
@@ -2020,8 +2023,9 @@ client is matched the same way where `FollowupText.lua` has the line in its lang
 (`make quests-export-followup-text`, `tts_cli/followup_text.py`: the translations, the lines players sent
 and BroadcastText), either form of a Korean `|1…;…;` ending counting. For a line it lacks, the
 speaker's NPC ID is the only evidence: the earliest such step still armed for that NPC plays, and
-with no GUID nothing plays. A line only `FollowupText.lua` has, in no script, is listened for 30
-seconds after its quest is accepted or turned in. A script step can pick
+with no GUID nothing plays. The NPC's other lines in `FollowupText.lua` are listened for 30 seconds after
+any quest of theirs is accepted or turned in: the file names one quest for a line that can follow several.
+A script step can pick
 one of several texts at random, and the export lists each as its own entry under one `step`,
 so a match consumes every entry of that step. The step is exported rather than inferred from
 speaker and delay because several NPCs of one entry can each say their own line in the same
