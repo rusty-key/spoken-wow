@@ -109,12 +109,12 @@ describe("otherLanguage", () => {
     expect(otherLanguage("enUS", ["...", "$n!", "?", "!"].map((text) => row(text)))).toBeNull();
   });
 
-  it("reads unclosed markup without stalling the server", () => {
-    for (const open of ["<", "$g"]) {
-      const rows = Array(200).fill(row(open.repeat(8000 / open.length)));
+  it("reads crafted rows without stalling the server", () => {
+    for (const unit of ["<", "$g", "a b c d "]) {
+      const rows = Array(200).fill(row(unit.repeat(8000 / unit.length)));
       const start = performance.now();
       otherLanguage("enUS", rows);
-      expect(performance.now() - start, `200 rows of ${open}`).toBeLessThan(1000);
+      expect(performance.now() - start, `200 rows of ${unit}`).toBeLessThan(1000);
     }
   });
 });
