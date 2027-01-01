@@ -1262,11 +1262,9 @@ function C.NewList(panel, opts)
 			list.filterButton = button
 			-- The game's menu, opened from an addon's arrow under the controller UI, taints the
 			-- frame controls manager and leaves the controller's own filter open beside it.
-			local down = button:GetScript("OnMouseDown")
-			button:SetScript("OnMouseDown", function(self, ...)
-				if Pad.OpenFilter(list) then return end
-				if down then down(self, ...) end
-			end)
+			if not list.filterMenu then
+				SpokenLayout.ReplaceMenu(button, function() return Pad.OpenFilter(list) end)
+			end
 			list.filterSections = sections
 			button.OnSmartNavClick = function() Pad.Filter(list) end
 		end
