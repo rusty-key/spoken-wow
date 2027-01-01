@@ -67,6 +67,18 @@ def test_the_tables_that_name_a_file_by_id_have_it():
     assert tables["questlog_npc_lookups"][1] == {5: 7, 6: 2425}
 
 
+def test_a_split_speakers_follow_up_keeps_the_file_english_names():
+    def said(voice, broadcast=9):
+        return {**line(f"f:{broadcast}:{voice}", "followup", f"{broadcast}-{voice}", quest=5),
+                "npcBody": "undead-male", "npcSex": 2, "sexBody": True}
+    tables = build_tables({"lines": [said(VOICE)], "npcs": [],
+                           "nativeLines": [said(OTHER_VOICE), said(OTHER_VOICE, broadcast=10)]})
+    files = {9: f"9-{VOICE}", 10: f"10-{OTHER_VOICE}"}
+    assert tables["followup_lookups"][1] == {2425: files}
+    assert tables["npc_body_followup_lookups"][1] == {2425: {n: {"undead-male": f} for n, f in files.items()}}
+    assert tables["npc_sex_followup_lookups"][1] == {2425: {n: {2: f} for n, f in files.items()}}
+
+
 def test_its_speaker_is_heard_in_its_own_voice_once_the_store_has_it():
     corpus = {**CORPUS, "npcs": [{"npcType": "creature", "npcId": 2425, "race": "undead", "gender": "male",
                                   "flavor": "warrior", "provenance": "moderator", "voice": OTHER_VOICE}]}

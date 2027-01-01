@@ -283,6 +283,7 @@ def build_tables(corpus: dict, ignored=()) -> dict:
     ranks = {}
 
     english_lines = len(corpus["lines"])
+    english_followups = set()
     for index, line in enumerate(every_line(corpus)):
         native = index >= english_lines
         base_id, voice = split_voice(line["lineId"])
@@ -303,6 +304,12 @@ def build_tables(corpus: dict, ignored=()) -> dict:
         if line["source"] in BROADCAST_SOURCES:
             broadcast = int(line["lineId"].split(":")[1])
             stem = followup_stem_from_line_id(line["lineId"])
+            # The tables hold one file per speaker and broadcast, and a second voice's would hide
+            # the takes of the line English has.
+            if not native:
+                english_followups.add((line["npcId"], broadcast))
+            elif (line["npcId"], broadcast) in english_followups:
+                continue
             # A split NPC's follow-up is a file per body. The chat event names the speaker, but
             # its body is readable only while the speaker is a unit the player has up, so the
             # man's fallback body's file stays the line's for when it is not.
