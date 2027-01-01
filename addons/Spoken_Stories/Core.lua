@@ -127,13 +127,29 @@ function Stories:Turns()
 	return self.turns
 end
 
--- Another player's story never delays what the player's own game reads. The queue already drops a low
--- line that waits, but it lets one that is speaking finish.
-local function GiveWay(clip)
-	if clip.source == Stories.source or clip.priority == "low" then return end
+--- Whether Spoken reads, or is about to read, something other than a story.
+function Stories:IsReadingElse()
 	for _, queued in ipairs(Spoken:GetQueue()) do
-		if queued.source == Stories.source and queued.priority == "low" then Stories.source:Remove(queued) end
+		if queued.source ~= self.source then return true end
 	end
+	return false
+end
+
+-- Another player's story never delays what the player's own game reads. Gossip and the bosses' stories
+-- are low too, and the queue alone would have them wait for it.
+local function GiveWay(clip)
+	if clip.source == Stories.source then return end
+	local strangers = {}
+	for _, queued in ipairs(Spoken:GetQueue()) do
+		if queued.source == Stories.source and queued.priority == "low" then table.insert(strangers, queued) end
+	end
+	for _, queued in ipairs(strangers) do Stories.source:Remove(queued) end
+end
+
+--- With no pack installed, Spoken would tell the player to download one from a settings page this part
+--- does not have. Asked once every addon has loaded, as a pack may load after this one.
+function Stories:CountPacks()
+	self.source.textOnly = #self:PackNames() == 0
 end
 
 function Stories:Setup()
@@ -147,9 +163,6 @@ function Stories:Setup()
 		order = 5.25,
 		-- A stopped queue must not gather a whole story for later.
 		queueLimit = 1,
-		-- Else, with no pack installed, Spoken would tell the player to download one from a settings
-		-- page this part does not have.
-		textOnly = #self:PackNames() == 0,
 		packs = function() return Stories:PackNames() end,
 	})
 	Spoken:RegisterCallback("CLIP_QUEUED", GiveWay)

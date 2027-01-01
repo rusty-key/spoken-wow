@@ -92,10 +92,11 @@ local others
 _G.UnitFactionGroup = function() return "Horde", "Horde" end
 world.playerRace, world.playerRaceFile = "Orc", "Orc"
 
---- Spoken and the module, loaded as the client loads them, with `pack` installed.
+--- Spoken and the module, loaded as the client loads them, with `pack` installed. `late` runs
+--- once the module has loaded, as the addons after it do.
 -- The stub has no reload: the copy of the module loaded before would go on hearing chat beside the new one.
 local made = {}
-local function Boot(pack)
+local function Boot(pack, late)
     for _, frame in ipairs(made) do frame:UnregisterAllEvents() end
     made = {}
     stub.SetClient("16001"); stub.ResetSound(); stub.ResetTimers(); stub.ResetFrames(); stub.SetLocale("enUS")
@@ -123,6 +124,7 @@ local function Boot(pack)
     _G.CreateFrame = create
     L = Stories.L
     stub.FireEvent("ADDON_LOADED", "Spoken_Stories")
+    if late then late() end
     stub.FireEvent("PLAYER_ENTERING_WORLD")
     others = Spoken:RegisterSource("quests", { title = "Quests" })
     Spoken:RegisterCallback("CLIP_QUEUED", function(clip) table.insert(queued, clip) end)
@@ -132,7 +134,7 @@ end
 local function Reset()
     Spoken:StopAll()
     stub.Advance(1)
-    Stories.turns, Stories.sent, Stories.pause = nil, nil, nil
+    Stories.turns, Stories.sent, Stories.late, Stories.pause = nil, nil, nil, nil
     world.playerMapID, world.inCombat, world.inInstance, world.instanceType, world.ties = DUROTAR, false, false, nil, {}
     for i = #queued, 1, -1 do queued[i] = nil end
 end
@@ -432,6 +434,30 @@ Say("Nobody has pulled it out, and nobody has tried it twice.")
 Expect("...though the story is followed", Stories.turns.floor.order, 3)
 transcript.Enabled = true
 
+---------------------------------------------------------------- an emote that closes a story
+local parts = FIXTURE.horn.text.enUS.parts[1].lines
+table.insert(parts, { "horn0006", emote = "lowers the horn." })
+Reset()
+Say("And nobody came.")
+stub.Advance(5)
+Say("lowers the horn.", ORC, "Grubnak", "CHAT_MSG_EMOTE")
+Expect("an emote that closes a story is shown", Keys(), "st:horn:horn0005 st:horn:horn0006")
+stub.Advance(5)
+Say("The axe is still there.", UNDEAD, "Morta")
+Expect("...and then another may tell", Keys(), "st:horn:horn0005 st:horn:horn0006 st:axe:axe00002")
+Reset()
+Stories:Choose("horn")
+Stories:Move(4)
+Stories:Tell()
+stub.Advance(5)
+Expect("its teller need not rest before it", Stories:TellState(GetTime()).ready, true)
+Stories:Tell()
+stub.Advance(5)
+Stories:Tell()
+Expect("...but after it", Stories:TellState(GetTime()).ready, false)
+table.remove(parts)
+Stories.chosen = nil
+
 ---------------------------------------------------------------- the player's own lines come first
 Reset()
 Say("There was a wolf by the road.")
@@ -441,6 +467,18 @@ Expect("a quest line cuts another player's story", Spoken:GetCurrent() == quest 
 stub.Advance(1)
 Say("It was old, and it was grey.")
 Expect("...which does not come back while it is read", Spoken:GetQueueSize(), 1)
+
+Reset()
+Say("There was a wolf by the road.")
+local gossip = { key = "g:1", path = "g.ogg", length = 3, priority = "low", present = {} }
+others:Enqueue(gossip)
+Expect("gossip cuts it too, low as it is", Spoken:GetCurrent() == gossip and Spoken:IsPlaying(gossip), true)
+stub.Advance(2.5)
+Say("It was old, and it was grey.")
+Expect("...and no line waits behind it", Spoken:GetQueueSize(), 1)
+stub.Advance(4)
+Say("Run!")
+Expect("...though the story is followed", Spoken:GetCurrent().key, "st:wolf:wolf0003")
 
 ---------------------------------------------------------------- telling
 local function State() return Stories:TellState(GetTime()) end
@@ -494,10 +532,55 @@ Expect("...and is still the next one", State().ready and select(2, Stories:Telli
 world.chatBlocked = false
 
 Stories:Move(-1)
+world.chatSent = {}
+Stories:Tell()
+Expect("a line told again waits, as listeners would not hear it", #world.chatSent .. "|" .. State().hint, "0|" .. L.WAIT_ORDER)
+Stories:Move(4)
+Stories:Tell()
+Expect("...as does one too far ahead", #world.chatSent .. "|" .. State().hint, "0|" .. L.WAIT_ORDER)
+Stories:Move(-3)
+Expect("...but not the next one", State().ready, true)
+Stories:Move(-1)
+stub.Advance(61)
+Expect("...nor any, after a minute of silence", State().ready, true)
+
+Reset()
+world.chatSent = {}
+Stories:Choose("axe")
 Stories:Tell()
 stub.Advance(0.2)
-Expect("a line told again is said and not voiced, as listeners do not hear it", Keys() .. "|" .. State().problem,
-    "st:wolf:wolf0002 q:2:accept|" .. L.TELL_SILENT)
+Expect("words two stories share are said and not voiced", Keys() .. "|" .. State().problem, "|" .. L.TELL_SILENT)
+Stories:Move(-1)
+Stories:Tell()
+Expect("...and Back does not lift the pause after them", #world.chatSent, 1)
+Stories:Choose("wolf")
+Stories:Choose("axe")
+Stories:Tell()
+Expect("...nor does choosing the story again", #world.chatSent, 1)
+Stories:Choose("wolf")
+Stories:StartOver()
+Stories:Move(2)
+
+Reset()
+Stories:StartOver()
+Stories:Move(1)
+world.chatBlocked = true
+Stories:Tell()
+stub.Advance(2.5)
+world.chatBlocked = false
+Expect("a line slow to come back is taken for blocked", State().problem, L.TELL_BLOCKED)
+Say("There was a wolf by the road.", ME, "Teller")
+Expect("...until it comes, and the story goes on", Keys() .. "|" .. tostring(State().problem) .. "|" .. select(2, Stories:Telling()),
+    "st:wolf:wolf0002|nil|3")
+Reset()
+world.chatBlocked = true
+Stories:Tell()
+stub.Advance(2.5)
+world.chatBlocked = false
+Stories:Move(-2)
+Say("It was old, and it was grey.", ME, "Teller")
+Expect("...but it does not move a teller who has gone elsewhere", select(2, Stories:Telling()), 1)
+Stories:Move(2)
 
 Reset()
 Say("The axe is still there.", UNDEAD, "Morta")
@@ -865,6 +948,12 @@ Say("There was a wolf by the road.")
 DEFAULT_CHAT_FRAME.AddMessage = addMessage
 Expect("with no pack the line is words alone", Keys() .. "|" .. tostring(queued[1].textOnly), "st:wolf:wolf0002|true")
 Expect("...and chat names no pack to download", #printed, 0)
+
+---------------------------------------------------------------- a pack that loads after the module
+Boot(nil, function() _G.SpokenStoriesAudioPacks = { SpokenStoriesAudio_Late = PACK } end)
+Reset()
+Say("There was a wolf by the road.")
+Expect("a pack that loads after the module is heard", queued[1].textOnly, false)
 
 ---------------------------------------------------------------- no stories in the data
 FIXTURE = {}

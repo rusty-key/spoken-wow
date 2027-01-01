@@ -88,14 +88,24 @@ function Session:Hear(now, guid, name, text, kind, own)
 	return telling, line
 end
 
+-- Whether the emote `line` comes next in the story `floor` tells, and was not shown yet.
+local function Due(floor, line)
+	return line.after >= floor.order and line.after <= floor.order + Stories.Match.MISSED and not floor.shown[line.key]
+end
+
+--- Whether those who follow the story `floor` tells would hear `line` of it now.
+function Session.Follows(floor, line)
+	if line.kind == "emote" then return Due(floor, line) end
+	return line.order > floor.order and line.order <= floor.order + 1 + Stories.Match.MISSED
+end
+
 --- An emote came from `guid`. Returns its telling and line when it is the next thing in the story that
 --- `guid` is telling. An emote never begins a story: anyone may poke at a fire.
 function Session:See(now, guid, text)
 	local floor, words = self:Floor(now), Stories.Match.Normalize(text)
 	if not floor or floor.guid ~= guid or now + self.OVERLAP < floor.quiet then return nil end
 	for _, line in ipairs(floor.telling.emotes) do
-		if line.after >= floor.order and line.after <= floor.order + Stories.Match.MISSED
-			and not floor.shown[line.key] and Stories.Match.Normalize(line.text) == words then
+		if Due(floor, line) and Stories.Match.Normalize(line.text) == words then
 			floor.shown[line.key] = true
 			floor.quiet = math.max(now, floor.quiet)
 			return floor.telling, line
@@ -104,12 +114,15 @@ function Session:See(now, guid, text)
 	return nil
 end
 
---- The line just heard or seen takes `seconds`, after the clip before it.
+--- The line just heard or seen takes `seconds`, after the clip before it. The story's last spoken line
+--- starts the teller's rest, but the turn stays theirs for an emote that closes the story.
 function Session:Speaks(seconds)
 	local floor = self.floor
 	floor.quiet = floor.quiet + seconds
 	if floor.order == #floor.telling.said then
-		floor.ended = true
+		local emotes = floor.telling.emotes
+		local closing = emotes[#emotes]
+		floor.ended = not (closing and Due(floor, closing))
 		self.rests[floor.guid] = floor.quiet + self.REST
 	end
 end

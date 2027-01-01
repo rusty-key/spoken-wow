@@ -15,7 +15,7 @@ local function Emote(turns, guid, text, own)
 		turns:Speaks(Stories.ReadingTime(line))
 		return telling, line
 	end
-	if own and Stories.sent then return Stories:SentLine(text) end
+	if own then return Stories:SentLine(text) end
 end
 
 -- Whether the player `guid` is one of the player's own people: a friend, a guild member, or in the group.
@@ -91,6 +91,7 @@ function Stories:Listen(kind, text, sender, guid, own)
 	end
 	-- Low, as gossip is: a stranger's story waits for nothing of the player's and is dropped for all of it.
 	clip.priority = own and "normal" or "low"
+	if not own and self:IsReadingElse() then return true end
 	-- Words alone are worth a place in the queue only where the narrator shows them.
 	if not clip.textOnly or Spoken:ShowsNarratorFor("stories") then self.source:Enqueue(clip, own) end
 	return true
@@ -118,6 +119,7 @@ frame:SetScript("OnEvent", function(self, event, arg1, sender, _, _, _, _, _, _,
 		self:RegisterEvent("PLAYER_REGEN_DISABLED")
 		self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 	elseif event == "PLAYER_ENTERING_WORLD" then
+		Stories:CountPacks()
 		Stories:SetupTab()
 		Stories:SetupOptions()
 	elseif event == "ZONE_CHANGED_NEW_AREA" then

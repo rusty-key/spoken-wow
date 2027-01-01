@@ -16,8 +16,7 @@ local GUARD = 1
 local CHAT = { say = "SAY", yell = "YELL", emote = "EMOTE" }
 
 function Stories:Choose(key)
-	if self.chosen ~= key then self.pause = nil end
-	self.chosen, self.problem = key, nil
+	self.chosen, self.problem, self.late = key, nil, nil
 	self:Settings().chosen = key
 	self:Changed()
 end
@@ -30,12 +29,13 @@ function Stories:Telling()
 	return lines, self:Place(self.chosen, lines)
 end
 
---- Back, Skip and Start Over: moves `step` lines without saying anything.
+--- Back, Skip and Start Over: moves `step` lines without saying anything. The pause after the last line
+--- stays, or Back and Tell in turn would fill /say as fast as the player clicks.
 function Stories:Move(step)
 	if self.sent then return end
 	local lines, at = self:Telling()
 	self:SetPlace(self.chosen, lines, math.max(1, math.min(#lines + 1, at + step)))
-	self.problem, self.pause = nil, nil
+	self.problem, self.late = nil, nil
 	self:Changed()
 end
 
@@ -45,7 +45,7 @@ end
 
 -- Why the next line cannot be told now, or nil. Listeners would drop a line told against these rules, so
 -- the button waits instead.
-local function WhyNot(now)
+local function WhyNot(now, line)
 	if Stories.sent then return L.WAIT_ECHO end
 	local blocked = Stories:Blocked()
 	if blocked then return L[blocked] end
@@ -59,7 +59,9 @@ local function WhyNot(now)
 	local current = Spoken:GetCurrent()
 	if current and current.source ~= Stories.source then return L.WAIT_BUSY end
 	local rest = not current and turns:RestLeft(now, me) or 0
-	if rest > 0 then return L.WAIT_REST_FMT:format(math.ceil(rest)) end
+	local follows = floor and turns.Follows(floor, line)
+	if rest > 0 and not follows then return L.WAIT_REST_FMT:format(math.ceil(rest)) end
+	if floor and now >= floor.quiet and not follows then return L.WAIT_ORDER end
 	return nil
 end
 
@@ -89,7 +91,7 @@ function Stories:TellState(now)
 		return { ready = not guarded, told = true, hint = L.THANKS, problem = self.problem }
 	end
 	local begins = last ~= nil and last.part ~= line.part
-	local why, lingers = WhyNot(now), Lingers(now)
+	local why, lingers = WhyNot(now, line), Lingers(now)
 	local hint = why
 	if not hint and lingers then hint = begins and L.WAIT_PART or L.WAIT_LINE end
 	if not hint and not last then hint = Again(now, lines) end
@@ -121,11 +123,12 @@ function Stories:Tell()
 	local line = lines[at]
 	local sent = { story = self.chosen, at = at, line = line, words = self.Match.Normalize(line.text),
 		event = "CHAT_MSG_" .. CHAT[line.kind] }
-	self.sent, self.problem = sent, nil
+	self.sent, self.late, self.problem = sent, nil, nil
 	Send(line.text, CHAT[line.kind])
 	C_Timer.After(ECHO_SECONDS, function()
 		if self.sent ~= sent then return end
-		self.sent, self.problem = nil, L.TELL_BLOCKED
+		-- Kept, as on a slow connection it may still come.
+		self.sent, self.late, self.problem = nil, sent, L.TELL_BLOCKED
 		self:Changed()
 	end)
 	self:Changed()
@@ -133,7 +136,7 @@ end
 
 --- The telling and line Tell sent and `text` is, or nil.
 function Stories:SentLine(text)
-	local sent = self.sent
+	local sent = self.sent or self.late
 	if not sent or self.Match.Normalize(text) ~= sent.words then return nil end
 	local words, language = self:Text(sent.story)
 	return { story = sent.story, language = language, title = words.title }, sent.line
@@ -142,9 +145,9 @@ end
 --- The player's own line came back from chat. The story moves on here and not on the click, so a line
 --- the game blocked is still the next one. `played` is whether the listening rules let it through.
 function Stories:CameBack(event, text, played)
-	local sent = self.sent
+	local sent = self.sent or self.late
 	if not sent or event ~= sent.event or self.Match.Normalize(text) ~= sent.words then return end
-	self.sent = nil
+	self.sent, self.late, self.problem = nil, nil, nil
 	local now, lines = GetTime(), self.Lines((self:Text(sent.story)))
 	local line, next = sent.line, lines[sent.at + 1]
 	self:SetPlace(sent.story, lines, sent.at + 1)

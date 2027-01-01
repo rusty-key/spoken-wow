@@ -11,8 +11,9 @@ stories: `Data/Stories.lua` is an empty export, with which the module adds nothi
 
 Tell only sends the line to chat. When it comes back in `CHAT_MSG_SAY`, `CHAT_MSG_YELL` or
 `CHAT_MSG_EMOTE`, the teller's client plays it by the same code as everybody else's (`Listen.lua`),
-so the teller hears what the others hear. There are no addon messages. The game lets an addon speak
-only on a click or a key press, so no story tells itself.
+so the teller hears what the others hear. There are no addon messages. Outdoors the game lets
+an addon use /say and /yell only on a click or a key press. Emotes, and instances, have no such rule,
+so it is the module that sends a line only from the Tell button or its key.
 
 A line is known by its words (`Match.lua`), without letter case, punctuation and extra spaces. Two
 players may have two releases: a line keeps its older wordings (`was`), and where it is the next line
@@ -31,7 +32,7 @@ Tell button follows the same rules, so an honest teller never meets them.
 | No stories in the six capital cities | fixed |
 | No stories in combat; a fight stops one | fixed |
 | Dungeons, raids and battlegrounds | off, a setting each; arenas and scenarios never |
-| One teller at a time, until the story ends or a minute passes in silence | fixed |
+| One teller at a time, until the story ends, its closing emote included, or a minute passes in silence | fixed |
 | A minute's rest for the teller after a story | fixed |
 | Lines in order, up to two missed | fixed |
 | A line begun over the one before is dropped | fixed |
