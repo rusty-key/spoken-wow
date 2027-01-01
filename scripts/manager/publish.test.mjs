@@ -115,6 +115,102 @@ test("a pack losing many of its files is refused until allowed", async () => {
   assert.deepEqual(out.changed, ["SpokenPlacesAudio_deDE"]);
 });
 
+const questPack = (pack, lang = "esMX", slug = null) => ({
+  folder: `SpokenQuestsAudio${pack[0].toUpperCase()}${pack.slice(1)}_${lang}${slug ? `_${slug}` : ""}`,
+  section: "quests", lang, pack, ...(slug ? { team: { slug, name: slug, official: false } } : {}),
+});
+const shared = questPack("shared");
+const alliance = questPack("alliance");
+const horde = questPack("horde");
+const questFiles = (pack, ids, { lookup = true, split = false } = {}) => ({
+  [`${pack.folder}.toc`]: "## Version: 1.0.0",
+  ...Object.fromEntries(ids.flatMap((id) => {
+    const clip = `generated/sounds/quests/${id}-accept`;
+    return split ? [[`${clip}/01.ogg`, `${id}, first`], [`${clip}/02.ogg`, `${id}, second`]] : [[`${clip}.ogg`, `${id}, whole`]];
+  })),
+  ...(lookup ? { "generated/sound_length_table.lua": [
+    `${pack.folder}.SoundLengthLookupByFileName = {`,
+    ...ids.map((id) => `    ["${id}-accept"] = 1.0,`),
+    "}",
+  ].join("\n") } : {}),
+  ...(split ? { "generated/sound_pieces_table.lua": [
+    `${pack.folder}.SoundPiecesByFileName = {`,
+    ...ids.map((id) => `    ["${id}-accept"] = ".5 .5",`),
+    "}",
+  ].join("\n") } : {}),
+});
+const questIds = [1, 2, 3, 4, 5, 6];
+const questSides = () => Object.fromEntries(questIds.map((id) => [id, "alliance"]));
+const initialQuestPublish = (store) => run(store, distOf({
+  [shared.folder]: questFiles(shared, questIds, { split: true }),
+}), { packs: [shared], now: new Date("2026-01-01T00:00:00Z") });
+
+test("the release keeps quest clips reclassified from Shared to their faction", async () => {
+  const store = memoryStore();
+  await initialQuestPublish(store);
+  const out = await run(store, distOf({
+    [shared.folder]: questFiles(shared, []),
+    [alliance.folder]: questFiles(alliance, questIds),
+  }), { packs: [shared, alliance], questSides, now: new Date("2026-01-02T00:00:00Z") });
+  assert.deepEqual(out.changed, [shared.folder, alliance.folder]);
+});
+
+test("a stage only relies on destination packs pinned for promotion", async () => {
+  const store = memoryStore();
+  await initialQuestPublish(store);
+  const files = questFiles(alliance, questIds);
+  await run(store, distOf({ [alliance.folder]: files }), { packs: [alliance] });
+  const dir = distOf({ [shared.folder]: questFiles(shared, []), [alliance.folder]: files });
+  const options = { packs: [shared, alliance], questSides, stage: true, now: new Date("2026-10-19T00:00:00Z") };
+  await assert.rejects(run(store, dir, options), /would lose 13 of its 15 files/);
+
+  writeFolder(dir, { ...files, "generated/sounds/quests/1-accept.ogg": "updated audio" }, alliance.folder);
+  const { staged } = await run(store, dir, options);
+  assert.deepEqual(Object.keys(staged.packs), [shared.folder, alliance.folder]);
+});
+
+test("only playable clips in the correct sibling pack count as a move", async () => {
+  for (const [destination, routing, lookup, include] of [
+    [horde, questSides, true, true],
+    [alliance, () => ({}), true, true],
+    [alliance, questSides, false, true],
+    [alliance, questSides, true, false],
+    [questPack("alliance", "esES"), questSides, true, true],
+    [questPack("alliance", "esMX", "actors"), questSides, true, true],
+  ]) {
+    const store = memoryStore();
+    await initialQuestPublish(store);
+    store.log.length = 0;
+    await assert.rejects(run(store, distOf({
+      [shared.folder]: questFiles(shared, []),
+      [destination.folder]: questFiles(destination, questIds, { lookup }),
+    }), { packs: include ? [shared, destination] : [shared], questSides: routing }), /would lose 13 of its 15 files/);
+    assert.equal(store.log.some(([op]) => op === "put"), false);
+  }
+});
+
+test("a blocked release reports moves, replacements and missing clips from every pack", async () => {
+  const store = memoryStore();
+  await initialQuestPublish(store);
+  const staying = questFiles(shared, [1], { split: true });
+  const joining = questFiles(alliance, [2, 3], { split: true });
+  staying["generated/sounds/quests/1-accept/01.ogg"] = "new first";
+  delete joining["generated/sounds/quests/3-accept/02.ogg"];
+  const dir = distOf({ [shared.folder]: staying, [alliance.folder]: joining });
+  const reportPath = join(dir, "pack-diff.txt");
+  store.log.length = 0;
+
+  await assert.rejects(run(store, dir, {
+    packs: [alliance, shared], questSides, reportPath, dryRun: true,
+  }), /would lose 8 of its 15 files/);
+  assert.equal(store.log.some(([op]) => op === "put"), false);
+  const report = readFileSync(reportPath, "utf8");
+  assert.match(report, /replaced generated\/sounds\/quests\/1-accept/);
+  assert.match(report, /moved generated\/sounds\/quests\/2-accept -> SpokenQuestsAudioAlliance_esMX/);
+  assert.match(report, /missing generated\/sounds\/quests\/3-accept/);
+  assert.match(report, /SpokenQuestsAudioAlliance_esMX \(\+6 ~0 -0, 0 missing/);
+});
+
 test("a pack re-encoding its clips to another format publishes", async () => {
   const store = memoryStore();
   const toc = { "SpokenPlacesAudio_deDE.toc": "toc" };

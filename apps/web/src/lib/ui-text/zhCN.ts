@@ -2865,6 +2865,7 @@ const zhCN: Dictionary = {
     versionLabel: "版本 ",
     versionWorkflow: "由发布工作流决定",
     viewLog: "查看日志",
+    packDiff: "语音包变更",
     waitingForReview: "等待审核",
     wentWrong: "出了点问题。",
     whyNotApproved: "未获批准的原因",

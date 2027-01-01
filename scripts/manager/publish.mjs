@@ -24,7 +24,8 @@ import { join } from "node:path";
 import { readPointer } from "../lib/clip-pointer.mjs";
 import { archiveBase, fetchRetrying } from "../lib/download.mjs";
 import { describeFolder, LEGACY_PACK_ID, PACK_ID } from "../lib/packs.mjs";
-import { buildManifest, caseDuplicate, diffFiles, hashFolder, revOf } from "./manifest.mjs";
+import { buildManifest, caseDuplicate, hashFolder, revOf } from "./manifest.mjs";
+import { comparePacks, formatPackDiff } from "./pack-diff.mjs";
 import { iconPath } from "./pack-icon.mjs";
 import { bumpVersion, tocVersion, withTocVersion } from "./pack-version.mjs";
 import { buildReleaseNotes } from "./release-notes.mjs";
@@ -245,7 +246,7 @@ function nextVersion(liveVersions, stagedVersions, bump) {
 // `autoNotes`, a release given none lists its changes instead.
 // With `stage`, it uploads the blobs and manifests and writes no index: it returns `staged`, the
 // entries promote() lists once a site owner approves them (docs/platform/TEAMS.md, *Releases*).
-export async function publish({ store, packs: allPacks, languages = [], notes = null, autoNotes = false, distDir, signingKey, minSpoken, minSpokenTeam, latestSpoken, cache, now = new Date(), dryRun = false, allowRemovals = false, onlyPresent = false, bump = null, stage = false, archiveUrl, fetchImpl = fetch, log = console.log }) {
+export async function publish({ store, packs: allPacks, languages = [], notes = null, autoNotes = false, distDir, signingKey, minSpoken, minSpokenTeam, latestSpoken, cache, now = new Date(), dryRun = false, allowRemovals = false, onlyPresent = false, bump = null, stage = false, archiveUrl, fetchImpl = fetch, log = console.log, questSides = () => ({}), reportPath }) {
   const publicKey = publicKeyOf(signingKey);
   // The bucket's name is masked in CI logs; this says which channel a run signed for.
   log(`signing with ${publicKey}`);
@@ -278,6 +279,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
   for (const given of packs) checkGame(given.folder, given, live[given.folder]);
   const known = new Set();
   const changes = [];
+  const candidates = [];
   const archived = new Map();
   const liveVersions = [];
   const stagedVersions = [];
@@ -312,11 +314,19 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     // Windows and macOS fold case, so paths differing only in case would be one file there.
     const dup = caseDuplicate(files);
     if (dup) throw new Error(`${folder} lists ${dup} twice, differing only in case`);
-    const diff = diffFiles(before, files);
     const toc = await readFile(tocPath, "utf8");
     const fromToc = { icon: iconSha(toc, folder, files), donation: tocDonation(toc) };
-    if (diff.same && entry?.requires.Spoken === requires.Spoken) {
-      const fields = packFields(given, entry, fromToc);
+    const fields = packFields(given, entry, fromToc);
+    candidates.push({ given, files, before, requires, fromToc, entry, fields });
+  }
+  const diffs = await comparePacks(candidates, { distDir, questSides, reportPath, stage });
+  if (reportPath) await writeFile(reportPath, formatPackDiff(diffs));
+
+  const blocked = [];
+  for (const [i, { folder, before: count, diff }] of diffs.entries()) {
+    const { files, before, requires, fromToc, entry, fields } = candidates[i];
+    const requirementsChanged = Boolean(entry && entry.requires.Spoken !== requires.Spoken);
+    if (diff.same && entry && !requirementsChanged) {
       if (V2_FIELDS.some((key) => canonical(entry[key] ?? null) !== canonical(fields[key] ?? null))) {
         retagged[folder] = { ...entry, ...fields };
         log(`${folder}: unchanged files, new metadata`);
@@ -326,10 +336,13 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
       continue;
     }
     log(`${folder}: +${diff.added} ~${diff.changed} -${diff.removed}`);
-    if (!allowRemovals && diff.lost > MAX_REMOVED_FILES && diff.lost > before.length * MAX_REMOVED_SHARE) {
-      throw new Error(`${folder} would lose ${diff.lost} of its ${before.length} files: check the build, or allow it with --allow-removals`);
+    if (!allowRemovals && diff.lost > MAX_REMOVED_FILES && diff.lost > count * MAX_REMOVED_SHARE) {
+      blocked.push(`${folder} would lose ${diff.lost} of its ${count} files`);
     }
-    changes.push({ folder, files, requires, fromToc, before, requirementsChanged: Boolean(entry && entry.requires.Spoken !== requires.Spoken) });
+    changes.push({ folder, files, requires, fromToc, before, requirementsChanged });
+  }
+  if (blocked.length) {
+    throw new Error(`${blocked.join(", ")}: check the build, or allow it with --allow-removals`);
   }
 
   const releaseNotes = notes ?? (autoNotes && !dryRun ? await generatedNotes(changes, { store, distDir, log }) : null);

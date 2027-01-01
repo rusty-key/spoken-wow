@@ -4,7 +4,7 @@ import type { Lang } from "@/lib/lang";
 import { ownerOrAll } from "@/lib/teams/store";
 import { namesOf } from "@/lib/users/store";
 
-import { readDropletRun, runsOnDroplet } from "./droplet";
+import { hasPackDiff, readDropletRun, runsOnDroplet } from "./droplet";
 import { pendingBySection } from "./pending";
 import { isSettled, type ReleaseView, type RunView } from "./sections";
 import { lastDoneRuns, recentRuns, type ReleaseRun } from "./store";
@@ -34,7 +34,12 @@ function ownView(run: ReleaseRun, names: Map<string, string>): RunView {
 /** With its output, for the runs the page can open a log of: reading it is files per run, on every check. */
 async function withLog(run: ReleaseRun, names: Map<string, string>): Promise<RunView> {
   const job = await readDropletRun(run.id);
-  return { ...ownView(run, names), log: job?.log ?? null, logCut: job?.logCut ?? false };
+  return {
+    ...ownView(run, names),
+    log: job?.log ?? null,
+    logCut: job?.logCut ?? false,
+    hasPackDiff: Boolean(job && isSettled(run.state) && await hasPackDiff(run.id)),
+  };
 }
 
 /** What a caller of `lang` may see: the site-wide active run, whole only when it is their team's. */

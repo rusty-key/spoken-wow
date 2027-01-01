@@ -91,7 +91,7 @@ export function clipStems(files) {
 
 // `lost` leaves out lines that come back in another shape: a pack moving from MP3 to Ogg, or
 // to sentence pieces, removes those paths yet loses no line, and the removal guard would refuse it.
-export function diffFiles(before, after) {
+export function diffFiles(before, after, onChange) {
   const old = new Map(before.map((f) => [f.path, f.sha256]));
   const now = new Map(after.map((f) => [f.path, f.sha256]));
   const stemAfter = clipStems(after);
@@ -100,12 +100,21 @@ export function diffFiles(before, after) {
   let added = 0, changed = 0, removed = 0, lost = 0;
   for (const [p, sha] of now) {
     if (!old.has(p)) added++;
-    else if (old.get(p) !== sha) changed++;
+    else if (old.get(p) !== sha) {
+      changed++;
+      onChange?.("replaced", p, stemAfter(p));
+    }
   }
   for (const p of old.keys()) {
     if (now.has(p)) continue;
     removed++;
-    if (!stems.has(stemBefore(p))) lost++;
+    const stem = stemBefore(p);
+    if (stems.has(stem)) {
+      onChange?.("repacked", p, stem);
+    } else {
+      lost++;
+      onChange?.("missing", p, stem);
+    }
   }
   return { added, changed, removed, lost, same: added + changed + removed === 0 };
 }
