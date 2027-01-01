@@ -282,6 +282,13 @@ stub.Advance(1)
 Say("The axe is still there.", UNDEAD, "Morta")
 Expect("a listener whose clips run longer still hears the next teller", Keys(), "st:wolf:wolf0006 st:axe:axe00002")
 
+Reset()
+Say("It was old, and it was grey.")
+for _, text in ipairs({ "Run!", "Nobody ran." }) do Say(text) end
+stub.Advance(61)
+Say("There was a wolf by the road.")
+Expect("...and a teller who begins again after a minute, whatever their own queue still holds", queued[#queued].key, "st:wolf:wolf0002")
+
 ---------------------------------------------------------------- a story told again
 Reset()
 Say("It was old, and it was grey.")

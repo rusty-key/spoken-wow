@@ -29,39 +29,42 @@ function Session:Knows(now, guid, text)
 	return (floor ~= nil and floor.guid == guid) or self.index[Stories.Match.Normalize(text)] ~= nil
 end
 
---- The turn that is on: { guid, name, telling, order, at, quiet, ended }, or nil. `at` is when its last line
---- came, and `quiet` when the last clip ends.
+--- The turn that is on, or nil. Timed by `at`, when its last line came, as everybody near shares that and
+--- not `quiet`, when the last clip ends: a player with no pack reads a line faster than another hears it.
 function Session:Floor(now)
 	local floor = self.floor
-	if not floor then return nil end
-	return now < floor.quiet + (floor.ended and 0 or self.SILENCE) and floor or nil
+	return floor and not floor.ended and now < floor.at + self.SILENCE and floor or nil
+end
+
+--- Whether the last line is still heard or read here, the turn over or not.
+function Session:Speaking(now)
+	return self.floor ~= nil and now < self.floor.quiet
 end
 
 function Session:RestLeft(now, guid)
 	return math.max(0, (self.rests[guid] or 0) - now)
 end
 
-local function Id(telling, line)
-	return telling.story .. ":" .. line.key
+local function Id(story, key)
+	return story .. ":" .. key
 end
 
 --- Seconds until those who heard `guid` say the line `key` of `story` hear it again.
 function Session:RepeatLeft(now, guid, story, key)
 	local heard = self.heard[guid]
-	return math.max(0, (heard and heard[story .. ":" .. key] or 0) - now)
+	return math.max(0, (heard and heard[Id(story, key)] or 0) - now)
 end
 
---- The line of `guid` is played, and not again for a while.
 function Session:Played(now, guid, telling, line)
 	self.heard[guid] = self.heard[guid] or {}
-	self.heard[guid][Id(telling, line)] = now + self.REPEAT
+	self.heard[guid][Id(telling.story, line.key)] = now + self.REPEAT
 end
 
--- Whether `guid` began with `line` a while ago and told no more. A loop of one opening line would keep
--- everybody else silent.
+-- Whether `guid` began with `line` and told no more: a loop of one opening line would keep everybody
+-- else silent.
 function Session:Loops(now, guid, telling, line)
 	local opened = self.opened[guid]
-	return opened ~= nil and opened.id == Id(telling, line) and now < opened.over
+	return opened ~= nil and opened.id == Id(telling.story, line.key) and now < opened.over
 end
 
 --- `guid` is muted: whatever they were telling is over.
@@ -74,17 +77,13 @@ end
 --- else nil and, for the words of a story, why not: "floor", "order", "kind", "yell", "rest", "shared" or
 --- "repeat". The player hears their own line again: they mean to. A yell carries across a zone, so it is
 --- played only for those who heard its teller's story in /say, and only where the story yells.
----
---- Others' turns and rests are timed by when lines came, which is the same for everybody near. Clips are
---- not: a player with no pack reads a line faster than another hears it.
 function Session:Hear(now, guid, name, text, kind, own)
 	local words = Stories.Match.Normalize(text)
 	local known = self.index[words]
 	local floor = self:Floor(now)
-	if floor and floor.ended then floor = nil end
 	if known == nil and not (floor and floor.guid == guid) then return nil end
 	if floor and floor.guid ~= guid then
-		if now + self.EARLY < floor.at + self.SILENCE then return nil, "floor" end
+		if self:Floor(now + self.EARLY) then return nil, "floor" end
 		floor = nil
 	end
 	local telling, line
@@ -103,10 +102,10 @@ function Session:Hear(now, guid, name, text, kind, own)
 	local again = not own and self:RepeatLeft(now, guid, telling.story, line.key) > 0
 	if not floor then
 		if again or not own and self:Loops(now, guid, telling, line) then return nil, "repeat" end
-		self.opened[guid] = { id = Id(telling, line), over = now + self.REPEAT }
+		self.opened[guid] = { id = Id(telling.story, line.key), over = now + self.REPEAT }
 	end
 	self.floor = { guid = guid, name = name, telling = telling, order = line.order, at = now,
-		quiet = math.max(now, self.floor and self.floor.quiet or now), shown = floor and floor.shown or {} }
+		quiet = self.floor and self.floor.quiet or now, shown = floor and floor.shown or {} }
 	return telling, line, again
 end
 
@@ -129,7 +128,7 @@ function Session:See(now, guid, text)
 	for _, line in ipairs(floor.telling.emotes) do
 		if Due(floor, line) and Stories.Match.Normalize(line.text) == words then
 			floor.shown[line.key] = true
-			floor.at, floor.quiet = now, math.max(now, floor.quiet)
+			floor.at = now
 			return floor.telling, line
 		end
 	end
@@ -140,7 +139,7 @@ end
 --- with an emote, which listeners see only while the turn is on.
 function Session:Speaks(seconds)
 	local floor = self.floor
-	floor.quiet = floor.quiet + seconds
+	floor.quiet = math.max(floor.at, floor.quiet) + seconds
 	if floor.order == #floor.telling.said then
 		local emotes = floor.telling.emotes
 		local closing = emotes[#emotes]

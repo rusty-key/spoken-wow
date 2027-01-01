@@ -75,13 +75,12 @@ function Stories:Listen(kind, text, sender, guid, own)
 	if not Spoken:IsPartOn("stories") or self:Blocked() or (not own and self:IsMuted(guid)) then return false end
 	-- The realm goes: "Grubnak-Realm" is Grubnak to those who hear the story.
 	local name = sender and sender:match("^[^-]+") or ""
-	local telling, line, clip
+	local telling, line, clip, again
 	if kind == "emote" then
 		telling, line = Emote(turns, guid, text, own)
 		if not telling then return false end
 		clip = self:Clip(telling, line, nil, name)
 	else
-		local again
 		telling, line, again = turns:Hear(GetTime(), guid, name, text, kind, own)
 		if not telling then
 			if line then Spoken:Log("stories", "line from %s not played: %s", name, line) end
@@ -89,10 +88,9 @@ function Stories:Listen(kind, text, sender, guid, own)
 		end
 		clip = self:Clip(telling, line, self:VoiceOf(guid), name)
 		turns:Speaks(clip.length)
-		if again then return true end
 	end
 	-- The story still holds the fire: the player's own Tell waits for it, as the others hear it.
-	if not own and (not self:Hears(guid) or IsReadingElse()) then return true end
+	if again or not own and (not self:Hears(guid) or IsReadingElse()) then return true end
 	if not own then
 		clip.teller = guid
 		clip.present.actions = { MUTE }
@@ -101,7 +99,7 @@ function Stories:Listen(kind, text, sender, guid, own)
 	clip.priority = own and "normal" or "low"
 	-- Words alone are worth a place in the queue only where the narrator shows them.
 	local queued = (not clip.textOnly or Spoken:ShowsNarratorFor("stories")) and self.source:Enqueue(clip, own)
-	if line.order and (own or queued) then turns:Played(GetTime(), guid, telling, line) end
+	if own or queued then turns:Played(GetTime(), guid, telling, line) end
 	return true
 end
 

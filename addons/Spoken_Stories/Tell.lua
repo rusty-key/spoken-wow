@@ -71,8 +71,7 @@ end
 
 local function Lingers(now)
 	if Stories.pause and now < Stories.pause.to then return true end
-	local floor = Stories:Turns():Floor(now)
-	return Reading() ~= nil or (floor ~= nil and now < floor.quiet)
+	return Reading() ~= nil or Stories:Turns():Speaking(now)
 end
 
 -- A story told again too soon is silent for those who just heard it, and its teller would not know why.
