@@ -92,6 +92,36 @@ test("underscores after a word open nothing", async () => {
   expect(screen.queryByRole("option")).toBeNull();
 });
 
+test("underscores inside a stage direction open nothing, since a marker there is not read", async () => {
+  const user = userEvent.setup();
+  render(<Editor text="_dryad_ <She waves. > Bye." />);
+  await screen.findByRole("button", { name: "Change the voice dryad" });
+  await user.type(box(), "__", { initialSelectionStart: 20, initialSelectionEnd: 20 });
+  expect(box().value).toBe("_dryad_ <She waves. __> Bye.");
+  expect(screen.queryByRole("option")).toBeNull();
+});
+
+test("Enter picks the first voice when the marked one is unknown", async () => {
+  const user = userEvent.setup();
+  render(<Editor text="_gnoll_ Grr." />);
+  (await screen.findByRole("button", { name: "Change the voice gnoll" })).focus();
+  await user.keyboard("{Enter}");
+  await screen.findByRole("option", { name: "dryad" });
+  await user.keyboard("{Enter}");
+  await waitFor(() => expect(box().value).toBe("_dryad_ Grr."));
+});
+
+test("voices that arrive after the underscores do not open the list", async () => {
+  let answer = (_: Response) => {};
+  fetchMock.mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+  const user = userEvent.setup();
+  render(<Editor text="_dryad_ Hello. " />);
+  await user.type(box(), "__");
+  answer(Response.json({ voices: ["dryad"] }));
+  await screen.findByRole("button", { name: "Change the voice dryad" });
+  expect(screen.queryByRole("option")).toBeNull();
+});
+
 test("says so when the voices cannot be read", async () => {
   fetchMock.mockImplementation(async () => Response.json({ error: "no" }, { status: 500 }));
   render(<Editor text="_dryad_ Hello." />);

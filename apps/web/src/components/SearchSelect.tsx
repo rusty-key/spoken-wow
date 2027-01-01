@@ -93,7 +93,8 @@ export default function SearchSelect({
         {making && create?.form ? (
           create.form(() => toggle(false))
         ) : (
-          <Command defaultValue={value ?? undefined}>
+          // A value that is no option would leave no row selected, and Enter dead.
+          <Command defaultValue={value !== null && options.includes(value) ? value : undefined}>
             <CommandInput placeholder={words.search} className="h-8 text-xs" />
             <CommandList>
               <CommandEmpty className="py-3 text-center text-xs">{words.nothingMatches}</CommandEmpty>

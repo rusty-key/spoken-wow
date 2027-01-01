@@ -13,8 +13,11 @@ import { cn } from "@/lib/utils";
 type Props = { id: string; value: string; onChange: (text: string) => void };
 type Range = { start: number; end: number };
 
-/** The two underscores just typed. After a word or another underscore no marker could start. */
-const ASKS_FOR_VOICE = /(?<!\w)__$/;
+/** Whether the `__` at `start` is where a marker would be read, which inside a stage direction it is not. */
+function asksForVoice(text: string, start: number): boolean {
+  if (text.slice(start, start + 2) !== "__") return false;
+  return voiceMarkers(`${text.slice(0, start)}_a_ ${text.slice(start + 2)}`).some((marker) => marker.start === start);
+}
 
 // Shared, because a marker is clickable only while both layers wrap at the same places.
 const LAYER = "[grid-area:1/1] min-w-0 px-3 py-2 text-sm whitespace-pre-wrap wrap-break-word";
@@ -49,7 +52,9 @@ export default function SpokenTextEditor({ id, value, onChange }: Props) {
   function type(event: ChangeEvent<HTMLTextAreaElement>) {
     const { value: text, selectionEnd: end } = event.target;
     const typed = (event.nativeEvent as InputEvent).data;
-    setAsking(typed?.endsWith("_") && ASKS_FOR_VOICE.test(text.slice(0, end)) ? { start: end - 2, end } : null);
+    // Not before the voices are here: the list would open later and take the focus from elsewhere.
+    const asks = voices !== null && typed?.endsWith("_") && end >= 2 && asksForVoice(text, end - 2);
+    setAsking(asks ? { start: end - 2, end } : null);
     onChange(text);
   }
 
@@ -90,7 +95,7 @@ export default function SpokenTextEditor({ id, value, onChange }: Props) {
       }}
     />
   );
-  const asked = voices && asking ? [{ ...asking, voice: null }] : [];
+  const asked = asking ? [{ ...asking, voice: null }] : [];
   [...markers, ...asked].sort((a, b) => a.start - b.start).forEach((marker, index) => {
     const { start, end, voice } = marker;
     if (voice === null) {
@@ -182,7 +187,7 @@ export default function SpokenTextEditor({ id, value, onChange }: Props) {
           {fill(t.unknownVoice, { voice })}
         </p>
       ))}
-      {failed && (markers.length > 0 || asking) && (
+      {failed && (
         <p role="alert" className="text-destructive text-xs">
           {t.voicesFailed}
         </p>
