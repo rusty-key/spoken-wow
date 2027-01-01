@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { useFileDrop } from "@/components/useFileDrop";
 import { useSignInHref } from "@/components/useSignInHref";
 import type { RecordedTexts } from "@/lib/broadcast/store";
-import { languageName, otherLanguage } from "@/lib/broadcast/language";
+import { languageName, otherLanguage, type OtherLanguage } from "@/lib/broadcast/language";
 import { parseBroadcastCache, type CachedBroadcastText } from "@/lib/broadcast/cache";
 import { sendFailureMessage } from "@/lib/contributions/send-failure";
 import { fill } from "@/lib/site-text/format";
@@ -52,6 +52,25 @@ function merge(files: CacheFile[]): Loaded {
   return { files, texts: newest.size, byBuild };
 }
 
+/**
+ * The files whose words are not in `lang`. Each build's rows are checked together as well, since
+ * the server reads them that way: files too short to be sure of alone can be refused as one, and
+ * by then the builds before them are already stored.
+ */
+function inOtherLanguages(lang: Lang, { files, byBuild }: Loaded): { name: string; other: OtherLanguage }[] {
+  const found = files.map(({ name, build, texts }) => ({ name, build, other: otherLanguage(lang, texts) }));
+  for (const [build, texts] of byBuild) {
+    const together = otherLanguage(lang, texts);
+    if (!together?.sure) continue;
+    const sameBuild = found.filter((file) => file.build === build);
+    const suspects = sameBuild.filter((file) => file.other);
+    for (const file of suspects.length > 0 ? suspects : sameBuild) {
+      file.other = { language: file.other?.language ?? together.language, sure: true };
+    }
+  }
+  return found.flatMap(({ name, other }) => (other ? [{ name, other }] : []));
+}
+
 export default function UploadBroadcastCache({ signedIn, reader }: { signedIn: boolean; reader: Lang }) {
   const t = useUiText().contribute;
   const loginHref = useSignInHref();
@@ -65,10 +84,10 @@ export default function UploadBroadcastCache({ signedIn, reader }: { signedIn: b
   const drop = useFileDrop((files) => void read(files));
   const foreign = useMemo(
     () =>
-      (locale && loaded ? loaded.files : []).flatMap(({ name, texts }) => {
-        const other = otherLanguage(locale, texts);
-        return other ? [{ label: `${name} (${languageName(other.language, reader)})`, sure: other.sure }] : [];
-      }),
+      (locale && loaded ? inOtherLanguages(locale, loaded) : []).map(({ name, other }) => ({
+        label: `${name} (${languageName(other.language, reader)})`,
+        sure: other.sure,
+      })),
     [locale, loaded, reader],
   );
   const refused = foreign.some((file) => file.sure);

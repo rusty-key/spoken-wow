@@ -93,6 +93,12 @@ describe("otherLanguage", () => {
     }
   });
 
+  it("is not sure when rows in other languages make up the count", () => {
+    const rows = [...SAMPLES.ptBR.slice(0, 2), SAMPLES.enUS[0]].map((text) => row(text));
+    expect(otherLanguage("enUS", rows)).toEqual({ language: "pt", sure: false });
+    expect(otherLanguage("enUS", [...rows, row(SAMPLES.ptBR[2])])).toEqual({ language: "pt", sure: true });
+  });
+
   it("does not count rows too short to read with any confidence", () => {
     // Spanish greetings the detector guesses are all Portuguese.
     const vague = ["¿Necesitas algo?", "Saludos, viajera.", "Saludos, joven $c."].map((text) => row(text));

@@ -55,7 +55,7 @@ export function otherLanguage(lang: Lang, rows: Words[]): OtherLanguage | null {
   }
   const [top] = [...votes].sort((a, b) => b[1] - a[1]);
   if (!top || top[1] * 2 <= read || top[0] === languageInfo(lang)?.provider) return null;
-  return { language: top[0], sure: read >= SURE_AT };
+  return { language: top[0], sure: top[1] >= SURE_AT };
 }
 
 /** A language code's name, in the language of `reader`. */

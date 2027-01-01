@@ -20,11 +20,11 @@ const ENGLISH = [
 ];
 
 /** A DBCache.bin holding these texts, laid out as lib/broadcast/cache.ts reads it. */
-function cacheFile(name: string, firstId: number, texts: string[]): File {
+function cacheFile(name: string, firstId: number, texts: string[], build = 70291): File {
   const rows = texts.map((text) => Buffer.concat([Buffer.from(text), Buffer.from([0, 0])]));
   const header = Buffer.alloc(44);
   header.write("XFTH", 0);
-  header.writeUInt32LE(70291, 8);
+  header.writeUInt32LE(build, 8);
   const records = rows.map((row, i) => {
     const head = Buffer.alloc(32);
     head.write("XFTH", 0);
@@ -103,4 +103,34 @@ test("a doubtful file does not let a plainly wrong one through", async () => {
   const send = await pick(cacheFile("DBCache.bin", 1, PORTUGUESE), cacheFile("DBCache.bin1.tmp", 20, PORTUGUESE.slice(0, 1)));
   await userEvent.selectOptions(language(), "enUS");
   expect(send.disabled).toBe(true);
+});
+
+test("files too short to be sure of alone are held back when the server would refuse them together", async () => {
+  const send = await pick(
+    cacheFile("DBCache.bin", 50, ENGLISH.slice(0, 1)),
+    ...PORTUGUESE.map((text, i) => cacheFile(`DBCache.bin${i + 1}.tmp`, i + 1, [text])),
+  );
+  await userEvent.selectOptions(language(), "enUS");
+  expect(screen.getByRole("alert").textContent).toContain("Not in English: DBCache.bin1.tmp (Portuguese)");
+  expect(screen.getByRole("alert").textContent).not.toContain("DBCache.bin (");
+  expect(send.disabled).toBe(true);
+});
+
+test("a file is held back when a newer one leaves only its rows in another language", async () => {
+  const send = await pick(
+    cacheFile("DBCache.bin", 1, [...ENGLISH, ...PORTUGUESE], 70291),
+    cacheFile("DBCache.bin1.tmp", 1, ENGLISH, 70300),
+  );
+  await userEvent.selectOptions(language(), "enUS");
+  expect(screen.getByRole("alert").textContent).toContain("DBCache.bin (Portuguese)");
+  expect(screen.getByRole("alert").textContent).not.toContain("DBCache.bin1.tmp");
+  expect(send.disabled).toBe(true);
+});
+
+test("doubtful files from different builds can still be sent anyway", async () => {
+  const send = await pick(...PORTUGUESE.map((text, i) => cacheFile(`DBCache.bin${i + 1}.tmp`, i + 1, [text], 70291 + i)));
+  await userEvent.selectOptions(language(), "enUS");
+  expect(send.textContent).toBe("Send anyway");
+  await userEvent.click(send);
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
 });
