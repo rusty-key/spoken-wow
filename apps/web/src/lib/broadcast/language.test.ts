@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { otherLanguage } from "./language";
+import { detectedLocale, otherLanguage } from "./language";
 
 const row = (text: string, text1 = "") => ({ text, text1 });
 
@@ -107,5 +107,26 @@ describe("otherLanguage", () => {
 
   it("says nothing about rows with no words", () => {
     expect(otherLanguage("enUS", ["...", "$n!", "?", "!"].map((text) => row(text)))).toBeNull();
+  });
+
+  it("reads unclosed markup without stalling the server", () => {
+    for (const open of ["<", "$g"]) {
+      const rows = Array(200).fill(row(open.repeat(8000 / open.length)));
+      const start = performance.now();
+      otherLanguage("enUS", rows);
+      expect(performance.now() - start, `200 rows of ${open}`).toBeLessThan(1000);
+    }
+  });
+});
+
+describe("detectedLocale", () => {
+  it.each(Object.keys(SAMPLES))("names the client language of %s, unless it has a regional twin", (spoken) => {
+    expect(detectedLocale(SAMPLES[spoken].map((text) => row(text)))).toBe(TWINS[spoken] ? null : spoken);
+  });
+
+  it("names none for too few rows, or for two languages in equal parts", () => {
+    expect(detectedLocale(SAMPLES.ptBR.slice(0, 2).map((text) => row(text)))).toBeNull();
+    expect(detectedLocale([...SAMPLES.ptBR, ...SAMPLES.enUS].map((text) => row(text)))).toBeNull();
+    expect(detectedLocale([])).toBeNull();
   });
 });

@@ -7,11 +7,11 @@
  * or the whole folder, because each file holds only the texts of a session or two: the client
  * keeps a DBCache.bin<n>.tmp per session beside the main file.
  *
- * The language is asked for and starts unpicked: nothing in the file says which it is, only the
- * folder it came from, and a prefilled one gets sent without a look. Each file's words are then
- * checked against the pick, one file at a time, because a dropped ADB folder holds every
- * language the client has run in. One plainly in another language is held back; one with too
- * little text to be sure of is asked about.
+ * Nothing in the file says its language, only the folder it came from, so it is filled in from
+ * the words and left empty when they do not settle it: a guess from anything else, such as the
+ * page's language, gets sent without a look. Each file's words are then checked against it, one
+ * file at a time, because a dropped ADB folder holds every language the client has run in. One
+ * plainly in another language is held back; one with too little text to be sure of is asked about.
  */
 import Link from "@/components/LocaleLink";
 import { useMemo, useRef, useState } from "react";
@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { useFileDrop } from "@/components/useFileDrop";
 import { useSignInHref } from "@/components/useSignInHref";
 import type { RecordedTexts } from "@/lib/broadcast/store";
-import { languageName, otherLanguage, type OtherLanguage } from "@/lib/broadcast/language";
+import { detectedLocale, languageName, otherLanguage, type OtherLanguage } from "@/lib/broadcast/language";
 import { newestBroadcastByBuild, parseBroadcastCache, type CachedBroadcastText } from "@/lib/broadcast/cache";
 import { sendFailureMessage } from "@/lib/contributions/send-failure";
 import { fill } from "@/lib/site-text/format";
@@ -54,10 +54,16 @@ function inOtherLanguages(lang: Lang, { files, byBuild }: Loaded): { name: strin
   return found.flatMap(({ name, other }) => (other ? [{ name, other }] : []));
 }
 
+/** The language all these files are in, or "" when it is for the player to say. */
+function filledIn(loaded: Loaded): Lang | "" {
+  const locale = detectedLocale([...loaded.byBuild.values()].flat());
+  return locale && !inOtherLanguages(locale, loaded).some(({ other }) => other.sure) ? locale : "";
+}
+
 export default function UploadBroadcastCache({ signedIn, reader }: { signedIn: boolean; reader: Lang }) {
   const t = useUiText().contribute;
   const loginHref = useSignInHref();
-  const [locale, setLocale] = useState<Lang | "">("");
+  const [chosen, setChosen] = useState<Lang | "">("");
   const [game, setGame] = useState<Game>(DEFAULT_GAME);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,6 +71,8 @@ export default function UploadBroadcastCache({ signedIn, reader }: { signedIn: b
   const [sent, setSent] = useState<RecordedTexts | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const drop = useFileDrop((files) => void read(files));
+  const detected = useMemo(() => (loaded ? filledIn(loaded) : ""), [loaded]);
+  const locale = chosen || detected;
   const foreign = useMemo(
     () =>
       (locale && loaded ? inOtherLanguages(locale, loaded) : []).map(({ name, other }) => ({
@@ -162,7 +170,7 @@ export default function UploadBroadcastCache({ signedIn, reader }: { signedIn: b
         <select
           value={locale}
           onChange={(event) => {
-            setLocale(event.target.value as Lang);
+            setChosen(event.target.value as Lang);
             setError(null);
           }}
           className="bg-background rounded border px-2 py-1"

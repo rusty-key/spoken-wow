@@ -54,11 +54,39 @@ async function pick(...files: File[]) {
   await userEvent.upload(container.querySelector<HTMLInputElement>("input[type=file]")!, files);
   return screen.findByRole("button", { name: /Send|Choose the game's language/ }) as Promise<HTMLButtonElement>;
 }
-const language = () => screen.getByLabelText("Game language");
+const language = () => screen.getByLabelText<HTMLSelectElement>("Game language");
 
-test("nothing is sent until the player names the language", async () => {
+test("the language is filled in from the files, and follows the next ones", async () => {
   const send = await pick(cacheFile("DBCache.bin", 1, PORTUGUESE));
-  expect((language() as HTMLSelectElement).value).toBe("");
+  expect(language().value).toBe("ptBR");
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  await userEvent.upload(document.querySelector<HTMLInputElement>("input[type=file]")!, cacheFile("DBCache.bin", 1, ENGLISH));
+  await waitFor(() => expect(language().value).toBe("enUS"));
+  await userEvent.click(send);
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ lang: "enUS" });
+});
+
+test("a language the player picked is kept when other files are chosen", async () => {
+  const send = await pick(cacheFile("DBCache.bin", 1, PORTUGUESE));
+  await userEvent.selectOptions(language(), "deDE");
+  await userEvent.upload(document.querySelector<HTMLInputElement>("input[type=file]")!, cacheFile("DBCache.bin1.tmp", 1, ENGLISH));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("DBCache.bin1.tmp (English)"));
+  expect(language().value).toBe("deDE");
+  expect(send.disabled).toBe(true);
+});
+
+test("the language is left to the player when the files are in several", async () => {
+  const send = await pick(cacheFile("DBCache.bin", 1, ENGLISH), cacheFile("DBCache.bin1.tmp", 20, PORTUGUESE));
+  expect(language().value).toBe("");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(send.disabled).toBe(true);
+});
+
+test("nothing is sent until the player names a language the files leave open", async () => {
+  const send = await pick(cacheFile("DBCache.bin", 1, PORTUGUESE.slice(0, 2)));
+  expect(language().value).toBe("");
   expect(send.disabled).toBe(true);
 
   await userEvent.selectOptions(language(), "ptBR");

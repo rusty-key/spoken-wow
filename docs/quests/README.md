@@ -1762,9 +1762,10 @@ client ships almost none of the table, so every greeting a player sees passes th
 `DBCache.bin` and its per-session `DBCache.bin<n>.tmp` files from signed-in players, reads them
 in the browser (`apps/web/src/lib/broadcast/cache.ts`) and posts only the BroadcastText rows to
 `/api/broadcast-text`. A cache says nothing about its language except the folder it sat in, so
-the player picks it, and an upload whose words are mostly in another language is refused
-(`apps/web/src/lib/broadcast/language.ts`). With only a line or two to go on,
-the page asks the player instead. esES and esMX, or zhCN and zhTW, are not told apart.
+the page fills the language in from the words, and the player can change it
+(`apps/web/src/lib/broadcast/language.ts`). An upload whose words are mostly in another language
+is refused; with only a line or two to go on, the page asks the player instead. esES and esMX, or
+zhCN and zhTW, are not told apart, so for those, and for too little text, the player picks.
 
 Spoken Manager's **Send What Spoken Collects** sends those rows anonymously through
 `/api/contributions/batch`, with the same per-install and IP limits as gathered lines. A
