@@ -40,7 +40,8 @@ All of it is in `addons/Spoken/UI/`, one copy for every module.
   round buttons of `Actions.lua`. The game cannot start a sound part-way through, so there is Stop
   and Replay, never Pause and Resume. Previous Line plays the last line heard ahead of the current one,
   which then speaks again from its start; it reaches back through the last ten lines finished or
-  skipped this session, and greys out when there are none. The keys Stop or Replay, Previous Line,
+  skipped this session, and greys out when there are none. Next Line with no line waiting ends the current
+  one, as Stop All does. The keys Stop or Replay, Previous Line,
   Next Line and Stop All work under every style, Voice Only included. Stop All clears every source's
   queued lines, as the minimap menu's Stop All does.
 - **After the line's title**, in this order: why the line waits, "(Stopped)" while it is stopped,

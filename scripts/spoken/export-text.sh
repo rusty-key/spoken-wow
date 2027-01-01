@@ -38,6 +38,7 @@ STEPS=(
   "places-languages"
   "places-forever-areas"
   "bosses-export"
+  "stories-export"
 )
 
 # The report below compares with HEAD, so an earlier change would read as production's.

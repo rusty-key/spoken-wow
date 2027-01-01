@@ -176,8 +176,8 @@ do
     Expect("...Replay once stopped, kept current by Spoken", stop.state, "replay")
     Spoken:Resume()
     Spoken:Skip()
-    Expect("...and Skip greys out with no line waiting, while Back has the line skipped", skip:GetAlpha() .. " " .. back:GetAlpha(),
-        "0.4 1")
+    Expect("...and Skip stays live on the last line, while Back has the line skipped", skip:GetAlpha() .. " " .. back:GetAlpha(),
+        "1 1")
     stop:GetScript("OnClick")(stop)
     Expect("Stop stops when clicked", Spoken:IsPaused(), true)
     Spoken:Resume()

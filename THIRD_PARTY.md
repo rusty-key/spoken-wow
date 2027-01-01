@@ -64,6 +64,9 @@ None of this is the project's to license, and the MIT grant does not reach it.
   History section on Warcraft Wiki, kept to Classic.
   The Forever-only dungeons' stories come from Forever's quest text (credited below), and the
   checks of the others use the vmangos quest corpus.
+- **Campfire stories** (`addons/Spoken_Stories/Data/Stories.lua`) are written from Warcraft Wiki
+  (**CC BY-SA 4.0**). Each story lists the pages it was written from, and the file is exported from
+  the `story_version` table.
 - **Book, letter and in-world text** for Spoken_Readables comes from the same vmangos
   extraction as the quest corpus, and is likewise Blizzard's.
 - **Where each readable is** (`addons/Spoken_Readables/Data/BookInfo.lua`): the spawns, loot, quests

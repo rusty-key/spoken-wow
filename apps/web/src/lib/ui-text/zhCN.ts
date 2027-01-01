@@ -469,6 +469,9 @@ const zhCN: Dictionary = {
         spokenText: "朗读文字 · {npc} · {file}",
         corpusSays: "语料库原文",
         rescued: "这条台词目前不配音，因为文字里含有 {chars} 之一。保存后它就可以生成了。",
+        changeVoice: "更换声线 {voice}",
+        unknownVoice: "{voice} 不是你团队的声线。点击它可选择一个。",
+        voicesFailed: "无法加载声线，因此无法在此更换标记的声线。请重新打开此对话框再试。",
         genderedChild: "这条台词按读者性别分支：两侧各有自己的措辞。",
         cue: "{cue} 会作为表演提示发送。在 fish.audio S3 上，[hiccup]、[muttering] 这样的英文提示演绎得更好。VoiceStudio 会把方括号里的提示直接读出来。",
         genderedParent:

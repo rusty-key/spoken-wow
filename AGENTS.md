@@ -16,6 +16,8 @@ covers how they are made. Spoken has no guide; `docs/spoken/` holds its changelo
     /contribute. All six ship in one zip, `Spoken-<v>.zip` (`scripts/spoken/package.sh`).
     The bosses' data is covered by the Places guide (`docs/places/BOSSES.md`), the module by
     `docs/bosses/README.md`.
+  - `Spoken_Stories` is the campfire stories' module (`docs/stories/README.md`). It is not in Spoken's
+    zip until its first release.
   - `Spoken_Developer` is for developers only: the debug log and the Developer page. It is
     not in Spoken's zip and has no store page or release; a developer links it from a checkout
     or builds it with `scripts/developer/package.sh` (`addons/Spoken_Developer/README.md`).
@@ -94,13 +96,13 @@ say in the PR which database change and which export are needed.
 **Ids and filenames are frozen.** `q:{questID}:{accept|progress|complete}` (and its other wordings, `…:w{n}`), `g:{md5}`,
 `g:b{broadcastTextID}-{voice}`, `g:{lang}-{md5}`, `f:{broadcastTextID}:{voice}` (each with an optional `:m`/`:f` suffix), the bark
 `n:{gameFile}:{race}-{gender}[-{flavor}]` (file `n{gameFile}-{voice}`), `z:{mapID}`,
-`s:{mapID}:{key}`, `b:{pageTextID}`, the minted `b:n{uuid}` (a page only a player's client has
+`s:{mapID}:{key}`, `st:{story}:{key}[:{race}-{gender}]`, `b:{pageTextID}`, the minted `b:n{uuid}` (a page only a player's client has
 shown) and its book's `n{uuid}`, and the paths derived from them. A minted page later found in
 the world database folds into the real one, and its id stays behind as an alias. Renaming one
 re-ships a pack every player has downloaded and orphans the take history. Each is derived in exactly one
 place: `pipelines/quests/tts_cli/naming.py` (mirrored by
-`apps/web/src/lib/contributions/naming.ts`), `pipelines/places/tools/voice/naming.mjs` and
-`pipelines/readables/tools/lib/naming.mjs`.
+`apps/web/src/lib/contributions/naming.ts`), `pipelines/places/tools/voice/naming.mjs`,
+`pipelines/readables/tools/lib/naming.mjs` and `apps/web/src/lib/stories/naming.ts`.
 
 **Migrations are forward-only and additive.** Deploy migrates before the symlink swap and
 rollback restores code without reverting the schema.
