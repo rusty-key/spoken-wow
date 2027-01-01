@@ -1114,11 +1114,11 @@ _goblin-male-zany_
 "Wizbang here! The next Buzzbox is north of Auberdine, on the beach..."
 ```
 
-The marker must be a whole slot name as `/voices` lists it (`race-gender-flavor`, or
-`narrator-male`) and must stand alone, not inside a word. Stage directions inside a marked
-stretch are still the narrator's, a marked stretch takes its own race's accent direction, and
-a slot the account has no voice for is refused before anything is spent. The line then goes
-through the dialogue endpoint like a narrated one.
+Use the full slot name from `/voices`, such as `_dryad_`, `_narrator-male_`, or
+`_goblin-male-zany_`. Standalone underscored slot names are reserved for voice markers.
+Stage directions inside a marked stretch still go to the narrator, and the marked speaker
+uses its own accent. If the account has no voice for the slot, generation stops before
+sending any audio requests.
 
 ### Lines nobody will ever voice
 
