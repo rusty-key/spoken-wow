@@ -6,6 +6,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **An NPC you talk to as another line starts no longer greets you over it.**
   *([rusty-key](https://github.com/rusty-key))*
+- **An NPC window with no words no longer shows Contribute** or adds an empty line to the ones you collect.
+  *([eungkyu](https://github.com/eungkyu))*
 
 ## 3.20.0 — 2026-12-31
 

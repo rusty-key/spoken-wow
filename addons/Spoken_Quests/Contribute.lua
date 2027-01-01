@@ -208,23 +208,30 @@ local function Observations(fields, reworded)
     add("creature", UnitCreatureType and NotSecret(UnitCreatureType("npc")) or nil)
 end
 
---- Which panel the player is looking at, as the event it would have played.
+--- `text` as the client shows it, or nil where there is nothing to read. An NPC with no greeting
+--- opens its window with a single space for one, which is no line to send.
+local function Words(text)
+    text = NotSecret(text)
+    return type(text) == "string" and string.find(text, "%S") and text or nil
+end
+
+--- Which panel the player is looking at, as the event it would have played, and its words.
 local function EventOnScreen()
     if QuestFrameRewardPanel and QuestFrameRewardPanel:IsShown() then
-        return Enums.SoundEvent.QuestComplete, GetRewardText and NotSecret(GetRewardText())
+        return Enums.SoundEvent.QuestComplete, GetRewardText and Words(GetRewardText())
     elseif QuestFrameProgressPanel and QuestFrameProgressPanel:IsShown() then
-        return Enums.SoundEvent.QuestProgress, GetProgressText and NotSecret(GetProgressText())
+        return Enums.SoundEvent.QuestProgress, GetProgressText and Words(GetProgressText())
     elseif QuestFrameDetailPanel and QuestFrameDetailPanel:IsShown() then
-        return Enums.SoundEvent.QuestAccept, GetQuestText and NotSecret(GetQuestText())
+        return Enums.SoundEvent.QuestAccept, GetQuestText and Words(GetQuestText())
     end
     -- The quest API answers for the dialog whichever window draws it.
     local page = Utils:DialogueUIPage()
     if page == "QUEST_COMPLETE" then
-        return Enums.SoundEvent.QuestComplete, GetRewardText and NotSecret(GetRewardText())
+        return Enums.SoundEvent.QuestComplete, GetRewardText and Words(GetRewardText())
     elseif page == "QUEST_PROGRESS" then
-        return Enums.SoundEvent.QuestProgress, GetProgressText and NotSecret(GetProgressText())
+        return Enums.SoundEvent.QuestProgress, GetProgressText and Words(GetProgressText())
     elseif page == "QUEST_DETAIL" then
-        return Enums.SoundEvent.QuestAccept, GetQuestText and NotSecret(GetQuestText())
+        return Enums.SoundEvent.QuestAccept, GetQuestText and Words(GetQuestText())
     end
     return nil, nil
 end
@@ -233,7 +240,7 @@ end
 local function GreetingOnScreen(page)
     local panel = _G.QuestFrameGreetingPanel
     if page == "QUEST_GREETING" or (panel and panel.IsVisible and panel:IsVisible()) then
-        return GetGreetingText and NotSecret(GetGreetingText())
+        return GetGreetingText and Words(GetGreetingText())
     end
 end
 
@@ -245,14 +252,14 @@ end
 local function GossipOnScreen()
     local page = Utils:DialogueUIPage()
     local greeting = GreetingOnScreen(page)
-    if greeting and greeting ~= "" then
+    if greeting then
         return greeting, Enums.SoundEvent.QuestGreeting
     end
     local frame = _G.GossipFrame
     if page ~= "GOSSIP_SHOW" and frame and frame.IsVisible and not frame:IsVisible() then
         return nil
     end
-    return GetGossipText and NotSecret(GetGossipText()), Enums.SoundEvent.Gossip
+    return GetGossipText and Words(GetGossipText()), Enums.SoundEvent.Gossip
 end
 
 --- Nil for scrambled words: they are not the NPC's, so there is nothing to send or look up.
@@ -267,7 +274,7 @@ function Contribute:CurrentText()
     if text then return text end
     if Utils:DialogueUIPage() == "QUEST_GREETING"
         or (QuestFrameGreetingPanel and QuestFrameGreetingPanel:IsVisible()) then
-        return GetGreetingText and NotSecret(GetGreetingText())
+        return GetGreetingText and Words(GetGreetingText())
     end
     return GossipOnScreen()
 end
@@ -336,7 +343,7 @@ function Contribute:Capture(reworded, module)
     local fields = BaseFields()
     FolderFields(fields, module)
 
-    if event and text and text ~= "" then
+    if event and text then
         local questID = GetQuestID and NotSecret(GetQuestID()) or 0
         if questID and questID > 0 then
             fields[#fields + 1] = { "quest", questID }
@@ -361,7 +368,7 @@ function Contribute:Capture(reworded, module)
     -- offering none. The way to arrive here without an id is the frame closing under us, where
     -- the words are still readable and the unit is already gone.
     local gossip = ReadableGossip()
-    if gossip and gossip ~= "" and NPCID() then
+    if gossip and NPCID() then
         fields[#fields + 1] = { "npc", NPCField() }
         Observations(fields, reworded)
         ReaderFields(fields)
@@ -439,7 +446,7 @@ end
 --- ask the question must not be mistaken afterwards for a clip that plays.
 local function SoundDataForCurrent()
     local event, text = EventOnScreen()
-    if event and text and text ~= "" then
+    if event and text then
         -- The text and giver too: a moment in several wordings is found by the words on screen.
         return { event = event, questID = GetQuestID and NotSecret(GetQuestID()) or 0,
             text = text, unitGUID = Utils:GetNPCGUID() }
@@ -454,7 +461,7 @@ local function SoundDataForCurrent()
     -- while GetGossipText still answers. DataModules keys gossip on the name when there is no
     -- GUID, and hands that name to string.gsub, so a nil one is an error thrown at a player
     -- who only walked away from a conversation.
-    if gossip and gossip ~= "" and (guid or name) then
+    if gossip and (guid or name) then
         return {
             event = gossipEvent,
             unitGUID = guid,
@@ -493,11 +500,11 @@ end
 --- quest and gossip event just to answer a yes/no question.
 local function HasSomethingToSend()
     local event, text = EventOnScreen()
-    if event and text and text ~= "" then
+    if event and text then
         return true
     end
     local gossip = ReadableGossip()
-    if gossip and gossip ~= "" and NPCID() then
+    if gossip and NPCID() then
         return true
     end
     return false
@@ -519,12 +526,12 @@ end
 --- it. It may well play, so it offers no button; it is only gathered, for the site to correct.
 local function IsChanged()
     local event, text = EventOnScreen()
-    if event and text and text ~= "" then
+    if event and text then
         return DataModules:IsTextKnown({ event = event, questID = GetQuestID and NotSecret(GetQuestID()) or 0,
             text = text }) == false
     end
     local gossip, gossipEvent = ReadableGossip()
-    if gossip and gossip ~= "" and NPCID() then
+    if gossip and NPCID() then
         return DataModules:IsTextKnown({ event = gossipEvent, unitGUID = Utils:GetNPCGUID(),
             name = Utils:GetNPCName(), unitIsObjectOrItem = Utils:IsNPCObjectOrItem(), text = gossip }) == false
     end
@@ -842,8 +849,8 @@ end
 --- contribution sent from the quest giver's own dialog. `from=log` says which of the two this
 --- was.
 function Contribute:CaptureFromLog(questID, title)
-    local text = CoreIsCurrent() and questID and self:QuestLogDescription(questID)
-    if not text or text == "" then
+    local text = CoreIsCurrent() and questID and Words(self:QuestLogDescription(questID))
+    if not text then
         return nil
     end
     local fields = BaseFields()
