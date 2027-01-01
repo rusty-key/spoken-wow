@@ -85,6 +85,9 @@ Expect("an installed text pack's words win over the shipped ones", Spoken:TextIn
 Expect("...which stay for the rest", Spoken:TextIn("esES", "quests", "lines", "q:5:complete") ~= nil, true)
 Expect("...and say they are Spoken's own", (select(2, Spoken:TextIn("esES", "quests", "lines", "q:5:complete"))), true)
 Expect("...as a pack's do not", (select(2, Spoken:TextIn("esES", "quests", "lines", "q:5:accept"))), false)
+local shippedLine = Spoken:ShippedText("esES", "quests").lines["q:5:accept"]
+Expect("...and the shipped words under a pack's can still be read", shippedLine ~= nil and shippedLine ~= "De otro equipo.", true)
+Expect("...in the language read alone", Spoken:ShippedText("deDE", "quests"), nil)
 Spoken = Boot("16001", "esES", nil, function(Spoken)
     Spoken:RegisterText("esES", "quests", { lines = { ["q:5:accept"] = "", ["q:5:complete"] = { "", src = "abc" } } })
 end)

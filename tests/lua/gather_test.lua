@@ -160,7 +160,7 @@ do
         ["q:9124:accept"] = "그대가 힐스브래드에서 싸웠기에, $n, 이 훈장을 썼네.$B$B자랑스럽게 가게, $C.",
         ["q:9124:progress"] = "무슨 일인가?",
     }
-    local locale, class = stub.locale, world.playerClass
+    local locale, class, race = stub.locale, world.playerClass, world.playerRace
     local textIn, clientLanguage = Spoken.TextIn, VoiceOver.Language.GetClientLanguage
     local client, isShipped = "koKR", true
     stub.SetLocale(client)
@@ -171,17 +171,20 @@ do
             return shipped[id], isShipped
         end
     end
+    local shippedText = Spoken.ShippedText
+    Spoken.ShippedText = function(_, code, section)
+        if code == client and section == "quests" and isShipped then return { lines = shipped } end
+    end
     local function Known(event, text)
         return VoiceOver.DataModules:IsTextKnown({ event = VoiceOver.Enums.SoundEvent[event], questID = 9124, text = text })
     end
 
-    local before = Gather:Count()
     world.questText = "그대가 힐스브래드에서 싸웠기에, Tester, 이 훈장을 썼네.\n\n자랑스럽게 가게, 사제."
     Expect("a Korean line saying what its text says is known", Known("QuestAccept", world.questText), true)
     world.questText = "힐스브래드 전투에서 보여준 용기에 대해 추천서를 작성해 두었네."
     Expect("...and one in other words is changed", Known("QuestAccept", world.questText), false)
     Gather:Remove("q:9124:accept:12345")
-    before = Gather:Count()
+    local before = Gather:Count()
     stub.FireEvent("QUEST_DETAIL")
     Expect("...so it is gathered", Gather:Count(), before + 1)
     Expect("...with its words", ((Gather:Get("q:9124:accept:12345")) or ""):find(world.questText, 1, true) ~= nil, true)
@@ -197,6 +200,17 @@ do
     world.unitSex = sex
     shipped["q:9124:accept:m"], shipped["q:9124:accept:f"] = nil, nil
 
+    -- Numbers are shared across languages, so a language can have :w2 and no :w1.
+    local oneWording = shipped
+    shipped = { ["q:9124:complete"] = "잘했네.", ["q:9124:complete:w2"] = "벌써 돌아왔군, $n.",
+        ["q:91240:complete:w1"] = "다른 퀘스트일세." }
+    Expect("a moment's other wording is known", Known("QuestComplete", "벌써 돌아왔군, Tester."), true)
+    Expect("...as its first is", Known("QuestComplete", "잘했네."), true)
+    Expect("...and words that are neither are changed", Known("QuestComplete", "다른 퀘스트일세."), false)
+    shipped["q:9124:complete"] = nil
+    Expect("a moment with only another wording is compared with it", Known("QuestComplete", "벌써 돌아왔군, Tester."), true)
+    shipped = oneWording
+
     isShipped = false
     Expect("a text pack's words are its translators', not the game's", Known("QuestAccept", world.questText), nil)
     isShipped = true
@@ -205,15 +219,36 @@ do
     Expect("a line whose particle the client picks is not called changed", Known("QuestAccept", "어서 오게, 사제여."), nil)
     Expect("...and is known where the client leaves the code in", Known("QuestAccept", "어서 오게, 사제|1이여;여;."), true)
 
+    Expect("...but other words around the particle are changed", Known("QuestAccept", "잘 가게, 사제여."), false)
+    Expect("...and so are words added after it", Known("QuestAccept", "어서 오게, 사제여. 기다리고 있었네."), false)
+    shipped["q:9124:accept"] = "$N|1이여;여, 물자|1을;를; 모아 오게."
+    Expect("two particles, one without its closing mark", Known("QuestAccept", "Tester여, 물자를 모아 오게."), nil)
+    Expect("...and other words between them", Known("QuestAccept", "Tester여, 무기를 모아 오게."), false)
+
+    client = "frFR"
+    shipped["q:9124:accept"] = "Un groupe |2 $R arrive."
+    world.playerRace = "Orc"
+    Expect("a French de the client elides", Known("QuestAccept", "Un groupe d'orc arrive."), nil)
+    Expect("...in other words", Known("QuestAccept", "Une armée d'orc arrive."), false)
+
     client, world.playerClass = "ruRU", "Жрец"
+    shipped["q:9124:accept"] = "Привет тебе, |3-6($C). Садись."
+    Expect("a Russian class in another case", Known("QuestAccept", "Привет тебе, жрецом. Садись."), nil)
+    Expect("...in other words", Known("QuestAccept", "Прощай, жрецом. Садись."), false)
+    shipped["q:9124:accept"] = "Возьми |4порцию:порции:порций; зелья."
+    Expect("a Russian plural", Known("QuestAccept", "Возьми порции зелья."), nil)
     shipped["q:9124:accept"] = "Привет, $c."
     Expect("nor a Russian class the client writes in lower case", Known("QuestAccept", "Привет, жрец."), nil)
     shipped["q:9124:accept"] = "Привет, $C."
+    shipped["q:9124:accept"] = "Привет, $c."
+    Expect("...though other words around it are changed", Known("QuestAccept", "Прощай, жрец."), false)
+    shipped["q:9124:accept"] = "Привет, $C."
     Expect("...but one written as it stands is compared", Known("QuestAccept", "Прощай, Жрец."), false)
 
-    Spoken.TextIn, VoiceOver.Language.GetClientLanguage = textIn, clientLanguage
+    Spoken.TextIn, Spoken.ShippedText = textIn, shippedText
+    VoiceOver.Language.GetClientLanguage = clientLanguage
     stub.SetLocale(locale)
-    world.playerClass = class
+    world.playerClass, world.playerRace = class, race
 end
 world.questText = "Kill six of them.\nThen come back."
 world.questID = 9123
@@ -232,6 +267,11 @@ Expect("(the reworded gossip plays the old line)",
     VoiceOver.DataModules:PrepareSound(reworded) and reworded.fileName, "gossip-roads")
 stub.FireEvent("GOSSIP_SHOW")
 Expect("gossip in other words, close enough to play the old line, is gathered", Gather:Count(), before + 1)
+-- One line with a particle says nothing about the speaker's others.
+pack.GossipLookupByNPCID = { [12345] = {
+    ["Well met, $N. The roads are safe tonight."] = "gossip-roads", ["Hail, $C|1이여;여;."] = "gossip-hail" } }
+Expect("gossip in other words is changed though another line has a particle",
+    VoiceOver.DataModules:IsTextKnown(reworded), false)
 pack.GossipLookupByNPCID = nil
 
 -- The NPC's model loads after the panel opens. The line is kept at once, without it, and

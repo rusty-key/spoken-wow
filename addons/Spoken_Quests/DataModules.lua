@@ -588,16 +588,20 @@ local function CharacterPairs(text)
     return table.concat(words, " ")
 end
 
---- A line's words as they are compared: lower case, ASCII punctuation as spaces. French text
---- shows a typographic apostrophe and no-break spaces where the keys may have the plain ones.
---- Other bytes past ASCII are kept, so another alphabet's words compare whole. ASCII text comes
---- out as it always has.
-local function Words(text)
+--- Lower case, ASCII punctuation as spaces. French text shows a typographic apostrophe and
+--- no-break spaces where the keys may have the plain ones.
+local function Plain(text)
     text = string.lower(text)
     text = string.gsub(text, "\226\128\153", "'")
     text = string.gsub(text, "\194\160", " ")
     text = string.gsub(text, "\226\128\175", " ")
-    text = string.gsub(text, "%p", " ")
+    return (string.gsub(text, "%p", " "))
+end
+
+--- A line's words as they are compared. Other bytes past ASCII are kept, so another alphabet's
+--- words compare whole. ASCII text comes out as it always has.
+local function Words(text)
+    text = Plain(text)
     if string.find(text, "[\227-\239]") then
         return CharacterPairs(text)
     end
@@ -737,22 +741,84 @@ function DataModules:IsPackWorded(questID)
     return Spoken ~= nil and Spoken.ContentOrigin ~= nil and Spoken:ContentOrigin("quests", "text", questID) ~= nil
 end
 
---- A quest moment's text as Spoken ships it in the client's language, or nil. A text pack's is
---- skipped: its translators wrote it, so no client shows it.
-local function ShippedQuestText(questID, moment)
-    if not (Spoken and Spoken.TextIn) then return nil end
-    for _, id in ipairs(DataModules:LineIds(format("%d-%s", questID, moment))) do
-        local text, shipped = Spoken:TextIn(Language:GetClientLanguage(), "quests", "lines", id)
-        if text and shipped then return text end
+-- The shipped lines last indexed, and their other wordings: "40-accept" -> { ["40-accept-w1"] = true }.
+local indexedLines, shippedWordings
+
+local function ShippedWordings(lines)
+    if indexedLines ~= lines then
+        indexedLines, shippedWordings = lines, {}
+        for id in pairs(lines) do
+            local _, _, quest, moment, wording = string.find(id, "^q:(%d+):(%a+):(w%d+)")
+            if quest then
+                local stem = quest .. "-" .. moment
+                shippedWordings[stem] = shippedWordings[stem] or {}
+                shippedWordings[stem][stem .. "-" .. wording] = true
+            end
+        end
     end
-    return nil
+    return shippedWordings
 end
 
---- Whether `text` has a form FillPlayerTokens cannot fill in as the client does: a grammar code
---- ("|1이;가;") or a lower-case Russian class or race. Compared, it would read as changed to everyone.
-local function HasClientForms(text)
-    return string.find(text, "|%d") ~= nil
-        or (Language:GetClientLanguage() == "ruRU" and string.find(text, "%$[cr]") ~= nil)
+--- Every wording of a quest moment as Spoken ships it in the client's language, into `into`. A
+--- text pack's is left out: its translators wrote it, so no client shows it.
+local function CollectShippedTexts(stem, into)
+    local shipped = Spoken and Spoken.ShippedText and Spoken:ShippedText(Language:GetClientLanguage(), "quests")
+    local lines = shipped and shipped.lines
+    if not lines then return end
+    local function Collect(name)
+        for _, id in ipairs(DataModules:LineIds(name)) do
+            if lines[id] then
+                into[lines[id]] = true
+                return
+            end
+        end
+    end
+    Collect(stem)
+    for name in pairs(ShippedWordings(lines)[stem] or {}) do Collect(name) end
+end
+
+-- Bytes a Russian case ending can add to a word: four letters.
+local CASE_ENDING = 8
+
+--- `text` with each form only the client can write replaced by "\1<the most bytes it takes>\2":
+--- a grammar code (Korean "|1이;가;", French "|2 $R", Russian "|3-6($C)" and "|4a:b:c;") and a
+--- Russian class or race in lower case, which string.lower leaves as it is.
+local function MarkClientForms(text)
+    local function Gap(bytes) return "\1" .. bytes .. "\2" end
+    -- The closing mark is missing from some lines: "|1이여;여."
+    text = string.gsub(text, "|1([^;]*);([^;%s%p]*);?", function(a, b)
+        return Gap(math.max(string.len(a), string.len(b)))
+    end)
+    text = string.gsub(text, "|2 ?", Gap(string.len("de ")))
+    text = string.gsub(text, "|3%-%d+(%b())", function(word)
+        return Gap(string.len(Utils:FillPlayerTokens(word)) + CASE_ENDING)
+    end)
+    text = string.gsub(text, "|4([^;]*);", function(forms) return Gap(string.len(forms)) end)
+    if Language:GetClientLanguage() == "ruRU" then
+        text = string.gsub(text, "%$[cr]", function(token) return Gap(string.len(Utils:FillPlayerTokens(token))) end)
+    end
+    return text
+end
+
+--- Whether `shown` may be `text` with the client's own forms in it: the words around them are the
+--- same. False for a text that has none.
+local function MaySay(text, shown)
+    local marked = MarkClientForms(text)
+    if marked == text then return false end
+    local function Letters(words) return (string.gsub(Plain(words), "%s+", "")) end
+    marked, shown = Letters(Utils:FillPlayerTokens(marked)), Letters(shown)
+    local function Fits(from, at)
+        local first, last, bytes = string.find(marked, "\1(%d+)\2", from)
+        local words = string.sub(marked, from, (first or 0) - 1)
+        if string.sub(shown, at, at + string.len(words) - 1) ~= words then return false end
+        at = at + string.len(words)
+        if not first then return at > string.len(shown) end
+        for skipped = 0, tonumber(bytes) do
+            if Fits(last + 1, at + skipped) then return true end
+        end
+        return false
+    end
+    return Fits(1, 1)
 end
 
 --- Whether the text on screen is word for word one this speaker's lines are made from, with its
@@ -760,7 +826,7 @@ end
 --- and none says this: Blizzard changed the words, or the corpus line was taken from a client
 --- that wrote a player's name into it. Nil where there is nothing in the client's language to
 --- compare with (SpokenQuestsText, the English, has no progress text), or where the client may
---- write the text otherwise (HasClientForms).
+--- have written one of the texts in its own forms (MaySay).
 ---@param soundData SoundData its event, text and speaker, with questID for a quest line
 ---@return boolean|nil
 function DataModules:IsTextKnown(soundData)
@@ -779,10 +845,7 @@ function DataModules:IsTextKnown(soundData)
                 texts[quest[moment]] = true
             end
         end
-        if next(texts) == nil and moment then
-            local text = ShippedQuestText(soundData.questID or 0, moment)
-            if text then texts[text] = true end
-        end
+        CollectShippedTexts(format("%d-%s", soundData.questID or 0, moment), texts)
     else
         local lookup, npc = GossipLookupKey(soundData)
         if not lookup or npc == nil then
@@ -795,13 +858,12 @@ function DataModules:IsTextKnown(soundData)
     elseif texts[shown] then
         return true
     end
-    shown = Said(shown)
-    local unsure = false
+    local said, unsure = Said(shown), false
     for text in pairs(texts) do
-        if Said(Utils:FillPlayerTokens(text)) == shown then
+        if Said(Utils:FillPlayerTokens(text)) == said then
             return true
         end
-        unsure = unsure or HasClientForms(text)
+        unsure = unsure or MaySay(text, shown)
     end
     if unsure then return nil end
     return false

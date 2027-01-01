@@ -152,6 +152,11 @@ function Texts:Section(code, section)
     return registered[code] and registered[code][section]
 end
 
+--- A section's tables in `code` as Spoken ships them, without the text packs' words, or nil.
+function Texts:Shipped(code, section)
+    return shippedWords[code] and shippedWords[code][section]
+end
+
 --- The Text Language a saved profile reads, unchecked, or nil. It was the Places page's: a profile
 --- with none of its own takes its Places settings' choice, or the one from before those were in profiles.
 local function ProfileChoice(profile)
