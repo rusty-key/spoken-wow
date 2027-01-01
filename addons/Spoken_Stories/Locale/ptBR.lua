@@ -79,6 +79,7 @@ L.WAIT_ORDER = "Os ouvintes não conseguem acompanhar a partir daqui. Continue d
 L.NOT_IN_COMBAT = "Sem histórias em combate."
 L.NOT_IN_INSTANCE = "Sem histórias aqui, a não ser que as configurações de Histórias permitam."
 L.NOT_IN_CITY = "Sem histórias nas capitais."
+L.NOT_IN_LOCKDOWN = "Sem histórias agora: o jogo esconde o bate-papo dos addons aqui."
 L.NOT_HERE = "Sem histórias aqui: o jogo não diz onde você está."
 L.TELL_BLOCKED = "A linha não chegou ao chat. O jogo pode tê-la bloqueado."
 L.TELL_SILENT = "Dita, mas sem voz: uma linha repetida ou fora de ordem fica em silêncio."

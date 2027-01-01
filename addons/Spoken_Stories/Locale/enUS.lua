@@ -82,6 +82,7 @@ L.WAIT_ORDER = "Listeners can't follow from here. Go on from where you were, or 
 L.NOT_IN_COMBAT = "No stories in combat."
 L.NOT_IN_INSTANCE = "No stories here, unless the Stories settings allow them."
 L.NOT_IN_CITY = "No stories in capital cities."
+L.NOT_IN_LOCKDOWN = "No stories now: the game hides chat from addons here."
 L.NOT_HERE = "No stories here: the game does not say where you are."
 L.TELL_BLOCKED = "The line did not reach chat. The game may have blocked it."
 L.TELL_SILENT = "Said, but not voiced: a line told again or out of order stays silent."

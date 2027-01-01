@@ -79,6 +79,7 @@ L.WAIT_ORDER = "聽眾無法從這裡接上。請從剛才的位置繼續，或�
 L.NOT_IN_COMBAT = "戰鬥中不能講故事。"
 L.NOT_IN_INSTANCE = "這裡不能講故事，除非在故事設定中允許。"
 L.NOT_IN_CITY = "主城中不能講故事。"
+L.NOT_IN_LOCKDOWN = "現在不能講故事：遊戲在此處對插件隱藏聊天。"
 L.NOT_HERE = "這裡不能講故事：遊戲沒有提供你的位置。"
 L.TELL_BLOCKED = "這句話沒有出現在聊天中，可能被遊戲攔截了。"
 L.TELL_SILENT = "已說出，但沒有配音：重複或順序不對的句子不會播放。"

@@ -43,6 +43,11 @@ function Stories:StartOver()
 	self:Move(-#self:Telling() - 1)
 end
 
+-- What Spoken is reading. A stopped queue reads nothing, and the lines told meanwhile wait in it.
+local function Reading()
+	return not Spoken:IsPaused() and Spoken:GetCurrent() or nil
+end
+
 -- Why the next line cannot be told now, or nil. Listeners would drop a line told against these rules, so
 -- the button waits instead.
 local function WhyNot(now, line)
@@ -56,7 +61,7 @@ local function WhyNot(now, line)
 		return L.WAIT_OTHER_FMT:format(floor.telling.title)
 	end
 	-- The queue would play the line only after what is being read, long after it was said.
-	local current = Spoken:GetCurrent()
+	local current = Reading()
 	if current and current.source ~= Stories.source then return L.WAIT_BUSY end
 	local rest = not current and turns:RestLeft(now, me) or 0
 	if rest > 0 then return L.WAIT_REST_FMT:format(math.ceil(rest)) end
@@ -67,7 +72,7 @@ end
 local function Lingers(now)
 	if Stories.pause and now < Stories.pause.to then return true end
 	local floor = Stories:Turns():Floor(now)
-	return Spoken:GetCurrent() ~= nil or (floor ~= nil and now < floor.quiet)
+	return Reading() ~= nil or (floor ~= nil and now < floor.quiet)
 end
 
 -- A story told again too soon is silent for those who just heard it, and its teller would not know why.

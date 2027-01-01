@@ -567,12 +567,13 @@ _G.C_BattleNet = { GetAccountInfoByGUID = function(guid)
 end }
 -- A message sent comes back to its own speaker a moment later, by the event every player near gets. One
 -- the client blocks raises nothing and never comes back (world.chatBlocked).
+-- world.chatChanged(text) is the game slurring or masking the words on their way.
 world.chatSent = {}
-_G.C_ChatInfo = { SendChatMessage = function(text, kind)
+_G.C_ChatInfo = { InChatMessagingLockdown = function() return world.chatLockdown == true end, SendChatMessage = function(text, kind)
     table.insert(world.chatSent, kind .. ":" .. text)
     if world.chatBlocked then return end
     C_Timer.After(0.1, function()
-        M.FireEvent("CHAT_MSG_" .. kind, text, (world.playerName or "Tester") .. "-Realm", "", "", "", "", 0, 0, "", 0, 1,
+        M.FireEvent("CHAT_MSG_" .. kind, world.chatChanged and world.chatChanged(text) or text, (world.playerName or "Tester") .. "-Realm", "", "", "", "", 0, 0, "", 0, 1,
             world.playerGUID)
     end)
 end }

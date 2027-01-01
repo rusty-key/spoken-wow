@@ -260,11 +260,10 @@ Reset()
 Say("There was a wolf by the road.")
 stub.Advance(1)
 Say("It was old, and it was grey.")
-Expect("a line said over the one before is dropped", Keys(), "st:wolf:wolf0002")
-stub.Advance(2)
-Say("It was old, and it was grey.")
-Expect("...but one a moment early waits its turn", Keys() .. "|" .. tostring(Spoken:IsPlaying(queued[2])), "st:wolf:wolf0002 st:wolf:wolf0007|false")
-stub.Advance(2)
+Say("Run!")
+Expect("lines said over the one before wait their turn", Keys() .. "|" .. tostring(Spoken:IsPlaying(queued[2])),
+    "st:wolf:wolf0002 st:wolf:wolf0007 st:wolf:wolf0003|false")
+stub.Advance(4)
 Expect("...and is played after it", Spoken:IsPlaying(queued[2]), true)
 
 Reset()
@@ -274,8 +273,54 @@ for _, text in ipairs({ "It was old, and it was grey.", "Run!", "Nobody ran." })
     stub.Advance(5)
     Say(text)
 end
-Expect("a stopped queue keeps the newest line, not the whole story", Spoken:GetQueueSize() .. "|" .. Spoken:GetCurrent().key, "1|st:wolf:wolf0004")
+Expect("a stopped queue keeps the lines for later", Spoken:GetQueueSize() .. "|" .. Spoken:GetCurrent().key, "4|st:wolf:wolf0002")
 Spoken:Resume()
+
+Reset()
+Say("So the wolf sat down with us.")
+stub.Advance(1)
+Say("The axe is still there.", UNDEAD, "Morta")
+Expect("a listener whose clips run longer still hears the next teller", Keys(), "st:wolf:wolf0006 st:axe:axe00002")
+
+---------------------------------------------------------------- a story told again
+Reset()
+Say("It was old, and it was grey.")
+stub.Advance(5)
+Say("Run!")
+stub.Advance(5)
+Say("Nobody ran.")
+stub.Advance(5)
+Say("So the wolf sat down with us.")
+stub.Advance(70)
+for i = #queued, 1, -1 do queued[i] = nil end
+table.insert(FIXTURE.wolf.text.enUS.parts[2].lines, { "wolf0008", say = "And then it was morning." })
+Stories.turns.index = Stories.Match.Index(Stories:Tellings())
+for _, text in ipairs({ "There was a wolf by the road.", "It was old, and it was grey.", "Run!", "Nobody ran.",
+    "So the wolf sat down with us.", "And then it was morning." }) do
+    Say(text)
+    stub.Advance(5)
+end
+Expect("the lines heard before are passed over, and the new ones after them heard", Keys(), "st:wolf:wolf0002 st:wolf:wolf0008")
+table.remove(FIXTURE.wolf.text.enUS.parts[2].lines)
+
+Reset()
+SpokenStoriesSettings.hear = "nobody"
+for _, text in ipairs({ "There was a wolf by the road.", "It was old, and it was grey." }) do
+    Say(text)
+    stub.Advance(5)
+end
+SpokenStoriesSettings.hear = nil
+stub.Advance(65)
+Say("There was a wolf by the road.")
+Expect("a story that was not played is heard when told again", Keys(), "st:wolf:wolf0002")
+Reset()
+SpokenStoriesSettings.hear = "nobody"
+Say("There was a wolf by the road.")
+stub.Advance(70)
+Say("There was a wolf by the road.")
+SpokenStoriesSettings.hear = nil
+Say("The axe is still there.", UNDEAD, "Morta")
+Expect("...but one opening line over and over keeps nobody else silent", Keys(), "st:axe:axe00002")
 
 ---------------------------------------------------------------- one teller at a time
 Reset()
@@ -365,9 +410,9 @@ DEFAULT_CHAT_FRAME.AddMessage = addMessage
 Expect("...which stops the line and frees the fire", Spoken:GetQueueSize() .. "|" .. tostring(Stories:Turns():Floor(GetTime())), "0|nil")
 stub.Advance(700)
 Say("There was a wolf by the road.")
-Expect("...and they are not heard again", #queued, 1)
+Expect("...and they are not heard again", #queued, 2)
 Say("The axe is still there.", UNDEAD, "Morta")
-Expect("...others are", queued[2].key, "st:axe:axe00002")
+Expect("...others are", queued[3].key, "st:axe:axe00002")
 Expect("...the mute is kept by who they are, and shown by name", SpokenStoriesSettings.muted[ORC], "Grubnak")
 Stories:Unmute(ORC)
 Reset()
@@ -545,6 +590,31 @@ stub.Advance(61)
 Expect("...nor any, after a minute of silence", State().ready, true)
 
 Reset()
+world.chatSent, world.chatLockdown = {}, true
+Stories:Tell()
+Expect("nothing is told where the game hides chat", #world.chatSent .. "|" .. State().hint, "0|" .. L.NOT_IN_LOCKDOWN)
+world.chatLockdown = false
+
+Reset()
+Stories:StartOver()
+Stories:Move(1)
+world.chatChanged = function(text) return (text:gsub("s", "sh")) .. " ...hic!" end
+Stories:Tell()
+stub.Advance(5)
+world.chatChanged = nil
+Expect("a line the game slurs is still the teller's own", Keys() .. "|" .. tostring(State().problem) .. "|" .. select(2, Stories:Telling()),
+    "st:wolf:wolf0002|nil|3")
+Stories:Tell()
+stub.Advance(1)
+Spoken:Pause()
+stub.Advance(5)
+Expect("with the queue stopped the story goes on", State().ready, true)
+Stories:Tell()
+stub.Advance(1)
+Expect("...and its lines wait in the queue", Spoken:GetQueueSize(), 2)
+Spoken:Resume()
+
+Reset()
 world.chatSent = {}
 Stories:Choose("axe")
 Stories:Tell()
@@ -595,8 +665,8 @@ Expect("after the last line the story is told", tostring(State().told) .. "|" ..
 Expect("...once more", Stories:TimesTold("wolf"), 1)
 Stories:Tell()
 Expect("Tell It Again goes back to the first line, and says nothing", select(2, Stories:Telling()) .. "|" .. Keys(), "1|st:wolf:wolf0006")
-Expect("...and the teller rests first", State().hint, L.WAIT_REST_FMT:format(60))
-stub.Advance(60)
+Expect("...and the teller rests first", State().hint, L.WAIT_REST_FMT:format(56))
+stub.Advance(56)
 Expect("...for a minute", State().ready, true)
 
 Reset()
@@ -838,6 +908,7 @@ _G.GetUnitName = function() return "Teller Alder" end
 Stories:Choose("wolf")
 Minimize()
 local small = Stories.small
+Expect("...which keeps its place from then on", tostring(SpokenStoriesSettings.small.left ~= nil), "true")
 Expect("with one, it folds to the small window", tostring(SpokenCompendium:IsOpen()) .. "|" .. tostring(Stories:IsSmall()), "false|true")
 local function Small()
     local shares = {}

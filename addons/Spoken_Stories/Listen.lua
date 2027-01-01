@@ -81,13 +81,15 @@ function Stories:Listen(kind, text, sender, guid, own)
 		if not telling then return false end
 		clip = self:Clip(telling, line, nil, name)
 	else
-		telling, line = turns:Hear(GetTime(), guid, name, text, kind, own)
+		local again
+		telling, line, again = turns:Hear(GetTime(), guid, name, text, kind, own)
 		if not telling then
 			if line then Spoken:Log("stories", "line from %s not played: %s", name, line) end
 			return false
 		end
 		clip = self:Clip(telling, line, self:VoiceOf(guid), name)
 		turns:Speaks(clip.length)
+		if again then return true end
 	end
 	-- The story still holds the fire: the player's own Tell waits for it, as the others hear it.
 	if not own and (not self:Hears(guid) or IsReadingElse()) then return true end
@@ -98,7 +100,8 @@ function Stories:Listen(kind, text, sender, guid, own)
 	-- Low, as gossip is: a stranger's story waits for nothing of the player's and is dropped for all of it.
 	clip.priority = own and "normal" or "low"
 	-- Words alone are worth a place in the queue only where the narrator shows them.
-	if not clip.textOnly or Spoken:ShowsNarratorFor("stories") then self.source:Enqueue(clip, own) end
+	local queued = (not clip.textOnly or Spoken:ShowsNarratorFor("stories")) and self.source:Enqueue(clip, own)
+	if line.order and (own or queued) then turns:Played(GetTime(), guid, telling, line) end
 	return true
 end
 
@@ -106,6 +109,8 @@ function Stories:OnChat(event, text, sender, guid)
 	text, sender, guid = Spoken.NotSecret(text), Spoken.NotSecret(sender), Spoken.NotSecret(guid)
 	if not text or not guid then return end
 	local own = guid == Spoken.NotSecret(UnitGUID("player"))
+	-- The game may slur or mask the words on their way, and messages come back in the order they were sent.
+	if own and self.sent and self.sent.event == event then text = self.sent.line.text end
 	local played = self:Listen(KINDS[event], text, sender, guid, own)
 	if own then self:CameBack(event, text, played) end
 end

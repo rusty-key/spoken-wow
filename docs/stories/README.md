@@ -30,13 +30,14 @@ Tell button follows the same rules, so an honest teller never meets them.
 | Rule | |
 | --- | --- |
 | No stories in the six capital cities | fixed |
+| No stories where the game hides chat from addons | fixed |
 | No stories in combat; a fight stops one | fixed |
 | Dungeons, raids and battlegrounds | off, a setting each; arenas and scenarios never |
 | One teller at a time, until the story ends, its closing emote included, or a minute passes in silence | fixed |
 | A minute's rest for the teller after a story | fixed |
 | Lines in order, up to two missed | fixed |
-| A line begun over the one before is dropped | fixed |
-| The same line from the same teller once in ten minutes | fixed, until /reload |
+| A line said before the one before it ends waits in the queue, as all do while it is stopped | fixed |
+| A line played is not played again from the same teller for ten minutes | fixed, until /reload |
 | A yell only in a story the listener heard begin in /say | fixed |
 | Whom to hear | everyone; friends, guild and group; nobody |
 | Muted players, and the game's ignore list | the Mute button on the narrator |

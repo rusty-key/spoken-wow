@@ -169,6 +169,7 @@ function Stories:ShowSmall(from)
 		Place(place.left, place.bottom)
 	else
 		Place(from and from:GetRight() and from:GetRight() - WIDTH or 0, from and from:GetBottom() or 200)
+		SavePlace()
 	end
 	Draw()
 	-- A controller's cursor starts on the button that tells.

@@ -106,6 +106,9 @@ end
 --- "resting" flag cannot stand for a city: every inn sets it too.
 function Stories:Blocked()
 	if Yes(UnitAffectingCombat("player")) then return "NOT_IN_COMBAT" end
+	-- No line comes back from a chat the game hides, and Tell would offer the same one again and again.
+	local hidden = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+	if hidden and Yes(hidden()) then return "NOT_IN_LOCKDOWN" end
 	local inside, kind = IsInInstance()
 	if Yes(inside) then
 		local setting = INSTANCES[Spoken.NotSecret(kind) or ""]
@@ -150,8 +153,6 @@ function Stories:Setup()
 		icon = self.ICON,
 		about = L.PART_ABOUT,
 		order = 5.25,
-		-- A stopped queue must not gather a whole story for later.
-		queueLimit = 1,
 		packs = function() return Stories:PackNames() end,
 	})
 	Spoken:RegisterCallback("CLIP_QUEUED", GiveWay)

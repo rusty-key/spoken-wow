@@ -79,6 +79,7 @@ L.WAIT_ORDER = "Votre auditoire ne peut pas suivre à partir d'ici. Reprenez où
 L.NOT_IN_COMBAT = "Pas de récits en combat."
 L.NOT_IN_INSTANCE = "Pas de récits ici, sauf si les paramètres des Récits les autorisent."
 L.NOT_IN_CITY = "Pas de récits dans les capitales."
+L.NOT_IN_LOCKDOWN = "Pas de récits pour l'instant : le jeu cache ici la discussion aux addons."
 L.NOT_HERE = "Pas de récits ici : le jeu ne dit pas où vous êtes."
 L.TELL_BLOCKED = "La ligne n'est pas arrivée dans la discussion. Le jeu l'a peut-être bloquée."
 L.TELL_SILENT = "Dite, mais sans voix : une ligne répétée ou dans le désordre reste muette."
