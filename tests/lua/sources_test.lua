@@ -218,6 +218,24 @@ env.Addon.db.profile.Audio.AutoToggleDialog = false
 _G.Spoken:MuteGameDialogueAhead(quests)
 Expect("turned off, muting ahead does nothing", GetCVar("Sound_EnableDialog"), "1")
 
+---------------------------------------------------------------- muting ahead during another line
+-- A zone's story fades the game's dialogue out; an NPC clicked meanwhile greets in what is left of it.
+env, quests, places = H.Fresh(stub, SPOKEN)
+env.Addon.db.profile.Audio.AutoToggleDialog = true
+env.Addon.db.profile.Audio.SoundChannel = "Master"
+world.cvars.Sound_DialogVolume = "0.8"
+places:Enqueue(H.Clip({ length = 5 }))
+stub.Advance(0.2)
+Expect("a line's fade leaves dialog on at first", GetCVar("Sound_EnableDialog"), "1")
+_G.Spoken:MuteGameDialogueAhead(quests)
+Expect("muting ahead cuts a fade short", GetCVar("Sound_EnableDialog"), "0")
+Expect("...and puts the player's volume back", tonumber(GetCVar("Sound_DialogVolume")), 0.8)
+stub.Advance(1)
+Expect("...where the fade leaves it alone", tonumber(GetCVar("Sound_DialogVolume")), 0.8)
+_G.Spoken:StopAll()
+stub.Advance(1.6)
+Expect("...and the voice comes back after the line", GetCVar("Sound_EnableDialog"), "1")
+
 ---------------------------------------------------------------- the player's own Dialog off stays off
 -- With NPC voices switched off and Spoken on SFX, lifting the mute after the line would switch
 -- them back on.

@@ -1407,6 +1407,18 @@ describe("resolveContribution: a greeting whose English line a reviewer picked",
     expect(await lineIsInExplorer("classic", await rowOf(id))).toBe(true);
   });
 
+  it("shows a translation's paragraph breaks as line breaks, and a split one's sides apart", async () => {
+    await translation(own, 1, true, "Um.$B$BDois.");
+    await translation(`${split}:m`, 1, true, "Bem-vindo.", "m");
+    await translation(`${split}:f`, 1, true, "Bem-vinda.", "f");
+    const shown = async (lineId: string) => {
+      const id = await picked(lineId);
+      return (await pickedLines("classic", [await rowOf(id)])).get(id);
+    };
+    expect(await shown(own)).toMatchObject({ current: "Um.\n\nDois.", wordings: ["Um.\n\nDois."] });
+    expect((await shown(split))?.wordings.toSorted()).toEqual(["Bem-vinda.", "Bem-vindo."]);
+  });
+
   it("writes over a translation that was taken back", async () => {
     await translation(own, 1, false);
     expect(await keep(await picked(own), { lineId: own, replaces: null })).toMatchObject({ ok: true });

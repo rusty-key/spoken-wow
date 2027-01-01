@@ -91,7 +91,8 @@ export async function runJob({ runDir, job, env, tools = TOOLS, beatMs = BEAT_MS
     if (job.input != null) await writeFile(join(runDir, "input.json"), JSON.stringify(job.input));
     if (job.notes) await writeFile(join(runDir, "notes.md"), job.notes);
     if (job.icon) await writeFile(join(runDir, "icon.tga"), Buffer.from(job.icon, "base64"));
-    code = await runRelease(join(work, "scripts/manager", script), args, { cwd: work, env, log });
+    const childEnv = script === "release.mjs" ? { ...env, SPOKEN_PACK_DIFF: join(runDir, "pack-diff.txt") } : env;
+    code = await runRelease(join(work, "scripts/manager", script), args, { cwd: work, env: childEnv, log });
   } catch (error) {
     await writeFile(log, `error: ${error.message}\n`, { flag: "a" });
   } finally {

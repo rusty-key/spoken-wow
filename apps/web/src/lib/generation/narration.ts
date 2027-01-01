@@ -10,6 +10,7 @@
  */
 
 import { npcKey, type CorpusLine } from "@/lib/corpus";
+import { VOICE_NAME_PATTERN } from "@/lib/voices/voices";
 
 /**
  * The one narrator, for now.
@@ -50,26 +51,13 @@ const SOUND_INNER = String.raw`\p{Ll}[^<>]*|\p{Lo}[^<>]{0,3}`;
  */
 const DIRECTION = new RegExp(String.raw`(<(?!(?:${SOUND_INNER})>)[^<>]+>)`, "u");
 
-/**
- * A voice slot named between underscores - `_goblin-male-zany_` - handing the rest of the line,
- * up to the next marker, to that slot.
- *
- * For the line whose giver cannot be the speaker: Wizbang's Buzzbox quests are given by an
- * object, so the line is correctly narrator-male, yet most of it is Wizbang talking over the
- * machine. Nothing in Blizzard's text says so, and the corpus has no way to - so a rewrite says
- * it. Underscores because the text has no other use for them, and angle brackets are taken:
- * a lowercase `<goblin-male-zany>` would read as a sound.
- *
- * A slot name only, `race-gender-flavor` or `narrator-male`: at least one hyphen, lowercase. The
- * line's own voice again is its own slot name. Stage directions inside a marked stretch are
- * still the narrator's.
- */
-const SLOT = String.raw`[a-z][a-z0-9]*(?:-[a-z0-9]+)+`;
-export const VOICE_MARKER = new RegExp(String.raw`(?<!\w)_(${SLOT})_(?!\w)`);
+// Underscores leave angle brackets available for stage directions and sounds.
+const marker = (slot: string) => String.raw`(?<!\w)_${slot}_(?!\w)`;
+export const VOICE_MARKER = new RegExp(marker(`(${VOICE_NAME_PATTERN})`));
 
 /** A direction or a marker, whichever comes first: what a line is cut at. */
 const CUT = new RegExp(
-  String.raw`(<(?!(?:${SOUND_INNER})>)[^<>]+>|(?<!\w)_${SLOT}_(?!\w))`,
+  String.raw`(<(?!(?:${SOUND_INNER})>)[^<>]+>|${marker(VOICE_NAME_PATTERN)})`,
   "u",
 );
 
@@ -77,6 +65,16 @@ const CUT = new RegExp(
 function markedVoice(piece: string): string | undefined {
   const match = piece.trim().match(VOICE_MARKER);
   return match && match[0] === piece.trim() ? match[1] : undefined;
+}
+
+// Takes marked with these names already switch voices, so their hashes must not move.
+const HYPHENATED_SLOT = /^[a-z].*-/;
+
+export function hasPreviouslyLiteralMarker(text: string): boolean {
+  return text.includes("_") && text.split(CUT).some((piece) => {
+    const slot = markedVoice(piece);
+    return slot !== undefined && !HYPHENATED_SLOT.test(slot);
+  });
 }
 
 /** The race a slot is cast from, which is what an accent direction is keyed by. */

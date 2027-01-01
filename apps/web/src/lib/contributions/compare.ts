@@ -157,7 +157,7 @@ export function sameLine(current: string, contributed: string): boolean {
  * How alike two texts are, 0 to 1: the share of words either uses that both do (Jaccard),
  * letter case aside. What picks, among a moment's wordings, the one a correction is a fix of.
  */
-export function closeness(a: string, b: string): number {
+function closeness(a: string, b: string): number {
   const words = (text: string) =>
     new Set(
       tokensOf(text)
@@ -169,6 +169,12 @@ export function closeness(a: string, b: string): number {
   const both = [...x].filter((word) => y.has(word)).length;
   const either = x.size + y.size - both;
   return either === 0 ? 0 : both / either;
+}
+
+/** The index of the wording nearest `text`, the first on a tie. */
+export function closestOf(wordings: readonly { text: string }[], text: string): number {
+  const scores = wordings.map((line) => closeness(line.text, text));
+  return scores.indexOf(Math.max(...scores));
 }
 
 /** A corpus template as a reader sees it: the game's `$B` paragraph breaks as line breaks. */
@@ -206,13 +212,18 @@ export function hasClassSlot(text: string): boolean {
   return tokensOf(text).some((token) => token.value === "$C" || token.value === "$CS");
 }
 
+const SPACING = /(\s+)/;
+
+/** Each Chinese character as its own word too. Only for showing: genderTemplate saves what it splits. */
+const SPACING_OR_HAN = /(\s+|(?<=[\p{sc=Han}\u3000-\u303f\uff00-\uffef])|(?=[\p{sc=Han}\u3000-\u303f\uff00-\uffef]))/u;
+
 /**
  * Two texts as words and the spacing between them (words at the even indices), and each of
  * `x`'s words' index in `y`'s along their longest common sequence, or -1.
  */
-function wordPairs(x: string, y: string): { a: string[]; b: string[]; pair: Int32Array } {
-  const a = x.split(/(\s+)/);
-  const b = y.split(/(\s+)/);
+function wordPairs(x: string, y: string, spacing = SPACING): { a: string[]; b: string[]; pair: Int32Array } {
+  const a = x.split(spacing);
+  const b = y.split(spacing);
   const words = (pieces: string[]) => pieces.filter((_, index) => index % 2 === 0);
   return { a, b, pair: lcsPairs(words(a), words(b)) };
 }
@@ -227,7 +238,8 @@ export type DiffPart = { text: string; changed: boolean };
  */
 export function wordDiff(before: string, after: string): { before: DiffPart[]; after: DiffPart[] } {
   // Case-blind, as sameLine is: `$n` against `$N` is not a difference worth marking.
-  const { a, b, pair } = wordPairs(before, after);
+  // Chinese has no spaces, so by words one changed character would mark the whole text.
+  const { a, b, pair } = wordPairs(before, after, SPACING_OR_HAN);
   const keptA = new Set<number>();
   const keptB = new Set<number>();
   for (const [i, j] of pair.entries()) {

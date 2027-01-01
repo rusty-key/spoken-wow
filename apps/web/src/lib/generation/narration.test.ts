@@ -310,9 +310,21 @@ describe("voice markers", () => {
     ]);
   });
 
-  it("is not a marker inside a word, or without a hyphen", () => {
-    expect(segments("snake_case-thing_ and _emphasis_ stay words.")).toEqual([
-      { speaker: "npc", text: "snake_case-thing_ and _emphasis_ stay words." },
+  it("switches from a hyphenated slot to slots with one word", () => {
+    expect(segments("_narrator-male_ The forest stirs. _dryad_ Welcome. _ancient_ Stay awhile.")).toEqual([
+      { speaker: "npc", voice: "narrator-male", text: "The forest stirs." },
+      { speaker: "npc", voice: "dryad", text: "Welcome." },
+      { speaker: "npc", voice: "ancient", text: "Stay awhile." },
+    ]);
+  });
+
+  it("accepts a slot that starts with a digit", () => {
+    expect(segments("_7th-guard_ Halt!")).toEqual([{ speaker: "npc", voice: "7th-guard", text: "Halt!" }]);
+  });
+
+  it("leaves underscores inside words and malformed slot names as text", () => {
+    expect(segments("snake_case-thing_ and prefix_dryad_suffix and _bad--slot_ stay words.")).toEqual([
+      { speaker: "npc", text: "snake_case-thing_ and prefix_dryad_suffix and _bad--slot_ stay words." },
     ]);
   });
 

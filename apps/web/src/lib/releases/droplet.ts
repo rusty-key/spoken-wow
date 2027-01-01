@@ -155,6 +155,27 @@ export async function readDropletRun(id: string): Promise<DropletRun | null> {
   }
 }
 
+function packDiffPath(id: string): string | null {
+  const dir = runDir(id);
+  return dir ? join(dir, "pack-diff.txt") : null;
+}
+
+export async function hasPackDiff(id: string): Promise<boolean> {
+  const path = packDiffPath(id);
+  return path ? (await stat(path).catch(() => null))?.isFile() ?? false : false;
+}
+
+export async function readPackDiff(id: string): Promise<string | null> {
+  const path = packDiffPath(id);
+  if (!path) return null;
+  try {
+    return await readFile(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 /** The step release.mjs last announced, e.g. "lookup, step 2 of 5". */
 export function currentStep(log: string): string | null {
   const steps = [...log.matchAll(/^==> step (\d+)\/(\d+): (.+)$/gm)];

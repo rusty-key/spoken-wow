@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { closeDb, db } from "@/lib/db";
 import { MAX_ENVELOPES } from "@/lib/contributions/saved-variables";
+import { recordUpload } from "@/lib/broadcast/store";
 
 const afterResponse = vi.hoisted(() => [] as (() => unknown)[]);
 vi.mock("next/server", () => ({ after: (task: () => unknown) => afterResponse.push(task) }));
@@ -46,6 +47,96 @@ function gossip(words: string): string {
 }
 
 const installId = crypto.randomUUID();
+
+describe("game text caches in a sharing batch", () => {
+  const id = 1_750_000_000 + Math.floor(Math.random() * 10_000_000);
+  const userId = `broadcast-test-${id}`;
+  const lineId = `g:esMX-${id.toString(16).padStart(32, "0")}`;
+  const words = `Hola, aventurero ${id}.`;
+  const row = { game: "classic", lang: "esMX", build: 70001, id, text: words, text1: "" };
+
+  afterEach(async () => {
+    await db().query('delete from "gossip_broadcast" where "lineId" = $1', [lineId]);
+    await db().query('delete from "quest_line" where "lineId" = $1', [lineId]);
+    for (const table of ['"broadcast_text"', '"retail"."broadcast_text"', '"broadcast_text_share"', '"retail"."broadcast_text_share"']) {
+      await db().query(`delete from ${table} where "broadcastTextId" between $1 and $1 + 2`, [id]);
+    }
+    await db().query('delete from "broadcast_text_upload" where "userId" = $1', [userId]);
+    await db().query('delete from "user" where "id" = $1', [userId]);
+  });
+
+  it("accepts an anonymous cache together with envelopes and links matching existing gossip", async () => {
+    await db().query(
+      `insert into "quest_line"
+        ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "fileName", "text", "originalText", "localeText")
+       values ($1, 0, 'esMX', 1, true, 'contributed', 'gossip', $2, $3, $3, $3)`,
+      [lineId, lineId.slice(2), words],
+    );
+    const response = await POST(post({
+      installId,
+      envelopes: [readables],
+      broadcast: [
+        row,
+        { ...row, build: 70000, text: "Viejo." },
+        { ...row, game: "retail", text: "Hola en Retail." },
+        { ...row, game: "unknown" },
+        { ...row, lang: "xxYY" },
+        { ...row, build: 70002, text: "Invalid\0" },
+      ],
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ accepted: 1, broadcast: 2 });
+    for (const task of afterResponse) await task();
+    expect((await db().query('select "broadcastTextId" from "gossip_broadcast" where "lineId" = $1', [lineId])).rows)
+      .toEqual([{ broadcastTextId: id }]);
+    expect((await db().query('select "text" from "retail"."broadcast_text" where "broadcastTextId" = $1', [id])).rows)
+      .toEqual([{ text: "Hola en Retail." }]);
+  });
+
+  it("keeps which install shared a row, and the build it read it from", async () => {
+    await POST(post({ installId, broadcast: [row, { ...row, game: "retail", build: 70002 }] }));
+    const other = crypto.randomUUID();
+    await POST(post({ installId: other, broadcast: [{ ...row, build: 70003, text: "Tarde." }] }));
+    const shared = (table: string) =>
+      db().query(`select "lang", "installId", "build" from ${table} where "broadcastTextId" = $1`, [id]);
+    expect((await shared('"broadcast_text_share"')).rows).toEqual([{ lang: "esMX", installId, build: 70001 }]);
+    expect((await shared('"retail"."broadcast_text_share"')).rows).toEqual([{ lang: "esMX", installId, build: 70002 }]);
+    await db().query('delete from "contribution_hit" where "installId" = $1', [other]);
+  });
+
+  it("takes a share whose rows mostly read as English: a few new rows are no sample of a cache", async () => {
+    const english = [0, 1, 2].map((n) => ({ ...row, lang: "enUS", id: id + n, text: `Greetings ${id + n}.` }));
+    expect(await (await POST(post({ installId, broadcast: english }))).json()).toMatchObject({ broadcast: 3 });
+    const response = await POST(post({
+      installId,
+      broadcast: [english[0], english[1], { ...english[2], text: "Seid gegrüßt." }].map((each) => ({ ...each, lang: "deDE" })),
+    }));
+    expect(await response.json()).toMatchObject({ broadcast: 3 });
+    expect((await db().query(`select "text" from "broadcast_text" where "lang" = 'deDE' and "broadcastTextId" = $1`, [id + 2])).rows)
+      .toEqual([{ text: "Seid gegrüßt." }]);
+  });
+
+  it("lets a signed-in cache correct a shared row and protects it from later anonymous uploads", async () => {
+    const shared = await POST(post({ installId, broadcast: [row] }));
+    expect(shared.status).toBe(200);
+    expect(await shared.json()).toMatchObject({ broadcast: 1 });
+    await db().query('insert into "user" ("id", "name", "email", "emailVerified") values ($1, $1, $2, false)',
+      [userId, `${userId}@example.invalid`]);
+    await recordUpload("classic", userId, row.lang, 69000, [{ ...row, text: "Correcto." }]);
+    const later = await POST(post({ installId, broadcast: [{ ...row, build: 99999, text: "Incorrecto." }] }));
+    expect(later.status).toBe(200);
+    expect((await db().query('select "text", "build" from "broadcast_text" where "broadcastTextId" = $1', [id])).rows)
+      .toEqual([{ text: "Correcto.", build: 69000 }]);
+  });
+
+  it("uses the same install allowance as contributions", async () => {
+    expect((await POST(post({ broadcast: [row] }))).status).toBe(400);
+    for (let upload = 0; upload < 4; upload++) {
+      expect((await POST(post({ installId, broadcast: [row] }))).status).toBe(200);
+    }
+    expect((await POST(post({ installId, envelopes: [readables] }))).status).toBe(429);
+  });
+});
 
 afterEach(async () => {
   vi.mocked(resolveNpc).mockClear();

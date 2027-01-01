@@ -13,6 +13,18 @@ export type BroadcastRow = { id: number; text: string; text1: string };
 
 export type RecordedTexts = { texts: number; added: number; changed: number };
 
+const MAX_TEXT = 4_000;
+const MAX_ID = 2_147_483_647;
+
+export function isBroadcastRow(value: unknown): value is BroadcastRow {
+  const row = value as Partial<BroadcastRow> | null | undefined;
+  return typeof row?.id === "number" && Number.isInteger(row.id) && row.id > 0 && row.id <= MAX_ID &&
+    typeof row.text === "string" && typeof row.text1 === "string" &&
+    row.text.length <= MAX_TEXT && row.text1.length <= MAX_TEXT &&
+    !row.text.includes("\0") && !row.text1.includes("\0") &&
+    (row.text.length > 0 || row.text1.length > 0);
+}
+
 /** One row per id, the last copy winning: Postgres refuses an upsert that touches a row twice. */
 export function uniqueById(rows: BroadcastRow[]): BroadcastRow[] {
   return [...new Map(rows.map((row) => [row.id, row])).values()];
@@ -69,6 +81,39 @@ export async function recordUpload(
     [lang, build, rows.map((r) => r.id), rows.map((r) => r.text), rows.map((r) => r.text1), userId],
   );
   return counts;
+}
+
+/**
+ * Rows an install shared with no account, which only fill gaps; returns the ids that did. A
+ * row's build stays unset so any signed-in cache can correct it. It is kept with the install
+ * instead (migration 0192), the only way from a wrong row to the others its sender shared.
+ * `rows` must already be unique by id.
+ */
+export async function recordSharedCache(
+  game: Game,
+  lang: Lang,
+  installId: string,
+  rows: (BroadcastRow & { build: number })[],
+): Promise<number[]> {
+  const filled = await query<{ id: number }>(
+    `with incoming as (
+       select * from unnest($2::int[], $3::text[], $4::text[], $5::int[]) as i ("id", "text", "text1", "build")
+     ),
+     filled as (
+       insert into ${tableOf(game, "broadcast_text")} ("lang", "broadcastTextId", "text", "text1")
+       select $1, i."id", i."text", i."text1" from incoming i
+       on conflict ("lang", "broadcastTextId") do nothing
+       returning "broadcastTextId"
+     )
+     insert into ${tableOf(game, "broadcast_text_share")} ("lang", "broadcastTextId", "installId", "build")
+     select $1, i."id", $6, i."build" from incoming i join filled f on f."broadcastTextId" = i."id"
+     -- A row removed as wrong leaves its share behind, and the next install fills the gap.
+     on conflict ("lang", "broadcastTextId") do update
+       set "installId" = excluded."installId", "build" = excluded."build", "createdAt" = now()
+     returning "broadcastTextId" as "id"`,
+    [lang, rows.map((row) => row.id), rows.map((row) => row.text), rows.map((row) => row.text1), rows.map((row) => row.build), installId],
+  );
+  return filled.map((row) => row.id);
 }
 
 /** A BroadcastText id a gossip line speaks, and how it was found (migration 0067). */
@@ -136,7 +181,7 @@ export async function broadcastStatuses(game: Game): Promise<Map<string, Exclude
  * English cache sent as German would file English text as German's. Rows that read
  * identically in both languages are rare outside names and punctuation.
  */
-export async function sameAsEnglish(game: Game, rows: BroadcastRow[]): Promise<{ compared: number; same: number }> {
+async function sameAsEnglish(game: Game, rows: BroadcastRow[]): Promise<{ compared: number; same: number }> {
   const found = await query<{ compared: number; same: number }>(
     `select count(*)::int as "compared",
             count(*) filter (where e."text" = t."text" and e."text1" = t."text1")::int as "same"
@@ -145,4 +190,13 @@ export async function sameAsEnglish(game: Game, rows: BroadcastRow[]): Promise<{
     [rows.map((r) => r.id), rows.map((r) => r.text), rows.map((r) => r.text1), BASE_LANG],
   );
   return found[0] ?? { compared: 0, same: 0 };
+}
+
+// Below this many rows English also has, a match rate says nothing.
+const MIN_COMPARED = 3;
+
+export async function readsLikeEnglish(game: Game, lang: Lang, rows: BroadcastRow[]): Promise<boolean> {
+  if (lang === BASE_LANG || rows.length < MIN_COMPARED) return false;
+  const { compared, same } = await sameAsEnglish(game, rows);
+  return compared >= MIN_COMPARED && same * 2 > compared;
 }

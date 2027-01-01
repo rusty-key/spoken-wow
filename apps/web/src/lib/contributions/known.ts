@@ -39,7 +39,7 @@ import { tableOf } from "@/lib/tables";
 
 import type { Contribution } from "./store";
 import { loadBookCorpus, matchBook } from "./book-match";
-import { closeness, sameLine } from "./compare";
+import { closestOf, sameLine } from "./compare";
 import { isFollowup, type ContributionStatus, type Submission } from "./contributions";
 import { otherGender, sideOf, type ReaderGender } from "./gender";
 import { momentOf, spokenSourceSql, wordingsOfMomentSql } from "./naming";
@@ -117,12 +117,6 @@ export function stateOfMoment(lines: CorpusText[], text: string, lang: string, r
   if (same) return { kind: "known", lineId: same.lineId, variant: same.variant };
   const wordings = wordingsFor(lines, lang, reader);
   return { kind: "changed", wordings, closest: closestOf(wordings, text) };
-}
-
-/** The index of the wording nearest `text`, the first on a tie. */
-export function closestOf(wordings: readonly CorpusText[], text: string): number {
-  const scores = wordings.map((line) => closeness(line.text, text));
-  return scores.indexOf(Math.max(...scores));
 }
 
 /**

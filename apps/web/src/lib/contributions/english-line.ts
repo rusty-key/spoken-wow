@@ -24,6 +24,8 @@ export type EnglishLine = {
   english: string;
   /** The contribution language's translation, or null where it has none. */
   current: string | null;
+  /** `current` as its separate texts: two where it is split by player gender and the sides differ. */
+  wordings: string[];
   /** Which versions `current` is, so replacing it can be refused once it has moved. */
   stamp: string | null;
 };
@@ -47,7 +49,7 @@ async function linesOf(
   if (named.length === 0) return [];
   // Its own condition: with `a."lineId" is null or`, no index serves the join.
   const onlyPick = picked ? `and ${answersQuestMomentSql(`s."lineId"`, `a."lineId"`)}` : "";
-  const { rows: lines } = await q.query<EnglishLine & { id: number }>(
+  const { rows: lines } = await q.query<Omit<EnglishLine, "current" | "wordings"> & { id: number; wordings: string[] | null }>(
     `with spoken as (
        select distinct a."id", a."lang", a."followup", ${momentSql(`s."lineId"`)} as "lineId"
          from unnest($1::int[], $2::text[], $3::int[], $4::text[], $5::text[], $7::boolean[])
@@ -56,7 +58,7 @@ async function linesOf(
            on s."npcId" = a."npcId" and s."variant" = 0 and (a."npcKind" is null or s."npcType" = a."npcKind")
           ${onlyPick}
      )
-     select p."id", p."lineId", e."text" as "english", c."text" as "current", c."stamp"
+     select p."id", p."lineId", e."text" as "english", c."wordings", c."stamp"
        from spoken p
        join lateral (
          select coalesce(l."originalText", l."text") as "text" from ${tableOf(game, "quest_line")} l
@@ -66,7 +68,7 @@ async function linesOf(
           order by l."lineId" limit 1
        ) e on true
        cross join lateral (
-         select string_agg(distinct l."text", E'\\n') as "text",
+         select array_agg(distinct l."text") as "wordings",
                 string_agg(l."lineId" || '@' || l."version", ',' order by l."lineId") as "stamp"
            from ${tableOf(game, "quest_line")} l
           where ${answersQuestMomentSql(`l."lineId"`, `p."lineId"`)}
@@ -79,7 +81,10 @@ async function linesOf(
       named.map((n) => n.followup),
     ],
   );
-  return lines.map((line) => ({ ...line, english: readable(line.english) }));
+  return lines.map((line) => {
+    const wordings = (line.wordings ?? []).map(readable);
+    return { ...line, english: readable(line.english), current: wordings.length > 0 ? wordings.join("\n") : null, wordings };
+  });
 }
 
 /** The lines a reviewer may pick for a row. `ignored` holds the line ids nobody voices. */
