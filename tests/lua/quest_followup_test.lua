@@ -167,7 +167,7 @@ VO, Spoken = Boot()
 local function Reset()
     for i = #queued, 1, -1 do queued[i] = nil end
     Spoken:StopAll()
-    VO.Followup.armed = {}
+    VO.Followup.armed, VO.Followup.recent = {}, {}
     stub.SetLocale("enUS")
     stub.Advance(1)
 end
@@ -250,6 +250,36 @@ stub.FireEvent("QUEST_ACCEPTED", 301)
 Say("Go, Tester.", SPEAKER_GUID)
 Expect("...and mainline's questID alone", Keys(), "line-30")
 
+---------------------------------------------------------------- said before the client hears of the accept
+-- Forever sent Kaya's line 0.22 s before QUEST_ACCEPTED.
+Reset()
+Say("Go, Tester.", nil)
+Expect("a line said before the accept arrives waits for it", Keys(), "")
+stub.Advance(0.2)
+stub.FireEvent("QUEST_ACCEPTED", 301)
+Expect("...and plays once it does", Keys(), "line-30")
+Expect("...consumed", #VO.Followup.armed, 0)
+stub.FireEvent("QUEST_ACCEPTED", 301)
+Expect("...and no second accept plays it again", Keys(), "line-30")
+
+Reset()
+Say("Thanks, Tester!", nil)
+stub.FireEvent("QUEST_TURNED_IN", 300, 0, 0)
+Expect("the same before a turn-in", Keys(), "line-1")
+stub.FireEvent("QUEST_TURNED_IN", 300, 0, 0)
+Expect("...and a line already played is not played for the next", Keys(), "line-1")
+
+Reset()
+Say("Go, Someone.", nil)
+stub.FireEvent("QUEST_ACCEPTED", 301)
+Expect("words said to another player just before do not match", Keys(), "")
+
+Reset()
+Say("Go, Tester.", nil)
+stub.Advance(3)
+stub.FireEvent("QUEST_ACCEPTED", 301)
+Expect("nor does a line from well before the accept", Keys(), "")
+
 ---------------------------------------------------------------- random-text siblings
 Reset()
 stub.FireEvent("QUEST_TURNED_IN", 302, 0, 0)
@@ -299,6 +329,7 @@ Reset()
 stub.FireEvent("CHAT_MSG_MONSTER_WHISPER", "Take the tools, Tester.", "Marshal Test", "", "", "", "", 0, 0, "",
     0, 1, SPEAKER_GUID)
 Expect("a whisper nobody armed is ignored, though it was addressed to us", Keys(), "")
+stub.Advance(3)
 stub.FireEvent("QUEST_ACCEPTED", 307)
 Say("Take the tools, Tester.", SPEAKER_GUID, nil, "CHAT_MSG_MONSTER_WHISPER")
 Expect("an armed whisper matches and plays", Keys(), "line-70")
@@ -527,7 +558,8 @@ local Gather = Spoken.Gather
 
 --- Accept or turn in `quest` in its NPC's window, then close the window, as the client does before
 --- the NPC speaks.
-local function Finish(quest, event, npcID, locale)
+--- `before` runs between the two, for what reaches the client ahead of the quest's event.
+local function Finish(quest, event, npcID, locale, before)
     Reset()
     stub.Advance(31)   -- past the last quest's
     stub.SetLocale(locale or "enUS")
@@ -539,6 +571,7 @@ local function Finish(quest, event, npcID, locale)
     stub.ShowPanel(nil)
     world.npcGUID, world.npcName = nil, nil
     Gather:Clear()
+    if before then before() end
     stub.FireEvent(event, quest)
 end
 
@@ -568,6 +601,40 @@ Expect("...and other words another", #Gathered(), 2)
 Finish(901, "QUEST_ACCEPTED")
 Say("Be careful out there.", nil)
 Expect("an accept is kept as one", (Gathered()[1] or ""):match("\nfollowup=accept\n") ~= nil, true)
+
+Finish(901, "QUEST_ACCEPTED", nil, nil, function()
+    Say("Be careful out there.", nil)
+    Say("Fresh bread!", nil, "Thomas Miller")
+    Expect("words said before the accept arrives are not kept yet", #Gathered(), 0)
+    stub.Advance(0.2)
+end)
+Expect("...and are once it does, the quest's NPC's alone", #Gathered(), 1)
+Expect("...under that quest", (Gathered()[1] or ""):match("\nquest=901\nfollowup=accept\n") ~= nil, true)
+
+--- Open `quest`'s window at the same NPC while an earlier quest is still listened for.
+local function Offer(quest)
+    world.questID, world.npcGUID, world.npcName = quest, SPEAKER_GUID, "Marshal Test"
+    stub.ShowPanel("QuestFrameDetailPanel")
+    stub.FireEvent("QUEST_DETAIL")
+    world.questID, world.npcGUID, world.npcName = 0, nil, nil
+    stub.ShowPanel(nil)
+end
+
+Finish(900, "QUEST_TURNED_IN")
+Offer(901)
+stub.Advance(1)
+Say("Be careful out there.", nil)
+stub.FireEvent("QUEST_ACCEPTED", 901)
+Expect("a line ahead of the NPC's next quest is that quest's", (Gathered()[1] or ""):match("\nquest=(%d+)\n"), "901")
+Expect("...and no longer the last one's", #Gathered(), 1)
+
+Finish(900, "QUEST_TURNED_IN")
+Say("The Light go with you, Tester.", nil)
+stub.Advance(0.5)
+Offer(901)
+stub.FireEvent("QUEST_ACCEPTED", 901)
+Expect("a line from before the next quest's window stays the last one's",
+    (Gathered()[1] or ""):match("\nquest=(%d+)\n"), "900")
 
 Finish(900, "QUEST_TURNED_IN")
 Say("Fresh bread!", nil, "Thomas Miller")

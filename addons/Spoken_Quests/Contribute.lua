@@ -773,7 +773,7 @@ end
 -- Forever, with no GUID in the event. So the window's NPC is noted while it is open, and for a
 -- while after the player's own accept or turn-in what an NPC of that name says is taken as theirs.
 
--- questID -> { npcID, name, title, fields } of the window it was last seen in.
+-- questID -> { npcID, name, title, fields, opened } of the window it was last seen in.
 local questNPC = {}
 -- The quests just accepted or turned in, newest first: { questID, moment, npc, expires }.
 local expected = {}
@@ -793,7 +793,7 @@ function Contribute:NoteQuestNPC()
     -- No displays: they cost model work, and the quest's own lines carry them.
     Observations(fields, true)
     questNPC[questID] = { npcID = npcID, name = name, title = GetTitleText and NotSecret(GetTitleText()) or "",
-        fields = fields }
+        fields = fields, opened = GetTime() }
 end
 
 --- The player accepted or turned in `questID`: `moment` is "accept" or "complete", and `lasts` how
@@ -807,7 +807,7 @@ function Contribute:ExpectFollowup(moment, questID, lasts)
     end
 end
 
-local function ExpectedFrom(sender, guid)
+local function ExpectedFrom(sender, guid, heard)
     for index = #expected, 1, -1 do
         if expected[index].expires < GetTime() then
             table.remove(expected, index)
@@ -815,7 +815,8 @@ local function ExpectedFrom(sender, guid)
     end
     local npcID = guid and Utils:GetCreatureIDFromGUID(guid)
     for _, quest in ipairs(expected) do
-        if sender == quest.npc.name and (npcID or quest.npc.npcID) == quest.npc.npcID then
+        -- Said before this quest's window opened, a line is an earlier quest's.
+        if heard >= quest.npc.opened and sender == quest.npc.name and (npcID or quest.npc.npcID) == quest.npc.npcID then
             return quest
         end
     end
@@ -823,7 +824,8 @@ end
 
 --- Keep what an NPC said in chat, where it follows the player's own quest and no export has it. The
 --- event is not gated on the player's follow-up setting: that is about hearing lines.
-function Contribute:GatherFollowup(message, sender, guid)
+---@param heard number|nil when it was said, where that is not now
+function Contribute:GatherFollowup(message, sender, guid, heard)
     if not expected[1] or not (Spoken.Gather and Spoken.Gather:IsEnabled()) then
         return
     end
@@ -831,7 +833,7 @@ function Contribute:GatherFollowup(message, sender, guid)
     if not (message and sender) or message == "" or Spoken:IsUnreadable(message) then
         return
     end
-    local quest = ExpectedFrom(sender, guid)
+    local quest = ExpectedFrom(sender, guid, heard or GetTime())
     if not quest or Followup.IsKnown(quest.npc.npcID, message, sender) then
         return
     end

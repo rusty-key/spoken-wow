@@ -12,9 +12,11 @@ setfenv(1, VoiceOver)
 -- that name the player, is also proof it was said to this player and not to someone else.
 Followup = {
     -- Armed lines in the order they were armed: { line, sayings, questID, kind, title, expires }.
-    -- Empty whenever this player has triggered nothing lately, which is what keeps a chat
-    -- message in a crowded zone down to one table lookup.
+    -- Empty whenever this player has triggered nothing lately, which is what spares the chat of
+    -- a crowded zone any matching.
     armed = {},
+    -- NPC chat of the last seconds, oldest first: { event, message, sender, guid, time, played }.
+    recent = {},
 }
 
 -- A script's last line lands at most its delay after the trigger; the slack absorbs server
@@ -24,6 +26,10 @@ local EXPIRY_SLACK = 10
 -- How long after a quest to listen for a line no script gives a delay. Past it, chat is as likely the
 -- NPC's own or another player's quest; nine in ten of the lines the scripts have come sooner.
 Followup.UNSCRIPTED_SECONDS = 30
+
+-- The server can send the line before the accept or turn-in it follows: Forever had Kaya speak 0.22 s
+-- before QUEST_ACCEPTED. So chat this recent is looked at again when the quest's event comes.
+local EARLY_SECONDS = 2
 
 -- Store original function before EQL3 (Extended Quest Log 3) overrides it and starts prepending quest level
 local GetTitleText = GetTitleText
@@ -326,6 +332,7 @@ function Followup:Consume(matched)
 end
 
 --- `asked`: replayed by /spq followup, which the player typed.
+---@return boolean|nil matched whether it was an armed line
 function Followup:OnChat(event, message, sender, guid, asked)
     if not self.armed[1] then
         return
@@ -355,9 +362,31 @@ function Followup:OnChat(event, message, sender, guid, asked)
     Debug:Record("followup-matched", format("Line %s from %s after quest %d", tostring(entry.line.id),
         tostring(sender), entry.questID))
     if not asked and Addon:IsLineMuted({ event = Enums.SoundEvent.QuestFollowup, lineID = entry.line.id }) then
-        return
+        return true
     end
     self:Play(entry, message, sender, guid, npcID, asked)
+    return true
+end
+
+--- NPC chat as it arrives: played and gathered if it follows a quest already accepted or turned in,
+--- and kept a moment in case the quest's event is still on its way.
+function Followup:Hear(event, message, sender, guid)
+    while self.recent[1] and self.recent[1].time < GetTime() - EARLY_SECONDS do
+        table.remove(self.recent, 1)
+    end
+    table.insert(self.recent, { event = event, message = message, sender = sender, guid = guid, time = GetTime(),
+        played = self:OnChat(event, message, sender, guid) })
+    Contribute:GatherFollowup(message, sender, guid)
+end
+
+--- Take up the chat that came before the quest event just handled.
+function Followup:HearEarly()
+    for _, chat in ipairs(self.recent) do
+        if chat.time >= GetTime() - EARLY_SECONDS then
+            chat.played = chat.played or self:OnChat(chat.event, chat.message, chat.sender, chat.guid)
+            Contribute:GatherFollowup(chat.message, chat.sender, chat.guid, chat.time)
+        end
+    end
 end
 
 --------------------------------------------------------------------------------
@@ -535,14 +564,15 @@ function Followup:Setup()
         elseif event == "QUEST_TURNED_IN" then
             Followup:Arm("end", a1, TitleFor(a1))
             Contribute:ExpectFollowup("complete", a1, select(2, ScriptOf("end", a1)))
+            Followup:HearEarly()
         elseif event == "QUEST_ACCEPTED" then
             -- Classic sends (questLogIndex, questID); mainline sends the questID alone.
             local questID = NotSecret(a2) or NotSecret(a1)
             Followup:Arm("start", questID, TitleFor(questID))
             Contribute:ExpectFollowup("accept", questID, select(2, ScriptOf("start", questID)))
+            Followup:HearEarly()
         else
-            Followup:OnChat(event, a1, a2, a12)
-            Contribute:GatherFollowup(a1, a2, a12)
+            Followup:Hear(event, a1, a2, a12)
         end
     end)
 

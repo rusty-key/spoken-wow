@@ -1356,7 +1356,9 @@ It also keeps what a quest's NPC says in chat after the player accepts or turns 
 (`Contribute:GatherFollowup`), with no button, since no window is open by then. The NPC is noted from the
 quest window. For 30 seconds after the player's own accept or turn-in, or longer where the export
 knows a longer script, a message from an NPC of that name is kept as `followup=accept` or
-`followup=complete`; where the event has a GUID, its creature id must agree too. Words `FollowupText.lua` has
+`followup=complete`; where the event has a GUID, its creature id must agree too. What was said up to two
+seconds before the accept or turn-in reached the client counts as well, if the quest's window was already
+open. Words `FollowupText.lua` has
 for that NPC in the client's language are left out, and on an English client those of
 `FollowupLines.lua` and `ChatterLines.lua` too; the site drops the rest of what it knows. A line said by someone other than the quest's NPC is not kept, and words the
 NPC said to another player in that time are, for a reviewer to drop.
@@ -2009,7 +2011,8 @@ and `Followup.lua` reads them. A quest script that hands off to a `generic_scrip
 and spoken by whoever the hand-off ran it as - Thrall after For The Horde!, the Scarlet
 Cavaliers after Scarlet Subterfuge; `pipelines/quests/tts_cli/followup.py` has the rules. That chat reaches everybody near the NPC, and in a capital the
 same turn-in happens every few seconds, so nothing is listened for until **this** player
-triggers it: `QUEST_TURNED_IN`/`QUEST_ACCEPTED`. The quest's lines stay armed for their longest delay plus ten
+triggers it: `QUEST_TURNED_IN`/`QUEST_ACCEPTED`. The server can send the line first (Forever had Kaya speak
+0.22 s before `QUEST_ACCEPTED`), so chat from the last two seconds is matched again then. The quest's lines stay armed for their longest delay plus ten
 seconds. On an English client a message must then equal a line once `$n`, `$r`, `$c` and `$g…;`
 are filled in for the local player - so a line naming the player cannot match somebody
 else's turn-in - and come from the line's speaker when the chat event carries a GUID. Any other
