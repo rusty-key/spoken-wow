@@ -17,7 +17,8 @@ afterEach(cleanup);
 
 const ENGLISH = "This, $n, is where I hope you will come in.";
 
-function row(current: string | null, over: Partial<ContributionRow> = {}): ContributionRow {
+function row(current: string | string[] | null, over: Partial<ContributionRow> = {}): ContributionRow {
+  const wordings = current === null ? [] : [current].flat();
   return {
     id: 7,
     source: "quests",
@@ -38,7 +39,7 @@ function row(current: string | null, over: Partial<ContributionRow> = {}): Contr
     hasSpeaker: true,
     english: ENGLISH,
     pickable: false,
-    picked: { lineId: "g:y", line: { lineId: "g:y", english: ENGLISH, current, stamp: null } },
+    picked: { lineId: "g:y", line: { lineId: "g:y", english: ENGLISH, current: current === null ? null : wordings.join("\n"), wordings, stamp: null } },
     check: { verdict: "look", findings: [] },
     waiting: null,
     rejectReason: null,
@@ -112,4 +113,17 @@ test("a suggested fix keeps its own marks, and the translation is set against th
   const { container } = show(row(CURRENT, { text: "바로 $R 그대가 도와 줬으면 하는 거요.", check: { verdict: "fix", findings: [], fix } }));
   expect(marks(container)).toEqual(["거요, 친구."]);
   expect(container.querySelector(".bs-token-bad")?.textContent).toBe("$R");
+});
+
+test("a translation split by gender is marked on the side nearest the sent text, the other left plain", () => {
+  const { container } = show(row(["어서 오시오, 형제.", "어서 오시오, 자매."], { text: "어서 오시오, 나의 자매." }));
+  expect(marks(container)).toEqual(["나의"]);
+  expect(screen.getByText("어서 오시오, 형제.")).toBeTruthy();
+});
+
+test("a Chinese translation is shown without marks", () => {
+  const { container } = show(row("我们必须摧毁它，朋友。", { locale: "zhCN", text: "我们必须摧毁它。" }));
+  expect(marks(container)).toEqual([]);
+  expect(screen.getByText("我们必须摧毁它，朋友。")).toBeTruthy();
+  expect(screen.getByText("我们必须摧毁它。")).toBeTruthy();
 });

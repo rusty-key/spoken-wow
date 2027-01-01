@@ -73,7 +73,7 @@ import {
 } from "@/lib/contributions/query";
 import type { Contribution } from "@/lib/contributions/store";
 import type { LineCheck, Verdict } from "@/lib/contributions/checks";
-import { wordDiff } from "@/lib/contributions/compare";
+import { closeness, marksWords, wordDiff } from "@/lib/contributions/compare";
 import type { EnglishLine } from "@/lib/contributions/english-line";
 import { lineDropReasons } from "@/lib/contributions/reasons";
 import type { BookSummary, NpcSummary, QuestSummary } from "@/lib/contributions/triage";
@@ -919,8 +919,12 @@ const ReviewRow = memo(function ReviewRow({
   const [draft, setDraft] = useState("");
   const [dropping, setDropping] = useState(false);
   const [showNote, setShowNote] = useState(false);
-  // Against what the main button would save: the draft, else the suggested fix, else the text as sent.
-  const diff = replacing === null ? null : wordDiff(replacing, editing ? draft : (check.fix?.text ?? sent));
+  const wordings = replacing === null ? [] : row.picked!.line!.wordings;
+  const offered = check.fix?.text ?? sent;
+  // One side of a translation split by gender: set against both, the other side would read as removed.
+  const scores = wordings.map((text) => closeness(text, offered));
+  const nearest = scores.indexOf(Math.max(...scores));
+  const diff = wordings.length > 0 && marksWords(row.locale) ? wordDiff(wordings[nearest], editing ? draft : offered) : null;
   const hold = busy || locked;
   const retry = refusal?.retry;
   const keepable = current !== "accepted" && bucket === "ready" && acceptHold === null;
@@ -1057,12 +1061,14 @@ const ReviewRow = memo(function ReviewRow({
       </div>
 
       <div className="min-w-0">
-        {diff ? (
+        {wordings.length > 0 ? (
           <div className="mb-3">
             <p className="bs-label">{t.contributions.currentTranslation}</p>
-            <div className="bs-text" lang={row.locale.slice(0, 2)}>
-              <Marked parts={diff.before} tone="removed" tokens />
-            </div>
+            {wordings.map((text, index) => (
+              <div key={index} className="bs-text" lang={row.locale.slice(0, 2)}>
+                {diff && index === nearest ? <Marked parts={diff.before} tone="removed" tokens /> : <TokenText text={text} />}
+              </div>
+            ))}
           </div>
         ) : null}
         <p className="bs-label">{row.picked?.line ? t.contributions.englishPicked : t.contributions.english}</p>
