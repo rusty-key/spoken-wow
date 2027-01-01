@@ -1343,7 +1343,13 @@ Compendium's English accept and complete, or in another language every moment `T
 has. English progress text, and any text while the Text Language is not the client's, have nothing
 to compare with and are not checked. The client writes some forms the addon cannot (a Korean
 particle, a French or Russian grammar code, a Russian `$c` or `$r`): a line whose other words match
-around one is not kept, since it may be the same.
+around one is not kept, since it may be the same. A Skyborne's `UnitRace` is longer than the word the
+lines say, so that word counts too, in the languages `SKYBORNE_WORDS` has it for.
+
+Korean is compared with its stage directions (`<…>`): they are voiced, and its `text` is the game's own
+words, since a voice that should say something else gets an override. A Korean line whose text lost one
+to the import is kept until the text has it back. In other languages stage directions are left out on
+both sides, as the import takes most out of `text` (`KEEPS_DIRECTIONS`).
 
 With collecting on, every quest or gossip window also keeps where its NPC was met, missing line or
 not: a `seen` envelope per NPC (`SeeSpeaker`, beside the lines in `Gather.lua`, at most

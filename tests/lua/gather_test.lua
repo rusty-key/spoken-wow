@@ -239,11 +239,58 @@ do
     Expect("a Russian plural", Known("QuestAccept", "Возьми порции зелья."), nil)
     shipped["q:9124:accept"] = "Привет, $c."
     Expect("nor a Russian class the client writes in lower case", Known("QuestAccept", "Привет, жрец."), nil)
-    shipped["q:9124:accept"] = "Привет, $C."
-    shipped["q:9124:accept"] = "Привет, $c."
     Expect("...though other words around it are changed", Known("QuestAccept", "Прощай, жрец."), false)
     shipped["q:9124:accept"] = "Привет, $C."
     Expect("...but one written as it stands is compared", Known("QuestAccept", "Прощай, Жрец."), false)
+
+    -- A Skyborne's client answers the race's long name, and the game's lines say the short one.
+    local raceID = world.playerRaceID
+    for _, case in ipairs({
+        { "koKR", 96, "바람구체자 스카이본", "잘 왔네, $R. 앉게.", "잘 왔네, 스카이본. 앉게.", "잘 왔네, 친구여. 앉게." },
+        { "zhCN", 95, "高阶会天裔", "你好，$R。", "你好，天裔。", "你好，朋友。" },
+        { "zhTW", 96, "塑風者天裔精靈", "你好，$R。", "你好，天裔精靈。", "你好，朋友。" },
+        { "esES", 96, "Cielonato Formavientos", "Hola, $r. Ven.", "Hola, cielonata. Ven.", "Hola, amiga. Ven." },
+        { "esMX", 96, "Cielonato Formavientos", "Hola, $r. Ven.", "Hola, cielonato. Ven.", "Hola, amigo. Ven." },
+    }) do
+        local text, short, other
+        client, world.playerRaceID, world.playerRace, text, short, other = unpack(case)
+        shipped["q:9124:accept"] = text
+        Expect(client .. ": a Skyborne reader's short race name is known", Known("QuestAccept", short), true)
+        Expect("...as the whole name is", Known("QuestAccept", VoiceOver.Utils:FillPlayerTokens(text)), true)
+        Expect("...and another word in its place is changed", Known("QuestAccept", other), false)
+        world.playerRaceID = 2
+        Expect("...as the short name is for another race", Known("QuestAccept", short), false)
+    end
+    client, world.playerRaceID, world.playerRace = "koKR", 96, "바람구체자 스카이본"
+    shipped["q:9124:accept"] = "$R|1이;가; 왔군."
+    Expect("a Skyborne's short name before a particle", Known("QuestAccept", "스카이본이 왔군."), nil)
+    world.playerRaceID, world.playerRace = raceID, "Orc"
+
+    -- Korean text keeps the stage directions and voices them, so a change in one counts.
+    shipped["q:9124:accept"] = "<고개를 끄덕인다.>\n\n어서 오게."
+    Expect("a Korean stage direction as shipped", Known("QuestAccept", "<고개를 끄덕인다.>\n\n어서 오게."), true)
+    Expect("...in other words is changed", Known("QuestAccept", "<고개를 젓는다.>\n\n어서 오게."), false)
+    Expect("...and so is one gone", Known("QuestAccept", "어서 오게."), false)
+    shipped["q:9124:accept"] = "어서 오게."
+    Expect("...or one the text lacks", Known("QuestAccept", "<고개를 끄덕인다.>\n\n어서 오게."), false)
+
+    client = "deDE"
+    shipped["q:9124:accept"] = "Willkommen."
+    Expect("elsewhere a stage direction the text lacks is no change", Known("QuestAccept", "<Er nickt.>\n\nWillkommen."), true)
+    Expect("...though other words beside it are", Known("QuestAccept", "<Er nickt.>\n\nVerschwinde."), false)
+    shipped["q:9124:accept"] = "<Er nickt.>\n\nWillkommen."
+    Expect("...nor is one in other words", Known("QuestAccept", "<Er lacht.>\n\nWillkommen."), true)
+    shipped["q:9124:accept"] = "<Er nickt.>"
+    Expect("a text that is all stage direction is compared whole", Known("QuestAccept", "<Er lacht.>"), false)
+    shipped["q:9124:accept"] = "Er nickt."
+    Expect("...its brackets aside", Known("QuestAccept", "<Er nickt.>"), true)
+    client = "frFR"
+    shipped["q:9124:accept"] = "Un groupe |2 $R arrive."
+    Expect("a stage direction beside a form the client writes", Known("QuestAccept", "<Il rit.> Un groupe d'orc arrive."), nil)
+
+    client = "esMX"
+    shipped["q:9124:accept"] = "Hola, amigo.\nVete."
+    Expect("a line break the client writes as |n is no change", Known("QuestAccept", "Hola, amigo.|nVete.|n"), true)
 
     Spoken.TextIn, Spoken.ShippedText = textIn, shippedText
     VoiceOver.Language.GetClientLanguage = clientLanguage

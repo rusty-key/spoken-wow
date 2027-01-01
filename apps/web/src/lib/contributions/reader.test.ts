@@ -220,6 +220,10 @@ describe("a race a Chinese line names by a shorter word", () => {
     expect(detemplated(gossip("你好，天裔。", { readerRace: "塑风者天裔" }))).toBe("你好，$R。");
   });
 
+  it.each(["高天盟天裔精靈", "塑風者天裔精靈"])("is 天裔精靈 to a zhTW client answering %s", (readerRace) => {
+    expect(detemplated(gossip("你好，天裔精靈。", { locale: "zhTW", readerRace }))).toBe("你好，$R。");
+  });
+
   it("is the reader on a page when a pause surrounds it", () => {
     expect(detemplated(page("你好，天裔。"))).toBe("你好，$R。");
   });

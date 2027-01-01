@@ -217,11 +217,12 @@ end
 --- in lower case, as the client writes them ("young $c" is "young hunter"), save in German,
 --- whose nouns keep their capital.
 ---@param text string
+---@param raceWord string|nil the word to fill $r and $R with, in place of the race's own name
 ---@return string
-function Utils:FillPlayerTokens(text)
+function Utils:FillPlayerTokens(text, raceWord)
     local name = UnitName and UnitName("player") or ""
     local class = UnitClass and UnitClass("player") or ""
-    local race = UnitRace and UnitRace("player") or ""
+    local race = raceWord or UnitRace and UnitRace("player") or ""
     local female = UnitSex and UnitSex("player") == 3
     local lowerCase = not (GetLocale and GetLocale() == "deDE")
     local function Cased(word, token)

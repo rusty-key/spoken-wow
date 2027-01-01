@@ -592,6 +592,8 @@ end
 --- no-break spaces where the keys may have the plain ones.
 local function Plain(text)
     text = string.lower(text)
+    -- The client's line break: its letter would be left behind as a word.
+    text = string.gsub(text, "|n", " ")
     text = string.gsub(text, "\226\128\153", "'")
     text = string.gsub(text, "\194\160", " ")
     text = string.gsub(text, "\226\128\175", " ")
@@ -794,13 +796,48 @@ local function CollectShippedTexts(stem, into)
     for name in pairs(ShippedWordings(lines)[stem] or {}) do Collect(name) end
 end
 
+-- The races whose UnitRace is longer than the word the game's lines say: the High Order and the
+-- Windshaper Skyborne.
+local SKYBORNE = { [95] = true, [96] = true }
+-- That word by client language. One with no entry has every such line collected for a Skyborne.
+local SKYBORNE_WORDS = {
+    koKR = { "스카이본" },
+    zhCN = { "天裔" },
+    zhTW = { "天裔精靈" },
+    esES = { "Cielonato", "Cielonata" },
+    esMX = { "Cielonato", "Cielonata" },
+}
+
+--- The words the game may say for this player's race: UnitRace's answer, and any shorter one.
+local function RaceWords()
+    local race, _, id
+    if UnitRace then race, _, id = UnitRace("player") end
+    local words = { race or "" }
+    for _, word in ipairs(SKYBORNE[id] and SKYBORNE_WORDS[Language:GetClientLanguage()] or {}) do
+        table.insert(words, word)
+    end
+    return words
+end
+
+-- Languages whose text keeps the game's stage directions ("<He nods.>") and voices them, so a change
+-- in one counts. Elsewhere the import leaves most out of the text, though the window shows them.
+local KEEPS_DIRECTIONS = { koKR = true }
+
+--- `text` less its stage directions where the language's text may lack them; whole where nothing else
+--- is left to compare.
+local function LessDirections(text)
+    if KEEPS_DIRECTIONS[Language:GetClientLanguage()] then return text end
+    local rest = string.gsub(text, "<[^>]*>", " ")
+    return string.find(rest, "[^%s%p]") and rest or text
+end
+
 -- Bytes a Russian case ending can add to a word: four letters.
 local CASE_ENDING = 8
 
 --- `text` with each form only the client can write replaced by "\1<the most bytes it takes>\2":
 --- a grammar code (Korean "|1이;가;", French "|2 $R", Russian "|3-6($C)" and "|4a:b:c;") and a
 --- Russian class or race in lower case, which string.lower leaves as it is.
-local function MarkClientForms(text)
+local function MarkClientForms(text, race)
     local function Gap(bytes) return "\1" .. bytes .. "\2" end
     -- The closing mark is missing from some lines: "|1이여;여."
     text = string.gsub(text, "|1([^;]*);([^;%s%p]*);?", function(a, b)
@@ -808,22 +845,22 @@ local function MarkClientForms(text)
     end)
     text = string.gsub(text, "|2 ?", Gap(string.len("de ")))
     text = string.gsub(text, "|3%-%d+(%b())", function(word)
-        return Gap(string.len(Utils:FillPlayerTokens(word)) + CASE_ENDING)
+        return Gap(string.len(Utils:FillPlayerTokens(word, race)) + CASE_ENDING)
     end)
     text = string.gsub(text, "|4([^;]*);", function(forms) return Gap(string.len(forms)) end)
     if Language:GetClientLanguage() == "ruRU" then
-        text = string.gsub(text, "%$[cr]", function(token) return Gap(string.len(Utils:FillPlayerTokens(token))) end)
+        text = string.gsub(text, "%$[cr]", function(token) return Gap(string.len(Utils:FillPlayerTokens(token, race))) end)
     end
     return text
 end
 
---- Whether `shown` may be `text` with the client's own forms in it: the words around them are the
---- same. False for a text that has none.
-local function MaySay(text, shown)
-    local marked = MarkClientForms(text)
+--- Whether `shown` may be `text` with the client's own forms in it, `race` its word for the player's:
+--- the words around them are the same. False for a text that has none.
+local function MaySay(text, shown, race)
+    local marked = MarkClientForms(text, race)
     if marked == text then return false end
     local function Letters(words) return (string.gsub(Plain(words), "%s+", "")) end
-    marked, shown = Letters(Utils:FillPlayerTokens(marked)), Letters(shown)
+    marked, shown = Letters(Utils:FillPlayerTokens(marked, race)), Letters(shown)
     local function Fits(from, at)
         local first, last, bytes = string.find(marked, "\1(%d+)\2", from)
         local words = string.sub(marked, from, (first or 0) - 1)
@@ -875,12 +912,16 @@ function DataModules:IsTextKnown(soundData)
     elseif texts[shown] then
         return true
     end
-    local said, unsure = Said(shown), false
+    shown = LessDirections(shown)
+    local said, unsure, races = Said(shown), false, RaceWords()
     for text in pairs(texts) do
-        if Said(Utils:FillPlayerTokens(text)) == said then
-            return true
+        text = LessDirections(text)
+        for _, race in ipairs(races) do
+            if Said(Utils:FillPlayerTokens(text, race)) == said then
+                return true
+            end
+            unsure = unsure or MaySay(text, shown, race)
         end
-        unsure = unsure or MaySay(text, shown)
     end
     if unsure then return nil end
     return false

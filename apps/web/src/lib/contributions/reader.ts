@@ -219,6 +219,8 @@ function strictClass(envelope: Envelope): boolean {
 const RACE_WORDS = new Map<string, readonly string[]>([
   ["高阶会天裔", ["天裔"]],
   ["塑风者天裔", ["天裔"]],
+  ["高天盟天裔精靈", ["天裔精靈"]],
+  ["塑風者天裔精靈", ["天裔精靈"]],
   ["고등 마법원 스카이본", ["스카이본"]],
   ["바람구체자 스카이본", ["스카이본"]],
 ]);
