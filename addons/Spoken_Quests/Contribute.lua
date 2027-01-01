@@ -215,8 +215,8 @@ local function Words(text)
     return type(text) == "string" and string.find(text, "%S") and text or nil
 end
 
---- Which panel the player is looking at, as the event it would have played, and its words.
-local function EventOnScreen()
+--- Which quest panel is open, as the event it would have played, and its words.
+local function OpenPage()
     if QuestFrameRewardPanel and QuestFrameRewardPanel:IsShown() then
         return Enums.SoundEvent.QuestComplete, GetRewardText and Words(GetRewardText())
     elseif QuestFrameProgressPanel and QuestFrameProgressPanel:IsShown() then
@@ -234,6 +234,47 @@ local function EventOnScreen()
         return Enums.SoundEvent.QuestAccept, GetQuestText and Words(GetQuestText())
     end
     return nil, nil
+end
+
+-- Event -> the quest and the words its page last opened with.
+local openedWith = {}
+
+if CreateFrame then
+    local PAGE_EVENTS =
+    {
+        QUEST_DETAIL = Enums.SoundEvent.QuestAccept,
+        QUEST_PROGRESS = Enums.SoundEvent.QuestProgress,
+        QUEST_COMPLETE = Enums.SoundEvent.QuestComplete,
+    }
+    local recorder = CreateFrame("Frame")
+    for gameEvent in pairs(PAGE_EVENTS) do
+        pcall(recorder.RegisterEvent, recorder, gameEvent)
+    end
+    recorder:SetScript("OnEvent", function(_, gameEvent)
+        local event, text = OpenPage()
+        local questID = GetQuestID and NotSecret(GetQuestID())
+        -- The next quest's QUEST_DETAIL can arrive while the last one's reward page is still up.
+        if event == PAGE_EVENTS[gameEvent] then
+            openedWith[event] = text and questID and questID > 0 and { questID = questID, text = text } or nil
+        end
+    end)
+end
+
+--- Which panel the player is looking at, as the event it would have played, and its words.
+---
+--- Nil while the page is the previous quest's: an object that ends one quest and offers the next
+--- has the client answering with the next one's ID and title before the reward page is gone, and
+--- its words would be sent as the next quest's.
+local function EventOnScreen()
+    local event, text = OpenPage()
+    local opened = event and openedWith[event]
+    if opened and opened.text == text then
+        local questID = GetQuestID and NotSecret(GetQuestID())
+        if questID and questID > 0 and questID ~= opened.questID then
+            return nil, nil
+        end
+    end
+    return event, text
 end
 
 --- The greeting a quest giver with several quests shows, in the game's window or DialogueUI's.
