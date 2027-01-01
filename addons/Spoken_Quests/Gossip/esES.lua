@@ -319,11 +319,13 @@ GossipText = {
         [461] = {
             ["El poder arcano solo corrompe a los débiles. Sigue con tu instrucción, o podrías acabar encontrando un destino similar."] = "c381816693d5bcf8cf6644c3ad7a0dea",
             ["He tenido que realizar una rigurosa reconversión con muchos estudiantes de todo lo que habían aprendido, para poder enseñarles desde cero. El servicio que ofrezco aumenta de dificultad cada vez que se hace. Por esa razón, también aumenta el precio de cada nueva instrucción. ¿Quieres que elimine todos los talentos que has aprendido?"] = "768f0928588ebe52253715a9f6b21ad7",
+            ["La doble especialización de talentos te permite mantener activas dos especializaciones de talentos. Podrás cambiar fácilmente entre ellas. Cuando lo hagas, tendrás acceso también a un segundo conjunto de barras de acción. El cambio no puede efectuarse en combate y consumirá tus recursos disponibles."] = "esES-3b101a113521bc43a30cf9fe26ac85f2",
             ["La oscuridad no te abraza, $c. ¡Déjate de chácharas y sal de mi vista! ¡Lárgate!"] = "2aabd37566ced1f9550e86910bb3baf8",
             ["Si lo deseas, además de la instrucción, tengo el poder de borrar el conocimiento de tus talentos de tu mente. Te advierto que cada vez que realizas este proceso es más difícil y, por lo tanto, es más caro."] = "b8263-human-female-official",
             ["¿Sí, $c?"] = "b7163-human-female-official",
         },
         [464] = {
+            ["Hola, $C. Corren tiempos funestos, amiga mía, nuestra ciudad está siendo asediada. Los orcos Roca Negra atacan desde el Fuerte de Petravista, los Putrepellejo nos acechan desde la Torre de Ilgalar, y los gnolls de Crestagrana están reuniendo fuerzas. Espero que no hayas venido de vacaciones..."] = "esES-758ebafeca6eb9dc50a4746c19888549",
             ["Hola, $C. Corren tiempos funestos, amigo mío, nuestra ciudad está siendo asediada. Los orcos Roca Negra atacan desde el Fuerte de Petravista, los Putrepellejo nos acechan desde la Torre de Ilgalar, y los gnolls de Crestagrana están reuniendo fuerzas. Espero que no hayas venido de vacaciones..."] = "esES-74cbc9c0ec43c65a1e8e301698f92b1f",
             ["Salve, $C.  Corren malos tiempos, amigo mío, pues nuestra ciudad está sitiada.  Los Orcos de Blackrock atacan desde la Fortaleza de Stonewatch, los Shadowhides se ciernen sobre la Torre de Ilgalar, y la Manada de Gnolls de Redridge reúne fuerzas.  Espero que no estés aquí de vacaciones..."] = "6f87d92a661abe64c1fe3bdb763a0e8c",
         },
@@ -3843,6 +3845,7 @@ GossipText = {
             ["Me alegro de encontrarte, $N. Es bueno ver que los pícaras como tú estáis participando activamente para proteger la naturaleza."] = "esES-972c422333331e839b16a3b612a0c712",
             ["Me alegro de encontrarte, $N. Es bueno ver que los pícaros como tú estáis participando activamente para proteger la naturaleza."] = "esES-5bf712254a3f62d511b17eee74210b40",
             ["Me alegro de encontrarte, $N. Es bueno ver que los sacerdotes como tú estáis participando activamente para proteger la naturaleza."] = "esES-b445177574f518d52010171c2e0f3317",
+            ["Me alegro de encontrarte, $N. Es bueno ver que los sacerdotisas como tú estáis participando activamente para proteger la naturaleza."] = "esES-33d78d49747786de0869625749becc8e",
             ["Saludos, $n. Es bueno ver que los $cs como tú están participando activamente para proteger la naturaleza."] = "5e227c1a541b1ffe8636752c916d25bf",
         },
         [3571] = {
@@ -4698,12 +4701,14 @@ GossipText = {
         },
         [4606] = {
             ["He tenido que realizar una rigurosa reconversión con muchos estudiantes de todo lo que habían aprendido, para poder enseñarles desde cero. El servicio que ofrezco aumenta de dificultad cada vez que se hace. Por esa razón, también aumenta el precio de cada nueva instrucción. ¿Quieres que elimine todos los talentos que has aprendido?"] = "0d64590eddacb5c6f64026dd45e8d2c8",
+            ["La doble especialización de talentos te permite mantener activas dos especializaciones de talentos. Podrás cambiar fácilmente entre ellas. Cuando lo hagas, tendrás acceso también a un segundo conjunto de barras de acción. El cambio no puede efectuarse en combate y consumirá tus recursos disponibles."] = "esES-e3130ace43288ec43dd71f67d316330c",
             ["Si lo deseas, además de la instrucción, tengo el poder de borrar el conocimiento de tus talentos de tu mente. Te advierto que cada vez que realizas este proceso es más difícil y, por lo tanto, es más caro."] = "b8263-scourge-female-magic",
             ["¿Qué puede hacer por ti esta insignificante sierva, $N? ¿Instrucción quizás?"] = "65a3b6b9d50c63563e6e4c3211a93148",
             ["¿Qué puede hacer por ti esta insignificante sirviente, $N? ¿Instrucción quizás?"] = "esES-28bde99b6aa3d440e64e1a12bdd9e1cb",
             ["¿Sí, $c?"] = "6cb32b3bfd2cfbdde35f3652a10058c8",
         },
         [4607] = {
+            ["Felicidades, tu mente ha sido expandida."] = "esES-6fac7adeed0a0508ba8fb6ae0305c00a",
             ["He tenido que realizar una rigurosa reconversión con muchos estudiantes de todo lo que habían aprendido, para poder enseñarles desde cero. El servicio que ofrezco aumenta de dificultad cada vez que se hace. Por esa razón, también aumenta el precio de cada nueva instrucción. ¿Quieres que elimine todos los talentos que has aprendido?"] = "a54fabb9fc0936c92134f8611f4e5e8b",
             ["La doble especialización de talentos te permite mantener activas dos especializaciones de talentos. Podrás cambiar fácilmente entre ellas. Cuando lo hagas, tendrás acceso también a un segundo conjunto de barras de acción. El cambio no puede efectuarse en combate y consumirá tus recursos disponibles."] = "esES-f0bf8ea45d6d43fe0032dc255024af0b",
             ["Si lo deseas, además de la instrucción, tengo el poder de borrar el conocimiento de tus talentos de tu mente. Te advierto que cada vez que realizas este proceso es más difícil y, por lo tanto, es más caro."] = "b8263-scourge-male-standard",
@@ -5256,7 +5261,7 @@ GossipText = {
             ["Buenas, $c. ¿Quieres que te enseñe más secretos del mundo de la magia?"] = "esES-d23641076eb03ffb1df562ec3168673b",
             ["Buenas, mago. ¿Quieres que te enseñe más secretos del mundo de la magia?"] = "bd39d1eccce03226970eea3678df1f48",
             ["He tenido que realizar una rigurosa reconversión con muchos estudiantes de todo lo que habían aprendido, para poder enseñarles desde cero. El servicio que ofrezco aumenta de dificultad cada vez que se hace. Por esa razón, también aumenta el precio de cada nueva instrucción. ¿Quieres que elimine todos los talentos que has aprendido?"] = "7f786f2594b3975f17b2822cf41e0cc6",
-            ["Si lo deseas, además de la instrucción, tengo el poder de borrar el conocimiento de tus talentos de tu mente. Te advierto que cada vez que realizas este proceso es más difícil y, por lo tanto, es más caro."] = "b8263-nightelf-female-priestess",
+            ["Si lo deseas, además de la instrucción, tengo el poder de borrar el conocimiento de tus talentos de tu mente. Te advierto que cada vez que realizas este proceso es más difícil y, por lo tanto, es más caro."] = "b8263-bloodelf-female",
         },
         [5499] = {
             ["Encerrada en esta pequeña casa sueño unirme a las batallas que arden fuera de los muros de la ciudad. Pero el deber me obliga a compartir mi conocimiento con otros que combaten en mi lugar... por ahora."] = "ed08741e0fa329d057d7599e24228bde",
@@ -5480,7 +5485,7 @@ GossipText = {
             ["Anya Maulray está en la posada del cinturón central del Barrio del Comercio."] = "f8763be1e12249eafcb06e8bfa247a4a",
             ["Armand Cromwell siempre está en los embarcaderos del Barrio de la Magia. Los peces del lodo verde son muy ricos. Tú probar."] = "9c08deabb10e4582598f9d2a45810c06",
             ["Arthur Moore en anillo interior del Barrio de los Pícaros te enseñará peletería."] = "b5880-abomination",
-            ["Banco en torre central, Barrio del Comercio. No falléis."] = "c7d3530044bee31a456f0be7bf75d795",
+            ["Banco en torre central, Barrio del Comercio. No falléis."] = "b5838-abomination",
             ["Brom Killian te enseñará a excavar para mí. Él en el cinturón interior del Barrio de la Guerra."] = "6f4b06c28651e95d0a3b0467ab4b3862",
             ["Buscas a Martha Alliestar. Estar en el cinturón interior de El Apothecarium."] = "18d349358975ffc2a8e1eecb2e570dfe",
             ["Buzón en el centro de la ciudad, Barrio del Comercio, cinturón superior... junto a la posada."] = "20b91207f4ba6d6513a25ff7f98e86ca",
@@ -5489,7 +5494,7 @@ GossipText = {
             ["Con quien tienes que hablar es con el posadero Norman en el cinturón superior del Barrio del Comercio."] = "310605ba33d6eec72ee2d50ec6e20714",
             ["Conquistar Cuenca de Arathi a los blandengues humanos. Sir Malory Trapis enviarte allí."] = "79350e4285d2b43cac884dbda94fe4cd",
             ["Creer que él estar en Barrio Real. Kurden Zarpasangrante ser orco pequeño."] = "caa34685efa77d1b3148356598725757",
-            ["Debes ir a El Apothecarium en el cinturón interior. Allí Martha Alliestar te enseñará a coger flores."] = "8ea4e9df81848a851ef25c12727f0ac4",
+            ["Debes ir a El Apothecarium en el cinturón interior. Allí Martha Alliestar te enseñará a coger flores."] = "b5878-abomination",
             ["Doctor Herbert Halsey en El Apothecarium, donde nosotros nacer. Podría coser tu espalda mejor como nosotros."] = "18a41ecafef04447761ce66d91a5780f",
             ["El hombre de los murciélagos está en el nivel superior del Barrio del Comercio."] = "53c05d14cbec59afe91a990eefcbe104",
             ["En edificio del Barrio de la Guerra, en el cinturón exterior de la ciudad."] = "64b3b3bac68ca19c43d58e7b5776afa1",
@@ -5498,7 +5503,7 @@ GossipText = {
             ["Eunice Burch en el Barrio del Comercio."] = "2626f2a7400fe2faf7adba7d975d4da7",
             ["Eunice Burch vende sobras. La encontrarás en el Barrio del Comercio."] = "b5868-abomination",
             ["Goblin pequeño trasquila gente en Barrio del Comercio de arriba. Nosotros no ir. Silla ser pequeña como goblin."] = "esES-4c3c2aa8c607e75993130d4b6745e68c",
-            ["Graham Van Talen en el Barrio de los Pícaros, en el anillo exterior de Entrañas."] = "34bee2c281887b5c024adf8cd1cd4a61",
+            ["Graham Van Talen en el Barrio de los Pícaros, en el anillo exterior de Entrañas."] = "b5871-abomination",
             ["Heh, bombas, a nosotros gustan las bombas. Graham Van Talen te enseña a hacer. En el anillo exterior del Barrio de los Pícaros."] = "b5872-abomination",
             ["Instructores de brujos en el Barrio de la Magia, en el edificio del cinturón exterior con los magos."] = "8efa0ed8151b6d356e1901237cc7deef",
             ["James Van Brunt en el Barrio de la Guerra en el cinturón exterior."] = "f19a5e26979c52e5c87c37e555020de9",
@@ -5885,6 +5890,7 @@ GossipText = {
             ["Estate alerta, $c. Respeta nuestras costumbres o una maldición caerá sobre ti y sobre los tuyos."] = "155d8f030ac2a727274571a38fa68153",
             ["Hago lo que poder para instruirte en las costumbres de los sacerdotes, si tu estar aquí por eso."] = "a30ce7890edb2bb1c5cc75a4b04b8ba3",
             ["He tenido que realizar una rigurosa reconversión con muchos estudiantes de todo lo que habían aprendido, para poder enseñarles desde cero. El servicio que ofrezco aumenta de dificultad cada vez que se hace. Por esa razón, también aumenta el precio de cada nueva instrucción. ¿Quieres que elimine todos los talentos que has aprendido?"] = "5016339405f25a1000a29e26a0caf19c",
+            ["Si lo deseas, además de la instrucción, tengo el poder de borrar el conocimiento de tus talentos de tu mente. Te advierto que cada vez que realizas este proceso es más difícil y, por lo tanto, es más caro."] = "b8263-troll-male-standard",
         },
         [6018] = {
             ["Estate alerta, $c. Respeta nuestras costumbres o una maldición caerá sobre ti y sobre los tuyos."] = "155d8f030ac2a727274571a38fa68153",
@@ -6726,6 +6732,7 @@ GossipText = {
             ["Uldaman se encuentra en el extremo más al norte de las Tierras Inhóspitas."] = "588ff0a57842e20c72269ee0501523fb",
             ["Yo no, pero muchos por ahí sí buscan amor. ¡Deberías comprarme pruebas de amor, echarte un poco de colonia o perfume y pasar a su lado!"] = "75ea614fc57c253ef85a8ca820840f01",
             ["Zahúrda Rajacieno se encuentra en el extremo más al sur de Los Baldíos, en el lado este del camino."] = "bc464d5efb2c3497f6fed7199c1cfaab",
+            ["¡Feliz Festival de Invierno a ti también, $gamigo:amiga;!"] = "b11467-goblin-male-guard",
             ["¿Te interesa explorar una de estas mazmorras?"] = "f4fe586e247e052e76cecae1d47adb94",
         },
         [6826] = {
@@ -6894,6 +6901,7 @@ GossipText = {
             ["¿Qué pasa? ¿No ves que estoy ocupado?"] = "b3982-orc-male-shady",
         },
         [7232] = {
+            ["Se te da bastante bien fabricar armas, $gmuchacho:muchacha;,muy impresionante. Ahora, coge un martillo y veamos si puedes fabricar una de verdad."] = "b3274-dwarf-male-grim",
             ["¿Eres $gtonto:tonta;? Eso no es una arma, es un cuchillo de cocina. No instruyo a principiantes."] = "ad3e0242a5d45f7ec83537662ced020e",
             ["¿No ves que estoy ocupado? Será mejor que eso que tienes que decir sea importante."] = "e6c5b185db0ab91fad6f55b0165ec6de",
         },
@@ -7066,6 +7074,7 @@ GossipText = {
         },
         [7733] = {
             ["'Uldamán es una antigua gruta titánica, profunda en la tierra desde el comienzo de los tiempos. Las recientes excavaciones de los enanos han liberado a una de las primeras creaciones fallidas de los titanes:  los trogg. La leyenda cuenta que cuando los Titanes se percataron de su fallo con los trogg volvieron a intentarlo; entonces fue cuando apareció la raza enana. Estos secretos se encuentran guardados en los legendarios Discos de Norgannon: son unos artefactos gigantescos que se encuentran en las profundidades de la antigua ciudad y están protegidos por constructos gigantescos de piedra viva.'"] = "7a683a98c8dc49d9ba4f01f8fc2b2c11",
+            ["Ah, muérdago..."] = "b11470-goblin-male-zany",
             ["Antiguamente la capital de los enanos Hierro Negro, este laberinto volcánico ahora sirve como trono de poder de Ragnaros, el Señor del Fuego. Ragnaros ha descubierto cómo crear vida a partir de la piedra y planea formar un ejército de gólems imparables para ayudarle a conquistar la Montaña Roca Negra. Ragnaros, obsesionado con derrotar a Nefarian y a sus esbirros dracónicos, hará lo que sea por conseguir la victoria final."] = "be2a049bfff27090d42fa86864cded42",
             ["Construida con las mismas vides que Horado Rajacieno, Zahúrda Rajacieno es la capital tradicional de la raza de los jabaespines. El laberinto de espinas que se extiende por todas partes, aloja un verdadero ejército de leales jabaespines junto con sus altos sacerdotes, la tribu Caramuerte. Sin embargo, recientemente una sombra de mal presagio ha caído sobre la rudimentaria guarida. Unos agentes de la Plaga de los no-muertos, a las órdenes del exánime Amnennar el Gélido, han tomado el control de la raza de los jabaespines y han convertido el laberinto de espinas en un bastión del poder de los no-muertos."] = "882eca086e7584677b84ddb2508635b3",
             ["Cuando entregues pruebas de amor a los habitantes de la ciudad, recibirás diferentes regalos a cambio. Algunos podrás guardarlos y utilizarlos, y otros podrás juntarlos y dárselos a tu $ghéroe favorito:heroína favorita;! Visita a Kwee Q. Mercachifle y entrégaselos.$B$BEncontrarás a Kwee cerca de Bolvar, Magni o Tyrande."] = "cbf722b9bc6acfc449c54911b738ba7a",
@@ -7665,7 +7674,9 @@ GossipText = {
             ["¡Gracias, señor por encontrar mi collar! ¡Eres lo mejor!"] = "b4616-human-female-kid",
         },
         [8965] = {
+            ["Hello there $g mister : ma'am;... do you have a little time that you could help us out?  Please?"] = "ef28db84b525a406d4e688bbedc3e068",
             ["Hola, $gseñor:señora;... ¿tienes algo de tiempo para echarnos una mano? ¿Por favor?"] = "ef28db84b525a406d4e688bbedc3e068",
+            ["Thank you again for helping Hilary, $g mister : miss;!  When I grow up, I wanna be a hero just like you!"] = "b217baf215f2d580b5f89ad5807da5fc",
             ["¡Gracias nuevamente por ayudar a Hilary, $gseñor:señorita;! ¡Cuando crezca quiero ser un héroe igual que tú!"] = "b217baf215f2d580b5f89ad5807da5fc",
         },
         [9021] = {
@@ -9042,6 +9053,7 @@ GossipText = {
         [11557] = {
             ["Si demuestras que eres $gun verdadero aliado:una verdadera aliada;, quizás me plantee instruirte..."] = "b7147-furbolg-male",
             ["Si demuestras que eres un verdadero aliado, quizás me plantee instruirte..."] = "459bb6b298604fc4bffb2355992f0efa",
+            ["Si demuestras que eres una verdadera aliada, quizás me plantee instruirte..."] = "b7147-furbolg-male",
         },
         [11558] = {
             ["¿Qué es lo que buscas, $c?"] = "2b80db9222b8feedce56a3462ce23923",
@@ -10493,6 +10505,7 @@ GossipText = {
             ["¡Oh, es muy sencillo! Se utiliza como cualquier otro aparato eléctrico. No te preocupes que yo me encargo de encender los fusibles. Cuando estés en el aire te parecerá que estás flotando pero esa sensación desaparece pronto. Tu objetivo en este caso es llegar hasta el lago que está allí a lo lejos. No te olvides de desplegar las alas en el momento oportuno antes de comenzar el descenso para aterrizar en el agua o de lo contrario... bueno, yo no vendo seguros de vida."] = "f2c53cf52adbcab179b2f133e834e2bd",
         },
         [15306] = {
+            ["Me llegan continuamente noticias de tus proezas contra el Consejo Abisal, $N. ¡Estás haciendo grandes cosas ahí fuera!  ¡Sigue así y conseguiremos que el esfuerzo valga la pena!"] = "esES-dd3b9fcf8a07d23e9fed2765d4245e80",
             ["Tenemos más de un enemigo en Silithus, $N.  Mientras que todo el mundo centra su atención en los silítidos, mi hermano mayor y yo hemos estado vigilando de cerca a los chiflados del Martillo Crepuscular."] = "esES-f6e2bcb08e66b02cdd560747632e3bd5",
             ["Tenemos más de un enemigo en Silithus, $N.$B$BMientras que todo el mundo centra su atención en los silítidos, mi hermano mayor y yo hemos estado vigilando de cerca a los chiflados del Azote del Ocaso."] = "811433ddcfe17faa04dd7e7c06eddfcb",
         },
@@ -10509,6 +10522,7 @@ GossipText = {
         },
         [15351] = {
             ["La guerra contra la Horda está en su apogeo, $n. Es un momento de gran necesidad para la Alianza y es necesario que cada uno de nosotros cumplamos con nuestro cometido."] = "59639744f57566c294774d64cbef1436",
+            ["Te doy la bienvenida a Ventormenta."] = "b325823-dwarf-male-grim",
         },
         [15353] = {
             ["¡Feliz Halloween! ¿Te gusta mi máscara? ¡Da mucho miedo!"] = "3bc518d31131ac14baee97e92ff44f6e",
@@ -11126,6 +11140,8 @@ GossipText = {
             ["No me vendría mal un beso. ¿Sabes dónde podría conseguir uno?"] = "e46a99e660cce12f8a4292fdb7f7bc29",
             ["¡A las 18.00 echarán fuegos artificiales desde el risco más alto!"] = "c5f7e2df05ba63b220570cf049a0ae7a",
             ["¡Ave, $c! ¡Te doy la bienvenida a la fiesta!"] = "82e1f388e3d1053dc0d340f63090e225",
+            ["¡Ja! ¡$GEste:Esta; tauren quiere un beso!"] = "b11466-scourge-male-standard",
+            ["¡Ja! ¡Este tauren quiere un beso!"] = "b11466-scourge-male-standard",
             ["¡Los barriles están llenos de un brebaje muy fuerte! ¡Bebe, $gamigo:amiga; y diviértete!"] = "06f49d9f9d5fb1edcf209836d4309855",
         },
         [15908] = {
@@ -11517,6 +11533,7 @@ GossipText = {
         },
         [17804] = {
             ["'Saludos, $gciudadano:ciudadana;. Te ruego que sigas tu camino si es que no tienes nada que preguntarme.'"] = "b14385-human-male-warrior",
+            ["'Saludos, Campeón. Los relatos de tus hazañas se harán eternos. Quizás algún día se erija una estatua en tu honor entre los héroes de Ventormenta.'"] = "b14390-human-male-warrior",
             ["'Saludos, ciudadano. Te ruego que sigas tu camino si es que no tienes nada que preguntarme.'"] = "b14385-human-male-warrior",
             ["El alguacil Windsor te estaba esperando, $N, pero ha tenido que marcharse. Yo me he quedado para decirte dónde encontrarlo."] = "esES-f7145f1958a6344443494f6820236745",
             ["¡Lo has conseguido! ¡Excelente! El alguacil Windsor te ha estado esperando. ¿Deseas que lo llame?"] = "b14387-human-male-warrior",
@@ -11764,6 +11781,7 @@ GossipText = {
             ["<Una terrible fuerza se apodera de Furze. Su renovado vigor desaparece tan rápido como apareció, y comienza a convulsionar. De repente se queda inquietantemente inmóvil.  Parterrama debe saber lo que ha ocurrido de inmediato>."] = "esES-8763b636b2bdfad572882ed752ed56bf",
         },
         [236770] = {
+            ["Descubrieron a mi grupo y nos atacaron. Asesinaron a uno y capturaron al otro, Graal. No puedo abandonar a los míos. Solo regresaré a Ursolan cuando encuentre a Graal."] = "esES-40ad522904adc5fcd8b9b74bbe43ee24",
             ["No desveles mi posición, $c. Habla bajo."] = "esES-d238190919b39e0554eaf07f4a98a9e9",
         },
         [239822] = {
@@ -12121,6 +12139,7 @@ GossipText = {
         },
         [251993] = {
             ["Puedo enseñarte a fabricar armaduras de cuero de calidad, si tienes la habilidad para ello."] = "esES-b1b3f2e5b506e2a17a17e642bd062c1b",
+            ["Quizá el hecho de que vivamos en una isla flotante te haga creer que no hacen falta personas expertas en minería como yo. No obstante, tras muchos miles de años, seguimos extrayendo muchas cosas interesantes de la tierra.  Casi parece que hay una fuerza invisible que crea depósitos de mineral constantemente. Toda una muestra de magia, ¿eh?  En cualquier caso, si necesitas instrucción en minería, yo soy tu shen'dorei."] = "esES-40d1b076659de42b69d2b715ce8de811",
         },
         [252019] = {
             ["A ver si algo te llama. ¡Dicen que la varita escoge al $c!"] = "esES-380f543e287c8fc6fcec2114cfc4840a",
@@ -12383,6 +12402,9 @@ GossipText = {
         [253849] = {
             ["Lorthuna está realizando algún tipo de ritual ahí arriba. ¡Puede que quiera eliminar los resguardos!  La ayuda que solicitamos aún no ha llegado, pero tendremos que apañárnoslas con lo que disponemos ahora. Cuando estés preparada, dímelo e iremos a plantarle cara."] = "esES-2d988de0aaeafab8af42301299aa2177",
             ["Lorthuna está realizando algún tipo de ritual ahí arriba. ¡Puede que quiera eliminar los resguardos!  La ayuda que solicitamos aún no ha llegado, pero tendremos que apañárnoslas con lo que disponemos ahora. Cuando estés preparado, dímelo e iremos a plantarle cara."] = "esES-acd3d89dbe2712c7e072130769c6ccd1",
+        },
+        [253851] = {
+            ["Esto es una pérdida de tiempo."] = "esES-8ad2af8b92e5e1e69d7c0df90da7c95a",
         },
         [254081] = {
             ["Si tienes aptitudes para las artes druídicas, puedo instruirte."] = "esES-78afea0b3f54b047a4072ec28b2ebd09",
@@ -13012,13 +13034,13 @@ GossipText = {
             ["<Sully le da un buen sorbo a su jarra, pero en ningún momento te quita ojo de encima>."] = "5e1290d3d136a5c975cc6a00f7b9b458",
         },
         [260271] = {
-            ["En resumidas cuentas...    Un hombre apareció en la orilla y afirmaba ser el mismísimo rey de Ventormenta, Varian Wrynn. Le dijo al pescador que lo encontró que había escapado de una especie de prisión oculta, en una isla cercana. Los marines lo cogieron y se lo llevaron vete tú a saber dónde más rápido que un gnoll con el trasero en llamas."] = "esES-96a4dd9dc4b20602ae0d75a8a0dfd089",
+            ["En resumidas cuentas...    Un hombre apareció en la orilla y afirmaba ser el mismísimo rey de Ventormenta, Varian Wrynn. Le dijo al pescador que lo encontró que había escapado de una especie de prisión oculta, en una isla cercana. Los marines lo cogieron y se lo llevaron vete tú a saber dónde más rápido que un gnoll con el trasero en llamas."] = "deDE-f77054d37b283a888a1af9ad50445516",
             ["En resumidas cuentas...  Un hombre apareció en la orilla y afirmaba ser el mismísimo rey de Ventormenta, Varian Wrynn. Le dijo al pescador que lo encontró que había escapado de una especie de prisión oculta, en una isla cercana. Los marines lo cogieron y se lo llevaron vete tú a saber dónde más rápido que un gnoll con el trasero en llamas."] = "esES-96a4dd9dc4b20602ae0d75a8a0dfd089",
             ["Gracias por tu discreción. Me llamo McCleary, Sully McCleary, pero puedes llamarme Sully a secas."] = "6586a431a50f866b2d4c5c2ddc6bdfdd",
             ["He conseguido algo de tecnología de los chicos del IV:7. Te lanzará un ensalmo que hará que parezcas un soldado de Theramore. Necesito que te cueles en la torre de Jaina y sustituyas al guardia de la planta superior. Dile que es la hora feliz en la taberna o algo del estilo para echarlo.    Luego, aguanta allí hasta que descubras algo sobre el hombre misterioso.    Lo haría yo mismo, pero, si Jaina me descubre, sabrá que el IV:7 está involucrado. Tengo órdenes de encargarme de que eso no ocurra."] = "d87e82978b70debe0c2771a86446ed2c",
             ["He conseguido algo de tecnología de los chicos del IV:7. Te lanzará un ensalmo que hará que parezcas un soldado de Theramore. Necesito que te cueles en la torre de Jaina y sustituyas al guardia de la planta superior. Dile que es la hora feliz en la taberna o algo del estilo para echarlo.  Luego, aguanta allí hasta que descubras algo sobre el hombre misterioso.  Lo haría yo mismo, pero, si Jaina me descubre, sabrá que el IV:7 está involucrado. Tengo órdenes de encargarme de que eso no ocurra."] = "esES-31f0fc5c502b31bba7511babc71e5e76",
-            ["No me seas... Incluso los 'aliados' se guardan sus secretos. Si de verdad el hombre ese es el rey, o sabe dónde está, Jaina querrá sacarle toda la información posible antes de que nadie en Ventormenta sepa nada."] = "esES-f620d30269a0a688ed6f9344b1381765",
-            ["¿Quién sabe? Después de los rumores iniciales, Jaina ha hecho un buen trabajo manteniendo el secreto. Lo normal es que, tras unas cuantas jarras y un puñado de monedas, incluso el marine más estirado empiece a cantar. Pero esta vez no. Los de Kul Tiras no han soltado prenda."] = "esES-a1d0c9a1725677698d914f4e021992f8",
+            ["No me seas... Incluso los 'aliados' se guardan sus secretos. Si de verdad el hombre ese es el rey, o sabe dónde está, Jaina querrá sacarle toda la información posible antes de que nadie en Ventormenta sepa nada."] = "deDE-d19befe62d24da4397d1da62e94b36ea",
+            ["¿Quién sabe? Después de los rumores iniciales, Jaina ha hecho un buen trabajo manteniendo el secreto. Lo normal es que, tras unas cuantas jarras y un puñado de monedas, incluso el marine más estirado empiece a cantar. Pero esta vez no. Los de Kul Tiras no han soltado prenda."] = "deDE-57d9e757a1e34a6e5e7b426936ecfc4c",
         },
         [260359] = {
             ["Si buscas una forma de llegar a Cártel Bonvapor, en Tanaris, has venido al lugar indicado."] = "esES-7b9e1f677f27b1c831144b20db0a1e49",
@@ -14409,6 +14431,22 @@ GossipText = {
             ["¡¡Jo, jo!! ¡Tenemos un auténtico cazaraptores! Un trabajo magistral, amiga."] = "196-complete-w1",
             ["¡¡Jo, jo!! ¡Tenemos un auténtico cazaraptores! Un trabajo magistral, amigo."] = "196-complete",
         },
+        ["208-progress"] = {
+            ["Veo que has vuelto, vieja amiga. El rey Bangalash me ha obligado a volver arrastrándome al campamento demasiadas veces. Espera un momento."] = "208-progress-w1",
+            ["Veo que has vuelto, viejo amigo. El rey Bangalash me ha obligado a volver arrastrándome al campamento demasiadas veces. Espera un momento."] = "208-progress",
+        },
+        ["2161-progress"] = {
+            ["¡Bienvenida a Cerrotajo!"] = "2161-progress-w1",
+            ["¡Bienvenido a Cerrotajo!"] = "2161-progress",
+        },
+        ["269-progress"] = {
+            ["Descansa, hermana. Se ve que has viajado lejos y que llevas un peso enorme. ¿Puedes decirme qué es lo que proyecta sobre ti esa sombra tan oscura?"] = "269-progress-w1",
+            ["Descansa, hermano. Se ve que has viajado lejos y que llevas un peso enorme. ¿Puedes decirme qué es lo que proyecta sobre ti esa sombra tan oscura?"] = "269-progress",
+        },
+        ["289-progress"] = {
+            ["¡En mis sueños a veces escucho los gemidos de mis hermanos! Por favor señor, libéralos de sus ataduras y termina con sus lamentos."] = "289-progress",
+            ["¡En mis sueños a veces escucho los gemidos de mis hermanos! Por favor, señora, libéralos de sus ataduras y termina con sus lamentos."] = "289-progress-w1",
+        },
         ["337-complete"] = {
             ["¡Ay, ay! Este libro no descansa en estos estantes desde antes de la reconstrucción de Ventormenta. Habrá que restaurarlo, claro, está en un estado lamentable, pero me honraría colocarlo entre los otros libros raros de nuestra colección.  Gracias, señora. ¡Acepta esto como pago por la devolución del libro!"] = "337-complete-w1",
             ["¡Ay, ay! Este libro no descansa en estos estantes desde antes de la reconstrucción de Ventormenta. Habrá que restaurarlo, claro, está en un estado lamentable, pero me honraría colocarlo entre los otros libros raros de nuestra colección.$B$BGracias, señor. ¡Acepta esto como pago por la devolución del libro!"] = "337-complete",
@@ -14430,6 +14468,10 @@ GossipText = {
             ["¡Estoy tan sola! ¿Dónde está mi familia? La tía Marlene me dijo que me quedara aquí, ¡pero luego se fue y todavía no ha vuelto! Y mi papá... ¿lo has visto?  Igual la tía Marlene sabe dónde está. Vive cerca de Andorhal, en una casa que hay al sur. Creo que estaba en un monte... bueno, ella dijo que estaba en una colina.  Por favor, $N. ¡Eres mi nueva amiga! ¿Irás a hablar con mi tía de mi parte?"] = "5152-accept-w1",
             ["¡Estoy tan sola! ¿Dónde está mi familia? La tía Marlene me dijo que me quedara aquí, ¡pero luego se fue y todavía no ha vuelto! Y mi papá... ¿lo has visto?  Igual la tía Marlene sabe dónde está. Vive cerca de Andorhal, en una casa que hay al sur. Creo que estaba en un monte... bueno, ella dijo que estaba en una colina.  Por favor, $N. ¡Eres mi nuevo amigo! ¿Irás a hablar con mi tía de mi parte?"] = "5152-accept",
         },
+        ["606-progress"] = {
+            ["¡Eh! No me gusta cómo me estás mirando, chica."] = "606-progress-w1",
+            ["¡Eh! No me gusta cómo me estás mirando, chico."] = "606-progress",
+        },
         ["64-complete"] = {
             ["¡Mi reloj! ¡Muchas gracias, amable señor!$B$BSolo somos unos pobres granjeros y hemos perdido nuestras tierras, pero, por favor, acepta esta recompensa como una muestra de nuestro aprecio."] = "64-complete",
             ["¡Mi reloj! ¡Muchas gracias, amable señora!  Solo somos unos pobres granjeros y hemos perdido nuestras tierras, pero, por favor, acepta esta recompensa como una muestra de nuestro aprecio."] = "64-complete-w1",
@@ -14444,6 +14486,11 @@ GossipText = {
             ["Bien, colega $r, ahora tocar parte favorita de Skonk. Skonk tener fuego caliente y listo, y querer compartir plato nuevo con nuevo amigo. Tu hacer grandes favores a Skonk, ¡es justo que también tú recibir algo!  Avisar a Skonk para empezar papeo."] = "79678-accept",
             ["Ok $r buddy, it time for Skonk favorite part. Skonk have fire hot and ready, and want to share new dish with new friend. You do such big favors for Skonk; it only right you get some too!  Let Skonk know when you ready for tasting."] = "79678-accept",
         },
+        ["8554-complete"] = {
+            ["You got my cutlass from Negolash!  I can't believe my fortune, $N!  Meeting you has turned my luck to the better, make no mistake there!$B$BThank you!  And if I ever get a new ship and you're looking to sail the seas, you would be my honored guest."] = "8554-complete",
+            ["¡Has conseguido quitarle mi alfanje a Negolash! ¡No puedo creer que tenga tanta suerte, $N! Conocerte ha hecho que mi suerte cambiase, ¡para mejor, eso sin duda!  ¡Gracias! Y si alguna vez consigo un barco y quieres navegar los mares, ¡serás mi invitada de honor!"] = "8554-complete",
+            ["¡Has conseguido quitarle mi alfanje a Negolash! ¡No puedo creer que tenga tanta suerte, $N! Conocerte ha hecho que mi suerte cambiase, ¡para mejor, eso sin duda!  ¡Gracias! Y si alguna vez consigo un barco y quieres navegar los mares, ¡serás mi invitado de honor!"] = "8554-complete-w1",
+        },
         ["87288-accept"] = {
             ["¡Hola, viajera! Espero que estés disfrutando de la visita a nuestra aldea. Me gusta Dolanaar porque es pequeña y rústica, y todo el mundo es amable.  Soy un comerciante local, traigo todo tipo de herramientas y abalorios que podrían serte útiles en los viajes. De hecho, si te interesa hacer un trueque, ahora mismo necesito pelambres de sable de la noche suaves. Aunque son unas criaturas bellas y majestuosas, los sables de la zona son bastante agresivos. No te sientas mal si tienes que defenderte."] = "87288-accept",
             ["¡Hola, viajero! Espero que estés disfrutando de la visita a nuestra aldea. Me gusta Dolanaar porque es pequeña y rústica, y todo el mundo es amable.  Soy un comerciante local, traigo todo tipo de herramientas y abalorios que podrían serte útiles en los viajes. De hecho, si te interesa hacer un trueque, ahora mismo necesito pelambres de sable de la noche suaves. Aunque son unas criaturas bellas y majestuosas, los sables de la zona son bastante agresivos. No te sientas mal si tienes que defenderte."] = "87288-accept-w1",
@@ -14455,6 +14502,11 @@ GossipText = {
         ["96630-complete"] = {
             ["¿Eso es mi diario? Lo perdí hace un tiempo. Gracias, $c.  Oye, tú también pareces un aventurero. ¿Te gustaría aprender a acampar?"] = "96630-complete-w1",
             ["¿Eso es mi diario? Lo perdí hace un tiempo. Gracias, $c.  Oye, tú también pareces una aventurera. ¿Te gustaría aprender a acampar?"] = "96630-complete",
+        },
+        ["992-progress"] = {
+            ["Welcome back, Junior Surveyor $n!  Have you completed your assignment yet?"] = "992-progress",
+            ["¡Bienvenida de nuevo, perita adjunta $n! ¿Ya has terminado tu tarea?"] = "992-progress",
+            ["¡Bienvenida de nuevo, perito adjunto $N! ¿Ya has terminado tu tarea?"] = "992-progress-w1",
         },
     },
 }

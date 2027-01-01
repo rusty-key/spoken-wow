@@ -105,6 +105,7 @@
   "frFR-f78513133b81616e6afa59fb26594654"
  ],
  "0f149915a6efebb93d4e9bf438c43ef7": [
+  "deDE-bfa1209a21960b9168bb5eeed9daa6ba",
   "esMX-3988dca5516fc590b5deaebcfa7a7587",
   "frFR-58a4ed5e4cfc935f4dbe5c116bf718a1"
  ],
@@ -203,6 +204,7 @@
  ],
  "16b8c48b2aa7c74d303c2e880f9953b5": [
   "deDE-714e4175ec71312aeb55f91eb1013337",
+  "esMX-a5f7cb6610a9fa465f734052b536bc48",
   "frFR-eb546797178533107bcb0d97b84c9b41"
  ],
  "17a95021ae1bfeb141b4a14684f5621c": [
@@ -219,6 +221,9 @@
  "1864d4c839c755040c940686dc36744f": [
   "esMX-3b0bdd2320f0d78c830fe8f27051c87e",
   "frFR-d8a5bf83ee70686dd128a25c2de088c8"
+ ],
+ "197733e5d24c96d857606a47d7038088": [
+  "deDE-8e2c53db1838c0621cd06f30029e855b"
  ],
  "19b9751b6779fd909cd9f263ec665143": [
   "deDE-ce5271529c82aafb1612dd743e1a5811",
@@ -416,6 +421,9 @@
   "esMX-f08c4603dd5aa0586a72fa247c468adc",
   "frFR-9a7a06a54e18d5e87aeb819a27aa49b8"
  ],
+ "2e8a770724724399bb72bf503ec5e916": [
+  "esMX-f925b8188c0eeb2f2dc7a06fca6005af"
+ ],
  "2f057117a25c801bb1e281c750dec1ed": [
   "esMX-272bf35fd6cefbfd3be0552cc4490940",
   "frFR-51761ab34b56592341485d9c2c7bcba9"
@@ -448,6 +456,9 @@
  "34d79e8ae95363092d6c7a4c7b28f67c": [
   "esMX-d26eb02839b0758a7fabfabfff485d0e",
   "frFR-e713dfdfdafea3ba311102c5ee9266fc"
+ ],
+ "34f71e24451fbd9de137e25b71b85a31": [
+  "esMX-78a560e6e70a9a0615c842cd8cc6be50"
  ],
  "34fd20ecbafcb915737b0515824bd19e": [
   "esES-e2706e6efc26940b7e0e46be822ef978",
@@ -534,6 +545,7 @@
   "esMX-8cfed4924b2c5e364f508ef0da56485b"
  ],
  "3bccfdc3e0d68f08aee589b844bb49d6": [
+  "esMX-82d827e5cb9da0ba17fb5d8452ab6689",
   "frFR-30c9cf336c2bfa446cae9e040b1f33cd",
   "frFR-d44a92cb31b10a3bb9fbf7d90f094b40"
  ],
@@ -586,6 +598,8 @@
  "41e1418f674fe4ab79111719d0059787": [
   "430789583bbe2b05f1fa0c0ab23773bd",
   "deDE-35cdd515e50a16b6ae0393f5af603853",
+  "esMX-6da6ac71c62ff4ec1f3040eaf7150ce6",
+  "esMX-a0354254f305a651e0274b29333dd2d3",
   "frFR-95b562ca7f8c73e3f7fbe2bf227d08e7"
  ],
  "42655ee5336fd221bf884ee01510fd63": [
@@ -602,6 +616,8 @@
  "430789583bbe2b05f1fa0c0ab23773bd": [
   "41e1418f674fe4ab79111719d0059787",
   "deDE-35cdd515e50a16b6ae0393f5af603853",
+  "esMX-6da6ac71c62ff4ec1f3040eaf7150ce6",
+  "esMX-a0354254f305a651e0274b29333dd2d3",
   "frFR-95b562ca7f8c73e3f7fbe2bf227d08e7"
  ],
  "43ae38ff68d6351132defba011671db0": [
@@ -616,7 +632,8 @@
   "deDE-3e956ade167566007993cc8c784866a2"
  ],
  "45f9622bd73845b829166c18d9c194fd": [
-  "deDE-238bc8bb07df3ceea26c03f80b814044"
+  "deDE-238bc8bb07df3ceea26c03f80b814044",
+  "deDE-eab841d2a6faad48ad162b17529926ce"
  ],
  "48233fa02dcc01617f5870d052cc8a8b": [
   "b327805-narrator-male"
@@ -649,7 +666,8 @@
  ],
  "4b20df4d6b57f52695bdedad06bfccca": [
   "b296775-human-female-standard",
-  "frFR-326f259cfc52a1d1dc46fa8d60184ec9"
+  "frFR-326f259cfc52a1d1dc46fa8d60184ec9",
+  "ptBR-37adcbe727027bdb736a7ddda20eea6b"
  ],
  "4b724a816470728ece207dae49aecb88": [
   "deDE-da521b3100cc53fde1bffcda4b06fd5e",
@@ -795,6 +813,7 @@
   "frFR-e3c4418006bb661c1c72b3125800289f"
  ],
  "5a56faeceb0518e365bb866d2f122071": [
+  "deDE-1f4484d8d2cea045dbe00ea526b47939",
   "esMX-53e476f8c8ec9f9693764b02e4f86356",
   "frFR-7c4a05d2803b3ac23807318eff3d3f97"
  ],
@@ -837,6 +856,7 @@
   "esMX-82be59d2fcacca502c181d9ef72b3799"
  ],
  "5e1290d3d136a5c975cc6a00f7b9b458": [
+  "deDE-c964a365a77f2cd94ed425cce224ba06",
   "esES-e050727da21b038eaf6b2eca516fc284",
   "zhCN-606e5a5a2e00a60f235bea43bf1ae3b3"
  ],
@@ -868,6 +888,7 @@
  ],
  "5f272ef39bb05bb2f43d16938bf6c596": [
   "deDE-65fe3d8d4b94905917c904aaf31feca9",
+  "deDE-969614abb1c917b7ff5273c696ef0400",
   "esES-91f7fddc7cfd811560d3ad5adb3e8f5c",
   "esES-babf2d01258d52a66721b4ae24d0d685",
   "esMX-fe32c04413d541fdd4e55aa976074bf4",
@@ -911,6 +932,7 @@
  ],
  "61881ae0f9b535fe3538be85559c1f00": [
   "deDE-05a2ac76865ce0cc5fb84b2fe106f315",
+  "esMX-648ca89d4073af7d87bcef3a4758bb5c",
   "ptBR-dcb9d91d4791efaad6cda1f91d922273"
  ],
  "619ca4f59f0b51909dd142eb09085ee6": [
@@ -932,6 +954,7 @@
  ],
  "63f6119bf878c4b52efaceea6c16fa43": [
   "deDE-0c6b3eceb50eb83af680a10e0dd9dcf4",
+  "deDE-9132af34263035460954e7e5c019c897",
   "frFR-ceb589eb56a1500bfcbd32ad874bf8a8"
  ],
  "641df5a5a62f4ab8dbb18c5a0b103a62": [
@@ -950,9 +973,11 @@
   "ca5ae8d63433bb1a991ae3a7d4a633fc"
  ],
  "6586a431a50f866b2d4c5c2ddc6bdfdd": [
+  "deDE-305ccfcb84cef31de09b895ad9decc12",
   "esES-6c172aab1639af8599a3170de9eead9d"
  ],
  "65a3b6b9d50c63563e6e4c3211a93148": [
+  "esMX-28bde99b6aa3d440e64e1a12bdd9e1cb",
   "d466fe41f6f2d22f7a8db09a7966d6c7"
  ],
  "65da84e17677fa5b6ed7d1318e7c8af9": [
@@ -1188,6 +1213,7 @@
  "8419feeb220cb19c8e720920dfc1b05d": [
   "b321669-human-male-standard",
   "esES-c2cb5f3f6623322b02154ebce9fdfc87",
+  "esMX-394114149a297f91385c52755c355a89",
   "ptBR-38b435ac7468bf7fa874c4b66f249815",
   "zhCN-5f640ed7ba37bb7017e848d52ddfd3c4"
  ],
@@ -1256,7 +1282,9 @@
   "zhCN-b9478ca068afdaa03d35e59e6addd8da"
  ],
  "89c8b1d5557d0d3ea0c9093ca12be746": [
-  "esMX-6623c693de309ab0ce95b1e323e83ad8"
+  "esMX-6623c693de309ab0ce95b1e323e83ad8",
+  "frFR-39ef7edd81f9417473bd2ead5fab1d03",
+  "frFR-be04037752bbacb80363cca686cb86ef"
  ],
  "89d2b463296941616c818a46da1f5541": [
   "deDE-0ac222ef934b1e1741fc3e793acbef7d",
@@ -1273,6 +1301,7 @@
   "frFR-975b44ccd0e596ad0b7f2ec656b89bc0"
  ],
  "8b85ae310fd2f874930b3b4ec50d8e52": [
+  "deDE-bd6e37bf61a9e398a9bb35f4415ed9d3",
   "esMX-b60a93e1efe87c896138e81896119cd5",
   "frFR-5dae3e8982eb720ceb218dfa77d9e4e9",
   "ptBR-190672c14e0609f6b0d31058a71bcca8",
@@ -1437,7 +1466,8 @@
  ],
  "9854205276ec6701b72be08742a60521": [
   "b318439-human-male-standard",
-  "esES-cdf256017efc83970e92ac29c01f6293"
+  "esES-cdf256017efc83970e92ac29c01f6293",
+  "esMX-46911aff63f31a0c0780be0f8a471f03"
  ],
  "9866a74a62c08a4cc13fa62d02691467": [
   "deDE-a380222cc6408eda8a1ad4e4f0c24d49",
@@ -1607,6 +1637,7 @@
   "esMX-f3d2e600e2f5bf480c93468d58e54777"
  ],
  "a9f69b457e0959741e54b9b4d0abe99e": [
+  "deDE-9336499f0c434ca783d85946c56b9b06",
   "deDE-a85a33ae455ec82b003c1f472a550b20",
   "esMX-7ec4c46641ab5fa502622462ad077b2b",
   "frFR-12c16687f3345332be8aeada72982975",
@@ -1630,6 +1661,9 @@
  "acbff955cc68979dc633424fb012871d": [
   "deDE-910c7d96999b0bb21e4266ec5f08d669",
   "frFR-31748ffe85e9f8bbd63ed90482a82801"
+ ],
+ "ad008fa3b82d8b68d7ba774408019e56": [
+  "b215999-nightelf-male-official"
  ],
  "ad4a6b6d0badc2d4fe6a7a1d542a117b": [
   "deDE-9ffb79d6e10e69256a669f49a2b4f5c2"
@@ -1666,6 +1700,9 @@
  "b179e09cb0340dcb98cbdbde94354c09": [
   "frFR-1a36e91358c67d54cc3fabb1c6333ed5",
   "ptBR-a18e601e0d39e577b67c0e21a3a76290"
+ ],
+ "b215999-nightelf-male-official": [
+  "ad008fa3b82d8b68d7ba774408019e56"
  ],
  "b228ef340887825030346d0f869c0c8e": [
   "deDE-905e099ac00471a7f01c21e7636defcd",
@@ -1796,7 +1833,8 @@
  ],
  "b296775-human-female-standard": [
   "4b20df4d6b57f52695bdedad06bfccca",
-  "frFR-326f259cfc52a1d1dc46fa8d60184ec9"
+  "frFR-326f259cfc52a1d1dc46fa8d60184ec9",
+  "ptBR-37adcbe727027bdb736a7ddda20eea6b"
  ],
  "b296872-human-male-standard": [
   "08fed5e8781a098242c70ec4bb16f3f7",
@@ -1910,10 +1948,18 @@
   "deDE-206609516bf744870d2b262a65c43cd9"
  ],
  "b309990-orc-female-standard": [
-  "deDE-b74a784da2b10368055fb85137044141"
+  "deDE-b74a784da2b10368055fb85137044141",
+  "esMX-226eb33227c5f5a168f08a65d88f9617"
  ],
  "b309990-tauren-male-elder": [
-  "deDE-81e9905b06e3da6bcb092027dbb616f6"
+  "deDE-81e9905b06e3da6bcb092027dbb616f6",
+  "esMX-fbdfc8d867cf0dd3e41ff2eac202b46f"
+ ],
+ "b309991-orc-female-standard": [
+  "esMX-918cd13035c3a3ff1b57fcd08fec85d8"
+ ],
+ "b309991-tauren-male-elder": [
+  "esMX-dc1a0f96f3f6e819e0e60d4b130c1a9d"
  ],
  "b310839-human-male-warrior": [
   "esES-4a1646c018a0e1d863ecdc1f4a3905ba"
@@ -1934,6 +1980,18 @@
  ],
  "b311235-scourge-male-dark": [
   "1b0bbd6a43bd1445ed69a6665ba8ee13"
+ ],
+ "b311236-human-female-official": [
+  "esMX-16143666b80b244934394d826176578c"
+ ],
+ "b311236-nightelf-female-standard": [
+  "esMX-5a92815da8558790dd3910931ce61d9a"
+ ],
+ "b311237-human-female-official": [
+  "esMX-29d76181f3df644f4088777aeb46b6de"
+ ],
+ "b311237-nightelf-female-standard": [
+  "esMX-4d237a97b425bc64454f50d79d65be21"
  ],
  "b311483-nightelf-male-official": [
   "df2948ba8dbddb2bc77b8caff4a7cf9d"
@@ -1972,6 +2030,7 @@
   "deDE-0e7b3c122f686906ab06c484b07aa923"
  ],
  "b313982-centaur-male": [
+  "deDE-636b6214846539733ef25cda05d14a73",
   "esMX-3b49d1bfab3949bf355b50dd34750b55",
   "esMX-ff6ca1222a7b94fe57a9c9858bef58cc",
   "zhCN-5d5d0b87269a08af3050b9d75c59ff5b"
@@ -2035,6 +2094,8 @@
   "frFR-a19142d446f4d12946cded650533b4bc"
  ],
  "b317393-nightelf-female-standard": [
+  "deDE-7e3a245939a1c182140e2b98f890b22a",
+  "deDE-f7673961a9b27904dc92efeee17c85d7",
   "frFR-0be6d1ce4f79012b038843f85102f026",
   "frFR-95c410848affed4aa374f1437e063a40"
  ],
@@ -2044,7 +2105,8 @@
  ],
  "b318439-human-male-standard": [
   "9854205276ec6701b72be08742a60521",
-  "esES-cdf256017efc83970e92ac29c01f6293"
+  "esES-cdf256017efc83970e92ac29c01f6293",
+  "esMX-46911aff63f31a0c0780be0f8a471f03"
  ],
  "b319155-dwarf-female-maternal": [
   "deDE-cd7d9c9ee7df7bec038122b1f8c6e60a"
@@ -2103,6 +2165,7 @@
  "b321669-human-male-standard": [
   "8419feeb220cb19c8e720920dfc1b05d",
   "esES-c2cb5f3f6623322b02154ebce9fdfc87",
+  "esMX-394114149a297f91385c52755c355a89",
   "ptBR-38b435ac7468bf7fa874c4b66f249815",
   "zhCN-5f640ed7ba37bb7017e848d52ddfd3c4"
  ],
@@ -2131,6 +2194,7 @@
   "frFR-b23e36788e08ba4b74c1aa8edf7c76da"
  ],
  "b325342-human-female-official": [
+  "esMX-e61da439063632140a3b78c8bce6c8f5",
   "frFR-9aaec058b2c4e427de7f479d50f3ea6b"
  ],
  "b325672-human-male-standard": [
@@ -2191,6 +2255,9 @@
  ],
  "b328221-dwarf-male-guard": [
   "frFR-71487e884105b8e2ffb44583de1f4437"
+ ],
+ "b328261-tauren-female-standard": [
+  "esMX-d138bff5d367b9e49719d0e1c3f6dc0b"
  ],
  "b3283-dwarf-male-guard": [
   "deDE-d59ea839e68a5d9fe5f46d7cb1120143"
@@ -2397,6 +2464,9 @@
  "b5533-dwarf-male-standard": [
   "ptBR-52e3d2ff512ecd7107d30ea28ef431cf"
  ],
+ "b5730-dwarf-male-guard": [
+  "ptBR-a5a9c4adac9160e2a1e18d8b497a658c"
+ ],
  "b5733-human-male-warrior": [
   "ptBR-b99be61750f3f08cbd4637a72aaf693a",
   "ptBR-f371ae9f6d6b9a8924073d4eacf81330"
@@ -2411,6 +2481,9 @@
  ],
  "b5781-dwarf-male-guard": [
   "frFR-1589568374b8a701cc7655f1429accdd"
+ ],
+ "b5792-human-female-warrior": [
+  "ptBR-84289dcc55e281a6a160e7646a24ec61"
  ],
  "b5901-model-156": [
   "902e358d44f4f57d9602cd0c833c4279",
@@ -2586,6 +2659,10 @@
  "b9fe1be8ddf9d15cdd101321f744c353": [
   "esMX-f035654dccc9f730b68c36d4e321b4d0"
  ],
+ "ba2b313e6019c10854e4afb5f6a5e106": [
+  "deDE-66e72228828f53b6fb7945db02d3fd1b",
+  "deDE-beebd575822edbd22a81dbfb3964635f"
+ ],
  "ba4ccd956607b524f9cf9a2cf6c65627": [
   "deDE-c9f4e56ec49adfe76d3b301d9dd9f830"
  ],
@@ -2603,9 +2680,13 @@
   "deDE-49d902c6b854fc5421cb6baa3ab56b26",
   "esMX-86345d1722c7df1cd0aba7dbfc53fc9c",
   "frFR-9efdb1eb7d59eb4309d93e30b082ee40",
-  "frFR-e69b2f74605d11161ddf50ca7dc4874a"
+  "frFR-e69b2f74605d11161ddf50ca7dc4874a",
+  "ptBR-5fb2a096fdf151205291300112d12c8c",
+  "ptBR-7d73d8e3d2aff9137fa125dd19fb044b"
  ],
  "bbf8353510d1dfb5ec354ea4e0c173ca": [
+  "deDE-3a2577a15f01e358006dd8e794315165",
+  "esMX-f2d4f6b245784efc074ae20642172adf",
   "frFR-20ef0d133934f02a2a7dd800a0a18c6f",
   "frFR-7c463bd2008a10e00e07909c693ff808"
  ],
@@ -2618,6 +2699,7 @@
  ],
  "bce0e02b0fa3824ac1205a5e4d1cbaee": [
   "deDE-0ca73fdde8b5ebf0e857ac1cb39c219e",
+  "esMX-87e06896a0542a99815e8e6029cbf871",
   "frFR-73e5feb39633ef4b487cfd9197f5fc2e"
  ],
  "bd0604150d12a70c9ce14616128a2505": [
@@ -2768,7 +2850,8 @@
   "frFR-4a6ee85b31b913e0494f8653bb5d6e73"
  ],
  "cd626e3b5f54063081f9db58ed933668": [
-  "e3a5e75beafce98f4bdf7ef5fb0d8b2e"
+  "e3a5e75beafce98f4bdf7ef5fb0d8b2e",
+  "deDE-0ca370fe155c7706bf9cd0e6bba8936f"
  ],
  "ce03abe0cffc463a4e844940398fe385": [
   "deDE-91f6259431491f8c844f3087689751fb",
@@ -2881,6 +2964,7 @@
   "koKR-db271c6d641a61f107a8bd38d1901a36"
  ],
  "d87e82978b70debe0c2771a86446ed2c": [
+  "deDE-40fabe616918921e3b2f6aee89cda0d2",
   "esES-31f0fc5c502b31bba7511babc71e5e76"
  ],
  "d946f44a23da83262fe2d024db084c06": [
@@ -2971,6 +3055,7 @@
  ],
  "deDE-05a2ac76865ce0cc5fb84b2fe106f315": [
   "61881ae0f9b535fe3538be85559c1f00",
+  "esMX-648ca89d4073af7d87bcef3a4758bb5c",
   "ptBR-dcb9d91d4791efaad6cda1f91d922273"
  ],
  "deDE-0746d15f7c453ca7c66e3d768a766e53": [
@@ -3023,10 +3108,16 @@
  ],
  "deDE-0c6b3eceb50eb83af680a10e0dd9dcf4": [
   "63f6119bf878c4b52efaceea6c16fa43",
+  "deDE-9132af34263035460954e7e5c019c897",
   "frFR-ceb589eb56a1500bfcbd32ad874bf8a8"
+ ],
+ "deDE-0ca370fe155c7706bf9cd0e6bba8936f": [
+  "cd626e3b5f54063081f9db58ed933668",
+  "e3a5e75beafce98f4bdf7ef5fb0d8b2e"
  ],
  "deDE-0ca73fdde8b5ebf0e857ac1cb39c219e": [
   "bce0e02b0fa3824ac1205a5e4d1cbaee",
+  "esMX-87e06896a0542a99815e8e6029cbf871",
   "frFR-73e5feb39633ef4b487cfd9197f5fc2e"
  ],
  "deDE-0cbe52fe767ec96d1fb3269b37296ae8": [
@@ -3097,7 +3188,8 @@
   "frFR-6041e70181432aeb802b0b40a50f1d32"
  ],
  "deDE-15a460b824fd79422be03cffaf30a146": [
-  "e291d9ad0a70ad2cbfd236c26b801d03"
+  "e291d9ad0a70ad2cbfd236c26b801d03",
+  "esMX-ca92bafddd87e5f7e0f1f10ce5427f57"
  ],
  "deDE-15b8e0bf604132f129cebafc9d92d324": [
   "38d7cc05be6f2b34dc0f8188b561a9a9",
@@ -3131,6 +3223,7 @@
   "ptBR-1e5155a1c03f12aa0a982946be39830a"
  ],
  "deDE-19e05d8f86840f054eeae91ff00245a2": [
+  "esMX-d6c56d83785c5607f5b390113290bfbc",
   "frFR-885b9821798351ec6d0d0d5cec3110c8",
   "zhCN-a9aafc25198cfb5cf71574f21bbdeab4"
  ],
@@ -3153,6 +3246,11 @@
   "717afcce6d71c311468b41ed92c9b2e0",
   "esMX-c76c85d38ef5478c4e97d2acbe388553",
   "frFR-ba28375155863d36e87cf77adc57d1e8"
+ ],
+ "deDE-1f4484d8d2cea045dbe00ea526b47939": [
+  "5a56faeceb0518e365bb866d2f122071",
+  "esMX-53e476f8c8ec9f9693764b02e4f86356",
+  "frFR-7c4a05d2803b3ac23807318eff3d3f97"
  ],
  "deDE-1fa29b9aded6ef942f67395377b0744c": [
   "7384674c38fa1ede1c57e9601476e82b",
@@ -3191,7 +3289,8 @@
   "esMX-6b50212c18744bd8375752a76c87177f"
  ],
  "deDE-238bc8bb07df3ceea26c03f80b814044": [
-  "45f9622bd73845b829166c18d9c194fd"
+  "45f9622bd73845b829166c18d9c194fd",
+  "deDE-eab841d2a6faad48ad162b17529926ce"
  ],
  "deDE-23f6945ada5dc52431ca7b28a4de51e8": [
   "79060c1725bec6a93535ff4374671421"
@@ -3201,6 +3300,10 @@
   "eabb3d8595fc1c78bdf3d9e41ce55e53",
   "esMX-daaa595efe75d6ac2f3b781cd9d0f016",
   "frFR-a6f792765f88c45a04eea93004868b85"
+ ],
+ "deDE-25c7a1647209e1387d5bbe8f48edcc14": [
+  "deDE-bfb2c82d5bdb31e7351b40833a903f70",
+  "zhCN-265119026c69af6f2ca0d866c5b60866"
  ],
  "deDE-2831d77fda714b10565a0b60dfce2dc3": [
   "d94985117838bd167a4724b2d1867292",
@@ -3215,6 +3318,7 @@
   "6bfdc528f1baabb880a6dd91bc9d22f8"
  ],
  "deDE-2a35547d322945711e17508d743a72b2": [
+  "esMX-fa9a2b5aa5a68a7915efbbb36a6d6a4a",
   "frFR-02ed7232a5c461073ef6649b314de890",
   "zhCN-ae140f8e4d01f483ae48ae34514e8723"
  ],
@@ -3231,6 +3335,10 @@
  "deDE-3058427f437393a9cef8ab9724693d86": [
   "0354fc95cfc55148e4987c3e3c849629",
   "frFR-fa0d0a10a3587c68ff93e6b918cdd90b"
+ ],
+ "deDE-305ccfcb84cef31de09b895ad9decc12": [
+  "6586a431a50f866b2d4c5c2ddc6bdfdd",
+  "esES-6c172aab1639af8599a3170de9eead9d"
  ],
  "deDE-3187964ff1e986e881c9a187fa4182c7": [
   "abc0bc3774958d865a2dfe9eb652c17d",
@@ -3257,6 +3365,8 @@
  "deDE-35cdd515e50a16b6ae0393f5af603853": [
   "41e1418f674fe4ab79111719d0059787",
   "430789583bbe2b05f1fa0c0ab23773bd",
+  "esMX-6da6ac71c62ff4ec1f3040eaf7150ce6",
+  "esMX-a0354254f305a651e0274b29333dd2d3",
   "frFR-95b562ca7f8c73e3f7fbe2bf227d08e7"
  ],
  "deDE-35f003854dad0a570557d6d5d08b2d71": [
@@ -3296,6 +3406,12 @@
   "esMX-35f65b46e709da6d2f125a701ffe263e",
   "ptBR-740b359264803e7dc0fb0e4470c84c33",
   "zhCN-2c38f352c990f5f2a089744bf1552bff"
+ ],
+ "deDE-3a2577a15f01e358006dd8e794315165": [
+  "bbf8353510d1dfb5ec354ea4e0c173ca",
+  "esMX-f2d4f6b245784efc074ae20642172adf",
+  "frFR-20ef0d133934f02a2a7dd800a0a18c6f",
+  "frFR-7c463bd2008a10e00e07909c693ff808"
  ],
  "deDE-3a35a23468549bbca979ccac71b4d9d1": [
   "506b30cbc67fb8430252736322e21fdb"
@@ -3355,6 +3471,10 @@
   "esMX-3cf4b6de1f1af23e643848d742442250",
   "frFR-551f83d818f9c084c3653acf10a39fe3"
  ],
+ "deDE-40fabe616918921e3b2f6aee89cda0d2": [
+  "d87e82978b70debe0c2771a86446ed2c",
+  "esES-31f0fc5c502b31bba7511babc71e5e76"
+ ],
  "deDE-42a6cf11e7091aa42c81e2d83383e866": [
   "b244595-troll-female-laidback"
  ],
@@ -3394,7 +3514,9 @@
   "bb629dff984157364277eb3b8a3e5d58",
   "esMX-86345d1722c7df1cd0aba7dbfc53fc9c",
   "frFR-9efdb1eb7d59eb4309d93e30b082ee40",
-  "frFR-e69b2f74605d11161ddf50ca7dc4874a"
+  "frFR-e69b2f74605d11161ddf50ca7dc4874a",
+  "ptBR-5fb2a096fdf151205291300112d12c8c",
+  "ptBR-7d73d8e3d2aff9137fa125dd19fb044b"
  ],
  "deDE-4a180b4602e3fe3ca26abdfe8bd0b7f0": [
   "frFR-a2da26cad2a7155b4ec3ab2b3df09719"
@@ -3408,6 +3530,7 @@
  ],
  "deDE-4a5d574bfe8eb12c3ad459b55e8b7264": [
   "e3ef6ffdb41ea71e7cea35307498acbf",
+  "frFR-15ff0c6ee685f1842fc3c204a2eeb530",
   "zhCN-8b4024172ef6b758ee37ee17f1c10621"
  ],
  "deDE-4bcab98d3827ff55f86f16535b2f5958": [
@@ -3424,6 +3547,10 @@
   "2e120038d85f41ca7316542f6acb1110",
   "esMX-f08c4603dd5aa0586a72fa247c468adc",
   "frFR-9a7a06a54e18d5e87aeb819a27aa49b8"
+ ],
+ "deDE-4ceffa0d7d0a18441c2b91b637fd6c74": [
+  "deDE-ad826e5d74072f80674cb26c4df69634",
+  "frFR-960a217a95ec4a50835827e82db0dcf3"
  ],
  "deDE-4e5407c764c1571cfdaab65919784e7a": [
   "fc387183181c1c603be0887cd53fdc91"
@@ -3449,6 +3576,10 @@
   "f18e9a32b4ac5ece481583a8a5be886f",
   "zhCN-cc313c53e9cfa28000f29c1903a54337"
  ],
+ "deDE-53693242b6201533cf39fa8b37f362e4": [
+  "deDE-acf8ff4dbffc92c36e1bf83d68314bb3",
+  "esMX-628095660d402c760e5d0b1f438742df"
+ ],
  "deDE-544347826ed96ff4fd7fe8a6728b31d3": [
   "b22a34b79a44415e03b8e9492f084662",
   "esMX-20e84150710dedaaa03fd828591451be",
@@ -3467,9 +3598,15 @@
   "esMX-9d34fa2da62f23522915604b31ed9e88",
   "frFR-e9b085250ad7f741ec3456b911fa2b3a"
  ],
+ "deDE-57d9e757a1e34a6e5e7b426936ecfc4c": [
+  "esES-a1d0c9a1725677698d914f4e021992f8"
+ ],
  "deDE-587be59c49ac850cda0f94e39fb6ab7b": [
   "613cd86e3f35335632c92b71fdd22992",
   "deDE-9f15cd1c47b50c926e2cb6fb321a61ed"
+ ],
+ "deDE-588b5cb597807939229d1e5de5daa6b3": [
+  "deDE-74648aa17eb9133b8a5f6099246ebd9e"
  ],
  "deDE-58a4983de3171c255b45768600338610": [
   "e8bc55b3146d4148b0aa9367e4b085a5",
@@ -3535,6 +3672,12 @@
   "0253d2773ea9e7bbbdbdb6ff0e51bc73",
   "frFR-482413f7096d2c251e12ed6451932028"
  ],
+ "deDE-636b6214846539733ef25cda05d14a73": [
+  "b313982-centaur-male",
+  "esMX-3b49d1bfab3949bf355b50dd34750b55",
+  "esMX-ff6ca1222a7b94fe57a9c9858bef58cc",
+  "zhCN-5d5d0b87269a08af3050b9d75c59ff5b"
+ ],
  "deDE-644f4ca26df5c3906818a349f0d0f07a": [
   "9fe2776bd19934cc228cfea8d9138518",
   "esES-e44ee979cb769eae89351df59ba275b6",
@@ -3548,6 +3691,7 @@
  ],
  "deDE-65fe3d8d4b94905917c904aaf31feca9": [
   "5f272ef39bb05bb2f43d16938bf6c596",
+  "deDE-969614abb1c917b7ff5273c696ef0400",
   "esES-91f7fddc7cfd811560d3ad5adb3e8f5c",
   "esES-babf2d01258d52a66721b4ae24d0d685",
   "esMX-fe32c04413d541fdd4e55aa976074bf4",
@@ -3555,6 +3699,10 @@
  ],
  "deDE-66387ab292ca8dbda48eecb60dc666db": [
   "b301832-dwarf-male-standard"
+ ],
+ "deDE-66e72228828f53b6fb7945db02d3fd1b": [
+  "ba2b313e6019c10854e4afb5f6a5e106",
+  "deDE-beebd575822edbd22a81dbfb3964635f"
  ],
  "deDE-684f06ed8745060f499355ffa3122879": [
   "6238e84a9d169eefc57d89ac024ac06c",
@@ -3599,6 +3747,9 @@
   "esMX-0f233aaa923dfb0822e4033a8e53ff65",
   "frFR-dfeca89c8d294155d4ec60aacb4f6706"
  ],
+ "deDE-6d594898939fd417b84d65888a19da95": [
+  "deDE-77ae9a1adfb1c5223129b0e2e1a8dc2d"
+ ],
  "deDE-6e5678050eb596e82092d55fd91f15c7": [
   "427c7975370258ad26528f863e5a98eb"
  ],
@@ -3610,6 +3761,7 @@
  ],
  "deDE-714e4175ec71312aeb55f91eb1013337": [
   "16b8c48b2aa7c74d303c2e880f9953b5",
+  "esMX-a5f7cb6610a9fa465f734052b536bc48",
   "frFR-eb546797178533107bcb0d97b84c9b41"
  ],
  "deDE-71b3ba612ec701777f5fab3486bae52a": [
@@ -3627,11 +3779,17 @@
   "esMX-2929fcb546f4f1f55298e7b0ae7fb313",
   "frFR-7f649737b132b8f143ebf398a27f2804"
  ],
+ "deDE-74648aa17eb9133b8a5f6099246ebd9e": [
+  "deDE-588b5cb597807939229d1e5de5daa6b3"
+ ],
  "deDE-75701f17654d3b30591428409a64c43e": [
   "e97cb7a5edc05f4ca1f67dedc7e5a828"
  ],
  "deDE-75c7347bbcda28be61e6f083617b9113": [
   "4861f2bcaadd883678fb64efdf66c73d"
+ ],
+ "deDE-77ae9a1adfb1c5223129b0e2e1a8dc2d": [
+  "deDE-6d594898939fd417b84d65888a19da95"
  ],
  "deDE-796972fa8355dfaa135cb08fb3da0790": [
   "d6527a9e90852ebcc7fa2b05ffd68c7f",
@@ -3648,6 +3806,12 @@
   "esMX-6043646e65be04c3d16bc68ee811b757",
   "frFR-434a2bde01f21cc287a3d94e9550f81f",
   "frFR-d412485604cb7a391f15ca57f1affe25"
+ ],
+ "deDE-7e3a245939a1c182140e2b98f890b22a": [
+  "b317393-nightelf-female-standard",
+  "deDE-f7673961a9b27904dc92efeee17c85d7",
+  "frFR-0be6d1ce4f79012b038843f85102f026",
+  "frFR-95c410848affed4aa374f1437e063a40"
  ],
  "deDE-7f254333e6eaed6427eeea6701e9f548": [
   "2cb4623810bca5952bd5d0c1c52c8f61",
@@ -3668,7 +3832,8 @@
   "frFR-cfd1961d47ffd151dfac51046a95c6b0"
  ],
  "deDE-81e9905b06e3da6bcb092027dbb616f6": [
-  "b309990-tauren-male-elder"
+  "b309990-tauren-male-elder",
+  "esMX-fbdfc8d867cf0dd3e41ff2eac202b46f"
  ],
  "deDE-822dd44d2ee28a0064cf4b99394bc162": [
   "551b9295c0119ec334ab1eebcbac2bee"
@@ -3748,8 +3913,14 @@
   "esES-c9b85777c337865b9b8c5477a029c93c",
   "zhCN-b7eca35162c127c30c75440c2b22fbcc"
  ],
+ "deDE-8d9781c21760bb356b2258db2ce927f0": [
+  "deDE-b9e9990be858d949caa0446f11426b5c"
+ ],
  "deDE-8db3b09b1d0fc8f6b6648c43d7a86f4a": [
   "b319159-nightelf-female-standard"
+ ],
+ "deDE-8e2c53db1838c0621cd06f30029e855b": [
+  "197733e5d24c96d857606a47d7038088"
  ],
  "deDE-8fe506b9eb5b8df1ebdee9c814f85922": [
   "60866ecc4847f737666b9ef7d2f7a2a8",
@@ -3763,6 +3934,11 @@
   "acbff955cc68979dc633424fb012871d",
   "frFR-31748ffe85e9f8bbd63ed90482a82801"
  ],
+ "deDE-9132af34263035460954e7e5c019c897": [
+  "63f6119bf878c4b52efaceea6c16fa43",
+  "deDE-0c6b3eceb50eb83af680a10e0dd9dcf4",
+  "frFR-ceb589eb56a1500bfcbd32ad874bf8a8"
+ ],
  "deDE-918b165ec7c0c785f4d08b49853c2a5c": [
   "7957de210cb420c60905de65a8050458",
   "esMX-943f1dba6c28bf1d0ff549fcfed64554"
@@ -3770,6 +3946,13 @@
  "deDE-91f6259431491f8c844f3087689751fb": [
   "ce03abe0cffc463a4e844940398fe385",
   "frFR-9f1b2cf72db505991569276d2ea48613"
+ ],
+ "deDE-9336499f0c434ca783d85946c56b9b06": [
+  "a9f69b457e0959741e54b9b4d0abe99e",
+  "deDE-a85a33ae455ec82b003c1f472a550b20",
+  "esMX-7ec4c46641ab5fa502622462ad077b2b",
+  "frFR-12c16687f3345332be8aeada72982975",
+  "frFR-415bc02b233b904568261b1ac8e55fe3"
  ],
  "deDE-95e424f2aa78ce6adafb6fabfb96a554": [
   "8b1e9ef18aa3783c1784c6f6e86ea0b7",
@@ -3794,6 +3977,14 @@
   "dadcb63a8ca0a60db74bbb61c6c34baa",
   "esMX-ebcae900cfb2967e9e2021141e51771b",
   "frFR-de42a3d4a4267899ea6c646c18cb5155"
+ ],
+ "deDE-969614abb1c917b7ff5273c696ef0400": [
+  "5f272ef39bb05bb2f43d16938bf6c596",
+  "deDE-65fe3d8d4b94905917c904aaf31feca9",
+  "esES-91f7fddc7cfd811560d3ad5adb3e8f5c",
+  "esES-babf2d01258d52a66721b4ae24d0d685",
+  "esMX-fe32c04413d541fdd4e55aa976074bf4",
+  "frFR-5de2518f4f407d026eeb10069d4fef7b"
  ],
  "deDE-96ac8af0d9f9c795e8af58e95710820a": [
   "b292949-human-male-standard",
@@ -3884,6 +4075,7 @@
  ],
  "deDE-a85a33ae455ec82b003c1f472a550b20": [
   "a9f69b457e0959741e54b9b4d0abe99e",
+  "deDE-9336499f0c434ca783d85946c56b9b06",
   "esMX-7ec4c46641ab5fa502622462ad077b2b",
   "frFR-12c16687f3345332be8aeada72982975",
   "frFR-415bc02b233b904568261b1ac8e55fe3"
@@ -3904,10 +4096,18 @@
   "esMX-ebf58250e384aba88bb94a2799974ed4",
   "frFR-78269d30891bfea500521574fe08ac90"
  ],
+ "deDE-acf8ff4dbffc92c36e1bf83d68314bb3": [
+  "deDE-53693242b6201533cf39fa8b37f362e4",
+  "esMX-628095660d402c760e5d0b1f438742df"
+ ],
  "deDE-ad7126cf855b13d6cc3429652690082c": [
   "5ce9305b1ff139391c9ddbc2c191b656",
   "esMX-df16c9d1c74e63bc94f2e3a80f106fc8",
   "frFR-d04d2de3a48103002d831881a3199c2f"
+ ],
+ "deDE-ad826e5d74072f80674cb26c4df69634": [
+  "deDE-4ceffa0d7d0a18441c2b91b637fd6c74",
+  "frFR-960a217a95ec4a50835827e82db0dcf3"
  ],
  "deDE-ae8a1c936fd76f62d3a439fdd0fdd329": [
   "8eb708f02b24d23fbafae82fa8c67278",
@@ -3944,7 +4144,8 @@
   "esMX-d64a9ef5cb0ecf3cb6e629d6f9dea874"
  ],
  "deDE-b74a784da2b10368055fb85137044141": [
-  "b309990-orc-female-standard"
+  "b309990-orc-female-standard",
+  "esMX-226eb33227c5f5a168f08a65d88f9617"
  ],
  "deDE-b8a8db5490bf98b9942680ebece74bf4": [
   "39381adb96ef26fc200fede2ee440da1"
@@ -3954,6 +4155,9 @@
  ],
  "deDE-b987daf432c88685535b45557c496acf": [
   "b307316-elemental-nature"
+ ],
+ "deDE-b9e9990be858d949caa0446f11426b5c": [
+  "deDE-8d9781c21760bb356b2258db2ce927f0"
  ],
  "deDE-b9efd0326e5b310d8c638212000ec0bf": [
   "e570fff7a86930d6ac3584d549e513e5",
@@ -3980,8 +4184,19 @@
   "esMX-740df8cff3eed78d6713498d3d466b91",
   "zhCN-ca594e5a7e0e8a57599504be761bf394"
  ],
+ "deDE-bd6e37bf61a9e398a9bb35f4415ed9d3": [
+  "8b85ae310fd2f874930b3b4ec50d8e52",
+  "esMX-b60a93e1efe87c896138e81896119cd5",
+  "frFR-5dae3e8982eb720ceb218dfa77d9e4e9",
+  "ptBR-190672c14e0609f6b0d31058a71bcca8",
+  "ptBR-1f3b6287dadc15dff2c82772c8be7bf4"
+ ],
  "deDE-bd7d662995226f463f8e2af202b6abff": [
   "341640d74305ddead87096bb00ab1845"
+ ],
+ "deDE-beebd575822edbd22a81dbfb3964635f": [
+  "ba2b313e6019c10854e4afb5f6a5e106",
+  "deDE-66e72228828f53b6fb7945db02d3fd1b"
  ],
  "deDE-bf2c18845dc476e9ae619ff22309369f": [
   "413ad4b110a4af0029570b0e12273b30",
@@ -3989,7 +4204,13 @@
   "ptBR-35f89af134f5b7964ace27598e39035e",
   "zhCN-c5d20fb43f8df20a9150e3e5e638881d"
  ],
+ "deDE-bfa1209a21960b9168bb5eeed9daa6ba": [
+  "0f149915a6efebb93d4e9bf438c43ef7",
+  "esMX-3988dca5516fc590b5deaebcfa7a7587",
+  "frFR-58a4ed5e4cfc935f4dbe5c116bf718a1"
+ ],
  "deDE-bfb2c82d5bdb31e7351b40833a903f70": [
+  "deDE-25c7a1647209e1387d5bbe8f48edcc14",
   "zhCN-265119026c69af6f2ca0d866c5b60866"
  ],
  "deDE-c0c4489e5870588d628b15efb3247712": [
@@ -4043,6 +4264,11 @@
  ],
  "deDE-c926e84dc2834db758f9e1728682b2ff": [
   "f825bec665a2c6605041e74d3fdd0614"
+ ],
+ "deDE-c964a365a77f2cd94ed425cce224ba06": [
+  "5e1290d3d136a5c975cc6a00f7b9b458",
+  "esES-e050727da21b038eaf6b2eca516fc284",
+  "zhCN-606e5a5a2e00a60f235bea43bf1ae3b3"
  ],
  "deDE-c9861df74baea114d68ef4c9567153d5": [
   "f7b921d22f4e12c057e2dbd75bafe053"
@@ -4114,6 +4340,9 @@
  ],
  "deDE-cfc3e7f9d33117e5a225d01355ed9e86": [
   "7fb1efd3801369ee4d02208778d9d6ac"
+ ],
+ "deDE-d19befe62d24da4397d1da62e94b36ea": [
+  "esES-f620d30269a0a688ed6f9344b1381765"
  ],
  "deDE-d19d9ee132db36a431c488d8d75d1cd8": [
   "88d752491140063a73b340e28d9551d8",
@@ -4229,6 +4458,7 @@
   "frFR-d8d2333a6567c0d2a49d816aa8db13a5"
  ],
  "deDE-e9a7a49d2b464876ce9dc91dd4215033": [
+  "esMX-a24cfb9c1b7af13ab0480de6c9acda89",
   "frFR-52e7659915aa82599f8bcc89cd6f8c1f"
  ],
  "deDE-e9cd66d076a1929fb086432c304a1d2f": [
@@ -4241,6 +4471,10 @@
   "frFR-f631c9231a0b4fef65ab1c80c4924af6",
   "ptBR-3147c22d61a1ce4ede7f92a282e7bcfc",
   "zhCN-4bcef44e928fd18995336822dd588e1a"
+ ],
+ "deDE-eab841d2a6faad48ad162b17529926ce": [
+  "45f9622bd73845b829166c18d9c194fd",
+  "deDE-238bc8bb07df3ceea26c03f80b814044"
  ],
  "deDE-ee33c8cd9031927c1da3da01064f8ec8": [
   "251d0975c5486f17e5fa423e79427d15",
@@ -4280,6 +4514,15 @@
  ],
  "deDE-f6711f02b2c8c5a5cc21669e22ff5687": [
   "b9ca2ade5c180a21e305ffe165d2771c"
+ ],
+ "deDE-f7673961a9b27904dc92efeee17c85d7": [
+  "b317393-nightelf-female-standard",
+  "deDE-7e3a245939a1c182140e2b98f890b22a",
+  "frFR-0be6d1ce4f79012b038843f85102f026",
+  "frFR-95c410848affed4aa374f1437e063a40"
+ ],
+ "deDE-f77054d37b283a888a1af9ad50445516": [
+  "esES-96a4dd9dc4b20602ae0d75a8a0dfd089"
  ],
  "deDE-f8cebc36fe14380126a786eeab5e8c42": [
   "fa7afd56f1dead83066ec992a6951dc6",
@@ -4327,7 +4570,8 @@
   "frFR-9138ad72ff83dc48fd62b0b25d2f17ab"
  ],
  "e291d9ad0a70ad2cbfd236c26b801d03": [
-  "deDE-15a460b824fd79422be03cffaf30a146"
+  "deDE-15a460b824fd79422be03cffaf30a146",
+  "esMX-ca92bafddd87e5f7e0f1f10ce5427f57"
  ],
  "e39680d923c6cd43526ea8b854f1b4a1": [
   "deDE-efae503474ff50d9549d8838d9e5cd96",
@@ -4337,7 +4581,8 @@
   "zhCN-3a4b1e17518b953be7ff294179a3ca33"
  ],
  "e3a5e75beafce98f4bdf7ef5fb0d8b2e": [
-  "cd626e3b5f54063081f9db58ed933668"
+  "cd626e3b5f54063081f9db58ed933668",
+  "deDE-0ca370fe155c7706bf9cd0e6bba8936f"
  ],
  "e3b1e80443822ef0533f362d56abf362": [
   "deDE-226b845a3b2abb6ba73805edeae7ef78",
@@ -4345,6 +4590,7 @@
  ],
  "e3ef6ffdb41ea71e7cea35307498acbf": [
   "deDE-4a5d574bfe8eb12c3ad459b55e8b7264",
+  "frFR-15ff0c6ee685f1842fc3c204a2eeb530",
   "zhCN-8b4024172ef6b758ee37ee17f1c10621"
  ],
  "e3f9bcedb2188218c92b8b8fb1e8eb6a": [
@@ -4373,6 +4619,9 @@
   "deDE-853b868c167298343185cc469c5375cb",
   "esES-922e38d6260d35f6764603bb72b86273",
   "frFR-6b8a69d907e7bdf4ce8594e9964b20f6"
+ ],
+ "e6759403635ecf80c5bf5f03643342cc": [
+  "esMX-8838ab1db55e8847c30bfe68318dbddc"
  ],
  "e687cf35c3296cb3a216d85b708a86fb": [
   "frFR-8d95bfcbef08a89180c240f63291040b"
@@ -4549,7 +4798,8 @@
   "esMX-34c40fe6cce476d52253eaf52e44aa37"
  ],
  "esES-31f0fc5c502b31bba7511babc71e5e76": [
-  "d87e82978b70debe0c2771a86446ed2c"
+  "d87e82978b70debe0c2771a86446ed2c",
+  "deDE-40fabe616918921e3b2f6aee89cda0d2"
  ],
  "esES-37e934d77aade805062e9065e6fb1cbc": [
   "5eb039c7592831b563107d5a4e9a3b39",
@@ -4665,7 +4915,8 @@
   "esMX-9f9774389ae774b409f02d5ee967c45f"
  ],
  "esES-6c172aab1639af8599a3170de9eead9d": [
-  "6586a431a50f866b2d4c5c2ddc6bdfdd"
+  "6586a431a50f866b2d4c5c2ddc6bdfdd",
+  "deDE-305ccfcb84cef31de09b895ad9decc12"
  ],
  "esES-6de052988cd1bb3de19064517063591a": [
   "b326573-scourge-male-warrior",
@@ -4738,6 +4989,7 @@
  "esES-91f7fddc7cfd811560d3ad5adb3e8f5c": [
   "5f272ef39bb05bb2f43d16938bf6c596",
   "deDE-65fe3d8d4b94905917c904aaf31feca9",
+  "deDE-969614abb1c917b7ff5273c696ef0400",
   "esES-babf2d01258d52a66721b4ae24d0d685",
   "esMX-fe32c04413d541fdd4e55aa976074bf4",
   "frFR-5de2518f4f407d026eeb10069d4fef7b"
@@ -4747,8 +4999,14 @@
   "deDE-853b868c167298343185cc469c5375cb",
   "frFR-6b8a69d907e7bdf4ce8594e9964b20f6"
  ],
+ "esES-96a4dd9dc4b20602ae0d75a8a0dfd089": [
+  "deDE-f77054d37b283a888a1af9ad50445516"
+ ],
  "esES-993ca363c684137145a189391358182c": [
   "b321055-nightelf-male-standard"
+ ],
+ "esES-a1d0c9a1725677698d914f4e021992f8": [
+  "deDE-57d9e757a1e34a6e5e7b426936ecfc4c"
  ],
  "esES-a586d9d0b22c0716adbdef23bbaef7a9": [
   "1c376fd6c63319f89eb936e48f0118f6",
@@ -4799,6 +5057,7 @@
  "esES-babf2d01258d52a66721b4ae24d0d685": [
   "5f272ef39bb05bb2f43d16938bf6c596",
   "deDE-65fe3d8d4b94905917c904aaf31feca9",
+  "deDE-969614abb1c917b7ff5273c696ef0400",
   "esES-91f7fddc7cfd811560d3ad5adb3e8f5c",
   "esMX-fe32c04413d541fdd4e55aa976074bf4",
   "frFR-5de2518f4f407d026eeb10069d4fef7b"
@@ -4815,6 +5074,7 @@
  "esES-c2cb5f3f6623322b02154ebce9fdfc87": [
   "b321669-human-male-standard",
   "8419feeb220cb19c8e720920dfc1b05d",
+  "esMX-394114149a297f91385c52755c355a89",
   "ptBR-38b435ac7468bf7fa874c4b66f249815",
   "zhCN-5f640ed7ba37bb7017e848d52ddfd3c4"
  ],
@@ -4832,7 +5092,8 @@
  ],
  "esES-cdf256017efc83970e92ac29c01f6293": [
   "b318439-human-male-standard",
-  "9854205276ec6701b72be08742a60521"
+  "9854205276ec6701b72be08742a60521",
+  "esMX-46911aff63f31a0c0780be0f8a471f03"
  ],
  "esES-cf452f1b75936f169d120bef811275a1": [
   "6b595d5747631fcdff5c0822e437c89e",
@@ -4860,6 +5121,7 @@
  ],
  "esES-e050727da21b038eaf6b2eca516fc284": [
   "5e1290d3d136a5c975cc6a00f7b9b458",
+  "deDE-c964a365a77f2cd94ed425cce224ba06",
   "zhCN-606e5a5a2e00a60f235bea43bf1ae3b3"
  ],
  "esES-e2706e6efc26940b7e0e46be822ef978": [
@@ -4907,6 +5169,9 @@
  "esES-f3d2e600e2f5bf480c93468d58e54777": [
   "a99c6cb6931916301d9f42a914c6f800",
   "esMX-f3d2e600e2f5bf480c93468d58e54777"
+ ],
+ "esES-f620d30269a0a688ed6f9344b1381765": [
+  "deDE-d19befe62d24da4397d1da62e94b36ea"
  ],
  "esES-fe3eddfb7df68c27f64037a762771c11": [
   "7daa88a73732c05396945623649a82b5",
@@ -5023,6 +5288,9 @@
   "deDE-59a8433ae66aeaba146e161c00d85a9e",
   "frFR-b23e36788e08ba4b74c1aa8edf7c76da"
  ],
+ "esMX-16143666b80b244934394d826176578c": [
+  "b311236-human-female-official"
+ ],
  "esMX-173c70869cbbae8a26ae9b135adced72": [
   "db1e160d72699cbbfdba9c1198424caa",
   "deDE-a7348cb258cddb6ec0ae76ae30e75866",
@@ -5086,6 +5354,10 @@
   "deDE-6c7011c642c9f8929d1e9a1c92e84388",
   "frFR-b679e2e60b62eedefc45afccbb71efec"
  ],
+ "esMX-226eb33227c5f5a168f08a65d88f9617": [
+  "b309990-orc-female-standard",
+  "deDE-b74a784da2b10368055fb85137044141"
+ ],
  "esMX-2295a6ff1b92072c0eb281c67989c6a0": [
   "b7f007cbed33a833f5a6f0d72ba226eb",
   "frFR-92e562cf560f41dfaa2e2df8e918ad3e"
@@ -5120,10 +5392,16 @@
   "7d02b0734a6c09d86a59db08a4cb1d34",
   "frFR-4ddd46c886db178a0a5d31dfd59f3898"
  ],
+ "esMX-28bde99b6aa3d440e64e1a12bdd9e1cb": [
+  "65a3b6b9d50c63563e6e4c3211a93148"
+ ],
  "esMX-2929fcb546f4f1f55298e7b0ae7fb313": [
   "e46cab9f2913d28d20b74520167b1c50",
   "deDE-735865dfd5503ea4efd19424b3761b89",
   "frFR-7f649737b132b8f143ebf398a27f2804"
+ ],
+ "esMX-29d76181f3df644f4088777aeb46b6de": [
+  "b311237-human-female-official"
  ],
  "esMX-2b0604993cffa4daf9a591fa139c1143": [
   "f5afdd9bef92dc95e8ac32b5a701c683",
@@ -5237,8 +5515,16 @@
   "a9093d9dc5e882610fa9c29954dbe28e",
   "esES-c74eeb9c1f99ce092641b9c0a3a3dc72"
  ],
+ "esMX-394114149a297f91385c52755c355a89": [
+  "b321669-human-male-standard",
+  "8419feeb220cb19c8e720920dfc1b05d",
+  "esES-c2cb5f3f6623322b02154ebce9fdfc87",
+  "ptBR-38b435ac7468bf7fa874c4b66f249815",
+  "zhCN-5f640ed7ba37bb7017e848d52ddfd3c4"
+ ],
  "esMX-3988dca5516fc590b5deaebcfa7a7587": [
   "0f149915a6efebb93d4e9bf438c43ef7",
+  "deDE-bfa1209a21960b9168bb5eeed9daa6ba",
   "frFR-58a4ed5e4cfc935f4dbe5c116bf718a1"
  ],
  "esMX-39ac4212679fd1f01b6ccf2fd4a0b0fc": [
@@ -5262,6 +5548,7 @@
  ],
  "esMX-3b49d1bfab3949bf355b50dd34750b55": [
   "b313982-centaur-male",
+  "deDE-636b6214846539733ef25cda05d14a73",
   "esMX-ff6ca1222a7b94fe57a9c9858bef58cc",
   "zhCN-5d5d0b87269a08af3050b9d75c59ff5b"
  ],
@@ -5317,6 +5604,11 @@
   "esES-d3e34344c803fd04256dae3c1cfdf650",
   "ptBR-626ebb8bbd37bb92ccc46599440a4b74"
  ],
+ "esMX-46911aff63f31a0c0780be0f8a471f03": [
+  "b318439-human-male-standard",
+  "9854205276ec6701b72be08742a60521",
+  "esES-cdf256017efc83970e92ac29c01f6293"
+ ],
  "esMX-47ba89f5c4669619e1317bcea658e67e": [
   "1394be9de1e0b36dc8ca9962d38734d0",
   "deDE-72fd21dd1f005a06c1de93c4104b6942",
@@ -5338,6 +5630,9 @@
   "19b9751b6779fd909cd9f263ec665143",
   "deDE-ce5271529c82aafb1612dd743e1a5811",
   "frFR-4b9a2f9b99e882d58af6cc9bb6aaff99"
+ ],
+ "esMX-4d237a97b425bc64454f50d79d65be21": [
+  "b311237-nightelf-female-standard"
  ],
  "esMX-4dc0ae243385e7f65645f748602b52be": [
   "852369f0d2fbc11e555e75fe5a433853",
@@ -5376,6 +5671,7 @@
  ],
  "esMX-53e476f8c8ec9f9693764b02e4f86356": [
   "5a56faeceb0518e365bb866d2f122071",
+  "deDE-1f4484d8d2cea045dbe00ea526b47939",
   "frFR-7c4a05d2803b3ac23807318eff3d3f97"
  ],
  "esMX-547c95843c18c7b5f629beabd0d2a56e": [
@@ -5412,6 +5708,9 @@
   "deDE-0a0276eff8857ddb64223f01c5f10243",
   "frFR-093cc596c000c0fc10600fd440390b69"
  ],
+ "esMX-5a92815da8558790dd3910931ce61d9a": [
+  "b311236-nightelf-female-standard"
+ ],
  "esMX-5c7fc684395ac0c4951bf6b06f216ef6": [
   "6277f0e1648b69a7767a3d0300ba4a81",
   "frFR-181fb84be2fb4d986c1608389b072413"
@@ -5441,6 +5740,10 @@
   "frFR-dc8e82f1dad1a1581205a3e907a4b1a1",
   "koKR-2e204221d82d1fd716d40e1f44571205"
  ],
+ "esMX-628095660d402c760e5d0b1f438742df": [
+  "deDE-53693242b6201533cf39fa8b37f362e4",
+  "deDE-acf8ff4dbffc92c36e1bf83d68314bb3"
+ ],
  "esMX-6403918e7c65adcb891f9335a9f3a58c": [
   "35d0ae2242eb0e2ed1c98cf9ed7db825"
  ],
@@ -5449,6 +5752,11 @@
   "cf75442c563caa4fbff303262ccbe855",
   "deDE-ab73f5c80f7016d6b24e3610ec695c7a",
   "esES-cf452f1b75936f169d120bef811275a1"
+ ],
+ "esMX-648ca89d4073af7d87bcef3a4758bb5c": [
+  "61881ae0f9b535fe3538be85559c1f00",
+  "deDE-05a2ac76865ce0cc5fb84b2fe106f315",
+  "ptBR-dcb9d91d4791efaad6cda1f91d922273"
  ],
  "esMX-65ad7a12d54ab875755e2e03395694f1": [
   "c0f37ae5edd6aab7e8c0fc64da6d839f",
@@ -5461,7 +5769,9 @@
   "frFR-873f3c4609a7627d2a68be8bf682e723"
  ],
  "esMX-6623c693de309ab0ce95b1e323e83ad8": [
-  "89c8b1d5557d0d3ea0c9093ca12be746"
+  "89c8b1d5557d0d3ea0c9093ca12be746",
+  "frFR-39ef7edd81f9417473bd2ead5fab1d03",
+  "frFR-be04037752bbacb80363cca686cb86ef"
  ],
  "esMX-667a7cd4cc7647fcb2ba34642b7e61ba": [
   "1f47cd811c5220d668f9f23d87307cb2",
@@ -5508,6 +5818,13 @@
  "esMX-6d4876be82c247cbbd72e176a2033c54": [
   "b311234-scourge-male-standard",
   "b311234-scourge-male-dark"
+ ],
+ "esMX-6da6ac71c62ff4ec1f3040eaf7150ce6": [
+  "41e1418f674fe4ab79111719d0059787",
+  "430789583bbe2b05f1fa0c0ab23773bd",
+  "deDE-35cdd515e50a16b6ae0393f5af603853",
+  "esMX-a0354254f305a651e0274b29333dd2d3",
+  "frFR-95b562ca7f8c73e3f7fbe2bf227d08e7"
  ],
  "esMX-6e5d301372d38a5b2d7896893dd394ae": [
   "846fd249367f33b3cb9ae7fea5eb647c",
@@ -5575,6 +5892,9 @@
  "esMX-77d3a8c796b5c0baaddde35b85e4c90b": [
   "frFR-a2b9b7144bfaee25c8c5f359b3ff4074"
  ],
+ "esMX-78a560e6e70a9a0615c842cd8cc6be50": [
+  "34f71e24451fbd9de137e25b71b85a31"
+ ],
  "esMX-7bd96ada76d5cce8491fd84058f27ec1": [
   "8bf2a497dfd2a2114570b31ad8edc3e5",
   "deDE-20b2bafecf19a01ef66f3209ee979531",
@@ -5605,6 +5925,7 @@
  ],
  "esMX-7ec4c46641ab5fa502622462ad077b2b": [
   "a9f69b457e0959741e54b9b4d0abe99e",
+  "deDE-9336499f0c434ca783d85946c56b9b06",
   "deDE-a85a33ae455ec82b003c1f472a550b20",
   "frFR-12c16687f3345332be8aeada72982975",
   "frFR-415bc02b233b904568261b1ac8e55fe3"
@@ -5638,6 +5959,11 @@
   "5d068279359d2fa561c1b134aa62720e",
   "deDE-bb2d092ba59aeea71add5902eae7f9fd"
  ],
+ "esMX-82d827e5cb9da0ba17fb5d8452ab6689": [
+  "3bccfdc3e0d68f08aee589b844bb49d6",
+  "frFR-30c9cf336c2bfa446cae9e040b1f33cd",
+  "frFR-d44a92cb31b10a3bb9fbf7d90f094b40"
+ ],
  "esMX-8397612d5eef335f0393b220c9e5dcb3": [
   "b255545-orc-male-shady",
   "b255545-orc-male-standard",
@@ -5649,7 +5975,9 @@
   "bb629dff984157364277eb3b8a3e5d58",
   "deDE-49d902c6b854fc5421cb6baa3ab56b26",
   "frFR-9efdb1eb7d59eb4309d93e30b082ee40",
-  "frFR-e69b2f74605d11161ddf50ca7dc4874a"
+  "frFR-e69b2f74605d11161ddf50ca7dc4874a",
+  "ptBR-5fb2a096fdf151205291300112d12c8c",
+  "ptBR-7d73d8e3d2aff9137fa125dd19fb044b"
  ],
  "esMX-86860406825810f7e09678d6b27ab365": [
   "1373e5b71bcab7f7f19fe2a14fa4d10d",
@@ -5659,6 +5987,14 @@
   "00b7bd0169e1e588ba81af180c4d0608",
   "deDE-2a40df74d470b0c200c3eb2b18ebd34a",
   "frFR-0b2f5bff556f821c25e1e811e14042b9"
+ ],
+ "esMX-87e06896a0542a99815e8e6029cbf871": [
+  "bce0e02b0fa3824ac1205a5e4d1cbaee",
+  "deDE-0ca73fdde8b5ebf0e857ac1cb39c219e",
+  "frFR-73e5feb39633ef4b487cfd9197f5fc2e"
+ ],
+ "esMX-8838ab1db55e8847c30bfe68318dbddc": [
+  "e6759403635ecf80c5bf5f03643342cc"
  ],
  "esMX-8cfed4924b2c5e364f508ef0da56485b": [
   "3af1a98c7b3e89ff1e145713a5a2e71d"
@@ -5685,6 +6021,9 @@
   "ea6e4ae97a0b9b8b6f7987a352d73ef6",
   "deDE-de0177b00a764eed21365def505a45fa",
   "frFR-ea011ea78528064ad05a5a54079b68bf"
+ ],
+ "esMX-918cd13035c3a3ff1b57fcd08fec85d8": [
+  "b309991-orc-female-standard"
  ],
  "esMX-91b87b75dfab51fe9dc1a3cb05a8c96b": [
   "20a423ace3771bec1e10616df2d37517",
@@ -5781,6 +6120,13 @@
   "esES-02a067210ae0712eadd2467a895a81cd",
   "esES-671ddc27477e2b528f134c7db9d038a3"
  ],
+ "esMX-a0354254f305a651e0274b29333dd2d3": [
+  "41e1418f674fe4ab79111719d0059787",
+  "430789583bbe2b05f1fa0c0ab23773bd",
+  "deDE-35cdd515e50a16b6ae0393f5af603853",
+  "esMX-6da6ac71c62ff4ec1f3040eaf7150ce6",
+  "frFR-95b562ca7f8c73e3f7fbe2bf227d08e7"
+ ],
  "esMX-a0fd273c9107b0dccce2a0b90430a064": [
   "365a0499e71f667c0dd903f45be52d6c",
   "frFR-8a6c21d2051554b350ed6a2777affbe0",
@@ -5800,6 +6146,10 @@
   "ptBR-975332297fce9e7d5ea345fca05996e6",
   "zhCN-539db9b26467378b44191136586d6a92"
  ],
+ "esMX-a24cfb9c1b7af13ab0480de6c9acda89": [
+  "deDE-e9a7a49d2b464876ce9dc91dd4215033",
+  "frFR-52e7659915aa82599f8bcc89cd6f8c1f"
+ ],
  "esMX-a274b0e9df1cbe0a5e6f842ee9ebaa88": [
   "b302824-skybourneelf-female-3773",
   "esMX-af03f38b44845e09465fbddd3d69db25",
@@ -5810,6 +6160,11 @@
   "deDE-d7d04dd9e4f837881693daa3c0f4eed5",
   "frFR-0083217b2fc6ee2bfac6d2325802d507",
   "frFR-7680010ed89d1c184a4fd4c5f5049fc1"
+ ],
+ "esMX-a5f7cb6610a9fa465f734052b536bc48": [
+  "16b8c48b2aa7c74d303c2e880f9953b5",
+  "deDE-714e4175ec71312aeb55f91eb1013337",
+  "frFR-eb546797178533107bcb0d97b84c9b41"
  ],
  "esMX-a613a710eb84cbb48677d07251d3f99b": [
   "ef90c07cf839334bb7f1af403eefaba4",
@@ -5923,6 +6278,7 @@
  ],
  "esMX-b60a93e1efe87c896138e81896119cd5": [
   "8b85ae310fd2f874930b3b4ec50d8e52",
+  "deDE-bd6e37bf61a9e398a9bb35f4415ed9d3",
   "frFR-5dae3e8982eb720ceb218dfa77d9e4e9",
   "ptBR-190672c14e0609f6b0d31058a71bcca8",
   "ptBR-1f3b6287dadc15dff2c82772c8be7bf4"
@@ -6010,6 +6366,10 @@
   "deDE-0279e7de10117327120d6181499249f8",
   "frFR-86910846bdc8f987fd307dcacd663d9d"
  ],
+ "esMX-ca92bafddd87e5f7e0f1f10ce5427f57": [
+  "e291d9ad0a70ad2cbfd236c26b801d03",
+  "deDE-15a460b824fd79422be03cffaf30a146"
+ ],
  "esMX-caeb96d1e8d7d4d65ae2b0ddefa3e1af": [
   "83eb972158f46af3de3b03c7af8442aa",
   "deDE-ce3730560f6b053968fcd02aa8f8db32"
@@ -6044,6 +6404,9 @@
   "deDE-4bcab98d3827ff55f86f16535b2f5958",
   "frFR-bd3fe9d00b6cbfd3a6f84de827c2da10"
  ],
+ "esMX-d138bff5d367b9e49719d0e1c3f6dc0b": [
+  "b328261-tauren-female-standard"
+ ],
  "esMX-d26eb02839b0758a7fabfabfff485d0e": [
   "34d79e8ae95363092d6c7a4c7b28f67c",
   "frFR-e713dfdfdafea3ba311102c5ee9266fc"
@@ -6062,6 +6425,11 @@
   "esES-0b8c613bae053c5e4824a54bfe58dac4",
   "frFR-f07217e87b888af92b6314b2448a0299"
  ],
+ "esMX-d6c56d83785c5607f5b390113290bfbc": [
+  "deDE-19e05d8f86840f054eeae91ff00245a2",
+  "frFR-885b9821798351ec6d0d0d5cec3110c8",
+  "zhCN-a9aafc25198cfb5cf71574f21bbdeab4"
+ ],
  "esMX-d73b9ed149649cb0d6a28ed59c9fa118": [
   "b304612-skybourneelf-male-3776",
   "64ee7d7a9d001a2459bc7c8dbbffa0d1"
@@ -6075,6 +6443,9 @@
   "eabb3d8595fc1c78bdf3d9e41ce55e53",
   "deDE-256cf0f90a98af72c11e63006c3149d7",
   "frFR-a6f792765f88c45a04eea93004868b85"
+ ],
+ "esMX-dc1a0f96f3f6e819e0e60d4b130c1a9d": [
+  "b309991-tauren-male-elder"
  ],
  "esMX-dc3680d3482e6fc4737b30b363213c41": [
   "4f5dea7b80f53f4fe3869306b0fd894a",
@@ -6127,6 +6498,10 @@
   "bd0604150d12a70c9ce14616128a2505",
   "frFR-e8d096503f11e98dffe4ac0b4f88f6b6",
   "ptBR-5558df2bc60b7b9d0448a561da9d195e"
+ ],
+ "esMX-e61da439063632140a3b78c8bce6c8f5": [
+  "b325342-human-female-official",
+  "frFR-9aaec058b2c4e427de7f479d50f3ea6b"
  ],
  "esMX-e6c300c6c7c9c169f0ed07541f822b7a": [
   "b308751-scourge-male-standard",
@@ -6201,6 +6576,12 @@
   "esES-e2706e6efc26940b7e0e46be822ef978",
   "frFR-3e305f24b0475c018cc74670f676362a"
  ],
+ "esMX-f2d4f6b245784efc074ae20642172adf": [
+  "bbf8353510d1dfb5ec354ea4e0c173ca",
+  "deDE-3a2577a15f01e358006dd8e794315165",
+  "frFR-20ef0d133934f02a2a7dd800a0a18c6f",
+  "frFR-7c463bd2008a10e00e07909c693ff808"
+ ],
  "esMX-f3d2e600e2f5bf480c93468d58e54777": [
   "a99c6cb6931916301d9f42a914c6f800",
   "esES-f3d2e600e2f5bf480c93468d58e54777"
@@ -6227,6 +6608,9 @@
   "esMX-0193b3ca4091ce2b6bebbb7b78a5234b",
   "frFR-c2bd6e2ac6afd7bfc46b0eefe89dcb6e"
  ],
+ "esMX-f925b8188c0eeb2f2dc7a06fca6005af": [
+  "2e8a770724724399bb72bf503ec5e916"
+ ],
  "esMX-fa1efaf787f061fb2000b2a9ad66f1bb": [
   "be402a4764cbd38f893fef4c3a89b6ff",
   "deDE-d319b7e99be4b3175f1052e56fe4659e",
@@ -6241,11 +6625,20 @@
   "c9fbb5dc51724d2ce58657f32047c0b9",
   "esMX-51031e801904afc54fbed4d834799fe5"
  ],
+ "esMX-fa9a2b5aa5a68a7915efbbb36a6d6a4a": [
+  "deDE-2a35547d322945711e17508d743a72b2",
+  "frFR-02ed7232a5c461073ef6649b314de890",
+  "zhCN-ae140f8e4d01f483ae48ae34514e8723"
+ ],
  "esMX-fada0b363abcc2fc3152568c831d6618": [
   "7384674c38fa1ede1c57e9601476e82b",
   "c6053c67f2e8d4868a8337f7315817d0",
   "deDE-1fa29b9aded6ef942f67395377b0744c",
   "frFR-dd9a3a39faa11382e612ff6ef88db9d5"
+ ],
+ "esMX-fbdfc8d867cf0dd3e41ff2eac202b46f": [
+  "b309990-tauren-male-elder",
+  "deDE-81e9905b06e3da6bcb092027dbb616f6"
  ],
  "esMX-fc09f8b46f2acaa70dc607cffe270de1": [
   "7f15395270d7e47cf67dc350ae9b94ec",
@@ -6262,12 +6655,14 @@
  "esMX-fe32c04413d541fdd4e55aa976074bf4": [
   "5f272ef39bb05bb2f43d16938bf6c596",
   "deDE-65fe3d8d4b94905917c904aaf31feca9",
+  "deDE-969614abb1c917b7ff5273c696ef0400",
   "esES-91f7fddc7cfd811560d3ad5adb3e8f5c",
   "esES-babf2d01258d52a66721b4ae24d0d685",
   "frFR-5de2518f4f407d026eeb10069d4fef7b"
  ],
  "esMX-ff6ca1222a7b94fe57a9c9858bef58cc": [
   "b313982-centaur-male",
+  "deDE-636b6214846539733ef25cda05d14a73",
   "esMX-3b49d1bfab3949bf355b50dd34750b55",
   "zhCN-5d5d0b87269a08af3050b9d75c59ff5b"
  ],
@@ -6392,6 +6787,7 @@
  ],
  "frFR-02ed7232a5c461073ef6649b314de890": [
   "deDE-2a35547d322945711e17508d743a72b2",
+  "esMX-fa9a2b5aa5a68a7915efbbb36a6d6a4a",
   "zhCN-ae140f8e4d01f483ae48ae34514e8723"
  ],
  "frFR-032083b5fa8e6f53bbe810bed15dab18": [
@@ -6454,6 +6850,8 @@
  ],
  "frFR-0be6d1ce4f79012b038843f85102f026": [
   "b317393-nightelf-female-standard",
+  "deDE-7e3a245939a1c182140e2b98f890b22a",
+  "deDE-f7673961a9b27904dc92efeee17c85d7",
   "frFR-95c410848affed4aa374f1437e063a40"
  ],
  "frFR-0cc188d028add30a36826acf3ea7c08f": [
@@ -6485,6 +6883,7 @@
  ],
  "frFR-12c16687f3345332be8aeada72982975": [
   "a9f69b457e0959741e54b9b4d0abe99e",
+  "deDE-9336499f0c434ca783d85946c56b9b06",
   "deDE-a85a33ae455ec82b003c1f472a550b20",
   "esMX-7ec4c46641ab5fa502622462ad077b2b",
   "frFR-415bc02b233b904568261b1ac8e55fe3"
@@ -6507,6 +6906,11 @@
  ],
  "frFR-15a6e120c7165a27148b8abe2525f8f5": [
   "d3430aba4fb0b400b8dca87cf1df8b15"
+ ],
+ "frFR-15ff0c6ee685f1842fc3c204a2eeb530": [
+  "e3ef6ffdb41ea71e7cea35307498acbf",
+  "deDE-4a5d574bfe8eb12c3ad459b55e8b7264",
+  "zhCN-8b4024172ef6b758ee37ee17f1c10621"
  ],
  "frFR-160a6047f5adbf28ad5c483facd50cbe": [
   "esMX-23eecc14edf2f073105d55b16dcf36f2"
@@ -6594,6 +6998,8 @@
  ],
  "frFR-20ef0d133934f02a2a7dd800a0a18c6f": [
   "bbf8353510d1dfb5ec354ea4e0c173ca",
+  "deDE-3a2577a15f01e358006dd8e794315165",
+  "esMX-f2d4f6b245784efc074ae20642172adf",
   "frFR-7c463bd2008a10e00e07909c693ff808"
  ],
  "frFR-23001a3438d13b65ebdd068b7befffd6": [
@@ -6649,6 +7055,7 @@
  ],
  "frFR-30c9cf336c2bfa446cae9e040b1f33cd": [
   "3bccfdc3e0d68f08aee589b844bb49d6",
+  "esMX-82d827e5cb9da0ba17fb5d8452ab6689",
   "frFR-d44a92cb31b10a3bb9fbf7d90f094b40"
  ],
  "frFR-310286886ae3fbd7a2c4e60d9fdb24a5": [
@@ -6663,7 +7070,8 @@
  ],
  "frFR-326f259cfc52a1d1dc46fa8d60184ec9": [
   "b296775-human-female-standard",
-  "4b20df4d6b57f52695bdedad06bfccca"
+  "4b20df4d6b57f52695bdedad06bfccca",
+  "ptBR-37adcbe727027bdb736a7ddda20eea6b"
  ],
  "frFR-3408844bdfc61d3835fe8f3de06816b8": [
   "65da84e17677fa5b6ed7d1318e7c8af9"
@@ -6701,6 +7109,11 @@
   "ca7d18cf048257b8138d41171774e437",
   "esMX-bee8bba5dc8bcdabc7cfb2bb542e0005",
   "zhCN-4018f7bfa16ab9c401d100d0cb3586ad"
+ ],
+ "frFR-39ef7edd81f9417473bd2ead5fab1d03": [
+  "89c8b1d5557d0d3ea0c9093ca12be746",
+  "esMX-6623c693de309ab0ce95b1e323e83ad8",
+  "frFR-be04037752bbacb80363cca686cb86ef"
  ],
  "frFR-3a2b8f73267b78444ba3ea0a250707b8": [
   "de99134a5e5a2c6d8b2d0b0496f97000",
@@ -6773,6 +7186,7 @@
  ],
  "frFR-415bc02b233b904568261b1ac8e55fe3": [
   "a9f69b457e0959741e54b9b4d0abe99e",
+  "deDE-9336499f0c434ca783d85946c56b9b06",
   "deDE-a85a33ae455ec82b003c1f472a550b20",
   "esMX-7ec4c46641ab5fa502622462ad077b2b",
   "frFR-12c16687f3345332be8aeada72982975"
@@ -6889,7 +7303,8 @@
   "esMX-b1bf206766442f9910ea73c4eb9bf653"
  ],
  "frFR-52e7659915aa82599f8bcc89cd6f8c1f": [
-  "deDE-e9a7a49d2b464876ce9dc91dd4215033"
+  "deDE-e9a7a49d2b464876ce9dc91dd4215033",
+  "esMX-a24cfb9c1b7af13ab0480de6c9acda89"
  ],
  "frFR-52ee391b60e4531bacda5916d8f02a97": [
   "b324291-ancient",
@@ -6928,6 +7343,7 @@
  ],
  "frFR-58a4ed5e4cfc935f4dbe5c116bf718a1": [
   "0f149915a6efebb93d4e9bf438c43ef7",
+  "deDE-bfa1209a21960b9168bb5eeed9daa6ba",
   "esMX-3988dca5516fc590b5deaebcfa7a7587"
  ],
  "frFR-59439f0de8a0e9482a2ae10592e1493d": [
@@ -6960,6 +7376,7 @@
  ],
  "frFR-5dae3e8982eb720ceb218dfa77d9e4e9": [
   "8b85ae310fd2f874930b3b4ec50d8e52",
+  "deDE-bd6e37bf61a9e398a9bb35f4415ed9d3",
   "esMX-b60a93e1efe87c896138e81896119cd5",
   "ptBR-190672c14e0609f6b0d31058a71bcca8",
   "ptBR-1f3b6287dadc15dff2c82772c8be7bf4"
@@ -6967,6 +7384,7 @@
  "frFR-5de2518f4f407d026eeb10069d4fef7b": [
   "5f272ef39bb05bb2f43d16938bf6c596",
   "deDE-65fe3d8d4b94905917c904aaf31feca9",
+  "deDE-969614abb1c917b7ff5273c696ef0400",
   "esES-91f7fddc7cfd811560d3ad5adb3e8f5c",
   "esES-babf2d01258d52a66721b4ae24d0d685",
   "esMX-fe32c04413d541fdd4e55aa976074bf4"
@@ -7083,7 +7501,8 @@
  ],
  "frFR-73e5feb39633ef4b487cfd9197f5fc2e": [
   "bce0e02b0fa3824ac1205a5e4d1cbaee",
-  "deDE-0ca73fdde8b5ebf0e857ac1cb39c219e"
+  "deDE-0ca73fdde8b5ebf0e857ac1cb39c219e",
+  "esMX-87e06896a0542a99815e8e6029cbf871"
  ],
  "frFR-74a0b624a8f9db109a1e50c39b5ecc00": [
   "77b2262706420111aeba4dc2c00014ef",
@@ -7165,10 +7584,13 @@
  ],
  "frFR-7c463bd2008a10e00e07909c693ff808": [
   "bbf8353510d1dfb5ec354ea4e0c173ca",
+  "deDE-3a2577a15f01e358006dd8e794315165",
+  "esMX-f2d4f6b245784efc074ae20642172adf",
   "frFR-20ef0d133934f02a2a7dd800a0a18c6f"
  ],
  "frFR-7c4a05d2803b3ac23807318eff3d3f97": [
   "5a56faeceb0518e365bb866d2f122071",
+  "deDE-1f4484d8d2cea045dbe00ea526b47939",
   "esMX-53e476f8c8ec9f9693764b02e4f86356"
  ],
  "frFR-7c90d86c81440a9aef605eefeeb0e354": [
@@ -7215,6 +7637,7 @@
  ],
  "frFR-885b9821798351ec6d0d0d5cec3110c8": [
   "deDE-19e05d8f86840f054eeae91ff00245a2",
+  "esMX-d6c56d83785c5607f5b390113290bfbc",
   "zhCN-a9aafc25198cfb5cf71574f21bbdeab4"
  ],
  "frFR-88c333547fda94d72e6c4a9ea08fa02c": [
@@ -7289,16 +7712,24 @@
  "frFR-95b562ca7f8c73e3f7fbe2bf227d08e7": [
   "41e1418f674fe4ab79111719d0059787",
   "430789583bbe2b05f1fa0c0ab23773bd",
-  "deDE-35cdd515e50a16b6ae0393f5af603853"
+  "deDE-35cdd515e50a16b6ae0393f5af603853",
+  "esMX-6da6ac71c62ff4ec1f3040eaf7150ce6",
+  "esMX-a0354254f305a651e0274b29333dd2d3"
  ],
  "frFR-95c410848affed4aa374f1437e063a40": [
   "b317393-nightelf-female-standard",
+  "deDE-7e3a245939a1c182140e2b98f890b22a",
+  "deDE-f7673961a9b27904dc92efeee17c85d7",
   "frFR-0be6d1ce4f79012b038843f85102f026"
  ],
  "frFR-95d7d02094e685ee466e89c9bdfba3e3": [
   "deDE-4c612465a30bc1b9c94f56149083abe4",
   "esMX-4e1e23309b8f2e0bc9f90ba95052f61d",
   "frFR-047395ec222872c1cad7a8c09040c44e"
+ ],
+ "frFR-960a217a95ec4a50835827e82db0dcf3": [
+  "deDE-4ceffa0d7d0a18441c2b91b637fd6c74",
+  "deDE-ad826e5d74072f80674cb26c4df69634"
  ],
  "frFR-96ab855d848b1fe4e03d0193a45dc568": [
   "deDE-88dd2f052f4268443f0d3bd44acdb66a"
@@ -7326,7 +7757,8 @@
   "esMX-b563de30d6d4e59866f21fb5eabc0ca4"
  ],
  "frFR-9aaec058b2c4e427de7f479d50f3ea6b": [
-  "b325342-human-female-official"
+  "b325342-human-female-official",
+  "esMX-e61da439063632140a3b78c8bce6c8f5"
  ],
  "frFR-9ac33746d94ca67003e4da8c81276a61": [
   "1f931052f37e56b5ede89b091bcd05be",
@@ -7353,7 +7785,9 @@
   "bb629dff984157364277eb3b8a3e5d58",
   "deDE-49d902c6b854fc5421cb6baa3ab56b26",
   "esMX-86345d1722c7df1cd0aba7dbfc53fc9c",
-  "frFR-e69b2f74605d11161ddf50ca7dc4874a"
+  "frFR-e69b2f74605d11161ddf50ca7dc4874a",
+  "ptBR-5fb2a096fdf151205291300112d12c8c",
+  "ptBR-7d73d8e3d2aff9137fa125dd19fb044b"
  ],
  "frFR-9f1b2cf72db505991569276d2ea48613": [
   "ce03abe0cffc463a4e844940398fe385",
@@ -7511,6 +7945,11 @@
   "deDE-796972fa8355dfaa135cb08fb3da0790",
   "esMX-e7741339d2a655a6cf657b9a95452342"
  ],
+ "frFR-be04037752bbacb80363cca686cb86ef": [
+  "89c8b1d5557d0d3ea0c9093ca12be746",
+  "esMX-6623c693de309ab0ce95b1e323e83ad8",
+  "frFR-39ef7edd81f9417473bd2ead5fab1d03"
+ ],
  "frFR-be160ff84f4a09138d818bfc5237f123": [
   "a2780dc416d6641a40bbc4e0c7813698",
   "deDE-551563a6cfe31380c605ed239a939a6c",
@@ -7646,7 +8085,8 @@
  ],
  "frFR-ceb589eb56a1500bfcbd32ad874bf8a8": [
   "63f6119bf878c4b52efaceea6c16fa43",
-  "deDE-0c6b3eceb50eb83af680a10e0dd9dcf4"
+  "deDE-0c6b3eceb50eb83af680a10e0dd9dcf4",
+  "deDE-9132af34263035460954e7e5c019c897"
  ],
  "frFR-cfd1961d47ffd151dfac51046a95c6b0": [
   "d3f993ef919ad57e4cf3a35e80ac6182",
@@ -7687,6 +8127,7 @@
  ],
  "frFR-d44a92cb31b10a3bb9fbf7d90f094b40": [
   "3bccfdc3e0d68f08aee589b844bb49d6",
+  "esMX-82d827e5cb9da0ba17fb5d8452ab6689",
   "frFR-30c9cf336c2bfa446cae9e040b1f33cd"
  ],
  "frFR-d4b00f344c974275f2b5465d5560036f": [
@@ -7808,7 +8249,9 @@
   "bb629dff984157364277eb3b8a3e5d58",
   "deDE-49d902c6b854fc5421cb6baa3ab56b26",
   "esMX-86345d1722c7df1cd0aba7dbfc53fc9c",
-  "frFR-9efdb1eb7d59eb4309d93e30b082ee40"
+  "frFR-9efdb1eb7d59eb4309d93e30b082ee40",
+  "ptBR-5fb2a096fdf151205291300112d12c8c",
+  "ptBR-7d73d8e3d2aff9137fa125dd19fb044b"
  ],
  "frFR-e6be8138e25c2afbc6702b2d31fd4033": [
   "f5afdd9bef92dc95e8ac32b5a701c683",
@@ -7857,7 +8300,8 @@
  ],
  "frFR-eb546797178533107bcb0d97b84c9b41": [
   "16b8c48b2aa7c74d303c2e880f9953b5",
-  "deDE-714e4175ec71312aeb55f91eb1013337"
+  "deDE-714e4175ec71312aeb55f91eb1013337",
+  "esMX-a5f7cb6610a9fa465f734052b536bc48"
  ],
  "frFR-ecd084e0ec48505d060afca03f5504eb": [
   "64bcc159fe14a8f3925e4b50f47a55e3",
@@ -8228,6 +8672,7 @@
  ],
  "ptBR-190672c14e0609f6b0d31058a71bcca8": [
   "8b85ae310fd2f874930b3b4ec50d8e52",
+  "deDE-bd6e37bf61a9e398a9bb35f4415ed9d3",
   "esMX-b60a93e1efe87c896138e81896119cd5",
   "frFR-5dae3e8982eb720ceb218dfa77d9e4e9",
   "ptBR-1f3b6287dadc15dff2c82772c8be7bf4"
@@ -8252,6 +8697,7 @@
  ],
  "ptBR-1f3b6287dadc15dff2c82772c8be7bf4": [
   "8b85ae310fd2f874930b3b4ec50d8e52",
+  "deDE-bd6e37bf61a9e398a9bb35f4415ed9d3",
   "esMX-b60a93e1efe87c896138e81896119cd5",
   "frFR-5dae3e8982eb720ceb218dfa77d9e4e9",
   "ptBR-190672c14e0609f6b0d31058a71bcca8"
@@ -8304,10 +8750,16 @@
   "esMX-a187506eb9009bcdac572b6de4f3b58d",
   "zhCN-c5d20fb43f8df20a9150e3e5e638881d"
  ],
+ "ptBR-37adcbe727027bdb736a7ddda20eea6b": [
+  "b296775-human-female-standard",
+  "4b20df4d6b57f52695bdedad06bfccca",
+  "frFR-326f259cfc52a1d1dc46fa8d60184ec9"
+ ],
  "ptBR-38b435ac7468bf7fa874c4b66f249815": [
   "b321669-human-male-standard",
   "8419feeb220cb19c8e720920dfc1b05d",
   "esES-c2cb5f3f6623322b02154ebce9fdfc87",
+  "esMX-394114149a297f91385c52755c355a89",
   "zhCN-5f640ed7ba37bb7017e848d52ddfd3c4"
  ],
  "ptBR-3c2d5e79b490d4d5baf7ea83c713bc06": [
@@ -8389,6 +8841,14 @@
  "ptBR-5b87f8ddc2c1735da278e99a9df181bc": [
   "b309856-human-male-official"
  ],
+ "ptBR-5fb2a096fdf151205291300112d12c8c": [
+  "bb629dff984157364277eb3b8a3e5d58",
+  "deDE-49d902c6b854fc5421cb6baa3ab56b26",
+  "esMX-86345d1722c7df1cd0aba7dbfc53fc9c",
+  "frFR-9efdb1eb7d59eb4309d93e30b082ee40",
+  "frFR-e69b2f74605d11161ddf50ca7dc4874a",
+  "ptBR-7d73d8e3d2aff9137fa125dd19fb044b"
+ ],
  "ptBR-60c2b7c8e0f19d1faade52e9583a3ecb": [
   "cfbb9dd825963098fabf6f1387dc7fd1",
   "koKR-ad2fecb07cc2fe8b38d95dc1d8f9b9bb"
@@ -8454,6 +8914,14 @@
  "ptBR-7cd09bcf19ad59f57dd84fd207e1781e": [
   "zhCN-ed88800825d2436f2ff161a27e2487e9"
  ],
+ "ptBR-7d73d8e3d2aff9137fa125dd19fb044b": [
+  "bb629dff984157364277eb3b8a3e5d58",
+  "deDE-49d902c6b854fc5421cb6baa3ab56b26",
+  "esMX-86345d1722c7df1cd0aba7dbfc53fc9c",
+  "frFR-9efdb1eb7d59eb4309d93e30b082ee40",
+  "frFR-e69b2f74605d11161ddf50ca7dc4874a",
+  "ptBR-5fb2a096fdf151205291300112d12c8c"
+ ],
  "ptBR-7e747e4d2e03eafd564a3285d0144112": [
   "b294064-dwarf-male-standard",
   "10f9b0641dbd9e8aba8546bf7f26d0e1",
@@ -8464,6 +8932,9 @@
   "091a88c7a06456b236801b45b26373f4",
   "deDE-83c2b651a69d491b2a7d8620fcfd4fea",
   "esMX-354f920bf300eb42ce51c1603fdef214"
+ ],
+ "ptBR-84289dcc55e281a6a160e7646a24ec61": [
+  "b5792-human-female-warrior"
  ],
  "ptBR-870fd600a6b66d15bfbc6cf666a512c3": [
   "5ee56dff10879b4e02185668579f98d8",
@@ -8522,6 +8993,9 @@
  "ptBR-a18e601e0d39e577b67c0e21a3a76290": [
   "b179e09cb0340dcb98cbdbde94354c09",
   "frFR-1a36e91358c67d54cc3fabb1c6333ed5"
+ ],
+ "ptBR-a5a9c4adac9160e2a1e18d8b497a658c": [
+  "b5730-dwarf-male-guard"
  ],
  "ptBR-a63a596adb8c1c0f9135476d15e94fab": [
   "b50387cdfaa021b93b00c9395fdcd709"
@@ -8617,7 +9091,8 @@
  ],
  "ptBR-dcb9d91d4791efaad6cda1f91d922273": [
   "61881ae0f9b535fe3538be85559c1f00",
-  "deDE-05a2ac76865ce0cc5fb84b2fe106f315"
+  "deDE-05a2ac76865ce0cc5fb84b2fe106f315",
+  "esMX-648ca89d4073af7d87bcef3a4758bb5c"
  ],
  "ptBR-dcf372c50afe1b7d3fa4430068eb663b": [
   "5e3106d656d1e19c87aab693c964dd04",
@@ -8722,6 +9197,7 @@
   "ptBR-4aa353be5d1010569023946ec72ed92b"
  ],
  "zhCN-265119026c69af6f2ca0d866c5b60866": [
+  "deDE-25c7a1647209e1387d5bbe8f48edcc14",
   "deDE-bfb2c82d5bdb31e7351b40833a903f70"
  ],
  "zhCN-2ad8e87f4a93eba236cf932ea69757dd": [
@@ -8823,6 +9299,7 @@
  ],
  "zhCN-5d5d0b87269a08af3050b9d75c59ff5b": [
   "b313982-centaur-male",
+  "deDE-636b6214846539733ef25cda05d14a73",
   "esMX-3b49d1bfab3949bf355b50dd34750b55",
   "esMX-ff6ca1222a7b94fe57a9c9858bef58cc"
  ],
@@ -8841,10 +9318,12 @@
   "b321669-human-male-standard",
   "8419feeb220cb19c8e720920dfc1b05d",
   "esES-c2cb5f3f6623322b02154ebce9fdfc87",
+  "esMX-394114149a297f91385c52755c355a89",
   "ptBR-38b435ac7468bf7fa874c4b66f249815"
  ],
  "zhCN-606e5a5a2e00a60f235bea43bf1ae3b3": [
   "5e1290d3d136a5c975cc6a00f7b9b458",
+  "deDE-c964a365a77f2cd94ed425cce224ba06",
   "esES-e050727da21b038eaf6b2eca516fc284"
  ],
  "zhCN-64c2e3a48c52e9d596a05583f7040062": [
@@ -8917,7 +9396,8 @@
  ],
  "zhCN-8b4024172ef6b758ee37ee17f1c10621": [
   "e3ef6ffdb41ea71e7cea35307498acbf",
-  "deDE-4a5d574bfe8eb12c3ad459b55e8b7264"
+  "deDE-4a5d574bfe8eb12c3ad459b55e8b7264",
+  "frFR-15ff0c6ee685f1842fc3c204a2eeb530"
  ],
  "zhCN-8c3e8daf0a9be836b1b1f7f19d864696": [
   "b255545-skybourneelf-male-3775"
@@ -8936,6 +9416,7 @@
  ],
  "zhCN-a9aafc25198cfb5cf71574f21bbdeab4": [
   "deDE-19e05d8f86840f054eeae91ff00245a2",
+  "esMX-d6c56d83785c5607f5b390113290bfbc",
   "frFR-885b9821798351ec6d0d0d5cec3110c8"
  ],
  "zhCN-aa04119891c554160e6209044d85e1c3": [
@@ -8943,6 +9424,7 @@
  ],
  "zhCN-ae140f8e4d01f483ae48ae34514e8723": [
   "deDE-2a35547d322945711e17508d743a72b2",
+  "esMX-fa9a2b5aa5a68a7915efbbb36a6d6a4a",
   "frFR-02ed7232a5c461073ef6649b314de890"
  ],
  "zhCN-b0b87519394d7c67dc319e67731d930c": [

@@ -1640,6 +1640,7 @@ GossipText = {
             ["O Kirin Tor não ouviu meus avisos! A Aliança é uma farsa. Arugal é um idiota impulsivo."] = "ptBR-31543a2d7a1c989dc6af2947be215178",
         },
         [1949] = {
+            ["Saudações, $gaventureiro:aventureira;."] = "bb629dff984157364277eb3b8a3e5d58",
             ["Saudações, aventureira."] = "ptBR-7d73d8e3d2aff9137fa125dd19fb044b",
             ["Saudações, aventureiro."] = "ptBR-5fb2a096fdf151205291300112d12c8c",
             ["Saudações, viajante."] = "esES-14922b9f0d673371a5728e1c62e0ab7a",
@@ -2664,7 +2665,7 @@ GossipText = {
             ["Agora sou eu quem se sente com rebarbas. Honestamente, acho que não tem mais nada que eu possa lhe ensinar. Mas sabe quem pode? Bengus Baixaforja, lá em Altaforja. Esse sim é um anão que entende de aço. Procure-o na Grande Forja e veja se ele tem vaga para um novo aprendiz."] = "ptBR-933c649a77d80ed131c1d7b855682afc",
             ["Desde que as sombras tomaram a Floresta do Crepúsculo, eu não consigo dormir por causa do uivo fantasmagórico do vento. Ele soa como o grito de um animal morrendo, e não para nunca."] = "87e8317d1f6872386f47da8545ea8768",
             ["Não saia das sombras assim! Da próxima vez, vê se me avisa."] = "1fe2c17c84497dfe5eedaab4db4f4385",
-            ["É, ouvi dizer que cedo ou tarde você poderia aparecer. Mas não aceito qualquer um como aprendiz, preciso me certificar antes que você tem capacidade para isso. Quer passar pelo meu teste e descobrir?"] = "ptBR-84289dcc55e281a6a160e7646a24ec61",
+            ["É, ouvi dizer que cedo ou tarde você poderia aparecer. Mas não aceito qualquer um como aprendiz, preciso me certificar antes que você tem capacidade para isso. Quer passar pelo meu teste e descobrir?"] = "b5792-human-female-warrior",
         },
         [3139] = {
             ["Throm'ka, $c. Há pouco tempo para conversa e muito trabalho a fazer."] = "ptBR-e975d695f8cd3122f6b51e8fa852412a",
@@ -5053,8 +5054,9 @@ GossipText = {
             ["Saudações, $Umago:maga;. $UInteressado:Interessada; em adquirir uma maior compreensão do mundo da magia?"] = "bd39d1eccce03226970eea3678df1f48",
             ["Saudações, $c. Interessada em adquirir uma maior compreensão do mundo da magia?"] = "ptBR-c5d737e9002d4b4d721b25b06992d5cb",
             ["Saudações, $c. Interessado em adquirir uma maior compreensão do mundo da magia?"] = "ptBR-3a799476c8e76484cf781b6f5b8802cb",
-            ["Se assim desejar, além de treiná-$Ulo:la;, tenho também o poder de apagar de sua mente os conhecimentos sobre seus talentos. Saiba que, cada vez que você passa por esse procedimento, ele fica mais difícil de ser realizado e, consequentemente, mais caro."] = "b8263-nightelf-female-priestess",
+            ["Se assim desejar, além de treiná-$Ulo:la;, tenho também o poder de apagar de sua mente os conhecimentos sobre seus talentos. Saiba que, cada vez que você passa por esse procedimento, ele fica mais difícil de ser realizado e, consequentemente, mais caro."] = "b8263-bloodelf-female",
             ["Se assim desejar, além de treiná-lo, tenho também o poder de apagar de sua mente os conhecimentos sobre seus talentos. Saiba que, cada vez que você passa por esse procedimento, ele fica mais difícil de ser realizado e, consequentemente, mais caro."] = "b8263-nightelf-female-priestess",
+            ["É um prazer vê-lo, $c. Meu conselho a você é o seguinte: ao viajar pelo mundo, cuidado com a magia, pois ela prejudica os inexperientes."] = "ptBR-21d374f260bf65148c7820a4fa2e65fa",
         },
         [5499] = {
             ["Escute bem, $n, pois tenho muitos conhecimentos para transmitir."] = "0ead8c4b512091b1c2251831fa68e99b",
@@ -5630,6 +5632,7 @@ GossipText = {
             ["Com um retreinamento rigoroso eu tiro da cabeça dos meus alunos tudo que haviam aprendido antes, para poder lhes ensinar coisas novas. O serviço que presto torna-se mais difícil cada vez que é refeito. Portanto, cada novo retreino fica mais caro. Você deseja que eu tire da sua cabeça o que você aprendeu?"] = "5016339405f25a1000a29e26a0caf19c",
             ["Fica $Uligado:ligada;, $c. Tu respeita nossos costumes, ou uma maldição vai cair na tua cabeça e na tua galera."] = "155d8f030ac2a727274571a38fa68153",
             ["Fica $gligado:ligada;, $c. Tu respeita nossos costumes, ou uma maldição vai cair na tua cabeça e na tua galera."] = "155d8f030ac2a727274571a38fa68153",
+            ["Se assim desejar, além de treiná-$Ulo:la;, tenho também o poder de apagar de sua mente os conhecimentos sobre seus talentos. Saiba que, cada vez que você passa por esse procedimento, ele fica mais difícil de ser realizado e, consequentemente, mais caro."] = "b8263-troll-male-standard",
             ["Vou fazer o que der pra te treinar de $gsacerdote:sacerdotisa;, se foi pra isso que tu veio."] = "a30ce7890edb2bb1c5cc75a4b04b8ba3",
         },
         [6018] = {
@@ -5738,6 +5741,7 @@ GossipText = {
             ["Saudações."] = "551b9295c0119ec334ab1eebcbac2bee",
         },
         [6299] = {
+            ["Bom, $Uamigo:amiga;, você é mais $Uhabilidoso:habilidosa; do que eu. Por que você não procura meu velho amigo Rotgath Barbarrocha? Ele ficou em Altaforja quando saí pra me juntar ao exército da Jaina. Tenho certeza que ele pode te ensinar alguma coisa ou, pelo menos, te indicar quem pode. Se ele ainda estiver por lá, na certa estará na Grande Forja."] = "b5730-dwarf-male-guard",
             ["Bom, amigo, você é mais habilidoso do que eu. Por que você não procura meu velho amigo Rotgath Barbarrocha? Ele ficou em Altaforja quando saí pra me juntar ao exército da Jaina. Tenho certeza que ele pode te ensinar alguma coisa ou, pelo menos, te indicar quem pode. Se ele ainda estiver por lá, na certa estará na Grande Forja."] = "ptBR-a5a9c4adac9160e2a1e18d8b497a658c",
             ["Esse sim é um pedaço aço digno de ser usado. Forma e função, $Gguri:guria;, estou impressionado. Só vi coisa assim uma vez antes, um Mestre na Grande Forja chamado Grumnus Mold'aço. Aposto que ele aprendeu algumas coisinhas desde então, acho que ele pode lhe ensiná-las."] = "aff585eea5e8216eb73afe08f8a7dd6e",
             ["Não se vê muitos ferreiros tão longe de Altaforja. O que posso fazer por você?"] = "6c6565db7cbcd83084366295deee0bb4",
@@ -6488,6 +6492,7 @@ GossipText = {
             ["Situado no Vale Gris, ao longo da Praia de Zoram, as Profundezas Negras foram outrora um glorioso templo dedicado à deusa da lua Eluna. Contudo, a grande Cisão destruiu o templo, afundando-o sob as ondas do Mar Velado. Ele permaneceu intocado, até que, atraídos pelo poder ancestral, as nagas e os sátiros emergiram para investigar os seus segredos. Dizem as lendas que a fera ancestral Aku'mai fez das ruínas do templo seu covil."] = "f72872aa3c1f9640babf7c3e4bffc628",
             ["Uldaman fica na extremidade norte dos Ermos."] = "588ff0a57842e20c72269ee0501523fb",
             ["Uldaman é um antigo refúgio titânico oculto sob a terra desde a criação do mundo. Escavações recentes empreendidas pelos anões em Uldaman libertaram a primeira, e fracassada, criação dos titãs: os troggs. Dizem as lendas que, ao perceberem que os troggs foram um fracasso, os titãs tentaram mais uma vez, resultando na criação da raça enânica. Esses segredos estão gravados nos lendários Discos de Norgannon, artefatos gigantescos que jazem sob a antiga cidade, protegidos por constructos gigantescos feitos de pedra viva.  "] = "7a683a98c8dc49d9ba4f01f8fc2b2c11",
+            ["Um feliz Véu de Inverno, $Uamigo:amiga;!"] = "b11467-goblin-male-guard",
             ["Você tem interesse em explorar alguma dessas masmorras?"] = "f4fe586e247e052e76cecae1d47adb94",
         },
         [6826] = {
@@ -8368,6 +8373,7 @@ GossipText = {
             ["A cidade arruinada de Stratholme fica nas Terras Pestilentas Orientais, a norte do Bosque Pestilento."] = "d3df88e9b21fb13e7181cf562fb15e42",
             ["A cidade devastada pelo sol é lar dos trolls Zangareia, conhecidos por sua malevolência e rituais sombrios. Lendas trólicas falam de uma espada chamada Sul'thraze, a Açoitadora, uma arma capaz de instigar o medo e a fraqueza mesmo no mais formidável dos inimigos. Há muito tempo, a arma fora partida ao meio. Segundo rumores, as duas metades se encontram entre os muros de Zul'Farrak."] = "134711fa5dcb6d2514b7dd12cb58353f",
             ["A entrada da Caverna Ululante fica no Oásis das Águas Claras, a sudoeste da Encruzilhada, nos Sertões."] = "473bac4f85c8b79c1dd5b392e510c6c1",
+            ["A entrada do Sítio de Escavação de Whelgar fica no vale sul do Pantanal. Uma caverna ao longo da cordilheira ocidental marca a passagem."] = "esMX-fbdfc8d867cf0dd3e41ff2eac202b46f",
             ["A poderosa fortaleza, escavada no âmago da Montanha Rocha Negra, pertencera aos sinistros anões Rocha Negra durante séculos, até que Nefarian, o ardiloso filho do Asa da Morte, tomou posse do pico superior e engendrou uma guerra contra os anões que detinham as profundezas vulcânicas da montanha. Ao descobrir que os anões eram liderados pelo poderoso elemental do fogo Ragnaros, Nefarian jurou que esmagaria seus inimigos e reclamaria a Montanha Rocha Negra para si."] = "9607305c9027305933951bfdb21a86f2",
             ["Ao dar provas de amor para os cidadãos, eles lhe darão, em troca, presentes diversos. Alguns você pode querer manter para si e usar, enquanto outros você pode juntar para dar ao seu herói favorito! Para entregá-los, fale com Ligeirinho Coração.$B$BO Ligeirinho fica perto de Bolvar, Magni ou Tyrande."] = "84004ad843c4e25945ff9c41c2c64e48",
             ["Ao dar provas de amor para os cidadãos, eles lhe darão, em troca, presentes diversos. Alguns você pode querer manter para si e usar, enquanto outros você pode juntar para dar ao seu herói favorito! Para entregá-los, fale com Ligeirinho Coração.$B$BO Ligeirinho fica perto de Caerne, de Sylvana e de Thrall."] = "40835d72adb6d19a66d4db7eaf7b44e6",
@@ -8400,6 +8406,8 @@ GossipText = {
             ["O Urzal dos Mortos fica na extremidade sul dos Sertões, do lado leste da estrada."] = "8960494e8735de52e731bccc5622764d",
             ["O Urzal dos Tuscos fica na extremidade sul dos Sertões, do lado oeste da estrada."] = "b07c8c68897f70867bbb75e49138b18d",
             ["O monastério foi outrora um centro de aprendizado e conhecimento. Com o erguimento do Flagelo durante a Terceira Guerra, o pacífico monastério foi convertido num bastião da fanática Cruzada Escarlate. Os Cruzados são intolerantes com todas as raças não-humanas, independente de afiliação. Eles acreditam que todas elas são potenciais portadoras da peste da morte-viva e que, por isso, devem ser destruídas."] = "2669d18d8bca0062b048b5b892ff56be",
+            ["O outrora próspero e orgulhoso reino de Dalaran encontrou um destino cruel quando a Legião Ardente chegou. Mas o poderoso Kirin Tor não mediu esforços para devolver a cidade dos magos à sua glória anterior. Suas torres imponentes chegam a estender suas sombras até a montanha mais alta de Alterac.    A barreira arcana que protegia a cidade e seus habitantes cumpriu seu propósito e, embora as fronteiras ainda não tenham sido abertas a todos os aliados, elas acolhem todos aqueles dispostos a ajudar para que sua grandeza floresça de novo."] = "esMX-1951049f01bc6c365b3fe999f5d0080b",
+            ["O reino de Dalaran fica a oeste das Montanhas de Alterac. Encontre os Campos de Eira dos Montes e siga para o norte; você certamente verá as imponentes torres do Kirin Tor."] = "esMX-bcd5dddc9634f516909949950aaba908",
             ["Outrora capital dos anões Ferro Negro, o labirinto vulcânico serve, agora, de trono para Ragnaros, o Senhor do Fogo. Ragnaros descobriu como criar vida a partir da rocha e planeja construir um exército de golens invencíveis para ajudá-lo na conquista da Montanha Rocha Negra. Obcecado por derrotar Nefarian e seus lacaios dragônicos, Ragnaros recorrerá a qualquer meio para alcançar a vitória."] = "d1d167264b852e04dcc247504cad2f84",
             ["Outrora o tesouro a norte de Lordaeron, foi na cidade de Stratholme que o Príncipe Arthas se virou contra o seu mentor, Uther, o Arauto da Luz, e matou centenas de seguidores da coroa, os quais ele acreditava haver contraído a peste da morte-viva. Pouco depois, Arthas se entregou ao Lich Rei. A cidade arruinada é atualmente habitada pelos mortos-vivos do Flagelo, liderados por Kel'Thuzad, e por um contingente de Cruzados Escarlates, liderados pelo grão-cruzado Dathrohan. A luta entre os dois lados é constante e violenta."] = "a68c695060e8db92a6407dbd039e03c7",
             ["Provas de amor são recadinhos afetuosos que você manda para os amorosos habitantes de cidades e aldeias. As pessoas vão retribuir com um presente de afeto.$B$BOu, se você já for $go adorado:a adorada; de alguém, as pessoas lhe darão, pelo menos, um presente de amizade."] = "f108787b96326f0485800f2468879b89",
@@ -8833,6 +8841,8 @@ GossipText = {
             ["O Urzal dos Tuscos fica na extremidade sul dos Sertões, do lado oeste da estrada."] = "22e76f151640be474a52357149eab9fa",
             ["O antigo reino de Lordaeron é perigoso. Recomendamos cautela a qualquer um que ouse se aventurar nas terras agora decadentes das Clareiras de Tirisfal. Se for mesmo necessário, procure pela Cidade Baixa e pelos pátios superiores."] = "b311234-orc-female-standard",
             ["O monastério fora, outrora, um centro de aprendizado e conhecimento. Com o erguimento do Flagelo durante a Terceira Guerra, o pacífico monastério foi convertido num bastião da fanática Cruzada Escarlate. Os Cruzados são intolerantes com todas as raças não-humanas, independente de afiliação. Eles acreditam que todas elas são potenciais portadoras da peste da morte-viva e que, por isso, devem ser destruídas."] = "b4ca0c190cfd0a68f67e69a9ad1ec76b",
+            ["O outrora próspero e orgulhoso reino de Dalaran encontrou um destino cruel quando a Legião Ardente chegou. Mas o poderoso Kirin Tor não mediu esforços para devolver a cidade dos magos à sua glória anterior. Suas torres imponentes chegam a estender suas sombras até a montanha mais alta de Alterac.    A barreira arcana que protegia a cidade e seus habitantes cumpriu seu propósito e, embora as fronteiras ainda não tenham sido abertas a todos os aliados, elas acolhem todos aqueles dispostos a ajudar para que sua grandeza floresça de novo."] = "esMX-279864b5f058128b2de9d73e5b67c206",
+            ["O reino de Dalaran fica a oeste das Montanhas de Alterac. Encontre os Campos de Eira dos Montes e siga para o norte; você certamente verá as imponentes torres do Kirin Tor."] = "esMX-4fbd70b53d7a97733d9ca2b5bd7fb15a",
             ["Outrora capital dos anões Ferro Negro, o labirinto vulcânico serve, agora, de trono para Ragnaros, o Senhor do Fogo. Ragnaros descobriu como criar vida a partir da rocha e planeja construir um exército de golens invencíveis para ajudá-lo na conquista da Montanha Rocha Negra. Obcecado por derrotar Nefarian e seus lacaios dragônicos, Ragnaros recorrerá a qualquer meio para alcançar a vitória."] = "1a4b0ce90f4422503651666ac7f00711",
             ["Outrora o tesouro a norte de Lordaeron, foi na cidade de Stratholme que o Príncipe Arthas se virou contra o seu mentor, Uther, o Arauto da Luz, e matou centenas de seguidores da coroa, os quais ele acreditava haver contraído a peste da morte-viva. Pouco depois, Arthas se entregou ao Lich Rei. A cidade arruinada é atualmente habitada pelos mortos-vivos do Flagelo, liderados por Kel'Thuzad, e por um contingente de Cruzados Escarlates, liderados pelo grão-cruzado Dathrohan. A luta entre os dois lados é constante e violenta."] = "04642b49605c1905f8c4ec074ed814b2",
             ["Provas de amor são recadinhos afetuosos que você manda para os amorosos habitantes de cidades e aldeias. As pessoas vão retribuir com um presente de afeto.$B$BOu, se você já for $go adorado:a adorada; de alguém, as pessoas lhe darão, pelo menos, um presente de amizade."] = "65a26145712718ab736d0dff25b7ea3a",
@@ -9898,6 +9908,7 @@ GossipText = {
         [15351] = {
             ["A máquina da guerra da Horda anda a todo vapor, $N. Os tempos são de grande necessidade para a Aliança e todos nós precisamos fazer a nossa parte para ajudar."] = "59639744f57566c294774d64cbef1436",
             ["A máquina da guerra da Horda anda a todo vapor, $n. Os tempos são de grande necessidade para a Aliança e todos nós precisamos fazer a nossa parte para ajudar."] = "59639744f57566c294774d64cbef1436",
+            ["Bem-vind$Uo:a; à Bastilha Ventobravo, $Ucidadão:cidadã;."] = "b325823-dwarf-male-grim",
         },
         [15353] = {
             ["Feliz Noturnália! Gostou da máscara? Assustadora, né?"] = "3bc518d31131ac14baee97e92ff44f6e",
@@ -11216,7 +11227,7 @@ GossipText = {
             ["<Ruídos de esforço>  Santa rebimboca e válvula de vapor! Socorro!"] = "ptBR-46b5395aabba04b86b4d34a74c8db00a",
         },
         [249713] = {
-            ["Shhh! Você vai revelar meu esconderijo!"] = "ptBR-37adcbe727027bdb736a7ddda20eea6b",
+            ["Shhh! Você vai revelar meu esconderijo!"] = "b296775-human-female-standard",
         },
         [249968] = {
             ["Ah, oi! Estou na correria com o preparo das refeições, se você não se importa."] = "ptBR-b15f68527e27ec237d36f7b65a04bd62",
@@ -13501,9 +13512,25 @@ GossipText = {
         },
     },
     QuestWordingLookup = {
+        ["332-progress"] = {
+            ["Saudações e seja bem-vinda, madame. Já conhece nossos vinhos finos?"] = "332-progress-w1",
+            ["Saudações e seja bem-vindo, cavalheiro. Já conhece nossos vinhos finos?"] = "332-progress",
+        },
         ["3741-complete"] = {
             ["Obrigada por encontrar meu colar, moça... Você é muito legal! Meu gatinho também tá dizendo obrigado. Né, Vinteum?"] = "3741-complete-w1",
             ["Thank you for finding my necklace $G mister : miss; $c... you are very kind!  My kitty thanks you too - isn't that right Effsee?"] = "3741-complete",
+        },
+        ["400-progress"] = {
+            ["Hum? Você parece meio nova para um piloto de máquina de cerco. Mas deixa para lá... Está precisando de algum consertinho?  Bem, pegue um número e pode esperar sentada. Estou ocupado com algumas máquinas e não vou ter tempo para serviço novo até daqui a uns dias.  Hum, você veio aqui para outra coisa?"] = "400-progress-w1",
+            ["Hum? Você parece meio novo para um piloto de máquina de cerco. Mas deixa para lá... Está precisando de algum consertinho?  Bem, pegue um número e pode esperar sentado. Estou ocupado com algumas máquinas e não vou ter tempo para serviço novo até daqui a uns dias.  Hum, você veio aqui para outra coisa?"] = "400-progress",
+        },
+        ["922-progress"] = {
+            ["Olá...  Em que posso ajudá-la?"] = "922-progress",
+            ["Olá...  Em que posso ajudá-lo?"] = "922-progress-w1",
+        },
+        ["968-progress"] = {
+            ["Saudações, senhor.  Posso lhe apresentar os meus tomos?"] = "968-progress",
+            ["Saudações, senhora.  Posso lhe apresentar os meus tomos?"] = "968-progress-w1",
         },
     },
 }
