@@ -1765,6 +1765,18 @@ in the browser (`apps/web/src/lib/broadcast/cache.ts`) and posts only the Broadc
 the player picks it, and a non-English upload that mostly matches English under the same ids is
 refused.
 
+Spoken Manager's **Send What Spoken Collects** sends those rows anonymously through
+`/api/contributions/batch`, with the same per-install and IP limits as gathered lines. A
+shared row fills a missing language and ID. Upload a cache through `/contribute` to replace
+an existing text. The Manager sends them after a logout, when the game writes Spoken's file,
+because a session's cache grows all through it and each upload counts against the limit.
+
+Nobody can be asked about a shared row, so `broadcast_text_share` (migration 0192) keeps the
+install that filled each one and the build it read it from. When a shared row is wrong, that
+names the other rows the install sent; a row still shared has no `build` in `broadcast_text`.
+A share is not checked against English: it holds only the rows new since the last, too few to
+tell a mislabelled cache from a few untranslated rows.
+
 A row's text is replaced only by one from the same or a newer client build, because a hotfix
 edits a row in place and keeps its id. One text can sit under several ids ("What are you
 looking for?" is 4857, 5907 and 6788); they read alike, so whichever matches is as good as the
@@ -1807,7 +1819,7 @@ The packs' own `generated/<lang>/` copies keep loading, for players on an older 
 addon's text outranks them.
 
 **Relinking** (`apps/web/src/lib/broadcast/relink.ts`) upgrades lines as ids arrive. Every cache
-upload runs it for its language. It gives a line with no id the lowest id that reads the same in
+upload runs it for its language, and a share for the rows it filled. It gives a line with no id the lowest id that reads the same in
 one of its languages, then merges duplicates: two lines of one id with the same speakers that
 read the same in every language both have, which is what a moment minted twice before its id
 was known looks like. The line kept is the one named by id, then English, then a language's own,

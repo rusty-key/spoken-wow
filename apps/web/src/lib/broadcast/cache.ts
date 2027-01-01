@@ -5,7 +5,8 @@
  * the rows it was sent in `Cache/ADB/<locale>/DBCache.bin` (and in `DBCache.bin<n>.tmp` while
  * it runs). That is the only place a gossip text's id is written down: no Lua API returns it.
  *
- * Parsed in the browser, so only the rows travel to the server rather than the file.
+ * Parsed on the player's machine so only the rows travel to the server: by the page, and by the
+ * Spoken Manager, which imports this file, so it stays free of Node and of site aliases.
  *
  * The file is a 44-byte header (`XFTH`, u32 version, u32 build, 32-byte hash), then records of
  * a 32-byte header -- `XFTH`, i32 region, i32 pushId, u32 uniqueId, u32 tableHash, u32 recordId,
@@ -18,24 +19,41 @@
 export type CachedBroadcastText = { id: number; text: string; text1: string };
 export type BroadcastCache = { build: number; texts: CachedBroadcastText[] };
 
+export function newestBroadcastByBuild(caches: Iterable<BroadcastCache>): Map<number, CachedBroadcastText[]> {
+  const newest = new Map<number, { build: number; text: CachedBroadcastText }>();
+  for (const { build, texts } of caches) {
+    for (const text of texts) {
+      const seen = newest.get(text.id);
+      if (!seen || build >= seen.build) newest.set(text.id, { build, text });
+    }
+  }
+  const byBuild = new Map<number, CachedBroadcastText[]>();
+  for (const { build, text } of newest.values()) {
+    const group = byBuild.get(build);
+    if (group) group.push(text);
+    else byBuild.set(build, [text]);
+  }
+  return byBuild;
+}
+
 const MAGIC = 0x48544658; // "XFTH" read as a little-endian u32
 const FILE_HEADER = 44;
 const RECORD_HEADER = 32;
 const BROADCAST_TEXT = 0x021826bb;
 const LIVE = 1;
 
-export function parseBroadcastCache(buffer: ArrayBuffer): BroadcastCache {
-  const view = new DataView(buffer);
-  if (buffer.byteLength < FILE_HEADER || view.getUint32(0, true) !== MAGIC) {
+export function parseBroadcastCache(buffer: ArrayBuffer | Uint8Array): BroadcastCache {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.byteLength < FILE_HEADER || view.getUint32(0, true) !== MAGIC) {
     throw new Error("not a DBCache file -- pick DBCache.bin from the Cache/ADB folder");
   }
   const build = view.getUint32(8, true);
-  const bytes = new Uint8Array(buffer);
   const decoder = new TextDecoder("utf-8");
 
   const texts = new Map<number, CachedBroadcastText>();
   let pos = FILE_HEADER;
-  while (pos + RECORD_HEADER <= buffer.byteLength) {
+  while (pos + RECORD_HEADER <= bytes.byteLength) {
     // A file the client was still writing can end mid-record; what came before it is whole.
     if (view.getUint32(pos, true) !== MAGIC) break;
     const tableHash = view.getUint32(pos + 16, true);
@@ -44,7 +62,7 @@ export function parseBroadcastCache(buffer: ArrayBuffer): BroadcastCache {
     const status = view.getUint32(pos + 28, true);
     const start = pos + RECORD_HEADER;
     pos = start + size;
-    if (pos > buffer.byteLength) break;
+    if (pos > bytes.byteLength) break;
     if (tableHash !== BROADCAST_TEXT || status !== LIVE) continue;
 
     const textEnd = bytes.indexOf(0, start);

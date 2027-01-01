@@ -2,6 +2,11 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
+## Unreleased
+
+- **Send What Spoken Collects also shares game text caches.** This helps match NPC
+  greetings across languages. *([anon1231823](https://github.com/anon1231823))*
+
 ## 0.6.0 — 2026-12-31
 
 - **Add Spoken Manager to your Linux applications menu.** Choose Add to Applications when the

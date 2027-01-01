@@ -33,18 +33,25 @@ export type Relinked = { linked: number; merges: [string, string][] };
  * `dryRun` rolls back, for a report of what relinking would do. `lineIds` limits it to those
  * lines, for a test that must not touch the rest. `lang` is what one cache upload can have
  * changed: it links only by that language's text, at a ninth of the cost, and merges only the
- * lines it linked, since only a new id can make two lines one moment.
+ * lines it linked, since only a new id can make two lines one moment. `ids` are the rows a share
+ * added to that language: it links by those alone, where reading every row of the language takes
+ * a second under the lock, and anyone can send a share.
  */
 export async function relinkGossip(
   game: Game,
-  { dryRun = false, lineIds = null, lang = null }: { dryRun?: boolean; lineIds?: string[] | null; lang?: string | null } = {},
+  {
+    dryRun = false,
+    lineIds = null,
+    lang = null,
+    ids = null,
+  }: { dryRun?: boolean; lineIds?: string[] | null; lang?: string | null; ids?: number[] | null } = {},
 ): Promise<Relinked> {
   const client = await db().connect();
   try {
     await client.query("begin");
     // One relink at a time: two would both find the same duplicates.
     await client.query(`select pg_advisory_xact_lock(hashtext('relink_gossip'))`);
-    const linked = await linkByText(game, client, lineIds, lang);
+    const linked = await linkByText(game, client, lineIds, lang, ids);
     const scope = lang === null ? lineIds : linked;
     const merges: [string, string][] = [];
     while (scope === null || scope.length) {
@@ -68,13 +75,15 @@ async function linkByText(
   client: PoolClient,
   lineIds: string[] | null,
   lang: string | null,
+  ids: number[] | null,
 ): Promise<string[]> {
   // Each id's text in both forms and on both sides of a `$g` branch, so the join is on plain
   // values: an expression over both sides would compare every line with every row. Unbranched
   // too, since the client leaves a `$u` branch as it stands.
   const forms = (gender: string, form: string) =>
     `select b."lang", b."broadcastTextId", '${gender}' as "gender", unnest(gossip_readings(${form})) as "shown"
-       from ${tableOf(game, "broadcast_text")} b where b."lang" in (select "lang" from line)`;
+       from ${tableOf(game, "broadcast_text")} b
+      where b."lang" in (select "lang" from line) and ($3::int[] is null or b."broadcastTextId" = any($3))`;
   const { rows } = await client.query<{ lineId: string }>(
     `with line as materialized (
        select l."lineId", l."lang", gossip_norm(${SHOWN}) as "shown",
@@ -98,7 +107,7 @@ async function linkByText(
       order by line."lineId", f."broadcastTextId"
      on conflict do nothing
      returning "lineId"`,
-    [lineIds, lang],
+    [lineIds, lang, ids],
   );
   return rows.map((row) => row.lineId);
 }
