@@ -2913,6 +2913,7 @@ const esES: Dictionary = {
     versionLabel: "Versión ",
     versionWorkflow: "la elige el flujo de publicación",
     viewLog: "Ver el registro",
+    packDiff: "Cambios del paquete",
     waitingForReview: "Esperando revisión",
     wentWrong: "Algo ha ido mal.",
     whyNotApproved: "Por qué no está aprobado",

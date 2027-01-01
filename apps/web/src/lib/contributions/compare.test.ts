@@ -157,6 +157,20 @@ describe("wordDiff", () => {
     expect(wordDiff("Hello, $n.", "Hello, $N.").after).toEqual([{ text: "Hello, $N.", changed: false }]);
   });
 
+  it("marks only the characters that differ in Chinese, which has no spaces", () => {
+    const diff = wordDiff("歡迎，小夥子。$n，你好！", "歡迎，姑娘。$N，你好！");
+    expect(diff.before).toEqual([
+      { text: "歡迎，", changed: false },
+      { text: "小夥子", changed: true },
+      { text: "。$n，你好！", changed: false },
+    ]);
+    expect(diff.after).toEqual([
+      { text: "歡迎，", changed: false },
+      { text: "姑娘", changed: true },
+      { text: "。$N，你好！", changed: false },
+    ]);
+  });
+
   it("marks a swapped word on both sides and keeps each side's spacing", () => {
     const diff = wordDiff("Turn right.\n\nGo.", "Turn left.  Go.");
     expect(diff.before).toEqual([

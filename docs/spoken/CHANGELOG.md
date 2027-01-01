@@ -6,6 +6,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Collect Missing Lines now keeps quests that read differently in your game in every language,** not
   only English. *([eungkyu](https://github.com/eungkyu))*
+- **An NPC you talk to as another line starts no longer greets you over it.**
+  *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.20.0 — 2026-12-31
 

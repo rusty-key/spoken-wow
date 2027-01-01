@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { matchingEnglishLines } from "./EnglishLinePicker";
 
-const line = (lineId: string, english: string, current: string | null = null) => ({ lineId, english, current, stamp: null });
+const line = (lineId: string, english: string, current: string | null = null) => ({ lineId, english, current, wordings: current === null ? [] : [current], stamp: null });
 const LINES = [line("g:a", "Yes, the one he serves is anathema to us."), line("g:b", "Well met, $n.", "잘 만났습니다."), line("g:c", "He serves no one.")];
 const ids = (typed: string) => matchingEnglishLines(LINES, typed).map(({ lineId }) => lineId);
 
