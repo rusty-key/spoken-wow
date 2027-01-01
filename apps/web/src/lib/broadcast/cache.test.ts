@@ -62,6 +62,15 @@ describe("parseBroadcastCache", () => {
     expect(parsed.texts).toEqual([{ id: 4, text: "Grüße, $n.", text1: "Привет" }]);
   });
 
+  it("reads a cache from a Node buffer with a nonzero offset", () => {
+    const raw = cache(70245, [{ table: BROADCAST_TEXT, id: 5, row: textRow("Hola.", "") }]);
+    const padded = Buffer.concat([Buffer.alloc(9), Buffer.from(raw), Buffer.alloc(10)]);
+    expect(parseBroadcastCache(padded.subarray(9, 9 + raw.byteLength))).toEqual({
+      build: 70245,
+      texts: [{ id: 5, text: "Hola.", text1: "" }],
+    });
+  });
+
   it("refuses a file that is not a DBCache", () => {
     expect(() => parseBroadcastCache(new Uint8Array([...Buffer.from("BOMW"), ...new Array(60).fill(0)]).buffer)).toThrow(
       /DBCache/,

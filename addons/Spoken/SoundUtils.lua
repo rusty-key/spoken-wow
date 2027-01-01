@@ -37,7 +37,15 @@ end
 ---@param fadeOut boolean? fade the Dialog channel out rather than cut it
 function SoundUtils:MuteChannel(channel, muted, fadeOut)
     local cvar = CHANNEL_CVARS[channel]
-    if not cvar or (mutedByPlayer[channel] or false) == (muted or false) then
+    if not cvar then
+        return
+    end
+    if (mutedByPlayer[channel] or false) == (muted or false) then
+        -- A channel still fading out can be heard, and a cut asked for meanwhile cannot wait it out.
+        if fade and not fadeOut and channel == "Dialog" then
+            SetCVar(cvar, 0)
+            EndFade()
+        end
         return
     end
     -- Lifting a mute switches the channel on, so holding one the player had off would turn

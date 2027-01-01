@@ -2913,6 +2913,7 @@ const esMX: Dictionary = {
     versionLabel: "Versión ",
     versionWorkflow: "elegida por el flujo de trabajo de publicación",
     viewLog: "Ver el registro",
+    packDiff: "Cambios del paquete",
     waitingForReview: "Esperando revisión",
     wentWrong: "Algo salió mal.",
     whyNotApproved: "Por qué no está aprobada",
