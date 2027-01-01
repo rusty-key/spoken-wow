@@ -769,6 +769,85 @@ if CreateFrame then
     end)
 end
 
+-- What an NPC says in chat right after the player's quest is said with the window gone and, on
+-- Forever, with no GUID in the event. So the window's NPC is noted while it is open, and for a
+-- while after the player's own accept or turn-in what an NPC of that name says is taken as theirs.
+
+-- questID -> { npcID, name, title, fields } of the window it was last seen in.
+local questNPC = {}
+-- The quests just accepted or turned in, newest first: { questID, moment, npc, expires }.
+local expected = {}
+
+--- Remember the NPC whose quest window is open. Creatures only: nothing else speaks in chat.
+function Contribute:NoteQuestNPC()
+    local questID = GetQuestID and NotSecret(GetQuestID())
+    local npcID, name = NPCID(), UnitName and NotSecret(UnitName("npc"))
+    if not (questID and questID > 0 and CoreIsCurrent()) then
+        return
+    end
+    if not (npcID and name) or SharedByPlayer() or NPCKind() ~= "creature" then
+        questNPC[questID] = nil
+        return
+    end
+    local fields = { { "npc", NPCField() } }
+    -- No displays: they cost model work, and the quest's own lines carry them.
+    Observations(fields, true)
+    questNPC[questID] = { npcID = npcID, name = name, title = GetTitleText and NotSecret(GetTitleText()) or "",
+        fields = fields }
+end
+
+--- The player accepted or turned in `questID`: `moment` is "accept" or "complete", and `lasts` how
+--- long the quest's known script runs, nil for none.
+function Contribute:ExpectFollowup(moment, questID, lasts)
+    questID = NotSecret(questID)
+    local npc = questID and questNPC[questID]
+    if npc then
+        table.insert(expected, 1, { questID = questID, moment = moment, npc = npc,
+            expires = GetTime() + math.max(Followup.UNSCRIPTED_SECONDS, lasts or 0) })
+    end
+end
+
+local function ExpectedFrom(sender, guid)
+    for index = #expected, 1, -1 do
+        if expected[index].expires < GetTime() then
+            table.remove(expected, index)
+        end
+    end
+    local npcID = guid and Utils:GetCreatureIDFromGUID(guid)
+    for _, quest in ipairs(expected) do
+        if sender == quest.npc.name and (npcID or quest.npc.npcID) == quest.npc.npcID then
+            return quest
+        end
+    end
+end
+
+--- Keep what an NPC said in chat, where it follows the player's own quest and no export has it. The
+--- event is not gated on the player's follow-up setting: that is about hearing lines.
+function Contribute:GatherFollowup(message, sender, guid)
+    if not expected[1] or not (Spoken.Gather and Spoken.Gather:IsEnabled()) then
+        return
+    end
+    message, sender, guid = NotSecret(message), NotSecret(sender), NotSecret(guid)
+    if not (message and sender) or message == "" or Spoken:IsUnreadable(message) then
+        return
+    end
+    local quest = ExpectedFrom(sender, guid)
+    if not quest or Followup.IsKnown(quest.npc.npcID, message, sender) then
+        return
+    end
+    local fields = BaseFields()
+    fields[#fields + 1] = { "quest", quest.questID }
+    fields[#fields + 1] = { "followup", quest.moment }
+    for _, field in ipairs(quest.npc.fields) do
+        fields[#fields + 1] = field
+    end
+    fields[#fields + 1] = { "title", quest.npc.title }
+    ReaderFields(fields, quest.questID)
+    Spoken.Gather:Add(format("f:%d:%d", quest.npc.npcID,
+        Spoken.Contribute:Checksum(Spoken.Contribute:Detemplate(message))), Spoken.Contribute:Envelope("quests", fields, message))
+    Debug:Record("followup-gathered", format("Kept what %s said after quest %d", sender, quest.questID))
+end
+
 -- Once a model is in, if the same NPC is still on screen: a line gathered while it was loading
 -- was kept without it, so take it again (the same key replaces it); and the model can show the
 -- line is a body its voice is not, so the button asks again.

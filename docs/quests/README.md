@@ -1352,6 +1352,15 @@ is the game's own words, since a voice that should say something else gets an ov
 whose text lost one to the import is kept until the text has it back. In other languages stage
 directions are left out on both sides, as the import takes most out of `text` (`KEEPS_DIRECTIONS`).
 
+It also keeps what a quest's NPC says in chat after the player accepts or turns in the quest
+(`Contribute:GatherFollowup`), with no button, since no window is open by then. The NPC is noted from the
+quest window. For 30 seconds after the player's own accept or turn-in, or longer where the export
+knows a longer script, a message from an NPC of that name is kept as `followup=accept` or
+`followup=complete`; where the event has a GUID, its creature id must agree too. Words `FollowupText.lua` has
+for that NPC in the client's language are left out, and on an English client those of
+`FollowupLines.lua` and `ChatterLines.lua` too; the site drops the rest of what it knows. A line said by someone other than the quest's NPC is not kept, and words the
+NPC said to another player in that time are, for a reviewer to drop.
+
 With collecting on, every quest or gossip window also keeps where its NPC was met, missing line or
 not: a `seen` envelope per NPC (`SeeSpeaker`, beside the lines in `Gather.lua`, at most
 `SEEN_CAP`), naming it and each zone map the player stood in, a town's map walked up to its zone's.
@@ -2003,9 +2012,13 @@ same turn-in happens every few seconds, so nothing is listened for until **this*
 triggers it: `QUEST_TURNED_IN`/`QUEST_ACCEPTED`. The quest's lines stay armed for their longest delay plus ten
 seconds. On an English client a message must then equal a line once `$n`, `$r`, `$c` and `$g…;`
 are filled in for the local player - so a line naming the player cannot match somebody
-else's turn-in - and come from the line's speaker when the chat event carries a GUID. Other
-clients show translated text, so there the speaker's NPC ID is the only evidence: the earliest
-step still armed for that NPC plays, and with no GUID nothing plays. A script step can pick
+else's turn-in - and come from the line's speaker when the chat event carries a GUID. Any other
+client is matched the same way where `FollowupText.lua` has the line in its language
+(`make quests-export-followup-text`, `tts_cli/followup_text.py`: the translations, the lines players sent
+and BroadcastText), either form of a Korean `|1…;…;` ending counting. For a line it lacks, the
+speaker's NPC ID is the only evidence: the earliest such step still armed for that NPC plays, and
+with no GUID nothing plays. A line only `FollowupText.lua` has, in no script, is listened for 30
+seconds after its quest is accepted or turned in. A script step can pick
 one of several texts at random, and the export lists each as its own entry under one `step`,
 so a match consumes every entry of that step. The step is exported rather than inferred from
 speaker and delay because several NPCs of one entry can each say their own line in the same

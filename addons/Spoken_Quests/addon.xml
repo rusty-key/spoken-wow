@@ -36,6 +36,7 @@
     <Include file="Barks.lua"/>
     <Include file="VoiceOver.lua"/>
     <Include file="FollowupLines.lua"/>
+    <Include file="FollowupText.lua"/>
     <Include file="Followup.lua"/>
     <Include file="ChatterLines.lua"/>
     <Include file="Chatter.lua"/>
