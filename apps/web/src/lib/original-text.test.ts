@@ -10,14 +10,14 @@ describe("assertOriginal", () => {
   });
 
   it("names what it refuses and points to the override", () => {
-    const save = () => assertOriginal("[calm] Geht. _orc-male_ Zug.", "deDE", { game: [] });
+    const save = () => assertOriginal("[calm] Geht. _orc-male_ Zug.", { game: [] });
     expect(save).toThrow(OriginalTextError);
     expect(save).toThrow(/^\[calm\] _orc-male_ .*override/);
   });
 
   it("lets a damaged token through only where a player's client showed it", () => {
     const text = "Eres $gdigno:digna de esto.";
-    expect(() => assertOriginal(text, "esES", { game: [] })).toThrow(/\$gdigno:digna/);
-    expect(() => assertOriginal(text, "esES", { game: [], sent: true })).not.toThrow();
+    expect(() => assertOriginal(text, { game: [] })).toThrow(/\$gdigno:digna/);
+    expect(() => assertOriginal(text, { game: [], sent: true })).not.toThrow();
   });
 });

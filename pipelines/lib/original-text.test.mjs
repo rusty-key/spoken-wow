@@ -25,7 +25,7 @@ test("a voice marker is a direction, and a name with underscores in a word is no
 
 test("Blizzard's own stage directions, sounds, item links and parentheses stay", () => {
   for (const text of ["<Der Ork nickt.> Gut.", "Ich <hicks> gehe.", "|cffffffff|Hitem:1:0|h[Linen Cloth]|h|r", "Go (now)!", "*hic*"]) {
-    assert.equal(originalFaults(text, "deDE"), null);
+    assert.equal(originalFaults(text), null);
   }
 });
 
@@ -37,12 +37,20 @@ test("a line may keep as many brackets as the game's own text has, a cue beside 
   assert.deepEqual(found(own).length, 1);
 });
 
-test("a token nothing can read is a fault, and the ones the game fills are not", () => {
-  const tokens = (text, game) => originalFaults(text, "esES", { game })?.tokens ?? [];
+test("a token the addon cannot fill is a fault, and the ones the game fills are not", () => {
+  const tokens = (text, game) => originalFaults(text, { game })?.tokens ?? [];
   assert.deepEqual(tokens("Hola, $N, $C y $R. $gBienvenido:Bienvenida;. Faltan $2113w."), []);
-  assert.deepEqual(tokens("Eres $gdigno:digna de esto."), ["$gdigno:digna"]);
+  assert.deepEqual(tokens("Hola.$B$BVete. $gHERR! HERR:DAME! DAME; LOS!"), []);
+  for (const [text, token] of [
+    ["Eres $gdigno:digna de esto.", "$gdigno:digna"],
+    ["Eres $gdigno:digna de esto. Vete; corre.", "$gdigno:digna"],
+    ["你好，$g兄弟：姐妹；再见。", "$g兄弟：姐妹"],
+    ["Ты $готов:готова; идти?", "$готов:готова"],
+  ]) {
+    assert.deepEqual(tokens(text), [token]);
+  }
 });
 
 test("a damaged token the game's own text has is the game's, in either case", () => {
-  assert.equal(originalFaults("$Nath, phải không?", "viVN", { game: ["$nath, is it?"] }), null);
+  assert.equal(originalFaults("$Nath, phải không?", { game: ["$nath, is it?"] }), null);
 });

@@ -4,7 +4,7 @@
 //
 // CLIENT-SAFE: the edit dialogs ask it before they send.
 
-import { unreadTokens } from "./player-words.mjs";
+import { unfilledTokens } from "./player-words.mjs";
 
 /** The shape of a voice's name, as the site's VOICE_NAME_PATTERN (original-text.test.ts compares them). */
 export const VOICE_NAME = "[a-z0-9]+(?:-[a-z0-9]+)*";
@@ -37,15 +37,18 @@ export function directions(text, game = []) {
   return [...spans(text, "marker"), ...brackets.filter((span) => !blizzards.has(span))].sort((a, b) => a.start - b.start);
 }
 
+/** `$2113w` and `$2oa`: numbers only the client knows, which Blizzard writes and nobody mistypes. */
+const COUNTED = /^\$\d+[A-Za-z]/;
+
 /**
  * What breaks the rule in `text`, or null: `{ directions, tokens }`, each as written. A damaged token
  * in the game's own text, or in one a player's client `sent`, is let through: nobody here can say
  * what it should have been, and the text gate keeps the line unvoiced until it is repaired.
  */
-export function originalFaults(text, lang, { game = [], of, sent = false } = {}) {
+export function originalFaults(text, { game = [], sent = false } = {}) {
   const found = directions(text, game).map((span) => span.found);
   // Without case, which the client ignores in a token: a translator writes the game's `$nath` as `$Nath`.
-  const own = new Set(game.flatMap((words) => unreadTokens(words ?? "", lang, of)).map((token) => token.toLowerCase()));
-  const tokens = sent ? [] : unreadTokens(text ?? "", lang, of).filter((token) => !own.has(token.toLowerCase()));
+  const own = new Set(game.flatMap((words) => unfilledTokens(words ?? "")).map((token) => token.toLowerCase()));
+  const tokens = sent ? [] : unfilledTokens(text ?? "").filter((token) => !COUNTED.test(token) && !own.has(token.toLowerCase()));
   return found.length || tokens.length ? { directions: found, tokens } : null;
 }

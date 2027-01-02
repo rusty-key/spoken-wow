@@ -145,7 +145,7 @@ export async function saveBookText(args: {
       return { ...toVersion(current), wrote: false };
     }
 
-    assertOriginal(text, lang, { game: await pageGameTexts(client, game, args.lineId, lang), of: game, sent: args.sent });
+    assertOriginal(text, { game: await pageGameTexts(client, game, args.lineId, lang), sent: args.sent });
 
     const { rows: maxRows } = await client.query<{ version: string }>(
       `select coalesce(max("version"), 0) as "version" from ${tableOf(game, "book_line")}
@@ -228,7 +228,7 @@ export async function restoreBookText(
       [lineId, lang, version],
     );
     if (!rows[0]) throw new BookMissing(`${lineId} has no version ${version}`);
-    assertOriginal(rows[0].text, lang, { game: await pageGameTexts(client, game, lineId, lang), of: game });
+    assertOriginal(rows[0].text, { game: await pageGameTexts(client, game, lineId, lang) });
 
     const { rows: was } = await client.query<{ version: number }>(
       `update ${tableOf(game, "book_line")} set "isCurrent" = false

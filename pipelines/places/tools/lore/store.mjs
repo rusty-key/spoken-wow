@@ -138,7 +138,7 @@ export async function writeCorpus(entries, lang = BASE_LOCALE) {
 
 /** Warned of and skipped rather than thrown: one bad line would lose the rest of the import. */
 function refused(lineId, text) {
-  const faults = originalFaults(text ?? "", BASE_LOCALE);
+  const faults = originalFaults(text);
   if (!faults) return false;
   console.warn(`warning: ${lineId} not recorded, its text holds ${[...faults.directions, ...faults.tokens].join(" ")}`);
   return true;

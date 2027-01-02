@@ -385,28 +385,19 @@ export function speakQuestTokens(text, lang, playerGender = null, game = DEFAULT
   return speak(text, lang, playerGender, game, TOKEN_CASE.has(lang));
 }
 
-// A language with no words yet can still be asked which tokens are damaged.
-const STAND_IN = (() => {
-  const word = { name: "x", race: "x" };
-  const cases = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, word]));
-  const forms = { ...word, nameGenitive: "x", classPlural: "x", cases };
-  return { m: forms, f: forms, quantity: "x" };
-})();
-/** `$2113w` and `$2oa`: numbers only the client knows, which Blizzard writes and nobody mistypes. */
-const COUNTED = /\$\d+[A-Za-z]+/g;
-const LEFT = new RegExp(String.raw`${DECLENSION.source}\$[^)\n]*\)?|\$[^\s.,!?;。，！？；]{0,40}`, "gu");
+/** The tokens the addon fills. One glued to a letter is broken, save German's and French's s ("$Ns", "$cs"). */
+const FILLED = new RegExp(String.raw`\$[bB]|\$[nNcCrR](?!${GLUED})|\$[nNcC]s(?!\p{L})`, "gu");
+const FILLED_BRANCH = /\$g([^:;]*):([^;]*);/g;
+const sentenceEnds = (text) => text.match(new RegExp(`[${ENDS}]+`, "g"))?.length ?? 0;
+const LEFT = /\$[^\s.,!?;。，！？；]{0,40}/gu;
 
-/**
- * The tokens nothing can read, which the player would see raw: `$gdigno:digna` with its `;` lost,
- * `$g!`, `|3-7($r)`.
- */
-export function unreadTokens(text, lang, game = DEFAULT_GAME) {
-  const forms = playerWordsOf(lang, game) ?? STAND_IN;
-  const left = ["m", "f"].flatMap((reader) => {
-    const read = speak(text, lang, reader, game, TOKEN_CASE.has(lang), forms);
-    return read.replace(COUNTED, "").match(LEFT) ?? [];
-  });
-  return [...new Set(left)];
+/** The tokens the addon cannot fill (Utils:FillPlayerTokens), which the player would see raw: `$gdigno:digna`, `$2oa`. */
+export function unfilledTokens(text) {
+  const left = writtenPlayerTokens(text)
+    // One that lost its `;` runs on to a later sentence's, and the player would read neither.
+    .replace(FILLED_BRANCH, (whole, male, female) => (sentenceEnds(male) === sentenceEnds(female) ? "" : whole))
+    .replace(FILLED, "");
+  return [...new Set(left.match(LEFT))];
 }
 
 // The client prints `|n` as a line break, and `|cAARRGGBB…|r` as the same words in a colour.
@@ -432,8 +423,9 @@ function speakPlurals(text, lang) {
   });
 }
 
-function speak(text, lang, playerGender, game, byToken, forms = playerWordsOf(lang, game)) {
+function speak(text, lang, playerGender, game, byToken) {
   text = speakPlurals(text.replace(LINE_BREAK, "\n").replace(COLOUR, "$1"), lang);
+  const forms = playerWordsOf(lang, game);
   if (!forms) return text;
   text = speakQuantities(text, lang, forms);
   const reader = playerGender === "f" ? "f" : "m";

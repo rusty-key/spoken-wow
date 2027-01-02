@@ -17,6 +17,7 @@ test("a line with a token the addon cannot fill has no words, so the English sta
   assert.equal(writtenLine("La nota pide $2oa bombas."), null);
   assert.equal(writtenLine("Reunimos $2063w piezas."), null);
   assert.equal(writtenLine("Solo cuesta 5$."), null);
+  assert.equal(writtenLine("Eres $gdigno:digna de esto. Vete; corre."), null);
   assert.equal(writtenLine("  "), null);
 });
 

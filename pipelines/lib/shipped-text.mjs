@@ -2,12 +2,9 @@
 // (Text/<lang>.lua), for a player with no voice pack in it: which rows of the database a file holds.
 
 import { compareIds, luaId, luaTableId, quote } from "./lua-text.mjs";
-import { DECLENSION, GLUED, writtenPlayerTokens } from "./player-words.mjs";
+import { DECLENSION, unfilledTokens, writtenPlayerTokens } from "./player-words.mjs";
 
 const MOMENTS = ["accept", "progress", "complete"];
-
-/** The tokens the addon fills. One glued to a letter is broken, save German's and French's s ("$Ns", "$cs"). */
-const FILLED = new RegExp(String.raw`\$g[^:;]*:[^;]*;|\$[bB]|\$[nNcCrR](?!${GLUED})|\$[nNcC]s(?!\p{L})`, "gu");
 
 /** UTF-8 once read as Latin-1 ("menÃ©"), or a character already lost. Portuguese writes "NÃO". */
 const GARBLED = /[ÃÂ][\u0080-\u00BF]|\uFFFD/;
@@ -28,7 +25,7 @@ const titleFault = (name) => fault(name) ?? (name.startsWith("[") ? "tagged" : n
 export function writtenLine(text) {
   if (fault(text)) return null;
   const written = writtenPlayerTokens(String(text ?? "").replace(/\r\n?/g, "\n").replace(/\|n/g, "\n")).trim();
-  return written === "" || written.replace(FILLED, "").includes("$") ? null : written;
+  return written === "" || unfilledTokens(written).length > 0 ? null : written;
 }
 
 /** What a token nobody could fill leaves in words that were spoken: `$g!`, `|3-6(Друид)`. */

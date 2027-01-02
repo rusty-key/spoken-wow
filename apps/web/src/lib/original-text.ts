@@ -1,7 +1,5 @@
 /** pipelines/lib/original-text.mjs, typed. Every save of an original goes through assertOriginal. CLIENT-SAFE. */
 import * as rule from "../../../../pipelines/lib/original-text.mjs";
-import type { Game } from "./game";
-import type { Lang } from "./lang";
 
 type Faults = { directions: string[]; tokens: string[] };
 
@@ -9,8 +7,7 @@ export const voiceMarker = rule.voiceMarker as (slot: string) => string;
 
 export const originalFaults = rule.originalFaults as (
   text: string,
-  lang: Lang,
-  options?: { game?: readonly string[]; of?: Game; sent?: boolean },
+  options?: { game?: readonly string[]; sent?: boolean },
 ) => Faults | null;
 
 /** An original refused for what it holds. The message is the editor's to read. */
@@ -46,11 +43,7 @@ export function refusalOf({ directions, tokens }: Faults): string {
  * @param options.game what the game itself says on this line, whose own brackets and tokens stay
  * @param options.sent the text is what a player's client showed, so its tokens are the game's
  */
-export function assertOriginal(
-  text: string,
-  lang: Lang,
-  { game, of, sent = false }: { game: readonly string[]; of?: Game; sent?: boolean },
-): void {
-  const faults = originalFaults(text, lang, { game, of, sent });
+export function assertOriginal(text: string, { game, sent }: { game: readonly string[]; sent?: boolean }): void {
+  const faults = originalFaults(text, { game, sent });
   if (faults) throw new OriginalTextError(refusalOf(faults));
 }

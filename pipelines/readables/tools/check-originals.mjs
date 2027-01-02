@@ -10,7 +10,6 @@ import pg from "pg";
 import { loadEnv } from "../../lib/env.mjs";
 import { CODES } from "../../lib/locales.mjs";
 import { AWAITING_REPAIR, textFaults, verdict } from "../../lib/original-check.mjs";
-import { playerWordsSql, registerPlayerWordRows } from "../../lib/player-words.mjs";
 
 await loadEnv("readables");
 const url = process.env.DATABASE_URL;
@@ -20,7 +19,6 @@ const pool = new pg.Pool({ connectionString: url });
 const ask = async (sql) => (await pool.query({ text: sql, rowMode: "array" })).rows.map(([value]) => value);
 
 try {
-  registerPlayerWordRows((await pool.query({ text: playerWordsSql("classic"), rowMode: "array" })).rows);
   let stopped = 0;
   for (const section of Object.keys(AWAITING_REPAIR)) {
     for (const lang of CODES) {

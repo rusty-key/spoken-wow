@@ -177,7 +177,7 @@ export async function readNameState(kind) {
  * "refused" is for original-text.mjs's: thrown, one story would end the whole import.
  */
 export async function recordStory({ bossId, lang, text, source = null, origin = "rewritten" }) {
-  if (originalFaults(text, lang)) return "refused";
+  if (originalFaults(text)) return "refused";
   return transaction(async (client) => {
     const { rows } = await client.query(
       `select "version", "isCurrent", "origin", "text" from "boss_line"

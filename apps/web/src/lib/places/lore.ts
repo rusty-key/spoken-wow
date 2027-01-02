@@ -190,8 +190,8 @@ export async function saveLore(args: {
     const short = shortIsManual ? args.short!.trim() : makeShort(full);
 
     // Lore is Spoken's own prose, so no bracket in it is the game's.
-    assertOriginal(full, lang, { game: [], of: game });
-    assertOriginal(short, lang, { game: [], of: game });
+    assertOriginal(full, { game: [] });
+    assertOriginal(short, { game: [] });
 
     const { rows: maxRows } = await client.query<{ version: string }>(
       `select coalesce(max("version"), 0) as "version"
@@ -282,7 +282,8 @@ export async function restoreLore(
       [lineId, version, lang],
     );
     if (!rows[0]) throw new LoreMissing(`${lineId} has no version ${version}`);
-    assertOriginal(rows[0].full, lang, { game: [], of: game });
+    assertOriginal(rows[0].full, { game: [] });
+    assertOriginal(rows[0].short, { game: [] });
 
     const { rows: was } = await client.query<{ version: number }>(
       `update ${tableOf(game, "lore_line")} set "isCurrent" = false

@@ -67,7 +67,7 @@ const SECTIONS = {
   },
   // Spoken's own prose: no bracket in it is the game's.
   places: {
-    lines: (game) => `select "lineId" as "id", "lineId" as "key", "full" as "text"
+    lines: (game) => `select "lineId" as "id", "lineId" as "key", concat_ws(E'\\n', "full", "short") as "text"
                         from ${tableOf(game, "lore_line")} where "lang" = :lang and "isCurrent"`,
     takeKey: `c."lineId"`,
   },
@@ -101,7 +101,7 @@ export async function textFaults(ask, { section, lang, game = DEFAULT_GAME, clip
 
   const faults = [];
   for (const { id, text, game: says } of await read(SECTIONS[section].lines(game))) {
-    const wrong = originalFaults(text, lang, { game: says, of: game });
+    const wrong = originalFaults(text, { game: says });
     if (wrong) faults.push({ id, found: [...wrong.directions, ...wrong.tokens] });
   }
   if (clips) {
@@ -126,7 +126,7 @@ export function verdict(section, lang, faults, awaiting = AWAITING_REPAIR) {
   if (faults.length === 0) {
     return {
       stops: false,
-      message: waits ? `${section} ${lang}: the text is repaired, so take ${lang} out of AWAITING_REPAIR (pipelines/lib/original-check.mjs)` : null,
+      message: waits ? `${section} ${lang}: nothing to repair here. Once no pack of it gets a warning in Classic or Retail, take ${lang} out of AWAITING_REPAIR (pipelines/lib/original-check.mjs)` : null,
     };
   }
   const named = faults.slice(0, NAMED).map(({ id, found }) => `  ${id}: ${[...new Set(found)].join(" ")}`);

@@ -613,8 +613,8 @@ type MomentRow = Pick<CorpusLine, "lineId" | "playerGender" | "fileName" | "ques
  * assertOriginal for a contribution. Where the corpus has nothing on the line yet, the player's text
  * is the only word on what the game says there, so its own brackets are the game's.
  */
-function assertSent(text: string, lang: Lang, known: readonly string[], game: Game): void {
-  assertOriginal(text, lang, { game: known.length > 0 ? known : [text], of: game, sent: true });
+function assertSent(text: string, known: readonly string[]): void {
+  assertOriginal(text, { game: known.length > 0 ? known : [text], sent: true });
 }
 
 /**
@@ -635,7 +635,7 @@ async function insertLine(
 ): Promise<number | null> {
   const english = lang === BASE_LANG;
   const known = await gameTextsOf(client, game, { moment: momentOf(row.lineId), variant: 0, lang });
-  assertSent(template, lang, known, game);
+  assertSent(template, known);
   const skipReason = english ? null : skipReasonFor(template, lang, row.playerGender, game);
   const { rows } = await client.query<{ version: number }>(
     `insert into ${tableOf(game, "quest_line")}
@@ -1061,7 +1061,7 @@ async function insertText(
     origin: "contributed" | "edited";
   },
 ): Promise<void> {
-  assertSent(row.text, row.lang, await pageGameTexts(client, game, row.lineId, row.lang), game);
+  assertSent(row.text, await pageGameTexts(client, game, row.lineId, row.lang));
   const { rowCount } = await client.query(
     `insert into ${tableOf(game, "book_line")}
        ("lineId", "lang", "version", "isCurrent", "origin", "pageId", "bookId", "pageNumber", "pageCount",
@@ -1239,7 +1239,7 @@ export async function resolveContribution(
       }
       // Against what the player sent: a reviewer's edit may not add what the game did not say.
       if (isLang(contribution.locale)) {
-        assertOriginal(edited, contribution.locale, { game: [contribution.text ?? ""], of: game });
+        assertOriginal(edited, { game: [contribution.text ?? ""] });
       }
       await client.query(`update ${tableOf(game, "contribution")} set "text" = $2, "updatedAt" = now() where "id" = $1`, [id, edited]);
       contribution.text = edited;

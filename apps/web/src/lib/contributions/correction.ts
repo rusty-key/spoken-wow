@@ -253,7 +253,7 @@ export async function editCorrectionText(
   }
   const sent = await contributionById(game, id);
   if (sent?.text && isLang(sent.locale) && sent.text !== normalised) {
-    const faults = originalFaults(normalised, sent.locale, { game: [sent.text], of: game });
+    const faults = originalFaults(normalised, { game: [sent.text] });
     if (faults) return { ok: false, reason: "malformed", message: refusalOf(faults) };
   }
   const [changed] = await rewriteWaitingTexts(game, [{ id, text: normalised }]);
