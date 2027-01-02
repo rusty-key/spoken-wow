@@ -12,6 +12,7 @@ import { asSystem } from "@/lib/teams/testing";
 import { upsertResolution } from "@/lib/npc/store";
 import { corpus } from "@/lib/quests/catalogue";
 
+import { resolveContribution } from "./accept";
 import { acceptAsWording, acceptCorrection } from "./correction";
 import { lineStates } from "./known";
 
@@ -81,7 +82,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const lines = `q:${quest}:accept%`;
+  const lines = `q:${quest}:%`;
   await asSystem.query(
     `delete from "activity" where "lineId" like $1
         or ("kind" = 'contribution.resolved'
@@ -220,6 +221,37 @@ describe("acceptAsWording", () => {
     const id = await contribution("enUS", "Hello, $n.");
     const outcome = await acceptAsWording("classic", id, ACCEPTER);
     expect(!outcome.ok && outcome.reason).toBe("not-a-correction");
+  });
+
+  it("adds a text back beside the correction that replaced it", async () => {
+    // esMX q:95216:complete: an alchemist's words were accepted first, then corrected to everyone else's.
+    const meta = { event: "progress" };
+    const progress = `q:${quest}:progress`;
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "fileName",
+          "text", "originalText", "localeText")
+       values ($1, 0, 'enUS', 1, true, 'extracted', 'progress', $2, $3, 'Done?', 'Done?', null)`,
+      [progress, quest, `${quest}-progress`],
+    );
+    const first = await contribution("deDE", "Von einem Alchemisten hätte ich mehr erwartet.", meta);
+    expect((await resolveContribution("classic", first, "accepted", ACCEPTER)).ok).toBe(true);
+    const fix = await contribution("deDE", "Verärgert die Apotheker nicht.", meta);
+    expect((await acceptCorrection("classic", fix, ACCEPTER)).ok).toBe(true);
+
+    expect((await acceptAsWording("classic", first, ACCEPTER)).ok).toBe(true);
+    // Accepted once more, it finds the wording it wrote rather than adding another.
+    expect((await acceptAsWording("classic", first, ACCEPTER)).ok).toBe(true);
+
+    const { rows } = await asSystem.query(
+      `select "lineId", "text" from "quest_line"
+        where "questId" = $1 and "source" = 'progress' and "lang" = 'deDE' and "isCurrent" order by "lineId"`,
+      [quest],
+    );
+    expect(rows).toEqual([
+      { lineId: progress, text: "Verärgert die Apotheker nicht." },
+      { lineId: `${progress}:w1`, text: "Von einem Alchemisten hätte ich mehr erwartet." },
+    ]);
   });
 
   it("refuses a contribution whose NPC has no answer", async () => {
