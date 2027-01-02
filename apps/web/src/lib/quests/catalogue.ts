@@ -89,8 +89,8 @@ async function stampOf(game: Game, lang: Lang): Promise<string> {
   // than the lines': a Retail team reads Classic's corpus for its default flavors.
   const team = await teamOrEnglish(lang);
   // Speakers and NPCs are every language's, so every catalogue moves when any of them do, and so
-  // do English NPC names, which name every speaker (speakerName). Another language
-  // also reads English's rows for display, and its own names.
+  // do English NPC names, which name every speaker. Another language also reads English's rows
+  // for display, and its own names.
   const english = `${versionStamp(tableOf(game, "quest_line"), `"lang" = '${BASE_LANG}'`)} || '/' || ${speakerStamp(game, await gameOfTeam(team))} || '/' ||
     ${versionStamp(tableOf(game, "entity_name"), `"lang" = '${BASE_LANG}' and "kind" in ('creature', 'gameobject', 'item')`)}`;
   const rows = await queryIn<{ stamp: string }>(
@@ -105,9 +105,8 @@ async function stampOf(game: Game, lang: Lang): Promise<string> {
 }
 
 /**
- * The NPC's current English name, which a moderator can correct. A speaker row's own name is the
- * one its client showed, in that client's language and never updated, so it only stands in where
- * English has none, before any other language's.
+ * The NPC's current English name first: a speaker row's own name can be in any client's language,
+ * and a rename never updates it.
  */
 const speakerName = (game: Game) => `coalesce(
     (select en."name" from ${tableOf(game, "entity_name")} en

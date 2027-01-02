@@ -336,15 +336,7 @@ describe("the catalogue", WHOLE_CORPUS, () => {
 describe("a speaker's name", () => {
   it("is the NPC's current English name, not the one its English row was written with", WHOLE_CORPUS, async () => {
     await line([{ npcId: npcIds[0], race: "human", gender: "male", flavor: "warrior" }]);
-    await asSystem.query(
-      `update "entity_name" set "isCurrent" = false where "kind" = 'creature' and "entityId" = $1 and "lang" = 'enUS'`,
-      [String(npcIds[0])],
-    );
-    await asSystem.query(
-      `insert into "entity_name" ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name")
-       values ('creature', $1, 'enUS', 99, true, 'edited', 'Renamed Speaker')`,
-      [String(npcIds[0])],
-    );
+    await asSystem.query(`select "entity_name_set"('creature', $1, 'enUS', 'Renamed Speaker')`, [String(npcIds[0])]);
 
     const listed = (await corpus()).lines.filter((candidate) => candidate.lineId === lineId);
     expect(listed.map((l) => l.npcName)).toEqual(["Renamed Speaker"]);
