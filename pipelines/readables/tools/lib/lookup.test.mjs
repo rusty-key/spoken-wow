@@ -333,3 +333,9 @@ test("a page shipped as sentence pieces lists their lengths", () => {
   const lua = packLua("enUS", [{ pageId: 7, file: "7", durationSec: 9, wordTimes: null, text: null, shownText: null, pieces: "4 5" }]);
   assert.ok(lua.includes('[7] = { file = "7", len = 9, pieces = "4 5" },'), lua);
 });
+
+test("a clip whose words and page both hold a raw token ships no words", () => {
+  const raw = "Eres $gdigno:digna de esto.";
+  const lua = packLua("esES", [{ pageId: 15, file: "15", durationSec: 2.5, text: raw, shownText: raw }]);
+  assert.equal(lua.includes("digno"), false);
+});

@@ -387,8 +387,9 @@ export function speakQuestTokens(text, lang, playerGender = null, game = DEFAULT
 
 /** The tokens the addon fills. One glued to a letter is broken, save German's and French's s ("$Ns", "$cs"). */
 const FILLED = new RegExp(String.raw`\$[bB]|\$[nNcCrR](?!${GLUED})|\$[nNcC]s(?!\p{L})`, "gu");
-const FILLED_BRANCH = /\$g([^:;]*):([^;]*);/g;
-const SENTENCE_ENDS = new RegExp(`[${ENDS}]+`, "g");
+const FILLED_BRANCH = /\$[gG]([^:;]*):([^;]*);/g;
+/** Not the mark that closes a branch's side: "Sr.", "HERR!". */
+const SENTENCE_ENDS = new RegExp(String.raw`[${ENDS}]+(?=\s*[^\s${ENDS}])`, "g");
 const sentenceEnds = (text) => text.match(SENTENCE_ENDS)?.length ?? 0;
 const LEFT = /\$[^\s.,!?;。，！？；]{0,40}/gu;
 

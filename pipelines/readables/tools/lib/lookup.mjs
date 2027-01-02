@@ -133,7 +133,7 @@ export function packLua(lang, clips, entries = null, content = [], game = DEFAUL
     // the addon can tell "unknown" from "short" and fall back to its own timer.
     const len = row.durationSec === null ? 0 : row.durationSec;
     // English's too, about 440 KB more, or an English reader sees Books.lua over a newer voice.
-    const words = captionWords(row.shownText) ?? (row.text == null ? null : shownPage(row.text, lang, game));
+    const words = captionWords(row.shownText) ?? captionWords(row.text && shownPage(row.text, lang, game));
     const text = words ? `, text = ${quote(words)}` : "";
     // Absent for a take with no times: the captions then estimate.
     const times = row.wordTimes ? `, times = ${quote(packTimes(row.wordTimes))}` : "";
