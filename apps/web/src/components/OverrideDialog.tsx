@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useLang, usePlace } from "@/components/LangProvider";
+import SpokenTextEditor from "@/components/SpokenTextEditor";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import {
@@ -108,7 +109,7 @@ export default function OverrideDialog({ line, s3 = false, onSaved, onRewritten,
 
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t.title}</DialogTitle>
           <DialogDescription>{t.body}</DialogDescription>
@@ -118,14 +119,7 @@ export default function OverrideDialog({ line, s3 = false, onSaved, onRewritten,
           <label htmlFor="override-text" className="text-muted-foreground text-xs">
             {fill(t.spokenText, { npc: line.npcName, file: line.audioPath })}
           </label>
-          <textarea
-            id="override-text"
-            autoFocus
-            rows={6}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            className="border-input bg-transparent focus-visible:ring-ring/50 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-[3px] focus-visible:outline-none"
-          />
+          <SpokenTextEditor id="override-text" value={draft} onChange={setDraft} />
         </div>
 
         {line.override && (

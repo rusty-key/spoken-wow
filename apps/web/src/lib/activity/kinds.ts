@@ -91,8 +91,12 @@ export type ActivityDetail = {
   "text.retired": { version: number };
   "story.archived": ApiAuditDetail;
   "story.unarchived": ApiAuditDetail;
+  /** Which tellers were switched on and off, each as "orc-male". */
+  "story.tellers": { on: string[]; off: string[] };
   /** An admin deleted a line's text in the language, `versions` rows of it. */
   "line.deleted": { versions: number };
+  /** An admin undid that delete. */
+  "line.undeleted": Record<string, never>;
   /** A team's language's player words, each reader's as "name / race"; null where it has none. */
   "text.player_words": { before: string | null; after: string | null };
   "name.edited": { version: number; name?: string; note?: string | null } & ApiAuditDetail;

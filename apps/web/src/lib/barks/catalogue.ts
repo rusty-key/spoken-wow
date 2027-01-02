@@ -6,7 +6,7 @@ import "server-only";
 
 import { barkFileName, barkLineId, parseBarkLineId } from "@/lib/contributions/naming";
 import { DEFAULT_GAME } from "@/lib/game";
-import { spokenHashes } from "@/lib/generation/files";
+import { saysNow } from "@/lib/generation/files";
 import { currentConfig } from "@/lib/generation/settings";
 import type { Lang } from "@/lib/lang";
 import { sectionContext, type SearchContext } from "@/lib/places/catalogue";
@@ -77,12 +77,13 @@ export async function barkCatalogue(lang: Lang, gameFile?: number): Promise<Bark
   return rows.map(entryOf);
 }
 
-/** The catalogue with the hash a current take of each bark may carry, in any layout. */
+/** The catalogue, each bark able to tell whether a take still says it. */
 export async function voicedCatalogue(lang: Lang): Promise<VoicedBark[]> {
   const [entries, config] = await Promise.all([barkCatalogue(lang), currentConfig(lang)]);
   return entries.map((entry) => ({
     ...entry,
-    hashes: entry.voice ? spokenHashes(entry, lang, config.raceTags) : [],
+    isSaidBy: ({ provider, modelId, textHash }) =>
+      entry.voice !== null && saysNow({ provider, modelId, spokenHash: textHash }, entry, lang, config.raceTags),
   }));
 }
 

@@ -1,0 +1,7 @@
+<Bindings>
+    <!--
+        Bound by the player: the line goes to /say, so no key may do it unasked. A key press is one of the
+        two ways the game lets an addon speak, the other being a click.
+    -->
+    <Binding name="SPOKEN_STORIES_TELL" category="BINDING_HEADER_SPOKEN">SpokenStoriesAddon:Tell()</Binding>
+</Bindings>

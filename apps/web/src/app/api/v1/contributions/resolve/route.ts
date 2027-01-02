@@ -6,7 +6,7 @@ import { mayIgnore } from "@/lib/permissions";
 import { gameOf } from "@/lib/teams/store";
 import { withToken } from "@/lib/text-api/guard";
 import { invalid } from "@/lib/text-api/respond";
-import { decisionOf, fieldsOf, idOf } from "@/lib/text-api/triage";
+import { decisionOf, fieldsOf, idOf, MISFILED } from "@/lib/text-api/triage";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +31,9 @@ export async function POST(request: Request) {
       // Accepting one as a new line writes nothing and still marks it accepted, losing the player's text.
       const states = await lineStates(game, rows);
       rows.forEach((row, index) => {
-        if (states[index].kind === "changed") results.set(Number(row.id), { ok: false, error: CORRECTION });
+        const state = states[index];
+        if (state.kind === "changed") results.set(Number(row.id), { ok: false, error: CORRECTION });
+        if (state.kind === "known" && state.misfiled) results.set(Number(row.id), { ok: false, error: MISFILED });
       });
     }
     const own = rows.map((row) => Number(row.id)).filter((id) => !results.has(id));

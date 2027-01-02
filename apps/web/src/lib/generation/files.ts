@@ -23,7 +23,8 @@ import { FALLBACK, fromFileShape, type GenerationConfig } from "./config";
 import { directionFor, hasPreviouslyLiteralMarker, segmentDirection, segments, slotOf, type Segment } from "./narration";
 import { endsPartWithColon } from "./fish-tts";
 import { applyPronunciation } from "./pronunciation";
-import { LAYOUTS, type Layout } from "./layout";
+import { layoutOf, type Layout } from "./layout";
+import type { TakeProvider } from "./providers";
 import { SHAPE } from "./speakers/shape";
 import { spokenHash } from "./spoken-hash";
 
@@ -142,9 +143,18 @@ export function spokenFor(
   return shapedText(line.text, lang, { voice: line.voice ?? "", playerGender: null }, layout, raceTags, undefined);
 }
 
-/** The hash a current take of such a line may carry, in every layout. */
-export function spokenHashes(line: { text: string; voice: string | null }, lang: Lang, raceTags: Record<string, string>): string[] {
-  return LAYOUTS.map((layout) => spokenHash(spokenFor(line, lang, layout, raceTags)));
+/**
+ * Whether a take says what its own generator would be sent for the line now. Another generator's
+ * text must not count: VoiceStudio is sent no cues, so a line given a [sighs] would still match.
+ */
+export function saysNow(
+  take: { provider: TakeProvider; modelId: string | null; spokenHash: string | null },
+  line: { text: string; voice: string | null },
+  lang: Lang,
+  raceTags: Record<string, string>,
+): boolean {
+  const layout = layoutOf(take.provider, take.modelId);
+  return layout !== "import" && spokenHash(spokenFor(line, lang, layout, raceTags)) === take.spokenHash;
 }
 
 /**

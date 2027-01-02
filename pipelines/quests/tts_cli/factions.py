@@ -26,7 +26,8 @@ import json
 import os
 import re
 
-from tts_cli.naming import CHATTER, every_line, split_player_gender_prefix, subfolder_from_line_id
+from tts_cli.naming import (ALIASED_FOLDERS, CHATTER, every_line, split_player_gender_prefix,
+                            subfolder_from_line_id)
 
 DEFAULT_FACTIONS_PATH = "corpus/factions.json"
 DEFAULT_COMPENDIUM_PATH = os.path.normpath(os.path.join(
@@ -125,8 +126,8 @@ def pack_stems(corpus: dict, sides: dict, pack: str, aliases: dict = None) -> se
     A file addressed by lines in two packs is shared, not duplicated and not dropped: being
     generous costs a player megabytes, and being strict costs them a line that never plays.
 
-    `aliases` is GossipAliases ({stem: [stems]}, tts_cli/gossip_text.py): a gossip file's
-    aliases ship beside it, since the addon plays one when the file itself has no take, and a
+    `aliases` is GossipAliases ({stem: [stems]}, tts_cli/gossip_text.py): a gossip or chat
+    file's aliases ship beside it, since the addon plays one when the file itself has no take, and a
     merged line's file is only reachable that way.
 
     A stem's player-gender forms ship with it, whichever form the corpus names: the addon tries a
@@ -150,6 +151,6 @@ def pack_stems(corpus: dict, sides: dict, pack: str, aliases: dict = None) -> se
     for stem in list(stems):
         folder, name = stem.split("/", 1)
         plain = split_player_gender_prefix(name)[1]
-        files = [plain, *((aliases or {}).get(plain, ()) if folder == "gossip" else ())]
+        files = [plain, *((aliases or {}).get(plain, ()) if folder in ALIASED_FOLDERS else ())]
         stems.update(f"{folder}/{prefix}{file}" for file in files for prefix in ("", "m-", "f-"))
     return stems

@@ -1,0 +1,22 @@
+!SPOKEN1 quests
+addon=SpokenQuests/
+build=1.60.1/70338
+locale=enUS
+pack=enUS
+packVersion=1.2.1
+quest=900
+followup=complete
+npc=500 Marshal Test
+kind=creature
+sex=2
+creature=Humanoid
+title=A Test Quest
+shown=1
+reader=Tester
+readerClass=Paladin
+readerRace=Dwarf
+readerSex=2
+text<<
+The Light go with you, Tester.
+>>
+sum=1114252966

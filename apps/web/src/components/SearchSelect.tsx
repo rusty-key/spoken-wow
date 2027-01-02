@@ -6,7 +6,7 @@
  * missing option, in the same popover, so a refusal or a question about it shows where it was asked.
  */
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 
 import { LiteButton, ROW_BUTTON } from "@/components/LiteControls";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -31,6 +31,10 @@ export default function SearchSelect({
   create,
   disabled,
   className,
+  trigger,
+  defaultOpen = false,
+  modal,
+  onCloseAutoFocus,
   onChange,
 }: {
   value: string | null;
@@ -45,10 +49,16 @@ export default function SearchSelect({
   disabled?: boolean;
   /** The trigger's width. */
   className?: string;
+  /** Opens the list in place of the button. */
+  trigger?: ReactElement;
+  defaultOpen?: boolean;
+  /** Needed inside a Dialog, whose scroll lock otherwise stops the wheel over the list. */
+  modal?: boolean;
+  onCloseAutoFocus?: (event: Event) => void;
   onChange: (value: string | null) => void;
 }) {
   const words = useUiText().common;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [making, setMaking] = useState(false);
   const toggle = (next: boolean) => {
     setOpen(next);
@@ -59,25 +69,32 @@ export default function SearchSelect({
     if (next !== value) onChange(next);
   };
   return (
-    <Popover open={open} onOpenChange={toggle}>
+    <Popover open={open} onOpenChange={toggle} modal={modal}>
       <PopoverTrigger asChild>
-        <LiteButton
-          role="combobox"
-          aria-expanded={open}
-          disabled={disabled}
-          className={cn(ROW_BUTTON, "justify-between font-normal", className)}
-        >
-          <span className={cn("truncate", value === null && "text-muted-foreground")}>
-            {label ?? value ?? placeholder}
-          </span>
-          <ChevronsUpDown className="size-3.5 shrink-0 opacity-50" />
-        </LiteButton>
+        {trigger ?? (
+          <LiteButton
+            role="combobox"
+            aria-expanded={open}
+            disabled={disabled}
+            className={cn(ROW_BUTTON, "justify-between font-normal", className)}
+          >
+            <span className={cn("truncate", value === null && "text-muted-foreground")}>
+              {label ?? value ?? placeholder}
+            </span>
+            <ChevronsUpDown className="size-3.5 shrink-0 opacity-50" />
+          </LiteButton>
+        )}
       </PopoverTrigger>
-      <PopoverContent align="start" className={cn("w-60", making ? "p-2" : "p-0")}>
+      <PopoverContent
+        align="start"
+        className={cn("w-60", making ? "p-2" : "p-0")}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         {making && create?.form ? (
           create.form(() => toggle(false))
         ) : (
-          <Command>
+          // A value that is no option selects no row, and Enter would do nothing.
+          <Command defaultValue={value !== null && options.includes(value) ? value : undefined}>
             <CommandInput placeholder={words.search} className="h-8 text-xs" />
             <CommandList>
               <CommandEmpty className="py-3 text-center text-xs">{words.nothingMatches}</CommandEmpty>

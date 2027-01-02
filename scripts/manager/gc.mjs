@@ -1,5 +1,5 @@
 // Deletes what no recent manifest needs. Run by hand (make manager-gc), never by publish.
-import { eachLimit, listedPacks, readIndexes } from "./publish.mjs";
+import { eachLimit, listedPacks, PREVIEW_INDEX, readIndexes, readSigned } from "./publish.mjs";
 import { openJson, publicKeyOf } from "./sign.mjs";
 
 export const KEEP_REVS = 10;
@@ -21,8 +21,9 @@ export async function gc({ store, signingKey, now = new Date(), dryRun = false, 
     return { deleted: [] };
   }
   // A team's pack is live in index-v2.json alone, and index.json can lag it after a failed
-  // publish, so what either lists is live.
-  const indexes = [legacy, ...(current ? [current] : [])].map((index) => index.value);
+  // publish, so what either lists is live. A preview can wait past KEEP_DAYS for its approval.
+  const preview = await readSigned(store, PREVIEW_INDEX, publicKey);
+  const indexes = [legacy, current, preview].filter(Boolean).map((index) => index.value);
   const live = new Set(indexes.flatMap((index) => Object.entries(listedPacks(index)).map(([pack, entry]) => `${pack}/${entry.rev}`)));
 
   const revsByPack = new Map();

@@ -805,6 +805,7 @@ Expect("...over DialogueUI's window", box and box.frame:GetParent(), DUI)
 box.frame:Hide()
 
 world.questID = 102
+stub.FireEvent("QUEST_DETAIL")
 DUI:HandleQuestDetail()
 Expect("a quest no pack voices keeps the icon in the row, in full, to contribute",
     tostring(icon:IsShown() and icon:GetAlpha()) .. " " .. tostring(corner.missing), "1 true")

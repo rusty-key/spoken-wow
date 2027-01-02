@@ -103,7 +103,7 @@ async function setup(o: Options = {}) {
     secretBox: box
   })
   svc.games = [game]
-  svc.channel = { generatedAt: '2026-11-01T00:00:00.000Z', packs: {}, languages: {} }
+  svc.channel = svc.stable = { generatedAt: '2026-11-01T00:00:00.000Z', packs: {}, languages: {} }
   // These tests set the index by hand; 'the channel behind rows and a run' below goes through the real fetch.
   svc.refreshChannel = async () => {
     site.channelRefreshes++
@@ -511,7 +511,7 @@ describe('rows', () => {
     let rows = await h.svc.contributor.rows(h.game.id, 'deDE', 'curseforge')
     expect(rows.find((r) => r.folder === PLACES)?.state).toBe('update-first')
     expect(rows.find((r) => r.folder === READABLES)?.state).toBe('unreleased')
-    h.svc.channel = null
+    h.svc.channel = h.svc.stable = null
     rows = await h.svc.contributor.rows(h.game.id, 'deDE', 'curseforge')
     expect(rows.find((r) => r.folder === READABLES)?.state).toBe('update-first')
   })

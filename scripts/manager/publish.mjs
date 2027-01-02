@@ -17,6 +17,9 @@
 // STAGING. A release of a team that is not official stages: publish({ stage: true }) uploads
 // blobs and manifests and writes neither index. promote() lists what it staged once a site owner
 // approves it, and delist() takes a pack out of both indexes.
+//
+// PREVIEW. publish({ preview: true }) stages, and lists what it staged in index-preview.json, which
+// only a Manager set to the Preview channel reads. promote() and withdraw() take it out again.
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -45,10 +48,13 @@ export function minSpokenFor(folder, section, minSpoken, minSpokenTeam) {
 
 export const IMMUTABLE = "public, max-age=31536000, immutable";
 export const INDEX_CACHE = "public, max-age=60";
+export const PREVIEW_INDEX = "index-preview.json";
 
 // A sync or pull that came up short looks like a pack losing its clips, and players would lose them.
 const MAX_REMOVED_FILES = 5;
 const MAX_REMOVED_SHARE = 0.05;
+// Archiving one story or switching a teller off takes more than that from so small a pack.
+const SHRINKS = new Set(["stories"]);
 
 export function compareVersions(a, b) {
   const x = a.split(".").map(Number);
@@ -246,7 +252,9 @@ function nextVersion(liveVersions, stagedVersions, bump) {
 // `autoNotes`, a release given none lists its changes instead.
 // With `stage`, it uploads the blobs and manifests and writes no index: it returns `staged`, the
 // entries promote() lists once a site owner approves them (docs/platform/TEAMS.md, *Releases*).
-export async function publish({ store, packs: allPacks, languages = [], notes = null, autoNotes = false, distDir, signingKey, minSpoken, minSpokenTeam, latestSpoken, cache, now = new Date(), dryRun = false, allowRemovals = false, onlyPresent = false, bump = null, stage = false, archiveUrl, fetchImpl = fetch, log = console.log, questSides = () => ({}), reportPath }) {
+// With `preview` it stages and lists them for the Preview channel. Such a pack may need a Spoken
+// that is only out as a beta; promote() holds it back until the stable one is.
+export async function publish({ store, packs: allPacks, languages = [], notes = null, autoNotes = false, distDir, signingKey, minSpoken, minSpokenTeam, latestSpoken, cache, now = new Date(), dryRun = false, allowRemovals = false, onlyPresent = false, bump = null, preview = false, stage = preview, archiveUrl, fetchImpl = fetch, log = console.log, questSides = () => ({}), reportPath }) {
   const publicKey = publicKeyOf(signingKey);
   // The bucket's name is masked in CI logs; this says which channel a run signed for.
   log(`signing with ${publicKey}`);
@@ -269,9 +277,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     if (newer) throw new Error(`dist/${folder} is older than its zip: rebuild it (make ${build})`);
     const needs = minSpokenFor(folder, section, minSpoken, minSpokenTeam);
     needsSpoken.set(folder, needs);
-    if (compareVersions(needs, latestSpoken) > 0) {
-      throw new Error(`${folder} needs Spoken ${needs}, but the latest release is ${latestSpoken}`);
-    }
+    if (!preview) checkSpoken(folder, needs, latestSpoken);
   }
 
   const { legacy, current, record, addons } = await readIndexes(store, publicKey);
@@ -324,7 +330,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
 
   const blocked = [];
   for (const [i, { folder, before: count, diff, paths }] of diffs.entries()) {
-    const { files, before, requires, fromToc, entry, fields } = candidates[i];
+    const { given, files, before, requires, fromToc, entry, fields } = candidates[i];
     const requirementsChanged = Boolean(entry && entry.requires.Spoken !== requires.Spoken);
     if (diff.same && entry && !requirementsChanged) {
       if (V2_FIELDS.some((key) => canonical(entry[key] ?? null) !== canonical(fields[key] ?? null))) {
@@ -339,7 +345,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     // The build and the comparison read the same faction data, so a bad export's moves pass the
     // loss check: this line is where whoever releases can see them.
     for (const [to, moved] of movedFiles(paths)) log(`${folder}: ${moved} files moved to ${to}`);
-    if (!allowRemovals && diff.lost > MAX_REMOVED_FILES && diff.lost > count * MAX_REMOVED_SHARE) {
+    if (!allowRemovals && !SHRINKS.has(given.section) && diff.lost > MAX_REMOVED_FILES && diff.lost > count * MAX_REMOVED_SHARE) {
       blocked.push(`${folder} would lose ${diff.lost} of its ${count} files`);
     }
     changes.push({ folder, files, requires, fromToc, before, requirementsChanged });
@@ -379,7 +385,13 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
   // Files unchanged, but a team renamed or made official, or a language renamed.
   const relabelled = Object.keys(retagged).length > 0
     || canonical(listedLanguages({ ...live, ...retagged }, record, named)) !== canonical(record.languages ?? {});
-  if (dryRun || (changes.length === 0 && !behind && !relabelled)) return stage ? { ...result, staged: { version, notes: null, packs: {}, languages: {} } } : result;
+  // The packs built here end their older previews, an unchanged one's too: its preview holds files
+  // this build no longer has.
+  const built = new Set(packs.map((p) => p.folder));
+  const replacePreviews = (add, languages) => editPreview({ store, signingKey, now, live, languages, drop: (folder) => built.has(folder), add });
+  const unchanged = changes.length === 0 && !behind && !relabelled;
+  if (unchanged && !dryRun) await replacePreviews();
+  if (dryRun || unchanged) return stage ? { ...result, staged: { version, notes: null, packs: {}, languages: {} } } : result;
 
   let done = 0;
   await eachLimit([...blobs], 16, async ([sha, b]) => {
@@ -419,12 +431,59 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     );
     const stagedLanguages = Object.fromEntries(Object.entries(named).filter(([code]) => Object.values(staged).some((e) => e.lang === code)));
     const folders = Object.keys(staged);
-    log(folders.length > 0 ? `staged ${rev ?? "new metadata"} for ${folders.join(", ")}; no index changed` : "nothing to stage");
-    return { ...result, rev, staged: { version, notes: releaseNotes, packs: staged, languages: stagedLanguages } };
+    log(folders.length > 0 ? `staged ${rev ?? "new metadata"} for ${folders.join(", ")}; players see no change` : "nothing to stage");
+    await replacePreviews(preview ? entries : {}, stagedLanguages);
+    if (preview && folders.length > 0) log(`${PREVIEW_INDEX} now lists ${folders.join(", ")}`);
+    return { ...result, rev, staged: { version, notes: releaseNotes, packs: staged, languages: stagedLanguages, ...(preview ? { preview: true } : {}) } };
   }
   await writeIndexes({ store, signingKey, now, read: { legacy, current, record, addons }, packs: { ...live, ...entries }, languages: named });
   log(rev ? `index.json now at ${rev} for ${result.changed.join(", ")}` : "the indexes brought up to date");
+  // Players have the release already, so a failure here must not fail it.
+  await replacePreviews().catch((err) => log(`${PREVIEW_INDEX} still lists the older preview: ${err.message}`));
   return { ...result, rev };
+}
+
+/** An index's write, conditional on what was read, so two writers racing cannot both win. */
+const indexOpts = (was) => ({
+  contentType: "application/json", cacheControl: INDEX_CACHE,
+  ...(was ? { ifMatch: was.etag } : { ifNoneMatch: "*" }),
+});
+
+/**
+ * Rewrites index-preview.json without the packs `drop` picks and with those in `add`, leaving out
+ * each that is no newer than the `live` one. Writes nothing when the packs stay as they were.
+ */
+async function editPreview({ store, signingKey, now, live, languages = {}, drop = () => false, add = {} }) {
+  const read = await readSigned(store, PREVIEW_INDEX, publicKeyOf(signingKey));
+  const record = read?.value ?? { packs: {}, languages: {} };
+  const before = listedPacks(record);
+  const kept = Object.fromEntries(Object.entries(before).filter(([folder, entry]) => !drop(folder, entry)));
+  const packs = Object.fromEntries(Object.entries({ ...kept, ...add }).filter(([folder, entry]) => !(live[folder]?.rev >= entry.rev)));
+  if (canonical(packs) === canonical(before)) return;
+  const next = { generatedAt: now.toISOString(), ...packLists(packs, record), languages: listedLanguages(packs, record, languages) };
+  await store.put(PREVIEW_INDEX, sealJson(next, signingKey).text, indexOpts(read));
+}
+
+/**
+ * Takes a previewed release, as publish({ preview: true }) returned it, off the Preview channel. A
+ * pack previewed again since stays: its entry is another rev's.
+ */
+export async function withdraw({ store, signingKey, staged, now = new Date(), log = console.log }) {
+  const { read } = await openChannel(store, signingKey, log);
+  const withdrawn = [];
+  await editPreview({
+    store, signingKey, now, live: listedPacks(read.record),
+    drop: (folder, entry) => {
+      const ours = entry.rev === staged.packs?.[folder]?.rev;
+      if (ours) withdrawn.push(folder);
+      return ours;
+    },
+  });
+  return { withdrawn };
+}
+
+function checkSpoken(folder, needs, latest) {
+  if (compareVersions(needs, latest) > 0) throw new Error(`${folder} needs Spoken ${needs}, but the latest release is ${latest}`);
 }
 
 /** promote's and delist's start: the channel they sign for, said, and both indexes as they stand. */
@@ -459,10 +518,6 @@ function listedLanguages(packs, record, languages) {
 export async function writeIndexes({ store, signingKey, now, read: { legacy, current, record, addons }, packs, languages = {} }) {
   const nextLanguages = listedLanguages(packs, record, languages);
   const generatedAt = now.toISOString();
-  const indexOpts = (was) => ({
-    contentType: "application/json", cacheControl: INDEX_CACHE,
-    ...(was ? { ifMatch: was.etag } : { ifNoneMatch: "*" }),
-  });
   // The spread keeps whatever else each index holds; Spoken's own zips are index.json's.
   const v2 = { ...record, generatedAt, ...packLists(packs, record), addons, languages: nextLanguages };
   await store.put("index-v2.json", sealJson(v2, signingKey).text, indexOpts(current));
@@ -480,14 +535,19 @@ export async function writeIndexes({ store, signingKey, now, read: { legacy, cur
  * Lists a staged release, as publish({ stage: true }) returned it, in both indexes. Refuses a pack
  * whose live rev is neither the one it was staged over nor its own, since listing it would undo a
  * newer version, and one whose manifest is not on the channel as staged. Nothing is written unless every pack passes.
+ * `latestSpoken` reads the newest stable Spoken, asked for a previewed release alone: any other was
+ * held to it when it was staged.
  */
-export async function promote({ store, signingKey, staged, now = new Date(), log = console.log }) {
+export async function promote({ store, signingKey, staged, latestSpoken = latestSpokenRelease, now = new Date(), log = console.log }) {
   const { publicKey, read } = await openChannel(store, signingKey, log);
   const live = listedPacks(read.record);
   const entries = {};
+  const spoken = staged.preview ? await latestSpoken() : null;
   for (const [folder, { baseRev = null, ...entry }] of Object.entries(staged.packs ?? {})) {
     if (!PACK_ID.test(folder)) throw new Error(`${folder} is not a pack id the manager accepts`);
     checkGame(folder, entry, live[folder]);
+    const needs = entry.requires?.Spoken.replace(/^>=/, "");
+    if (spoken && needs) checkSpoken(folder, needs, spoken);
     // Live at the staged rev already: a promotion whose index.json write failed, run again to finish it.
     const liveRev = live[folder]?.rev ?? null;
     if (liveRev !== baseRev && liveRev !== entry.rev) {
@@ -505,10 +565,15 @@ export async function promote({ store, signingKey, staged, now = new Date(), log
   }
   await writeIndexes({ store, signingKey, now, read, packs: { ...live, ...entries }, languages: staged.languages ?? {} });
   log(`index-v2.json now lists ${promoted.join(", ")}`);
+  if (staged.preview) {
+    // Players have it already, and a Manager prefers the live pack to a preview of the same rev.
+    await editPreview({ store, signingKey, now, live: { ...live, ...entries } })
+      .catch((err) => log(`${PREVIEW_INDEX} still lists it until the next preview: ${err.message}`));
+  }
   return { promoted };
 }
 
-/** Takes `folders` out of both indexes. Their manifests and blobs stay, as nothing deletes them. */
+/** Takes `folders` out of both indexes and off the Preview channel. Their manifests and blobs stay, as nothing deletes them. */
 export async function delist({ store, signingKey, folders, now = new Date(), log = console.log }) {
   const { read } = await openChannel(store, signingKey, log);
   const packs = listedPacks(read.record);
@@ -524,5 +589,6 @@ export async function delist({ store, signingKey, folders, now = new Date(), log
   // With nothing to take out, index.json may still list what an earlier delisting failed to write.
   const behind = canonical(legacyPacks(packs)) !== canonical(read.legacy?.value.packs ?? {});
   if (delisted.length > 0 || behind) await writeIndexes({ store, signingKey, now, read, packs });
+  await editPreview({ store, signingKey, now, live: packs, drop: (folder) => folders.includes(folder) });
   return { delisted };
 }

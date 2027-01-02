@@ -152,9 +152,157 @@ Expect("a voiced line in other words is gathered", Gather:Count(), 4)
 Expect("...as shown, with who read it beside it, for the site to put the token back",
     ((_G.SpokenContributionsDB.Lines[4] or {}).envelope or ""):find("\nreader=Tester\n.*Kill seven of them, Tester%.") ~= nil, true)
 Expect("...and offers no Contribute button, since it plays", VoiceOver.ContributeButton.button:IsShown(), false)
+_G.SpokenQuestsText[9124].accept = "<She nods.>$B$BWelcome."
+local function KnownInEnglish(text)
+    return VoiceOver.DataModules:IsTextKnown({ event = VoiceOver.Enums.SoundEvent.QuestAccept, questID = 9124, text = text })
+end
+Expect("an English stage direction as shipped is known", KnownInEnglish("<She nods.>\n\nWelcome."), true)
+Expect("...and in other words is changed, since it is voiced", KnownInEnglish("<She looks away.>\n\nWelcome."), false)
+_G.SpokenQuestsText = questText
+
+-- A client in another language compares with the text Spoken ships in it, progress text included.
+do
+    local shipped = {
+        ["q:9124:accept"] = "그대가 힐스브래드에서 싸웠기에, $n, 이 훈장을 썼네.$B$B자랑스럽게 가게, $C.",
+        ["q:9124:progress"] = "무슨 일인가?",
+    }
+    local locale, class, race = stub.locale, world.playerClass, world.playerRace
+    local clientLanguage = VoiceOver.Language.GetClientLanguage
+    local client, isShipped = "koKR", true
+    stub.SetLocale(client)
+    world.playerClass = "사제"
+    VoiceOver.Language.GetClientLanguage = function() return client end
+    local shippedText = Spoken.ShippedText
+    Spoken.ShippedText = function(_, code, section)
+        if code == client and section == "quests" and isShipped then return { lines = shipped } end
+    end
+    local function Known(event, text)
+        return VoiceOver.DataModules:IsTextKnown({ event = VoiceOver.Enums.SoundEvent[event], questID = 9124, text = text })
+    end
+
+    world.questText = "그대가 힐스브래드에서 싸웠기에, Tester, 이 훈장을 썼네.\n\n자랑스럽게 가게, 사제."
+    Expect("a Korean line saying what its text says is known", Known("QuestAccept", world.questText), true)
+    world.questText = "힐스브래드 전투에서 보여준 용기에 대해 추천서를 작성해 두었네."
+    Expect("...and one in other words is changed", Known("QuestAccept", world.questText), false)
+    Gather:Remove("q:9124:accept:12345")
+    local before = Gather:Count()
+    stub.FireEvent("QUEST_DETAIL")
+    Expect("...so it is gathered", Gather:Count(), before + 1)
+    Expect("...with its words", ((Gather:Get("q:9124:accept:12345")) or ""):find(world.questText, 1, true) ~= nil, true)
+    Expect("progress text is compared too", Known("QuestProgress", "무슨 일인가?"), true)
+    Expect("...and found changed", Known("QuestProgress", "무엇을 원하는가?"), false)
+    Expect("a moment with no text in the language has nothing to compare with", Known("QuestComplete", "잘했네."), nil)
+
+    shipped["q:9124:accept:m"], shipped["q:9124:accept:f"] = "잘 왔네, 형제여.", "잘 왔네, 자매여."
+    local sex = world.unitSex
+    world.unitSex = 3
+    Expect("a line split by the reader's sex is compared with the reader's side", Known("QuestAccept", "잘 왔네, 자매여."), true)
+    Expect("...not the other", Known("QuestAccept", "잘 왔네, 형제여."), false)
+    world.unitSex = sex
+    shipped["q:9124:accept:m"], shipped["q:9124:accept:f"] = nil, nil
+
+    -- Numbers are shared across languages, so a language can have :w2 and no :w1.
+    local oneWording = shipped
+    shipped = { ["q:9124:complete"] = "잘했네.", ["q:9124:complete:w2"] = "벌써 돌아왔군, $n.",
+        ["q:91240:complete:w1"] = "다른 퀘스트일세." }
+    Expect("a moment's other wording is known", Known("QuestComplete", "벌써 돌아왔군, Tester."), true)
+    Expect("...as its first is", Known("QuestComplete", "잘했네."), true)
+    Expect("...and words that are neither are changed", Known("QuestComplete", "다른 퀘스트일세."), false)
+    shipped["q:9124:complete"] = nil
+    Expect("a moment with only another wording is compared with it", Known("QuestComplete", "벌써 돌아왔군, Tester."), true)
+    shipped = oneWording
+
+    isShipped = false
+    Expect("a text pack's words are its translators', not the game's", Known("QuestAccept", world.questText), nil)
+    isShipped = true
+
+    shipped["q:9124:accept"] = "어서 오게, $C|1이여;여;."
+    Expect("a line whose particle the client picks is not called changed", Known("QuestAccept", "어서 오게, 사제여."), nil)
+    Expect("...and is known where the client leaves the code in", Known("QuestAccept", "어서 오게, 사제|1이여;여;."), true)
+
+    Expect("...but other words around the particle are changed", Known("QuestAccept", "잘 가게, 사제여."), false)
+    Expect("...and so are words added after it", Known("QuestAccept", "어서 오게, 사제여. 기다리고 있었네."), false)
+    shipped["q:9124:accept"] = "$N|1이여;여, 물자|1을;를; 모아 오게."
+    Expect("two particles, one without its closing mark", Known("QuestAccept", "Tester여, 물자를 모아 오게."), nil)
+    Expect("...and other words between them", Known("QuestAccept", "Tester여, 무기를 모아 오게."), false)
+
+    client = "frFR"
+    shipped["q:9124:accept"] = "Un groupe |2 $R arrive."
+    world.playerRace = "Orc"
+    Expect("a French de the client elides", Known("QuestAccept", "Un groupe d'orc arrive."), nil)
+    Expect("...in other words", Known("QuestAccept", "Une armée d'orc arrive."), false)
+
+    client, world.playerClass = "ruRU", "Жрец"
+    shipped["q:9124:accept"] = "Привет тебе, |3-6($C). Садись."
+    Expect("a Russian class in another case", Known("QuestAccept", "Привет тебе, жрецом. Садись."), nil)
+    Expect("...in other words", Known("QuestAccept", "Прощай, жрецом. Садись."), false)
+    shipped["q:9124:accept"] = "Возьми |4порцию:порции:порций; зелья."
+    Expect("a Russian plural", Known("QuestAccept", "Возьми порции зелья."), nil)
+    shipped["q:9124:accept"] = "Привет, $c."
+    Expect("nor a Russian class the client writes in lower case", Known("QuestAccept", "Привет, жрец."), nil)
+    Expect("...though other words around it are changed", Known("QuestAccept", "Прощай, жрец."), false)
+    shipped["q:9124:accept"] = "Привет, $C."
+    Expect("...but one written as it stands is compared", Known("QuestAccept", "Прощай, Жрец."), false)
+
+    -- A Skyborne's client answers the race's long name, and the game's lines say the short one.
+    local raceID = world.playerRaceID
+    for _, case in ipairs({
+        { "koKR", 96, "바람구체자 스카이본", "잘 왔네, $R. 앉게.", "잘 왔네, 스카이본. 앉게.", "잘 왔네, 친구여. 앉게." },
+        { "zhCN", 95, "高阶会天裔", "你好，$R。", "你好，天裔。", "你好，朋友。" },
+        { "zhTW", 96, "塑風者天裔精靈", "你好，$R。", "你好，天裔精靈。", "你好，朋友。" },
+        { "esES", 96, "Cielonato Formavientos", "Hola, $r. Ven.", "Hola, cielonata. Ven.", "Hola, amiga. Ven." },
+        { "esMX", 96, "Cielonato Formavientos", "Hola, $r. Ven.", "Hola, cielonato. Ven.", "Hola, amigo. Ven." },
+        { "ptBR", 95, "Celonata da Alta Ordem", "Vem, $r. Anda.", "Vem, celonata. Anda.", "Vem, amiga. Anda." },
+        { "frFR", 95, "Éolide de l’Ordre suprême", "Salut, $r. Viens.", "Salut, éolide. Viens.", "Salut, ami. Viens." },
+        { "ruRU", 96, "Небеснорожденный из Ваятелей ветра", "Привет, $R. Садись.", "Привет, Небеснорожденный. Садись.", "Привет, друг. Садись." },
+    }) do
+        local text, short, other
+        client, world.playerRaceID, world.playerRace, text, short, other = unpack(case)
+        shipped["q:9124:accept"] = text
+        Expect(client .. ": a Skyborne reader's short race name is known", Known("QuestAccept", short), true)
+        Expect("...as the whole name is", Known("QuestAccept", VoiceOver.Utils:FillPlayerTokens(text)), true)
+        Expect("...and another word in its place is changed", Known("QuestAccept", other), false)
+        world.playerRaceID = 2
+        Expect("...as the short name is for another race", Known("QuestAccept", short), false)
+    end
+    client, world.playerRaceID, world.playerRace = "koKR", 96, "바람구체자 스카이본"
+    shipped["q:9124:accept"] = "$R|1이;가; 왔군."
+    Expect("a Skyborne's short name before a particle", Known("QuestAccept", "스카이본이 왔군."), nil)
+    world.playerRaceID, world.playerRace = raceID, "Orc"
+
+    -- Korean text keeps the stage directions and voices them, so a change in one counts.
+    shipped["q:9124:accept"] = "<고개를 끄덕인다.>\n\n어서 오게."
+    Expect("a Korean stage direction as shipped", Known("QuestAccept", "<고개를 끄덕인다.>\n\n어서 오게."), true)
+    Expect("...in other words is changed", Known("QuestAccept", "<고개를 젓는다.>\n\n어서 오게."), false)
+    Expect("...and so is one gone", Known("QuestAccept", "어서 오게."), false)
+    shipped["q:9124:accept"] = "어서 오게."
+    Expect("...or one the text lacks", Known("QuestAccept", "<고개를 끄덕인다.>\n\n어서 오게."), false)
+
+    client = "deDE"
+    shipped["q:9124:accept"] = "Willkommen."
+    Expect("elsewhere a stage direction the text lacks is no change", Known("QuestAccept", "<Er nickt.>\n\nWillkommen."), true)
+    Expect("...though other words beside it are", Known("QuestAccept", "<Er nickt.>\n\nVerschwinde."), false)
+    shipped["q:9124:accept"] = "<Er nickt.>\n\nWillkommen."
+    Expect("...nor is one in other words", Known("QuestAccept", "<Er lacht.>\n\nWillkommen."), true)
+    shipped["q:9124:accept"] = "<Er nickt.>"
+    Expect("a text that is all stage direction is compared whole", Known("QuestAccept", "<Er lacht.>"), false)
+    shipped["q:9124:accept"] = "Er nickt."
+    Expect("...its brackets aside", Known("QuestAccept", "<Er nickt.>"), true)
+    client = "frFR"
+    shipped["q:9124:accept"] = "Un groupe |2 $R arrive."
+    Expect("a stage direction beside a form the client writes", Known("QuestAccept", "<Il rit.> Un groupe d'orc arrive."), nil)
+
+    client = "esMX"
+    shipped["q:9124:accept"] = "Hola, amigo.\nVete."
+    Expect("a line break the client writes as |n is no change", Known("QuestAccept", "Hola, amigo.|nVete.|n"), true)
+
+    Spoken.ShippedText = shippedText
+    VoiceOver.Language.GetClientLanguage = clientLanguage
+    stub.SetLocale(locale)
+    world.playerClass, world.playerRace = class, race
+end
 world.questText = "Kill six of them.\nThen come back."
 world.questID = 9123
-_G.SpokenQuestsText = questText
 
 stub.HidePanels()
 local before = Gather:Count()
@@ -170,6 +318,11 @@ Expect("(the reworded gossip plays the old line)",
     VoiceOver.DataModules:PrepareSound(reworded) and reworded.fileName, "gossip-roads")
 stub.FireEvent("GOSSIP_SHOW")
 Expect("gossip in other words, close enough to play the old line, is gathered", Gather:Count(), before + 1)
+-- One line with a particle says nothing about the speaker's others.
+pack.GossipLookupByNPCID = { [12345] = {
+    ["Well met, $N. The roads are safe tonight."] = "gossip-roads", ["Hail, $C|1이여;여;."] = "gossip-hail" } }
+Expect("gossip in other words is changed though another line has a particle",
+    VoiceOver.DataModules:IsTextKnown(reworded), false)
 pack.GossipLookupByNPCID = nil
 
 -- The NPC's model loads after the panel opens. The line is kept at once, without it, and
@@ -215,6 +368,64 @@ world.npcGUID, world.npcName = "Creature-0-0-0-0-12345-0", "Deathguard Linnea"
 stub.FireEvent("QUEST_DETAIL")
 Expect("...and its speaker's copy, once seen, takes its place", Keys(), "q:9123:accept:12345 q:9126:accept:12345")
 world.questID = 9123
+
+-- The client can answer with the next quest's ID while the last one's reward page is still up.
+do
+    local npcGUID, npcName, rewardText = world.npcGUID, world.npcName, world.rewardText
+    local function HandIn()
+        Gather:Clear()
+        world.npcGUID, world.npcName = "GameObject-0-0-0-0-1627-0", "Dalaran Crate"
+        world.questID, world.title, world.rewardText = 477, "Border Crossings", "You pry open the lid."
+        stub.ShowPanel("QuestFrameRewardPanel")
+        stub.FireEvent("QUEST_COMPLETE")
+    end
+    for _, event in ipairs({ "QUEST_FINISHED", "QUEST_DETAIL" }) do
+        HandIn()
+        Expect("the hand-in is kept under its own quest", Keys(), "q:477:complete:1627")
+        world.questID, world.title = 478, "Maps and Runes"
+        stub.FireEvent(event)
+        Expect("..." .. event .. " does not keep its words under the next quest", Keys(), "q:477:complete:1627")
+    end
+    stub.ShowPanel("QuestFrameDetailPanel")
+    stub.FireEvent("QUEST_DETAIL")
+    Expect("...and the next quest's own offer is kept", Keys(), "q:477:complete:1627 q:478:accept:1627")
+
+    HandIn()
+    world.questID = 478
+    stub.FireEvent("QUEST_COMPLETE")
+    Expect("a next quest whose hand-in has the same words is kept", Keys(), "q:477:complete:1627 q:478:complete:1627")
+
+    -- QUEST_COMPLETE can arrive before the client has the new quest's ID.
+    Gather:Clear()
+    world.questID = 0
+    stub.FireEvent("QUEST_COMPLETE")
+    world.questID = 477
+    stub.FireEvent("QUEST_FINISHED")
+    world.questID = 478
+    stub.FireEvent("QUEST_DETAIL")
+    Expect("a page that opened before its ID was known is kept once it is, not under the next quest", Keys(), "q:0:complete:1627 q:477:complete:1627")
+
+    -- DialogueUI shows its window only after the page's event, with the game's panels hidden.
+    local dialoguePage
+    local DialogueUIPage = VoiceOver.Utils.DialogueUIPage
+    VoiceOver.Utils.DialogueUIPage = function() return dialoguePage end
+    Gather:Clear()
+    stub.ShowPanel(nil)
+    world.questID, world.rewardText = 477, "You pry open the lid again."
+    stub.FireEvent("QUEST_COMPLETE")
+    dialoguePage = "QUEST_COMPLETE"
+    VoiceOver.Contribute:HasGap()
+    Expect("a page DialogueUI shows after its event is kept", Keys(), "q:477:complete:1627")
+    world.questID = 478
+    VoiceOver.Contribute:HasGap()
+    Expect("...and not under the next quest", Keys(), "q:477:complete:1627")
+    VoiceOver.Utils.DialogueUIPage = DialogueUIPage
+
+    world.npcGUID, world.npcName, world.rewardText = npcGUID, npcName, rewardText
+    world.questID, world.title = 9123, "A Rough Start"
+    stub.ShowPanel("QuestFrameDetailPanel")
+    Gather:Clear()
+end
 
 -- Gathering reads no kept line to do it: a store full of speakerless lines costs no more to add to.
 do

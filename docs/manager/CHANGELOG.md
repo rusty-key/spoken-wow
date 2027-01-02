@@ -2,7 +2,12 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
-## Unreleased
+## 0.8.0 — 2027-01-02
+
+- **Choose Stable or Preview under Settings, Updates.** Preview offers Spoken and voice packs before
+  everyone gets them, and replaces Include Pre-Releases. *([rusty-key](https://github.com/rusty-key))*
+
+## 0.7.0 — 2027-01-01
 
 - **Send What Spoken Collects also shares game text caches.** This helps match NPC
   greetings across languages. *([anon1231823](https://github.com/anon1231823))*

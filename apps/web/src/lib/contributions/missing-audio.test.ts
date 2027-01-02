@@ -39,14 +39,21 @@ describe("installIdFrom", () => {
 });
 
 describe("hitFrom", () => {
+  const known = { kind: "known", lineId: "q:1:accept", variant: 0 } as const;
+
   it("needs a pack language the site serves, and keeps a well-formed version only", async () => {
-    expect(await hitFrom(submission({ pack: "deDE", packVersion: "2.3.0" }), "q:1:accept")).toEqual({
+    expect(await hitFrom(submission({ pack: "deDE", packVersion: "2.3.0" }), known)).toEqual({
       lineId: "q:1:accept",
       packLang: "deDE",
       packVersion: "2.3.0",
     });
-    expect(await hitFrom(submission({ pack: "xxXX" }), "q:1:accept")).toBeNull();
-    expect((await hitFrom(submission({ pack: "deDE", packVersion: "a b" }), "q:1:accept"))?.packVersion).toBeNull();
+    expect(await hitFrom(submission({ pack: "xxXX" }), known)).toBeNull();
+    expect((await hitFrom(submission({ pack: "deDE", packVersion: "a b" }), known))?.packVersion).toBeNull();
+  });
+
+  it("counts only a known line filed under its own quest", async () => {
+    expect(await hitFrom(submission({ pack: "deDE" }), { kind: "missing" })).toBeNull();
+    expect(await hitFrom(submission({ pack: "deDE" }), { ...known, misfiled: true })).toBeNull();
   });
 });
 

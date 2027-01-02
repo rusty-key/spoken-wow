@@ -1,23 +1,13 @@
-import type { Lang } from "@/lib/lang";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
+import { BASE_LANG, type Lang } from "@/lib/lang";
+import { SOURCES, type Source } from "@/lib/sections";
 
 import type { RunProgress } from "./log";
 
 /** Browser-safe: the panel imports it, and store.ts is server-only. */
-export const RELEASE_SECTIONS = ["quests", "places", "readables", "bosses"] as const;
+export const RELEASE_SECTIONS = SOURCES;
 
-export type ReleaseSection = (typeof RELEASE_SECTIONS)[number];
-
-/** Each section's name as a heading shows it. */
-export const SECTION_LABELS: Record<ReleaseSection, string> = {
-  quests: "Quests",
-  places: "Places",
-  readables: "Readables",
-  bosses: "Bosses",
-};
-
-export function isReleaseSection(value: unknown): value is ReleaseSection {
-  return typeof value === "string" && (RELEASE_SECTIONS as readonly string[]).includes(value);
-}
+export type ReleaseSection = Source;
 
 /**
  * What a team that is not official, or whose packs carry its slug, is told when it asks to
@@ -26,6 +16,11 @@ export function isReleaseSection(value: unknown): value is ReleaseSection {
  */
 export const TEAM_RELEASES_CLOSED =
   "Releases for your team are not open on this site yet; your takes stay on the site.";
+
+/** The sections with a pack in `lang`. Stories are told in English, on Classic, and have none elsewhere. */
+export function sectionsOf(lang: Lang, game: Game): ReleaseSection[] {
+  return RELEASE_SECTIONS.filter((section) => section !== "stories" || (lang === BASE_LANG && game === DEFAULT_GAME));
+}
 
 export const RELEASE_BUMPS = ["patch", "minor", "major"] as const;
 
@@ -65,8 +60,11 @@ export type ReleaseState =
   | "rejected"
   | "superseded";
 
-/** A release builds and publishes; a promote lists a staged release a site owner approved; a delist unlists a team's pack. */
-export type ReleaseKind = "release" | "promote" | "delist";
+/**
+ * A release builds and publishes; a promote lists a staged release a site owner approved; a withdraw
+ * takes a rejected one off the Preview channel; a delist unlists a team's pack.
+ */
+export type ReleaseKind = "release" | "promote" | "withdraw" | "delist";
 
 /** The one run site-wide that holds the lock. */
 export function isActive(state: ReleaseState): boolean {
@@ -81,16 +79,15 @@ export function isSettled(state: ReleaseState): boolean {
   return !UNSETTLED_STATES.includes(state);
 }
 
-/** What the panel draws of a run; another team's active run carries only the first four. */
+/** What the panel draws of a run of the team. */
 export type RunView = {
-  /** Absent for another team's active run. */
   id?: string;
   section: ReleaseSection;
   lang: Lang;
   state: ReleaseState;
   kind?: ReleaseKind;
-  /** False for another team's run. */
-  own: boolean;
+  own: true;
+  preview?: boolean;
   githubUrl?: string | null;
   step?: string | null;
   error?: string | null;
@@ -164,6 +161,8 @@ export type WaitingVersion = {
   pressedAt: string;
   /** Why the last approval did not list it. */
   error: string | null;
+  /** The Preview channel lists it while it waits. */
+  preview: boolean;
   /** Approved, and its promotion has not finished. */
   approving: boolean;
   /** Its notes go live with it, so the approval covers them too. */
@@ -200,8 +199,11 @@ export type LiveTeamPack = {
   releasedAt: string;
 };
 
+/** An active run that is not the viewer's to watch: another team's, or of a section they may not know of, which is null. */
+export type OtherRun = { own: false; section: ReleaseSection | null; lang: Lang; state: ReleaseState };
+
 export type ReleaseView = {
-  active: RunView | null;
+  active: RunView | OtherRun | null;
   recent: RunView[];
   /**
    * Per section, its newest run that released, however far back: what players have, as far as
@@ -214,6 +216,6 @@ export type ReleaseView = {
    * press while another release runs waits its turn rather than being refused.
    */
   onDroplet: boolean;
-  /** Per section: what a release would send that players do not have yet. */
-  pending: Record<string, PendingView>;
+  /** Per section the viewer may release: what it would send that players do not have yet. */
+  pending: Partial<Record<ReleaseSection, PendingView>>;
 };

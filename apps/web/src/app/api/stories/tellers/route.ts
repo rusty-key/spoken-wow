@@ -11,11 +11,11 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  return withStoriesSession(request, "site-admin", async () => {
+  return withStoriesSession(request, "site-admin", async (by) => {
     const body = await fieldsOf(request, ["tellers"]);
     if (body instanceof Response) return body;
     try {
-      await saveTellers(body.tellers);
+      await saveTellers(body.tellers, by);
     } catch (error) {
       if (error instanceof TellerError) return invalid(error.message);
       throw error;

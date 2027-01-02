@@ -33,6 +33,7 @@ export const EN = {
       places: "Places",
       bosses: "Bosses",
       readables: "Readables",
+      stories: "Stories",
       contribute: "Contribute",
     },
   },
@@ -511,8 +512,11 @@ export const EN = {
         corpusSays: "The corpus says",
         rescued:
           "This line is not voiced today because its text holds one of {chars}. Saving this makes it generatable.",
+        changeVoice: "Change the voice {voice}",
+        unknownVoice: "{voice} is not one of your team's voices. Click it to choose one.",
+        voicesFailed: "The voices could not be loaded, so a marked voice cannot be changed here. Reopen this dialog to try again.",
         genderedChild: "This branches on the reader's gender: each side of this line gets its own words.",
-        cue: "{cue} is voiced as a cue. On fish.audio S3, an English cue such as [hiccup] or [muttering] is performed better. VoiceStudio reads a bracketed cue aloud.",
+        cue: "{cue} is voiced as a cue. On fish.audio S3, an English cue such as [hiccup] or [muttering] is performed better. VoiceStudio leaves cues out.",
         genderedParent:
           "This branches on the reader's gender: saving splits the line into a male and a female reader's line, each with its own file, and the speakers come along.",
         revert: "Revert to original",
@@ -521,9 +525,17 @@ export const EN = {
       },
       deleteLine: {
         title: "Delete this line?",
-        body: "Every version of its text in {lang} is deleted for good. Its takes and reports stay. This cannot be undone.",
+        body: "Every version of its text in {lang} is deleted. Its takes and reports stay.",
+        speakers: "{n} speakers share this line: {names}. Deleting it takes it from all of them. To take off only one, cancel and choose “{action}” on that speaker's row.",
+        checking: "Checking who speaks this line…",
+        unchecked: "Could not check whether other speakers share this line. Deleting it takes it from all of them.",
         confirm: "Delete",
         deleting: "Deleting…",
+        deleted: "Line deleted",
+        failed: "Could not delete the line.",
+        speakerDeleted: "Speaker removed: {name}",
+        undone: "Undone: {subject}",
+        undoFailed: "Could not undo.",
       },
       ignore: {
         title: "Never voice this line?",
@@ -1605,6 +1617,7 @@ export const EN = {
   },
   /** Words shared by more than one screen. */
   common: {
+    undo: "Undo",
     search: "Search",
     nothingMatches: "Nothing matches.",
     loading: "Loading…",
@@ -2097,7 +2110,9 @@ export const EN = {
       textRetired: "took back text v{version}",
       storyArchived: "archived the story",
       storyUnarchived: "took the story out of the archive",
+      storyTellers: "changed who tells the stories",
       lineDeleted: "deleted the line",
+      lineUndeleted: "undid deleting the line",
       playerWordsChanged: "changed the words said for the player",
       playerWordsRemoved: "removed the words said for the player",
       nameEdited: "renamed",
@@ -2813,6 +2828,8 @@ export const EN = {
     releaseOne: "Release {n} line",
     releaseMany: "Release {n} lines",
     releaseAnyway: "Release anyway",
+    releasePreview: "Release to Preview",
+    inPreview: "In Preview",
     countedNote:
       "Counted from the live takes. The release compares the built pack with what players have, so its own numbers can differ slightly.",
     /** A team's version waiting for a site owner to approve or reject it. */
@@ -2842,6 +2859,7 @@ export const EN = {
     runningRelease: "Releasing {name}",
     runningPromote: "Listing {name}",
     runningDelist: "Delisting {name}",
+    runningWithdraw: "Taking {name} off Preview",
     oneAtATime: "One runs at a time, so an approved version waits its turn.",
     waitingTurn: "Waiting its turn · {n} ahead",
     checksMissed: "The site has not answered the last checks, so this may be out of date.",

@@ -68,8 +68,8 @@ import { freshOwners, type TeamId } from "@/lib/teams/store";
 import { namesOneBook } from "@readables-tools/lib/owners.mjs";
 import { answeredOwner, loadBookCorpus, matchBook, sameMatch, sentOwners, type BookCorpus, type BookMatchResult, type BookOwner } from "./book-match";
 import { sameLine } from "./compare";
-import type { ContributionStatus } from "./contributions";
-import { momentNamed, momentTexts } from "./known";
+import { isFollowup, type ContributionStatus } from "./contributions";
+import { momentNamed, momentTexts, questIdOf } from "./known";
 import {
   answersQuestMomentSql,
   baseLineId,
@@ -85,7 +85,7 @@ import {
 } from "./naming";
 import { droppedTokens, type ReadLine } from "./dropped-tokens";
 import { pickedLines } from "./english-line";
-import { gossipIdentity, recordBroadcast, resolveGossip, type GossipPlan } from "./gossip";
+import { recordBroadcast, resolveGossip, spokenIdentity, type FollowupQuest, type GossipPlan } from "./gossip";
 import { noVoice } from "./speaker";
 import { correctionNote, noteFor, pageNotes } from "./notes";
 import { CONTRIBUTION_COLUMNS, observationMeta, REJECT_REASON_MAX, type Contribution } from "./store";
@@ -121,7 +121,7 @@ export type ResolveOutcome = { ok: true; contribution: Contribution } | ResolveR
  */
 type Prepared =
   | { kind: "exists" }
-  | { kind: "speaker"; lineId: string; variant: number; speaker: Speaker; broadcastTextId?: number | null }
+  | { kind: "speaker"; lineId: string; speaker: Speaker; broadcastTextId?: number | null }
   | { kind: "line"; identity: LineIdentity; text: string; speaker: Speaker; broadcastTextId?: number | null };
 
 /**
@@ -294,6 +294,12 @@ async function prepareLine(
   if (!found.ok) return found;
   const { speaker } = found;
 
+  const followup = followupOf(contribution);
+  if (followup && contribution.text) {
+    const plan = await resolveGossip(game, BASE_LANG, contribution.text, speaker, { followup });
+    return { ok: true, prepared: preparedFrom(plan, contribution.text, speaker) };
+  }
+
   const identity = lineIdentityFor(contribution.meta, contribution.text, speaker.race, speaker.gender);
   if (!identity) return { ok: false, reason: "malformed", message: "gossip contribution has no text to hash" };
   if (!contribution.text) {
@@ -325,7 +331,14 @@ async function prepareLine(
     (l) => baseLineId(l.lineId) === lineId && l.npcType === speaker.npcType && l.npcId === speaker.npcId,
   );
   if (speaks) return { ok: true, prepared: { kind: "exists" } };
-  return { ok: true, prepared: { kind: "speaker", lineId, variant: 0, speaker } };
+  return { ok: true, prepared: { kind: "speaker", lineId, speaker } };
+}
+
+/** The quest a follow-up was said after, or null for a greeting. */
+function followupOf(contribution: Contribution): FollowupQuest | null {
+  return isFollowup(contribution)
+    ? { questId: questIdOf(contribution), questTitle: contribution.meta.title?.trim() || null }
+    : null;
 }
 
 /** An English gossip plan as prepareLine's answer: English has no translation to write. */
@@ -335,7 +348,7 @@ function preparedFrom(plan: GossipPlan, text: string, speaker: Speaker): Prepare
       return { kind: "exists" };
     case "speaker":
     case "translation":
-      return { kind: "speaker", lineId: plan.lineId, variant: 0, speaker, broadcastTextId: plan.broadcastTextId };
+      return { kind: "speaker", lineId: plan.lineId, speaker, broadcastTextId: plan.broadcastTextId };
     case "line":
       return { kind: "line", identity: plan.identity, text, speaker, broadcastTextId: plan.broadcastTextId };
   }
@@ -540,7 +553,7 @@ async function questsInExplorer(game: Game, candidates: readonly Contribution[])
     if (contribution.locale === BASE_LANG || contribution.matchLineId || (contribution.meta.quest && contribution.meta.event)) continue;
     const speaker = await speakerFor(game, contribution);
     if (!speaker.ok || !contribution.text || !isLang(contribution.locale)) continue;
-    const plan = await resolveGossip(game, contribution.locale, contribution.text, speaker.speaker);
+    const plan = await resolveGossip(game, contribution.locale, contribution.text, speaker.speaker, { followup: followupOf(contribution) });
     if (plan.kind === "exists") found.add(contribution.id);
   }
   for (const contribution of gossip) {
@@ -571,24 +584,18 @@ async function momentsInExplorer(game: Game, contributions: readonly Contributio
 }
 
 /**
- * insertSpeaker, unless this NPC already speaks the line. Asked of the table rather than the
- * catalogue: in a batch the catalogue is read once, before any of it is written, so a speaker
- * another row of the same batch just added is only in the table.
+ * Adds the NPC to a line's moment unless it already speaks it. One split by player gender needs it
+ * on both sides, or only one side's players would hear it.
  */
 async function addSpeakerOnce(
   game: Game,
   client: PoolClient,
   contributionId: number,
   lineId: string,
-  variant: number,
   speaker: Speaker,
-  lang: Lang = BASE_LANG,
 ): Promise<void> {
-  const { rowCount } = await client.query(
-    `select 1 from ${tableOf(game, "quest_line_speaker")} where "lineId" = $1 and "npcType" = $2 and "npcId" = $3`,
-    [lineId, speaker.npcType, speaker.npcId],
-  );
-  if (!rowCount) await insertSpeaker(game, client, { lineId, variant, lang, speaker, contributionId });
+  const added = await addToMoment(game, client, momentOf(lineId), speaker, { contributionId });
+  if (added === "unknown") await insertSpeaker(game, client, { lineId, variant: 0, lang: BASE_LANG, speaker, contributionId });
 }
 
 /** The structure a language's row for a moment takes: the id, file and player gender. */
@@ -1348,8 +1355,9 @@ export async function resolveContribution(
 }
 
 /**
- * Accepting a greeting. In English, a new line and this NPC as its speaker, or this NPC added as
- * one more speaker of a line the tables have; in another language, acceptTranslatedGossip.
+ * Accepting a greeting or a follow-up. In English, a new line and this NPC as its speaker, or this
+ * NPC added as one more speaker of a line the tables have; in another language,
+ * acceptTranslatedGossip.
  */
 async function acceptGossip(
   game: Game,
@@ -1375,12 +1383,8 @@ async function acceptGossip(
     // same line may have written it since prepareLine read the catalogue. Then this NPC is one
     // more speaker of it, as prepareLine would have said had it seen the line.
     await lockLine(client, prepared.identity.lineId);
-    const { rowCount } = await client.query(
-      `select 1 from ${tableOf(game, "quest_line")} where "lang" = $1 and "lineId" = $2`,
-      [BASE_LANG, prepared.identity.lineId],
-    );
-    if (rowCount) {
-      await addSpeakerOnce(game, client, contribution.id, prepared.identity.lineId, 0, prepared.speaker);
+    if (await momentTaken(game, client, BASE_LANG, prepared.identity.lineId)) {
+      await addSpeakerOnce(game, client, contribution.id, prepared.identity.lineId, prepared.speaker);
     } else {
       await insertLine(
         game, client, contribution.id, userId,
@@ -1392,8 +1396,8 @@ async function acceptGossip(
       });
     }
   } else if (prepared.kind === "speaker") {
-    await lockLine(client, prepared.lineId);
-    await addSpeakerOnce(game, client, contribution.id, prepared.lineId, prepared.variant, prepared.speaker);
+    await lockLine(client, momentOf(prepared.lineId));
+    await addSpeakerOnce(game, client, contribution.id, prepared.lineId, prepared.speaker);
   }
   if (prepared.kind !== "exists") {
     await recordBroadcast(
@@ -1425,22 +1429,22 @@ async function acceptTranslatedGossip(
   const { speaker } = found;
   const lang = contribution.locale as Lang;
 
-  const plan = await resolveGossip(game, lang, text, speaker, { client });
+  const plan = await resolveGossip(game, lang, text, speaker, { client, followup: followupOf(contribution) });
   const lineId = plan.kind === "line" ? plan.identity.lineId : plan.lineId;
-  await lockLine(client, lineId);
+  await lockLine(client, momentOf(lineId));
   if (plan.kind === "speaker") {
-    await addSpeakerOnce(game, client, contribution.id, lineId, 0, speaker, plan.lang);
+    await addSpeakerOnce(game, client, contribution.id, lineId, speaker);
   } else if (plan.kind !== "exists") {
     // A translation of English's moment or a line of the language's own, shaped by its own text
     // as a quest moment is.
-    const identity = plan.kind === "line" ? plan.identity : gossipIdentity(lineId);
+    const identity = plan.kind === "line" ? plan.identity : await spokenIdentity(game, client, lineId, followupOf(contribution));
     if (!(await momentTaken(game, client, lang, identity.lineId))) {
       for (const row of await ownRows(game, client, identity, text, lang)) {
         await insertLine(game, client, contribution.id, userId, row, text, lang);
         if (plan.kind === "line") await insertSpeaker(game, client, { lineId: row.lineId, variant: 0, lang, speaker, contributionId: contribution.id });
       }
     }
-    if (plan.kind === "translation" && plan.addSpeaker) await addSpeakerOnce(game, client, contribution.id, lineId, 0, speaker);
+    if (plan.kind === "translation" && plan.addSpeaker) await addSpeakerOnce(game, client, contribution.id, lineId, speaker);
   }
   await recordBroadcast(game, client, lineId, plan.broadcastTextId);
   await nameAsShown(game, client, contribution, userId);
@@ -1499,7 +1503,7 @@ async function acceptPickedGossip(
 
   // A translation taken back leaves its versions behind, so a first text is not always version 1.
   const next = await momentTaken(game, client, lang, lineId);
-  const rows = await ownRows(game, client, gossipIdentity(lineId), text, lang);
+  const rows = await ownRows(game, client, await spokenIdentity(game, client, lineId, followupOf(contribution)), text, lang);
   if (next) {
     await client.query(
       `update ${tableOf(game, "quest_line")} set "isCurrent" = false

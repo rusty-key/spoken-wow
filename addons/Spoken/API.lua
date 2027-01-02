@@ -1146,6 +1146,11 @@ function Spoken:TextSection(code, section)
     return Texts:Section(code, section)
 end
 
+--- A section's tables in `code` as Spoken ships them, whole, or nil. To read only.
+function Spoken:ShippedText(code, section)
+    return Texts:Shipped(code, section)
+end
+
 --- The font file to write `code` in where a page uses `fontObject`, or nil where none draws it.
 --- `cache` is a table of the caller's to keep the answers in.
 function Spoken:FontForLanguage(fontObject, code, cache)

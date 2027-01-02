@@ -7,10 +7,12 @@
 //   node scripts/manager/cli.mjs gc [--dry-run]
 //   node scripts/manager/cli.mjs addon <path/to/Spoken-x.y.z.zip> [--dry-run]
 //   node scripts/manager/cli.mjs promote <staged.json>
+//   node scripts/manager/cli.mjs withdraw <staged.json>
 //   node scripts/manager/cli.mjs delist <section> <lang> --team=<slug>
 //
 // promote lists a staged release once a site owner approves it: what `release.mjs --stage` wrote.
-// Its last line is `==> promoted <version>: <folders>`. delist takes a team's pack in one section
+// Its last line is `==> promoted <version>: <folders>`. withdraw takes a previewed release off the
+// Preview channel; its last line is `==> withdrew <folders>`. delist takes a team's pack in one section
 // and language off the channel: every folder the team's pack can have leaves both indexes, and its
 // manifests and blobs stay. Its last line is `==> delisted <folders>`, or `==> nothing to delist`
 // when no index listed any of them. DATABASE_URL (or a checkout's LOCAL_DB) names the team's database.
@@ -27,11 +29,11 @@ import { errorText, fromEnv, publishFromEnv } from "./channel.mjs";
 import { gc } from "./gc.mjs";
 import { loadHashCache, saveHashCache } from "./manifest.mjs";
 import { publishAddon } from "./publish-addon.mjs";
-import { delist, promote } from "./publish.mjs";
+import { delist, promote, withdraw } from "./publish.mjs";
 import { teamPackFolders } from "./release-team.mjs";
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), "../../dist");
-const COMMANDS = ["publish", "gc", "addon", "promote", "delist"];
+const COMMANDS = ["publish", "gc", "addon", "promote", "withdraw", "delist"];
 const [command, ...flags] = process.argv.slice(2);
 const args = flags.filter((flag) => !flag.startsWith("--"));
 const dryRun = flags.includes("--dry-run");
@@ -70,6 +72,10 @@ try {
     const staged = JSON.parse(await readFile(args[0], "utf8"));
     const { promoted } = await fromEnv(promote, { staged });
     console.log(`==> promoted${staged.version ? ` ${staged.version}` : ""}: ${promoted.join(", ")}`);
+  } else if (command === "withdraw") {
+    if (!args[0]) throw new Error("usage: cli.mjs withdraw <staged.json>");
+    const { withdrawn } = await fromEnv(withdraw, { staged: JSON.parse(await readFile(args[0], "utf8")) });
+    console.log(withdrawn.length > 0 ? `==> withdrew ${withdrawn.join(", ")}` : "==> nothing to withdraw: the preview no longer lists it");
   } else if (command === "delist") {
     const [section, lang] = args;
     const slug = flags.find((flag) => flag.startsWith("--team="))?.slice("--team=".length);

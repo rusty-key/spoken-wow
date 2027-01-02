@@ -167,14 +167,20 @@ VO, Spoken = Boot()
 local function Reset()
     for i = #queued, 1, -1 do queued[i] = nil end
     Spoken:StopAll()
-    VO.Followup.armed = {}
+    VO.Followup.armed, VO.Followup.recent = {}, {}
     stub.SetLocale("enUS")
     stub.Advance(1)
 end
 
-local function Say(text, guid, sender, event)
-    stub.FireEvent(event or "CHAT_MSG_MONSTER_SAY", text, sender or "Marshal Test", "", "", "", "", 0, 0, "", 0, 1,
+local function Say(text, guid, sender, event, target)
+    stub.FireEvent(event or "CHAT_MSG_MONSTER_SAY", text, sender or "Marshal Test", "", "", target or "", "", 0, 0, "", 0, 1,
         guid)
+end
+
+--- Chat from before a quest's event is taken up once the event's handlers have run.
+local function QuestEvent(event, ...)
+    stub.FireEvent(event, ...)
+    stub.Advance(0.05)
 end
 
 local function Keys()
@@ -250,6 +256,52 @@ stub.FireEvent("QUEST_ACCEPTED", 301)
 Say("Go, Tester.", SPEAKER_GUID)
 Expect("...and mainline's questID alone", Keys(), "line-30")
 
+---------------------------------------------------------------- said before the client hears of the accept
+Reset()
+Say("Go, Tester.", nil)
+Expect("a line said before the accept arrives waits for it", Keys(), "")
+stub.Advance(0.2)
+QuestEvent("QUEST_ACCEPTED", 301)
+Expect("...and plays once it does", Keys(), "line-30")
+Expect("...consumed", #VO.Followup.armed, 0)
+QuestEvent("QUEST_ACCEPTED", 301)
+Expect("...and no second accept plays it again", Keys(), "line-30")
+
+Reset()
+Say("Thanks, Tester!", nil)
+QuestEvent("QUEST_TURNED_IN", 300, 0, 0)
+Expect("the same before a turn-in", Keys(), "line-1")
+QuestEvent("QUEST_TURNED_IN", 300, 0, 0)
+Expect("...and a line already played is not played for the next", Keys(), "line-1")
+
+Reset()
+Say("Go, Someone.", nil)
+QuestEvent("QUEST_ACCEPTED", 301)
+Expect("words said to another player just before do not match", Keys(), "")
+
+Reset()
+Say("Go, Tester.", nil)
+stub.Advance(3)
+QuestEvent("QUEST_ACCEPTED", 301)
+Expect("nor does a line from well before the accept", Keys(), "")
+
+-- Read After Accepting holds the quest's text until the same event.
+Reset()
+VO.Addon.db.profile.Audio.ReadAfterAccept = true
+local guidBefore = world.npcGUID
+world.questID, world.npcGUID = 301, SPEAKER_GUID
+stub.ShowPanel("QuestFrameDetailPanel")
+stub.FireEvent("QUEST_DETAIL")
+stub.Advance(3)
+world.questID = 0
+stub.ShowPanel(nil)
+stub.FireEvent("QUEST_FINISHED")
+Say("Go, Tester.", nil)
+QuestEvent("QUEST_ACCEPTED", 301)
+Expect("a line said before the accept plays after the quest's held text", Keys(), "301-accept, line-30")
+VO.Addon.db.profile.Audio.ReadAfterAccept = false
+world.npcGUID = guidBefore
+
 ---------------------------------------------------------------- random-text siblings
 Reset()
 stub.FireEvent("QUEST_TURNED_IN", 302, 0, 0)
@@ -299,6 +351,7 @@ Reset()
 stub.FireEvent("CHAT_MSG_MONSTER_WHISPER", "Take the tools, Tester.", "Marshal Test", "", "", "", "", 0, 0, "",
     0, 1, SPEAKER_GUID)
 Expect("a whisper nobody armed is ignored, though it was addressed to us", Keys(), "")
+stub.Advance(3)
 stub.FireEvent("QUEST_ACCEPTED", 307)
 Say("Take the tools, Tester.", SPEAKER_GUID, nil, "CHAT_MSG_MONSTER_WHISPER")
 Expect("an armed whisper matches and plays", Keys(), "line-70")
@@ -520,6 +573,407 @@ stub.FireEvent("QUEST_TURNED_IN", 300, 0, 0)
 Say("Thanks, Tester!", SPEAKER_GUID)
 Expect("a gnome speaker's follow-up is the gnome's file", Keys(), "line-1-g")
 world.npcGUID = npcGUID; world.modelFileID = nil
+
+---------------------------------------------------------------- gathering what the corpus lacks
+VO, Spoken = Boot()
+local Gather = Spoken.Gather
+
+--- Accept or turn in `quest` in its NPC's window, then close the window, as the client does before
+--- the NPC speaks.
+--- `before` runs between the two, for what reaches the client ahead of the quest's event.
+local function Finish(quest, event, npcID, locale, before)
+    Reset()
+    stub.Advance(31)   -- past the last quest's
+    stub.SetLocale(locale or "enUS")
+    world.questID, world.title = quest, "A Test Quest"
+    world.npcGUID, world.npcName = "Creature-0-0-0-0-" .. (npcID or SPEAKER) .. "-0", "Marshal Test"
+    stub.ShowPanel(event == "QUEST_ACCEPTED" and "QuestFrameDetailPanel" or "QuestFrameRewardPanel")
+    stub.FireEvent(event == "QUEST_ACCEPTED" and "QUEST_DETAIL" or "QUEST_COMPLETE")
+    world.questID = 0
+    stub.ShowPanel(nil)
+    world.npcGUID, world.npcName = nil, nil
+    Gather:Clear()
+    if before then before() end
+    QuestEvent(event, quest)
+end
+
+local function Gathered()
+    local envelopes = {}
+    for _, line in ipairs(Gather:Lines()) do table.insert(envelopes, line.envelope) end
+    return envelopes
+end
+
+Finish(900, "QUEST_TURNED_IN")
+Say("The Light go with you, Tester.", nil)
+local sent = Gathered()[1] or ""
+Expect("what the quest's NPC says after a turn-in is kept, with no GUID in the event", #Gathered(), 1)
+Expect("...as a follow-up of the quest, not its complete text",
+    sent:match("\nquest=900\nfollowup=complete\n") ~= nil and sent:find("\nevent=", 1, true) == nil, true)
+Expect("...with the NPC of the window", sent:match("\nnpc=500 Marshal Test\nkind=creature\n") ~= nil, true)
+Expect("...the quest's title", sent:match("\ntitle=A Test Quest\n") ~= nil, true)
+Expect("...the words, and who read them", sent:match("\nshown=1\nreader=Tester\n") ~= nil
+    and sent:find("The Light go with you, Tester.", 1, true) ~= nil, true)
+H.WriteCapturedFixture(here, "quests-followup", sent)
+Say("The Light go with you, Tester.", nil)
+Expect("the same words again are the same line", #Gathered(), 1)
+Say("Now, back to work.", nil)
+Expect("...and other words another", #Gathered(), 2)
+
+Finish(901, "QUEST_ACCEPTED")
+Say("Be careful out there.", nil)
+Expect("an accept is kept as one", (Gathered()[1] or ""):match("\nfollowup=accept\n") ~= nil, true)
+
+Finish(901, "QUEST_ACCEPTED", nil, nil, function()
+    Say("Be careful out there.", nil)
+    Say("Fresh bread!", nil, "Thomas Miller")
+    Expect("words said before the accept arrives are not kept yet", #Gathered(), 0)
+    stub.Advance(0.2)
+end)
+Expect("...and are once it does, the quest's NPC's alone", #Gathered(), 1)
+Expect("...under that quest", (Gathered()[1] or ""):match("\nquest=901\nfollowup=accept\n") ~= nil, true)
+
+--- Open `quest`'s window at the same NPC while an earlier quest is still listened for.
+local function Offer(quest)
+    world.questID, world.npcGUID, world.npcName = quest, SPEAKER_GUID, "Marshal Test"
+    stub.ShowPanel("QuestFrameDetailPanel")
+    stub.FireEvent("QUEST_DETAIL")
+    world.questID, world.npcGUID, world.npcName = 0, nil, nil
+    stub.ShowPanel(nil)
+end
+
+Finish(900, "QUEST_TURNED_IN")
+Offer(901)
+stub.Advance(1)
+Say("Be careful out there.", nil)
+QuestEvent("QUEST_ACCEPTED", 901)
+Expect("a line ahead of the NPC's next quest is that quest's", (Gathered()[1] or ""):match("\nquest=(%d+)\n"), "901")
+Expect("...and no longer the last one's", #Gathered(), 1)
+
+Finish(900, "QUEST_TURNED_IN")
+Say("The Light go with you, Tester.", nil)
+stub.Advance(0.5)
+Offer(901)
+QuestEvent("QUEST_ACCEPTED", 901)
+Expect("a line from before the next quest's window stays the last one's",
+    (Gathered()[1] or ""):match("\nquest=(%d+)\n"), "900")
+
+Finish(900, "QUEST_TURNED_IN")
+Say("Fresh bread!", nil, "Thomas Miller")
+Expect("an NPC of another name is not the quest's", #Gathered(), 0)
+Say("Fresh bread!", "Creature-0-0-0-0-999-0")
+Expect("...nor one of its name whose GUID says otherwise", #Gathered(), 0)
+stub.Advance(31)
+Say("Fresh bread!", nil)
+Expect("nor is what it says later on", #Gathered(), 0)
+
+Finish(300, "QUEST_TURNED_IN")
+Say("Thanks, Tester!", nil)
+Expect("a line the export has is not kept", #Gathered(), 0)
+Say("Forward!", nil)
+Expect("...nor another quest's of the same NPC", #Gathered(), 0)
+VO.ChatterLines = { [SPEAKER] = { name = "Marshal Test", { id = 9, text = "Move along." } } }
+Say("Move along.", nil)
+Expect("...nor its World Chatter", #Gathered(), 0)
+VO.ChatterLines = nil
+
+Finish(300, "QUEST_TURNED_IN", nil, "deDE")
+Say("Danke, Tester!", nil)
+Expect("a translated client keeps one the export has only in English", #Gathered(), 1)
+Expect("...in its own language", (Gathered()[1] or ""):match("\nlocale=deDE\n") ~= nil, true)
+
+Finish(900, "QUEST_TURNED_IN")
+Gather:SetEnabled(false)
+Say("The Light go with you, Tester.", nil)
+Gather:SetEnabled(true)
+Expect("nothing is kept with collecting off", #Gathered(), 0)
+
+Reset()
+stub.Advance(31)
+Gather:Clear()
+stub.FireEvent("QUEST_TURNED_IN", 902, 0, 0)
+Say("The Light go with you, Tester.", nil)
+Expect("nor after a quest whose window was never seen", #Gathered(), 0)
+
+VO.Addon.db.profile.Audio.FollowupLines = false
+Finish(900, "QUEST_TURNED_IN")
+Say("The Light go with you, Tester.", nil)
+Expect("a player who turned follow-up lines off still collects them", #Gathered(), 1)
+VO.Addon.db.profile.Audio.FollowupLines = true
+
+---------------------------------------------------------------- said to somebody else
+Finish(900, "QUEST_TURNED_IN")
+Say("Thanks, Bobby!", nil)
+Say("Thanks, Valaas Dawnsight!", nil)
+Expect("a known line is not kept with another player's name in it", #Gathered(), 0)
+Say("Well done. She is a fine night elf Hunter.", nil)
+Expect("...nor with another's sex, race and class", #Gathered(), 0)
+Say("Thanks, Bobby, and farewell!", nil)
+Expect("...but other words around the name are another line", #Gathered(), 1)
+
+Finish(900, "QUEST_TURNED_IN")
+Say("Rest now, Bobby.", nil, nil, nil, "Bobby")
+Expect("a line the event says went to another player is not kept", #Gathered(), 0)
+Say("Rest now, Tester.", nil, nil, nil, "Tester")
+Expect("...and one to this player is", #Gathered(), 1)
+Finish(900, "QUEST_TURNED_IN")
+Say("Rest now, Tester.", nil, nil, nil, "Tester-Some Realm")
+Expect("...with the realm after the name too", #Gathered(), 1)
+Say("Sleep well, Bobby.", nil, nil, nil, "Bobby-Some Realm")
+Expect("...and another player's realm makes them no less another", #Gathered(), 1)
+Finish(901, "QUEST_ACCEPTED", nil, nil, function() Say("Rest now, Bobby.", nil, nil, nil, "Bobby") end)
+Expect("...the same for a line ahead of the accept", #Gathered(), 0)
+
+Finish(900, "QUEST_TURNED_IN")
+Say(stub.Secrets("Hidden words."), nil)
+Expect("secret words are not kept", #Gathered(), 0)
+Say("Plain words.", nil, stub.Secrets("Marshal Test"))
+Expect("...nor words of a secret speaker", #Gathered(), 0)
+Say("Plain words.", nil, nil, nil, stub.Secrets("Bobby"))
+Expect("...and a secret listener tells nothing", #Gathered(), 1)
+stub.Secrets()
+
+---------------------------------------------------------------- the window's quest ID comes late
+--- Open `quest`'s window while GetQuestID still answers `stale`, then close it and accept.
+local function AcceptLate(quest, stale)
+    world.questID, world.npcGUID, world.npcName = stale, SPEAKER_GUID, "Marshal Test"
+    stub.ShowPanel("QuestFrameDetailPanel")
+    world.questText = "Words of quest " .. quest
+    stub.FireEvent("QUEST_DETAIL")
+    VO.Contribute:CurrentText()   -- as the Contribute button reads the page on the same event
+    stub.Advance(0.1)
+    world.questID = quest
+    stub.Advance(0.5)
+    world.questID, world.npcGUID, world.npcName = 0, nil, nil
+    stub.ShowPanel(nil)
+    QuestEvent("QUEST_ACCEPTED", quest)
+end
+Finish(900, "QUEST_TURNED_IN", 777)
+stub.Advance(31)
+AcceptLate(901, 0)
+Say("Be careful out there.", nil)
+Expect("a window opened before its quest ID is known is still the quest's", #Gathered(), 1)
+Gather:Clear()
+stub.Advance(31)
+AcceptLate(902, 900)
+Say("Be careful out there.", nil)
+Expect("...and one opened with the last quest's ID", (Gathered()[1] or ""):match("\nquest=(%d+)\n"), "902")
+Gather:Clear()
+stub.Advance(31)
+stub.FireEvent("QUEST_TURNED_IN", 900)
+Say("Be careful out there.", "Creature-0-0-0-0-777-0")
+Expect("...which leaves that quest its own NPC", (Gathered()[1] or ""):match("\nnpc=(%d+) "), "777")
+
+--- Open `quest`'s window while GetQuestID still answers `stale`, and act on it `after` seconds.
+local function ActOnStale(quest, stale, event, after, npcID)
+    local accept = event == "QUEST_ACCEPTED"
+    stub.Advance(31)
+    Gather:Clear()
+    world.questID, world.npcGUID, world.npcName = stale, "Creature-0-0-0-0-" .. npcID .. "-0", "Marshal Test"
+    stub.ShowPanel(accept and "QuestFrameDetailPanel" or "QuestFrameRewardPanel")
+    stub.FireEvent(accept and "QUEST_DETAIL" or "QUEST_COMPLETE")
+    if after > 0 then
+        stub.Advance(0.1)
+        world.questID = quest
+        stub.Advance(after)
+    end
+    world.questID, world.npcGUID, world.npcName = 0, nil, nil
+    stub.ShowPanel(nil)
+    QuestEvent(event, quest)
+    Say("Be careful out there.", nil)
+    local sent = Gathered()[1] or ""
+    return (sent:match("\nquest=(%d+)\n") or "none") .. " " .. (sent:match("\nnpc=(%d+) ") or "none")
+end
+Expect("an addon accepting at once, before the quest ID is known, keeps the NPC",
+    ActOnStale(910, 0, "QUEST_ACCEPTED", 0, 501), "910 501")
+Expect("...or while it is the last quest's",
+    ActOnStale(911, 910, "QUEST_ACCEPTED", 0, 502), "911 502")
+Expect("a reward window opened with the last quest's ID is the turn-in's, not the giver's",
+    ActOnStale(910, 911, "QUEST_TURNED_IN", 3, 503), "910 503")
+
+--- Turn in 960 from a reward page that answers 961, with 961 offered before the turn-in arrives.
+stub.Advance(31)
+Gather:Clear()
+world.questID, world.npcGUID, world.npcName = 961, SPEAKER_GUID, "Marshal Test"
+stub.ShowPanel("QuestFrameRewardPanel")
+stub.FireEvent("QUEST_COMPLETE")
+stub.Advance(3)
+Offer(961)
+QuestEvent("QUEST_TURNED_IN", 960)
+Say("Be careful out there.", nil)
+Expect("a reward window that answers the next quest's ID is the turn-in's",
+    (Gathered()[1] or ""):match("\nquest=(%d+)\n"), "960")
+world.questID, world.npcGUID, world.npcName = 940, SPEAKER_GUID, "Marshal Test"
+stub.ShowPanel("QuestFrameDetailPanel")
+stub.FireEvent("QUEST_DETAIL")
+stub.Advance(1)
+world.questID, world.npcGUID, world.npcName = 0, nil, nil
+stub.ShowPanel(nil)
+stub.Advance(31)
+Gather:Clear()
+QuestEvent("QUEST_ACCEPTED", 912)
+Say("Be careful out there.", nil)
+Expect("a quest accepted with no window does not take a declined offer's NPC", #Gathered(), 0)
+Offer(913)
+Offer(914)
+QuestEvent("QUEST_ACCEPTED", 914)
+Say("Be careful out there.", nil)
+Expect("two windows in a row leave the accept the newest", (Gathered()[1] or ""):match("\nquest=(%d+)\n"), "914")
+
+---------------------------------------------------------------- after several quests of one NPC
+Finish(900, "QUEST_TURNED_IN")
+Say("The Light go with you, Tester.", nil)
+Expect("a line after one quest names no other", (Gathered()[1] or ""):find("\nalsoAfter=", 1, true), nil)
+Offer(901)
+stub.FireEvent("QUEST_ACCEPTED", 901)
+Say("Be careful out there.", nil)
+Expect("a line that may follow either of two quests names both",
+    (Gathered()[2] or ""):match("\nquest=901\nfollowup=accept\nalsoAfter=900:complete\n") ~= nil, true)
+
+---------------------------------------------------------------- told by the words in the client's language
+local MINTED = "fkoKR-0123456789abcdef0123456789abcdef"
+local WORDS = {
+    [SPEAKER] = {
+        -- Quest 300's first line, with its broadcast text id.
+        { id = 1, quest = 300, text = "고맙네, $n!" },
+        -- Said after a quest the export has no script for, in words of its own.
+        { id = MINTED, quest = 900, text = "빛이 함께하길, $C|1이여;여;." },
+    },
+}
+ALL_LINES[SPEAKER][MINTED] = MINTED
+allFiles[MINTED] = 2
+
+local function BootWith(words, locale)
+    VO, Spoken = Boot(nil, locale)
+    VO.FollowupText = words
+    Gather = Spoken.Gather
+end
+local function After(event, quest)
+    Reset()
+    Gather:Clear()
+    stub.SetLocale("koKR")
+    stub.FireEvent(event, quest)
+end
+
+BootWith(WORDS, "koKR")
+world.playerClass = "성기사"
+After("QUEST_TURNED_IN", 300)
+Say("고맙네, Tester!", nil, "마셜 테스트")
+Expect("a Korean client tells a line by its Korean words, with no GUID", Keys(), "line-1")
+Expect("...and consumes it", #VO.Followup.armed, 1)
+
+After("QUEST_TURNED_IN", 300)
+Say("고맙네, Someone!", nil, "마셜 테스트")
+Expect("words said to another player do not match", Keys(), "")
+Say("고맙네, Someone!", SPEAKER_GUID, "마셜 테스트")
+Expect("...nor pass as a line whose words are known, on a client with GUIDs", Keys(), "line-2")
+
+After("QUEST_TURNED_IN", 900)
+Say("빛이 함께하길, 성기사여.", nil, "마셜 테스트")
+Expect("a line no export has plays by its words, whichever form its particle takes", Keys(), MINTED)
+After("QUEST_ACCEPTED", 900)
+Say("빛이 함께하길, 성기사|1이여;여;.", nil, "마셜 테스트")
+Expect("...or with the particle as the server sends it, after the accept too", Keys(), MINTED)
+After("QUEST_TURNED_IN", 900)
+Say("빛이 함께하길, 성기사님.", nil, "마셜 테스트")
+Expect("...but not with other words", Keys(), "")
+After("QUEST_TURNED_IN", 900)
+Say("빛이 함께하길, 성기사여.", "Creature-0-0-0-0-999-0", "마셜 테스트")
+Expect("...nor from another NPC", Keys(), "")
+After("QUEST_TURNED_IN", 301)
+Say("빛이 함께하길, 성기사여.", nil, "마셜 테스트")
+Expect("...nor after another NPC's quest", Keys(), "")
+Finish(901, "QUEST_TURNED_IN", nil, "koKR")
+Say("빛이 함께하길, 성기사여.", nil)
+Expect("...but after any quest of the same NPC", Keys(), MINTED)
+Expect("...where it is not collected again", #Gathered(), 0)
+
+After("QUEST_ACCEPTED", 900)
+stub.FireEvent("QUEST_TURNED_IN", 900)
+Say("빛이 함께하길, 성기사여.", nil, "마셜 테스트")
+stub.Advance(5)
+Say("빛이 함께하길, 성기사여.", nil, "마셜 테스트")
+Expect("a line heard once is not listened for after the other moment", Keys(), MINTED)
+
+
+Finish(900, "QUEST_TURNED_IN", nil, "koKR")
+Say("빛이 함께하길, 성기사여.", nil)
+Expect("words the addon has are not collected again", #Gathered(), 0)
+Say("잘 가게.", nil)
+Expect("...and words it lacks are", #Gathered(), 1)
+
+-- A line sent in with no broadcast text id says what one of the export's lines says: hearing it
+-- leaves nothing of that step to be told by the speaker alone.
+BootWith({ [SPEAKER] = { { id = MINTED, quest = 300, text = "고맙네!" } } }, "koKR")
+After("QUEST_TURNED_IN", 300)
+Say("고맙네!", SPEAKER_GUID)
+Say("잘했네.", SPEAKER_GUID)
+Expect("a line told by its words uses up the speaker's turn", Keys(), MINTED .. ", line-2")
+ALL_LINES[SPEAKER][777], allFiles["line-777"] = "line-777", 2
+BootWith({ [SPEAKER] = { { id = 777, quest = 300, text = "쉬게." } } }, "koKR")
+After("QUEST_TURNED_IN", 300)
+Say("쉬게.", SPEAKER_GUID)
+Say("고맙네!", SPEAKER_GUID)
+Expect("...but one with a broadcast text id of its own does not", Keys(), "line-777, line-1")
+
+BootWith({ [SPEAKER] = { { id = MINTED, quest = 300, text = "고맙네!" } } }, "koKR")
+After("QUEST_TURNED_IN", 300)
+stub.Advance(20)
+Say("잘했네.", SPEAKER_GUID)
+Expect("a script's lines expire with the script", Keys(), "")
+Say("고맙네!", SPEAKER_GUID)
+Expect("...and the NPC's other lines later", Keys(), MINTED)
+
+BootWith({}, "koKR")
+Reset()
+stub.SetLocale("koKR")
+Say("다른 말", SPEAKER_GUID)
+stub.Advance(1)
+QuestEvent("QUEST_TURNED_IN", 300)
+Expect("words from before the turn-in are not taken for the script's by the speaker alone", Keys(), "")
+Say("고맙네!", SPEAKER_GUID)
+Expect("...which leaves them for the script's first line", Keys(), "line-1")
+
+BootWith({ [SPEAKER] = { { id = 10, quest = 302, text = "Onward!" }, { id = 30, quest = 301, text = "Go on." } } })
+Finish(900, "QUEST_TURNED_IN")
+Say("Onward!", nil)
+Expect("a line of another quest's script is another player's", Keys(), "")
+Finish(301, "QUEST_TURNED_IN")
+Say("Go on.", nil)
+Expect("...and so is one of the quest's other moment", Keys():find("line-30", 1, true), nil)
+
+BootWith({ [SPEAKER] = { { id = 40, quest = 300, text = "谢谢，$n！" } } }, "zhCN")
+Finish(900, "QUEST_TURNED_IN", nil, "zhCN")
+Say("谢谢，风木！", nil)
+Expect("a Chinese name passes for the player's", #Gathered(), 0)
+Say("谢谢，你的帮助我们永远不会忘记！", nil)
+Expect("...and a sentence does not", #Gathered(), 1)
+Say("谢谢，朋友，再见！", nil)
+Expect("...nor words with a comma between", #Gathered(), 2)
+
+world.playerRace = "Elfo de la noche"
+BootWith({ [SPEAKER] = { { id = 40, quest = 300, text = "Adiós, $r." } } }, "esES")
+world.playerRace = "Elfo de la noche"
+Finish(900, "QUEST_TURNED_IN", nil, "esES")
+Say("Adiós, elfo de la noche.", nil)
+Expect("this player's race counts whatever its length", #Gathered(), 0)
+world.playerRace = "Dwarf"
+
+-- One quest's script has the line, and the NPC's next quest listens for it by its words.
+BootWith(WORDS, "koKR")
+After("QUEST_TURNED_IN", 300)
+Offer(901)
+stub.FireEvent("QUEST_ACCEPTED", 901)
+Say("고맙네, Tester!", nil)
+Say("고맙네, Tester!", nil)
+Expect("a line two quests listen for plays once", Keys(), "line-1")
+
+BootWith({ [SPEAKER] = { { id = 1, quest = 300, text = "Thanks, $n!" }, { id = MINTED, quest = 300, text = "Rest now." } } })
+Reset()
+stub.FireEvent("QUEST_TURNED_IN", 300, 0, 0)
+Expect("an English line both exports have is armed once", #VO.Followup.armed, 3)
+Say("Thanks, Tester!", nil)
+Say("Rest now.", nil)
+Expect("...and one only the words have plays too", Keys(), "line-1, " .. MINTED)
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll quest follow-up tests passed")

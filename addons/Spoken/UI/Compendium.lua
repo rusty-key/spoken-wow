@@ -378,6 +378,12 @@ local function SetMinimized(want)
 	if not window or want == minimized then
 		return
 	end
+	-- A tab with a small window of its own folds to that: its minimize(window) says whether it did.
+	local tab = want and active and C.tabs[active]
+	if tab and tab.minimize and tab.minimize(window) then
+		window:Hide()
+		return
+	end
 	minimized = want
 	ApplyResizeBounds()
 	PinTopLeft()
@@ -1062,7 +1068,7 @@ List.__index = List
 --- The list down a tab's left: a search box, the filter menu beside it, and an inset of rows under
 --- them running to the window's foot. opts = { search = text, none = text, only = text, onlyGet(),
 --- onlySet(on), unfound = text, unfoundGet(), unfoundSet(on),
---- checks = { { label, get(), set(on) }... }, arrange = { values, describe(value), get(), set(value) },
+--- checks = { { label, get(), set(on), apart }... }, arrange = { values, describe(value), get(), set(value) },
 --- build() -> items,
 --- isSelected(item), onClick(item), onSearch(), onHidden(), addScrollBar(scroll, child, inset),
 --- hint(item) -> a line of help under an open row's name in its tooltip, or nil }.
@@ -1073,7 +1079,8 @@ List.__index = List
 --- what it showed. The search does not call it: what it hides comes back when it is cleared. The filter
 --- menu is the spellbook's, the arrow beside its search box, in sections: one choice of All, `only`
 --- (Started Only, Discovered Only, Found Only) and `unfound`, its opposite; any other checks as
---- checkboxes; and where the tab can arrange its tree more than one way, those ways.
+--- checkboxes, one that is `apart` starting a section of its own; and where the tab can arrange its
+--- tree more than one way, those ways.
 --- An item is { label, count, total, open, locked, missing }
 --- and one of:
 --- - style = "banner": across the list, for a continent, a section or a type: its plus or minus,
@@ -1206,6 +1213,10 @@ function C.NewList(panel, opts)
 	if opts.checks then
 		local section = {}
 		for _, check in ipairs(opts.checks) do
+			if check.apart and #section > 0 then
+				table.insert(sections, section)
+				section = {}
+			end
 			table.insert(section, { label = check.label, get = function() return check.get() and true or false end,
 				set = function() check.set(not check.get()); Changed() end })
 		end

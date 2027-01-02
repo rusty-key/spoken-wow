@@ -66,6 +66,16 @@ def test_ignored_lines_and_quotes():
     assert result["deDE"]["creature"] == {3: {"Sagt 'Hallo'. Ja.": HASH}}
 
 
+def test_a_greeting_s_translation_split_by_player_gender_is_matched_to_the_plain_english():
+    template = "Hallo, $gFreund:Freundin;."
+    sides = [f"g:{HASH}:{g}" for g in ("m", "f")]
+    result = tables(speakers={**SPEAKERS, **{side: SPEAKERS[f"g:{HASH}"] for side in sides}},
+                    english={f"g:{HASH}": "Hello."},
+                    translations={"deDE": [(side, "Hello.", template) for side in sides]},
+                    natives={"deDE": {side: "Hello." for side in sides}})
+    assert result["deDE"]["creature"] == {3: {template: HASH}}
+
+
 def test_aliases_tie_one_moment_s_stems():
     speakers = {**SPEAKERS,
                 f"g:{'d' * 32}": [("creature", 4, "orc", "male", "standard")],
@@ -88,6 +98,23 @@ def test_a_merged_line_s_file_comes_after_the_moment_s_own():
                              merges=[(f"g:{OTHER}", f"g:{HASH}"), (f"g:{LOCALIZED}", f"g:{'e' * 32}")])
     assert aliases[HASH] == [BROADCAST, OTHER]
     assert aliases["e" * 32] == [LOCALIZED]
+
+
+def test_chat_lines_are_tied_among_themselves_and_not_to_a_greeting():
+    orc = [("creature", 3, "orc", "male", "standard")]
+    chat = "f:6029:orc-male-standard"
+    speakers = {**SPEAKERS, chat: orc, f"f:{HASH}": orc, f"f:{LOCALIZED}": orc}
+    aliases = gossip_aliases(speakers, {f"g:{HASH}": [6029], f"f:{HASH}": [6029], f"f:{LOCALIZED}": [6029]})
+    assert aliases == {
+        "6029-orc-male-standard": [f"f{HASH}", f"f{LOCALIZED}"],
+        f"f{HASH}": ["6029-orc-male-standard", f"f{LOCALIZED}"],
+        f"f{LOCALIZED}": ["6029-orc-male-standard", f"f{HASH}"],
+    }
+
+
+def test_a_merged_chat_line_s_file_is_an_alias_of_the_line_it_went_into():
+    assert gossip_aliases({}, {}, merges=[(f"f:{LOCALIZED}", "f:6029:orc-male-standard")]) == {
+        "6029-orc-male-standard": [f"f{LOCALIZED}"]}
 
 
 def test_aliases_json_round_trip(tmp_path):

@@ -40,12 +40,12 @@ export function isSupportedFlavor(flavor: Flavor): boolean {
   return SUPPORTED_FLAVORS.includes(flavor)
 }
 
-export type Section = 'quests' | 'places' | 'readables' | 'bosses'
+export type Section = 'quests' | 'places' | 'readables' | 'bosses' | 'stories'
 export type QuestsPack = 'all' | 'alliance' | 'horde' | 'shared' | 'gossip'
 export type QuestsSide = Exclude<QuestsPack, 'all'>
 
 /** Every voice section, in the order the Voice Packs page lists them. */
-export const SECTIONS: readonly Section[] = ['quests', 'places', 'readables', 'bosses']
+export const SECTIONS: readonly Section[] = ['quests', 'places', 'readables', 'bosses', 'stories']
 /** The quests sides, in the order a quests bundle holds their folders. */
 export const QUESTS_SIDES: readonly QuestsSide[] = ['alliance', 'horde', 'shared', 'gossip']
 

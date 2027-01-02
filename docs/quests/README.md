@@ -1118,7 +1118,8 @@ _goblin-male-zany_
 ```
 
 Use the full slot name from `/voices`, such as `_dryad_`, `_narrator-male_`, or
-`_goblin-male-zany_`. Standalone underscored slot names are reserved for voice markers.
+`_goblin-male-zany_`. The rewrite dialog highlights each marker: click one to pick another of the
+team's voices, or type `__` to pick one for a new marker. A name the team has no voice for shows in red. Standalone underscored slot names are reserved for voice markers.
 Stage directions inside a marked stretch still go to the narrator, and the marked speaker
 uses its own accent. If the account has no voice for the slot, generation stops before
 sending any audio requests.
@@ -1342,9 +1343,32 @@ The first click ever asks whether to send just that line or to collect as the pl
 `SpokenContributions.lua`, which the player uploads at `/contribute` (`/sp send` says how). It
 also keeps a line that plays but whose words on screen are not the ones its text has, tokens,
 case and spacing aside (`DataModules:IsTextKnown`), so the site can correct it: gossip against
-the speaker's lines in the client's language, a quest moment against its wordings, or for one
-wording against the Compendium's English accept and complete text. Progress text, and a quest
-moment of one wording in another language, have nothing to compare with and are not checked.
+the speaker's lines in the client's language, and a quest moment against every wording of it: the
+Compendium's English accept and complete, or in another language every moment `Text/<lang>.lua`
+has. English progress text, and any text while the Text Language is not the client's, have nothing
+to compare with and are not checked. The client writes some forms the addon cannot (a Korean
+particle, a French or Russian grammar code, a Russian `$c` or `$r`): a line whose other words match
+around one is not kept, since it may be the same. A Skyborne's `UnitRace` is longer than the word the
+lines say, so that word counts too, in the languages `SKYBORNE_WORDS` has it for.
+
+English and Korean are compared with their stage directions (`<…>`), which are voiced. Korean's `text`
+is the game's own words, since a voice that should say something else gets an override. A Korean line
+whose text lost one to the import is kept until the text has it back. In other languages stage
+directions are left out on both sides, as the import takes most out of `text` (`KEEPS_DIRECTIONS`).
+
+It also keeps what a quest's NPC says in chat after the player accepts or turns in the quest
+(`Contribute:GatherFollowup`), with no button, since no window is open by then. The NPC is noted from the
+quest window. For 30 seconds after the player's own accept or turn-in, or longer where the export
+knows a longer script, a message from an NPC of that name is kept as `followup=accept` or
+`followup=complete`; where the event has a GUID, its creature id must agree too. What was said up to two
+seconds before the accept or turn-in reached the client counts as well, if the quest's window was already
+open. Where the line may follow any of several quests of that NPC, it is filed under the newest and
+`alsoAfter=900:complete,…` names the others. Words `FollowupText.lua` has for that NPC in the client's
+language are left out, whichever player's name, class, race or sex is in them, and on an English client
+those of `FollowupLines.lua` and `ChatterLines.lua` too; the site drops the rest of what it knows. A line
+said by someone other than the quest's NPC is not kept, nor one the chat event addresses to somebody else.
+Where the event names no listener, unknown words the NPC said to another player are kept, for a reviewer
+to drop.
 
 With collecting on, every quest or gossip window also keeps where its NPC was met, missing line or
 not: a `seen` envelope per NPC (`SeeSpeaker`, beside the lines in `Gather.lua`, at most
@@ -1489,6 +1513,32 @@ language gets a translation of it. If it has no English, an English row makes it
 line under the same id, and another language's row is written as that language's own. The id
 a line was found or made by is recorded in `gossip_broadcast` as `text`.
 
+A follow-up, what an NPC says in chat after the player accepts or turns in a quest, is accepted
+as a greeting is, English included. Its envelope names the NPC, the quest and its title, and the
+moment in `followup` (`accept` or `complete`), never in `event`, which is the quest window's. It
+is compared only with what is said in chat (`followup` and `chatter` lines), so the same NPC's
+greeting of the same words stays a line of its own, and **Pick the English line** offers those
+lines too. Three things differ:
+
+- Its BroadcastText id is part of its own id, so accepting it records nothing in
+  `gossip_broadcast`. Only a line minted before its id was known gets a row there, from relinking.
+- A new line is `f:{broadcastTextID}:{voice}` when BroadcastText has its words, else `f:{md5}` in
+  English and `f:{lang}-{md5}` in another language, the md5 a greeting's. Its file is `f{md5}` or
+  `f{lang}-{md5}`, because the addon looks files up by bare name and a greeting of the same words is
+  `{md5}`.
+- The line is listed under the quest it was said after. Where English has the line as NPC chat with
+  no quest (`chatter`), the accepted language's row is still a `followup` of that quest: World
+  Chatter matches English only, so the line reaches other clients through `FollowupText.lua`.
+
+The pack build files a line named `f:{md5}` or `f:{lang}-{md5}` in `FollowupLookup` under `{md5}` or
+`{lang}-{md5}`, where one with a BroadcastText id is under the id. `make quests-export-followup-text`
+(`tts_cli/followup_text.py`) writes every follow-up's words in each client language, with that key, to
+`addons/Spoken_Quests/FollowupText.lua` for the addon to match.
+
+A greeting or a follow-up is matched by its moment, without the `:m`/`:f` of a text that branches on
+the player's gender. Each language splits on its own, so a translation can be two lines where the
+English, and the speakers written to it, are one. A new speaker of a split line is added to both.
+
 #### Who is speaking
 
 A line still needs a voice, and a voice name is `race-gender-flavor`. The corpus answers that
@@ -1585,7 +1635,8 @@ language, renames an NPC in that language, English included, and the page shows 
 it where it has one. A name from another language is marked with that language, and Keep makes it
 the page language's own. The Name filter finds those names, and a text maintainer who is not
 the admin lands on them by default. A text maintainer sees the rest of the page read-only. The import leaves an
-edited English name alone. An accepted contribution names its quest and NPC in its own client's
+edited English name alone. The explorer and the export name a speaker by its current English name, and by
+the name on its speaker row only where English has none. An accepted contribution names its quest and NPC in its own client's
 language, English included, where that language has no name yet. An NPC's English name comes only
 from English: every pack shows it where its own language has none, so a speaker written to an
 English line before English names the NPC carries no name, and the site and the export show another
@@ -1624,6 +1675,12 @@ every line of the moment and records it in `quest_line_speaker_removed` (migrati
 the import reads so it leaves that NPC off the moment from then on. The export carries those
 records as `removedSpeakers`, written only once there is one. Adding the NPC back deletes the
 record.
+
+Deleting a line or taking off a speaker keeps the deleted rows in `deletion` (migration 0193), and
+the toast that confirms it has an Undo that puts them back (`lib/lines/undo.ts`). Undo is refused
+once the line has text again or its speakers have changed. Voice jobs the delete cancelled stay
+cancelled. The speakers of a line share one text, so the delete dialog names them when there is
+more than one.
 
 The line's file and takes stay as they were. A line's file was made in its first speaker's voice,
 so when that speaker goes, the next one's row inherits the voice it is written with. Each
@@ -1812,8 +1869,8 @@ files list each one with `[AllowLoadTextLocale <lang>]` (a per-file directive fr
 the client loads only its own. The classic `.toc` files load `Gossip/Gossip.xml`,
 which lists all nine (about 14 MiB, 2 MiB of it ever built).
 `make quests-export-gossip-text` writes them (`tts_cli/gossip_text.py`) from three sources: a
-translation row while it translates the line's current English, the line's own text when it has
-no English, and `broadcast_text` in that language for each id the line has, in the form the
+translation row while it translates the line's current English or was sent before there was any,
+the line's own text when it has no English, and `broadcast_text` in that language for each id the line has, in the form the
 speaker's sex shows. Rerun it after an `import-locale`, a cache upload or a relink.
 
 New gossip lines get two more id forms (`tts_cli/naming.py`), for lines with no English to hash:
@@ -1841,8 +1898,17 @@ then the older. It takes the other's languages it lacks. The other's rows stop b
 `gossip_merge` (migration 0068) records where it went. Its file is never renamed: it becomes an
 alias of the line kept, so its takes still play, `corpus/gossip_aliases.json` tells the pack build
 to ship them, and a link to it shows the line kept. Lines of one moment that read differently
-stay apart, and the explorer's Quest / broadcast column links each to the others as "same moment". To run
-it over every line, use `apps/web/scripts/relink-gossip.mts`; `--dry-run` lists what it would merge.
+stay apart, and the explorer's Quest / broadcast column links each to the others as "same moment".
+
+Lines said in chat are relinked too, among themselves and never with a greeting. One named
+`f:{md5}` or `f:{lang}-{md5}` is linked to every id its words have, since the line it duplicates can
+be named by any of them. It merges even when the two share no language: `FollowupLookup` files a
+chat line under its id or its hash, so a pack with one of the two would miss the other. With no
+language shared it merges only when its words name one such line; otherwise aliases tie it to each.
+Two voices of one id, `f:{id}:{voice}`, never merge. `Gossip/Aliases.lua` and `corpus/gossip_aliases.json`
+carry the chat lines' aliases with the greetings'.
+
+To run relinking over every line, use `apps/web/scripts/relink-gossip.mts`; `--dry-run` lists what it would merge.
 
 #### A quest moment in more than one wording
 
@@ -1851,6 +1917,13 @@ or one NPC words it differently for another race, class or faction. The corpus k
 a line of its own. The first keeps the moment's id and file; each other is
 `q:{quest}:{event}:w{n}`, file `{quest}-{event}-w{n}` (naming.py), numbered across languages
 so a translation shares its English's id.
+
+A hand-in can arrive under the quest its speaker offers next: an object that ends one quest and
+starts another has the client name the next one while the last one's words are still up, and addons
+up to 3.21.0 sent that. Where the speaker starts the quest named, does not end it, and already says
+those words for another quest, the site counts the row as known (`lib/contributions/known.ts`
+`misfiledLines`), so it never reaches the corrections tab, counts as no missing audio, and can only be rejected
+through the API. Rows already decided stay corrections. A row with no speaker is not caught.
 
 A correction whose text is such a wording, not a fix, is accepted on the corrections tab with
 **Accept as new line**: the corpus line stays and the player's text becomes the moment's next
@@ -1952,12 +2025,19 @@ and `Followup.lua` reads them. A quest script that hands off to a `generic_scrip
 and spoken by whoever the hand-off ran it as - Thrall after For The Horde!, the Scarlet
 Cavaliers after Scarlet Subterfuge; `pipelines/quests/tts_cli/followup.py` has the rules. That chat reaches everybody near the NPC, and in a capital the
 same turn-in happens every few seconds, so nothing is listened for until **this** player
-triggers it: `QUEST_TURNED_IN`/`QUEST_ACCEPTED`. The quest's lines stay armed for their longest delay plus ten
+triggers it: `QUEST_TURNED_IN`/`QUEST_ACCEPTED`. The server can send the line first (Forever had Kaya speak
+0.22 s before `QUEST_ACCEPTED`), so chat from the last two seconds is matched again then. The quest's lines stay armed for their longest delay plus ten
 seconds. On an English client a message must then equal a line once `$n`, `$r`, `$c` and `$g…;`
 are filled in for the local player - so a line naming the player cannot match somebody
-else's turn-in - and come from the line's speaker when the chat event carries a GUID. Other
-clients show translated text, so there the speaker's NPC ID is the only evidence: the earliest
-step still armed for that NPC plays, and with no GUID nothing plays. A script step can pick
+else's turn-in - and come from the line's speaker when the chat event carries a GUID. Any other
+client is matched the same way where `FollowupText.lua` has the line in its language
+(`make quests-export-followup-text`, `tts_cli/followup_text.py`: the translations, the lines players sent
+and BroadcastText), either form of a Korean `|1…;…;` ending counting. For a line it lacks, the
+speaker's NPC ID is the only evidence: the earliest such step still armed for that NPC plays, and
+with no GUID nothing plays. The NPC's other lines in `FollowupText.lua` are listened for 30 seconds after
+any quest of theirs is accepted or turned in: the file names one quest for a line that can follow several.
+One that `FollowupLines.lua` has in another quest's script, or the quest's other moment, is not.
+A script step can pick
 one of several texts at random, and the export lists each as its own entry under one `step`,
 so a match consumes every entry of that step. The step is exported rather than inferred from
 speaker and delay because several NPCs of one entry can each say their own line in the same

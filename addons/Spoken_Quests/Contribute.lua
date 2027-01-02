@@ -215,8 +215,12 @@ local function Words(text)
     return type(text) == "string" and string.find(text, "%S") and text or nil
 end
 
---- Which panel the player is looking at, as the event it would have played, and its words.
-local function EventOnScreen()
+local function QuestTitle()
+    return GetTitleText and NotSecret(GetTitleText()) or ""
+end
+
+--- Which quest panel is open, as the event it would have played, and its words.
+local function OpenPage()
     if QuestFrameRewardPanel and QuestFrameRewardPanel:IsShown() then
         return Enums.SoundEvent.QuestComplete, GetRewardText and Words(GetRewardText())
     elseif QuestFrameProgressPanel and QuestFrameProgressPanel:IsShown() then
@@ -234,6 +238,39 @@ local function EventOnScreen()
         return Enums.SoundEvent.QuestAccept, GetQuestText and Words(GetQuestText())
     end
     return nil, nil
+end
+
+-- Event -> the quest and the words its page was first seen with.
+local openedWith = {}
+
+if CreateFrame then
+    local recorder = CreateFrame("Frame")
+    for gameEvent in pairs(Enums.PageEvent) do
+        pcall(recorder.RegisterEvent, recorder, gameEvent)
+    end
+    -- A page's own event opens it anew: two quests can share their words.
+    recorder:SetScript("OnEvent", function(_, gameEvent)
+        openedWith[Enums.PageEvent[gameEvent]] = nil
+    end)
+end
+
+--- The quest page on screen: the event it would have played, its words and its quest's ID (0 when
+--- unknown). Nil while the client already answers with the next quest's ID and title over the
+--- last one's reward page, whose words would be sent as the next quest's.
+local function EventOnScreen()
+    local event, text = OpenPage()
+    local questID = GetQuestID and NotSecret(GetQuestID()) or 0
+    if not (event and text and questID > 0) then
+        return event, text, questID
+    end
+    local opened = openedWith[event]
+    if not opened or opened.text ~= text then
+        -- Not on the page's event: the client may not have the ID by then.
+        openedWith[event] = { questID = questID, text = text }
+    elseif opened.questID ~= questID then
+        return nil, nil, 0
+    end
+    return event, text, questID
 end
 
 --- The greeting a quest giver with several quests shows, in the game's window or DialogueUI's.
@@ -339,25 +376,24 @@ function Contribute:Capture(reworded, module)
     if not CoreIsCurrent() then
         return nil
     end
-    local event, text = EventOnScreen()
+    local event, text, questID = EventOnScreen()
     local fields = BaseFields()
     FolderFields(fields, module)
 
     if text then
-        local questID = GetQuestID and NotSecret(GetQuestID()) or 0
-        if questID and questID > 0 then
+        if questID > 0 then
             fields[#fields + 1] = { "quest", questID }
         end
         fields[#fields + 1] = { "event", EVENT_PATHS[event] }
         fields[#fields + 1] = { "npc", NPCField() }
         Observations(fields, reworded)
-        fields[#fields + 1] = { "title", GetTitleText and NotSecret(GetTitleText()) or "" }
+        fields[#fields + 1] = { "title", QuestTitle() }
         ReaderFields(fields, questID)
         -- The second value is what Gather keys the line on: the quest, the moment and who said
         -- it. The text is left out on purpose -- the same panel read twice is one line. The
         -- third is the text the envelope carries.
         return Spoken.Contribute:Envelope("quests", fields, text),
-            format("q:%s:%s:%s", tostring(questID or 0), EVENT_PATHS[event], tostring(NPCID() or "")), text
+            format("q:%s:%s:%s", tostring(questID), EVENT_PATHS[event], tostring(NPCID() or "")), text
     end
 
     -- Gossip: no quest and no event, but an NPC saying something this corpus has never heard.
@@ -387,8 +423,8 @@ end
 --- Whether the window on screen is still showing the line `clip` played.
 local function ShowsClip(clip)
     if clip.questID and EVENT_PATHS[clip.event] then
-        local event = EventOnScreen()
-        return event == clip.event and (GetQuestID and GetQuestID()) == clip.questID
+        local event, _, questID = EventOnScreen()
+        return event == clip.event and questID == clip.questID
     end
     return clip.unitGUID ~= nil and clip.unitGUID == Utils:GetNPCGUID() and GossipOnScreen() ~= nil
 end
@@ -445,10 +481,10 @@ end
 --- mutates whatever it is given (fileName, filePath, length, module), and a table built only to
 --- ask the question must not be mistaken afterwards for a clip that plays.
 local function SoundDataForCurrent()
-    local event, text = EventOnScreen()
+    local event, text, questID = EventOnScreen()
     if text then
         -- The text and giver too: a moment in several wordings is found by the words on screen.
-        return { event = event, questID = GetQuestID and NotSecret(GetQuestID()) or 0,
+        return { event = event, questID = questID,
             text = text, unitGUID = Utils:GetNPCGUID() }
     end
 
@@ -525,9 +561,9 @@ end
 --- Blizzard changed it, or the corpus copy came from a client that wrote a player's name into
 --- it. It may well play, so it offers no button; it is only gathered, for the site to correct.
 local function IsChanged()
-    local event, text = EventOnScreen()
+    local event, text, questID = EventOnScreen()
     if text then
-        return DataModules:IsTextKnown({ event = event, questID = GetQuestID and NotSecret(GetQuestID()) or 0,
+        return DataModules:IsTextKnown({ event = event, questID = questID,
             text = text }) == false
     end
     local gossip, gossipEvent = ReadableGossip()
@@ -735,6 +771,164 @@ if CreateFrame then
     tidier:SetScript("OnEvent", function()
         pcall(Contribute.TidyGathered, Contribute)
     end)
+end
+
+-- What an NPC says in chat after a quest comes with the window gone and, on Forever, with no GUID. So
+-- the window's NPC is noted while it is open, and recognised by name for a while after.
+
+-- The quest windows last opened, newest first: { questID, moment, opened, settled }, with { npcID,
+-- name, title, fields } where a creature's. `settled` once the quest ID is certain.
+local questWindows = {}
+local WINDOWS_KEPT = 10
+-- Classic can open a window before GetQuestID changes, so the ID is read again after this long.
+local SETTLE_SECONDS = 0.2
+-- The quests just accepted or turned in, newest first: { questID, moment, npc, expires }.
+local expected = {}
+
+--- Remember the NPC whose quest window is open, for the "accept" or "complete" it leads to. Creatures
+--- only: nothing else speaks in chat.
+function Contribute:NoteQuestNPC(moment)
+    if not CoreIsCurrent() then
+        return
+    end
+    local function QuestID()
+        return GetQuestID and NotSecret(GetQuestID()) or 0
+    end
+    local window = { questID = QuestID(), moment = moment, opened = GetTime() }
+    local npcID, name = NPCID(), Utils:GetNPCName()
+    if npcID and name and not SharedByPlayer() and NPCKind() == "creature" then
+        window.npcID, window.name, window.title = npcID, name, QuestTitle()
+        window.fields = { { "npc", NPCField() } }
+        -- No displays: they cost model work, and the quest's own lines carry them.
+        Observations(window.fields, true)
+    end
+    table.insert(questWindows, 1, window)
+    questWindows[WINDOWS_KEPT + 1] = nil
+    -- A reward page can answer with the next quest's ID, so its own waits for the turn-in.
+    if moment == "complete" then
+        return
+    end
+    Addon:ScheduleTimer(function()
+        -- Not EventOnScreen, which holds a page to the first ID read, the one in doubt.
+        local questID = QuestID()
+        if questWindows[1] == window and not window.settled and OpenPage() and questID > 0 then
+            window.questID, window.title, window.settled = questID, QuestTitle(), true
+        end
+    end, SETTLE_SECONDS)
+end
+
+--- The window `questID` was last seen in, or nil where that was not a creature's.
+local function WindowOf(questID)
+    for _, window in ipairs(questWindows) do
+        if window.questID == questID then
+            return window.npcID and window or nil
+        end
+    end
+end
+
+--- `questID`, named `title`, was accepted or turned in: the last window opened for that `moment` is its
+--- own, where the ID read from it is in doubt. An addon that accepts at once closes it before it settles.
+function Contribute:SettleQuestWindow(moment, questID, title)
+    local known = WindowOf(questID)
+    if not questID or known and known.settled and known.moment == moment then
+        return
+    end
+    for _, window in ipairs(questWindows) do
+        if window.moment == moment then
+            if not window.settled and window.questID ~= questID then
+                window.questID, window.title = questID, title or ""
+            end
+            window.settled = true
+            return
+        end
+    end
+end
+
+function Contribute:QuestNPC(questID)
+    local window = WindowOf(questID)
+    return window and window.npcID
+end
+
+--- The player accepted or turned in `questID`: `moment` is "accept" or "complete", and `lasts` how
+--- long the quest's known script runs, nil for none.
+function Contribute:ExpectFollowup(moment, questID, lasts)
+    questID = NotSecret(questID)
+    local npc = questID and WindowOf(questID)
+    if npc then
+        table.insert(expected, 1, { questID = questID, moment = moment, npc = npc,
+            expires = GetTime() + math.max(Followup.UNSCRIPTED_SECONDS, lasts or 0) })
+    end
+end
+
+--- The quests whose NPC `sender` is, newest first.
+local function ExpectedFrom(sender, guid, heard)
+    for index = #expected, 1, -1 do
+        if expected[index].expires < GetTime() then
+            table.remove(expected, index)
+        end
+    end
+    local npcID = guid and Utils:GetCreatureIDFromGUID(guid)
+    local quests = {}
+    for _, quest in ipairs(expected) do
+        -- Said before this quest's window opened, a line is an earlier quest's.
+        if heard >= quest.npc.opened and sender == quest.npc.name and (npcID or quest.npc.npcID) == quest.npc.npcID then
+            table.insert(quests, quest)
+        end
+    end
+    return quests
+end
+
+--- Whether the chat event names a listener who is not this player, by the whole name or a part of it,
+--- with or without "-Realm".
+local function SaidToAnother(target, sender)
+    if not target or target == "" or target == sender then
+        return false
+    end
+    for _, name in ipairs(Spoken.Contribute:NameWords(NotSecret(UnitName("player")))) do
+        if target == name or string.match(target, "^[^%-]+") == name then
+            return false
+        end
+    end
+    return true
+end
+
+--- Keep what an NPC said in chat, where it follows the player's own quest and no export has it. The
+--- event is not gated on the player's follow-up setting: that is about hearing lines.
+---@param target string|nil who the chat event says it was said to
+---@param heard number|nil when it was said, where that is not now
+function Contribute:GatherFollowup(message, sender, guid, target, heard)
+    if not expected[1] or not (Spoken.Gather and Spoken.Gather:IsEnabled()) then
+        return
+    end
+    message, sender, guid = NotSecret(message), NotSecret(sender), NotSecret(guid)
+    if not (message and sender) or message == "" or Spoken:IsUnreadable(message)
+        or SaidToAnother(NotSecret(target), sender) then
+        return
+    end
+    local quests = ExpectedFrom(sender, guid, heard or GetTime())
+    local quest = quests[1]
+    if not quest or Followup.IsKnown(quest.npc.npcID, message, sender) then
+        return
+    end
+    local fields = BaseFields()
+    fields[#fields + 1] = { "quest", quest.questID }
+    fields[#fields + 1] = { "followup", quest.moment }
+    -- Nothing tells which of them the line follows, so the reviewer gets them all.
+    if quests[2] then
+        local others = {}
+        for index = 2, #quests do
+            others[#others + 1] = quests[index].questID .. ":" .. quests[index].moment
+        end
+        fields[#fields + 1] = { "alsoAfter", table.concat(others, ",") }
+    end
+    for _, field in ipairs(quest.npc.fields) do
+        fields[#fields + 1] = field
+    end
+    fields[#fields + 1] = { "title", quest.npc.title }
+    ReaderFields(fields, quest.questID)
+    Spoken.Gather:Add(format("f:%d:%d", quest.npc.npcID,
+        Spoken.Contribute:Checksum(Spoken.Contribute:Detemplate(message))), Spoken.Contribute:Envelope("quests", fields, message))
+    Debug:Record("followup-gathered", format("Kept what %s said after quest %d", sender, quest.questID))
 end
 
 -- Once a model is in, if the same NPC is still on screen: a line gathered while it was loading

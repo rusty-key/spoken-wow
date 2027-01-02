@@ -18,10 +18,10 @@ from tts_cli.games import DEFAULT_GAME, INTERFACES
 from tts_cli.ignores import ignored_files, wordless
 from tts_cli.length_table import write_sound_length_table_lua
 from tts_cli.lua import lua_global, lua_string, lua_value
-from tts_cli.naming import (BROADCAST_SOURCES, every_line, followup_stem_from_line_id, gossip_hash_from_line_id,
-                            moment_of, quest_moment_stem, quest_stem_from_line_id, several_wordings,
-                            split_player_gender_prefix, split_voice, subfolder_from_line_id,
-                            variant_file_name)
+from tts_cli.naming import (BROADCAST_SOURCES, every_line, followup_key,
+                            gossip_hash_from_line_id, moment_of, quest_moment_stem,
+                            quest_stem_from_line_id, several_wordings, split_player_gender_prefix,
+                            split_voice, subfolder_from_line_id, variant_file_name)
 from tts_cli.npc_bodies import GENDER_SEX, body_name
 from tts_cli.pack_content import pack_quests
 from tts_cli.pack_content import render as render_content
@@ -299,31 +299,32 @@ def build_tables(corpus: dict, ignored=()) -> dict:
         # Before the quest tables, which it must stay out of: a follow-up line carries its
         # quest, but it is said in chat rather than in the quest dialog, so matching its text
         # there would answer the wrong question. The addon knows the speaker and the
-        # broadcast_text id from its own export, which is all this table is keyed on. NPC chat
+        # line's key from its own exports, which is all this table is keyed on. NPC chat
         # (Chatter.lua) finds its recordings in the same table.
         if line["source"] in BROADCAST_SOURCES:
-            broadcast = int(line["lineId"].split(":")[1])
-            stem = followup_stem_from_line_id(line["lineId"])
+            key = followup_key(line["lineId"])
+            # From the file, not the id: a voice recorded under an alias has the alias's name.
+            stem = split_player_gender_prefix(line["fileName"])[1]
             # The tables hold one file per speaker and broadcast, and a second voice's would hide
             # the takes of the line English has.
             if not native:
-                english_followups.add((line["npcId"], broadcast))
-            elif (line["npcId"], broadcast) in english_followups:
+                english_followups.add((line["npcId"], key))
+            elif (line["npcId"], key) in english_followups:
                 continue
             # A split NPC's follow-up is a file per body. The chat event names the speaker, but
             # its body is readable only while the speaker is a unit the player has up, so the
             # man's fallback body's file stays the line's for when it is not.
             if line.get("npcBody"):
-                followup_by_body.setdefault(line["npcId"], {}).setdefault(broadcast, {})[
+                followup_by_body.setdefault(line["npcId"], {}).setdefault(key, {})[
                     line["npcBody"]] = stem
             if line.get("sexBody"):
-                followup_by_sex.setdefault(line["npcId"], {}).setdefault(broadcast, {})[
+                followup_by_sex.setdefault(line["npcId"], {}).setdefault(key, {})[
                     line["npcSex"]] = stem
             files = followup.setdefault(line["npcId"], {})
             if line.get("sexBody") and line["npcSex"] == 2:
-                files[broadcast] = stem
+                files[key] = stem
             elif not line.get("npcBody") or line.get("sexBody"):
-                files.setdefault(broadcast, stem)
+                files.setdefault(key, stem)
             continue
 
         if line["source"] == "gossip":

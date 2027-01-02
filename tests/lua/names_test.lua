@@ -74,7 +74,8 @@ loaded = { SpokenPlayer = true, VoiceOverRedux = true, ZoneLore = true,
     SpokenQuests = true, SpokenZones = true, SpokenBooks = true, Spoken_Books = true,
     Spoken_Writings = true,
     Spoken_Zones = true, Spoken_NPCs = true,
-    Spoken_Quests = true, Spoken_Places = true, Spoken_Readables = true, Spoken_Bosses = true }
+    Spoken_Quests = true, Spoken_Places = true, Spoken_Readables = true, Spoken_Bosses = true,
+    Spoken_Stories = true }
 local found = env.Addon:FindOldFolders()
 Expect("every old folder is found, and no current one", table.concat(found, " "),
     "SpokenPlayer VoiceOverRedux ZoneLore SpokenQuests SpokenZones SpokenBooks Spoken_Books Spoken_Zones Spoken_Writings Spoken_NPCs")

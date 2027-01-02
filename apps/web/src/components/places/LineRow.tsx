@@ -63,6 +63,8 @@ type Props<L extends ExplorerLine> = {
   onClearDirty: (line: L) => void;
   /** Delete the line's text in the page's language. Null but for an admin. */
   onDelete: ((line: L) => void) | null;
+  /** The row is being deleted, or its speaker taken off. */
+  removing: boolean;
 };
 
 // The same colour discipline as the quests explorer: red is only ever a real problem, amber
@@ -123,6 +125,7 @@ export function LineRow<L extends ExplorerLine>({
   onRegenerate,
   onClearDirty,
   onDelete,
+  removing,
 }: Props<L>) {
   const playable = canPlay(line);
   // Nothing written in this language: no text to read, voice or play, but one to write.
@@ -165,6 +168,7 @@ export function LineRow<L extends ExplorerLine>({
     <tr
       data-line-key={line.id}
       onClick={toggleFromRow}
+      aria-busy={removing}
       className={cn("cat-tr", current && "cat-current")}
     >
       <td className="cat-cell-play">
@@ -301,6 +305,7 @@ export function LineRow<L extends ExplorerLine>({
       <td className="cat-cell-actions">
         <RowActions
           subject={line.name}
+          removing={removing}
           badge={
             // Beside the actions rather than in a column of its own: it is the same subject.
             <ReportsBadge source={section.source} lineId={line.id} count={line.reportsOpen} canTriage={canTriage} />

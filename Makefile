@@ -23,7 +23,7 @@ LUA ?= $(shell command -v luajit || command -v lua5.1)
         package-spoken package-spoken-all release-spoken release-spoken-dry \
         release-spoken-all release-spoken-all-dry \
         descriptions descriptions-check descriptions-published \
-        character-models dungeons compendium-languages addon-text npc-sounds bosses-extract bosses-export bosses-check bosses-sync bosses-check-synced \
+        character-models dungeons compendium-languages addon-text npc-sounds bosses-extract bosses-export bosses-check stories-export stories-check bosses-sync bosses-check-synced \
         bosses-cameras bosses-nudges \
         bosses-pull-live bosses-sounds bosses-lookup bosses-validate-audio bosses-package-audio \
         bosses-full-release bosses-upload-dry bosses-upload bosses-icon \
@@ -204,6 +204,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/bosses_openmap_test.lua
 	@$(LUA) tests/lua/bosses_audio_test.lua
 	@$(LUA) tests/lua/bosses_pack_content_test.lua
+	@$(LUA) tests/lua/stories_test.lua
 	@$(LUA) tests/lua/places_story_place_test.lua
 	@$(LUA) tests/lua/places_area_zones_test.lua
 	@$(LUA) tests/lua/places_other_map_test.lua
@@ -221,6 +222,7 @@ contribute-fixtures:
 	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/contribute_envelope_test.lua
 	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/report_url_contract_test.lua
 	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/quests_contribute_test.lua
+	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/quest_followup_test.lua
 	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/places_contribute_test.lua
 	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/readables_contribute_test.lua
 
@@ -307,6 +309,13 @@ bosses-export: ## Write Spoken_Bosses' Bosses, Creatures and Stories Lua from th
 	@node pipelines/places/tools/bosses/export.mjs
 bosses-check: ## Confirm the committed Spoken_Bosses data matches the database
 	@node pipelines/places/tools/bosses/export.mjs --check
+
+# Spoken_Stories' Data/Stories.lua is an export of the story tables: a line typed into it is one no
+# listener's game knows. stories-check needs Postgres, so it stays out of lint.
+stories-export: ## Write Spoken_Stories' Stories.lua from the database
+	@node pipelines/places/tools/stories/export.mjs
+stories-check: ## Confirm the committed Spoken_Stories data matches the database
+	@node pipelines/places/tools/stories/export.mjs --check
 
 # The game frames each boss model itself: Cameras.lua holds only the lens and each display's model file, read
 # from the Forever tables in ~/Documents/forever-db/csv (see docs/places/BOSSES.md).

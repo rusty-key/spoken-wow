@@ -1,14 +1,14 @@
 import { requireCapability } from "@/lib/generation/authz";
+import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
 import { langParam } from "@/lib/lang-server";
-import { releasesClosedFor, runsOnDroplet } from "@/lib/releases/droplet";
+import { releasableSections } from "@/lib/releases/access";
+import { previewOpenFor, releasesClosedFor, runsOnDroplet } from "@/lib/releases/droplet";
 import { LaunchError, launchNew } from "@/lib/releases/launch";
 import {
   isReleaseBump,
-  isReleaseSection,
   RELEASE_BUMPS,
   RELEASE_NOTES_MAX,
-  RELEASE_SECTIONS,
   releaseNotes,
   TEAM_RELEASES_CLOSED,
 } from "@/lib/releases/sections";
@@ -26,18 +26,20 @@ const fail = (status: number, error: string) => Response.json({ error }, { statu
 export async function GET(request: Request) {
   const { lang, denied: unknown } = await langParam(request);
   if (unknown) return unknown;
-  const { denied } = await requireCapability("admin", lang);
+  const { session, denied } = await requireCapability("admin", lang);
   if (denied) return denied;
+  const sections = await releasableSections(await viewerOf(session), lang);
 
   // ?section= is one section's review: every line it would send, which the page's checks leave out.
-  const section = new URL(request.url).searchParams.get("section");
-  if (section !== null) {
-    if (!isReleaseSection(section)) return fail(400, `section is one of ${RELEASE_SECTIONS.join(", ")}`);
+  const asked = new URL(request.url).searchParams.get("section");
+  if (asked !== null) {
+    const section = sections.find((each) => each === asked);
+    if (!section) return fail(400, `section is one of ${sections.join(", ")}`);
     const since = (await lastReleasedAt(lang)).get(section) ?? null;
     return Response.json({ pending: await pendingChanges(section, lang, since) });
   }
 
-  return Response.json(await releaseView(lang));
+  return Response.json(await releaseView(lang, sections));
 }
 
 export async function POST(request: Request) {
@@ -49,13 +51,20 @@ export async function POST(request: Request) {
   const team = await actingTeamRow(lang);
   if (releasesClosedFor(team)) return fail(409, TEAM_RELEASES_CLOSED);
 
-  const body = (await request.json().catch(() => ({}))) as { section?: unknown; bump?: unknown; notes?: unknown };
-  const { section } = body;
-  if (!isReleaseSection(section)) return fail(400, `section is one of ${RELEASE_SECTIONS.join(", ")}`);
+  const body = (await request.json().catch(() => ({}))) as { section?: unknown; bump?: unknown; notes?: unknown; preview?: unknown };
+  const sections = await releasableSections(await viewerOf(session), lang);
+  const section = sections.find((each) => each === body.section);
+  if (!section) return fail(400, `section is one of ${sections.join(", ")}`);
   const bump = body.bump ?? "patch";
   if (!isReleaseBump(bump)) return fail(400, `bump is one of ${RELEASE_BUMPS.join(", ")}`);
   const notes = releaseNotes(body.notes);
   if (notes === undefined) return fail(400, `notes are text of at most ${RELEASE_NOTES_MAX} characters`);
+
+  const preview = body.preview === true;
+  // Staged like an unofficial team's, whose own waiting version it would replace.
+  if (preview && !previewOpenFor(session.user.role, team)) {
+    return fail(403, "Only a site owner can release an official team's pack to Preview, on the site that signs the channel.");
+  }
 
   let run;
   try {
@@ -65,7 +74,7 @@ export async function POST(request: Request) {
     // `official` later changes nothing in flight.
     // Started after startRun, which holds the lock, so a second press cannot encode the same takes.
     run = await launchNew(() =>
-      startRun(section, lang, session.user.id, { bump, notes, stage: team ? !team.official : false, queue: runsOnDroplet() }),
+      startRun(section, lang, session.user.id, { bump, notes, preview, stage: preview || (team ? !team.official : false), queue: runsOnDroplet() }),
     );
   } catch (error) {
     if (error instanceof ReleaseBusyError) {

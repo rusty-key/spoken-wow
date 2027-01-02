@@ -18,11 +18,11 @@ import type { Capability } from "@/lib/permissions";
 import { runsOnDroplet } from "@/lib/releases/droplet";
 import { launchRun, launchStarted, type Launch } from "@/lib/releases/launch";
 import { liveTeamPacks } from "@/lib/releases/review";
-import { isSettled, RELEASE_SECTIONS, UNSETTLED_STATES, type ReleaseSection, type ReleaseState } from "@/lib/releases/sections";
+import { isSettled, sectionsOf, UNSETTLED_STATES, type ReleaseSection, type ReleaseState } from "@/lib/releases/sections";
 import { insertRun, type ReleaseRun } from "@/lib/releases/store";
 import { syncActive } from "@/lib/releases/sync";
 
-import { GAMES } from "@/lib/game";
+import { GAMES, type Game } from "@/lib/game";
 import { isGameTable, tableOf } from "@/lib/tables";
 
 import { TeamError } from "./admin";
@@ -95,13 +95,16 @@ export async function refusalOf(
   team: { id: TeamId; slug: string; deletingAt: Date | null },
 ): Promise<string | null> {
   if (team.deletingAt) return `${team.slug} is being deleted already.`;
-  const { rows } = await client.query<{ base: boolean; busy: boolean }>(
+  const { rows } = await client.query<{ base: boolean; busy: boolean; previewed: boolean }>(
     `select team_of_lang($2) is not distinct from $1 as "base",
-            exists (select 1 from "release_run" where "teamId" = $1 and "state" = any($3)) as "busy"`,
+            exists (select 1 from "release_run" where "teamId" = $1 and "state" = any($3)) as "busy",
+            exists (select 1 from "release_run" where "teamId" = $1 and "preview" and "state" = 'awaiting_review') as "previewed"`,
     [team.id, BASE_LANG, RELEASE_UNDER_WAY],
   );
   if (rows[0].base) return "English's team cannot be deleted: every other language is built from it.";
   if (rows[0].busy) return `${team.slug} has a release under way; delete it once that is finished.`;
+  // The deletion delists released packs alone, so one only on Preview would outlive its team there.
+  if (rows[0].previewed) return `${team.slug} has a version on the Preview channel; reject it first.`;
   return null;
 }
 
@@ -163,18 +166,19 @@ export async function deletionPreview(team: TeamId): Promise<DeletionPreview> {
 
 /**
  * Every pack of the team a delisting takes off the channel: those its releases put there, and
- * every section where its packs are plain, which `make manager-release` published before the site
+ * every section the language has where its packs are plain, which `make manager-release` published before the site
  * ran releases, leaving no row. A team whose packs carry its slug only ever released here.
  */
 async function packsToDelist(client: ClientBase, team: TeamId): Promise<LivePack[]> {
   const packs = new Map<string, LivePack>();
   for (const pack of await livePacks(client, team)) packs.set(`${pack.lang}:${pack.section}`, pack);
-  const { rows } = await client.query<{ lang: Lang }>(
-    `select "lang" from "team_language" where "teamId" = $1 and "packName" = 'plain' order by "lang"`,
+  const { rows } = await client.query<{ lang: Lang; game: Game }>(
+    `select tl."lang", t."game" from "team_language" tl join "team" t on t."id" = tl."teamId"
+      where tl."teamId" = $1 and tl."packName" = 'plain' order by tl."lang"`,
     [team],
   );
-  for (const { lang } of rows) {
-    for (const section of RELEASE_SECTIONS) {
+  for (const { lang, game } of rows) {
+    for (const section of sectionsOf(lang, game)) {
       const key = `${lang}:${section}`;
       // No release row says which version players have.
       if (!packs.has(key)) packs.set(key, { lang, section, version: null });

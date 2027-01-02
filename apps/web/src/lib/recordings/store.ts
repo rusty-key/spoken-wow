@@ -20,7 +20,7 @@ import { withTeam } from "@/lib/db";
 import { fileIndex } from "@/lib/audio";
 import { baseCatalogue as readablesCatalogue } from "@/lib/readables/catalogue";
 import type { Lang } from "@/lib/lang";
-import type { LineSource } from "@/lib/sections";
+import type { LineSource, Source } from "@/lib/sections";
 import { recordedDirOf } from "@/lib/takes/adapters";
 import { archiveName } from "@/lib/takes/bytes";
 import { encodeRecordingForPack } from "@/lib/takes/encode";
@@ -124,7 +124,7 @@ export async function recordingsFor(source: LineSource, lang: Lang): Promise<Map
  * Where one recording's bytes are, removed ones too, in the shape takes/serve.ts plays: a
  * recording is never "gone", only there or never made.
  */
-export async function recordingPath(source: LineSource, lang: Lang, file: string, version: number): Promise<TakeBytes> {
+export async function recordingPath(source: Source, lang: Lang, file: string, version: number): Promise<TakeBytes> {
   const [row] = await readAs<{ archiveFile: string; sha256: string | null }>(
     lang,
     `select "archiveFile", "sha256" from "recording"

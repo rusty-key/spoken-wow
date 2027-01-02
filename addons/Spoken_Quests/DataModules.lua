@@ -588,16 +588,22 @@ local function CharacterPairs(text)
     return table.concat(words, " ")
 end
 
---- A line's words as they are compared: lower case, ASCII punctuation as spaces. French text
---- shows a typographic apostrophe and no-break spaces where the keys may have the plain ones.
---- Other bytes past ASCII are kept, so another alphabet's words compare whole. ASCII text comes
---- out as it always has.
-local function Words(text)
+--- Lower case, ASCII punctuation as spaces. French text shows a typographic apostrophe and
+--- no-break spaces where the keys may have the plain ones.
+local function Plain(text)
     text = string.lower(text)
+    -- The client's line break: its letter would be left behind as a word.
+    text = string.gsub(text, "|n", " ")
     text = string.gsub(text, "\226\128\153", "'")
     text = string.gsub(text, "\194\160", " ")
     text = string.gsub(text, "\226\128\175", " ")
-    text = string.gsub(text, "%p", " ")
+    return (string.gsub(text, "%p", " "))
+end
+
+--- A line's words as they are compared. Other bytes past ASCII are kept, so another alphabet's
+--- words compare whole.
+local function Words(text)
+    text = Plain(text)
     if string.find(text, "[\227-\239]") then
         return CharacterPairs(text)
     end
@@ -749,17 +755,138 @@ local QUEST_MOMENTS = {
     [Enums.SoundEvent.QuestComplete] = "complete",
 }
 
+local function QuestStem(id, moment)
+    return format("%d-%s", id, moment)
+end
+
 --- Whether a voice pack brought the quest's words, which are then in the Text Language, not English.
 function DataModules:IsPackWorded(questID)
     return Spoken ~= nil and Spoken.ContentOrigin ~= nil and Spoken:ContentOrigin("quests", "text", questID) ~= nil
+end
+
+-- The shipped lines last indexed, and the moments with other wordings:
+-- "40-accept" -> { ["40-accept"] = true, ["40-accept-w1"] = true }.
+local indexedLines, shippedWordings
+
+local function ShippedWordings(lines)
+    if indexedLines ~= lines then
+        indexedLines, shippedWordings = lines, {}
+        for id in pairs(lines) do
+            local _, _, quest, moment, wording = string.find(id, "^q:(%d+):(%a+):(w%d+)")
+            if quest then
+                local stem = quest .. "-" .. moment
+                shippedWordings[stem] = shippedWordings[stem] or { [stem] = true }
+                shippedWordings[stem][stem .. "-" .. wording] = true
+            end
+        end
+    end
+    return shippedWordings
+end
+
+--- Every wording of a quest moment as Spoken ships it in the client's language, into `into`. A
+--- text pack's is left out: its translators wrote it, so no client shows it.
+local function CollectShippedTexts(stem, into)
+    local shipped = Spoken and Spoken.ShippedText and Spoken:ShippedText(Language:GetClientLanguage(), "quests")
+    local lines = shipped and shipped.lines
+    if not lines then return end
+    for name in pairs(ShippedWordings(lines)[stem] or { [stem] = true }) do
+        for _, id in ipairs(DataModules:LineIds(name)) do
+            if lines[id] then
+                into[lines[id]] = true
+                break
+            end
+        end
+    end
+end
+
+-- The races whose UnitRace is longer than the word the game's lines say: the High Order and the
+-- Windshaper Skyborne.
+local SKYBORNE = { [95] = true, [96] = true }
+-- That word by client language. German has none: its lines say the whole name. Both cases where
+-- string.lower leaves the capital as it is.
+local SKYBORNE_WORDS = {
+    koKR = { "스카이본" },
+    zhCN = { "天裔" },
+    zhTW = { "天裔精靈" },
+    esES = { "Cielonato", "Cielonata" },
+    esMX = { "Cielonato", "Cielonata" },
+    ptBR = { "Celonato", "Celonata" },
+    frFR = { "Éolide", "éolide" },
+    ruRU = { "Небеснорожденный", "небеснорожденный" },
+}
+
+--- The words the game may say for this player's race: UnitRace's answer, and any shorter one.
+local function RaceWords()
+    local race, _, id
+    if UnitRace then race, _, id = UnitRace("player") end
+    local words = { race or "" }
+    for _, word in ipairs(SKYBORNE[id] and SKYBORNE_WORDS[Language:GetClientLanguage()] or {}) do
+        table.insert(words, word)
+    end
+    return words
+end
+
+-- Languages whose text keeps the game's stage directions ("<He nods.>"), which are voiced, so a change
+-- in one counts. Elsewhere the import drops most of them, though the window shows them.
+local KEEPS_DIRECTIONS = { enUS = true, koKR = true }
+
+--- Whole where a text is all stage direction, or any other such text would compare equal.
+local function LessDirections(text)
+    if KEEPS_DIRECTIONS[Language:GetClientLanguage()] then return text end
+    local rest = string.gsub(text, "<[^>]*>", " ")
+    return string.find(rest, "[^%s%p]") and rest or text
+end
+
+-- Bytes a Russian case ending can add to a word: four letters.
+local CASE_ENDING = 8
+
+--- `text` with each form only the client can write replaced by "\1<the most bytes it takes>\2":
+--- a grammar code (Korean "|1이;가;", French "|2 $R", Russian "|3-6($C)" and "|4a:b:c;") and a
+--- Russian class or race in lower case, which string.lower leaves as it is.
+local function MarkClientForms(text, race)
+    local function Gap(bytes) return "\1" .. bytes .. "\2" end
+    -- The closing mark is missing from some lines: "|1이여;여."
+    text = string.gsub(text, "|1([^;]*);([^;%s%p]*);?", function(a, b)
+        return Gap(math.max(string.len(a), string.len(b)))
+    end)
+    text = string.gsub(text, "|2 ?", Gap(string.len("de ")))
+    text = string.gsub(text, "|3%-%d+(%b())", function(word)
+        return Gap(string.len(Utils:FillPlayerTokens(word, race)) + CASE_ENDING)
+    end)
+    text = string.gsub(text, "|4([^;]*);", function(forms) return Gap(string.len(forms)) end)
+    if Language:GetClientLanguage() == "ruRU" then
+        text = string.gsub(text, "%$[cr]", function(token) return Gap(string.len(Utils:FillPlayerTokens(token, race))) end)
+    end
+    return text
+end
+
+--- Whether the words around the client's own forms in `text` are those of `shown`. False for a text
+--- that has no such form.
+local function MaySay(text, shown, race)
+    local marked = MarkClientForms(text, race)
+    if marked == text then return false end
+    local function Letters(words) return (string.gsub(Plain(words), "%s+", "")) end
+    marked, shown = Letters(Utils:FillPlayerTokens(marked, race)), Letters(shown)
+    local function Fits(from, at)
+        local first, last, bytes = string.find(marked, "\1(%d+)\2", from)
+        local words = string.sub(marked, from, (first or 0) - 1)
+        if string.sub(shown, at, at + string.len(words) - 1) ~= words then return false end
+        at = at + string.len(words)
+        if not first then return at > string.len(shown) end
+        for skipped = 0, tonumber(bytes) do
+            if Fits(last + 1, at + skipped) then return true end
+        end
+        return false
+    end
+    return Fits(1, 1)
 end
 
 --- Whether the text on screen is word for word one this speaker's lines are made from, with its
 --- tokens filled in for this player. False where the speaker has lines in the client's language
 --- and none says this: Blizzard changed the words, or the corpus line was taken from a client
 --- that wrote a player's name into it. Nil where there is nothing in the client's language to
---- compare with. A quest moment of one wording is compared with the Compendium's text
---- (SpokenQuestsText), which is English and holds accept and complete only.
+--- compare with (SpokenQuestsText, the English, has no progress text), or where the client may
+--- have written one of the texts in its own forms (MaySay).
 ---@param soundData SoundData its event, text and speaker, with questID for a quest line
 ---@return boolean|nil
 function DataModules:IsTextKnown(soundData)
@@ -770,7 +897,8 @@ function DataModules:IsTextKnown(soundData)
     local texts = {}
     if Enums.SoundEvent:IsQuestEvent(soundData.event) then
         local moment = QUEST_MOMENTS[soundData.event]
-        CollectTexts("QuestWordingLookup", format("%d-%s", soundData.questID or 0, moment), true, texts)
+        local stem = QuestStem(soundData.questID or 0, moment)
+        CollectTexts("QuestWordingLookup", stem, true, texts)
         -- Words in another language would read as Blizzard having changed the English on screen.
         if next(texts) == nil and Language:GetClientLanguage() == "enUS" and not self:IsPackWorded(soundData.questID) then
             local quest = SpokenQuestsText and SpokenQuestsText[soundData.questID]
@@ -778,6 +906,7 @@ function DataModules:IsTextKnown(soundData)
                 texts[quest[moment]] = true
             end
         end
+        CollectShippedTexts(stem, texts)
     else
         local lookup, npc = GossipLookupKey(soundData)
         if not lookup or npc == nil then
@@ -790,12 +919,19 @@ function DataModules:IsTextKnown(soundData)
     elseif texts[shown] then
         return true
     end
-    shown = Said(shown)
+    shown = LessDirections(shown)
+    local said, unsure, races = Said(shown), false, RaceWords()
     for text in pairs(texts) do
-        if Said(Utils:FillPlayerTokens(text)) == shown then
-            return true
+        text = LessDirections(text)
+        for _, race in ipairs(races) do
+            if Said(Utils:FillPlayerTokens(text, race)) == said then
+                return true
+            end
+            unsure = unsure or MaySay(text, shown, race)
+            if not string.find(text, "%$[rR]") then break end
         end
     end
+    if unsure then return nil end
     return false
 end
 
@@ -969,10 +1105,6 @@ function DataModules:GetObjectName(type, id)
             end
         end
     end
-end
-
-local function QuestStem(id, moment)
-    return format("%d-%s", id, moment)
 end
 
 --- The first installed pack's `tableName[key]`, or nil where none has it.
@@ -1383,8 +1515,9 @@ local SEXES = { [2] = "m", [3] = "f" }
 
 --- The ids a line's file name stands for, the player's sex's first (pipelines/quests/tts_cli/naming.py
 --- names both): `{questID}-{moment}[-w{n}]` is q:{questID}:{moment}[:w{n}], an English hash, a
---- `b{id}-{voice}` and a `{lang}-{hash}` stem are g:{stem}, and `{id}-{voice}` is f:{id}:{voice}. An
---- m- or f- prefix is the sex the file was made for. Empty for a name none of them fits.
+--- `b{id}-{voice}` and a `{lang}-{hash}` stem are g:{stem}, `{id}-{voice}` is f:{id}:{voice}, and an
+--- `f` before a hash or a `{lang}-{hash}` stem is f:{stem}. An m- or f- prefix is the sex the file was
+--- made for. Empty for a name none of them fits.
 ---@param fileName string|nil
 ---@return string[] ids
 function DataModules:LineIds(fileName)
@@ -1399,6 +1532,9 @@ function DataModules:LineIds(fileName)
     elseif string.find(stem, HASH) or string.find(stem, "^b%d+%-")
         or string.find(stem, "^%a%a%u%u%-%x+$") then
         id = "g:" .. stem
+    elseif string.find(string.sub(stem, 2), HASH) and string.sub(stem, 1, 1) == "f"
+        or string.find(stem, "^f%a%a%u%u%-%x+$") then
+        id = "f:" .. string.sub(stem, 2)
     else
         local broadcast, voice = string.match(stem, "^(%d+)%-(.+)$")
         if not broadcast then return {} end

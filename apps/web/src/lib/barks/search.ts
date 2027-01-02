@@ -1,6 +1,3 @@
-// A take is current when its hash is the bark's text as any generator is sent it: a take does
-// not say which one cut it, and they shape a sound like <grunts> differently.
-
 import { byState, type StateCounts } from "@/lib/audio-state";
 import { isDirty } from "@/lib/generation/dirty";
 import { PAGE_SIZE } from "@/lib/page-size";
@@ -12,7 +9,7 @@ import type { BarkEntry, BarkKind } from "./catalogue";
 import { barkTypes } from "./types";
 import { SHORT_LINE, type LineFilters, type State } from "./filters";
 
-export type VoicedBark = BarkEntry & { hashes: string[] };
+export type VoicedBark = BarkEntry & { isSaidBy: (take: Take) => boolean };
 
 export type ResultLine = {
   id: string;
@@ -51,9 +48,9 @@ export type SearchResult = {
   madeBy?: MadeByFacets;
 };
 
-export function stateOf(hashes: string[], take: Take | undefined): State {
+export function stateOf({ isSaidBy }: Pick<VoicedBark, "isSaidBy">, take: Take | undefined): State {
   if (!take) return "missing";
-  return hashes.includes(take.textHash) ? "current" : "stale";
+  return isSaidBy(take) ? "current" : "stale";
 }
 
 function decorate(entry: VoicedBark, place: number, context: SearchContext): ResultLine {
@@ -75,7 +72,7 @@ function decorate(entry: VoicedBark, place: number, context: SearchContext): Res
     chars,
     short: chars < SHORT_LINE,
     file,
-    state: stateOf(entry.hashes, take),
+    state: stateOf(entry, take),
     take: take ?? null,
     reportsOpen: context.reports.get(entry.id) ?? 0,
     madeBy: context.madeBy?.get(entry.id) ?? null,

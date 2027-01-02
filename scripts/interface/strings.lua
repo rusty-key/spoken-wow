@@ -22,6 +22,7 @@ local MODULES = {
     { name = "Places", file = "Spoken_Places/Locale/enUS.lua" },
     { name = "Readables", file = "Spoken_Readables/Locale/enUS.lua" },
     { name = "Bosses", file = "Spoken_Bosses/Locale/enUS.lua" },
+    { name = "Stories", file = "Spoken_Stories/Locale/enUS.lua" },
     { name = "Developer", file = "Spoken_Developer/Locale/enUS.lua" },
 }
 

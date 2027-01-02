@@ -161,7 +161,11 @@ const GLOBAL_ONLY_PREFIXES = ["user.", "pack.", "request."];
 const NOT_GLOBAL_ONLY = [
   ...GLOBAL_ONLY_PREFIXES.map((prefix) => `a."kind" not like '${prefix}%'`),
   // Their ids and notes would tell a language's admins of a section that is not released.
-  ...SOURCES.filter((source) => !sourceReleased(source)).map((source) => `a."source" is distinct from '${source}'`),
+  ...SOURCES.filter((source) => !sourceReleased(source)).flatMap((source) => [
+    `a."source" is distinct from '${source}'`,
+    // A release has no source, and names its section here.
+    `a."detail"->>'section' is distinct from '${source}'`,
+  ]),
 ].join(" and ");
 
 const COLUMNS = `a."id"::text as "id", a."at", a."lang", a."kind", a."source", a."subject",

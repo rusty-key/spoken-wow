@@ -31,6 +31,7 @@ STEPS=(
   "quests-export-giver-names"
   "quests-export-gossip-text"
   "quests-export-chatter-lines"
+  "quests-export-followup-text"
   "readables-export"
   "readables-book-info ARGS=--no-db"
   "compendium-languages"
@@ -38,6 +39,7 @@ STEPS=(
   "places-languages"
   "places-forever-areas"
   "bosses-export"
+  "stories-export"
 )
 
 # The report below compares with HEAD, so an earlier change would read as production's.

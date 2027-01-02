@@ -69,6 +69,12 @@ def test_a_gossip_file_s_aliases_ship_beside_it():
     assert pack_stems(CORPUS, SIDES, "alliance", aliases) == forms("quests/5-accept")
 
 
+def test_a_follow_up_s_aliases_ship_beside_it():
+    corpus = {"lines": [{"lineId": "f:9:orc-male", "source": "followup", "questId": 5, "fileName": "9-orc-male"}]}
+    assert pack_stems(corpus, SIDES, "alliance", {"9-orc-male": ["fabc"]}) == forms(
+        "followup/9-orc-male", "followup/fabc")
+
+
 def test_a_line_s_player_gender_forms_ship_together():
     # A language's text can split by player gender where English's does not, and the other way
     # round, so its store holds forms the corpus does not name. The addon plays them all.

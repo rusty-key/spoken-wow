@@ -16,9 +16,9 @@ copy=(
   pipelines/readables/tools pipelines/readables/assets
   # The readables lookup carries the books Books.lua lacks, each where book-info.json puts it.
   addons/Spoken_Readables/Data/Books.lua pipelines/readables/book-info.json
-  pipelines/bosses/assets
+  pipelines/bosses/assets pipelines/stories/assets
   publishers
-  addons/SpokenPlacesAudio addons/SpokenReadablesAudio addons/SpokenBossesAudio
+  addons/SpokenPlacesAudio addons/SpokenReadablesAudio addons/SpokenBossesAudio addons/SpokenStoriesAudio
   # Every pack carries Spoken's developer list.
   addons/Spoken/Data/DeveloperList.lua
   # The places lookup reads its zones and subzones from these.

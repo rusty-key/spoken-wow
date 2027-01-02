@@ -217,7 +217,7 @@ describe("bucketOf", () => {
 });
 
 describe("matchesStage", () => {
-  const quest = (stage: "accept" | "progress" | "complete" | null) => ({ title: "Stalk With The Earthmother", questId: 76156, stage });
+  const quest = (stage: "accept" | "progress" | "complete" | "followup" | null) => ({ title: "Stalk With The Earthmother", questId: 76156, stage });
 
   it("lets everything through when no stage is picked", () => {
     expect(matchesStage(null, [])).toBe(true);
@@ -230,6 +230,11 @@ describe("matchesStage", () => {
     expect(matchesStage(quest("progress"), ["accept", "progress"])).toBe(true);
     expect(matchesStage(quest("progress"), ["complete"])).toBe(false);
     expect(matchesStage(quest(null), ["accept"])).toBe(false);
+  });
+
+  it("matches a follow-up only when it is picked", () => {
+    expect(matchesStage(quest("followup"), ["followup"])).toBe(true);
+    expect(matchesStage(quest("followup"), ["accept", "gossip"])).toBe(false);
   });
 
   it("matches gossip only when it is picked, and a row with no quest concept never", () => {

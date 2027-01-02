@@ -3,8 +3,8 @@
  * (docs/platform/TEAMS.md, *Releases*). Approving makes the staged run `approved` and queues a
  * `promote` run, which lists what the release staged; its success makes the staged run `done`,
  * and its failure puts it back to wait (store.ts). Rejecting settles it
- * `rejected` with the reason. Delisting queues a `delist` run, which resolves the team's folders
- * and takes them out of both indexes. Each records activity under the run's team, and emails after the commit.
+ * `rejected` with the reason, and queues a `withdraw` run for one the Preview channel lists.
+ * Delisting queues a `delist` run, which resolves the team's folders and takes them out of both indexes. Each records activity under the run's team, and emails after the commit.
  */
 import "server-only";
 
@@ -13,6 +13,7 @@ import type { ClientBase, PoolClient } from "pg";
 import { recordActivity } from "@/lib/activity/store";
 import { ALL_TEAMS, withTeam } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
+import { isSource } from "@/lib/sections";
 import { asTeam } from "@/lib/teams/acting";
 import { namesOf } from "@/lib/users/store";
 import { isUuid } from "@/lib/uuid";
@@ -21,8 +22,8 @@ import { runsOnDroplet } from "./droplet";
 import { LaunchError, launchNew } from "./launch";
 import { tellPresser } from "./notify";
 import { pendingChanges, stagedChanges } from "./pending";
-import { isReleaseSection, type LiveTeamPack, type PendingView, type ReleaseSection, type WaitingVersion } from "./sections";
-import { COLUMNS, insertRun, type ReleaseRun } from "./store";
+import type { LiveTeamPack, PendingView, ReleaseSection, WaitingVersion } from "./sections";
+import { COLUMNS, insertRun, runById, type ReleaseRun } from "./store";
 import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 export class ReviewError extends Error {
@@ -85,11 +86,14 @@ async function launched(insert: () => Promise<ReleaseRun>): Promise<ReleaseRun> 
   }
 }
 
-/** Rejects a staged version with the reason, which its team sees. Nothing on the channel changes. */
+/**
+ * Rejects a staged version with the reason, which its team sees. Nothing players have changes; one on
+ * the Preview channel is taken off it, and waits again if that fails (store.ts settleWithdrawn).
+ */
 export async function reject(runId: string, actorId: string, note: string): Promise<ReleaseRun> {
   const reason = note.trim();
   if (!reason) throw new ReviewError("Say why it is not approved: the team sees it.", 400);
-  const run = await withTeam(ALL_TEAMS, async (client) => {
+  const verdict = async (client: PoolClient) => {
     await waitingRun(client, runId);
     const { rows } = await client.query<ReleaseRun>(
       `update "release_run" set "state" = 'rejected', "reviewedBy" = $2, "reviewedAt" = now(), "reviewNote" = $3
@@ -105,7 +109,21 @@ export async function reject(runId: string, actorId: string, note: string): Prom
       client,
     );
     return run;
-  });
+  };
+  const previewed = (isUuid(runId) && (await runById(runId))?.preview) ?? false;
+  if (previewed && !runsOnDroplet()) throw new ReviewError("Only the site that signs the channel can withdraw a preview.", 409);
+  let run!: ReleaseRun;
+  if (previewed) {
+    await launched(() => withTeam(ALL_TEAMS, async (client) => {
+      run = await verdict(client);
+      return insertRun(client, {
+        kind: "withdraw", teamId: run.teamId, section: run.section, lang: run.lang, requestedBy: actorId,
+        staged: run.staged, promotes: run.id,
+      });
+    }));
+  } else {
+    run = await withTeam(ALL_TEAMS, verdict);
+  }
   await tellPresser(run, "rejected", reason);
   return run;
 }
@@ -117,7 +135,7 @@ export async function reject(runId: string, actorId: string, note: string): Prom
  * release workflow is the way.
  */
 export async function delistPack(teamId: string, lang: Lang, section: string, actorId: string): Promise<ReleaseRun> {
-  if (!isReleaseSection(section)) throw new ReviewError("No such section.", 400);
+  if (!isSource(section)) throw new ReviewError("No such section.", 400);
   if (!isUuid(teamId)) throw new ReviewError("No such team.", 404);
   if (!runsOnDroplet()) throw new ReviewError("Only the site that signs the channel can delist a pack.", 409);
   return launched(() => withTeam(ALL_TEAMS, async (client) => {
@@ -174,7 +192,7 @@ const SELECTED = `(r."takes" is not null and (had."id" is null or had."recorded"
 
 type WaitingRow = {
   id: string; teamId: string; slug: string; name: string; lang: Lang; section: ReleaseSection; version: string | null;
-  requestedBy: string | null; createdAt: Date; error: string | null; approving: boolean; since: Date | null;
+  requestedBy: string | null; createdAt: Date; error: string | null; preview: boolean; approving: boolean; since: Date | null;
   notes: string | null;
   icon: Buffer | null;
   /** When its build started, which a queued press does after it was pressed. */
@@ -210,7 +228,7 @@ export async function waitingReviews(): Promise<WaitingVersion[]> {
   const rows = await withTeam(ALL_TEAMS, async (client) => {
     const { rows } = await client.query<WaitingRow>(
       `select r."id", r."teamId", t."slug", t."name", r."lang", r."section", r."version", r."requestedBy",
-              r."createdAt", r."error", coalesce(r."notes", r."staged"->>'notes') as "notes", r."state" = 'approved' as "approving", ${SINCE} as "since",
+              r."createdAt", r."error", r."preview", coalesce(r."notes", r."staged"->>'notes') as "notes", r."state" = 'approved' as "approving", ${SINCE} as "since",
               ${STARTED} as "startedAt", ${SELECTED} as "selected", had."id" as "hadId", r."icon"
          ${waitingFrom(HAD)} order by r."createdAt"`,
     );
@@ -229,6 +247,7 @@ export async function waitingReviews(): Promise<WaitingVersion[]> {
       by: row.requestedBy ? (names.get(row.requestedBy) ?? null) : null,
       pressedAt: row.createdAt.toISOString(),
       error: row.error,
+      preview: row.preview,
       approving: row.approving,
       notes: row.notes,
       icon: row.icon ? row.icon.toString("base64") : null,

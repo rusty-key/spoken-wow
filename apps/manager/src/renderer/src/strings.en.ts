@@ -139,7 +139,8 @@ export const S_EN = {
       quests: { title: 'Quests' },
       places: { title: 'Places' },
       readables: { title: 'Readables' },
-      bosses: { title: 'Bosses' }
+      bosses: { title: 'Bosses' },
+      stories: { title: 'Stories' }
     } satisfies Record<Section, { title: string }>,
     packNames: { alliance: 'Alliance', horde: 'Horde', shared: 'Shared', gossip: 'Gossip' },
     parts: 'Choose Parts',
@@ -250,8 +251,10 @@ export const S_EN = {
     manual: 'Manual',
     noFolders: 'No game folders yet.',
     updates: 'Updates',
-    prereleases: 'Include Pre-Releases',
-    prereleasesText: 'Offer alpha and beta versions of Spoken and the voice packs.',
+    channel: 'Channel',
+    channelStable: 'Stable',
+    channelPreview: 'Preview',
+    channelText: 'Preview offers Spoken and voice packs before everyone gets them. They may have bugs.',
     checkOnStart: 'Check for Updates Automatically',
     checkOnStartText: 'Looks at GitHub for new releases when you open the manager, and every 30 minutes while it runs.',
     autoUpdateContent: 'Keep Spoken Up to Date',

@@ -6,7 +6,7 @@ import { CHANNELS, type AddGameResult, type ClearDownloadsResult, type InstallOp
 import { AUDIO_OUTSIDE_SPOKEN, VOICE_FILES, isSupportedFlavor, jobEnded, type AudioOutside, type Catalog, type CatalogUpdate, type CommunityCatalog, type GameInstall, type JobProgress, type LineChanges, type Product, type ProductStatus, type ReleaseInfo, type SendResult, type Settings, type SharingChoice, type SharingStatus, type Snapshot } from '../shared/types'
 import { supportsGame } from '../shared/clients'
 import { installedVoiceProduct, languagesFor, productById, productsFor } from '../shared/products'
-import { compareVersions } from '../shared/version'
+import { compareVersions, meetsSpoken } from '../shared/version'
 import { buildCatalog, latestFor, loadCatalog, saveCatalog } from './catalog'
 import { COMMUNITY_PREFIX, communityProduct, communityRelease, fetchCommunity, isCommunityProductId, loadCommunity, saveCommunity } from './community'
 import { PlainError } from './errors'
@@ -25,7 +25,7 @@ import { channelRelease, withChannel } from './packs-catalog'
 import { PACKS_BASE_URL } from './packs-key'
 import { packIcon } from './pack-icon'
 import { estimatePack, lineChanges } from './packs-plan'
-import { fetchIndex, fetchManifest, loadCachedIndex, loadCachedManifest, type ChannelIndexV2, type ChannelOptions, type ChannelPack } from './packs-remote'
+import { fetchIndex, fetchManifest, fetchPreview, loadCachedIndex, loadCachedManifest, loadCachedPreview, withPreview, type ChannelIndexV2, type ChannelOptions, type ChannelPack } from './packs-remote'
 import { dropPackState, loadPackState } from './packs-state'
 import { normalizeProxy } from './proxy'
 import { foldersWithAudioInAddOns, outsideRoot } from './outside'
@@ -81,6 +81,14 @@ function findsAudioOutside(spoken: string | null | undefined): boolean {
   return !!spoken && (compareVersions(spoken, AUDIO_OUTSIDE_SPOKEN) ?? -1) >= 0
 }
 
+/**
+ * Whether Spoken `version` will do for a pack that needs `need`, with `offered` the newest on offer. The Preview
+ * channel lists a pack before the Spoken it needs is out, so a beta of that Spoken does until the release is offered.
+ */
+function spokenMeets(version: string | undefined, need: string, offered: string | undefined): boolean {
+  return meetsSpoken(version, need, !meetsSpoken(offered, need))
+}
+
 export class ManagerService {
   games: GameInstall[] = []
   settings: Settings
@@ -95,8 +103,11 @@ export class ManagerService {
   private channelFetchedAt = 0
   private refreshingCommunity: Promise<CommunityCatalog> | null = null
   community: CommunityCatalog
-  /** The channel's index: the last verified one, until a refresh brings a newer one. */
+  /** What the channel offers here: `stable`, with the preview's newer packs over it on the Preview channel. */
   channel: ChannelIndexV2 | null = null
+  /** The released packs' index: the last verified one, until a refresh brings a newer one. */
+  stable: ChannelIndexV2 | null = null
+  private preview: ChannelIndexV2 | null = null
   /** Settles when the first scan is done; handlers wait for it. Never rejects. */
   ready: Promise<void> = Promise.resolve()
   sharingStatus: SharingStatus
@@ -119,7 +130,9 @@ export class ManagerService {
     setMainLanguage(this.settings.uiLanguage)
     this.catalog = loadCatalog(opts.dataPath)
     this.community = loadCommunity(opts.dataPath)
-    this.channel = loadCachedIndex(opts.dataPath, opts.packsPublicKey)
+    this.stable = loadCachedIndex(opts.dataPath, opts.packsPublicKey)
+    this.preview = loadCachedPreview(opts.dataPath, opts.packsPublicKey)
+    this.joinChannel()
     this.jobs = new JobManager((p) => this.jobProgress(p))
     this.contributor = new ContributorService({
       dataPath: opts.dataPath,
@@ -128,7 +141,8 @@ export class ManagerService {
       ...(opts.siteUrl ? { siteUrl: opts.siteUrl } : {}),
       jobs: this.jobs,
       game: (gameId) => this.requireGame(gameId),
-      channel: () => this.channel,
+      // Released packs alone: a contributor must not send a preview to CurseForge.
+      channel: () => this.stable,
       refreshChannel: (options) => this.refreshChannel(options),
       changed: (view) => opts.send(CHANNELS.contributorChanged, view)
     })
@@ -275,9 +289,9 @@ export class ManagerService {
         ...(this.opts.fetchImpl ? { fetchImpl: this.opts.fetchImpl } : {}),
         ...(this.opts.apiBase ? { apiBase: this.opts.apiBase } : {})
       }),
-      fetchIndex(this.opts.dataPath, this.channelOptions(), () => this.channel)
+      this.fetchIndexes()
     ])
-    if (ch.index) this.takeChannel(ch.index)
+    this.takeChannel(ch.index, ch.preview)
     if (!ch.offline) this.channelFetchedAt = Date.now()
     // When the request failed and nothing was cached, keep what the catalog already held.
     const keepOld = res.offline && res.releases.length === 0
@@ -381,11 +395,20 @@ export class ManagerService {
     return this.refreshingChannel
   }
 
+  private async fetchIndexes(signal?: AbortSignal): Promise<Awaited<ReturnType<typeof fetchIndex>> & { preview: ChannelIndexV2 | null | undefined }> {
+    const opts = this.channelOptions(signal)
+    const [released, preview] = await Promise.all([
+      fetchIndex(this.opts.dataPath, opts, () => this.stable),
+      this.settings.includePrereleases ? fetchPreview(this.opts.dataPath, opts, () => this.preview) : undefined
+    ])
+    return { ...released, preview }
+  }
+
   private async fetchChannel(signal?: AbortSignal): Promise<void> {
-    const ch = await fetchIndex(this.opts.dataPath, this.channelOptions(signal), () => this.channel)
+    const ch = await this.fetchIndexes(signal)
     if (ch.offline || !ch.index) throw new PlainError(t('service.channelUnreadable'))
     // A fetch that changed nothing gives back the index in use. index.json read as v2 can change with the same generatedAt.
-    const changed = this.takeChannel(ch.index)
+    const changed = this.takeChannel(ch.index, ch.preview)
     this.channelFetchedAt = Date.now()
     if (!changed) return
     // A row saying "update first" needs the update it points at to be on offer.
@@ -394,14 +417,30 @@ export class ManagerService {
   }
 
   /**
-   * Puts a fetched index in use unless the one in use is newer: the catalog's refresh and the channel's can overlap, and
-   * the one that started first may finish last. Whether the index in use changed.
+   * Puts fetched indexes in use, each unless the one in use is newer: the catalog's refresh and the channel's can
+   * overlap, and the one that started first may finish last. Whether what the channel offers changed.
+   * An undefined `preview` was not asked for, so it says nothing of one fetched since; null is a channel without one.
    */
-  private takeChannel(index: ChannelIndexV2): boolean {
-    if (index === this.channel) return false
-    if (this.channel && Date.parse(index.generatedAt) < Date.parse(this.channel.generatedAt)) return false
-    this.channel = index
-    return true
+  private takeChannel(index: ChannelIndexV2 | null, preview: ChannelIndexV2 | null | undefined): boolean {
+    const older = (a: ChannelIndexV2, b: ChannelIndexV2 | null): boolean => !!b && Date.parse(a.generatedAt) < Date.parse(b.generatedAt)
+    const { stable: stableWas, preview: previewWas } = this
+    if (index && !older(index, this.stable)) this.stable = index
+    if (preview !== undefined && !(preview && older(preview, this.preview))) this.preview = preview
+    // Joined again from the same indexes, `channel` would be a new object and everything built from it built again.
+    return (this.stable !== stableWas || this.preview !== previewWas) && this.joinChannel()
+  }
+
+  /** Offers the picked channel's packs at once, from what was last fetched, then asks the server for the preview's. */
+  private channelPicked(): void {
+    if (this.joinChannel()) this.catalogChanged(this.effectiveCatalog())
+    if (this.settings.includePrereleases) void this.fetchChannel().catch((err) => log('Preview channel:', err))
+  }
+
+  /** Whether `channel` changed. */
+  private joinChannel(): boolean {
+    const before = this.channel
+    this.channel = this.stable && withPreview(this.stable, this.settings.includePrereleases ? this.preview : null)
+    return this.channel !== before
   }
 
   // ---------------------------------------------------------------- community
@@ -545,9 +584,10 @@ export class ManagerService {
     const need = outside && !findsAudioOutside(packs) ? AUDIO_OUTSIDE_SPOKEN : packs
     if (!need) return
     const spoken = await this.installedSpoken(game)
-    if (spoken && (compareVersions(spoken, need) ?? -1) >= 0) return
     const release = this.pickRelease('spoken')
-    if (!release || (compareVersions(release.version, need) ?? -1) < 0) {
+    const meets = (version: string | undefined) => (need === packs ? spokenMeets(version, need, release?.version) : meetsSpoken(version, need))
+    if (meets(spoken)) return
+    if (!release || !meets(release.version)) {
       throw new PlainError(t('service.needsSpoken', { product: product.title, need }))
     }
     // Spoken's own 'done' would end the pack's job, so it is reported as a step of the pack's job.
@@ -587,11 +627,12 @@ export class ManagerService {
     const products = this.productLists(state).all
     const out = await computeStatuses(game, this.effectiveCatalog(), this.settings, state, products)
     const spoken = out.find((s) => s.productId === 'spoken')?.installedVersion
+    const offered = this.pickRelease('spoken')?.version
     for (const status of out) {
       if (!isChannelRelease(status.latest)) continue
       const product = products.find((p) => p.id === status.productId)!
       const need = this.requiredSpoken(product)
-      if (need && (!spoken || (compareVersions(spoken, need) ?? -1) < 0)) status.needsSpoken = need
+      if (need && !spokenMeets(spoken, need, offered)) status.needsSpoken = need
       if (status.state !== 'update-available') continue
       const packs = this.channelPacks(product)
       const delta = packs && this.deltaOf(game, product, packs)
@@ -1000,6 +1041,7 @@ export class ManagerService {
     } catch (err) {
       log('Could not save the settings:', err)
     }
+    if (previous.includePrereleases !== this.settings.includePrereleases) this.channelPicked()
     this.sharingChanged(previous.sharing)
     if (!previous.autoUpdateContent && this.settings.autoUpdateContent) void this.ready.then(() => this.autoUpdate())
     this.opts.settingsChanged?.(this.settings, previous)

@@ -137,7 +137,8 @@ export const S_ZH: Dict = {
       quests: { title: '任务' },
       places: { title: '地点' },
       readables: { title: '读物' },
-      bosses: { title: '首领' }
+      bosses: { title: '首领' },
+      stories: { title: '故事' }
     } satisfies Record<Section, { title: string }>,
     packNames: { alliance: '联盟', horde: '部落', shared: '通用', gossip: '闲聊' },
     parts: '选择部分',
@@ -236,8 +237,10 @@ export const S_ZH: Dict = {
     manual: '手动',
     noFolders: '还没有游戏目录。',
     updates: '更新',
-    prereleases: '包含预发布版',
-    prereleasesText: '提供 Spoken 和语音包的 alpha、beta 版本。',
+    channel: '频道',
+    channelStable: '稳定版',
+    channelPreview: '预览版',
+    channelText: '预览版会在向所有人发布之前提供 Spoken 和语音包，可能有错误。',
     checkOnStart: '自动检查更新',
     checkOnStartText: '打开管理器时，以及运行期间每 30 分钟，在 GitHub 上查看新版本。',
     autoUpdateContent: '让 Spoken 保持最新',

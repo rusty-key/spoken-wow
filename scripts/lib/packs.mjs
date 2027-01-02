@@ -29,7 +29,7 @@ import { parseFrontmatter } from "./frontmatter.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 export const PUBLISHERS_DIR = join(ROOT, "publishers");
 
-export const SECTIONS = ["quests", "places", "readables", "bosses"];
+export const SECTIONS = ["quests", "places", "readables", "bosses", "stories"];
 
 export const DEVELOPER_LIST = "addons/Spoken/Data/DeveloperList.lua";
 export const PACK_DEVELOPER_LIST = "Developers.lua";
@@ -48,6 +48,7 @@ export function englishFolder(section, pack) {
   if (section === "places") return "SpokenPlacesAudio";
   if (section === "readables") return "SpokenReadablesAudio";
   if (section === "bosses") return "SpokenBossesAudio";
+  if (section === "stories") return "SpokenStoriesAudio";
   return "SpokenQuestsAudio" + ALL_QUESTS_PACKS[pack];
 }
 
@@ -91,7 +92,7 @@ export function derivedFolders(section, lang, slug, packs = loadPacks(), game = 
   return english.map((p) => ({ folder: teamFolder(p.folder, lang, slug), section, lang, english: p.folder }));
 }
 
-const FOLDER_PARTS = /^Spoken(Quests|Places|Readables|Bosses)Audio(Alliance|Horde|Shared|Gossip|All)?(?:_([a-z]{2}[A-Z]{2})(?:_([a-z][a-z0-9-]{1,40}))?)?$/;
+const FOLDER_PARTS = /^Spoken(Quests|Places|Readables|Bosses|Stories)Audio(Alliance|Horde|Shared|Gossip|All)?(?:_([a-z]{2}[A-Z]{2})(?:_([a-z][a-z0-9-]{1,40}))?)?$/;
 
 // What a pack folder's name says: its section, quests side, language and team slug. Null for a
 // name no rule here makes, such as an acted overlay's.
@@ -219,8 +220,9 @@ export function findPack(section, lang, pack, packs = loadPacks()) {
 // The oldest Spoken whose lookups each section's packs are built for. Bumped by hand only when a
 // section's lookup format changes; scripts/manager/ refuses to publish past the latest release.
 // Every section's packs ship lines as sentence pieces: a Spoken before
-// 3.15.0 cannot find such a line, and plays it silent.
-export const MIN_SPOKEN = { quests: "3.15.0", places: "3.15.0", readables: "3.15.0", bosses: "3.15.0" };
+// 3.15.0 cannot find such a line, and plays it silent. Stories' is the first Spoken whose zip has
+// Spoken_Stories (scripts/spoken/package.sh): no pack goes out before the module that plays it.
+export const MIN_SPOKEN = { quests: "3.15.0", places: "3.15.0", readables: "3.15.0", bosses: "3.15.0", stories: "3.22.0" };
 
 // The oldest Spoken that keeps a team's pack (<Pack>_<lang>_<slug>) apart from its language's plain
 // one, as a voice of its own: an older one loads both as one language, and they fight over priority.

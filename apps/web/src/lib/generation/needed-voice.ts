@@ -9,7 +9,7 @@ import { SHAPE } from "./speakers/shape";
  */
 function slotsIn(layout: Layout, text: string, voice: string): string[] {
   // Only a bracket or a marker changes who speaks. Shaping every line of a search is slow.
-  if (!/[<_]/.test(text)) return text.trim() ? [voice] : [];
+  if (!/[<_[]/.test(text)) return text.trim() ? [voice] : [];
   return slotsOf(SHAPE[layout](text, undefined), voice);
 }
 

@@ -110,6 +110,15 @@ def test_followup_lookup_maps_speaker_and_broadcast_id_to_the_bare_stem():
     assert _tables()["followup_lookups"] == {288: {4377: "4377-human-male-standard"}}
 
 
+def test_a_followup_with_no_broadcast_id_is_looked_up_by_its_text_hash():
+    line = {**CORPUS["lines"][-1], "lineId": "f:900150983cd24fb0d6963f7d28e17f72",
+            "fileName": "f900150983cd24fb0d6963f7d28e17f72"}
+    tables = build_tables({**CORPUS, "lines": [*CORPUS["lines"], line]})
+    assert tables["followup_lookups"][1] == {288: {
+        4377: "4377-human-male-standard",
+        "900150983cd24fb0d6963f7d28e17f72": "f900150983cd24fb0d6963f7d28e17f72"}}
+
+
 def test_followup_lines_stay_out_of_the_quest_tables():
     # Said in chat, not in the quest dialog: matching its text there would find quest 5 for
     # words its dialog never shows, and a "followup" branch would be a source nothing asks for.

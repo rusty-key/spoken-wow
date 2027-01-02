@@ -254,9 +254,24 @@ local function Widget(kind, name)
         end
         self.anchor = { point = point, x = x, y = y,
             relativeTo = relativeTo, relativePoint = relativePoint }
+        -- The client refuses to anchor a region to one that is itself placed by it.
+        local function PlacedBy(region, seen)
+            if region == self then return true end
+            if type(region) ~= "table" or seen[region] then return false end
+            seen[region] = true
+            for _, to in pairs(rawget(region, "placedBy") or {}) do
+                if PlacedBy(to, seen) then return true end
+            end
+            return false
+        end
+        if type(relativeTo) == "table" and PlacedBy(relativeTo, {}) then
+            error("Cannot anchor to a region dependent on it", 2)
+        end
+        self.placedBy = rawget(self, "placedBy") or {}
+        self.placedBy[point] = type(relativeTo) == "table" and relativeTo or nil
         return self
     end
-    function w:ClearAllPoints() self.anchor = nil end
+    function w:ClearAllPoints() self.anchor, self.placedBy = nil, nil end
     function w:GetNumPoints() return self.anchor and 1 or 0 end
     function w:GetPoint()
         local anchor = self.anchor
@@ -530,9 +545,38 @@ function _G.UnitRace() return world.playerRace, world.playerRaceFile, world.play
 function _G.GetRealmName() return "Realm" end
 function _G.UnitGUID(unit)
     if unit == "mouseover" and world.mouseoverGUID then return world.mouseoverGUID end
+    if unit == "player" and world.playerGUID then return world.playerGUID end
     if (unit == "npc" or unit == "questnpc") and not world.npcPresent then return nil end
     return world.npcGUID
 end
+-- [guid] = { englishRace, sex } of the players the client has met. It answers nothing for another one.
+world.players = {}
+function _G.GetPlayerInfoByGUID(guid)
+    local player = world.players[guid]
+    if player then return "Class", "CLASS", "Race", player[1], player[2], player.name or "Somebody", "" end
+end
+-- [guid] = "friend", "battlenet", "guild", "group" or "ignored": what the client says of a player to the one playing.
+world.ties = {}
+local function Tie(kind) return function(guid) return world.ties[guid] == kind end end
+_G.C_FriendList = { IsFriend = Tie("friend"), IsIgnoredByGuid = Tie("ignored") }
+_G.C_PartyInfo = { IsGUIDInGroup = Tie("group") }
+_G.IsGuildMember = Tie("guild")
+-- It answers for a Battle.net account met in play too, friend or not.
+_G.C_BattleNet = { GetAccountInfoByGUID = function(guid)
+    if world.ties[guid] then return { isFriend = world.ties[guid] == "battlenet" } end
+end }
+-- A message sent comes back to its own speaker a moment later, by the event every player near gets. One
+-- the client blocks raises nothing and never comes back (world.chatBlocked).
+-- world.chatChanged(text) is the game slurring or masking the words on their way.
+world.chatSent = {}
+_G.C_ChatInfo = { InChatMessagingLockdown = function() return world.chatLockdown == true end, SendChatMessage = function(text, kind)
+    table.insert(world.chatSent, kind .. ":" .. text)
+    if world.chatBlocked then return end
+    C_Timer.After(0.1, function()
+        M.FireEvent("CHAT_MSG_" .. kind, world.chatChanged and world.chatChanged(text) or text, (world.playerName or "Tester") .. "-Realm", "", "", "", "", 0, 0, "", 0, 1,
+            world.playerGUID)
+    end)
+end }
 function _G.UnitExists() return true end
 function _G.UnitIsPlayer() return false end
 function _G.UnitCanAttack() return not world.npcFriendly end
@@ -849,7 +893,7 @@ function _G.GetZoneText() return world.zoneText or world.zone or "" end
 function _G.GetMinimapZoneText()
     return world.minimap or (world.subZone ~= "" and world.subZone) or world.zone or ""
 end
-function _G.IsInInstance() return world.inInstance == true end
+function _G.IsInInstance() return world.inInstance == true, world.instanceType end
 -- Defaults to 1: the login greeting's one exception is a brand-new character, so a test
 -- that says nothing about the level is testing that case.
 function _G.UnitLevel() return world.playerLevel or 1 end
