@@ -1617,7 +1617,8 @@ language, renames an NPC in that language, English included, and the page shows 
 it where it has one. A name from another language is marked with that language, and Keep makes it
 the page language's own. The Name filter finds those names, and a text maintainer who is not
 the admin lands on them by default. A text maintainer sees the rest of the page read-only. The import leaves an
-edited English name alone. An accepted contribution names its quest and NPC in its own client's
+edited English name alone. The explorer and the export name a speaker by its current English name, and by
+the name on its speaker row only where English has none. An accepted contribution names its quest and NPC in its own client's
 language, English included, where that language has no name yet. An NPC's English name comes only
 from English: every pack shows it where its own language has none, so a speaker written to an
 English line before English names the NPC carries no name, and the site and the export show another

@@ -967,10 +967,9 @@ def _speaker_rows(cur, t=CLASSIC, lang=LANG):
     # corpus's own row order, which is what `ord` records, English's first.
     cur.execute(
         f"""select s."npcType", s."npcId",
-                  -- Another language's row names the NPC as its client did: English's name
-                  -- stands in where English has one, and for an English row written without a
-                  -- name because English had none (catalogue.ts SPEAKER_NAME).
-                  case when s."lang" = %(lang)s and s."npcName" <> '' then s."npcName" else coalesce(
+                  -- The current English name first: the row's own can be in any client's
+                  -- language, and a rename never updates it.
+                  coalesce(
                     (select n."name" from {t.entity_name} n
                       where n."kind" = s."npcType" and n."entityId" = s."npcId"::text
                         and n."lang" = %(lang)s and n."isCurrent"),
@@ -978,7 +977,7 @@ def _speaker_rows(cur, t=CLASSIC, lang=LANG):
                     (select n."name" from {t.entity_name} n
                       where n."kind" = s."npcType" and n."entityId" = s."npcId"::text and n."isCurrent"
                       order by n."lang" limit 1),
-                    'npc ' || s."npcId") end,
+                    'npc ' || s."npcId"),
                   s."race", s."gender", s."flavor", s."voice", s."contributionId", s."addedBy",
                   l."lineId", l."source", l."questId", l."questTitle",
                   l."playerGender", l."text", l."originalText", l."fileName",
