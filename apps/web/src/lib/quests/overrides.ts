@@ -87,7 +87,7 @@ export async function writeOverride(
 ): Promise<{ override: LineOverride; before: string | null }> {
   const index = await fileIndex(lang);
   const original = index.get(file);
-  const said = await spokenHashes(lang, file, text, index);
+  const said = (await spokenHasher(lang, index))(file, text);
   // "before" is read in the same statement, from the snapshot the upsert started with, so
   // the log says what this write replaced and not what a concurrent one did.
   const { rows } = await queryAs<OverrideRow & { before: string | null }>(
@@ -127,26 +127,28 @@ export async function writeOverride(
  * Every hash a take speaking `text` as this override can carry: one per file that resolves to it
  * (its own and its voices') and per layout, since each shapes the words with its own voice's
  * direction and its NPC's. Null for a file no line names, which no take can speak.
+ *
+ * A function for any number of overrides, so thousands of them read the settings once.
  */
-export async function spokenHashes(
+export async function spokenHasher(
   lang: Lang,
-  file: string,
-  text: string,
   index: Map<string, CorpusLine>,
-): Promise<string[] | null> {
-  const own = new Map([[file, { file } as LineOverride]]);
-  const stem = file.replace(/\.mp3$/, "");
-  const lines = [...index].filter(([f]) => f.startsWith(stem) && overrideOf(own, f)).map(([, line]) => line);
-  if (lines.length === 0) return null;
+): Promise<(file: string, text: string) => string[] | null> {
   const [{ raceTags }, npcDirectionOf] = await Promise.all([currentConfig(lang), npcDirections(lang)]);
-  return [
-    ...new Set(
-      lines.flatMap((line) => {
-        const npc = npcDirectionOf(line);
-        return LAYOUTS.map((l) => takeHash(shapedText(text, lang, line, l, raceTags, npc), l, line.voice, raceTags, npc));
-      }),
-    ),
-  ];
+  return (file, text) => {
+    const own = new Map([[file, { file } as LineOverride]]);
+    const stem = file.replace(/\.mp3$/, "");
+    const lines = [...index].filter(([f]) => f.startsWith(stem) && overrideOf(own, f)).map(([, line]) => line);
+    if (lines.length === 0) return null;
+    return [
+      ...new Set(
+        lines.flatMap((line) => {
+          const npc = npcDirectionOf(line);
+          return LAYOUTS.map((l) => takeHash(shapedText(text, lang, line, l, raceTags, npc), l, line.voice, raceTags, npc));
+        }),
+      ),
+    ];
+  };
 }
 
 /**
