@@ -1096,17 +1096,19 @@ test("a release ends the preview of every pack it builds, whether or not the pac
   }
 });
 
-test("a preview that matches the released files takes the older preview off, and a dry run or a plain staging does not", async () => {
+test("any staging of a pack takes its older preview off, though it matches the released files, and a dry run does not", async () => {
   const store = await legacyChannel();
   const first = await stage(store, { "s/1.ogg": "live" });
   await promoting(store, first.staged);
-  await stage(store, { "s/1.ogg": "test" }, { ...needing("3.0.0"), now: new Date("2026-10-21T00:00:00Z") });
-  const later = new Date("2026-10-22T00:00:00Z");
-  await stage(store, { "s/1.ogg": "live" }, { ...needing("3.0.0"), dryRun: true, now: later });
-  await stage(store, { "s/1.ogg": "live" }, { now: later });
-  assert.ok(previewed(store).packs[stimmenFolder]);
-  await stage(store, { "s/1.ogg": "live" }, { ...needing("3.0.0"), now: later });
-  assert.deepEqual(previewed(store).packs, {});
+  const now = new Date("2026-10-22T00:00:00Z");
+  for (const [clip, as] of [["live", needing("3.0.0")], ["live", {}], ["zwei", {}]]) {
+    await stage(store, { "s/1.ogg": "test" }, { ...needing("3.0.0"), now: new Date("2026-10-21T00:00:00Z") });
+    await stage(store, { "s/1.ogg": clip }, { ...as, dryRun: true, now });
+    assert.ok(previewed(store).packs[stimmenFolder]);
+    await stage(store, { "s/1.ogg": clip }, { ...as, now });
+    assert.deepEqual(previewed(store).packs, {});
+    for (const folder of store.objects.keys()) if (folder.startsWith(`packs/${stimmenFolder}/2026102`)) store.objects.delete(folder);
+  }
 });
 
 test("delisting takes a pack off the Preview channel, even one never released", async () => {

@@ -264,12 +264,11 @@ describe("a later release of a pack with a version waiting", () => {
   it("replaces a waiting preview when nothing changed, since the publish took it off the Preview channel", async () => {
     expect(await settle("unchanged")).toBe("superseded");
     expect(await settle("unchanged", { stage: true, preview: true })).toBe("superseded");
+    expect(await settle("unchanged", { stage: true })).toBe("superseded");
   });
 
-  it("leaves what it did not touch: a version only staged, and a preview when a plain staging changes nothing", async () => {
+  it("leaves a version only staged when nothing changed, which can still be approved", async () => {
     expect(await settle("unchanged", { waitingPreview: false })).toBe("awaiting_review");
-    await asSystem.query(`update "release_run" set "state" = 'superseded' where "state" = 'awaiting_review' and "teamId" = $1`, [second]);
-    expect(await settle("unchanged", { stage: true })).toBe("awaiting_review");
   });
 });
 

@@ -525,7 +525,7 @@ with several. The scripts run by hand that read one team's rows (`acted.mjs`, `f
   stable Spoken the pack needs is out, where a preview needs only its beta. Reject queues a
   `withdraw` run (`cli.mjs withdraw`), and the version waits again if that fails. The channel is a
   choice, not a secret: any player can pick Preview. `make manager-gc` keeps what it lists.
-  A direct release of the pack ends its preview and supersedes the waiting version, and a team with
+  Any newer build of the pack ends its preview and supersedes the waiting version, and a team with
   a version on Preview cannot be deleted until it is rejected. A job that dies after listing leaves
   the pack on Preview with a failed run and nothing to reject: press **Release to Preview** again,
   which replaces it.

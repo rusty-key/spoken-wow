@@ -81,6 +81,14 @@ function findsAudioOutside(spoken: string | null | undefined): boolean {
   return !!spoken && (compareVersions(spoken, AUDIO_OUTSIDE_SPOKEN) ?? -1) >= 0
 }
 
+/**
+ * Whether Spoken `version` will do for a pack that needs `need`, with `offered` the newest on offer. The Preview
+ * channel lists a pack before the Spoken it needs is out, so a beta of that Spoken does until the release is offered.
+ */
+function spokenMeets(version: string | undefined, need: string, offered: string | undefined): boolean {
+  return meetsSpoken(version, need, !meetsSpoken(offered, need))
+}
+
 export class ManagerService {
   games: GameInstall[] = []
   settings: Settings
@@ -100,8 +108,6 @@ export class ManagerService {
   /** The released packs' index: the last verified one, until a refresh brings a newer one. */
   stable: ChannelIndexV2 | null = null
   private preview: ChannelIndexV2 | null = null
-  /** What `channel` was made from, so it stays the same object while they do. */
-  private joined: { stable: ChannelIndexV2 | null; preview: ChannelIndexV2 | null } = { stable: null, preview: null }
   /** Settles when the first scan is done; handlers wait for it. Never rejects. */
   ready: Promise<void> = Promise.resolve()
   sharingStatus: SharingStatus
@@ -417,9 +423,11 @@ export class ManagerService {
    */
   private takeChannel(index: ChannelIndexV2 | null, preview: ChannelIndexV2 | null | undefined): boolean {
     const older = (a: ChannelIndexV2, b: ChannelIndexV2 | null): boolean => !!b && Date.parse(a.generatedAt) < Date.parse(b.generatedAt)
+    const { stable: stableWas, preview: previewWas } = this
     if (index && !older(index, this.stable)) this.stable = index
     if (preview !== undefined && !(preview && older(preview, this.preview))) this.preview = preview
-    return this.joinChannel()
+    // Joined again from the same indexes, `channel` would be a new object and everything built from it built again.
+    return (this.stable !== stableWas || this.preview !== previewWas) && this.joinChannel()
   }
 
   /** Offers the picked channel's packs at once, from what was last fetched, then asks the server for the preview's. */
@@ -428,14 +436,10 @@ export class ManagerService {
     if (this.settings.includePrereleases) void this.fetchChannel().catch((err) => log('Preview channel:', err))
   }
 
-  /** Makes `channel` from the indexes and the setting; whether it changed. */
+  /** Whether `channel` changed. */
   private joinChannel(): boolean {
-    const { stable } = this
-    const preview = this.settings.includePrereleases ? this.preview : null
-    if (stable === this.joined.stable && preview === this.joined.preview) return false
-    this.joined = { stable, preview }
     const before = this.channel
-    this.channel = stable && withPreview(stable, preview)
+    this.channel = this.stable && withPreview(this.stable, this.settings.includePrereleases ? this.preview : null)
     return this.channel !== before
   }
 
@@ -574,23 +578,15 @@ export class ManagerService {
     return (await computeStatuses(game, this.effectiveCatalog(), this.settings, loadState(this.opts.dataPath), [productById('spoken')!]))[0]?.installedVersion
   }
 
-  /**
-   * Whether Spoken `version` will do for a pack that needs `need`. The Preview channel lists a pack
-   * before the Spoken it needs is out, so a beta of that Spoken does until the release is offered.
-   */
-  private spokenMeets(version: string | undefined, need: string): boolean {
-    return meetsSpoken(version, need, !meetsSpoken(this.pickRelease('spoken')?.version, need))
-  }
-
   /** Installs the newest Spoken release when the installed one is older than the pack needs; refuses when none is new enough. */
   private async ensureSpoken(game: GameInstall, product: Product, ctx: JobContext, outside: boolean): Promise<void> {
     const packs = this.requiredSpoken(product)
     const need = outside && !findsAudioOutside(packs) ? AUDIO_OUTSIDE_SPOKEN : packs
     if (!need) return
     const spoken = await this.installedSpoken(game)
-    const meets = (version: string | undefined) => (need === packs ? this.spokenMeets(version, need) : meetsSpoken(version, need))
-    if (meets(spoken)) return
     const release = this.pickRelease('spoken')
+    const meets = (version: string | undefined) => (need === packs ? spokenMeets(version, need, release?.version) : meetsSpoken(version, need))
+    if (meets(spoken)) return
     if (!release || !meets(release.version)) {
       throw new PlainError(t('service.needsSpoken', { product: product.title, need }))
     }
@@ -631,11 +627,12 @@ export class ManagerService {
     const products = this.productLists(state).all
     const out = await computeStatuses(game, this.effectiveCatalog(), this.settings, state, products)
     const spoken = out.find((s) => s.productId === 'spoken')?.installedVersion
+    const offered = this.pickRelease('spoken')?.version
     for (const status of out) {
       if (!isChannelRelease(status.latest)) continue
       const product = products.find((p) => p.id === status.productId)!
       const need = this.requiredSpoken(product)
-      if (need && !this.spokenMeets(spoken, need)) status.needsSpoken = need
+      if (need && !spokenMeets(spoken, need, offered)) status.needsSpoken = need
       if (status.state !== 'update-available') continue
       const packs = this.channelPacks(product)
       const delta = packs && this.deltaOf(game, product, packs)

@@ -3,7 +3,7 @@ import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
 import { langParam } from "@/lib/lang-server";
 import { releasableSections } from "@/lib/releases/access";
-import { releasesClosedFor, runsOnDroplet } from "@/lib/releases/droplet";
+import { previewOpenFor, releasesClosedFor, runsOnDroplet } from "@/lib/releases/droplet";
 import { LaunchError, launchNew } from "@/lib/releases/launch";
 import {
   isReleaseBump,
@@ -13,7 +13,6 @@ import {
   TEAM_RELEASES_CLOSED,
 } from "@/lib/releases/sections";
 import { pendingChanges } from "@/lib/releases/pending";
-import { isAdmin } from "@/lib/permissions";
 import { ReleaseBusyError, lastReleasedAt, startRun } from "@/lib/releases/store";
 import { deletingResponse } from "@/lib/teams/deleting";
 import { releaseView } from "@/lib/releases/view";
@@ -63,7 +62,7 @@ export async function POST(request: Request) {
 
   const preview = body.preview === true;
   // Staged like an unofficial team's, whose own waiting version it would replace.
-  if (preview && !(isAdmin(session.user.role) && team?.official && runsOnDroplet())) {
+  if (preview && !previewOpenFor(session.user.role, team)) {
     return fail(403, "Only a site owner can release an official team's pack to Preview, on the site that signs the channel.");
   }
 

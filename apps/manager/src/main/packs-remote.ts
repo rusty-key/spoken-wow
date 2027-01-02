@@ -349,7 +349,7 @@ function readCached<T>(file: string, parse: (signed: string) => T, publicKey?: s
 
 const cachedV1 = (dataPath: string, publicKey?: string): ChannelIndex | null => readCached(indexFile(dataPath), parseIndex, publicKey)
 // Its dropped entries were logged when it was fetched.
-const cachedV2 = (dataPath: string, publicKey?: string): ChannelIndexV2 | null => readCached(indexV2File(dataPath), (s) => parseIndexV2(s, () => undefined), publicKey)
+const cachedV2 = (file: string, publicKey?: string): ChannelIndexV2 | null => readCached(file, (s) => parseIndexV2(s, () => undefined), publicKey)
 
 /** The newer of the two; v2 when they are as old, since it lists more. */
 function newer(v2: ChannelIndexV2 | null, v1: ChannelIndexV2 | null): ChannelIndexV2 | null {
@@ -360,7 +360,7 @@ function newer(v2: ChannelIndexV2 | null, v1: ChannelIndexV2 | null): ChannelInd
 /** The index saved by the last good fetch, verified again; null when there is none or it fails. */
 export function loadCachedIndex(dataPath: string, publicKey?: string): ChannelIndexV2 | null {
   const v1 = cachedV1(dataPath, publicKey)
-  return newer(cachedV2(dataPath, publicKey), v1 && fromV1(v1))
+  return newer(cachedV2(indexV2File(dataPath), publicKey), v1 && fromV1(v1))
 }
 
 /**
@@ -409,7 +409,7 @@ export async function fetchIndex(
 }
 
 export function loadCachedPreview(dataPath: string, publicKey?: string): ChannelIndexV2 | null {
-  return readCached(previewFile(dataPath), (s) => parseIndexV2(s, () => undefined), publicKey)
+  return cachedV2(previewFile(dataPath), publicKey)
 }
 
 /**

@@ -26,7 +26,6 @@ import { isSettled, RELEASE_SECTIONS, type ReleaseBump, type ReleaseKind, type R
 export type StagedRelease = {
   version: string | null;
   notes?: string | null;
-  /** The Preview channel lists it, which its promotion and withdrawal undo. */
   preview?: boolean;
   packs: Record<string, Record<string, unknown> & { rev: string; baseRev: string | null }>;
   languages: Record<string, unknown>;
@@ -273,18 +272,25 @@ async function keepNewestWaiting(client: PoolClient, pack: Pick<ReleaseRun, "tea
 /**
  * The waiting versions a finished release replaced. One listed at once replaces them all: approving
  * one would undo it, and is refused. One that changed nothing still took the pack's preview off the
- * Preview channel (publish.mjs), unless it was only staged.
+ * Preview channel (publish.mjs).
  */
 async function supersedeReplaced(client: PoolClient, run: ReleaseRun, state: ReleaseState): Promise<void> {
   const listed = state === "done" && !run.stage;
-  const previewEnded = state === "unchanged" && (!run.stage || run.preview);
-  if (!listed && !previewEnded) return;
+  if (!listed && state !== "unchanged") return;
   await client.query(
     `update "release_run" set "state" = 'superseded'
       where "state" = 'awaiting_review' and "teamId" = $1 and "section" = $2 and "lang" = $3
         and "createdAt" <= (select "createdAt" from "release_run" where "id" = $4) and ("preview" or $5)`,
     [run.teamId, run.section, run.lang, run.id, listed],
   );
+}
+
+async function waitAgain(client: PoolClient, job: ReleaseRun, reviewed: "approved" | "rejected", error: string): Promise<void> {
+  const { rowCount } = await client.query(
+    `update "release_run" set "state" = 'awaiting_review', "error" = $2 where "id" = $1 and "state" = $3`,
+    [job.promotes, error, reviewed],
+  );
+  if (rowCount) await keepNewestWaiting(client, job);
 }
 
 /**
@@ -302,21 +308,13 @@ async function settlePromoted(client: PoolClient, promote: ReleaseRun, state: Re
     if (rows[0]) await recordFinish(rows[0], "done", client);
     return;
   }
-  const { rowCount } = await client.query(
-    `update "release_run" set "state" = 'awaiting_review', "error" = $2 where "id" = $1 and "state" = 'approved'`,
-    [promote.promotes, `Approving failed: ${promote.error ?? "the promotion did not finish"}`],
-  );
-  if (rowCount) await keepNewestWaiting(client, promote);
+  await waitAgain(client, promote, "approved", `Approving failed: ${promote.error ?? "the promotion did not finish"}`);
 }
 
 /** A rejected preview that is still listed waits for review again with the reason, so it can be rejected again. */
 async function settleWithdrawn(client: PoolClient, withdraw: ReleaseRun, state: ReleaseState): Promise<void> {
   if (state === "done") return;
-  const { rowCount } = await client.query(
-    `update "release_run" set "state" = 'awaiting_review', "error" = $2 where "id" = $1 and "state" = 'rejected'`,
-    [withdraw.promotes, `Taking it off the Preview channel failed: ${withdraw.error ?? "the withdrawal did not finish"}`],
-  );
-  if (rowCount) await keepNewestWaiting(client, withdraw);
+  await waitAgain(client, withdraw, "rejected", `Taking it off the Preview channel failed: ${withdraw.error ?? "the withdrawal did not finish"}`);
 }
 
 /**

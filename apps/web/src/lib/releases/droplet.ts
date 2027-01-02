@@ -10,6 +10,7 @@ import { closeSync, openSync, realpathSync } from "node:fs";
 import { mkdir, open, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { isAdmin } from "@/lib/permissions";
 import type { ReleaseBump, ReleaseKind } from "./sections";
 
 const LOG_TAIL_BYTES = 8_000;
@@ -56,6 +57,11 @@ export function teamReleasesOpen(): boolean {
  */
 export function releasesClosedFor(team: { official: boolean; packName: "plain" | "slug" } | null): boolean {
   return team !== null && !(team.official && team.packName === "plain") && !teamReleasesOpen();
+}
+
+/** An unofficial team's packs wait for review instead of going to the Preview channel. */
+export function previewOpenFor(role: string | null | undefined, team: { official: boolean } | null): boolean {
+  return isAdmin(role) && !!team?.official && runsOnDroplet();
 }
 
 function runDir(id: string): string | null {

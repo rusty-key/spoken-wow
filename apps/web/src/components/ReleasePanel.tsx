@@ -313,7 +313,6 @@ function SectionCard({
   waitingFor: string | null;
   /** Whether the review may offer patch, minor and major (ReleaseView.onDroplet). */
   bumpable: boolean;
-  /** Whether the viewer may release to the Preview channel first. */
   previewable: boolean;
   onRelease: (bump: ReleaseBump, notes: string, preview: boolean) => void;
 }) {

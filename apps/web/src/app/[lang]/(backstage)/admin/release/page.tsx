@@ -15,9 +15,9 @@ import { packDonation } from "@/lib/pack-donations/store";
 import { packIcons } from "@/lib/pack-icons/store";
 import { uiText } from "@/lib/ui-text";
 import { fill } from "@/lib/site-text/format";
-import { isAdmin, langsWhere } from "@/lib/permissions";
+import { langsWhere } from "@/lib/permissions";
 import { releasableSections } from "@/lib/releases/access";
-import { releasesClosedFor, runsOnDroplet } from "@/lib/releases/droplet";
+import { previewOpenFor, releasesClosedFor } from "@/lib/releases/droplet";
 import { releaseView } from "@/lib/releases/view";
 import { currentSession } from "@/lib/session";
 import { actingTeamRow } from "@/lib/teams/store";
@@ -70,7 +70,7 @@ export default async function Page({
           <>
             {/* Decided before the release that ships them. */}
             <DeveloperCharactersReview key={`characters-${key}`} initial={open[0]} />
-            <ReleasePanel key={key} lang={lang} initial={open[1]} icons={open[2]} previewable={isAdmin(viewer.role) && !!team?.official && runsOnDroplet()} />
+            <ReleasePanel key={key} lang={lang} initial={open[1]} icons={open[2]} previewable={previewOpenFor(viewer.role, team)} />
             {team && <PackDonation key={`donation-${key}`} initial={open[3]} />}
           </>
         )}

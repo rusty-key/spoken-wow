@@ -87,7 +87,6 @@ export type RunView = {
   state: ReleaseState;
   kind?: ReleaseKind;
   own: true;
-  /** Released to the Preview channel first. */
   preview?: boolean;
   githubUrl?: string | null;
   step?: string | null;

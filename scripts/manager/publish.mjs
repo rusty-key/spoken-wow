@@ -277,9 +277,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     if (newer) throw new Error(`dist/${folder} is older than its zip: rebuild it (make ${build})`);
     const needs = minSpokenFor(folder, section, minSpoken, minSpokenTeam);
     needsSpoken.set(folder, needs);
-    if (!preview && compareVersions(needs, latestSpoken) > 0) {
-      throw new Error(`${folder} needs Spoken ${needs}, but the latest release is ${latestSpoken}`);
-    }
+    if (!preview) checkSpoken(folder, needs, latestSpoken);
   }
 
   const { legacy, current, record, addons } = await readIndexes(store, publicKey);
@@ -387,15 +385,12 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
   // Files unchanged, but a team renamed or made official, or a language renamed.
   const relabelled = Object.keys(retagged).length > 0
     || canonical(listedLanguages({ ...live, ...retagged }, record, named)) !== canonical(record.languages ?? {});
-  // The packs built here replace their previews. An unchanged one is replaced too: its preview holds
-  // files this build no longer has. Another team's plain staging leaves the Preview channel alone.
+  // The packs built here end their older previews, an unchanged one's too: its preview holds files
+  // this build no longer has.
   const built = new Set(packs.map((p) => p.folder));
-  const replacePreviews = (entries = {}, languages = {}) => editPreview({
-    store, signingKey, now, live, languages,
-    edit: (listed) => ({ ...without(listed, built), ...entries }),
-  });
+  const replacePreviews = (add, languages) => editPreview({ store, signingKey, now, live, languages, drop: (folder) => built.has(folder), add });
   const unchanged = changes.length === 0 && !behind && !relabelled;
-  if (unchanged && !dryRun && (preview || !stage)) await replacePreviews();
+  if (unchanged && !dryRun) await replacePreviews();
   if (dryRun || unchanged) return stage ? { ...result, staged: { version, notes: null, packs: {}, languages: {} } } : result;
 
   let done = 0;
@@ -437,10 +432,8 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     const stagedLanguages = Object.fromEntries(Object.entries(named).filter(([code]) => Object.values(staged).some((e) => e.lang === code)));
     const folders = Object.keys(staged);
     log(folders.length > 0 ? `staged ${rev ?? "new metadata"} for ${folders.join(", ")}; players see no change` : "nothing to stage");
-    if (preview) {
-      await replacePreviews(entries, stagedLanguages);
-      if (folders.length > 0) log(`${PREVIEW_INDEX} now lists ${folders.join(", ")}`);
-    }
+    await replacePreviews(preview ? entries : {}, stagedLanguages);
+    if (preview && folders.length > 0) log(`${PREVIEW_INDEX} now lists ${folders.join(", ")}`);
     return { ...result, rev, staged: { version, notes: releaseNotes, packs: staged, languages: stagedLanguages, ...(preview ? { preview: true } : {}) } };
   }
   await writeIndexes({ store, signingKey, now, read: { legacy, current, record, addons }, packs: { ...live, ...entries }, languages: named });
@@ -450,22 +443,25 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
   return { ...result, rev };
 }
 
-const without = (packs, folders) => Object.fromEntries(Object.entries(packs).filter(([folder]) => !folders.has(folder)));
+/** An index's write, conditional on what was read, so two writers racing cannot both win. */
+const indexOpts = (was) => ({
+  contentType: "application/json", cacheControl: INDEX_CACHE,
+  ...(was ? { ifMatch: was.etag } : { ifNoneMatch: "*" }),
+});
 
 /**
- * Rewrites index-preview.json with what `edit` makes of its packs, leaving out each that is no newer
- * than the `live` one. Writes nothing when the packs stay as they were.
+ * Rewrites index-preview.json without the packs `drop` picks and with those in `add`, leaving out
+ * each that is no newer than the `live` one. Writes nothing when the packs stay as they were.
  */
-async function editPreview({ store, signingKey, now, live, languages = {}, edit }) {
+async function editPreview({ store, signingKey, now, live, languages = {}, drop = () => false, add = {} }) {
   const read = await readSigned(store, PREVIEW_INDEX, publicKeyOf(signingKey));
   const record = read?.value ?? { packs: {}, languages: {} };
   const before = listedPacks(record);
-  const packs = Object.fromEntries(Object.entries(edit(before)).filter(([folder, entry]) => !(live[folder]?.rev >= entry.rev)));
+  const kept = Object.fromEntries(Object.entries(before).filter(([folder, entry]) => !drop(folder, entry)));
+  const packs = Object.fromEntries(Object.entries({ ...kept, ...add }).filter(([folder, entry]) => !(live[folder]?.rev >= entry.rev)));
   if (canonical(packs) === canonical(before)) return;
   const next = { generatedAt: now.toISOString(), ...packLists(packs, record), languages: listedLanguages(packs, record, languages) };
-  await store.put(PREVIEW_INDEX, sealJson(next, signingKey).text, {
-    contentType: "application/json", cacheControl: INDEX_CACHE, ...(read ? { ifMatch: read.etag } : { ifNoneMatch: "*" }),
-  });
+  await store.put(PREVIEW_INDEX, sealJson(next, signingKey).text, indexOpts(read));
 }
 
 /**
@@ -477,13 +473,17 @@ export async function withdraw({ store, signingKey, staged, now = new Date(), lo
   const withdrawn = [];
   await editPreview({
     store, signingKey, now, live: listedPacks(read.record),
-    edit: (listed) => Object.fromEntries(Object.entries(listed).filter(([folder, entry]) => {
-      if (entry.rev !== staged.packs?.[folder]?.rev) return true;
-      withdrawn.push(folder);
-      return false;
-    })),
+    drop: (folder, entry) => {
+      const ours = entry.rev === staged.packs?.[folder]?.rev;
+      if (ours) withdrawn.push(folder);
+      return ours;
+    },
   });
   return { withdrawn };
+}
+
+function checkSpoken(folder, needs, latest) {
+  if (compareVersions(needs, latest) > 0) throw new Error(`${folder} needs Spoken ${needs}, but the latest release is ${latest}`);
 }
 
 /** promote's and delist's start: the channel they sign for, said, and both indexes as they stand. */
@@ -518,10 +518,6 @@ function listedLanguages(packs, record, languages) {
 export async function writeIndexes({ store, signingKey, now, read: { legacy, current, record, addons }, packs, languages = {} }) {
   const nextLanguages = listedLanguages(packs, record, languages);
   const generatedAt = now.toISOString();
-  const indexOpts = (was) => ({
-    contentType: "application/json", cacheControl: INDEX_CACHE,
-    ...(was ? { ifMatch: was.etag } : { ifNoneMatch: "*" }),
-  });
   // The spread keeps whatever else each index holds; Spoken's own zips are index.json's.
   const v2 = { ...record, generatedAt, ...packLists(packs, record), addons, languages: nextLanguages };
   await store.put("index-v2.json", sealJson(v2, signingKey).text, indexOpts(current));
@@ -551,9 +547,7 @@ export async function promote({ store, signingKey, staged, latestSpoken = latest
     if (!PACK_ID.test(folder)) throw new Error(`${folder} is not a pack id the manager accepts`);
     checkGame(folder, entry, live[folder]);
     const needs = entry.requires?.Spoken.replace(/^>=/, "");
-    if (spoken && needs && compareVersions(needs, spoken) > 0) {
-      throw new Error(`${folder} needs Spoken ${needs}, but the latest release is ${spoken}`);
-    }
+    if (spoken && needs) checkSpoken(folder, needs, spoken);
     // Live at the staged rev already: a promotion whose index.json write failed, run again to finish it.
     const liveRev = live[folder]?.rev ?? null;
     if (liveRev !== baseRev && liveRev !== entry.rev) {
@@ -573,7 +567,7 @@ export async function promote({ store, signingKey, staged, latestSpoken = latest
   log(`index-v2.json now lists ${promoted.join(", ")}`);
   if (staged.preview) {
     // Players have it already, and a Manager prefers the live pack to a preview of the same rev.
-    await editPreview({ store, signingKey, now, live: { ...live, ...entries }, edit: (listed) => listed })
+    await editPreview({ store, signingKey, now, live: { ...live, ...entries } })
       .catch((err) => log(`${PREVIEW_INDEX} still lists it until the next preview: ${err.message}`));
   }
   return { promoted };
@@ -595,6 +589,6 @@ export async function delist({ store, signingKey, folders, now = new Date(), log
   // With nothing to take out, index.json may still list what an earlier delisting failed to write.
   const behind = canonical(legacyPacks(packs)) !== canonical(read.legacy?.value.packs ?? {});
   if (delisted.length > 0 || behind) await writeIndexes({ store, signingKey, now, read, packs });
-  await editPreview({ store, signingKey, now, live: packs, edit: (listed) => without(listed, new Set(folders)) });
+  await editPreview({ store, signingKey, now, live: packs, drop: (folder) => folders.includes(folder) });
   return { delisted };
 }

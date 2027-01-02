@@ -103,7 +103,7 @@ export async function refusalOf(
   );
   if (rows[0].base) return "English's team cannot be deleted: every other language is built from it.";
   if (rows[0].busy) return `${team.slug} has a release under way; delete it once that is finished.`;
-  // Only a reject takes the files off the Preview channel, and it needs the run the deletion removes.
+  // The deletion delists released packs alone, so one only on Preview would outlive its team there.
   if (rows[0].previewed) return `${team.slug} has a version on the Preview channel; reject it first.`;
   return null;
 }
