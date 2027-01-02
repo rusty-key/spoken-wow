@@ -243,9 +243,6 @@ if (list) {
   process.exit(0);
 }
 
-// A team's language keeps its words in the database, and the site spoke the take's text with them.
-registerPlayerWordRows(psql(playerWordsSql(game)).map((row) => row.split("\t")), game);
-
 // Before anything is written: the lookups and the quests build ship these words as they are.
 // A stories pack carries no words.
 if (section !== "stories") {
@@ -279,6 +276,8 @@ async function writeWordTimes() {
 }
 
 async function writeTakeText() {
+  // A team's language keeps its words in the database, and the site spoke the take's text with them.
+  registerPlayerWordRows(psql(playerWordsSql(game)).map((row) => row.split("\t")), game);
   const rows = psql(currentTextSql(game)).map((row) => {
     const [stem, text, playerGender] = row.split("\t");
     return { stem, text: JSON.parse(text), playerGender };

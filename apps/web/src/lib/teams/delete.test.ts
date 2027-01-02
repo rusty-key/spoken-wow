@@ -279,6 +279,17 @@ describe("deleting a team", () => {
     expect(launched).toEqual([]);
   });
 
+  it("refuses while a version is on the Preview channel, and not for one only staged", async () => {
+    await releaseRun(team, { lang, section: "stories", state: "awaiting_review" });
+    await asSystem.query(`update "release_run" set "preview" = true where "teamId" = $1`, [team]);
+    await expect(startDeletion(team, actor.id, slug, launch)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining("Preview channel"),
+    });
+    await asSystem.query(`update "release_run" set "preview" = false where "teamId" = $1`, [team]);
+    expect(await startDeletion(team, actor.id, slug, launch)).toBe("deleted");
+  });
+
   it("refuses a wrong slug, a release under way and English's team, deleting nothing", async () => {
     await expect(startDeletion(team, actor.id, "wrong", launch)).rejects.toSatisfy(
       (error) => error instanceof TeamError && error.status === 400 && error.message.includes(slug),

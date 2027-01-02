@@ -41,6 +41,11 @@ export function compareVersions(a: string, b: string): number | null {
   return 0
 }
 
+/** Whether `installed` is new enough for a pack that needs Spoken `need`; with `beta`, a beta of that version is too. */
+export function meetsSpoken(installed: string | undefined, need: string, beta = false): boolean {
+  return !!installed && (compareVersions(beta ? installed.replace(/-.*$/, '') : installed, need) ?? -1) >= 0
+}
+
 export function isPrerelease(v: string): boolean {
   const p = parse(v)
   return !!p && p.pre.length > 0

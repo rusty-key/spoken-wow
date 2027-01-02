@@ -93,7 +93,7 @@ export async function assertMomentOriginal(
   text: string,
   { sent = false }: { sent?: boolean } = {},
 ): Promise<void> {
-  assertOriginal(text, at.lang, { game: await gameTextsOf(client, game, at), of: game, sent });
+  assertOriginal(text, { game: await gameTextsOf(client, game, at), sent });
 }
 
 /**

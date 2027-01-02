@@ -80,6 +80,16 @@ test("what a player's client sent is the game's own text, and an editor's is not
   ]);
 });
 
+test("a place ships its short text too, so both are read", { skip }, async () => {
+  const { sql, lit } = seed;
+  const lang = seed.language();
+  const mapID = randomInt(1e8, 1e9);
+  seed.onCleanup(`delete from "lore_line" where "mapID" = ${mapID}`);
+  sql(`insert into "lore_line" ("lineId", "lang", "version", "isCurrent", "origin", "mapID", "kind", "name", "full", "short")
+       values (${lit(`z:${mapID}`)}, ${lit(lang)}, 1, true, 'edited', ${mapID}, 'zone', 'Xq', 'Una terra arida.', '[calmo] Arida.')`);
+  assert.deepEqual(await textFaults(ask, { section: "places", lang }), [{ id: `z:${mapID}`, found: ["[calmo]"] }]);
+});
+
 test("every section's text can be asked for", { skip }, async () => {
   const lang = seed.language();
   for (const section of Object.keys(AWAITING_REPAIR)) {

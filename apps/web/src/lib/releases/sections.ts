@@ -60,8 +60,11 @@ export type ReleaseState =
   | "rejected"
   | "superseded";
 
-/** A release builds and publishes; a promote lists a staged release a site owner approved; a delist unlists a team's pack. */
-export type ReleaseKind = "release" | "promote" | "delist";
+/**
+ * A release builds and publishes; a promote lists a staged release a site owner approved; a withdraw
+ * takes a rejected one off the Preview channel; a delist unlists a team's pack.
+ */
+export type ReleaseKind = "release" | "promote" | "withdraw" | "delist";
 
 /** The one run site-wide that holds the lock. */
 export function isActive(state: ReleaseState): boolean {
@@ -84,6 +87,7 @@ export type RunView = {
   state: ReleaseState;
   kind?: ReleaseKind;
   own: true;
+  preview?: boolean;
   githubUrl?: string | null;
   step?: string | null;
   error?: string | null;
@@ -157,6 +161,8 @@ export type WaitingVersion = {
   pressedAt: string;
   /** Why the last approval did not list it. */
   error: string | null;
+  /** The Preview channel lists it while it waits. */
+  preview: boolean;
   /** Approved, and its promotion has not finished. */
   approving: boolean;
   /** Its notes go live with it, so the approval covers them too. */

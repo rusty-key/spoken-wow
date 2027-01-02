@@ -12,14 +12,24 @@ setfenv(1, VoiceOver)
 -- that name the player, is also proof it was said to this player and not to someone else.
 Followup = {
     -- Armed lines in the order they were armed: { line, sayings, questID, kind, title, expires }.
-    -- Empty whenever this player has triggered nothing lately, which is what keeps a chat
-    -- message in a crowded zone down to one table lookup.
+    -- Empty whenever this player has triggered nothing lately, which is what spares the chat of
+    -- a crowded zone any matching.
     armed = {},
+    -- NPC chat of the last seconds, oldest first: { event, message, sender, guid, target, time, played }.
+    recent = {},
 }
 
 -- A script's last line lands at most its delay after the trigger; the slack absorbs server
 -- lag and the time the turn-in takes to confirm.
 local EXPIRY_SLACK = 10
+
+-- How long after a quest to listen for a line no script gives a delay. Past it, chat is as likely the
+-- NPC's own or another player's quest; nine in ten of the lines the scripts have come sooner.
+Followup.UNSCRIPTED_SECONDS = 30
+
+-- The server can send the line before the accept or turn-in it follows (0.22 s before, on Forever), so
+-- chat this recent is looked at again when the quest's event comes.
+local EARLY_SECONDS = 2
 
 -- Store original function before EQL3 (Extended Quest Log 3) overrides it and starts prepending quest level
 local GetTitleText = GetTitleText
@@ -86,16 +96,147 @@ function Followup.IsScripted(speaker, id)
     return scripted[speaker .. ":" .. id] or false
 end
 
---- The text a line is matched by, rendered when it is armed: nothing in it changes before
---- it is said. Except a %s, which is the sender, known only when the line arrives - such a
---- line keeps `raw` and renders per message.
-local function Sayings(line)
-    local sayings = {}
-    for _, raw in ipairs({ line.male, line.female ~= line.male and line.female or nil }) do
-        if string.find(raw, "%%s") then
-            table.insert(sayings, { raw = raw })
+-- Stands in a text for a player's name, class or race that could be anybody's.
+local ANYBODY = "\1"
+
+--- `text` with its player tokens open to whoever it was said to; $g becomes the either-form ending
+--- that SameWords reads.
+local function ForAnybody(text)
+    text = string.gsub(text, "%$[gG]([^:;]*):([^;]*);", function(male, female)
+        return "|1" .. string.trim(male) .. ";" .. string.trim(female) .. ";"
+    end)
+    return (string.gsub(text, "%$[nNcCrR]", ANYBODY))
+end
+
+local SameWords
+
+-- The longest word of a name, class or race, a Chinese, Japanese or Korean character counting as two.
+-- Chinese puts no spaces between words, so without it a whole sentence would pass for a name.
+local WORD_WIDTH = 16
+
+--- Whether a UTF-8 character ends a name: ASCII punctuation, or the general and full-width kinds.
+local function EndsName(char)
+    return string.find(char, "^%p") and char ~= "'" and char ~= "-"
+        or string.find(char, "^\226\128") or string.find(char, "^\227\128") or string.find(char, "^\239\188")
+end
+
+--- Whether `said` is one or two words, as a name or "Night Elf" is, and then `rest`.
+local function AnybodyThen(rest, said)
+    local words, width = 1, 0
+    for char, after in string.gmatch(said, "([^\128-\191][\128-\191]*)()") do
+        if char == " " then
+            words, width = words + 1, 0
         else
-            table.insert(sayings, { text = Render(raw) })
+            width = width + (string.len(char) > 2 and 2 or 1)
+        end
+        if words > 2 or width > WORD_WIDTH or EndsName(char) then
+            return false
+        end
+        if char ~= " " and SameWords(rest, string.sub(said, after)) then
+            return true
+        end
+    end
+    return false
+end
+
+--- Whether the words `said` are `text`. Korean text can carry both forms of an ending,
+--- "|1이여;여;", which the client prints as the one the word before it takes: either form is it.
+function SameWords(text, said)
+    if text == said then
+        return true
+    end
+    local from, to, closed, open = string.find(text, "|1([^;]*);([^;]*);")
+    local anybody = string.find(text, ANYBODY, 1, true)
+    if anybody and (not from or anybody < from) then
+        return string.sub(text, 1, anybody - 1) == string.sub(said, 1, anybody - 1)
+            and AnybodyThen(string.sub(text, anybody + 1), string.sub(said, anybody))
+    end
+    if not from or string.sub(text, 1, from - 1) ~= string.sub(said, 1, from - 1) then
+        return false
+    end
+    local rest = string.sub(text, to + 1)
+    for _, ending in ipairs({ closed, open }) do
+        local after = from + string.len(ending)
+        if string.sub(said, from, after - 1) == ending and SameWords(rest, string.sub(said, after)) then
+            return true
+        end
+    end
+    return false
+end
+
+--- Whether the chat text `message` is `text` as `sender` says it to this player. Letter case is not
+--- compared: the server writes a creature's $r and $c with a capital ("Puny Human"), where a quest
+--- window writes them in lower case.
+local function IsSaid(text, message, sender)
+    return SameWords(string.lower(Render(text, sender)), string.lower(Normalize(message)))
+end
+
+--- Whether `npcID` is known to say these words in chat, to any player, after any quest or none.
+--- FollowupLines and ChatterLines are English, so only an English client can compare them with what
+--- the player saw.
+function Followup.IsKnown(npcID, message, sender)
+    local function Says(text)
+        -- As this player's too: a race can be more words than ForAnybody allows ("Elfo de la noche").
+        return text ~= nil and (IsSaid(text, message, sender) or IsSaid(ForAnybody(text), message, sender))
+    end
+    for _, line in ipairs(FollowupText and FollowupText[npcID] or {}) do
+        if Says(line.text) then
+            return true
+        end
+    end
+    if not ClientSpeaksExportLanguage() then
+        return false
+    end
+    for _, byQuest in pairs(FollowupLines or {}) do
+        for _, lines in pairs(byQuest) do
+            for _, line in ipairs(lines) do
+                if (line.speaker or npcID) == npcID and (Says(line.male) or Says(line.female)) then
+                    return true
+                end
+            end
+        end
+    end
+    for _, line in ipairs(ChatterLines and ChatterLines[npcID] or {}) do
+        if Says(line.text) then
+            return true
+        end
+    end
+    return false
+end
+
+--- The lines of FollowupText to listen for after `questID` beside its `script`: all its NPC's, since
+--- the table names one quest for a line that can follow several, and the quest's own where no window
+--- showed its NPC. Not one of another script's: said now, it is another player's quest.
+local function UnscriptedLines(questID, npcID, script)
+    local inScript = {}
+    for _, line in ipairs(script) do
+        inScript[line.id] = true
+    end
+    local found = {}
+    for speaker, lines in pairs(FollowupText or {}) do
+        for _, line in ipairs(lines) do
+            if (speaker == npcID or line.quest == questID) and not inScript[line.id]
+                and not Followup.IsScripted(speaker, line.id) then
+                table.insert(found, { id = line.id, speaker = speaker, quest = line.quest, step = "text:" .. line.id,
+                    text = line.text })
+            end
+        end
+    end
+    return found
+end
+
+--- The texts a line is matched by, in the client's language; none where no export has its words there.
+local function Sayings(line)
+    if line.text then
+        return { line.text }
+    end
+    if ClientSpeaksExportLanguage() then
+        return { line.male, line.female ~= line.male and line.female or nil }
+    end
+    local sayings = {}
+    for _, known in ipairs(FollowupText and FollowupText[line.speaker] or {}) do
+        if known.id == line.id then
+            table.insert(sayings, known.text)
         end
     end
     return sayings
@@ -116,33 +257,43 @@ function Followup:Disarm(kind, questID)
     end
 end
 
+--- The export's lines for one quest trigger, and how long after it the last can be said; nil for none.
+local function ScriptOf(kind, questID)
+    local lines = FollowupLines and FollowupLines[kind] and FollowupLines[kind][questID]
+    if not lines or not lines[1] then
+        return nil
+    end
+    local latest = 0
+    for _, line in ipairs(lines) do
+        latest = math.max(latest, line.delay or 0)
+    end
+    return lines, latest + EXPIRY_SLACK
+end
+
 --- The player's own trigger: `kind` is "end" for a turn-in and "start" for an accept.
 function Followup:Arm(kind, questID, title)
     questID = NotSecret(questID)
     if not questID or questID == 0 or not self:IsEnabled() then
         return
     end
-    local byQuest = FollowupLines and FollowupLines[kind]
-    local lines = byQuest and byQuest[questID]
-    if not lines or not lines[1] then
+    local lines, lasts = ScriptOf(kind, questID)
+    lines = lines or {}
+    local others = UnscriptedLines(questID, Contribute:QuestNPC(questID), lines)
+    if not lines[1] and not others[1] then
         return
     end
 
-    local latest = 0
-    for _, line in ipairs(lines) do
-        if (line.delay or 0) > latest then
-            latest = line.delay
+    self:Disarm(kind, questID)
+    local function Listen(each, seconds)
+        for _, line in ipairs(each) do
+            table.insert(self.armed, { line = line, sayings = Sayings(line), questID = questID, kind = kind,
+                title = title, expires = GetTime() + seconds })
         end
     end
-    local expires = GetTime() + latest + EXPIRY_SLACK
-
-    self:Disarm(kind, questID)
-    for _, line in ipairs(lines) do
-        table.insert(self.armed, { line = line, sayings = Sayings(line), questID = questID, kind = kind,
-            title = title, expires = expires })
-    end
-    Debug:Record("followup-armed", format("Listening %ds for %d line(s) after quest %d's %s",
-        latest + EXPIRY_SLACK, getn(lines), questID, kind == "end" and "turn-in" or "accept"))
+    Listen(lines, lasts)
+    Listen(others, Followup.UNSCRIPTED_SECONDS)
+    Debug:Record("followup-armed", format("Listening for %d scripted and %d other line(s) after quest %d's %s",
+        getn(lines), getn(others), questID, kind == "end" and "turn-in" or "accept"))
 end
 
 function Followup:Prune()
@@ -176,39 +327,39 @@ local function SameStep(a, b)
     return a.speaker == b.speaker and a.delay == b.delay
 end
 
---- The armed entry this chat message is, or nil. Letter case is not compared: the server writes a
---- creature's $r and $c with a capital ("Puny Human"), where a quest window writes them in lower case.
-function Followup:Match(message, sender, npcID)
-    if ClientSpeaksExportLanguage() then
-        local said = string.lower(Normalize(message))
-        for _, entry in ipairs(self.armed) do
-            local speaker = entry.line.speaker
-            -- Checked only when both sides know: a line with no resolved speaker, or a client
-            -- with no GUID in its chat events, falls back on the text alone.
-            if not (speaker and npcID) or speaker == npcID then
-                for _, saying in ipairs(entry.sayings) do
-                    if string.lower(saying.text or Render(saying.raw, sender)) == said then
-                        return entry
-                    end
-                end
-            end
-        end
-        return nil
-    end
-
-    -- The text is translated and cannot be compared, so the speaker is all there is: the
-    -- earliest step still armed for that NPC. No speaker on either side is no evidence at
-    -- all, and a line played on no evidence is the busy-zone problem again.
-    if not npcID then
-        return nil
-    end
+--- The earliest step still armed for `npcID` whose words are not known in the client's language.
+function Followup:NextUnworded(npcID)
     local best
     for _, entry in ipairs(self.armed) do
-        if entry.line.speaker == npcID and (not best or Earlier(entry.line, best.line)) then
+        if entry.line.speaker == npcID and not entry.sayings[1] and (not best or Earlier(entry.line, best.line)) then
             best = entry
         end
     end
     return best
+end
+
+--- The armed entry this chat message is, or nil: by its words where the client's language has them.
+--- `early`: said before the quest's event, where the speaker alone is no evidence it follows the quest.
+function Followup:Match(message, sender, npcID, early)
+    for _, entry in ipairs(self.armed) do
+        local speaker = entry.line.speaker
+        -- Checked only when both sides know: a line with no resolved speaker, or a client
+        -- with no GUID in its chat events, falls back on the text alone.
+        if not (speaker and npcID) or speaker == npcID then
+            for _, text in ipairs(entry.sayings) do
+                if IsSaid(text, message, sender) then
+                    return entry
+                end
+            end
+        end
+    end
+    -- A line whose words in this language are not known can be told only by who said it. No speaker
+    -- on either side is no evidence at all, and a line played on no evidence is the busy-zone
+    -- problem again.
+    if early or ClientSpeaksExportLanguage() or not npcID then
+        return nil
+    end
+    return self:NextUnworded(npcID)
 end
 
 --- Consume a matched entry and its siblings. A script step can pick one of up to four texts
@@ -216,17 +367,29 @@ end
 --- has been said, the others never will be, and left armed they would let the speaker-only
 --- match play the next line of the script one step early.
 function Followup:Consume(matched)
+    -- A line sent in without a broadcast text id is often one of the script's in other words, which
+    -- nothing says. Left armed, that step would take the NPC's next line as its own.
+    if matched.line.text and type(matched.line.id) == "string" and matched.line.quest == matched.questID then
+        local same = self:NextUnworded(matched.line.speaker)
+        if same and same.kind == matched.kind and same.questID == matched.questID then
+            self:Consume(same)
+        end
+    end
     for index = getn(self.armed), 1, -1 do
         local entry = self.armed[index]
-        if entry.kind == matched.kind and entry.questID == matched.questID
+        -- Two triggers can listen for one line of FollowupText, which is said once.
+        local sameLine = (entry.line.text or matched.line.text) and entry.line.id == matched.line.id
+            and entry.line.speaker == matched.line.speaker
+        if sameLine or entry.kind == matched.kind and entry.questID == matched.questID
             and SameStep(entry.line, matched.line) then
             table.remove(self.armed, index)
         end
     end
 end
 
---- `asked`: replayed by /spq followup, which the player typed.
-function Followup:OnChat(event, message, sender, guid, asked)
+--- `asked`: replayed by /spq followup, which the player typed. `early`: see Match.
+---@return boolean|nil matched whether it was an armed line
+function Followup:OnChat(event, message, sender, guid, asked, early)
     if not self.armed[1] then
         return
     end
@@ -245,19 +408,44 @@ function Followup:OnChat(event, message, sender, guid, asked)
     end
 
     local npcID = Utils:GetCreatureIDFromGUID(guid)
-    local entry = self:Match(message or "", sender, npcID)
+    local entry = self:Match(message or "", sender, npcID, early)
     if not entry then
         Debug:Record("followup-ignored", format("%s from %s (NPC %s) is none of the %d armed line(s)",
             event, tostring(sender), tostring(npcID or "unknown"), getn(self.armed)))
         return
     end
     self:Consume(entry)
-    Debug:Record("followup-matched", format("Line %d from %s after quest %d", entry.line.id or 0,
+    Debug:Record("followup-matched", format("Line %s from %s after quest %d", tostring(entry.line.id),
         tostring(sender), entry.questID))
     if not asked and Addon:IsLineMuted({ event = Enums.SoundEvent.QuestFollowup, lineID = entry.line.id }) then
-        return
+        return true
     end
     self:Play(entry, message, sender, guid, npcID, asked)
+    return true
+end
+
+--- NPC chat as it arrives, kept a moment in case the quest's event is still on its way.
+function Followup:Hear(event, message, sender, guid, target)
+    while self.recent[1] and self.recent[1].time < GetTime() - EARLY_SECONDS do
+        table.remove(self.recent, 1)
+    end
+    table.insert(self.recent, { event = event, message = message, sender = sender, guid = guid, target = target,
+        time = GetTime(), played = self:OnChat(event, message, sender, guid) })
+    Contribute:GatherFollowup(message, sender, guid, target)
+end
+
+--- Take up the chat that came before the quest event just handled, once the event's other handlers
+--- have run: one of them queues the quest's own text, which the NPC's line must follow.
+function Followup:HearEarly()
+    local since = GetTime() - EARLY_SECONDS
+    Addon:ScheduleTimer(function()
+        for _, chat in ipairs(self.recent) do
+            if chat.time >= since then
+                chat.played = chat.played or self:OnChat(chat.event, chat.message, chat.sender, chat.guid, nil, true)
+                Contribute:GatherFollowup(chat.message, chat.sender, chat.guid, chat.target, chat.time)
+            end
+        end
+    end, 0)
 end
 
 --------------------------------------------------------------------------------
@@ -314,8 +502,8 @@ function Followup:Play(entry, message, sender, guid, npcID, asked, event)
     local clip = OwnClip(entry.line, npcID, guid)
     if not clip then
         Debug:Record(chatter and "chatter-no-recording" or "followup-no-recording",
-            format("No installed pack has a recording of %s line %d (NPC %s)", chatter and "chat" or "follow-up",
-                entry.line.id or 0, tostring(entry.line.speaker or npcID or "unknown")))
+            format("No installed pack has a recording of %s line %s (NPC %s)", chatter and "chat" or "follow-up",
+                tostring(entry.line.id), tostring(entry.line.speaker or npcID or "unknown")))
         return false
     end
     local speaker = entry.line.speaker or npcID
@@ -403,7 +591,7 @@ function Followup:Simulate(input)
             local name = line.speaker and DataModules:GetObjectName(Enums.GUID.Creature, line.speaker) or "NPC"
             local guid = line.speaker and Utils:MakeGUID(Enums.GUID.Creature, line.speaker) or nil
             local event = CHAT_EVENTS[line.chat] or "CHAT_MSG_MONSTER_SAY"
-            local text = Render(line.male, name)
+            local text = Render(Sayings(line)[1] or line.male, name)
             print(format("line %d in %ds, %s: %s%s", line.id, line.delay or 0, name, text,
                 OwnClip(line) and "" or "  |cFFFF8040(no recording yet — silent)|r"))
             Addon:ScheduleTimer(function()
@@ -425,19 +613,27 @@ function Followup:Setup()
     -- server's boss whisper. Both carry the same payload as a /say: text, sender, and the GUID
     -- in arg12 where the client sends one.
     local events = { "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_WHISPER",
-        "CHAT_MSG_RAID_BOSS_WHISPER", "QUEST_TURNED_IN", "QUEST_ACCEPTED" }
+        "CHAT_MSG_RAID_BOSS_WHISPER", "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_DETAIL", "QUEST_COMPLETE" }
     for _, event in ipairs(events) do
         frame:RegisterEvent(event)
     end
+    local function OnQuest(kind, moment, questID)
+        local title = TitleFor(questID)
+        Contribute:SettleQuestWindow(moment, questID, title)
+        Followup:Arm(kind, questID, title)
+        Contribute:ExpectFollowup(moment, questID, select(2, ScriptOf(kind, questID)))
+        Followup:HearEarly()
+    end
     frame:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)
-        if event == "QUEST_TURNED_IN" then
-            Followup:Arm("end", a1, TitleFor(a1))
+        if event == "QUEST_DETAIL" or event == "QUEST_COMPLETE" then
+            Contribute:NoteQuestNPC(event == "QUEST_DETAIL" and "accept" or "complete")
+        elseif event == "QUEST_TURNED_IN" then
+            OnQuest("end", "complete", NotSecret(a1))
         elseif event == "QUEST_ACCEPTED" then
             -- Classic sends (questLogIndex, questID); mainline sends the questID alone.
-            local questID = NotSecret(a2) or NotSecret(a1)
-            Followup:Arm("start", questID, TitleFor(questID))
+            OnQuest("start", "accept", NotSecret(a2) or NotSecret(a1))
         else
-            Followup:OnChat(event, a1, a2, a12)
+            Followup:Hear(event, a1, a2, a12, a5)
         end
     end)
 

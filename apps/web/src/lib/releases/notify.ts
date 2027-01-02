@@ -26,7 +26,7 @@ export async function tellOwnersOfReview(run: ReleaseRun): Promise<void> {
   try {
     const [team, addresses] = await Promise.all([teamName(run.teamId), adminEmails()]);
     const text = [
-      `${team} released ${what(run)}. It is staged, and players get it once a site owner approves it.`,
+      `${team} released ${what(run)}. ${run.preview ? "It is on the Preview channel, and every player gets" : "It is staged, and players get"} it once a site owner approves it.`,
       "",
       `Review it here: ${SITE}/back/team-releases`,
     ].join("\n");

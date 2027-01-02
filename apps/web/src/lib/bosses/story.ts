@@ -138,7 +138,7 @@ export async function saveStory(args: {
     }
 
     // A story is Spoken's own prose, so no bracket in it is the game's.
-    assertOriginal(text, lang, { game: [], of: game });
+    assertOriginal(text, { game: [] });
 
     const { rows: maxRows } = await client.query<{ version: number }>(
       `select coalesce(max("version"), 0)::int as "version"
@@ -197,7 +197,7 @@ export async function restoreStory(
       [bossId, lang, version],
     );
     if (!rows[0]) throw new StoryMissing(`${lineId} has no version ${version}`);
-    assertOriginal(rows[0].text, lang, { game: [], of: game });
+    assertOriginal(rows[0].text, { game: [] });
 
     // Two statements: the partial unique index is checked per row, so one statement flipping
     // both would briefly hold two current rows and be refused.

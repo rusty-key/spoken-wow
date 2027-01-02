@@ -30,7 +30,7 @@ export function channelRelease(product: Product, index: ChannelIndexV2 | null, b
     productId: product.id,
     tag: channelTag(revs),
     version: newest,
-    prerelease: false,
+    prerelease: packs.some((p) => p!.preview),
     publishedAt: revToIso(newest),
     notes: packs.find((p) => p!.rev === newest && p!.notes)?.notes ?? '',
     assetName: '',

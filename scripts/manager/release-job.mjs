@@ -4,9 +4,9 @@
 //
 //   node release-tools/scripts/manager/release-job.mjs <run dir>
 //
-// The site writes job.json there first: { kind, section, lang, bump, team, stage, notes, icon, input } (jobCommand).
+// The site writes job.json there first: { kind, section, lang, bump, team, stage, preview, notes, icon, input } (jobCommand).
 // log holds the output, heartbeat's mtime says the job is alive, and exit holds the exit code.
-// A staged release leaves staged.json; a promote reads its input from input.json, and a release
+// A staged release leaves staged.json; a promote or withdraw reads its input from input.json, and a release
 // its notes from notes.md and the team's icon, base64 in job.json, from icon.tga.
 import { spawn } from "node:child_process";
 import { closeSync, openSync, realpathSync } from "node:fs";
@@ -55,17 +55,20 @@ function runRelease(script, args, { cwd, env, log }) {
 /**
  * The script in scripts/manager a job runs, and its arguments. A release builds and publishes, or
  * with `stage` writes what it staged to staged.json in the run directory, which the site reads once
- * it exits. A promote lists the staged release in input.json; a delist resolves the team's folders
+ * it exits; with `preview` the Preview channel lists that as well. A promote lists the staged release
+ * in input.json, and a withdraw takes it off the Preview channel; a delist resolves the team's folders
  * itself.
  */
-export function jobCommand(runDir, { kind = "release", section, lang, bump = "patch", team = null, stage = false, notes = null, icon }) {
+export function jobCommand(runDir, { kind = "release", section, lang, bump = "patch", team = null, stage = false, preview = false, notes = null, icon }) {
   if (kind === "promote") return ["cli.mjs", ["promote", join(runDir, "input.json")]];
+  if (kind === "withdraw") return ["cli.mjs", ["withdraw", join(runDir, "input.json")]];
   if (kind === "delist") return ["cli.mjs", ["delist", section, lang, `--team=${team}`]];
   if (kind !== "release") throw new Error(`no job kind ${kind}`);
   return [
     "release.mjs",
     [
       section, lang, `--bump=${bump}`, ...(team ? [`--team=${team}`] : []), ...(stage ? [`--stage=${join(runDir, "staged.json")}`] : []),
+      ...(preview ? ["--preview"] : []),
       ...(notes ? [`--notes=${join(runDir, "notes.md")}`] : ["--auto-notes"]),
       // The site recorded the icon the run builds with; a job.json from before it did has none.
       ...(icon === undefined ? [] : [`--icon=${icon ? join(runDir, "icon.tga") : ""}`]),

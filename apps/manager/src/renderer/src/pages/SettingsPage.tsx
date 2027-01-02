@@ -155,8 +155,12 @@ function UpdatesSection(): ReactNode {
       <h2 id="set-updates" className="settings-h">
         {S.settings.updates}
       </h2>
+      <Select label={S.settings.channel} value={settings.includePrereleases ? 'preview' : 'stable'} onChange={(v) => set({ includePrereleases: v === 'preview' })}>
+        <option value="stable">{S.settings.channelStable}</option>
+        <option value="preview">{S.settings.channelPreview}</option>
+      </Select>
+      <p className="settings-text">{S.settings.channelText}</p>
       <div className="switches">
-        <Switch checked={settings.includePrereleases} onChange={(v) => set({ includePrereleases: v })} label={S.settings.prereleases} text={S.settings.prereleasesText} />
         <Switch checked={settings.checkOnStart} onChange={(v) => set({ checkOnStart: v })} label={S.settings.checkOnStart} text={S.settings.checkOnStartText} />
         <Switch checked={settings.autoUpdateContent} onChange={(v) => set({ autoUpdateContent: v })} label={S.settings.autoUpdateContent} text={S.settings.autoUpdateContentText} />
         <Switch checked={settings.autoUpdateManager} onChange={(v) => set({ autoUpdateManager: v })} label={S.settings.autoUpdate} text={S.settings.autoUpdateText} />

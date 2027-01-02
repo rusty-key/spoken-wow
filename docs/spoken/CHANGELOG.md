@@ -6,6 +6,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Collect Missing Lines now keeps quests that read differently in your game in every language,** not
   only English. *([eungkyu](https://github.com/eungkyu))*
+- **Collect Missing Lines now keeps what an NPC says in chat after your quest,** in every language.
+  *([eungkyu](https://github.com/eungkyu))*
 
 ## 3.21.0 — 2027-01-01
 

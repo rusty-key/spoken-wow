@@ -2830,6 +2830,8 @@ export const EN = {
     releaseOne: "Release {n} line",
     releaseMany: "Release {n} lines",
     releaseAnyway: "Release anyway",
+    releasePreview: "Release to Preview",
+    inPreview: "In Preview",
     countedNote:
       "Counted from the live takes. The release compares the built pack with what players have, so its own numbers can differ slightly.",
     /** A team's version waiting for a site owner to approve or reject it. */
@@ -2859,6 +2861,7 @@ export const EN = {
     runningRelease: "Releasing {name}",
     runningPromote: "Listing {name}",
     runningDelist: "Delisting {name}",
+    runningWithdraw: "Taking {name} off Preview",
     oneAtATime: "One runs at a time, so an approved version waits its turn.",
     waitingTurn: "Waiting its turn · {n} ahead",
     checksMissed: "The site has not answered the last checks, so this may be out of date.",

@@ -29,6 +29,8 @@ test("a scrape or a rewrite skips a text with a voice direction and records the 
 
   await recordScrape(entries("A dry land.", "A wet land."));
   assert.partialDeepStrictEqual(await recordRewrite(entries("[whispers] Dust.", "Rain.")), { inserted: 1, refused: 1 });
+  const short = [{ ...entries("Sand.", "")[0], short: "[whispers] Sand." }];
+  assert.partialDeepStrictEqual(await recordRewrite(short), { inserted: 0, refused: 1 });
   assert.deepEqual(live(), [[String(mapID), "A dry land."], [String(mapID + 1), "Rain."]]);
 });
 
