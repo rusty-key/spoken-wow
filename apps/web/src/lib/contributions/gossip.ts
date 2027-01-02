@@ -14,8 +14,11 @@
  * A reviewer's pick of the English line comes before all three.
  *
  * A follow-up is matched the same way among the lines said in chat. Its BroadcastText id is in its
- * own id, `f:{id}:{voice}`, so gossip_broadcast has no part in it; one with no id is `f:{md5}` or
- * `f:{lang}-{md5}`.
+ * own id, `f:{id}:{voice}`; one minted before its id was known is `f:{md5}` or `f:{lang}-{md5}`,
+ * and only those have gossip_broadcast rows, written by relinking (broadcast/relink.ts).
+ *
+ * A line is matched as its moment: languages split a moment by player gender each on their own, so
+ * the English and its speakers can be under `f:9:orc-male` and the translation under its `:m`.
  *
  * A line found in step 2 may have no row in the contribution's language yet, and that row is
  * what accepting writes: a translation of its English, or, for a line English lacks, a row of
@@ -41,6 +44,7 @@ import {
   gossipStemRank,
   localizedGossipStem,
   momentOf,
+  momentSql,
   spokenSourceSql,
   type LineIdentity,
 } from "./naming";
@@ -62,21 +66,20 @@ export type GossipSpeaker = {
 /** The quest a follow-up was said after, which its line is listed under. */
 export type FollowupQuest = Pick<LineIdentity, "questId" | "questTitle">;
 
-/** A line of one moment, as resolution sees it. */
+/** A moment, its player-gender forms as one, as resolution sees it. */
 export type MomentLine = {
+  /** One of its lines: the plain one wherever its preferred language has that. */
   lineId: string;
   hasEnglish: boolean;
   hasLang: boolean;
   /** Whether this NPC already speaks it, in any language. */
   speaks: boolean;
-  /** Where the line's speakers live: English, or the language it was written in. */
-  speakerLang: Lang;
 };
 
 /** What accepting a gossip contribution writes. */
 export type GossipPlan =
   | { kind: "exists"; lineId: string; broadcastTextId: number | null }
-  | { kind: "speaker"; lineId: string; lang: Lang; broadcastTextId: number | null }
+  | { kind: "speaker"; lineId: string; broadcastTextId: number | null }
   | { kind: "translation"; lineId: string; addSpeaker: boolean; broadcastTextId: number | null }
   | { kind: "line"; identity: LineIdentity; broadcastTextId: number | null };
 
@@ -117,11 +120,12 @@ function sameVoice(lineId: string, voice: string): boolean {
   return stem.slice(stem.indexOf("-") + 1) === voice;
 }
 
-const lineRank = (lineId: string) => (followupVoice(lineId) === null ? gossipStemRank(lineId.slice(2)) : 0);
+/** Preferred first: a line named by its id, by its English, by another language's text. */
+export const lineRank = (lineId: string) => (followupVoice(lineId) === null ? gossipStemRank(lineId.slice(2)) : 0);
 
 /**
- * The lines `candidates` (a query yielding "lineId") names that this speaker's race and gender
- * say, preferred first: broadcast, English, localized.
+ * The moments of the lines `candidates` (a query yielding "lineId") names that this speaker's race
+ * and gender say, preferred first: broadcast, English, localized.
  */
 async function momentLines(
   game: Game,
@@ -132,27 +136,29 @@ async function momentLines(
   speaker: GossipSpeaker,
 ): Promise<MomentLine[]> {
   const at = params.length;
-  const { rows } = await q.query<MomentLine & { langs: Lang[] }>(
-    `with c as (${candidates})
-     select c."lineId",
-            exists (select 1 from ${tableOf(game, "quest_line")} e
-                     where e."lineId" = c."lineId" and e."lang" = '${BASE_LANG}' and e."isCurrent") as "hasEnglish",
-            exists (select 1 from ${tableOf(game, "quest_line")} t
-                     where t."lineId" = c."lineId" and t."lang" = $${at + 1} and t."isCurrent") as "hasLang",
-            bool_or(s."npcType" = $${at + 2} and s."npcId" = $${at + 3}) as "speaks",
-            array_agg(distinct s."lang") as "langs"
-       from (select distinct "lineId" from c) c
-       join ${tableOf(game, "quest_line_speaker")} s on s."lineId" = c."lineId"
-      where s."race" = $${at + 4} and s."gender" = $${at + 5}
-      group by c."lineId"`,
+  const { rows } = await q.query<MomentLine>(
+    `with c as (${candidates}),
+     m as (select distinct ${momentSql(`"lineId"`)} as "moment" from c)
+     select coalesce(l."lineId", m."moment") as "lineId",
+            coalesce(l."hasEnglish", false) as "hasEnglish", coalesce(l."hasLang", false) as "hasLang", s."speaks"
+       from m
+       join lateral (
+         select bool_or(s."npcType" = $${at + 2} and s."npcId" = $${at + 3}) as "speaks"
+           from ${tableOf(game, "quest_line_speaker")} s
+          where ${answersQuestMomentSql(`s."lineId"`, `m."moment"`)}
+            and s."race" = $${at + 4} and s."gender" = $${at + 5}
+         having count(*) > 0
+       ) s on true
+       left join lateral (
+         select (array_agg(l."lineId" order by l."lang" <> '${BASE_LANG}', l."lang" <> $${at + 1}, l."lineId"))[1] as "lineId",
+                bool_or(l."lang" = '${BASE_LANG}') as "hasEnglish", bool_or(l."lang" = $${at + 1}) as "hasLang"
+           from ${tableOf(game, "quest_line")} l
+          where ${answersQuestMomentSql(`l."lineId"`, `m."moment"`)} and l."isCurrent"
+       ) l on true`,
     [...params, lang, speaker.npcType, speaker.npcId, speaker.race, speaker.gender],
   );
   return rows
     .filter((row) => sameVoice(row.lineId, speaker.voice))
-    .map(({ langs, ...row }) => ({
-      ...row,
-      speakerLang: row.hasEnglish ? BASE_LANG : (langs.includes(lang) ? lang : langs[0]),
-    }))
     .sort(
       (a, b) =>
         lineRank(a.lineId) - lineRank(b.lineId) ||
@@ -195,13 +201,27 @@ function followupsByText(game: Game, q: Queryable, lang: Lang, text: string, spe
   );
 }
 
-/** Lines that speak a BroadcastText id. */
+/** Greetings that speak a BroadcastText id. */
 export function linesByBroadcast(game: Game, q: Queryable, broadcastTextId: number, lang: Lang, speaker: GossipSpeaker) {
   return momentLines(
     game,
     q,
-    `select "lineId" from ${tableOf(game, "gossip_broadcast")} where "broadcastTextId" = $1`,
+    `select "lineId" from ${tableOf(game, "gossip_broadcast")} where "broadcastTextId" = $1 and "lineId" like 'g:%'`,
     [broadcastTextId],
+    lang,
+    speaker,
+  );
+}
+
+/** Chat lines that speak any of these BroadcastText ids, by their own id or by a link. */
+function followupsByBroadcast(game: Game, q: Queryable, ids: number[], lang: Lang, speaker: GossipSpeaker) {
+  return momentLines(
+    game,
+    q,
+    `select unnest($1::text[]) as "lineId"
+     union all
+     select "lineId" from ${tableOf(game, "gossip_broadcast")} where "broadcastTextId" = any($2::int[]) and "lineId" like 'f:%'`,
+    [ids.map((id) => broadcastFollowupLineId(id, speaker.voice)), ids],
     lang,
     speaker,
   );
@@ -216,14 +236,23 @@ function planFor(line: MomentLine, lang: Lang, broadcastTextId: number | null, i
     }
     return line.speaks
       ? { kind: "exists", lineId, broadcastTextId }
-      : { kind: "speaker", lineId, lang: line.speakerLang, broadcastTextId };
+      : { kind: "speaker", lineId, broadcastTextId };
   }
   if (line.hasEnglish) return { kind: "translation", lineId, addSpeaker: !line.speaks, broadcastTextId };
   return { kind: "line", identity, broadcastTextId };
 }
 
-/** The moment a line the tables have is one of, under the plain id and file. */
-export async function spokenIdentity(game: Game, q: Queryable, lineId: string): Promise<LineIdentity> {
+/**
+ * The moment a line the tables have is one of, under the plain id and file. NPC chat heard after a
+ * quest is that quest's follow-up in the language it was sent in: listed as chat, it would miss the
+ * addon's FollowupText, and only English chat is matched without it.
+ */
+export async function spokenIdentity(
+  game: Game,
+  q: Queryable,
+  lineId: string,
+  followup: FollowupQuest | null = null,
+): Promise<LineIdentity> {
   const moment = momentOf(lineId);
   if (!moment.startsWith("f:")) {
     return { source: "gossip", lineId: moment, fileName: moment.slice(2), questId: null, questTitle: null };
@@ -235,7 +264,8 @@ export async function spokenIdentity(game: Game, q: Queryable, lineId: string): 
       order by "lang" = $2 desc, "lineId" limit 1`,
     [moment, BASE_LANG],
   );
-  const listed = rows[0] ?? { source: "followup", questId: null, questTitle: null };
+  let listed = rows[0] ?? { source: "followup", questId: null, questTitle: null };
+  if (followup && listed.source === "chatter") listed = { source: "followup", ...followup };
   return { ...listed, lineId: moment, fileName: followupFileName(moment) };
 }
 
@@ -278,18 +308,15 @@ export async function resolveGossip(
   const q = options.client ?? db();
   const followup = options.followup ?? null;
   const plan = async (line: MomentLine, broadcastTextId: number | null) =>
-    planFor(line, lang, broadcastTextId, await spokenIdentity(game, q, line.lineId));
+    planFor(line, lang, broadcastTextId, await spokenIdentity(game, q, line.lineId, followup));
   if (!options.skipText) {
     const [same] = await (followup ? followupsByText : linesByText)(game, q, lang, text, speaker);
     if (same) return plan(same, null);
   }
   const ids = await broadcastIdsFor(game, q, lang, text, speaker.gender);
   if (followup) {
-    const named = ids.map((id) => broadcastFollowupLineId(id, speaker.voice));
-    const [line] = named.length
-      ? await momentLines(game, q, `select unnest($1::text[]) as "lineId"`, [named.flatMap((id) => [id, `${id}:m`, `${id}:f`])], lang, speaker)
-      : [];
-    // The id is the line's own, so there is none to record.
+    const [line] = ids.length ? await followupsByBroadcast(game, q, ids, lang, speaker) : [];
+    // The line's own id or its link already names the BroadcastText id.
     if (line) return plan(line, null);
     return { kind: "line", identity: mintedIdentity(lang, text, speaker, ids[0] ?? null, followup), broadcastTextId: null };
   }

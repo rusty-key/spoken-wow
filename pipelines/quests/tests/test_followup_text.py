@@ -6,9 +6,9 @@ SPOKEN = {"f:9:orc-male": [(5, 10, "male")], "f:koKR-" + "a" * 32: [(5, 10, "mal
 MINTED = "koKR-" + "a" * 32
 
 
-def texts(speakers=None, english=None, translations=None, natives=None, broadcast=None, ignored=()):
+def texts(speakers=None, english=None, translations=None, natives=None, broadcast=None, ignored=(), chatter=()):
     return followup_texts(speakers or SPOKEN, english or {}, translations or {}, natives or {},
-                          broadcast or {}, ignored)
+                          broadcast or {}, ignored, chatter)
 
 
 def test_a_translation_counts_only_while_it_translates_the_current_english():
@@ -46,3 +46,20 @@ def test_each_language_is_built_only_on_its_own_client():
     assert f'{{ id = "{MINTED}", quest = 5, text = "\\"가라.\\"" }},' in text
     assert '{ id = 9, text = "가라." },' in text
     assert "FollowupText = {}" in render({})
+
+
+def test_a_translation_split_by_player_gender_is_matched_to_the_plain_english():
+    template = "가라, $g형제:자매;."
+    rows = [(f"f:9:orc-male:{g}", "Go.", template) for g in ("m", "f")]
+    speakers = {"f:9:orc-male": [(5, 10, "male")], **{line_id: [(5, 10, "male")] for line_id, *_ in rows}}
+    english = {"f:9:orc-male": "Go."}
+    natives = {"koKR": {line_id: "Go." for line_id, *_ in rows}}
+    assert texts(speakers, english, {"koKR": rows}, natives)["koKR"] == {10: [(5, 9, template)]}
+    assert "koKR" not in texts(speakers, english, natives=natives)
+    assert texts(speakers, english, {"koKR": rows}, ignored={"f:9:orc-male"}) == {}
+
+
+def test_a_line_english_has_as_npc_chat_is_listed_for_every_client_but_english():
+    english = {"f:9:orc-male": "Go."}
+    found = texts(english=english, translations={"koKR": [("f:9:orc-male", "Go.", "가라.")]}, chatter={"f:9:orc-male"})
+    assert found == {"koKR": {10: [(5, 9, "가라.")]}}
