@@ -44,6 +44,7 @@ export default function ReportContribution({
   /** The wording a correction is set against, where one other than the closest was picked. */
   const [picked, setPicked] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
   /** Why the last accept was refused, and the fix to send again without the tokens it would drop. */
   const [refusal, setRefusal] = useState<{ message: string; retry?: { pick: WordingPick; drops: string[] } } | null>(
     null,
@@ -71,13 +72,15 @@ export default function ReportContribution({
       return;
     }
     setRefusal(null);
+    setDone(true);
     const { id, status } = outcome.contribution;
     setAnswer((current) => (current && !("error" in current) ? { ...current, stored: { id, status } } : current));
     onFixed(outcome.report);
   }
 
   const { state, stored } = answer;
-  const accepted = stored?.status === "accepted";
+  // A text accepted before may have been replaced since, so a correction can be accepted again.
+  const settled = done || (state.kind === "missing" && stored?.status === "accepted");
   const chosen = state.kind === "changed" ? (picked ?? state.closest) : 0;
   const wording = state.kind === "changed" ? state.wordings[chosen] : null;
   const diff = wording ? wordDiff(wording.before, answer.text) : null;
@@ -150,7 +153,7 @@ export default function ReportContribution({
               {report.source === "readables" ? t.editPage : t.editLine}
             </Link>
           ) : null}
-          {accepted ? null : (
+          {settled ? null : (
             <>
               <LiteButton
                 variant="accept"

@@ -91,3 +91,18 @@ test("any other refusal offers nothing", async () => {
   expect(await screen.findByText("Reload first.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Accept without/ })).toBeNull();
 });
+
+test("a text accepted before but since replaced can be added as a new line", async () => {
+  fetchMock
+    .mockResolvedValueOnce(Response.json({ ...answer, stored: { id: 90683, status: "accepted" } }))
+    .mockResolvedValueOnce(
+      Response.json({ report: { ...report, status: "fixed" }, contribution: { id: 90683, status: "accepted" } }),
+    );
+  const user = userEvent.setup();
+  render(<ReportContribution report={report} onFixed={() => {}} />);
+
+  await user.click(await screen.findByRole("button", { name: "Accept as new line" }));
+  expect(sent(1)).toEqual({ id: 290, as: "wording" });
+  // Accepted from here, so a second press must not be on offer.
+  expect(screen.queryByRole("button", { name: /^Accept/ })).toBeNull();
+});

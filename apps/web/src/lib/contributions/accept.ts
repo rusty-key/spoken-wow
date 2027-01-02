@@ -362,19 +362,18 @@ function preparedFrom(plan: GossipPlan, text: string, speaker: Speaker): Prepare
  * that already had speakers took without one.
  */
 export async function contributedLineExists(game: Game, contributionId: number, client?: PoolClient): Promise<boolean> {
-  return (await contributedLine(game, contributionId, client)) !== null;
+  return (await contributedMoments(game, contributionId, client)).length > 0;
 }
 
-/** The moment of the line a contribution's accept wrote (momentOf its id), or null for none. */
-export async function contributedLine(game: Game, contributionId: number, client?: PoolClient): Promise<string | null> {
+/** The moment of each line a contribution's accepts wrote (momentOf its id), replaced since or not. */
+async function contributedMoments(game: Game, contributionId: number, client?: PoolClient): Promise<string[]> {
   const { rows } = await (client ?? db()).query<{ lineId: string }>(
     `select "lineId" from ${tableOf(game, "quest_line_speaker")} where "contributionId" = $1
      union all
-     select "lineId" from ${tableOf(game, "quest_line")} where "origin" = 'contributed' and "note" = $2
-     limit 1`,
+     select "lineId" from ${tableOf(game, "quest_line")} where "origin" = 'contributed' and "note" = $2`,
     [contributionId, noteFor(contributionId)],
   );
-  return rows[0] ? momentOf(rows[0].lineId) : null;
+  return [...new Set(rows.map((row) => momentOf(row.lineId)))];
 }
 
 /**
@@ -782,10 +781,13 @@ export async function writeWording(
     await lockLine(client, identity.lineId);
     // Decided under the lock, so an accept that waited on another's sees what it wrote: its
     // own wording again is done, and a text some wording already says is not another.
-    const own = await contributedLine(game, contribution.id, client);
-    if (own) return { ok: true as const, lineId: own };
+    // Only while the line still has the text: a correction may have replaced it since.
     const lines = (await momentTexts(game, [{ locale: lang, moment: identity.lineId }], client)).get(`${lang}|${identity.lineId}`);
-    if (lines?.some((line) => sameLine(line.text, text))) {
+    const same = (lines ?? []).filter((line) => sameLine(line.text, text)).map((line) => momentOf(line.lineId));
+    if (same.length > 0) {
+      const wrote = await contributedMoments(game, contribution.id, client);
+      const own = same.find((moment) => wrote.includes(moment));
+      if (own) return { ok: true as const, lineId: own };
       return { ok: false as const, reason: "not-a-correction" as const, message: "The corpus already has this text for the moment -- nothing to add." };
     }
     const n = await nextWording(game, client, identity.lineId);
