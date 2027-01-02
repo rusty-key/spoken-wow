@@ -3,8 +3,7 @@
  * overrides and its recordings' saved words become. Plans only; nothing here writes.
  */
 import { spokenHash } from "@/lib/generation/spoken-hash";
-import { directions } from "../../../../pipelines/lib/original-text.mjs";
-import { withoutDirections } from "@/lib/original-text";
+import { directions, withoutDirections } from "../../../../pipelines/lib/original-text.mjs";
 import { playerGenderSides } from "@/lib/player-words";
 
 export type TeamOnLine = {
@@ -31,7 +30,7 @@ export function planMove(
   game: readonly string[],
   teams: readonly TeamOnLine[],
 ): { words: string; overrides: OverrideStep[] } {
-  const words = withoutDirections(text, game);
+  const words = withoutDirections(text, game as string[]);
   const originalHash = spokenHash(words);
   // An override says one file, so it holds its reader's side of a `$g`, which is what is sent now.
   const sides = playerGenderSides(text);
@@ -59,7 +58,7 @@ export function repairShown(
 ): { text: string; times: number[] | null } {
   const cues = directions(text, game as string[]);
   if (cues.length === 0) return { text, times: times && [...times] };
-  const shown = withoutDirections(text, game);
+  const shown = withoutDirections(text, game as string[]);
   const before = [...text.matchAll(/\S+/g)];
   if (!times || times.length !== before.length) return { text: shown, times: null };
 

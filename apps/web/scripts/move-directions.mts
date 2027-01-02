@@ -80,7 +80,7 @@ for (const section of Object.keys(TEXTS) as Section[]) {
     console.log(`[${done}/${langs.length * 4}, about ${eta}s left] ${section} ${lang}: ${faults.length} lines, ${cued.length} recordings with a cue in their words`);
 
     const game = async (lineId: string, variant = 0) =>
-      section === "quests" ? gameTextsOf(client, "classic", momentOf(lineId.replace(/~.*$/, "")), variant, lang)
+      section === "quests" ? gameTextsOf(client, "classic", { moment: momentOf(lineId.replace(/~.*$/, "")), variant, lang })
         : section === "readables" ? pageGameTexts(client, "classic", lineId, lang) : [];
     const found = await rows<Original>(TEXTS[section], [lang, [...new Set(faults.map((f) => f.id))]]);
     const originals = new Map(found.map((row) => [row.lineId, row]));
