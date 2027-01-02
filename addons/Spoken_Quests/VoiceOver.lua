@@ -798,7 +798,7 @@ function Addon:TakeContent()
     if not (Spoken and Spoken.ApplyContent) then return end
     local compendium = _G.SpokenQuestsCompendium or {}
     Spoken:DropBuiltinContent(compendium.quests, compendium.sorts, _G.SpokenQuestsText, _G.SpokenQuestFaces,
-        GossipText, GossipAliases, GiverNames, FollowupLines, ChatterLines)
+        GossipText, GossipAliases, GiverNames, FollowupLines, FollowupText, ChatterLines)
     Spoken:ApplyContent("quests", { quests = compendium.quests, sorts = compendium.sorts,
         text = _G.SpokenQuestsText, faces = _G.SpokenQuestFaces },
         function() if QuestsTab then QuestsTab:Reindex() end end)

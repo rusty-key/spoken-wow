@@ -94,6 +94,8 @@ local function Boot(client, pack, locale, voicePack)
     stub.LoadSpoken(SPOKEN).Addon:Enable()
     local loaded = {}
     for _, folder in ipairs(MODULES) do loaded[folder] = LoadModule(folder, client) end
+    -- Its export may hold nothing yet, which would pass for dropped.
+    _G.VoiceOver.FollowupText[1] = { { id = 1, quest = 1, text = "Well met." } }
     -- What AceAddon does at the module's own ADDON_LOADED.
     _G.VoiceOver.Addon:OnInitialize()
     return loaded
@@ -113,7 +115,7 @@ local function Shipped(loaded)
         ["the quests"] = SpokenQuestsCompendium.quests, ["the quest sorts"] = SpokenQuestsCompendium.sorts,
         ["the quest text"] = SpokenQuestsText, ["the quest givers' faces"] = SpokenQuestFaces,
         ["the gossip aliases"] = VO.GossipAliases, ["the lines after a quest"] = VO.FollowupLines,
-        ["the NPC chat"] = VO.ChatterLines,
+        ["the NPC chat"] = VO.ChatterLines, ["the words said after a quest"] = VO.FollowupText,
         ["the zones' stories"] = Z.Zones, ["the areas' stories"] = Z.Subzones, ["the pictures"] = Z.pictures,
         ["the areas' other zones"] = Z.AreaZones, ["Forever's areas"] = Z.ForeverOnlyAreas,
         ["Forever's names"] = Z.ForeverNames, ["the areas not on Forever"] = Z.NotOnForever,

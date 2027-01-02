@@ -115,6 +115,14 @@ describe("envelopes the addon captured", () => {
     expect(gossip.text).toBe("We stand ready.");
   });
 
+  it("reads what an NPC said in chat after a quest, apart from the quest's own text", () => {
+    const followup = captured("quests-followup");
+    expect(followup.fields).toMatchObject({ quest: "900", followup: "complete", kind: "creature", title: "A Test Quest" });
+    expect(followup.fields.npc).toMatch(/^500 /);
+    expect(followup.fields.event).toBeUndefined();
+    expect(followup.text).toBe("The Light go with you, Tester.");
+  });
+
   it("reads what a modern client observes of the speaker", () => {
     expect(captured("quests-observed").fields).toMatchObject({
       kind: "creature",

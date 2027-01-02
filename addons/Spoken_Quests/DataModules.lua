@@ -1514,8 +1514,9 @@ local SEXES = { [2] = "m", [3] = "f" }
 
 --- The ids a line's file name stands for, the player's sex's first (pipelines/quests/tts_cli/naming.py
 --- names both): `{questID}-{moment}[-w{n}]` is q:{questID}:{moment}[:w{n}], an English hash, a
---- `b{id}-{voice}` and a `{lang}-{hash}` stem are g:{stem}, and `{id}-{voice}` is f:{id}:{voice}. An
---- m- or f- prefix is the sex the file was made for. Empty for a name none of them fits.
+--- `b{id}-{voice}` and a `{lang}-{hash}` stem are g:{stem}, `{id}-{voice}` is f:{id}:{voice}, and an
+--- `f` before a hash or a `{lang}-{hash}` stem is f:{stem}. An m- or f- prefix is the sex the file was
+--- made for. Empty for a name none of them fits.
 ---@param fileName string|nil
 ---@return string[] ids
 function DataModules:LineIds(fileName)
@@ -1530,6 +1531,9 @@ function DataModules:LineIds(fileName)
     elseif string.find(stem, HASH) or string.find(stem, "^b%d+%-")
         or string.find(stem, "^%a%a%u%u%-%x+$") then
         id = "g:" .. stem
+    elseif string.find(string.sub(stem, 2), HASH) and string.sub(stem, 1, 1) == "f"
+        or string.find(stem, "^f%a%a%u%u%-%x+$") then
+        id = "f:" .. string.sub(stem, 2)
     else
         local broadcast, voice = string.match(stem, "^(%d+)%-(.+)$")
         if not broadcast then return {} end

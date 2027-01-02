@@ -97,6 +97,8 @@ Expect("an English gossip hash is g:", Ids(GREETING_HASH), "g:" .. GREETING_HASH
 Expect("...a broadcast stem too", Ids("b6029-orc-female-standard"), "g:b6029-orc-female-standard:m g:b6029-orc-female-standard")
 Expect("...and a language's own", Ids("deDE-" .. GREETING_HASH), "g:deDE-" .. GREETING_HASH .. ":m g:deDE-" .. GREETING_HASH)
 Expect("a follow-up's is f:", Ids("4377-dwarf-male-standard"), "f:4377:dwarf-male-standard:m f:4377:dwarf-male-standard")
+Expect("...a hash of its own words too", Ids("f" .. GREETING_HASH), "f:" .. GREETING_HASH .. ":m f:" .. GREETING_HASH)
+Expect("...in a language of its own", Ids("fkoKR-" .. GREETING_HASH), "f:koKR-" .. GREETING_HASH .. ":m f:koKR-" .. GREETING_HASH)
 Expect("a name none fits stands for nothing", Ids("readme"), "")
 
 local function Polish()
