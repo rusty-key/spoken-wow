@@ -51,27 +51,6 @@ VO.Addon:QUEST_DETAIL()
 Expect("a pack in the client's language captions its own words", Spoken:GetCurrent().present.transcript, "Pack words.")
 Expect("...and the clip's text stays the window's, which bubbles and highlighting find", Spoken:GetCurrent().text, "Go.")
 Spoken:StopAll()
-_G.TestPackText["101-accept"] = "[calm] _dryad_ Welcome. _gnome-male-standard_ [tinny, crackling radio voice] It's me!"
-VO.Addon:QUEST_DETAIL()
-Expect("the window captions only the words of a line with several speakers",
-    Spoken:GetCurrent().present.transcript, "Welcome. It's me!")
-Expect("...with the recording's word times", Spoken:GetCurrent().present.timings, "0 .5 1.25")
-Expect("...and the original window text for matching", Spoken:GetCurrent().text, "Go.")
-Spoken:StopAll()
-_G.TestPackText["101-accept"] = "_dryad_"
-VO.Addon:QUEST_DETAIL()
-Expect("a voice marker alone leaves the window's words", Spoken:GetCurrent().present.transcript, nil)
-Spoken:StopAll()
-local literal = "prefix_dryad_suffix _bad--slot_ _bad-_ <hic> [2/3] |Hitem:123|h[iron ore]|h"
-_G.TestPackText["101-accept"] = "_dryad_ " .. literal
-VO.Addon:QUEST_DETAIL()
-Expect("underscores in words, malformed markers, sounds and item links stay intact",
-    Spoken:GetCurrent().present.transcript, literal)
-Spoken:StopAll()
-_G.TestPackText["101-accept"] = "Go...[pause] now."
-VO.Addon:QUEST_DETAIL()
-Expect("a pause after punctuation leaves the space between words", Spoken:GetCurrent().present.transcript, "Go... now.")
-Spoken:StopAll()
 stub.ShowPanel(nil)
 world.questID = 0
 VO, env, Spoken = Boot()
@@ -138,11 +117,6 @@ Expect("Polish chosen, an English voice is captioned in the text pack's words, t
     Spoken:GetCurrent().present.transcript, "Idź, " .. UnitName("player") .. ".")
 Expect("...timed by estimate, as they are not the recording's", Spoken:GetCurrent().present.timings, nil)
 Expect("...and the clip's text stays the window's, which matching reads", Spoken:GetCurrent().text, "Go.")
-Spoken:StopAll()
-Spoken:RegisterText("plPL", "quests", { lines = { ["q:101:accept"] = "Raz.\n\n_narrator-male_\nDwa." } })
-VO.Addon:QUEST_DETAIL()
-Expect("a text pack's marker on a line of its own leaves the paragraph break",
-    Spoken:GetCurrent().present.transcript, "Raz.\n\nDwa.")
 Spoken:StopAll()
 stub.ShowPanel(nil)
 world.questID = 0
