@@ -63,13 +63,9 @@ Expect("...nor worded", Tab:HasWords(BERICHT), false)
 Expect("the addon's own quests are listed still", Tab:Lists(KOBOLDS), true)
 
 -- A pack the game loads after the list was built: Spoken takes its content as it loads.
-table.insert(SpokenPackContent, Entry("SpokenQuestsAudioShared_esMX", "esMX", LATE, "Llegó tarde",
-    "_ancient_ [quietly] Hola, $N. _dryad_ Ven."))
+table.insert(SpokenPackContent, Entry("SpokenQuestsAudioShared_esMX", "esMX", LATE, "Llegó tarde", "Tarde."))
 stub.FireEvent("ADDON_LOADED", "SpokenQuestsAudioShared_esMX")
 Expect("a pack loaded after the list was built has its quest listed", Tab:Lists(LATE), true)
-Tab:Open(LATE)
-Expect("a pack's own quest shows just the dialogue", Tab.panel.page.body.lastParts[1].text,
-    "Hola, " .. UnitName("player") .. ". Ven.")
 
 ---------------------------------------------------------------- a pack's words on an English client
 -- Spanish chosen on an English client: the pack's Spanish words are no English the window could have

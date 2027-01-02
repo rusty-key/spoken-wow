@@ -1118,10 +1118,8 @@ local function PartSound(id, moment)
     local kind, speaker = Speaker(id, moment)
     local guid = speaker and VO.Enums.GUID:CanHaveID(kind) and VO.Utils:MakeGUID(kind, speaker) or nil
     local stored, seen = Stored(id, moment)
-    local fromPack = not seen and VO.DataModules:IsPackWorded(id)
-    if fromPack then stored = VO.Utils:WithoutVoiceCues(stored) end
     return { event = EVENTS[moment], questID = id, unitGUID = guid, text = stored and QuestsTab:Fill(stored),
-        textLocale = seen and VO.Language:GetClientLanguage() or fromPack and VO.Language:GetTextLanguage()
+        textLocale = seen and VO.Language:GetClientLanguage() or VO.DataModules:IsPackWorded(id) and VO.Language:GetTextLanguage()
             or VO.Language.BASE }, kind, speaker
 end
 
