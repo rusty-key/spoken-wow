@@ -82,3 +82,10 @@ test("keeps an old rev Retail's list still names", async () => {
   assert.ok(!deleted.includes(`packs/P/${revs[0]}.json`));
   assert.ok(deleted.includes(`packs/P/${revs[1]}.json`));
 });
+
+test("keeps what the Preview channel lists, however old", async () => {
+  const { store, revs } = await history();
+  await store.put("index-preview.json", sealJson({ generatedAt: "", packs: { P: { rev: revs[0] } } }, keys.privateKey).text);
+  const { deleted } = await gc({ store, signingKey: keys.privateKey, now: new Date("2027-01-01T00:00:00Z"), log: quiet });
+  assert.deepEqual(deleted.sort(), [`blobs/${sha256Text("blob-1")}`, `packs/P/${revs[1]}.json`].sort());
+});

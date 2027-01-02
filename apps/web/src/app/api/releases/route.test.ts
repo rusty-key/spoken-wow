@@ -1,4 +1,4 @@
-/** Needs DATABASE_URL and migrations through 0120; the session and GitHub are mocked. */
+/** Needs DATABASE_URL and migrations through 0193; the session and GitHub are mocked. */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeDb } from "@/lib/db";
@@ -8,10 +8,10 @@ import { asActor } from "@/lib/teams/acting";
 import { forgetTeams } from "@/lib/teams/store";
 import { asSystem, dropTeam, newTeamIn, ownTeam, testUser, unowned } from "@/lib/teams/testing";
 
-const who = vi.hoisted(() => ({ id: "" }));
+const who = vi.hoisted(() => ({ id: "", role: "member" }));
 
 vi.mock("@/lib/session", () => ({
-  currentSession: async () => ({ user: { id: who.id, role: "member" } }),
+  currentSession: async () => ({ user: { id: who.id, role: who.role } }),
 }));
 
 const github = vi.hoisted(() => ({ dispatchRelease: vi.fn(), findRun: vi.fn() }));
@@ -78,6 +78,28 @@ afterAll(async () => {
   await fr.restore();
   await user.cleanup();
   await closeDb();
+});
+
+describe("release to Preview", () => {
+  afterEach(() => {
+    who.role = "member";
+    vi.unstubAllEnvs();
+  });
+
+  it("stages an official team's pack for a site owner, and is refused to its own admin", async () => {
+    vi.stubEnv("SPOKEN_RELEASE_ENV", "/nonexistent/release.env");
+    expect((await press("frFR", { section: "quests", preview: true })).status).toBe(403);
+    expect(droplet.startDropletRun).not.toHaveBeenCalled();
+    who.role = "admin";
+    expect((await press("frFR", { section: "quests", preview: true })).status).toBe(202);
+    expect(droplet.startDropletRun.mock.calls[0][0]).toMatchObject({ stage: true, preview: true });
+  });
+
+  it("is refused where GitHub runs the releases, which would publish it to everyone", async () => {
+    who.role = "admin";
+    expect((await press("frFR", { section: "quests", preview: true })).status).toBe(403);
+    expect(github.dispatchRelease).not.toHaveBeenCalled();
+  });
 });
 
 describe("release route", () => {

@@ -10,6 +10,7 @@ import { closeSync, openSync, realpathSync } from "node:fs";
 import { mkdir, open, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { isAdmin } from "@/lib/permissions";
 import type { ReleaseBump, ReleaseKind } from "./sections";
 
 const LOG_TAIL_BYTES = 8_000;
@@ -58,6 +59,11 @@ export function releasesClosedFor(team: { official: boolean; packName: "plain" |
   return team !== null && !(team.official && team.packName === "plain") && !teamReleasesOpen();
 }
 
+/** An unofficial team's packs wait for review instead of going to the Preview channel. */
+export function previewOpenFor(role: string | null | undefined, team: { official: boolean } | null): boolean {
+  return isAdmin(role) && !!team?.official && runsOnDroplet();
+}
+
 function runDir(id: string): string | null {
   const env = process.env.SPOKEN_RELEASE_ENV;
   return env ? join(dirname(env), "release-runs", id) : null;
@@ -73,9 +79,10 @@ export type DropletJob = {
   teamSlug: string;
   bump: ReleaseBump | null;
   stage: boolean;
+  preview: boolean;
   /** A release's notes for players, which the packs it lists carry on the channel. */
   notes: string | null;
-  /** A promote's staged release, which it lists. */
+  /** The staged release a promote lists or a withdraw takes off the Preview channel. */
   staged: unknown;
   /** The team's icon a release builds with (recordIcon); null for the default. */
   icon?: Buffer | null;
@@ -90,9 +97,10 @@ export function jobOf(run: DropletJob) {
     bump: run.bump ?? "patch",
     team: run.teamSlug,
     stage: run.stage,
+    preview: run.preview,
     notes: run.kind === "release" ? run.notes : null,
     icon: run.icon?.toString("base64") ?? null,
-    input: run.kind === "promote" ? run.staged : null,
+    input: run.kind === "promote" || run.kind === "withdraw" ? run.staged : null,
   };
 }
 

@@ -77,7 +77,7 @@ function RunningNow({ run }: { run: NonNullable<ReleaseQueue["active"]> }) {
   const t = words.releases;
   const when = useLocalDates();
   const name = packName(words, run.team, run);
-  const doing = { release: t.runningRelease, promote: t.runningPromote, delist: t.runningDelist }[run.kind];
+  const doing = { release: t.runningRelease, promote: t.runningPromote, withdraw: t.runningWithdraw, delist: t.runningDelist }[run.kind];
   return (
     <div className="border-primary/35 bg-primary/10 mt-3 space-y-2 rounded-lg border px-4 py-3 text-sm">
       <p className="flex flex-wrap items-center gap-x-2">
@@ -181,6 +181,7 @@ function QueueItem({ version, ahead }: { version: WaitingVersion; ahead: number 
         <span className="font-medium">{team.name}</span>
         <Badge variant="outline">{version.lang}</Badge>
         <span className="text-muted-foreground text-xs">{words.menu.sectionsNav[version.section]}</span>
+        {version.preview && <Badge>{t.inPreview}</Badge>}
         {version.version && <span className="ml-auto font-mono text-xs">v{version.version}</span>}
       </div>
       <p className="text-muted-foreground mt-1 text-xs">

@@ -95,13 +95,16 @@ export async function refusalOf(
   team: { id: TeamId; slug: string; deletingAt: Date | null },
 ): Promise<string | null> {
   if (team.deletingAt) return `${team.slug} is being deleted already.`;
-  const { rows } = await client.query<{ base: boolean; busy: boolean }>(
+  const { rows } = await client.query<{ base: boolean; busy: boolean; previewed: boolean }>(
     `select team_of_lang($2) is not distinct from $1 as "base",
-            exists (select 1 from "release_run" where "teamId" = $1 and "state" = any($3)) as "busy"`,
+            exists (select 1 from "release_run" where "teamId" = $1 and "state" = any($3)) as "busy",
+            exists (select 1 from "release_run" where "teamId" = $1 and "preview" and "state" = 'awaiting_review') as "previewed"`,
     [team.id, BASE_LANG, RELEASE_UNDER_WAY],
   );
   if (rows[0].base) return "English's team cannot be deleted: every other language is built from it.";
   if (rows[0].busy) return `${team.slug} has a release under way; delete it once that is finished.`;
+  // The deletion delists released packs alone, so one only on Preview would outlive its team there.
+  if (rows[0].previewed) return `${team.slug} has a version on the Preview channel; reject it first.`;
   return null;
 }
 

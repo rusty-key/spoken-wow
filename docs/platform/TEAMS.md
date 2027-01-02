@@ -517,6 +517,18 @@ with several. The scripts run by hand that read one team's rows (`acted.mjs`, `f
   `rejected`, and the team sees "Not approved: <reason>" and gets it by email. Staged blobs and
   manifests are public by address and listed nowhere; nothing deletes them. A team admin cannot
   approve their own version: the review routes are a site owner's.
+- **Preview.** A site owner can press **Release to Preview** for an official team's pack, on the site
+  that signs the channel. It stages (`release_run.preview`), and the job also lists what it staged in
+  `index-preview.json`, in `index-v2.json`'s shape, which only a Manager set to the Preview channel
+  reads. There the newer rev of a pack wins. The run waits on `/back/team-releases` like any staged
+  one. Approve lists those same files for everyone and ends the preview; it is refused until the
+  stable Spoken the pack needs is out, where a preview needs only its beta. Reject queues a
+  `withdraw` run (`cli.mjs withdraw`), and the version waits again if that fails. The channel is a
+  choice, not a secret: any player can pick Preview. `make manager-gc` keeps what it lists.
+  Any newer build of the pack ends its preview and supersedes the waiting version, and a team with
+  a version on Preview cannot be deleted until it is rejected. A job that dies after listing leaves
+  the pack on Preview with a failed run and nothing to reject: press **Release to Preview** again,
+  which replaces it.
 - **One waiting version per pack.** A team's new staged version of a section and language marks the
   older waiting one `superseded` once it reaches `awaiting_review`, not before, so a failed build
   leaves the waiting one in place. Every version waits, the first and every update.

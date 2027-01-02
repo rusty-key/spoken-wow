@@ -2,7 +2,7 @@
 // One section and language onto the Manager channel, with no clips on this machine and no zip:
 // pointers for the clips, the pack's generated files from the database, then the publish.
 //
-//   node scripts/manager/release.mjs <quests|places|readables|bosses|stories> <lang> [--team=<slug>] [--bump=patch|minor|major] [--auto-notes|--notes=<file>] [--icon=[<file>]] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]
+//   node scripts/manager/release.mjs <quests|places|readables|bosses|stories> <lang> [--team=<slug>] [--bump=patch|minor|major] [--auto-notes|--notes=<file>] [--icon=[<file>]] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]] [--preview]
 //
 // --notes names a markdown file of what the release tells players, which every pack it changes
 // carries on the channel for the Manager to show. --auto-notes lists the changes when no file is given.
@@ -18,6 +18,8 @@
 // site owner's approval would list goes to <file> (dist/staged.json without one) for
 // `cli.mjs promote`, with the takes the pack was built from (`takes`), which the site's review
 // plays. The site stages every release of a team that is not official.
+//
+// --preview stages too, and lists what it staged on the Preview channel.
 //
 // DATABASE_URL names the database; a checkout's LOCAL_DB wins over it. The team and every step
 // read that one database, so the takes a step looks up are the team's. The channel's keys come as
@@ -63,12 +65,13 @@ const [section, lang, ...flags] = process.argv.slice(2);
 const quests = section === "quests";
 const bump = flags.find((flag) => flag.startsWith("--bump="))?.slice("--bump=".length) ?? "patch";
 if ((!quests && !LOOKUPS[section]) || !/^[a-z]{2}[A-Z]{2}$/.test(lang ?? "") || !BUMPS.includes(bump)) {
-  console.error("usage: release.mjs <quests|places|readables|bosses|stories> <lang> [--team=<slug>] [--bump=patch|minor|major] [--auto-notes|--notes=<file>] [--icon=[<file>]] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]");
+  console.error("usage: release.mjs <quests|places|readables|bosses|stories> <lang> [--team=<slug>] [--bump=patch|minor|major] [--auto-notes|--notes=<file>] [--icon=[<file>]] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]] [--preview]");
   process.exit(2);
 }
 const stageOnly = flags.includes("--stage-only");
 const stageFlag = flags.find((flag) => flag === "--stage" || flag.startsWith("--stage="));
-const stagedFile = stageFlag ? stageFlag.slice("--stage=".length) || join(ROOT, "dist", "staged.json") : null;
+const preview = flags.includes("--preview");
+const stagedFile = stageFlag || preview ? stageFlag?.slice("--stage=".length) || join(ROOT, "dist", "staged.json") : null;
 const teamSlug = flags.find((flag) => flag.startsWith("--team="))?.slice("--team=".length) || null;
 const notesFile = flags.find((flag) => flag.startsWith("--notes="))?.slice("--notes=".length) || null;
 const iconFlag = flags.find((flag) => flag.startsWith("--icon="))?.slice("--icon=".length);
@@ -170,6 +173,7 @@ try {
         bump,
         dryRun,
         stage: Boolean(stagedFile),
+        preview,
         allowRemovals: flags.includes("--allow-removals"),
         ...(process.env.SPOKEN_PACK_DIFF ? { reportPath: process.env.SPOKEN_PACK_DIFF } : {}),
       });

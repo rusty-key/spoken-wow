@@ -89,6 +89,16 @@ the pack is refused until that Spoken is out. To launch:
    `MIN_SPOKEN.stories` to the Spoken that ships it, and release that Spoken.
 3. Press Release for Stories.
 
+To try all of it first, with only players on the Manager's Preview channel seeing it:
+
+1. Release the Manager as above, with the Preview channel in it.
+2. On a branch, do step 2 for a beta: tag `spoken/v<version>-beta.1`, and mark the GitHub release as a
+   pre-release before publishing its draft. `MIN_SPOKEN.stories` is the stable version, which its beta
+   satisfies.
+3. Press Release to Preview for Stories (`docs/platform/TEAMS.md`, *Preview*).
+4. Once the stable Spoken is out, approve the version on the site's Team releases page. Players get
+   the files that were tested.
+
 Only a site that runs its own releases (`SPOKEN_RELEASE_ENV`) can release the pack: the
 `release-packs.yaml` workflow another site starts has no stories section.
 
