@@ -526,16 +526,15 @@ intake drops as already on file records that gender on the line it matched
 takes the upload anyway, so a matching copy does not always count. Most lines gather both. Where
 our line is one plain line that only the other gender has seen, a correction from the reader's
 gender may be the other side of a `$G` the line lost, or may be a plain fix the other gender
-never got to send. The corrections tab offers **Split by gender** for the moderator to weigh
-against Replace ours: ours for the gender that saw it, theirs for the reader's, each run of words
-they differ in written as a `$G` branch, in any language (`compare.ts` `readerSide`,
-`genderSplit`). It is not offered on a line both genders have seen or none has yet, nor where
-one text only adds words to the other or a differing run crosses a sentence's end, which a
-branch cannot hold. A moderator who knows better can still split any plain line from **Keep
-both…**: theirs for female players or for male players, ours for the other, whatever the evidence
-says. Either sends only the side (`split`); the server builds the template from the line as it
-then stands and writes it as the correction, which splits the moment as below, and the row keeps
-what the player's client showed. Otherwise a moderator splits it by writing the `$G` back in the explorer: the plain line stops being
+never got to send. The corrections tab offers **Split by gender…** on any plain line for the
+moderator to weigh against Replace ours, and shows which genders have read each text. It asks which
+players get theirs, with the reader's gender first, and the others keep ours: each run
+of words they differ in is written as a `$G` branch, in any language (`compare.ts` `genderSplit`).
+It is not offered where one text only adds words to the other or a differing run crosses a
+sentence's end, which a branch cannot hold. The choice sends only the side (`split`); the server
+builds the template from the line as it then stands and writes it as the correction, which splits
+the moment as below, and the row keeps what the player's client showed. Otherwise a moderator splits
+it by writing the `$G` back in the explorer: the plain line stops being
 current and `:m` and `:f` take its place, both holding the template. In a translation, the version
 list of either side also shows the plain line's versions, and putting one back undoes the split. English splits the same way,
 except that each side holds its own reader's words. On a moment already split, a rewrite holding a
@@ -1926,7 +1925,7 @@ those words for another quest, the site counts the row as known (`lib/contributi
 through the API. Rows already decided stay corrections. A row with no speaker is not caught.
 
 A correction whose text is such a wording, not a fix, is accepted on the corrections tab with
-**Accept as new line**: the corpus line stays and the player's text becomes the moment's next
+**Add as another wording**: the corpus line stays and the player's text becomes the moment's next
 wording in its language, spoken by the NPC that showed it (`correction.ts` acceptAsWording).
 A correction of a moment with several wordings lists them all under "Corpus has", the closest
 to the player's text picked; **Accept** fixes the picked one, and clicking another picks it.

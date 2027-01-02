@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { genderSplit, genderTemplate, readable, readerSide, restoreClassWords, sameLine, wordDiff } from "./compare";
+import { genderSplit, genderTemplate, readable, restoreClassWords, sameLine, wordDiff } from "./compare";
 
 describe("sameLine", () => {
   it("ignores the corpus's $B breaks and spacing", () => {
@@ -272,20 +272,6 @@ describe("genderTemplate", () => {
 
   it("is nothing where a differing run crosses a sentence's end", () => {
     expect(genderTemplate("Hail, lad. Come here.", "Hail, lass. Go there.")).toBe(null);
-  });
-});
-
-describe("readerSide", () => {
-  it("is the reader's gender where only the other has seen our text", () => {
-    expect(readerSide("f", ["m"])).toBe("f");
-    expect(readerSide("m", ["f"])).toBe("m");
-  });
-
-  it("is nothing where the reader's gender has seen ours too, or no one has, or the reader is unknown", () => {
-    expect(readerSide("f", ["f"])).toBe(null);
-    expect(readerSide("f", ["f", "m"])).toBe(null);
-    expect(readerSide("f", [])).toBe(null);
-    expect(readerSide(null, ["m"])).toBe(null);
   });
 });
 
