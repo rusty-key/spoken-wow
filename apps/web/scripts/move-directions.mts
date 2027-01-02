@@ -7,6 +7,8 @@
  *     --apply=<section>:<lang> --undo-to=<new file.json>   writes that one group, in one transaction
  *     --undo=<file.json>                                   puts back what an --apply wrote
  *
+ * `make web-move-directions` runs it on production.
+ *
  * For each line it gives the new original and each team's override, and for each live recording its
  * new words and times. It then asks, with the site's own staleness check, whether any recording's
  * state would change, and --apply refuses when one would. DATABASE_URL is required and never read
@@ -30,7 +32,7 @@ url.searchParams.set("options", "-c jit=off -c default_transaction_read_only=on"
 process.env.DATABASE_URL = url.toString();
 
 const { readFile, writeFile } = await import("node:fs/promises");
-const { textFaults } = await import("../../../pipelines/lib/original-check.mjs");
+const { gameTextsSql, textFaults } = await import("../../../pipelines/lib/original-check.mjs");
 const { directions } = await import("../../../pipelines/lib/original-text.mjs");
 const { audioRelPath } = await import("@/lib/audio");
 const { ALL_TEAMS, actAs, closeDb, db } = await import("@/lib/db");
@@ -42,11 +44,9 @@ const { makeShort } = await import("@/lib/places/tools");
 const { speakPlayerTokens } = await import("@/lib/player-words");
 const { momentOf } = await import("@/lib/contributions/naming");
 const { overrideOf } = await import("@/lib/quests/override");
-const { spokenHashes } = await import("@/lib/quests/overrides");
+const { spokenHasher } = await import("@/lib/quests/overrides");
 const { corpus } = await import("@/lib/quests/catalogue");
 const { staleInputs, staleWith } = await import("@/lib/quests/staleness");
-const { gameTextsOf } = await import("@/lib/quests/text");
-const { pageGameTexts } = await import("@/lib/readables/text");
 const { isGeneratable } = await import("@/lib/readables/tools");
 const { asTeam } = await import("@/lib/teams/acting");
 const { skipReasonFor } = await import("@/lib/text-gate");
@@ -139,12 +139,21 @@ for (const section of sections) {
     const eta = Math.round(((Date.now() - started) / done) * (groups - done) / 1000);
     console.log(`[${done}/${groups}, about ${eta}s left] ${section} ${lang}: ${faults.length} lines, ${cued.length} recordings with a cue in their words`);
 
-    const game = async (lineId: string, variant = 0) =>
-      section === "quests" ? gameTextsOf(client, "classic", { moment: momentOf(lineId.replace(/~.*$/, "")), variant, lang })
-        : section === "readables" ? pageGameTexts(client, "classic", lineId, lang) : [];
     const found = await rows<Original>(TEXTS[section], [lang, [...new Set(faults.map((f) => f.id))]]);
     const originals = new Map(found.map((row) => [row.lineId, row]));
     const teams = new Map(live.map((take) => [take.teamId, take.team]));
+    // In one read: asked line by line, a language is minutes of round trips to a far database.
+    const gameKey = (lineId: string, variant = 0) =>
+      section === "quests" ? `${momentOf(lineId.replace(/~.*$/, ""))}#${variant}` : lineId;
+    const says = new Map<string, string[]>();
+    if (section === "quests" || section === "readables") {
+      const keys = new Set([...found.map((row) => gameKey(row.lineId, row.variant)), ...cued.map((take) => gameKey(take.lineId))]);
+      for (const { key, text } of await rows<{ key: string; text: string }>(
+        `select * from (${gameTextsSql(section, "classic", lang)}) s where "key" = any($1::text[])`,
+        [[...keys]],
+      )) says.set(key, [...(says.get(key) ?? []), text]);
+    }
+    const game = (lineId: string, variant?: number) => says.get(gameKey(lineId, variant)) ?? [];
     const overrides = new Map<string, Map<string, { text: string; originalHash: string | null }>>();
     for (const row of await rows<{ teamId: string; key: string; text: string; originalHash: string | null }>(
       section === "quests"
@@ -164,10 +173,14 @@ for (const section of sections) {
       planned.set(team, new Map([...(overrides.get(team) ?? [])].map(([key, o]) => [key, { ...o, file: key, lineId: key, updatedAt: "", updatedBy: null }])));
     }
 
+    const hashers = new Map<string, Awaited<ReturnType<typeof spokenHasher>>>();
+    if (apply && section === "quests") {
+      for (const team of teams.keys()) hashers.set(team, await asTeam(lang, team, () => spokenHasher(lang, index)));
+    }
     for (const row of found) {
       const id = row.lineId;
-      const says = await game(id, row.variant);
-      if (directions(row.text, says as string[]).length === 0) continue;
+      const says = game(id, row.variant);
+      if (directions(row.text, says).length === 0) continue;
       const files = section === "quests" ? [...index].filter(([, line]) => line.lineId.replace(/~.*$/, "") === id) : [];
       // An override of a line's own file is every voice's, and the line may have voices alone.
       const key = section === "quests" ? `${FOLDERS[id[0] as keyof typeof FOLDERS]}/${row.fileName}.mp3` : id;
@@ -197,8 +210,9 @@ for (const section of sections) {
           generatable: gate?.generatable ?? skipReason === null, skipReason,
           overrides: await Promise.all(steps.filter((step) => step.step !== "leave").map(async (step) => ({
             teamId: step.team, key: step.key, text: step.text, originalHash: step.originalHash,
-            spokenHashes: step.step === "mark" ? null : await asTeam(lang, step.team, () =>
-              section === "quests" ? spokenHashes(lang, step.key, step.text, index) : overrideSpokenHashes(section, lang, step.key, step.text)),
+            spokenHashes: step.step === "mark" ? null
+              : section === "quests" ? hashers.get(step.team)!(step.key, step.text)
+              : await asTeam(lang, step.team, () => overrideSpokenHashes(section, lang, step.key, step.text)),
             was: overrides.get(step.team)?.get(step.key) ?? null,
           }))),
         });
@@ -210,7 +224,7 @@ for (const section of sections) {
     }
 
     for (const take of cued) {
-      const said = repairShown(take.shownText!, take.wordTimes, await game(take.lineId));
+      const said = repairShown(take.shownText!, take.wordTimes, game(take.lineId));
       if (said.text === take.shownText) continue;
       sum.takes++;
       if (said.times) sum.retimed++;

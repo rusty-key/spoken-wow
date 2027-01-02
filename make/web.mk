@@ -11,7 +11,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help dev build typecheck test bootstrap deploy-scripts releases rollback logs \
-        ssh-check store migrate-readables db-pull import-locale push-seed-clips push-voice-sources
+        ssh-check store migrate-readables db-pull import-locale move-directions push-seed-clips push-voice-sources
 
 APP := @spoken/web
 
@@ -134,6 +134,12 @@ db-pull: require-droplet ## Copy the whole droplet database into a local one (TA
 import-locale: require-droplet ## Load a language's text into the droplet database (LOCALE=frFR)
 	@test -n "$(LOCALE)" || { echo "import-locale: set LOCALE, e.g. LOCALE=frFR"; exit 2; }
 	@$(DB_ENV) bash scripts/db/import-locale.sh $(LOCALE)
+
+# Voice directions out of the originals and into the teams' overrides, in production's database
+# through an ssh tunnel. With no variable it only reports. MOVE writes one group and keeps the file
+# that UNDO puts back.
+move-directions: require-droplet ## Report originals holding voice directions (MOVE=quests:deDE moves them, UNDO=<file> puts back)
+	@$(DB_ENV) SOURCE_DB="$(SOURCE_DB)" bash scripts/db/move-directions.sh "$(MOVE)" "$(UNDO)"
 
 # The seed clips /voices seeds clones from, onto the droplet's shared/seed-clips. Additive: no
 # --delete, so pushing one language never removes another's -- or English, which a checkout
