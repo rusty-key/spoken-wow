@@ -5,8 +5,7 @@ vi.mock("@/lib/features", async (original) => {
   const real = await original<typeof import("@/lib/features")>();
   return {
     ...real,
-    seesFeature: (...args: Parameters<typeof real.seesFeature>) => state.released || real.seesFeature(...args),
-    sourceReleased: (...args: Parameters<typeof real.sourceReleased>) => state.released || real.sourceReleased(...args),
+    seesSection: (...args: Parameters<typeof real.seesSection>) => state.released || real.seesSection(...args),
   };
 });
 vi.mock("@/lib/teams/store", () => ({ gameOf: async () => state.game }));
@@ -26,9 +25,9 @@ beforeEach(() => {
 });
 
 describe("releasableSections", () => {
-  it("offers the stories only to who works on them, until they are released", async () => {
+  it("offers the stories only to site admins, until they are released", async () => {
     expect(await releasableSections(holding("admin"), "enUS")).toEqual(PACKS);
-    expect(await releasableSections(holding("admin", "stories"), "enUS")).toEqual([...PACKS, "stories"]);
+    expect(await releasableSections(holding("admin", "stories"), "enUS")).toEqual(PACKS);
     expect(await releasableSections(siteAdmin, "enUS")).toEqual([...PACKS, "stories"]);
     state.released = true;
     expect(await releasableSections(holding("admin"), "enUS")).toEqual([...PACKS, "stories"]);
