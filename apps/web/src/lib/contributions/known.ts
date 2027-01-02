@@ -40,9 +40,9 @@ import { tableOf } from "@/lib/tables";
 import type { Contribution } from "./store";
 import { loadBookCorpus, matchBook } from "./book-match";
 import { closestOf, sameLine } from "./compare";
-import type { ContributionStatus, Submission } from "./contributions";
+import { isFollowup, type ContributionStatus, type Submission } from "./contributions";
 import { otherGender, sideOf, type ReaderGender } from "./gender";
-import { momentOf, wordingsOfMomentSql } from "./naming";
+import { momentOf, spokenSourceSql, wordingsOfMomentSql } from "./naming";
 import { readerGenderOf } from "./readers";
 
 export type CorpusText = { lineId: string; variant: number; text: string };
@@ -79,7 +79,7 @@ export function questIdOf(row: Pick<Comparable, "meta">): number | null {
   return id <= 2_147_483_647 ? id : null;
 }
 
-/** The quest moment a contribution names, `q:{quest}:{event}`, or null for a greeting. */
+/** The quest moment a contribution names, `q:{quest}:{event}`, or null for a greeting or a follow-up. */
 export function momentNamed(row: Pick<Comparable, "meta">): string | null {
   const quest = questIdOf(row);
   return quest !== null && row.meta.event ? `q:${quest}:${row.meta.event}` : null;
@@ -172,26 +172,29 @@ export function wordingsFor(lines: CorpusText[], lang: string, reader: ReaderGen
   });
 }
 
-/** Every current greeting each (language, NPC) speaks, in one query. */
-async function greetingTexts(
+const spokenKey = ({ locale, npcId, followup }: { locale: string; npcId: number; followup: boolean }) =>
+  `${locale}|${npcId}|${followup}`;
+
+/** What each (language, NPC) speaks now: its greetings, or with `followup` its lines said in chat. */
+async function spokenTexts(
   game: Game,
-  pairs: { locale: string; npcId: number }[],
+  pairs: { locale: string; npcId: number; followup: boolean }[],
 ): Promise<Map<string, CorpusText[]>> {
   const found = new Map<string, CorpusText[]>();
   if (pairs.length === 0) return found;
   // A line's speakers voice it in every language, whichever language wrote them.
-  const { rows } = await db().query<{ locale: string; npcId: number; lineId: string; variant: number; text: string }>(
-    `select distinct m."locale", m."npcId", l."lineId", l."variant",
+  const { rows } = await db().query<{ locale: string; npcId: number; followup: boolean; lineId: string; variant: number; text: string }>(
+    `select distinct m."locale", m."npcId", m."followup", l."lineId", l."variant",
             coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text"
-       from unnest($1::text[], $2::int[]) as m ("locale", "npcId")
+       from unnest($1::text[], $2::int[], $4::boolean[]) as m ("locale", "npcId", "followup")
        join ${tableOf(game, "quest_line_speaker")} s on s."npcId" = m."npcId"
        join ${tableOf(game, "quest_line")} l
          on l."lineId" = s."lineId" and l."variant" = s."variant"
-        and l."lang" = m."locale" and l."isCurrent" and l."source" = 'gossip'`,
-    [pairs.map((p) => p.locale), pairs.map((p) => p.npcId), BASE_LANG],
+        and l."lang" = m."locale" and l."isCurrent" and ${spokenSourceSql(`l."source"`, `m."followup"`)}`,
+    [pairs.map((p) => p.locale), pairs.map((p) => p.npcId), BASE_LANG, pairs.map((p) => p.followup)],
   );
   for (const row of rows) {
-    const key = `${row.locale}|${row.npcId}`;
+    const key = spokenKey(row);
     const group = found.get(key);
     const text = { lineId: row.lineId, variant: row.variant, text: row.text };
     if (group) group.push(text);
@@ -241,7 +244,7 @@ async function voicedBodies(game: Game, npcIds: number[]): Promise<Map<number, V
 export async function lineStates(game: Game, rows: readonly Comparable[]): Promise<LineState[]> {
   const books = rows.some((row) => row.source === "readables" && row.text) ? await loadBookCorpus(game) : null;
   const moments: { locale: string; moment: string }[] = [];
-  const greetings: { locale: string; npcId: number }[] = [];
+  const spoken: { locale: string; npcId: number; followup: boolean }[] = [];
   // Only a greeting that reports a sex can be seen as another body, as only such a row splits.
   const sexed = new Set<number>();
   for (const row of rows) {
@@ -250,13 +253,13 @@ export async function lineStates(game: Game, rows: readonly Comparable[]): Promi
     const npcId = moment ? null : npcOf(row);
     if (moment) moments.push({ locale: row.locale, moment });
     else if (npcId !== null) {
-      greetings.push({ locale: row.locale, npcId });
+      spoken.push({ locale: row.locale, npcId, followup: isFollowup(row) });
       if (seenSex(row) !== null) sexed.add(npcId);
     }
   }
   const [byMoment, byNpc, bodies] = await Promise.all([
     momentTexts(game, moments),
-    greetingTexts(game, greetings),
+    spokenTexts(game, spoken),
     voicedBodies(game, [...sexed]),
   ]);
 
@@ -293,9 +296,9 @@ export async function lineStates(game: Game, rows: readonly Comparable[]): Promi
       return stateOfMoment(lines, text, row.locale, readerGenderOf(row.meta));
     }
     const npcId = npcOf(row);
-    const spoken = npcId === null ? undefined : byNpc.get(`${row.locale}|${npcId}`);
+    const lines = npcId === null ? undefined : byNpc.get(spokenKey({ locale: row.locale, npcId, followup: isFollowup(row) }));
     if (npcId !== null && otherBody(row, bodies.get(npcId))) return MISSING;
-    const same = spoken?.find((line) => sameLine(line.text, text));
+    const same = lines?.find((line) => sameLine(line.text, text));
     return same ? { kind: "known", lineId: same.lineId, variant: same.variant } : MISSING;
   });
 }

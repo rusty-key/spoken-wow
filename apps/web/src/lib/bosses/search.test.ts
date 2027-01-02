@@ -42,6 +42,7 @@ function take(overrides: Partial<Take> = {}): Take {
     version: 1,
     file: "36/edwin-vancleef",
     textHash: "hash-of-the-current-text",
+    provider: "elevenlabs",
     chars: 100,
     credits: 60,
     durationSec: 10,

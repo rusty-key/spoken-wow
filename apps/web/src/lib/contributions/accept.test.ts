@@ -28,7 +28,9 @@ import type { ContributionStatus } from "./contributions";
 import { englishLinesFor, pickedLines } from "./english-line";
 import { LETTER_COPY_ITEM } from "@readables-tools/lib/owners.mjs";
 import {
+  broadcastFollowupLineId,
   broadcastGossipStem,
+  followupLineId,
   gossipFileName,
   gossipHash,
   gossipLineId,
@@ -2035,5 +2037,124 @@ describe("resolveContribution: a readables contribution, in any language", () =>
     await setContributionMatch("classic", id, { lineId: `b:${base + 10}` }, RESOLVER);
     expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: true });
     expect(await ownersOf(`b:${base + 10}`)).toEqual({ ownerKind: null, ownerIds: null });
+  });
+});
+
+describe("resolveContribution: a follow-up", { timeout: 20_000 }, () => {
+  const LOCALE = "ptBR";
+  const VOICE = "tauren-male-warrior";
+  const ENGLISH = `Walk with the Earthmother, $n. (${base})`;
+  const SENT = `Caminhe com a Mãe Terra, $n. (${base})`;
+  // A line as the extract names one, by a BroadcastText id far above the game's.
+  const extracted = broadcastFollowupLineId(base, VOICE);
+
+  beforeEach(() => speaker(npcId, "tauren", "male", "warrior"));
+
+  afterEach(async () => {
+    await asSystem.query(`delete from "quest_line_speaker" where "lineId" = $1`, [extracted]);
+    await asSystem.query(`delete from "quest_line" where "lineId" = $1`, [extracted]);
+    await asSystem.query(`delete from "broadcast_text" where "broadcastTextId" = $1`, [base]);
+    await deleteTriggerNames();
+  });
+
+  async function extractedLine(speakerId = npcId): Promise<void> {
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "questTitle", "fileName", "text", "originalText", "generatable")
+       values ($1, 0, 'enUS', 1, true, 'extracted', 'followup', $2, 'A Test Quest', $3, $4, $4, true)`,
+      [extracted, questId, `${base}-${VOICE}`, ENGLISH],
+    );
+    await asSystem.query(
+      `insert into "quest_line_speaker"
+         ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
+       values ($1, 0, 'enUS', $2, 'creature', $3, 'Test Speaker', 'tauren', 'male', 'warrior', $4)`,
+      [extracted, 1_960_000_000 + (base % 10_000_000), speakerId, VOICE],
+    );
+  }
+
+  async function sent(lang: string, text: string, speakerId = npcId): Promise<number> {
+    const id = await contribution(`followup:${speakerId}`, text, {
+      kind: "creature", npc: `${speakerId} Test Speaker`, quest: String(questId), title: "A Test Quest", followup: "complete",
+    });
+    await asSystem.query(`update "contribution" set "locale" = $2 where "id" = $1`, [id, lang]);
+    return id;
+  }
+
+  async function rowOf(id: number): Promise<Contribution> {
+    const { rows } = await asSystem.query<Contribution>(`select ${CONTRIBUTION_COLUMNS} from "contribution" where "id" = $1`, [id]);
+    return rows[0];
+  }
+
+  async function keep(id: number, pick?: SeenPick): Promise<Contribution> {
+    const outcome = await resolveContribution("classic", id, "accepted", RESOLVER, undefined, false, undefined, { pick });
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome));
+    return outcome.contribution;
+  }
+
+  async function writtenBy(id: number) {
+    const { rows } = await asSystem.query(
+      `select "lineId", "lang", "source", "questId", "fileName", "originalText", "localeText" from "quest_line" where "note" = $1`,
+      [`contribution #${id}`],
+    );
+    return rows;
+  }
+
+  it("writes an English one the corpus lacks as a follow-up of its quest, named after its text", async () => {
+    const row = await keep(await sent(BASE_LANG, ENGLISH));
+    const hash = gossipHash(ENGLISH, "tauren", "male");
+    expect(await writtenBy(row.id)).toEqual([
+      { lineId: followupLineId(hash), lang: BASE_LANG, source: "followup", questId, fileName: `f${hash}`, originalText: ENGLISH, localeText: null },
+    ]);
+    expect((await speakersOf(row.id)).map((s) => s.lineId)).toEqual([followupLineId(hash)]);
+    expect(await lineIsInExplorer("classic", row)).toBe(true);
+  });
+
+  it("never becomes the same NPC's greeting of the same words", async () => {
+    const greeting = await keep(await gossipContribution(ENGLISH, npcId));
+    const followup = await keep(await sent(BASE_LANG, ENGLISH));
+    const hash = gossipHash(ENGLISH, "tauren", "male");
+    expect((await writtenBy(greeting.id)).map((line) => line.lineId)).toEqual([gossipLineId(hash)]);
+    expect((await writtenBy(followup.id)).map((line) => line.lineId)).toEqual([followupLineId(hash)]);
+  });
+
+  it("writes one no English line is known for under its own language", async () => {
+    const row = await keep(await sent(LOCALE, SENT));
+    const stem = localizedGossipStem(LOCALE, gossipHash(SENT, "tauren", "male"));
+    expect(await writtenBy(row.id)).toEqual([
+      { lineId: followupLineId(stem), lang: LOCALE, source: "followup", questId, fileName: `f${stem}`, originalText: SENT, localeText: SENT },
+    ]);
+  });
+
+  it("makes another NPC of the same voice one more speaker of the line the corpus has", async () => {
+    await extractedLine();
+    await speaker(npcId + 1, "tauren", "male", "warrior");
+    const row = await keep(await sent(BASE_LANG, ENGLISH, npcId + 1));
+    expect(await writtenBy(row.id)).toEqual([]);
+    expect((await speakersOf(row.id)).map((s) => s.lineId)).toEqual([extracted]);
+  });
+
+  it("offers the NPC's English follow-ups and not its greetings, and writes the picked one's translation", async () => {
+    await extractedLine();
+    await keep(await gossipContribution(`A greeting. (${base})`, npcId));
+    const id = await sent(LOCALE, SENT);
+    expect((await englishLinesFor("classic", await rowOf(id))).map((line) => line.lineId)).toEqual([extracted]);
+
+    await setContributionEnglishLine("classic", id, extracted, null);
+    const row = await keep(id, { lineId: extracted, replaces: null });
+    expect(await writtenBy(id)).toEqual([
+      { lineId: extracted, lang: LOCALE, source: "followup", questId, fileName: `${base}-${VOICE}`, originalText: ENGLISH, localeText: SENT },
+    ]);
+    expect(await speakersOf(id)).toEqual([]);
+    expect(await lineIsInExplorer("classic", row)).toBe(true);
+  });
+
+  it("finds the English line by BroadcastText where the language has its words", async () => {
+    await extractedLine();
+    await asSystem.query(
+      `insert into "broadcast_text" ("lang", "broadcastTextId", "text", "text1", "build") values ($1, $2, $3, '', 1)`,
+      [LOCALE, base, SENT],
+    );
+    const row = await keep(await sent(LOCALE, SENT));
+    expect((await writtenBy(row.id)).map((line) => [line.lineId, line.questId])).toEqual([[extracted, questId]]);
   });
 });

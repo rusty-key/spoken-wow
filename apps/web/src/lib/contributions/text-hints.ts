@@ -68,5 +68,5 @@ export function cuesIn(text: string, lang: string): string[] {
 }
 
 export function cueHint(cue: string): string {
-  return `${cue} is voiced as a cue — on fish.audio S3 an English one in the override, such as [hiccup] or [muttering], is performed better, though VoiceStudio reads a bracketed cue aloud`;
+  return `${cue} is voiced as a cue — on fish.audio S3 an English one in the override, such as [hiccup] or [muttering], is performed better, though VoiceStudio leaves cues out`;
 }

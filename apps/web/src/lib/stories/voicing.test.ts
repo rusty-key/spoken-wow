@@ -148,6 +148,38 @@ describe("a story's clips", () => {
     expect([needed.jobs.length, needed.matched, needed.dropped]).toEqual([12, 14, { "no-voice": 2 }]);
   });
 
+  it("send the voice text, keep the words chat shows, and go outdated when either changes", async () => {
+    const line = { say: "He asks everybody.", voiceText: "[chuckles softly] He asks... EVERYBODY." };
+    const story = await save({ parts: [{ title: "One", lines: [line] }] });
+    const [{ id }] = story.doc.parts[0].lines;
+    const clip = `st:${story.id}:${id}:orc-male`;
+    const words = ["He", "asks...", "EVERYBODY."].map((word, start) => ({ word, start }));
+    const timed: Speaker = { ...speaker(), speak: async (spoken) => ({ ...(await speaker().speak(spoken)), words }) as never };
+    said.length = 0;
+    expect(await regenerateStoryClip(clip, user, { speaker: timed })).toMatchObject({ ok: true });
+    expect(said.join(" ")).toContain(line.voiceText);
+    const { rows } = await asSystem.query(`select "shownText", "wordTimes" from "take" where "lineId" = $1`, [clip]);
+    expect(rows).toEqual([{ shownText: line.say, wordTimes: [0, 1, 2] }]);
+
+    const ready = async () => (await states(story.id))[`${id}:orc-male`];
+    expect(await ready()).toBe("ready");
+    const reworded = (next: object) => save({ parts: [{ title: "One", lines: [{ id, ...next }] }] } as never, story.id, 1);
+    await expect(reworded({ ...line, say: "He asks nobody." })).rejects.toMatchObject({
+      problems: [{ path: "parts[0].lines[0].voiceText" }],
+    });
+    await reworded({ ...line, voiceText: "[sighs] He asks everybody." });
+    expect(await ready()).toBe("outdated");
+  });
+
+  it("go outdated when only directions are added, which VoiceStudio is not sent", async () => {
+    const story = await save({ parts: [{ title: "One", lines: [{ say: "He asks everybody." }] }] });
+    const [{ id }] = story.doc.parts[0].lines;
+    expect(await regenerateStoryClip(`st:${story.id}:${id}:orc-male`, user, { speaker: speaker() })).toMatchObject({ ok: true });
+    const line = { id, say: "He asks everybody.", voiceText: "[sighs] He asks everybody." };
+    await save({ parts: [{ title: "One", lines: [line] }] } as never, story.id, 1);
+    expect((await states(story.id))[`${id}:orc-male`]).toBe("outdated");
+  });
+
   it("are marked when a pronunciation they use changes, and stay ready", async () => {
     const word = `Xq${Math.random().toString(36).slice(2, 8)}`;
     const story = await save({ parts: [{ title: "One", lines: [{ say: `${word} came.` }, { say: "Nobody came." }] }] });

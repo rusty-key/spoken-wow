@@ -16,6 +16,7 @@ const copied = list.replace(/#.*$/gm, "").split(/\s+/).filter(Boolean);
 // Named in a module a build loads for something else: a tool outside the release reads or writes them.
 const NOT_READ = new Set([
   "addons/Spoken/Data/Dungeons.lua", "addons/Spoken_Bosses/Data/Bosses.lua", "addons/Spoken_Quests/ChatterLines.lua",
+  "addons/Spoken_Quests/FollowupText.lua",
 ]);
 const isCopied = (path) => copied.some((entry) => path === entry || path.startsWith(`${entry}/`));
 

@@ -1486,6 +1486,25 @@ language gets a translation of it. If it has no English, an English row makes it
 line under the same id, and another language's row is written as that language's own. The id
 a line was found or made by is recorded in `gossip_broadcast` as `text`.
 
+A follow-up, what an NPC says in chat after the player accepts or turns in a quest, is accepted
+as a greeting is, English included. Its envelope names the NPC, the quest and its title, and the
+moment in `followup` (`accept` or `complete`), never in `event`, which is the quest window's. It
+is compared only with what is said in chat (`followup` and `chatter` lines), so the same NPC's
+greeting of the same words stays a line of its own, and **Pick the English line** offers those
+lines too. Three things differ:
+
+- Its BroadcastText id is part of its own id, so nothing is recorded in `gossip_broadcast`.
+- A new line is `f:{broadcastTextID}:{voice}` when BroadcastText has its words, else `f:{md5}` in
+  English and `f:{lang}-{md5}` in another language, the md5 a greeting's. Its file is `f{md5}` or
+  `f{lang}-{md5}`, because the addon looks files up by bare name and a greeting of the same words is
+  `{md5}`.
+- The line is listed under the quest it was said after.
+
+The pack build files a line named `f:{md5}` or `f:{lang}-{md5}` in `FollowupLookup` under `{md5}` or
+`{lang}-{md5}`, where one with a BroadcastText id is under the id. `make quests-export-followup-text`
+(`tts_cli/followup_text.py`) writes every follow-up's words in each client language, with that key, to
+`addons/Spoken_Quests/FollowupText.lua` for the addon to match.
+
 #### Who is speaking
 
 A line still needs a voice, and a voice name is `race-gender-flavor`. The corpus answers that

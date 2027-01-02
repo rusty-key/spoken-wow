@@ -1440,6 +1440,50 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
         print(f"wrote Aliases.lua: {len(aliases)} stems with aliases")
 
 
+def export_followup_text(out_path, verbose=True):
+    """What NPCs say in chat after a quest in every client locale -> the addon's FollowupText.lua.
+    See tts_cli/followup_text.py."""
+    from tts_cli.followup_text import followup_texts, write_followup_text
+    from tts_cli.gossip_text import CLIENT_LOCALES
+    from tts_cli.ignores import ignored_line_ids
+    from tts_cli.naming import followup_key
+
+    conn = connect()
+    try:
+        with conn, conn.cursor() as cur:
+            # The site writes a line's speakers for the first language to have it, so they are
+            # read whichever language that was.
+            cur.execute(
+                """select distinct l."lineId", l."questId", s."npcId", s."gender"
+                     from "quest_line" l
+                     join "quest_line_speaker" s using ("lineId", "variant", "lang")
+                    where l."isCurrent" and l."source" = 'followup' and s."npcType" = 'creature'""")
+            speakers = {}
+            for line_id, *speaker in cur.fetchall():
+                speakers.setdefault(line_id, []).append(tuple(speaker))
+
+            english, translations, natives = _client_texts(cur, ("followup",), CLIENT_LOCALES)
+
+            ids = sorted({key for key in map(followup_key, speakers) if isinstance(key, int)})
+            cur.execute(
+                """select "lang", "broadcastTextId", "text", "text1" from "broadcast_text"
+                    where "lang" = any(%s) and "broadcastTextId" = any(%s)""",
+                (list(CLIENT_LOCALES), ids))
+            broadcast_texts = {}
+            for lang, broadcast_id, text, text1 in cur.fetchall():
+                broadcast_texts.setdefault(lang, {})[broadcast_id] = (text, text1)
+    finally:
+        conn.close()
+
+    tables = followup_texts(speakers, english, translations, natives, broadcast_texts,
+                            ignored_line_ids())
+    write_followup_text(out_path, tables)
+    if verbose:
+        for lang, by_npc in sorted(tables.items()):
+            print(f"wrote {lang}: {sum(map(len, by_npc.values()))} texts across {len(by_npc)} speakers")
+    return tables
+
+
 def _reword_bark(cur, game_file, race, gender, flavor, kind, text) -> None:
     """`text` as the bark's current version, extracted."""
     key = (game_file, race, gender, flavor, LANG)

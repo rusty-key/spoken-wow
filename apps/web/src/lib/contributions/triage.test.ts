@@ -32,6 +32,12 @@ describe("questFor", () => {
     ).toEqual({ title: "Stalk With The Earthmother", questId: 76156, stage: null });
   });
 
+  it("names a follow-up's quest, and calls it a follow-up", () => {
+    expect(
+      questFor({ source: "quests", meta: { quest: "76156", title: "Stalk With The Earthmother", followup: "accept" } }),
+    ).toEqual({ title: "Stalk With The Earthmother", questId: 76156, stage: "followup" });
+  });
+
   // checkEnvelope's other quests-source shape: an `npc:<id>` key, carrying neither field.
   // "Gossip" rather than an empty cell, so it never reads as "we lost the quest".
   it("is 'gossip' for a quests-source envelope with neither field", async () => {
