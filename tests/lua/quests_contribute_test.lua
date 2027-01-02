@@ -966,6 +966,7 @@ _G.C_Container = {
     end,
 }
 stub.ShowPanel("QuestFrameDetailPanel")
+stub.FireEvent("QUEST_DETAIL")
 local item = VoiceOver.Contribute:Capture()
 H.WriteCapturedFixture(here, "quests-item", item)
 Expect("an item that starts the quest is reported as an item", item:match("\nkind=item\n") ~= nil, true)
@@ -978,6 +979,7 @@ Expect("a creature offering a quest a carried item also starts stays the creatur
     giver:match("\nkind=creature\n") ~= nil and giver:match("\nnpc=12345") ~= nil, true)
 
 world.npcGUID, world.questID = "Item-4372-0-400000033D4D1C15", 9123
+stub.FireEvent("QUEST_DETAIL")
 local unknown = VoiceOver.Contribute:Capture()
 Expect("an item no bag slot starts the quest of names no npc and no kind",
     unknown:match("\nnpc=%d") == nil and unknown:match("\nkind=") == nil, true)
