@@ -492,7 +492,7 @@ const esES: Dictionary = {
         unknownVoice: "{voice} no es una de las voces de tu equipo. Haz clic en ella para elegir una.",
         voicesFailed: "No se han podido cargar las voces, así que aquí no se puede cambiar una voz marcada. Vuelve a abrir este diálogo para intentarlo de nuevo.",
         genderedChild: "Esto se ramifica según el género de quien lee: cada lado de esta línea recibe sus propias palabras.",
-        cue: "{cue} se envía como acotación. Con fish.audio S3, una acotación en inglés como [hiccup] o [muttering] se interpreta mejor. VoiceStudio lee en voz alta una acotación entre corchetes.",
+        cue: "{cue} se envía como acotación. Con fish.audio S3, una acotación en inglés como [hiccup] o [muttering] se interpreta mejor. VoiceStudio omite las acotaciones.",
         genderedParent:
           "Esto se ramifica según el género de quien lee: al guardar, la línea se divide en una línea para el jugador y otra para la jugadora, cada una con su propio archivo, y los hablantes vienen con ellas.",
         revert: "Volver al original",

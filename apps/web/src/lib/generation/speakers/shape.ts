@@ -70,11 +70,12 @@ function fishS3(text: string, raceTag: string | undefined, options: Shaping = {}
 
 /**
  * VoiceStudio is sent its directions in a request field, so the text carries none. It has no
- * syntax for the NPC's sounds either and would say their names, so they are dropped.
+ * syntax for the NPC's sounds or for [bracketed] cues either and would say them, so they are dropped.
  */
 function voiceStudio(text: string): string {
   return text
     .replace(SOUND, " ")
+    .replace(/\[[^[\]]*\]/g, " ")
     .replace(/\s*\n\s*/g, "\n")
     .replace(/[ \t]+/g, " ")
     .trim();

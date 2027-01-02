@@ -473,7 +473,7 @@ const zhCN: Dictionary = {
         unknownVoice: "{voice} 不是你团队的声线。点击它可选择一个。",
         voicesFailed: "无法加载声线，因此无法在此更换标记的声线。请重新打开此对话框再试。",
         genderedChild: "这条台词按读者性别分支：两侧各有自己的措辞。",
-        cue: "{cue} 会作为表演提示发送。在 fish.audio S3 上，[hiccup]、[muttering] 这样的英文提示演绎得更好。VoiceStudio 会把方括号里的提示直接读出来。",
+        cue: "{cue} 会作为表演提示发送。在 fish.audio S3 上，[hiccup]、[muttering] 这样的英文提示演绎得更好。VoiceStudio 会略过这类提示。",
         genderedParent:
           "这条台词按读者性别分支：保存后会把这条台词拆成男性读者和女性读者各一条，各有自己的文件，说话者一并带过去。",
         revert: "恢复原文",

@@ -464,6 +464,10 @@ A story is one document. You send it whole, and each save is a version:
 - `places` takes a zone's English name or its map id, and is stored as the id. An empty list means the
   story belongs anywhere.
 - A line is one chat message of at most 255 bytes: `say`, `yell` or `emote`. Emotes are never voiced.
+- A said or yelled line may have a `voiceText`, which the voice gets and players never see:
+  `{ "say": "He asks everybody.", "voiceText": "[chuckles softly] He asks... EVERYBODY." }`. It has the
+  line's own words with the same spaces between them. Only directions in `[ ]`, capitals and punctuation
+  may differ. Changing it marks the line's audio outdated.
 - The story's id is in the address: lowercase words joined by dashes. It cannot be changed later.
 
 Create a story, with the document above in `story.json`:

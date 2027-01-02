@@ -20,7 +20,7 @@ import "server-only";
 import { commitTake, type Committed } from "@/lib/takes/commit";
 import { durationOf } from "@/lib/places/tools";
 
-import { busy, failure, type Failure } from "./errors";
+import { busy, failure, nothingToSay, type Failure } from "./errors";
 import { BUSY, withTakeLock, withTakeLocks } from "./lock";
 import { NARRATOR_VOICE } from "./narration";
 import { cutPages, pageStarts } from "./page-cuts";
@@ -131,6 +131,8 @@ export async function regenerateNarrated(
   const lang = options.lang ?? BASE_LANG;
   const { speaker } = options;
   const voice = line.voice ?? NARRATOR_VOICE;
+
+  if (!line.spoken.trim()) return { ok: false, failure: nothingToSay(speaker.provider) };
 
   const found = await voiceFor(speaker, voice, lang, source);
   if (!found.ok) return found;

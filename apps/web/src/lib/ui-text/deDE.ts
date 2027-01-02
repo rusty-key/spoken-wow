@@ -494,7 +494,7 @@ const deDE: Dictionary = {
         unknownVoice: "{voice} ist keine Stimme deines Teams. Klicke darauf, um eine auszuwählen.",
         voicesFailed: "Die Stimmen konnten nicht geladen werden, daher lässt sich eine markierte Stimme hier nicht ändern. Öffne diesen Dialog erneut, um es noch einmal zu versuchen.",
         genderedChild: "Das verzweigt nach dem Geschlecht der Leserschaft: jede Seite dieser Zeile bekommt eigene Worte.",
-        cue: "{cue} wird als Regieanweisung gesprochen. Mit fish.audio S3 wird eine englische Anweisung wie [hiccup] oder [muttering] besser gespielt. VoiceStudio liest eine Anweisung in eckigen Klammern laut vor.",
+        cue: "{cue} wird als Regieanweisung gesprochen. Mit fish.audio S3 wird eine englische Anweisung wie [hiccup] oder [muttering] besser gespielt. VoiceStudio lässt Anweisungen weg.",
         genderedParent:
           "Das verzweigt nach dem Geschlecht der Leserschaft: beim Speichern wird die Zeile in eine Zeile für männliche und eine für weibliche Leser geteilt, jede mit eigener Datei, und die Sprecher kommen mit.",
         revert: "Auf Original zurücksetzen",

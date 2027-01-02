@@ -492,7 +492,7 @@ const frFR: Dictionary = {
         unknownVoice: "{voice} n'est pas une voix de votre équipe. Cliquez dessus pour en choisir une.",
         voicesFailed: "Les voix n'ont pas pu être chargées, une voix marquée ne peut donc pas être changée ici. Rouvrez cette fenêtre pour réessayer.",
         genderedChild: "Ceci dépend du genre du lecteur : chaque côté de cette réplique reçoit ses propres mots.",
-        cue: "{cue} est transmis comme indication de jeu. Avec fish.audio S3, une indication en anglais comme [hiccup] ou [muttering] est mieux jouée. VoiceStudio lit à voix haute une indication entre crochets.",
+        cue: "{cue} est transmis comme indication de jeu. Avec fish.audio S3, une indication en anglais comme [hiccup] ou [muttering] est mieux jouée. VoiceStudio ignore ces indications.",
         genderedParent:
           "Ceci dépend du genre du lecteur : enregistrer sépare la réplique en une version pour un lecteur masculin et une version pour une lectrice, chacune avec son fichier, et les interlocuteurs suivent.",
         revert: "Revenir à l'original",
