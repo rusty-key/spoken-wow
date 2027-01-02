@@ -15,6 +15,7 @@ import { DEVELOPER_LIST, englishFolder, PACK_DEVELOPER_LIST } from "../lib/packs
 const SECTIONS = {
   places: { icon: (lang) => `pipelines/places/assets/spoken-zones-${lang}.tga`, tocPrefix: "X-SpokenPlaces" },
   bosses: { icon: (lang) => `pipelines/bosses/assets/spoken-bosses-${lang}.tga`, tocPrefix: "X-SpokenBosses" },
+  stories: { icon: (lang) => `pipelines/stories/assets/spoken-stories-${lang}.tga`, tocPrefix: "X-SpokenStories" },
   readables: {
     icon: (lang) => `pipelines/readables/assets/spoken-books-${lang}.tga`,
     tocPrefix: null,

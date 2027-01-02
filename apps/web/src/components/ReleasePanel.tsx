@@ -205,10 +205,10 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
   const elsewhere = active && !ours ? active : null;
   const where = elsewhere && (
     <>
-      <span className="font-medium capitalize">{elsewhere.section}</span> in {langName(elsewhere.lang)}
+      <span className="font-medium capitalize">{elsewhere.section ?? "A pack"}</span> in {langName(elsewhere.lang)}
     </>
   );
-  const holdUp = active ? `${SOURCE_LABELS[active.section]} in ${langName(active.lang)}` : null;
+  const holdUp = active ? `${active.section ? SOURCE_LABELS[active.section] : "a pack"} in ${langName(active.lang)}` : null;
   return (
     <div>
       {error && (
@@ -245,12 +245,12 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        {RELEASE_SECTIONS.map((section) => (
+        {RELEASE_SECTIONS.filter((section) => view.pending[section]).map((section) => (
           <SectionCard
             key={section}
             section={section}
             lang={lang}
-            pending={view.pending[section]}
+            pending={view.pending[section]!}
             icon={icons[section] ?? null}
             // A new icon is something to release, so the cards ask again once one is set.
             onIconChange={() => void refresh()}

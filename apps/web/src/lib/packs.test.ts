@@ -25,6 +25,8 @@ describe("the landing page's pack list", () => {
     const registry = (loadPacks() as RegistryPack[])
       // English quests' four split packs stay off GitHub and sit behind the All page.
       .filter((pack) => pack.pack === null || pack.pack === "all")
+      // A pack on the Manager's channel alone has no address to link.
+      .filter((pack) => pack.curseforge || pack.github)
       .map((pack) => ({
         section: pack.section,
         lang: pack.lang,

@@ -13,6 +13,7 @@
  * Nothing here throws. An error body arriving in a shape this does not recognise must not
  * become a 500 - that would replace a diagnosable upstream failure with an opaque local one.
  */
+import { PROVIDER_NAME, type Provider } from "./providers";
 
 import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
@@ -57,6 +58,14 @@ const FATAL: Record<FailureKind, boolean> = {
 
 export function failure(kind: FailureKind, message: string): Failure {
   return { kind, message, status: STATUS[kind], fatal: FATAL[kind] };
+}
+
+/** The line is empty once shaped: some generators are sent no sounds or cues. */
+export function nothingToSay(provider: Provider): Failure {
+  return failure(
+    "bad-request",
+    `nothing for ${PROVIDER_NAME[provider]} to say: the line is only a sound, a cue or a voice marker`,
+  );
 }
 
 /** Another request holds this file's lock. Not fatal: the batch moves on and retries. */

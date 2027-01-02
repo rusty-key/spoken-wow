@@ -5,12 +5,14 @@
  */
 import { bad, bodyOf, objectOf } from "@/lib/api-body";
 import { requireCapability } from "@/lib/generation/authz";
+import { viewerOf } from "@/lib/grants/store";
 import { langParam } from "@/lib/lang-server";
 import { clearPackIcon, setPackIcon } from "@/lib/pack-icons/store";
 import { iconFromSource } from "@/lib/pack-icons/source";
 import { SOURCE_SIZE } from "@/lib/pack-icons/tga";
+import { releasableSection } from "@/lib/releases/access";
 import { releasesClosedFor } from "@/lib/releases/droplet";
-import { isReleaseSection, TEAM_RELEASES_CLOSED } from "@/lib/releases/sections";
+import { TEAM_RELEASES_CLOSED } from "@/lib/releases/sections";
 import { deletingResponse } from "@/lib/teams/deleting";
 import { actingTeamRow } from "@/lib/teams/store";
 
@@ -32,8 +34,8 @@ async function target(request: Request, { params }: Params) {
   if (unknown) return { refusal: unknown };
   const { session, denied } = await requireCapability("admin", lang);
   if (denied) return { refusal: denied };
-  const { section } = await params;
-  if (!isReleaseSection(section)) return { refusal: Response.json({ error: "no such section" }, { status: 404 }) };
+  const section = await releasableSection((await params).section, await viewerOf(session), lang);
+  if (!section) return { refusal: Response.json({ error: "no such section" }, { status: 404 }) };
   const team = await actingTeamRow(lang);
   if (!team) return { refusal: Response.json({ error: "no team voices this language" }, { status: 404 }) };
   if (releasesClosedFor(team)) return { refusal: Response.json({ error: TEAM_RELEASES_CLOSED }, { status: 409 }) };

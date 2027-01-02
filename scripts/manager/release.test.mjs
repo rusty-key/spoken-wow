@@ -19,6 +19,7 @@ const GOLDEN = JSON.parse(readFileSync(join(HERE, "release.golden.json"), "utf8"
 const ICONS = {
   places: (lang) => `pipelines/places/assets/spoken-zones-${lang}.tga`,
   bosses: (lang) => `pipelines/bosses/assets/spoken-bosses-${lang}.tga`,
+  stories: (lang) => `pipelines/stories/assets/spoken-stories-${lang}.tga`,
   readables: (lang) => `pipelines/readables/assets/spoken-books-${lang}.tga`,
 };
 

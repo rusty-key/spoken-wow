@@ -2,8 +2,8 @@
 // Assemble a section's Sounds folder from the database: every live take, copied out of the
 // archive under the path the addon plays it from.
 //
-//   node scripts/audio/sounds.mjs <quests|places|readables|bosses>        (LOCAL_DB names the database)
-//   node scripts/audio/sounds.mjs --list <quests|places|readables|bosses> the archive files it would copy
+//   node scripts/audio/sounds.mjs <quests|places|readables|bosses|stories> (LOCAL_DB names the database)
+//   node scripts/audio/sounds.mjs --list <section>             the archive files it would copy
 //   node scripts/audio/sounds.mjs --lang=esMX places            another language's pack
 //
 // A language other than English is assembled into `build/<section>/<lang>/`, never into
@@ -24,7 +24,7 @@
 //
 // Quests clips are cloned where the filesystem can (APFS, btrfs, XFS): no extra space, and a tool
 // that later writes into the folder cannot reach the archive the way it could through a hard link.
-// scripts/quests/package-audio.sh encodes them. Places, Readables and Bosses ship their folder as
+// scripts/quests/package-audio.sh encodes them. The other sections ship their folder as
 // it is, so their clips are encoded here into the pack's Ogg, through a cache keyed by each
 // master's hash. The database is asked through psql, as scripts/db/ does, so this needs no
 // node_modules.
@@ -53,6 +53,7 @@ import { readLines, shipped } from "../../pipelines/places/tools/lib/loredata.mj
 import { assignFiles } from "../../pipelines/places/tools/voice/naming.mjs";
 import { DEFAULT_GAME, tableOf } from "../../pipelines/lib/games.mjs";
 import { writePieceLengths } from "../../pipelines/lib/pieces.mjs";
+import { isStoryClipSql } from "../../pipelines/lib/stories.mjs";
 import { packTimes } from "../../pipelines/lib/word-times.mjs";
 import { archiveOf, encodesOf, sourceOf } from "../lib/archives.mjs";
 import { pointerText } from "../lib/clip-pointer.mjs";
@@ -73,6 +74,7 @@ const SECTIONS = {
   places: { archive: archiveOf("places"), out: join(ROOT, "addons/SpokenPlacesAudio/Sounds") },
   readables: { archive: archiveOf("readables"), out: join(ROOT, "addons/SpokenReadablesAudio/Sounds") },
   bosses: { archive: archiveOf("bosses"), out: join(ROOT, "addons/SpokenBossesAudio/Sounds") },
+  stories: { archive: archiveOf("stories"), out: join(ROOT, "addons/SpokenStoriesAudio/Sounds") },
 };
 
 // --list prints, relative to the archive, every file this would copy, and copies nothing.
@@ -84,7 +86,7 @@ const section = args.find((arg) => !arg.startsWith("--"));
 const lang = args.find((arg) => arg.startsWith("--lang="))?.slice("--lang=".length) || BASE_LANG;
 const english = SECTIONS[section];
 if (!english || !/^[a-z]{2}[A-Z]{2}$/.test(lang)) {
-  console.error("usage: sounds.mjs [--list] [--lang=<code>] <quests|places|readables|bosses>");
+  console.error(`usage: sounds.mjs [--list] [--lang=<code>] <${Object.keys(SECTIONS).join("|")}>`);
   process.exit(1);
 }
 // Another language never writes where English's pack is assembled: its folder is a work area
@@ -167,9 +169,9 @@ const takes = listing.map((row) => {
   const [file, name, times, sha256, encodedSha256, bytes, durationSec, shownText, teamTake, teamEncoding, version,
     pieceShas, pieceBytes, pieceLengths, teamPieces, recorded, encodedAs] = row.split("\t");
   const stem = file.replace(/\.mp3$/, "");
-  // Two or more: a take recorded "whole" has none, and ships as one file. So does a bark: the addon
-  // plays it by its one path, and a folder there would be silence.
-  const split = pieceShas && !stem.startsWith("barks/") ? JSON.parse(pieceShas) : [];
+  // Two or more: a take recorded "whole" has none, and ships as one file. So do a bark and a story's
+  // line: their addons play one path, and a folder there would be silence.
+  const split = pieceShas && section !== "stories" && !stem.startsWith("barks/") ? JSON.parse(pieceShas) : [];
   const [splitBytes, splitLengths] = split.length >= 2 ? [JSON.parse(pieceBytes), JSON.parse(pieceLengths)] : [];
   const archived = recorded === "t"
     ? sourceOf("recordings", sha256, name ? posix.join(recordedDir(section, lang, file), name) : "")
@@ -210,10 +212,17 @@ function bossesShipped() {
                                where not b."retired"`));
   return (stem) => files.has(stem);
 }
+/** A cut line, an archived story or a switched-off teller leaves its takes current; the lookup has no entry for them. */
+function storiesShipped() {
+  const files = new Set(psql(`select t."file" from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
+                               where ${isStoryClipSql('t."lineId"')}`));
+  return (stem) => files.has(stem);
+}
 const relevant =
   section === "quests" ? namedBy(psql(namedQuestsSql(game)))
     : section === "places" ? await placesShipped()
     : section === "bosses" ? bossesShipped()
+    : section === "stories" ? storiesShipped()
     : () => true;
 const live = takes.filter((take) => relevant(take.stem));
 

@@ -42,6 +42,7 @@ local LANGUAGE_KEYS = {
     "X-SpokenZones-Language",
     "X-SpokenBosses-Language",
     "X-SpokenReadables-Language",
+    "X-SpokenStories-Language",
 }
 -- A text pack: the words of a language with no voice (Texts.lua). Not a language key above, as
 -- those make a voice pack.

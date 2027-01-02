@@ -6,7 +6,7 @@ import { namesOf } from "@/lib/users/store";
 
 import { hasPackDiff, readDropletRun, runsOnDroplet } from "./droplet";
 import { pendingBySection } from "./pending";
-import { isSettled, type ReleaseView, type RunView } from "./sections";
+import { isSettled, type OtherRun, type ReleaseSection, type ReleaseView, type RunView } from "./sections";
 import { lastDoneRuns, recentRuns, type ReleaseRun } from "./store";
 import { syncActive } from "./sync";
 
@@ -42,21 +42,22 @@ async function withLog(run: ReleaseRun, names: Map<string, string>): Promise<Run
   };
 }
 
-/** What a caller of `lang` may see: the site-wide active run, whole only when it is their team's. */
-export async function releaseView(lang: Lang): Promise<ReleaseView> {
+/** What a caller who may release `sections` sees. The site-wide active run is whole only when it is their team's. */
+export async function releaseView(lang: Lang, sections: readonly ReleaseSection[]): Promise<ReleaseView> {
   // In turn: a run that sync settles must show among the recent ones.
   const active = await syncActive();
-  const recent = await recentRuns(lang, RECENT);
-  const done = await lastDoneRuns(lang);
-  const ours = active && active.teamId === (await ownerOrAll(lang)) ? active : null;
+  const shows = (run: ReleaseRun) => sections.includes(run.section);
+  const recent = (await recentRuns(lang, RECENT)).filter(shows);
+  const done = (await lastDoneRuns(lang)).filter(shows);
+  const ours = active && shows(active) && active.teamId === (await ownerOrAll(lang)) ? active : null;
   const names = await namesOf([...(ours ? [ours] : []), ...recent, ...done].map((run) => run.requestedBy));
-  let shown: RunView | null = null;
+  let shown: RunView | OtherRun | null = null;
   if (active) {
     shown = ours
       ? await withLog(ours, names)
-      : { section: active.section, lang: active.lang, state: active.state, own: false };
+      : { section: shows(active) ? active.section : null, lang: active.lang, state: active.state, own: false };
   }
-  const pending = await pendingBySection(lang);
+  const pending = await pendingBySection(lang, sections);
   // A card opens the log of its running run or its newest settled one, and no other.
   const opened = new Set<string>();
   return {

@@ -9,9 +9,6 @@
   "engines": {
     "node": ">=18"
   },
-  "scripts": {
-    "test": "node --test tools/lib/*.test.mjs tools/bosses/*.test.mjs tools/voice/*.test.mjs"
-  },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.70.0",
     "pg": "^8.13.1"

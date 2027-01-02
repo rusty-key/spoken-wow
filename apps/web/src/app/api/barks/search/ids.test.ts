@@ -6,7 +6,7 @@ const { roster } = vi.hoisted(() => ({ roster: { voices: null as Set<string> | n
 const bark = (gameFile: number, voice: string | null) => ({
   id: `n:${gameFile}:orc-male`, gameFile, race: "orc", gender: "male", flavor: null, type: "orc-male",
   kind: "greeting", text: "Hail.", version: 1, voice, sets: [],
-  file: voice && `barks/n${gameFile}-${voice}.mp3`, hashes: [],
+  file: voice && `barks/n${gameFile}-${voice}.mp3`, isSaidBy: () => false,
 });
 
 vi.mock("@/lib/backstage", () => ({ backstageDenied: async () => null, featureDenied: async () => null }));

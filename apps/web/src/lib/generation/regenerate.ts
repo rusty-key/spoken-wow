@@ -31,13 +31,12 @@ import { isModelVoice } from "@/lib/voices/voices";
 import { speakQuestTokens } from "@/lib/player-words";
 import { directedTurns, shapedText, takeHash } from "./files";
 import { layoutOf } from "./layout";
-import { PROVIDER_NAME } from "./providers";
 import { currentConfig } from "./settings";
 import { NARRATOR_VOICE, slotsOf } from "./narration";
 import { npcDirections } from "./npc-direction";
 import type { Speaker } from "./speakers/speaker";
 import { BUSY, withTakeLock } from "./lock";
-import { busy, failure, type Failure } from "./errors";
+import { busy, failure, nothingToSay, type Failure } from "./errors";
 import { timesFor } from "./word-times";
 
 export type RegenerateSuccess = {
@@ -161,15 +160,7 @@ export async function regenerateLine(
     // Empty for a rewrite that is only a voice marker, whose name would otherwise be read aloud,
     // and for a line that is only a sound on VoiceStudio, which is sent none.
     const slots = slotsOf(spokenText, line.voice);
-    if (slots.length === 0) {
-      return {
-        ok: false,
-        failure: failure(
-          "bad-request",
-          `nothing for ${PROVIDER_NAME[speaker.provider]} to say: the line is only a sound or a voice marker`,
-        ),
-      };
-    }
+    if (slots.length === 0) return { ok: false, failure: nothingToSay(speaker.provider) };
     // A capitalised <stage direction> is the game narrating, not the NPC talking, and a
     // _voice-marker_ hands a stretch to another slot, so the line may be spoken by several
     // voices and the speaker makes one file of the turns. Everything below - dictionary,

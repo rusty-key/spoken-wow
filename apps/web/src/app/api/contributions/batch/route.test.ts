@@ -287,10 +287,15 @@ describe("POST /api/contributions/batch from the manager", () => {
   const questId = 2_000_000_000 - Math.floor(Math.random() * 1_000_000);
   const lineId = `q:${questId}:accept`;
 
-  /** A gathered accept panel the corpus has, heard with the given pack. */
-  function heard(pack: string, packVersion?: string, text = "Kill six.\n\nThen come back, $N."): string {
+  /** A gathered panel, by default the accept one the corpus has, heard with the given pack. */
+  function heard(
+    pack: string,
+    packVersion?: string,
+    text = "Kill six.\n\nThen come back, $N.",
+    at = { quest: questId, event: "accept" },
+  ): string {
     const version = packVersion ? `packVersion=${packVersion}\n` : "";
-    const body = `!SPOKEN1 quests\naddon=SpokenQuests/2.1.0\nbuild=1.60.1/69913\nlocale=enUS\npack=${pack}\n${version}quest=${questId}\nevent=accept\nnpc=9123 Tester\nkind=creature\ntitle=Test\ntext<<\n${text}\n>>\n`;
+    const body = `!SPOKEN1 quests\naddon=SpokenQuests/2.1.0\nbuild=1.60.1/69913\nlocale=enUS\npack=${pack}\n${version}quest=${at.quest}\nevent=${at.event}\nnpc=9123 Tester\nkind=creature\ntitle=Test\ntext<<\n${text}\n>>\n`;
     return `${body}sum=${checksum(body)}\n`;
   }
 
@@ -328,6 +333,37 @@ describe("POST /api/contributions/batch from the manager", () => {
       { lineId, packLang: "deDE", packVersion: "none" },
       { lineId, packLang: "enUS", packVersion: "2.4.0" },
     ]);
+  });
+
+  it("counts no silence for a hand-in's words sent under the next quest", async () => {
+    const [handedIn, offered] = [`q:${questId - 1}:complete`, `q:${questId - 2}:complete`];
+    const start = `q:${questId - 2}:accept`;
+    for (const [id, text] of [[handedIn, "The lid opens."], [offered, "Maps, hm?"]]) {
+      await db().query(
+        `insert into "quest_line"
+           ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "fileName", "text", "originalText")
+         values ($1, 0, 'enUS', 1, true, 'extracted', 'complete', split_part($1, ':', 2)::int, $1, $2, $2)`,
+        [id, text],
+      );
+    }
+    for (const [ord, id] of [handedIn, start].entries()) {
+      await db().query(
+        `insert into "quest_line_speaker"
+           ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "voice")
+         values ($1, 0, 'enUS', $2, 'creature', 9123, 'Tester', 'human', 'male', 'human-male')`,
+        [id, questId - ord],
+      );
+    }
+    try {
+      const earlier = (await hits()).length;
+      const envelope = heard("enUS", "2.3.0", "The lid opens.", { quest: questId - 2, event: "complete" });
+      const response = await POST(post({ envelopes: [envelope], installId }));
+      expect(await response.json()).toMatchObject({ accepted: 1, known: 1, counted: 0 });
+      expect(await hits()).toHaveLength(earlier);
+    } finally {
+      await db().query(`delete from "quest_line_speaker" where "lineId" = any($1::text[])`, [[handedIn, start]]);
+      await db().query(`delete from "quest_line" where "lineId" = any($1::text[])`, [[handedIn, offered]]);
+    }
   });
 
   it("stores an unknown line as a contribution, as without an install id", async () => {

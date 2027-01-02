@@ -12,6 +12,9 @@ import { moved, newLine, newPart, type DraftLine, type DraftPart } from "./draft
 
 export type ProblemsAt = (path: string) => ReactNode;
 
+// Chat takes no line breaks, and a paste often ends in one.
+const oneLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, " ");
+
 const VERBS: Record<LineKind, string> = { say: "Says", yell: "Yells", emote: "Emotes" };
 
 function RowButtons({
@@ -46,6 +49,7 @@ function LineRow({
   line,
   name,
   problems,
+  voiceProblems,
   buttons,
   disabled,
   clips,
@@ -54,6 +58,7 @@ function LineRow({
   line: DraftLine;
   name: string;
   problems: ReactNode;
+  voiceProblems: ReactNode;
   buttons: ReactNode;
   disabled: boolean;
   clips: ReactNode;
@@ -82,8 +87,7 @@ function LineRow({
           aria-label={name}
           rows={2}
           value={line.text}
-          // Chat takes no line breaks, and a paste often ends in one.
-          onChange={(event) => onChange({ ...line, text: event.target.value.replace(/\s*[\r\n]+\s*/g, " ") })}
+          onChange={(event) => onChange({ ...line, text: oneLine(event.target.value) })}
         />
         <span
           className={cn("w-14 flex-none pt-1.5 text-right text-xs tabular-nums", bytes > MAX_LINE_BYTES ? "text-destructive" : "text-muted-foreground")}
@@ -94,6 +98,34 @@ function LineRow({
         {buttons}
       </fieldset>
       {problems}
+      {line.kind !== "emote" && line.voiceText !== null && (
+        <label className="grid gap-1 sm:ml-26">
+          <span className="text-xs text-muted-foreground">
+            Voice text: the same words, with directions such as [sighs] or [short pause]. Players do not see it.
+          </span>
+          <textarea
+            className="bs-textarea bs-textarea-quiet field-sizing-content min-w-0"
+            aria-label={`Voice text of ${name}`}
+            rows={2}
+            disabled={disabled}
+            value={line.voiceText}
+            onChange={(event) => onChange({ ...line, voiceText: oneLine(event.target.value) })}
+          />
+        </label>
+      )}
+      {voiceProblems}
+      {line.kind !== "emote" && !disabled && (
+        <div className="sm:ml-24">
+          <button
+            type="button"
+            className="bs-btn bs-btn-text"
+            aria-label={`${line.voiceText === null ? "Add" : "Remove"} the voice text of ${name}`}
+            onClick={() => onChange({ ...line, voiceText: line.voiceText === null ? line.text : null })}
+          >
+            {line.voiceText === null ? "Add voice text" : "Remove voice text"}
+          </button>
+        </div>
+      )}
       {clips}
     </li>
   );
@@ -162,6 +194,7 @@ export function PartsEditor({
                         {problemsAt(`${path}.id`)}
                       </>
                     }
+                    voiceProblems={problemsAt(`${path}.voiceText`)}
                     onChange={(next) => setLines(part.lines.map((each, i) => (i === l ? next : each)))}
                     buttons={
                       <RowButtons

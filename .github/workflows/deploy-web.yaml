@@ -42,6 +42,7 @@ on:
       - "addons/SpokenPlacesAudio/**"
       - "addons/SpokenReadablesAudio/**"
       - "addons/SpokenBossesAudio/**"
+      - "addons/SpokenStoriesAudio/**"
       # What a readables pack leaves out, as Spoken has it.
       - "addons/Spoken_Readables/Data/Books.lua"
       # Every pack carries it, so a developer added without a deploy misses the next release.

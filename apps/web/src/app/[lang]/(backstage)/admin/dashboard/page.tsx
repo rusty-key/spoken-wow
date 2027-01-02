@@ -10,6 +10,7 @@ import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
 import { can, isAdmin, langsWhere, type Capability } from "@/lib/permissions";
 import { queuesOf, triages } from "@/lib/reports/reports";
+import { releasableSections } from "@/lib/releases/access";
 import { currentSession } from "@/lib/session";
 import { readingLang } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
@@ -51,7 +52,7 @@ export default async function Page({
       <Contained className="pt-6">
         <TeamDashboard
           lang={lang}
-          data={await dashboard(lang, queuesOf(viewer, lang))}
+          data={await dashboard(lang, queuesOf(viewer, lang), await releasableSections(viewer, lang))}
           // A link only where its page would let the viewer in, so none leads to a 404.
           access={{ contributions: may("text"), reports: triages(may), missing: may("edit"), activity: may("admin") }}
         />

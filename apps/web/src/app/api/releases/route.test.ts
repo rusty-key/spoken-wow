@@ -88,9 +88,12 @@ describe("release route", () => {
     expect(github.dispatchRelease).not.toHaveBeenCalled();
   });
 
-  it("answers 400 to a section outside the four", async () => {
+  it("answers 400 to a section the language has no pack of", async () => {
     expect((await press("frFR", { section: "voices" })).status).toBe(400);
     expect((await press("frFR", {})).status).toBe(400);
+    const stories = await press("frFR", { section: "stories" });
+    expect(stories.status).toBe(400);
+    expect((await stories.json()).error).not.toContain("stories");
     expect(github.dispatchRelease).not.toHaveBeenCalled();
   });
 

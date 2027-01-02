@@ -14,8 +14,7 @@ import SpeakerCell, { ProvenanceBadge, type SpeakerAnswer } from "@/components/S
 import { useUiText } from "@/components/UiTextProvider";
 import { flavorOptionsFor, summaryFromResolution } from "@/lib/contributions/speaker";
 // `import type`: triage.ts is server-only (it pulls in corpus.ts).
-import type { QuestStage } from "@/lib/contributions/query";
-import type { NpcConflictOption, NpcSummary } from "@/lib/contributions/triage";
+import type { NpcConflictOption, NpcSummary, QuestSummary } from "@/lib/contributions/triage";
 import { localeHref, type Place, withLang } from "@/lib/lang";
 // From npc.ts, not npc/store.ts: store.ts imports @/lib/db, and pulling NPC_ROW_KINDS
 // (values, not just types) out of it would drag Postgres's own node built-ins into this bundle.
@@ -265,7 +264,7 @@ export function WhoSpeaks({
 }
 
 /** Which quest and panel a quests row was read off, or that it is gossip. */
-export function QuestLine({ quest }: { quest: { title: string; questId: number; stage: QuestStage | null } | "gossip" | null }) {
+export function QuestLine({ quest }: { quest: QuestSummary | null }) {
   const lang = useLang();
   if (quest === null) return null;
   if (quest === "gossip") return <span className="bs-who-sub">{STAGE_LABELS.gossip}</span>;

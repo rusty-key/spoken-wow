@@ -5,6 +5,7 @@
  */
 import { objectOf } from "@/lib/api-body";
 import { VOICE_MARKER } from "@/lib/generation/narration";
+import { bare } from "@/lib/generation/word-times";
 import { hasNul } from "@/lib/text-api/types";
 
 import { isLineKey } from "./naming";
@@ -23,6 +24,9 @@ import {
 /** What the game sends in one chat message. */
 export const MAX_LINE_BYTES = 255;
 
+/** Directions are paid for by the character, once per teller. */
+const MAX_VOICE_TEXT = 1000;
+
 const HEAD_FIELDS = ["id", "title", "teaser", "teller", "kind", "length", "places", "races", "sources", "parts"];
 
 export function byteLength(text: string): number {
@@ -40,21 +44,47 @@ function isObject(value: unknown): value is Fields {
   return objectOf(value) !== null;
 }
 
+function characterProblem(text: string): string | null {
+  if (/[\p{Cc}\u2028\u2029]/u.test(text)) return "a line cannot hold a line break or control character";
+  if (!storable(text)) return UNSTORABLE;
+  if (text.includes("|")) return "| is the game's escape character";
+  return null;
+}
+
+function unvoiceable(text: string): string | null {
+  if (/[<>$]/.test(text)) return "<, > and $ would show in chat as written and cannot be voiced";
+  if (VOICE_MARKER.test(text)) return "a voice marker would show in chat as written";
+  return null;
+}
+
+/** Captions are timed by counting words between spaces, so the spaces have to match as well. */
+const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).map(bare).join(" ");
+
+/** Why a voice cannot be sent `text` for a line that shows `words`. */
+function voiceTextProblem(text: string, words: string): string | null {
+  if (text.length > MAX_VOICE_TEXT) return `the voice text is ${text.length} characters, and ${MAX_VOICE_TEXT} is the most`;
+  const wrong = characterProblem(text) ?? unvoiceable(text);
+  if (wrong) return wrong;
+  const said = text.replace(/\[[^[\]]*[\p{L}\p{N}][^[\]]*\]/gu, " ");
+  if (/[[\]]/.test(said)) return "a direction goes between [ and ], as in [sighs]";
+  if (wordsIn(said) !== wordsIn(words)) {
+    return "must say the line's own words, spaced alike: only directions in [ ], capitals and punctuation may differ";
+  }
+  return null;
+}
+
 /** Why a line cannot be sent to chat, or said by a voice. */
 function lineProblem(kind: LineKind, text: string): string | null {
   if (!text) return "the line is empty";
   const bytes = byteLength(text);
   if (bytes > MAX_LINE_BYTES) return `the line is ${bytes} bytes, and chat takes ${MAX_LINE_BYTES}`;
-  if (/[\p{Cc}\u2028\u2029]/u.test(text)) return "a line cannot hold a line break or control character";
+  const wrong = characterProblem(text);
+  if (wrong) return wrong;
   if (!/[^\p{Cf}\s]/u.test(text)) return "the line shows nothing";
-  if (!storable(text)) return UNSTORABLE;
-  if (text.includes("|")) return "| is the game's escape character";
   if (kind === "emote") return null;
   if (!/[\p{L}\p{N}]/u.test(text)) return "a voice has no word to say; make a silent beat an emote";
-  if (/[<>$]/.test(text)) return "<, > and $ would show in chat as written and cannot be voiced";
-  if (/[[\]]/.test(text)) return "a voice takes words in [ ] as a direction and does not say them";
-  if (VOICE_MARKER.test(text)) return "a voice marker would show in chat as written";
-  return null;
+  if (/[[\]]/.test(text)) return "[ ] would show in chat as written: put directions in the voice text";
+  return unvoiceable(text);
 }
 
 export function validateStory(
@@ -148,7 +178,7 @@ export function validateStory(
         shaped = false;
         return { id: null, emote: "" };
       }
-      onlyFields(line, ["id", ...LINE_KINDS], `${path}.`);
+      onlyFields(line, ["id", ...LINE_KINDS, "voiceText"], `${path}.`);
       const [kind] = kinds;
       if (kind !== "emote") voiced += 1;
       const id = line.id ?? null;
@@ -156,7 +186,18 @@ export function validateStory(
       const words = typeof line[kind] === "string" ? line[kind].trim() : "";
       const wrong = lineProblem(kind, words);
       if (wrong) problem(path, wrong);
-      return { id: id as string | null, [kind]: words } as StoryLine<string | null>;
+
+      const given = line.voiceText ?? "";
+      const voiceText = typeof given === "string" ? given.trim() : "";
+      if (typeof given !== "string") problem(`${path}.voiceText`, "must be text");
+      else if (voiceText && kind === "emote") problem(`${path}.voiceText`, "an emote is never voiced");
+      // A line that is wrong itself is named once: its voice text cannot match it yet.
+      else if (voiceText && !wrong) {
+        const unsaid = voiceTextProblem(voiceText, words);
+        if (unsaid) problem(`${path}.voiceText`, unsaid);
+      }
+      const directed = voiceText !== "" && voiceText !== words;
+      return { id: id as string | null, [kind]: words, ...(directed && { voiceText }) } as StoryLine<string | null>;
     });
     return { title, lines };
   });

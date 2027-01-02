@@ -1,5 +1,5 @@
 /**
- * Which gossip line a contribution is, in any language.
+ * Which line a greeting or a follow-up is, in any language.
  *
  * The client says who is speaking and shows the words, never the BroadcastText id. So a
  * contribution is matched in three steps, strongest first:
@@ -12,6 +12,10 @@
  *      English and `g:{lang}-{md5}` in another language (naming.ts).
  *
  * A reviewer's pick of the English line comes before all three.
+ *
+ * A follow-up is matched the same way among the lines said in chat. Its BroadcastText id is in its
+ * own id, `f:{id}:{voice}`, so gossip_broadcast has no part in it; one with no id is `f:{md5}` or
+ * `f:{lang}-{md5}`.
  *
  * A line found in step 2 may have no row in the contribution's language yet, and that row is
  * what accepting writes: a translation of its English, or, for a line English lacks, a row of
@@ -26,12 +30,18 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { tableOf } from "@/lib/tables";
 
 import {
+  answersQuestMomentSql,
+  broadcastFollowupLineId,
   broadcastGossipStem,
+  followupFileName,
+  followupLineId,
+  followupVoice,
   gossipHash,
   gossipLineId,
   gossipStemRank,
   localizedGossipStem,
   momentOf,
+  spokenSourceSql,
   type LineIdentity,
 } from "./naming";
 
@@ -48,6 +58,9 @@ export type GossipSpeaker = {
   gender: string;
   voice: string;
 };
+
+/** The quest a follow-up was said after, which its line is listed under. */
+export type FollowupQuest = Pick<LineIdentity, "questId" | "questTitle">;
 
 /** A line of one moment, as resolution sees it. */
 export type MomentLine = {
@@ -71,27 +84,26 @@ export const MALE_FORM = `coalesce(nullif(b."text", ''), b."text1")`;
 export const FEMALE_FORM = `coalesce(nullif(b."text1", ''), b."text")`;
 
 /**
- * The lowest BroadcastText id whose text in `lang` reads as `text` does, in the form a speaker of
- * this sex shows. One text can sit under several ids, and they read alike.
+ * Every BroadcastText id whose text in `lang` reads as `text` does, in the form a speaker of this
+ * sex shows, lowest first. One text can sit under several ids, and they read alike.
  */
-export async function broadcastIdFor(
+async function broadcastIdsFor(
   game: Game,
   q: Queryable,
   lang: Lang,
   text: string,
   gender: string,
-): Promise<number | null> {
+): Promise<number[]> {
   const form = gender === "female" ? FEMALE_FORM : MALE_FORM;
   const { rows } = await q.query<{ id: number }>(
     `select b."broadcastTextId" as "id"
        from ${tableOf(game, "broadcast_text")} b
       where gossip_lang_readings(b."lang", b."text", b."text1") @> array[gossip_lang_key($1, $2)]
         and gossip_norm($2) = any(gossip_readings(${form}))
-      order by 1
-      limit 1`,
+      order by 1`,
     [lang, text],
   );
-  return rows[0]?.id ?? null;
+  return rows.map((row) => row.id);
 }
 
 /**
@@ -99,10 +111,13 @@ export async function broadcastIdFor(
  * gender's, whatever flavor its speakers agreed on.
  */
 function sameVoice(lineId: string, voice: string): boolean {
+  if (lineId.startsWith("f:")) return (followupVoice(lineId) ?? voice) === voice;
   const stem = lineId.slice(2).replace(/:[mf]$/, "");
   if (gossipStemRank(stem) !== 0) return true;
   return stem.slice(stem.indexOf("-") + 1) === voice;
 }
+
+const lineRank = (lineId: string) => (followupVoice(lineId) === null ? gossipStemRank(lineId.slice(2)) : 0);
 
 /**
  * The lines `candidates` (a query yielding "lineId") names that this speaker's race and gender
@@ -140,7 +155,7 @@ async function momentLines(
     }))
     .sort(
       (a, b) =>
-        gossipStemRank(a.lineId.slice(2)) - gossipStemRank(b.lineId.slice(2)) ||
+        lineRank(a.lineId) - lineRank(b.lineId) ||
         a.lineId.localeCompare(b.lineId),
     );
 }
@@ -166,6 +181,20 @@ export function linesByText(game: Game, q: Queryable, lang: Lang, text: string, 
   );
 }
 
+/** English's rows have no client text of their own, only the template. */
+function followupsByText(game: Game, q: Queryable, lang: Lang, text: string, speaker: GossipSpeaker) {
+  return momentLines(
+    game,
+    q,
+    `select l."lineId" from ${tableOf(game, "quest_line")} l
+      where l."lang" = $1 and l."isCurrent" and ${spokenSourceSql(`l."source"`, "true")}
+        and gossip_norm($2) = any(gossip_readings(${lang === BASE_LANG ? `l."originalText"` : `coalesce(l."localeText", l."text")`}))`,
+    [lang, text],
+    lang,
+    speaker,
+  );
+}
+
 /** Lines that speak a BroadcastText id. */
 export function linesByBroadcast(game: Game, q: Queryable, broadcastTextId: number, lang: Lang, speaker: GossipSpeaker) {
   return momentLines(
@@ -178,25 +207,36 @@ export function linesByBroadcast(game: Game, q: Queryable, broadcastTextId: numb
   );
 }
 
-/** What a contribution in `lang` writes onto a line of its moment. */
-export function planFor(line: MomentLine, lang: Lang, broadcastTextId: number | null): GossipPlan {
+/** What a contribution in `lang` writes onto a line of its moment, whose identity is `identity`. */
+function planFor(line: MomentLine, lang: Lang, broadcastTextId: number | null, identity: LineIdentity): GossipPlan {
   const { lineId } = line;
   if (lang === BASE_LANG || line.hasLang) {
     if (lang === BASE_LANG && !line.hasEnglish) {
-      return { kind: "line", identity: gossipIdentity(lineId), broadcastTextId };
+      return { kind: "line", identity, broadcastTextId };
     }
     return line.speaks
       ? { kind: "exists", lineId, broadcastTextId }
       : { kind: "speaker", lineId, lang: line.speakerLang, broadcastTextId };
   }
   if (line.hasEnglish) return { kind: "translation", lineId, addSpeaker: !line.speaks, broadcastTextId };
-  return { kind: "line", identity: gossipIdentity(lineId), broadcastTextId };
+  return { kind: "line", identity, broadcastTextId };
 }
 
-/** The moment a greeting's line is one of, under the plain id and file. */
-export function gossipIdentity(lineId: string): LineIdentity {
+/** The moment a line the tables have is one of, under the plain id and file. */
+export async function spokenIdentity(game: Game, q: Queryable, lineId: string): Promise<LineIdentity> {
   const moment = momentOf(lineId);
-  return { source: "gossip", lineId: moment, fileName: moment.slice(2), questId: null, questTitle: null };
+  if (!moment.startsWith("f:")) {
+    return { source: "gossip", lineId: moment, fileName: moment.slice(2), questId: null, questTitle: null };
+  }
+  // A translation is listed by its own row's source and quest, and an `f:` id says neither.
+  const { rows } = await q.query<Pick<LineIdentity, "source" | "questId" | "questTitle">>(
+    `select "source", "questId", "questTitle" from ${tableOf(game, "quest_line")}
+      where ${answersQuestMomentSql(`"lineId"`, "$1")} and "isCurrent"
+      order by "lang" = $2 desc, "lineId" limit 1`,
+    [moment, BASE_LANG],
+  );
+  const listed = rows[0] ?? { source: "followup", questId: null, questTitle: null };
+  return { ...listed, lineId: moment, fileName: followupFileName(moment) };
 }
 
 /** A new line's identity: by id when it is known, else by its own text. */
@@ -205,8 +245,16 @@ export function mintedIdentity(
   text: string,
   speaker: GossipSpeaker,
   broadcastTextId: number | null,
+  followup: FollowupQuest | null = null,
 ): LineIdentity {
   const hash = gossipHash(text, speaker.race, speaker.gender);
+  if (followup) {
+    const lineId =
+      broadcastTextId !== null
+        ? broadcastFollowupLineId(broadcastTextId, speaker.voice)
+        : followupLineId(lang === BASE_LANG ? hash : localizedGossipStem(lang, hash));
+    return { source: "followup", lineId, fileName: followupFileName(lineId), ...followup };
+  }
   const stem =
     broadcastTextId !== null
       ? broadcastGossipStem(broadcastTextId, speaker.voice)
@@ -225,17 +273,30 @@ export async function resolveGossip(
   lang: Lang,
   text: string,
   speaker: GossipSpeaker,
-  options: { client?: Queryable; skipText?: boolean } = {},
+  options: { client?: Queryable; skipText?: boolean; followup?: FollowupQuest | null } = {},
 ): Promise<GossipPlan> {
   const q = options.client ?? db();
+  const followup = options.followup ?? null;
+  const plan = async (line: MomentLine, broadcastTextId: number | null) =>
+    planFor(line, lang, broadcastTextId, await spokenIdentity(game, q, line.lineId));
   if (!options.skipText) {
-    const [same] = await linesByText(game, q, lang, text, speaker);
-    if (same) return planFor(same, lang, null);
+    const [same] = await (followup ? followupsByText : linesByText)(game, q, lang, text, speaker);
+    if (same) return plan(same, null);
   }
-  const broadcastTextId = await broadcastIdFor(game, q, lang, text, speaker.gender);
+  const ids = await broadcastIdsFor(game, q, lang, text, speaker.gender);
+  if (followup) {
+    const named = ids.map((id) => broadcastFollowupLineId(id, speaker.voice));
+    const [line] = named.length
+      ? await momentLines(game, q, `select unnest($1::text[]) as "lineId"`, [named.flatMap((id) => [id, `${id}:m`, `${id}:f`])], lang, speaker)
+      : [];
+    // The id is the line's own, so there is none to record.
+    if (line) return plan(line, null);
+    return { kind: "line", identity: mintedIdentity(lang, text, speaker, ids[0] ?? null, followup), broadcastTextId: null };
+  }
+  const broadcastTextId = ids[0] ?? null;
   if (broadcastTextId !== null) {
     const [line] = await linesByBroadcast(game, q, broadcastTextId, lang, speaker);
-    if (line) return planFor(line, lang, broadcastTextId);
+    if (line) return plan(line, broadcastTextId);
   }
   return { kind: "line", identity: mintedIdentity(lang, text, speaker, broadcastTextId), broadcastTextId };
 }

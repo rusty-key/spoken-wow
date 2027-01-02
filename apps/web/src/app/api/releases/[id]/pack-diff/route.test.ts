@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { canRelease, findRun, actingTeam, readReport } = vi.hoisted(() => ({
+const { releasable, canRelease, findRun, actingTeam, readReport } = vi.hoisted(() => ({
   canRelease: vi.fn(),
+  releasable: vi.fn(),
   findRun: vi.fn(),
   actingTeam: vi.fn(),
   readReport: vi.fn(),
@@ -9,6 +10,8 @@ const { canRelease, findRun, actingTeam, readReport } = vi.hoisted(() => ({
 
 vi.mock("@/lib/lang-server", () => ({ langParam: async () => ({ lang: "esMX", denied: null }) }));
 vi.mock("@/lib/generation/authz", () => ({ requireCapability: canRelease }));
+vi.mock("@/lib/grants/store", () => ({ viewerOf: async () => null }));
+vi.mock("@/lib/releases/access", () => ({ releasableSection: releasable }));
 vi.mock("@/lib/releases/store", () => ({ runById: findRun }));
 vi.mock("@/lib/teams/store", () => ({ ownerOrAll: actingTeam }));
 vi.mock("@/lib/releases/droplet", () => ({ readPackDiff: readReport }));
@@ -24,6 +27,7 @@ describe("downloading a release's pack changes", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     canRelease.mockResolvedValue({ denied: null });
+    releasable.mockResolvedValue("quests");
     findRun.mockResolvedValue(run);
     actingTeam.mockResolvedValue(run.teamId);
     readReport.mockResolvedValue("missing 42-accept");
@@ -38,10 +42,12 @@ describe("downloading a release's pack changes", () => {
     expect(await response.text()).toBe("missing 42-accept");
   });
 
-  it("does not read a report for a different team, a running release, or a denied request", async () => {
+  it("does not read a report for a different team, a running release, a section not theirs to release, or a denied request", async () => {
     actingTeam.mockResolvedValueOnce("second");
     expect((await download()).status).toBe(404);
     findRun.mockResolvedValueOnce({ ...run, state: "running" });
+    expect((await download()).status).toBe(404);
+    releasable.mockResolvedValueOnce(null);
     expect((await download()).status).toBe(404);
     canRelease.mockResolvedValueOnce({ denied: new Response(null, { status: 403 }) });
     expect((await download()).status).toBe(403);

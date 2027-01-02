@@ -49,6 +49,8 @@ export const INDEX_CACHE = "public, max-age=60";
 // A sync or pull that came up short looks like a pack losing its clips, and players would lose them.
 const MAX_REMOVED_FILES = 5;
 const MAX_REMOVED_SHARE = 0.05;
+// Archiving one story or switching a teller off takes more than that from so small a pack.
+const SHRINKS = new Set(["stories"]);
 
 export function compareVersions(a, b) {
   const x = a.split(".").map(Number);
@@ -324,7 +326,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
 
   const blocked = [];
   for (const [i, { folder, before: count, diff, paths }] of diffs.entries()) {
-    const { files, before, requires, fromToc, entry, fields } = candidates[i];
+    const { given, files, before, requires, fromToc, entry, fields } = candidates[i];
     const requirementsChanged = Boolean(entry && entry.requires.Spoken !== requires.Spoken);
     if (diff.same && entry && !requirementsChanged) {
       if (V2_FIELDS.some((key) => canonical(entry[key] ?? null) !== canonical(fields[key] ?? null))) {
@@ -339,7 +341,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     // The build and the comparison read the same faction data, so a bad export's moves pass the
     // loss check: this line is where whoever releases can see them.
     for (const [to, moved] of movedFiles(paths)) log(`${folder}: ${moved} files moved to ${to}`);
-    if (!allowRemovals && diff.lost > MAX_REMOVED_FILES && diff.lost > count * MAX_REMOVED_SHARE) {
+    if (!allowRemovals && !SHRINKS.has(given.section) && diff.lost > MAX_REMOVED_FILES && diff.lost > count * MAX_REMOVED_SHARE) {
       blocked.push(`${folder} would lose ${diff.lost} of its ${count} files`);
     }
     changes.push({ folder, files, requires, fromToc, before, requirementsChanged });
