@@ -20,7 +20,7 @@ import { spokenHash } from "../generation/spoken-hash";
 import type { Lang } from "../lang";
 import { forgetLang, memoByTeamLang } from "../memo";
 import { queryAs, readAs } from "../teams/store";
-import { overrideOf, type LineOverride } from "./override";
+import { inheritedFiles, overrideOf, type LineOverride } from "./override";
 
 type OverrideRow = {
   file: string;
@@ -164,6 +164,64 @@ export async function markSpoken(lang: Lang, file: string, text: string, hash: s
   );
 }
 
+/**
+ * Reverts one row of the explorer, which for a voice's file is more than deleting that file's
+ * override: it also shows the one it inherits (inheritedFiles).
+ *
+ * An inherited override goes too once no line names its file, as no row is left to revert it
+ * from. The other voices that took it get their own copy, so they keep saying it. One whose file
+ * a line still names is that line's: "shared" when it is all this row has.
+ */
+export async function revertOverride(lang: Lang, file: string, by: string | null): Promise<"removed" | "none" | "shared"> {
+  const [overrides, index] = await Promise.all([readOverrides(lang), fileIndex(lang)]);
+  const inherited = inheritedFiles(file).filter((from) => overrides.has(from));
+  if (!overrides.has(file) && inherited[0] && index.has(inherited[0])) return "shared";
+
+  const orphans = inherited.filter((from) => !index.has(from));
+  const heirs = [...index.keys()].flatMap((heir) => {
+    if (heir === file || overrides.has(heir)) return [];
+    const from = inheritedFiles(heir).find((each) => overrides.has(each));
+    return from && orphans.includes(from) ? [{ heir, from }] : [];
+  });
+  // One statement, so no voice is ever left between the delete and its copy. A copy takes a new
+  // "updatedAt", or the memo's stamp could read the same before and after.
+  const { rows } = await queryAs<{ file: string; lineId: string; text: string }>(
+    lang,
+    `with "gone" as (
+       delete from "line_override" where "lang" = $1 and "file" = any($2::text[]) returning *
+     ), "copied" as (
+       insert into "line_override" ("file", "lineId", "text", "updatedBy", "originalHash", "lang", "spokenHashes")
+       select h."heir", g."lineId", g."text", g."updatedBy", g."originalHash", g."lang", g."spokenHashes"
+         from unnest($3::text[], $4::text[]) h("heir", "from")
+         join "gone" g on g."file" = h."from"
+       on conflict do nothing
+     )
+     select "file", "lineId", "text" from "gone"`,
+    [lang, [file, ...orphans], heirs.map((h) => h.heir), heirs.map((h) => h.from)],
+  );
+  forgetOverrides(lang);
+  for (const row of rows) await recordCleared(lang, row.file, row, by);
+  return rows.length > 0 ? "removed" : "none";
+}
+
+async function recordCleared(
+  lang: Lang,
+  file: string,
+  row: { lineId: string; text: string },
+  by: string | null,
+  audit?: ApiAudit,
+): Promise<void> {
+  await recordActivity({
+    kind: "override.cleared",
+    lang,
+    actorId: by,
+    source: "quests",
+    subject: file,
+    lineId: row.lineId,
+    detail: { before: row.text, ...auditDetail(audit, null) },
+  });
+}
+
 /** `by` is who reverted it, for the activity log: the delete leaves nothing else behind. */
 export async function clearOverride(
   lang: Lang,
@@ -177,17 +235,7 @@ export async function clearOverride(
     [file, lang],
   );
   forgetOverrides(lang);
-  if (rows[0]) {
-    await recordActivity({
-      kind: "override.cleared",
-      lang,
-      actorId: by,
-      source: "quests",
-      subject: file,
-      lineId: rows[0].lineId,
-      detail: { before: rows[0].text, ...auditDetail(audit, null) },
-    });
-  }
+  if (rows[0]) await recordCleared(lang, file, rows[0], by, audit);
   return rows.length > 0;
 }
 

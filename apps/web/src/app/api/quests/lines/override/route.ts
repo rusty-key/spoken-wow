@@ -19,12 +19,13 @@ import { can } from "@/lib/permissions";
 import { branchesOnPlayerGender } from "@/lib/player-words";
 import { momentLines, rewriteMoment } from "@/lib/quests/moment-rewrite";
 import { OverrideError, validateRewrite } from "@/lib/quests/override";
-import { clearOverride, writeOverride } from "@/lib/quests/overrides";
+import { revertOverride, writeOverride } from "@/lib/quests/overrides";
 import { QuestTextConflict } from "@/lib/quests/text";
 import { gameOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
+const SHARED_OVERRIDE = "This override belongs to the line's own voice. Revert it on that voice's row.";
 const SPLIT_NEEDS_TEXT = "Splitting a line by the reader's gender changes its original text, which takes the text grant.";
 
 export async function PUT(request: Request) {
@@ -83,7 +84,9 @@ export async function DELETE(request: Request) {
     return Response.json({ error: "unknown file" }, { status: 404 });
   }
 
+  const reverted = await revertOverride(lang, file, session.user.id);
+  if (reverted === "shared") return Response.json({ error: SHARED_OVERRIDE }, { status: 409 });
   // Answering 200 for a file that had no override: the caller asked for it to be gone and it
   // is gone, and a 404 would make "revert" fail on a second click.
-  return Response.json({ removed: await clearOverride(lang, file, session.user.id) });
+  return Response.json({ removed: reverted === "removed" });
 }

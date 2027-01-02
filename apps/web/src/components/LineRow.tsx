@@ -391,6 +391,7 @@ export default function LineRow({
             {line.override !== null && line.driftedOverride && canOverride && (
               <OverrideDrift
                 file={line.driftedOverride.file}
+                rowFile={line.audioPath}
                 lineId={line.driftedOverride.lineId}
                 text={line.override}
                 onAnswered={() => onOverrideAnswered(line)}

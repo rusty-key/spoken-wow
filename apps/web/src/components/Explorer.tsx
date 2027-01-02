@@ -455,7 +455,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
    * The file becomes stale here rather than waiting for the next fetch, because the claim is
    * already true: whatever audio exists was made from the old text.
    */
-  const handleOverrideSaved = useCallback((file: string, text: string | null) => {
+  const handleOverrideSaved = useCallback((file: string, text: string) => {
     setOverriding(null);
     setResult((current) =>
       current
@@ -466,7 +466,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                 ? {
                     ...line,
                     override: text,
-                    voiceable: isVoiceable(line, text ?? line.text),
+                    voiceable: isVoiceable(line, text),
                     stale: line.hasAudio,
                   }
                 : line,

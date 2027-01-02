@@ -28,8 +28,8 @@ type Props = {
   line: ResultLine | null;
   /** The viewer generates with a fish.audio S3 model, the one that performs a cue as written. */
   s3?: boolean;
-  onSaved: (file: string, text: string | null) => void;
-  /** Text with a `$G` branch was written to the moment's lines rather than this file's override. */
+  onSaved: (file: string, text: string) => void;
+  /** The override was reverted, or a `$G` branch went to the moment's lines: read the row again. */
   onRewritten: () => void;
   onCancel: () => void;
 };
@@ -95,11 +95,12 @@ export default function OverrideDialog({ line, s3 = false, onSaved, onRewritten,
         setError(body.error ?? `request failed (${response.status})`);
         return;
       }
-      if (body.files) {
+      // A reverted row may still take its line's override, so only the server knows what it says.
+      if (body.files || method === "DELETE") {
         onRewritten();
         return;
       }
-      onSaved(line.audioPath, method === "PUT" ? draft.trim() : null);
+      onSaved(line.audioPath, draft.trim());
     } catch (problem) {
       setError(problem instanceof OverrideError ? problem.message : String(problem));
     } finally {
