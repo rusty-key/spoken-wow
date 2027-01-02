@@ -70,13 +70,35 @@ SpokenStories = {
 
 ## The sound pack
 
-Nothing builds one yet. The site voices each spoken line once per teller and files the take under the
-clip's name (`apps/web/src/lib/stories/clips.ts`). The module reads any
-`SpokenStoriesAudio` pack that registers itself like this (`Audio.lua`):
+The site voices each spoken line once per teller and files the take under the clip's name
+(`apps/web/src/lib/stories/clips.ts`). Release on the site's Release page builds `SpokenStoriesAudio`
+from the live takes and publishes it to the Manager channel, its only store. Until the stories are
+released on the site (`apps/web/src/lib/features.ts`), only English admins who are also story writers
+or site admins see it there.
+
+The pack holds the clips of the current stories (`pipelines/lib/stories.mjs`): every said or yelled
+line of a story that is not archived, in each enabled voice of its side. A clip with no take is left
+out and its line is shown as words; the release's log counts them. Every clip ships whole, never as
+sentence pieces.
+
+`MIN_SPOKEN` in `scripts/lib/packs.mjs` names the first Spoken that ships the module, and a release of
+the pack is refused until that Spoken is out. To launch:
+
+1. Release a Spoken Manager that knows `Spoken_Stories` and the stories' section. An older one
+   refuses a Spoken zip holding a folder it does not know, so players need it before step 2.
+2. Export the stories (`make stories-export`), add `Spoken_Stories` to `scripts/spoken/package.sh`, set
+   `MIN_SPOKEN.stories` to the Spoken that ships it, and release that Spoken.
+3. Press Release for Stories.
+
+Only a site that runs its own releases (`SPOKEN_RELEASE_ENV`) can release the pack: the
+`release-packs.yaml` workflow another site starts has no stories section.
+
+`pipelines/places/tools/stories/build-lookup.mjs` writes the pack's `Data/Sounds.lua`, which registers
+it with the module (`Audio.lua`):
 
 ```lua
 SpokenStoriesAudioPacks[ADDON_NAME] = {
-  version = 1, format = "ogg", language = "enUS", bitrate = 64,
+  version = 1, format = "ogg", language = "enUS", bitrate = 128,
   stories = { ["mankriks-wife"] = { ["k3f9x2ma"] = {
     ["orc-male"] = { file = "mankriks-wife\\k3f9x2ma-orc-male", len = 12.24, times = "0 .2 .4" },
   } } },

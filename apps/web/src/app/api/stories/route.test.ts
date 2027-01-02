@@ -183,7 +183,12 @@ describe("tellers", () => {
       expect((await saveTellers(request("PUT", { tellers: [orc] }))).status).toBe(200);
       expect((await rows())[0]).toEqual(orc);
       expect((await rows()).slice(1)).toEqual(before.slice(1));
+      // Saved again it switches nobody, and logs nothing more.
+      expect((await saveTellers(request("PUT", { tellers: [orc] }))).status).toBe(200);
+      const logged = await systemRows(`select "detail" from "activity" where "kind" = 'story.tellers'`);
+      expect(logged).toEqual([{ detail: { on: [], off: ["orc-male"] } }]);
     } finally {
+      await asSystem.query(`delete from "activity" where "kind" = 'story.tellers'`);
       await asSystem.query(`update "story_teller" set "flavor" = 'standard', "enabled" = true where "race" = 'orc' and "gender" = 'male'`);
     }
   });

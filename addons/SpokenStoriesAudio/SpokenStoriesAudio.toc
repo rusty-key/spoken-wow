@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: |cffb48cffSpoken|r Audio: Stories
+## Notes: The voices of Spoken's campfire stories.|n|nKeep it enabled: it loads with the game, and Spoken Stories plays from it.
+## Version: 1.0.0
+## Author: rusty, iwatkot
+## IconTexture: Interface\AddOns\SpokenStoriesAudio\Textures\AddonIcon.tga
+## Group: Spoken
+## X-Part-Of: Spoken
+## X-Child-Of: Spoken_Stories
+## X-License: Audio generated with ElevenLabs from story text.
+## X-Credits: Stories by iwatkot, adapted from warcraft.wiki.gg contributors (CC BY-SA 4.0).
+
+# The tier this folder is. Data/Sounds.lua reads these back at load time.
+## X-SpokenStories-Quality: high
+## X-SpokenStories-Bitrate: 128
+
+# The language this pack narrates, read back the same way.
+## X-SpokenStories-Language: enUS
+
+# Registers in SpokenStoriesAudioPacks, which Spoken Stories reads. No dependency is declared in
+# either direction: a story line with no pack is shown as words alone.
+Data/Sounds.lua
+
+# Copied in from Spoken's developer list when packaged. A checkout has none and the client skips it.
+Developers.lua

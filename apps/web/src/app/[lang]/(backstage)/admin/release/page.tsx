@@ -16,6 +16,7 @@ import { packIcons } from "@/lib/pack-icons/store";
 import { uiText } from "@/lib/ui-text";
 import { fill } from "@/lib/site-text/format";
 import { isAdmin, langsWhere } from "@/lib/permissions";
+import { releasableSections } from "@/lib/releases/access";
 import { releasesClosedFor } from "@/lib/releases/droplet";
 import { releaseView } from "@/lib/releases/view";
 import { currentSession } from "@/lib/session";
@@ -48,7 +49,7 @@ export default async function Page({
     ? null
     : await Promise.all([
         team ? teamCharacters(team.id) : [],
-        releaseView(lang),
+        releaseView(lang, await releasableSections(viewer, lang)),
         team ? packIcons(team.id, lang) : {},
         team ? packDonation(team.id, lang) : null,
       ]);

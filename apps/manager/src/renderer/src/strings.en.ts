@@ -139,7 +139,8 @@ export const S_EN = {
       quests: { title: 'Quests' },
       places: { title: 'Places' },
       readables: { title: 'Readables' },
-      bosses: { title: 'Bosses' }
+      bosses: { title: 'Bosses' },
+      stories: { title: 'Stories' }
     } satisfies Record<Section, { title: string }>,
     packNames: { alliance: 'Alliance', horde: 'Horde', shared: 'Shared', gossip: 'Gossip' },
     parts: 'Choose Parts',

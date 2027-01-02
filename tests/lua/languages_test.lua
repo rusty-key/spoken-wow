@@ -174,7 +174,7 @@ for _, bad in ipairs({ "hebrew", "he", "HEil" }) do
 end
 
 for _, key in ipairs({ "X-SpokenPlaces-Language", "X-SpokenZones-Language", "X-SpokenBosses-Language",
-    "X-SpokenReadables-Language" }) do
+    "X-SpokenReadables-Language", "X-SpokenStories-Language" }) do
     env = Install({ Pack("SpokenCommunity_x", { [key] = "heIL" }) })
     Expect(key .. " counts", Codes(env), "heIL")
 end

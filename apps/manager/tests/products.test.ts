@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LANGUAGES, PRODUCTS, languagesFor, productsFor, type ChannelListing } from '../src/shared/products'
+import { LANGUAGES, PRODUCTS, installedVoiceProduct, languagesFor, productsFor, type ChannelListing } from '../src/shared/products'
 import type { ChannelTeam, QuestsSide, Section } from '../src/shared/types'
 
 const STIMMEN: ChannelTeam = { slug: 'stimmen', name: 'Stimmen', official: false }
@@ -52,6 +52,15 @@ describe('productsFor', () => {
     expect(products.find((p) => p.id === 'quests-audio-deDE-stimmen')?.donation).toBe(donation)
     expect(products.find((p) => p.id === 'quests-audio-horde-deDE-stimmen')?.donation).toBe(donation)
     expect(products.find((p) => p.id === 'places-audio-deDE')).not.toHaveProperty('donation')
+  })
+
+  it('lists a stories pack only once the channel has one, and on Forever alone', () => {
+    expect(PRODUCTS.some((p) => p.section === 'stories')).toBe(false)
+    const products = productsFor(listing({ SpokenStoriesAudio: at('enUS', 'stories', null, null) }))
+    expect(products.filter((p) => p.section === 'stories')).toMatchObject([
+      { id: 'stories-audio', lang: 'enUS', folders: ['SpokenStoriesAudio'], clients: ['forever'], team: null }
+    ])
+    expect(installedVoiceProduct('stories-audio')).toMatchObject({ folders: ['SpokenStoriesAudio'], clients: ['forever'] })
   })
 
   it("fills a table product's team from its folder", () => {

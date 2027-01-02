@@ -15,6 +15,7 @@ const ART: Record<ReleaseSection, string> = {
   places: "pipelines/places/assets/spoken-zones",
   readables: "pipelines/readables/assets/spoken-books",
   bosses: "pipelines/bosses/assets/spoken-bosses",
+  stories: "pipelines/stories/assets/spoken-stories",
 };
 
 /** The file's bytes; null when the repo has no art there. */

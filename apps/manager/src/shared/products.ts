@@ -50,14 +50,16 @@ const SECTION_TITLE: Record<Section, string> = {
   quests: 'Quests',
   places: 'Places',
   readables: 'Readables',
-  bosses: 'Bosses'
+  bosses: 'Bosses',
+  stories: 'Stories'
 }
 
 /** English's folder for each section but quests, whose folders follow the pack. */
 const FOLDER: Record<Exclude<Section, 'quests'>, string> = {
   places: 'SpokenPlacesAudio',
   readables: 'SpokenReadablesAudio',
-  bosses: 'SpokenBossesAudio'
+  bosses: 'SpokenBossesAudio',
+  stories: 'SpokenStoriesAudio'
 }
 
 /** Places' and Readables' packs before their sections were renamed: the tag prefix and folder. */
@@ -70,7 +72,8 @@ const SECTION_BLURB: Record<Section, string> = {
   quests: 'Every quest, spoken as you read it, and the gossip of the people who give them.',
   places: 'The story of each zone, dungeon and place, told as you arrive.',
   readables: 'Books, letters and notes read aloud when you open them.',
-  bosses: 'The story of each dungeon and raid boss, told when it falls.'
+  bosses: 'The story of each dungeon and raid boss, told when it falls.',
+  stories: 'Campfire stories players tell in chat, each line in the voice of who tells it.'
 }
 
 const SIDE_BLURB: Record<QuestsPack, string> = {
@@ -126,6 +129,8 @@ function voiceProduct(section: Section, lang: string, pack: QuestsPack, folders:
     pack: section === 'quests' ? pack : undefined,
     tagPrefix: id,
     folders,
+    // The channel can only mark a pack as Retail's, and Spoken Stories loads on Forever alone.
+    ...(section === 'stories' ? { clients: ['forever'] as const } : {}),
     assetPattern: zip(assetBaseOf(section, lang, pack, slug))
   }
 }
@@ -176,7 +181,7 @@ function build(): Product[] {
   return out
 }
 
-/** Every product the manager knows. A pack with no release yet is simply not shown. */
+/** Every product the manager knows by name. Stories packs come from the channel alone (productsFor), so nobody sees one before the first is listed. */
 export const PRODUCTS: Product[] = build()
 
 export function productById(id: string): Product | undefined {
@@ -293,6 +298,7 @@ export const SPOKEN_FOLDERS = [
   'Spoken_Places',
   'Spoken_Readables',
   'Spoken_Bosses',
+  'Spoken_Stories',
   'Spoken_NPCs',
   'SpokenContributions'
 ]
