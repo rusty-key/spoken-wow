@@ -90,6 +90,10 @@ in the database and export it again, and fix a wrong file in its generator. If y
 the database, change only code, tests and hand-kept inputs (the section guides list them), and
 say in the PR which database change and which export are needed.
 
+**An original holds only what the player reads.** Captions and the Compendium show it as written.
+Voice directions (`[calm]`, `_orc-male-standard_`) go in a team's override. Every save path and
+release asks `pipelines/lib/original-text.mjs`; a new one must too.
+
 **The droplet is never named in the tree.** Host, user and key come from the environment
 (`make/droplet.mk`) locally and from the `DO_*` secrets in CI.
 

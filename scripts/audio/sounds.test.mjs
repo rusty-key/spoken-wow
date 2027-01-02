@@ -3,9 +3,9 @@
 //
 // A language with two teams, each holding a live take of the same line: a release's listing
 // holds its own team's take alone, and a build outside a release the plain packs' team's.
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -174,6 +174,23 @@ test("a release whose recordings are in a team's own bucket needs a site's archi
     sql(`delete from "storage_backend" where "id" = ${lit(backend)}`);
     removeBuild("readables");
   }
+});
+
+test("a release stops, before it makes a folder, on a line that tells the voice how to speak", { skip }, () => {
+  const id = `b:${randomInt(1e9, 2e9)}`;
+  seed.onCleanup(`delete from "book_line" where "lineId" = ${seed.lit(id)}`);
+  seed.onCleanup(`delete from "book_page" where "lineId" = ${seed.lit(id)}`);
+  seed.sql(`insert into "book_page" ("lineId", "pageTextId", "bookId", "pageNumber", "material")
+            values (${seed.lit(id)}, ${id.slice(2)}, ${seed.lit(id.slice(2))}, 1, 0)`);
+  seed.sql(`insert into "book_line" ("lineId", "lang", "version", "isCurrent", "origin", "pageId", "bookId", "pageNumber", "pageCount", "title", "material", "text")
+            values (${seed.lit(id)}, ${seed.lit(lang)}, 1, true, 'edited', 1, 1, 1, 1, 'Xq', 0, '[calmo] Andate.')`);
+  const run = spawnSync(process.execPath, [SOUNDS, `--lang=${lang}`, "readables"], {
+    env: { PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_ARCHIVE_URL: "https://archive.invalid/" }, encoding: "utf8",
+  });
+  seed.sql(`update "book_line" set "isCurrent" = false where "lineId" = ${seed.lit(id)}`);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, new RegExp(`${id}: \\[calmo\\]`));
+  assert.equal(existsSync(join(ROOT, "build", "readables", lang, "Sounds")), false);
 });
 
 test("a release's pointers record the takes they hold, by version and hash", { skip }, async () => {

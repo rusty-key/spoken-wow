@@ -23,7 +23,7 @@ LUA ?= $(shell command -v luajit || command -v lua5.1)
         package-spoken package-spoken-all release-spoken release-spoken-dry \
         release-spoken-all release-spoken-all-dry \
         descriptions descriptions-check descriptions-published \
-        character-models dungeons compendium-languages addon-text npc-sounds bosses-extract bosses-export bosses-check stories-export stories-check bosses-sync bosses-check-synced \
+        character-models dungeons compendium-languages originals-check addon-text npc-sounds bosses-extract bosses-export bosses-check stories-export stories-check bosses-sync bosses-check-synced \
         bosses-cameras bosses-nudges \
         bosses-pull-live bosses-sounds bosses-lookup bosses-validate-audio bosses-package-audio \
         bosses-full-release bosses-upload-dry bosses-upload bosses-icon \
@@ -291,6 +291,11 @@ dungeons: ## Rebuild addons/Spoken/Data/Dungeons.lua from pipelines/lib/dungeons
 # and readables-export before it: a quest or page those files lack is left out.
 compendium-languages: ## Write Spoken_Quests' and Spoken_Readables' Text/<lang>.lua from the database (LOCALE=esES for one)
 	@node pipelines/readables/tools/export-languages.mjs $(if $(LOCALE),--lang=$(LOCALE))
+
+# First in addon-text, before anything is written: a direction left in an original would ship to every
+# player as part of the words, and the fix is an edit on the site, not in the files.
+originals-check: ## Stop if a text Spoken ships holds a voice direction or a raw token (reads the database only)
+	@node pipelines/readables/tools/check-originals.mjs
 
 # The game clips a pack mutes when it voices greetings, farewells and pissed lines. A file missing
 # from the list plays the game's voice beside ours, so run it when the Forever pin moves.

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { coverage, fault, listedQuests, questWords, readableWords, registerLua, writtenLine } from "./shipped-text.mjs";
+import { captionWords, coverage, fault, listedQuests, questWords, readableWords, registerLua, writtenLine } from "./shipped-text.mjs";
 
 test("a line's tokens are written in the forms the addon fills", () => {
   assert.equal(writtenLine("Hola, $$N. $Gamigo:amiga;\r\n\r\nVete.|n"), "Hola, $N. $gamigo:amiga;\n\nVete.");
@@ -116,4 +116,9 @@ test("coverage counts what stays in English, a line split by sex as one", () => 
   const english = new Map([[7, ["accept", "complete"]], [60, ["accept"]], [61, ["accept"]]]);
   const lines = new Map([["q:7:accept:m", "a"], ["q:7:accept:f", "b"], ["q:61:accept", "c"]]);
   assert.deepEqual(coverage(english, lines), { quests: 3, whole: 1, partly: 1, none: 1, texts: 4, missing: 2 });
+});
+
+test("a caption with a raw token left in it is not shown, so the line's own text is", () => {
+  assert.equal(captionWords("Hola, aventurero."), "Hola, aventurero.");
+  for (const text of ["Hola, $gamigo.", "Привет, |3-6(Друид).", "", null]) assert.equal(captionWords(text), null);
 });

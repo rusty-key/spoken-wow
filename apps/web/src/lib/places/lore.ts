@@ -14,6 +14,7 @@ import type { Game } from "@/lib/game";
 import { tableOf } from "@/lib/tables";
 import { gameOf, withTextTeam } from "@/lib/teams/store";
 import { BASE_LANG, type Lang } from "@/lib/lang";
+import { assertOriginal } from "@/lib/original-text";
 import { makeShort } from "./tools";
 
 /** The live text of one line. */
@@ -188,6 +189,10 @@ export async function saveLore(args: {
     const shortIsManual = typeof args.short === "string" && args.short.trim() !== "";
     const short = shortIsManual ? args.short!.trim() : makeShort(full);
 
+    // Lore is Spoken's own prose, so no bracket in it is the game's.
+    assertOriginal(full, lang, { game: [], of: game });
+    assertOriginal(short, lang, { game: [], of: game });
+
     const { rows: maxRows } = await client.query<{ version: string }>(
       `select coalesce(max("version"), 0) as "version"
          from ${tableOf(game, "lore_line")} where "lineId" = $1 and "lang" = $2`,
@@ -277,6 +282,7 @@ export async function restoreLore(
       [lineId, version, lang],
     );
     if (!rows[0]) throw new LoreMissing(`${lineId} has no version ${version}`);
+    assertOriginal(rows[0].full, lang, { game: [], of: game });
 
     const { rows: was } = await client.query<{ version: number }>(
       `update ${tableOf(game, "lore_line")} set "isCurrent" = false

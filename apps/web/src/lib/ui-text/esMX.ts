@@ -477,6 +477,8 @@ const esMX: Dictionary = {
         title: "Editar el texto original",
         body:
           "Este es el texto que dice cada equipo ({lang}) mientras no lo sobrescriba. Al guardar, su audio queda marcado como desactualizado; no se regenera nada.",
+        wordsOnly:
+          "Los jugadores leen este texto en los subtítulos y en el Compendio, así que escribe solo las palabras. Una indicación como [calm] u otra voz va en la versión que sobrescribe.",
         label: "Texto original · {npc}",
         overridden: "Tu equipo sobrescribió esta línea: su audio seguirá diciendo esa versión hasta que la cambies o regreses al original.",
         gone: "Esta línea cambió desde que se cargó la página. Vuelve a cargarla para editarla.",

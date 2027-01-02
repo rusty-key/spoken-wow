@@ -267,7 +267,8 @@ For the rows step 4 accepted under "accept + fix". The Text API runs with the ma
    or `version` > 1 from an earlier hand: leave it, put it in the report.
 3. One PATCH per section, split into batches of at most 1,000 items (the API's limit):
    `PATCH /api/v1/<section>` with `{ note: "<lang>-daily <date> token fixes",
-   items: [{ id, variant?, text, expectedVersion }] }`. Send `variant` only for `quests` items. A
+   items: [{ id, variant?, text, expectedVersion }] }`. The text is the original, so it holds words
+   alone: the API refuses a `[tag]` or a voice marker, which go in the override. Send `variant` only for `quests` items. A
    text with `$g…;` splits a quest line into `:m`/`:f`, which `restore` cannot undo
    (`gender_split`). So only when the enUS line really addresses the player.
 4. Append each `batchId` with date, section, count and purpose to

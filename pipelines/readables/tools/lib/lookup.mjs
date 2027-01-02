@@ -34,6 +34,7 @@ import { corpusSql } from "./corpus.mjs";
 import { bookIdsIn, canBeHad, compareIds, indexLua, luaId, luaTableId, packContentLua, pageIndex, quote } from "./lua.mjs";
 import { BOOK_INFO, readBookInfo } from "./book-info-json.mjs";
 import { playerWordsSql, registerPlayerWordRows } from "../../../lib/player-words.mjs";
+import { captionWords } from "../../../lib/shipped-text.mjs";
 import { shownPage } from "./text.mjs";
 
 const ROOT = new URL("../../../../", import.meta.url).pathname;
@@ -132,7 +133,7 @@ export function packLua(lang, clips, entries = null, content = [], game = DEFAUL
     // the addon can tell "unknown" from "short" and fall back to its own timer.
     const len = row.durationSec === null ? 0 : row.durationSec;
     // English's too, about 440 KB more, or an English reader sees Books.lua over a newer voice.
-    const words = row.shownText ?? (row.text == null ? null : shownPage(row.text, lang, game));
+    const words = captionWords(row.shownText) ?? (row.text == null ? null : shownPage(row.text, lang, game));
     const text = words ? `, text = ${quote(words)}` : "";
     // Absent for a take with no times: the captions then estimate.
     const times = row.wordTimes ? `, times = ${quote(packTimes(row.wordTimes))}` : "";

@@ -968,11 +968,14 @@ fills it in.
 
 The original text is a different thing. It changes through imports, and a text maintainer changes it
 by accepting a correction or, outside English, with **Edit** in the explorer. The team's override
-stays above it, flagged as "original changed since your override" until the team keeps or drops it. A correction accepted
+stays above it, flagged as "original changed since your override" until the team keeps or drops it.
+It holds only what the player reads, so a save with a stage direction or a token the game cannot fill
+is refused (`docs/platform/TEAMS.md`, *Text: original and overrides*). A correction accepted
 before this was an override, and stays one.
  It also reopens the `invalid-chars` gate — stripping a `$` or a `<>`
 makes an otherwise unvoiceable line voiceable. The one token a rewrite may hold is a
-`$gmale:female;` branch, which splits the line by player gender instead of overriding it.
+`$gmale:female;` branch, which splits the line by player gender instead of overriding it. Directions
+in such a rewrite go in an override of each side, and the split lines hold the words alone.
 
 **Audio made before a fix says so.** Every take records a hash of the exact string sent to
 ElevenLabs, so a line whose text has since changed — by a rewrite, a pronunciation rule or a
