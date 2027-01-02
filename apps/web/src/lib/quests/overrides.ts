@@ -128,7 +128,7 @@ export async function writeOverride(
  * (its own and its voices') and per layout, since each shapes the words with its own voice's
  * direction and its NPC's. Null for a file no line names, which no take can speak.
  */
-async function spokenHashes(
+export async function spokenHashes(
   lang: Lang,
   file: string,
   text: string,

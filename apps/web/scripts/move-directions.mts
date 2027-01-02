@@ -1,58 +1,110 @@
 /**
- * What moving every direction out of the originals would do. It reports and never writes.
+ * Moves every direction out of the originals and into the teams' overrides, with the words saved on
+ * their recordings. Without --apply or --undo it reports and its session cannot write.
  *
  *   cd apps/web
  *   DATABASE_URL=postgres://... npx tsx --conditions=react-server scripts/move-directions.mts [--out=<file.json>]
+ *     --apply=<section>:<lang> --undo-to=<new file.json>   writes that one group, in one transaction
+ *     --undo=<file.json>                                   puts back what an --apply wrote
  *
  * For each line it gives the new original and each team's override, and for each live recording its
  * new words and times. It then asks, with the site's own staleness check, whether any recording's
- * state would change. DATABASE_URL is required and never read from .env; the session is read-only.
+ * state would change, and --apply refuses when one would. DATABASE_URL is required and never read
+ * from .env.
  */
-process.env.PGOPTIONS = `${process.env.PGOPTIONS ?? ""} -c default_transaction_read_only=on`;
-if (!process.env.DATABASE_URL) {
-  console.error("DATABASE_URL is unset -- say which database to read.");
+const option = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+const stop = (why: string): never => {
+  console.error(why);
   process.exit(1);
-}
+};
+const unknown = process.argv.slice(2).find((arg) => !/^--(out|apply|undo-to|undo)=./.test(arg));
+if (unknown) stop(`${unknown} is not an option`);
+const [out, apply, undoTo, undo] = ["out", "apply", "undo-to", "undo"].map(option);
+if (apply && !/^(quests|readables|places):[a-z]{2}[A-Z]{2}$/.test(apply)) stop("--apply takes <section>:<lang>, e.g. quests:itIT");
+if (Boolean(apply) !== Boolean(undoTo)) stop("--apply and --undo-to go together");
+if (undo && (apply || out)) stop("--undo goes alone");
+if (!process.env.DATABASE_URL) stop("DATABASE_URL is unset -- say which database to use.");
+// In the URL, because the pool's own options would win over PGOPTIONS.
+const url = new URL(process.env.DATABASE_URL!);
+url.searchParams.set("options", "-c jit=off -c default_transaction_read_only=on");
+process.env.DATABASE_URL = url.toString();
 
-const { writeFile } = await import("node:fs/promises");
+const { readFile, writeFile } = await import("node:fs/promises");
 const { textFaults } = await import("../../../pipelines/lib/original-check.mjs");
 const { directions } = await import("../../../pipelines/lib/original-text.mjs");
 const { audioRelPath } = await import("@/lib/audio");
-const { closeDb, db } = await import("@/lib/db");
+const { ALL_TEAMS, actAs, closeDb, db } = await import("@/lib/db");
 const { spokenHash } = await import("@/lib/generation/spoken-hash");
 const { loadLanguages } = await import("@/lib/languages/catalogue");
 const { planMove, repairShown } = await import("@/lib/original-repair");
+const { undoMoves, writeMoves } = await import("@/lib/original-repair-write");
+const { makeShort } = await import("@/lib/places/tools");
+const { speakPlayerTokens } = await import("@/lib/player-words");
 const { momentOf } = await import("@/lib/contributions/naming");
 const { overrideOf } = await import("@/lib/quests/override");
+const { spokenHashes } = await import("@/lib/quests/overrides");
 const { corpus } = await import("@/lib/quests/catalogue");
 const { staleInputs, staleWith } = await import("@/lib/quests/staleness");
 const { gameTextsOf } = await import("@/lib/quests/text");
 const { pageGameTexts } = await import("@/lib/readables/text");
+const { isGeneratable } = await import("@/lib/readables/tools");
 const { asTeam } = await import("@/lib/teams/acting");
+const { skipReasonFor } = await import("@/lib/text-gate");
 const { overrideSpokenHashes } = await import("@/lib/text-overrides/spoken");
+const { withoutDirections } = await import("../../../pipelines/lib/original-text.mjs");
 type Lang = import("@/lib/lang").Lang;
 type TeamId = import("@/lib/teams/store").TeamId;
 type Override = import("@/lib/quests/override").LineOverride;
+type Move = import("@/lib/original-repair-write").Move;
+type Caption = import("@/lib/original-repair-write").Caption;
+type Written = import("@/lib/original-repair-write").Written;
 type Faults = { id: string; found: string[] }[];
 
-const out = process.argv.find((arg) => arg.startsWith("--out="))?.slice("--out=".length);
 // A team's language speaks its tokens with words its row holds.
 await loadLanguages();
 const client = await db().connect();
 // Every team's rows: the site reads one team's at a time.
-await client.query(`reset role`);
+await client.query(`select set_config('spoken.team', $1, false)`, [ALL_TEAMS]);
+
+/** One transaction on `client`, the only session here that may write. */
+async function writing<T>(work: () => Promise<T>): Promise<T> {
+  await client.query(`set default_transaction_read_only = off`);
+  await client.query("begin");
+  try {
+    await actAs(client, ALL_TEAMS);
+    // A held row means somebody is saving it: give up rather than queue the site's saves behind this.
+    await client.query(`set local lock_timeout = '10s'`);
+    const result = await work();
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  } finally {
+    await client.query(`set default_transaction_read_only = on`).catch(() => {});
+  }
+}
+
+if (undo) {
+  const written = JSON.parse(await readFile(undo, "utf8")) as Written;
+  const back = await writing(() => undoMoves(client, written));
+  console.log(`put back ${back.lines} of ${written.lines.length} originals, ${back.overrides} of ${written.overrides.length} overrides, ${back.captions} of ${written.captions.length} recordings' words`);
+  client.release();
+  await closeDb();
+  process.exit(0);
+}
 const rows = async <T,>(sql: string, params: unknown[] = []) => (await client.query(sql, params)).rows as T[];
 const ask = async (sql: string) => (await client.query({ text: sql, rowMode: "array" })).rows.map(([value]: string[]) => value);
 
 const TEXTS = {
   quests: `select "lineId", "text", "playerGender", "variant", "fileName" from "quest_line" where "lang" = $1 and "isCurrent" and "lineId" = any($2::text[])`,
   readables: `select "lineId", "text", null as "playerGender" from "book_line" where "lang" = $1 and "isCurrent" and "lineId" = any($2::text[])`,
-  places: `select "lineId", "full" as "text", null as "playerGender" from "lore_line" where "lang" = $1 and "isCurrent" and "lineId" = any($2::text[])`,
+  places: `select "lineId", "full" as "text", "short", "shortIsManual", null as "playerGender" from "lore_line" where "lang" = $1 and "isCurrent" and "lineId" = any($2::text[])`,
   bosses: `select 'boss:' || b."map" || ':' || b."key" as "lineId", l."text", null as "playerGender" from "boss_line" l join "boss" b on b."id" = l."bossId"
             where l."lang" = $1 and l."isCurrent" and 'boss:' || b."map" || ':' || b."key" = any($2::text[])`,
 } as const;
 type Section = keyof typeof TEXTS;
-type Original = { lineId: string; text: string; playerGender: "m" | "f" | null; variant?: number; fileName?: string };
+type Original = { lineId: string; text: string; playerGender: "m" | "f" | null; variant?: number; fileName?: string; short?: string; shortIsManual?: boolean };
 type Take = {
   id: string; teamId: TeamId; team: string; file: string; lineId: string; version: number; spokenHash: string | null;
   provider: "elevenlabs" | "fish" | "import" | "voicestudio"; modelId: string | null; voice: string | null; narratorVoice: string | null;
@@ -60,12 +112,20 @@ type Take = {
 };
 
 const FOLDERS = { q: "quests", g: "gossip", f: "followup" };
-const langs = (await rows<{ code: Lang }>(`select "code" from "language" where "code" !~ '^xq' order by 1`)).map((row) => row.code);
+const [onlySection, onlyLang] = apply?.split(":") ?? [];
+const sections = (Object.keys(TEXTS) as Section[]).filter((section) => !apply || section === onlySection);
+const langs = (await rows<{ code: Lang }>(`select "code" from "language" where "code" !~ '^xq' order by 1`))
+  .map((row) => row.code)
+  .filter((lang) => !apply || lang === onlyLang);
+if (langs.length === 0) stop(`no language ${onlyLang}`);
+const moves: Move[] = [];
+const captions: Caption[] = [];
+const groups = sections.length * langs.length;
 const report: Record<string, unknown>[] = [];
 const sum = { lines: 0, written: 0, marked: 0, left: 0, takes: 0, retimed: 0, untimed: 0, wrongCount: 0, checked: 0, changed: 0 };
 const started = Date.now();
 let done = 0;
-for (const section of Object.keys(TEXTS) as Section[]) {
+for (const section of sections) {
   for (const lang of langs) {
     done++;
     const faults = ((await textFaults(ask, { section, lang })) as Faults).filter(({ found }) => found.some((f) => !f.startsWith("$") && !f.startsWith("|")));
@@ -76,8 +136,8 @@ for (const section of Object.keys(TEXTS) as Section[]) {
     );
     const cued = live.filter((take) => take.shownText && directions(take.shownText).length > 0);
     if (faults.length === 0 && cued.length === 0) continue;
-    const eta = Math.round(((Date.now() - started) / done) * (langs.length * 4 - done) / 1000);
-    console.log(`[${done}/${langs.length * 4}, about ${eta}s left] ${section} ${lang}: ${faults.length} lines, ${cued.length} recordings with a cue in their words`);
+    const eta = Math.round(((Date.now() - started) / done) * (groups - done) / 1000);
+    console.log(`[${done}/${groups}, about ${eta}s left] ${section} ${lang}: ${faults.length} lines, ${cued.length} recordings with a cue in their words`);
 
     const game = async (lineId: string, variant = 0) =>
       section === "quests" ? gameTextsOf(client, "classic", { moment: momentOf(lineId.replace(/~.*$/, "")), variant, lang })
@@ -128,6 +188,21 @@ for (const section of Object.keys(TEXTS) as Section[]) {
         planned.get(step.team)!.set(step.key, { file: step.key, lineId: id, text: step.text, originalHash: step.originalHash, updatedAt: "", updatedBy: null });
       }
       for (const [file, line] of files) if (line.variant === row.variant) after.set(file, { ...line, text: words });
+      if (apply) {
+        const gate = section === "readables" ? isGeneratable(speakPlayerTokens(words, lang, null, "classic")) : null;
+        const skipReason = section === "quests" ? skipReasonFor(words, lang, row.playerGender, "classic") : (gate?.skipReason ?? null);
+        moves.push({
+          lineId: id, variant: row.variant ?? null, before: row.text, after: words,
+          short: section !== "places" ? null : row.shortIsManual ? withoutDirections(row.short!, []) : makeShort(words),
+          generatable: gate?.generatable ?? skipReason === null, skipReason,
+          overrides: await Promise.all(steps.filter((step) => step.step !== "leave").map(async (step) => ({
+            teamId: step.team, key: step.key, text: step.text, originalHash: step.originalHash,
+            spokenHashes: step.step === "mark" ? null : await asTeam(lang, step.team, () =>
+              section === "quests" ? spokenHashes(lang, step.key, step.text, index) : overrideSpokenHashes(section, lang, step.key, step.text)),
+            was: overrides.get(step.team)?.get(step.key) ?? null,
+          }))),
+        });
+      }
       report.push({
         section, lang, line: id, variant: row.variant, before: row.text, after: words,
         overrides: steps.map((step) => ({ ...step, team: teams.get(step.team as TeamId) })),
@@ -141,6 +216,7 @@ for (const section of Object.keys(TEXTS) as Section[]) {
       if (said.times) sum.retimed++;
       else sum.untimed++;
       if (said.times && said.times.length !== said.text.split(/\s+/).filter(Boolean).length) sum.wrongCount++;
+      captions.push({ id: take.id, before: take.shownText!, after: said.text, was: take.wordTimes, times: said.times });
       report.push({ section, lang, take: take.id, team: take.team, file: take.file, before: take.shownText, after: said.text, times: take.wordTimes, newTimes: said.times });
     }
 
@@ -183,6 +259,19 @@ console.log(`  overrides: ${sum.written} written, ${sum.marked} marked as seen, 
 console.log(`${sum.takes} recordings get new words: ${sum.retimed} with their times, ${sum.untimed} that have none that fit; ${sum.wrongCount} with a wrong count`);
 console.log(`${sum.checked} live recordings of those lines checked: ${sum.changed} would change state`);
 if (out) await writeFile(out, `${JSON.stringify(report, null, 1)}\n`);
-console.log("nothing was written to the database");
+if (!apply) console.log("nothing was written to the database");
+else if (sum.changed || sum.wrongCount) {
+  process.exitCode = 1;
+  console.error("nothing was written to the database: a recording would change state or lose its times' fit");
+} else {
+  const written = await writing(async () => {
+    const result = await writeMoves(client, onlySection as Section, onlyLang as Lang, moves, captions);
+    // Before the commit, so no write is ever without its undo. `wx` keeps an earlier write's file.
+    await writeFile(undoTo!, `${JSON.stringify(result, null, 1)}\n`, { flag: "wx" });
+    return result;
+  });
+  console.log(`wrote ${written.lines.length} originals, ${written.overrides.length} overrides and ${written.captions.length} recordings' words; undo with --undo=${undoTo}`);
+  if (written.skipped.length) console.log(`left ${written.skipped.length} that changed meanwhile, run again for them: ${written.skipped.join(", ")}`);
+}
 client.release();
 await closeDb();
