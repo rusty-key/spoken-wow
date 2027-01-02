@@ -236,7 +236,7 @@ local function OpenPage()
     return nil, nil
 end
 
--- Event -> the quest and the words its page last opened with.
+-- Event -> the quest and the words its page was first seen with.
 local openedWith = {}
 
 if CreateFrame then
@@ -250,13 +250,9 @@ if CreateFrame then
     for gameEvent in pairs(PAGE_EVENTS) do
         pcall(recorder.RegisterEvent, recorder, gameEvent)
     end
+    -- A page's own event opens it anew: two quests can share their words.
     recorder:SetScript("OnEvent", function(_, gameEvent)
-        local event, text = OpenPage()
-        local questID = GetQuestID and NotSecret(GetQuestID())
-        -- The next quest's QUEST_DETAIL can arrive while the last one's reward page is still up.
-        if event == PAGE_EVENTS[gameEvent] then
-            openedWith[event] = text and questID and questID > 0 and { questID = questID, text = text } or nil
-        end
+        openedWith[PAGE_EVENTS[gameEvent]] = nil
     end)
 end
 
@@ -267,12 +263,17 @@ end
 --- its words would be sent as the next quest's.
 local function EventOnScreen()
     local event, text = OpenPage()
-    local opened = event and openedWith[event]
-    if opened and opened.text == text then
-        local questID = GetQuestID and NotSecret(GetQuestID())
-        if questID and questID > 0 and questID ~= opened.questID then
-            return nil, nil
-        end
+    local questID = GetQuestID and NotSecret(GetQuestID())
+    if not (event and text and questID and questID > 0) then
+        return event, text
+    end
+    local opened = openedWith[event]
+    if not opened or opened.text ~= text then
+        -- Here and not on the page's event, when the client may not have the ID yet and DialogueUI
+        -- has not shown its window.
+        openedWith[event] = { questID = questID, text = text }
+    elseif opened.questID ~= questID then
+        return nil, nil
     end
     return event, text
 end

@@ -251,6 +251,31 @@ do
     stub.FireEvent("QUEST_FINISHED")
     Expect("a page that opened before its ID was known is kept once it is", (Keys():find("q:479:complete:1627", 1, true)) ~= nil, true)
 
+    Gather:Clear()
+    world.questID = 0
+    stub.FireEvent("QUEST_COMPLETE")
+    world.questID = 477
+    stub.FireEvent("QUEST_FINISHED")
+    world.questID = 478
+    stub.FireEvent("QUEST_DETAIL")
+    Expect("...and not under the next quest either", Keys(), "q:0:complete:1627 q:477:complete:1627")
+
+    -- DialogueUI shows its window only after the page's event, with the game's panels hidden.
+    local dialoguePage
+    local DialogueUIPage = VoiceOver.Utils.DialogueUIPage
+    VoiceOver.Utils.DialogueUIPage = function() return dialoguePage end
+    Gather:Clear()
+    stub.ShowPanel(nil)
+    world.questID, world.rewardText = 477, "You pry open the lid again."
+    stub.FireEvent("QUEST_COMPLETE")
+    dialoguePage = "QUEST_COMPLETE"
+    VoiceOver.Contribute:HasGap()
+    Expect("a page DialogueUI shows after its event is kept", Keys(), "q:477:complete:1627")
+    world.questID = 478
+    VoiceOver.Contribute:HasGap()
+    Expect("...and not under the next quest", Keys(), "q:477:complete:1627")
+    VoiceOver.Utils.DialogueUIPage = DialogueUIPage
+
     world.npcGUID, world.npcName, world.rewardText = npcGUID, npcName, rewardText
     world.questID, world.title = 9123, "A Rough Start"
     stub.ShowPanel("QuestFrameDetailPanel")
