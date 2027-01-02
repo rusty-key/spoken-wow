@@ -49,6 +49,7 @@ const SHOWN: Record<RunView["state"], string> = {
 /** What came of a settled run. */
 export function outcomeText(run: RunView): string {
   if (run.kind === "delist") return run.state === "done" ? "Delisted by a site owner." : "A site owner's delisting did not go through.";
+  if (run.state === "awaiting_review" && run.preview) return "On the Preview channel, waiting for a site owner to approve it.";
   if (run.state === "awaiting_review") return "Waiting for a site owner to review it.";
   if (run.state === "approved") return "Approved by a site owner; waiting to be listed.";
   if (run.state === "rejected") return `Not approved: ${run.reviewNote ?? ""}`;
@@ -68,10 +69,10 @@ function RunLink({ run, children }: { run: RunView; children: React.ReactNode })
 
 /**
  * The team's active run in `lang`, which its section's card shows as releasing: its release, or the
- * listing of its approved version. A site owner's delisting is not the team's to watch there.
+ * listing of its approved version. A site owner's delisting or withdrawal is not the team's to watch there.
  */
 export const ownRun = (view: ReleaseView, lang: Lang) =>
-  view.active?.own && view.active.lang === lang && view.active.kind !== "delist" ? view.active : null;
+  view.active?.own && view.active.lang === lang && view.active.kind !== "delist" && view.active.kind !== "withdraw" ? view.active : null;
 
 const lastSettled = (view: ReleaseView, section: ReleaseSection) =>
   view.recent.find((run) => run.section === section && isSettled(run.state));
@@ -85,7 +86,7 @@ export const queuedRun = (view: ReleaseView, lang: Lang, section: ReleaseSection
   null;
 
 // A shell, because useToast has to find a provider above the component that calls it.
-export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView; icons: PackIconFiles }) {
+export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView; icons: PackIconFiles; previewable?: boolean }) {
   return (
     <Toaster>
       <Panel {...props} />
@@ -93,7 +94,7 @@ export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView; 
   );
 }
 
-function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; icons: PackIconFiles }) {
+function Panel({ lang, initial, icons, previewable = false }: { lang: Lang; initial: ReleaseView; icons: PackIconFiles; previewable?: boolean }) {
   const place = usePlace();
   const toast = useToast();
   const [view, setView] = useState(initial);
@@ -167,13 +168,13 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
 
   const ours = ownRun(view, lang);
 
-  async function release(section: ReleaseSection, bump: ReleaseBump, notes: string) {
+  async function release(section: ReleaseSection, bump: ReleaseBump, notes: string, preview: boolean) {
     setPressing(true);
     setError(null);
     const response = await fetch(withLang(place, `/api/releases`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ section, bump, notes }),
+      body: JSON.stringify({ section, bump, notes, preview }),
     }).catch(() => null);
     let refused: string | null = null;
     if (!response) refused = "Could not reach the server.";
@@ -229,6 +230,8 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
           <p>
             {elsewhere.own && elsewhere.kind === "delist" ? (
               <>{where} is being delisted by a site owner.</>
+            ) : elsewhere.own && elsewhere.kind === "withdraw" ? (
+              <>{where} is being taken off the Preview channel.</>
             ) : elsewhere.own ? (
               <RunLink run={elsewhere}>
                 {where}: {elsewhere.step ?? SHOWN[elsewhere.state]}
@@ -264,7 +267,8 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
             }
             waitingFor={running && ours?.section !== section ? holdUp : null}
             bumpable={view.onDroplet}
-            onRelease={(bump, notes) => void release(section, bump, notes)}
+            previewable={previewable}
+            onRelease={(bump, notes, preview) => void release(section, bump, notes, preview)}
           />
         ))}
       </div>
@@ -287,6 +291,7 @@ function SectionCard({
   disabled,
   waitingFor,
   bumpable,
+  previewable,
   onRelease,
 }: {
   section: ReleaseSection;
@@ -308,7 +313,9 @@ function SectionCard({
   waitingFor: string | null;
   /** Whether the review may offer patch, minor and major (ReleaseView.onDroplet). */
   bumpable: boolean;
-  onRelease: (bump: ReleaseBump, notes: string) => void;
+  /** Whether the viewer may release to the Preview channel first. */
+  previewable: boolean;
+  onRelease: (bump: ReleaseBump, notes: string, preview: boolean) => void;
 }) {
   const t = useUiText();
   const date = useLocalDates();
@@ -477,6 +484,7 @@ function SectionCard({
         pending={pending}
         version={released?.version}
         bumpable={bumpable}
+        previewable={previewable}
         onRelease={onRelease}
       />
     </article>

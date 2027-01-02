@@ -41,6 +41,14 @@ export function compareVersions(a: string, b: string): number | null {
   return 0
 }
 
+/**
+ * Whether `installed` is new enough for a pack that needs Spoken `need`. A beta of that version is:
+ * the Preview channel lists a pack before the stable Spoken it needs is out.
+ */
+export function meetsSpoken(installed: string | undefined, need: string): boolean {
+  return !!installed && (compareVersions(installed.replace(/-.*$/, ''), need) ?? -1) >= 0
+}
+
 export function isPrerelease(v: string): boolean {
   const p = parse(v)
   return !!p && p.pre.length > 0

@@ -77,6 +77,7 @@ export default function ReleaseReview({
   pending,
   version,
   bumpable,
+  previewable = false,
   onRelease,
   reviewed,
 }: {
@@ -92,7 +93,8 @@ export default function ReleaseReview({
    */
   version: string | null | undefined;
   bumpable: boolean;
-  onRelease: (bump: ReleaseBump, notes: string) => void;
+  previewable?: boolean;
+  onRelease: (bump: ReleaseBump, notes: string, preview: boolean) => void;
   reviewed?: AsReviewed;
 }) {
   return (
@@ -104,11 +106,12 @@ export default function ReleaseReview({
           pending={pending}
           version={version}
           bumpable={bumpable}
+          previewable={previewable}
           reviewed={reviewed}
           onCancel={() => onOpenChange(false)}
-          onRelease={(bump, notes) => {
+          onRelease={(bump, notes, preview) => {
             onOpenChange(false);
-            onRelease(bump, notes);
+            onRelease(bump, notes, preview);
           }}
         />
       )}
@@ -122,6 +125,7 @@ function Review({
   pending: counted,
   version,
   bumpable,
+  previewable = false,
   reviewed,
   onCancel,
   onRelease,
@@ -131,9 +135,10 @@ function Review({
   pending: PendingView;
   version: string | null | undefined;
   bumpable: boolean;
+  previewable?: boolean;
   reviewed?: AsReviewed;
   onCancel: () => void;
-  onRelease: (bump: ReleaseBump, notes: string) => void;
+  onRelease: (bump: ReleaseBump, notes: string, preview: boolean) => void;
 }) {
   const place = usePlace();
   const date = useLocalDates();
@@ -433,7 +438,12 @@ function Review({
             <Button variant="ghost" onClick={onCancel}>
               {words.common.cancel}
             </Button>
-            <Button onClick={() => onRelease(bump, notes)}>
+            {previewable && (
+              <Button variant="outline" onClick={() => onRelease(bump, notes, true)}>
+                {t.releasePreview}
+              </Button>
+            )}
+            <Button onClick={() => onRelease(bump, notes, false)}>
               {pending.count + pending.textChanges > 0
                 ? fill(pending.count + pending.textChanges === 1 ? t.releaseOne : t.releaseMany, {
                     n: (pending.count + pending.textChanges).toLocaleString(),

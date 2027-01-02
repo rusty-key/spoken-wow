@@ -20,6 +20,7 @@ function ownView(run: ReleaseRun, names: Map<string, string>): RunView {
     state: run.state,
     kind: run.kind,
     own: true,
+    preview: run.preview,
     reviewNote: run.reviewNote,
     githubUrl: run.githubUrl,
     step: run.step,

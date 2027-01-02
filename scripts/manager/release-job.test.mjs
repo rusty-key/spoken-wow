@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { jobEnv, pruneRuns, runJob } from "./release-job.mjs";
+import { jobCommand, jobEnv, pruneRuns, runJob } from "./release-job.mjs";
 
 const temp = () => mkdtempSync(join(tmpdir(), "release-job-"));
 
@@ -177,4 +177,12 @@ test("pruning keeps the newest runs", async () => {
   assert.equal(existsSync(join(runs, "old")), false);
   assert.equal(existsSync(join(runs, "mid")), true);
   assert.equal(existsSync(join(runs, "new")), true);
+});
+
+test("a preview release and its withdrawal reach their commands", () => {
+  const [script, args] = jobCommand("/run", { section: "stories", lang: "enUS", stage: true, preview: true });
+  assert.equal(script, "release.mjs");
+  assert.ok(args.includes("--stage=/run/staged.json") && args.includes("--preview"));
+  assert.ok(!jobCommand("/run", { section: "stories", lang: "enUS", stage: true })[1].includes("--preview"));
+  assert.deepEqual(jobCommand("/run", { kind: "withdraw" }), ["cli.mjs", ["withdraw", "/run/input.json"]]);
 });

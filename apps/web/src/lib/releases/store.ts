@@ -26,6 +26,8 @@ import { isSettled, RELEASE_SECTIONS, type ReleaseBump, type ReleaseKind, type R
 export type StagedRelease = {
   version: string | null;
   notes?: string | null;
+  /** The Preview channel lists it, which its promotion and withdrawal undo. */
+  preview?: boolean;
   packs: Record<string, Record<string, unknown> & { rev: string; baseRev: string | null }>;
   languages: Record<string, unknown>;
 };
@@ -46,11 +48,13 @@ export type ReleaseRun = {
   bump: ReleaseBump | null;
   /** A release that uploads but lists nothing, for a site owner to review. */
   stage: boolean;
+  /** A staged release the Preview channel lists while it waits. */
+  preview: boolean;
   /** What the release tells players, markdown; null when the press wrote none. */
   notes: string | null;
   /** A staged release's entries once it reaches review, and a promote run's copy of them. */
   staged: StagedRelease | null;
-  /** A promote run's staged run. */
+  /** The staged run a promote lists, or a withdraw takes off the Preview channel. */
   promotes: string | null;
   reviewedBy: string | null;
   reviewedAt: Date | null;
@@ -81,7 +85,7 @@ export class RunGoneError extends Error {
 }
 
 export const COLUMNS = `"id", "kind", "teamId", (select t."slug" from "team" t where t."id" = "release_run"."teamId") as "teamSlug",
-                 "section", "lang", "state", "bump", "stage", "notes", "staged", "promotes", "reviewedBy", "reviewedAt", "reviewNote",
+                 "section", "lang", "state", "bump", "stage", "preview", "notes", "staged", "promotes", "reviewedBy", "reviewedAt", "reviewNote",
                  "githubRunId"::float8 as "githubRunId", "githubUrl",
                  "step", "error", "version", "requestedBy", "createdAt", "startedAt", "finishedAt"`;
 const ACTIVE = `"state" in ('dispatching', 'running')`;
@@ -130,6 +134,7 @@ export type NewRun = {
   requestedBy: string | null;
   bump?: ReleaseBump | null;
   stage?: boolean;
+  preview?: boolean;
   notes?: string | null;
   staged?: ReleaseRun["staged"];
   promotes?: string | null;
@@ -144,10 +149,10 @@ export type NewRun = {
 export async function insertRun(client: PoolClient, run: NewRun): Promise<ReleaseRun> {
   const insert = (state: ReleaseState) =>
     client.query<ReleaseRun>(
-      `insert into "release_run" ("kind", "teamId", "section", "lang", "state", "requestedBy", "bump", "stage", "staged", "promotes", "notes", "startedAt")
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, case when $5 = 'dispatching' then now() end) returning ${COLUMNS}`,
+      `insert into "release_run" ("kind", "teamId", "section", "lang", "state", "requestedBy", "bump", "stage", "staged", "promotes", "notes", "preview", "startedAt")
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, case when $5 = 'dispatching' then now() end) returning ${COLUMNS}`,
       [run.kind ?? "release", run.teamId, run.section, run.lang, state, run.requestedBy, run.bump ?? null,
-       run.stage ?? false, run.staged ? JSON.stringify(run.staged) : null, run.promotes ?? null, run.notes ?? null],
+       run.stage ?? false, run.staged ? JSON.stringify(run.staged) : null, run.promotes ?? null, run.notes ?? null, run.preview ?? false],
     );
   const queue = run.queue ?? true;
   const { rowCount: waiting } = queue
@@ -176,13 +181,14 @@ export async function startRun(
   {
     bump = "patch",
     stage = false,
+    preview = false,
     queue = true,
     notes = null,
-  }: { bump?: ReleaseBump; stage?: boolean; queue?: boolean; notes?: string | null } = {},
+  }: { bump?: ReleaseBump; stage?: boolean; preview?: boolean; queue?: boolean; notes?: string | null } = {},
 ): Promise<ReleaseRun> {
   const teamId = await teamOf(lang);
   return withTeam(ALL_TEAMS, async (client) => {
-    const run = await insertRun(client, { teamId, section, lang, requestedBy: userId, bump, stage, queue, notes });
+    const run = await insertRun(client, { teamId, section, lang, requestedBy: userId, bump, stage, preview, queue, notes });
     await recordActivity({ kind: "release.started", lang, actorId: userId, detail: { section }, team: teamId }, client);
     return run;
   });
@@ -286,6 +292,16 @@ async function settlePromoted(client: PoolClient, promote: ReleaseRun, state: Re
   if (rowCount) await keepNewestWaiting(client, promote);
 }
 
+/** A rejected preview that is still listed waits for review again with the reason, so it can be rejected again. */
+async function settleWithdrawn(client: PoolClient, withdraw: ReleaseRun, state: ReleaseState): Promise<void> {
+  if (state === "done") return;
+  const { rowCount } = await client.query(
+    `update "release_run" set "state" = 'awaiting_review', "error" = $2 where "id" = $1 and "state" = 'rejected'`,
+    [withdraw.promotes, `Taking it off the Preview channel failed: ${withdraw.error ?? "the withdrawal did not finish"}`],
+  );
+  if (rowCount) await keepNewestWaiting(client, withdraw);
+}
+
 /**
  * What settling a run of each kind does besides its own row, in the same transaction. A promotion
  * settles the staged run it lists; a promotion or delisting is recorded as the review that asked
@@ -295,6 +311,9 @@ const SETTLE: Record<ReleaseKind, (client: PoolClient, run: ReleaseRun, state: R
   release: (client, run, state) => recordFinish(run, state, client),
   promote: async (client, run, state) => {
     if (run.promotes) await settlePromoted(client, run, state);
+  },
+  withdraw: async (client, run, state) => {
+    if (run.promotes) await settleWithdrawn(client, run, state);
   },
   // The last delisting of a team being deleted deletes it.
   delist: (client, run) => settleDeletion(client, run),
@@ -378,7 +397,7 @@ export async function recentRuns(lang: Lang, limit: number): Promise<ReleaseRun[
   // A team can hold several languages, and a language no team owns reads as empty.
   return readAs<ReleaseRun>(
     lang,
-    `select ${COLUMNS} from "release_run" where "lang" = $1 and "kind" <> 'promote' order by "createdAt" desc limit $2`,
+    `select ${COLUMNS} from "release_run" where "lang" = $1 and "kind" not in ('promote', 'withdraw') order by "createdAt" desc limit $2`,
     [lang, limit],
   );
 }

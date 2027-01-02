@@ -1,4 +1,4 @@
-/** Needs DATABASE_URL and migrations through 0121. The job is never spawned, and no email is sent. */
+/** Needs DATABASE_URL and migrations through 0193. The job is never spawned, and no email is sent. */
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -207,6 +207,39 @@ describe("reject", () => {
     expect(presserMail()).toEqual([expect.objectContaining({ text: expect.stringContaining("Half the takes clip at the end.") })]);
     const activity = await systemRows<{ kind: string; teamId: string }>(`select "kind", "teamId" from "activity" where "kind" = 'release.rejected'`);
     expect(activity).toEqual([{ kind: "release.rejected", teamId: second }]);
+  });
+});
+
+describe("rejecting a version on the Preview channel", () => {
+  const previewed = async () => {
+    const id = await waiting();
+    await asSystem.query(`update "release_run" set "preview" = true where "id" = $1`, [id]);
+    return id;
+  };
+  const withdrawal = async () => (await systemRows<{ id: string; promotes: string }>(`select "id", "promotes" from "release_run" where "kind" = 'withdraw'`))[0];
+
+  it("queues its withdrawal, and stays rejected once that is done", async () => {
+    const id = await previewed();
+    await reject(id, owner.id, "Broken");
+    const run = await withdrawal();
+    expect(run.promotes).toBe(id);
+    expect(droplet.startDropletRun.mock.calls[0][0]).toMatchObject({ id: run.id, kind: "withdraw", staged: STAGED });
+    exits(run.id, 0, "==> withdrew SpokenPlacesAudio_frFR_second\n");
+    await syncActive();
+    expect((await row(id)).state).toBe("rejected");
+  });
+
+  it("waits again with the reason when the withdrawal fails, since testers still have it", async () => {
+    const id = await previewed();
+    await reject(id, owner.id, "Broken");
+    exits((await withdrawal()).id, 1, "error: network down\n");
+    await syncActive();
+    expect(await row(id)).toMatchObject({ state: "awaiting_review", error: "Taking it off the Preview channel failed: network down" });
+  });
+
+  it("queues none for a version only staged", async () => {
+    await reject(await waiting(), owner.id, "Broken");
+    expect(await withdrawal()).toBeUndefined();
   });
 });
 

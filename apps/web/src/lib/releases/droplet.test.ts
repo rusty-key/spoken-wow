@@ -84,7 +84,7 @@ describe("releasesClosedFor", () => {
 });
 
 describe("startDropletRun", () => {
-  const run = { id: "run-1", kind: "release" as const, section: "bosses", lang: "enUS", teamSlug: "english", bump: "minor" as const, stage: false, notes: "Fixed the *Deadmines*.", staged: null };
+  const run = { id: "run-1", kind: "release" as const, section: "bosses", lang: "enUS", teamSlug: "english", bump: "minor" as const, stage: false, preview: false, notes: "Fixed the *Deadmines*.", staged: null };
 
   beforeEach(() => {
     mkdirSync(join(shared, "release-tools"));
@@ -101,7 +101,7 @@ describe("startDropletRun", () => {
     expect(args).toContain(join(realpathSync(shared), "release-tools/scripts/manager/release-job.mjs"));
     expect(args.at(-1)).toBe(join(shared, "release-runs/run-1"));
     expect(JSON.parse(readFileSync(join(shared, "release-runs/run-1/job.json"), "utf8"))).toEqual({
-      kind: "release", section: "bosses", lang: "enUS", bump: "minor", team: "english", stage: false, notes: "Fixed the *Deadmines*.", icon: null, input: null,
+      kind: "release", section: "bosses", lang: "enUS", bump: "minor", team: "english", stage: false, preview: false, notes: "Fixed the *Deadmines*.", icon: null, input: null,
     });
     expect(Object.keys(options.env).sort()).toEqual(["HOME", "NODE_ENV", "PATH", "SPOKEN_RELEASE_ENV"]);
   });
@@ -112,6 +112,8 @@ describe("startDropletRun", () => {
 
   it("stages a release that asks to, and hands a promotion its entries", async () => {
     expect(jobOf({ ...run, stage: true })).toMatchObject({ kind: "release", stage: true, input: null });
+    expect(jobOf({ ...run, stage: true, preview: true })).toMatchObject({ stage: true, preview: true });
+    expect(jobOf({ ...run, kind: "withdraw", staged: { version: null, packs: {}, languages: {} } }).input).toEqual({ version: null, packs: {}, languages: {} });
     const staged = { version: "1.0.0", packs: { SpokenBossesAudio_x: { rev: "r" } }, languages: {} };
     await startDropletRun({ ...run, kind: "promote", staged }, fakeSpawn(0));
     // A promotion lists the staged entries, which carry the notes already.

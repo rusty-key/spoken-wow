@@ -73,9 +73,10 @@ export type DropletJob = {
   teamSlug: string;
   bump: ReleaseBump | null;
   stage: boolean;
+  preview: boolean;
   /** A release's notes for players, which the packs it lists carry on the channel. */
   notes: string | null;
-  /** A promote's staged release, which it lists. */
+  /** The staged release a promote lists or a withdraw takes off the Preview channel. */
   staged: unknown;
   /** The team's icon a release builds with (recordIcon); null for the default. */
   icon?: Buffer | null;
@@ -90,9 +91,10 @@ export function jobOf(run: DropletJob) {
     bump: run.bump ?? "patch",
     team: run.teamSlug,
     stage: run.stage,
+    preview: run.preview,
     notes: run.kind === "release" ? run.notes : null,
     icon: run.icon?.toString("base64") ?? null,
-    input: run.kind === "promote" ? run.staged : null,
+    input: run.kind === "promote" || run.kind === "withdraw" ? run.staged : null,
   };
 }
 

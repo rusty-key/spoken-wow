@@ -65,6 +65,8 @@ export interface ChannelPackV2 extends ChannelPack, PackClients {
   icon?: string
   /** The team's donation page; absent when the channel names none. */
   donation?: string
+  /** Set by withPreview on an entry only the Preview channel lists. */
+  preview?: true
 }
 export interface ChannelIndexV2 {
   generatedAt: string
@@ -329,6 +331,10 @@ function indexV2File(dataPath: string): string {
   return path.join(dataPath, 'channel-index-v2.json')
 }
 
+function previewFile(dataPath: string): string {
+  return path.join(dataPath, 'channel-index-preview.json')
+}
+
 function manifestFile(dataPath: string, packId: string, rev: string): string {
   return path.join(dataPath, 'manifests', `${packId}-${rev}.json`)
 }
@@ -399,6 +405,38 @@ export async function fetchIndex(
   } catch (err) {
     log('Voice pack index:', err)
     return { index: known(), offline: true, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+export function loadCachedPreview(dataPath: string, publicKey?: string): ChannelIndexV2 | null {
+  return readCached(previewFile(dataPath), (s) => parseIndexV2(s, () => undefined), publicKey)
+}
+
+/**
+ * index-preview.json: index-v2.json's shape, with the packs only the Preview channel lists. Null when
+ * the channel has none. Never rejects: with no usable answer `current` stands, since a broken preview
+ * must not take the released packs away.
+ */
+export async function fetchPreview(dataPath: string, opts: ChannelOptions, current: () => ChannelIndexV2 | null): Promise<ChannelIndexV2 | null> {
+  try {
+    const raw = await getText(`${opts.baseUrl ?? PACKS_BASE_URL}index-preview.json`, opts, 'may-be-missing')
+    if (raw !== null) return settle(previewFile(dataPath), raw, parseIndexV2(openEnvelope(raw, opts.publicKey)), current(), 'same')
+    fs.rmSync(previewFile(dataPath), { force: true })
+    return null
+  } catch (err) {
+    log('Preview voice pack index:', err)
+    return current()
+  }
+}
+
+/** The released packs with each newer one from the preview over them; `stable` itself when none is newer. */
+export function withPreview(stable: ChannelIndexV2, preview: ChannelIndexV2 | null): ChannelIndexV2 {
+  const newer = Object.entries(preview?.packs ?? {}).filter(([id, pack]) => !stable.packs[id] || pack.rev > stable.packs[id].rev)
+  if (!preview || newer.length === 0) return stable
+  return {
+    ...stable,
+    packs: { ...stable.packs, ...Object.fromEntries(newer.map(([id, pack]) => [id, { ...pack, preview: true as const }])) },
+    languages: { ...preview.languages, ...stable.languages }
   }
 }
 
