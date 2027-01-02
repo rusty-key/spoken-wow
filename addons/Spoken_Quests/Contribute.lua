@@ -776,8 +776,8 @@ end
 -- What an NPC says in chat after a quest comes with the window gone and, on Forever, with no GUID. So
 -- the window's NPC is noted while it is open, and recognised by name for a while after.
 
--- The quest windows last opened, newest first: { questID, opened }, with { npcID, name, title, fields }
--- where a creature's.
+-- The quest windows last opened, newest first: { questID, page, opened, settled }, with { npcID, name,
+-- title, fields } where a creature's. `settled` once the quest ID is certain.
 local questWindows = {}
 local WINDOWS_KEPT = 10
 -- Classic can open a window before GetQuestID changes, so the ID is read again after this long.
@@ -785,15 +785,16 @@ local SETTLE_SECONDS = 0.2
 -- The quests just accepted or turned in, newest first: { questID, moment, npc, expires }.
 local expected = {}
 
---- Remember the NPC whose quest window is open. Creatures only: nothing else speaks in chat.
-function Contribute:NoteQuestNPC()
+--- Remember the NPC whose quest window is open, on the page the event `page` opens. Creatures only:
+--- nothing else speaks in chat.
+function Contribute:NoteQuestNPC(page)
     if not CoreIsCurrent() then
         return
     end
     local function QuestID()
         return GetQuestID and NotSecret(GetQuestID()) or 0
     end
-    local window = { questID = QuestID(), opened = GetTime() }
+    local window = { questID = QuestID(), page = page, opened = GetTime() }
     local npcID, name = NPCID(), Utils:GetNPCName()
     if npcID and name and not SharedByPlayer() and NPCKind() == "creature" then
         window.npcID, window.name, window.title = npcID, name, QuestTitle()
@@ -805,11 +806,11 @@ function Contribute:NoteQuestNPC()
     questWindows[WINDOWS_KEPT + 1] = nil
     Addon:ScheduleTimer(function()
         -- Not EventOnScreen, which holds a page to the first ID read, the one in doubt. A reward page
-        -- can answer with the next quest's ID, so there only a missing ID is replaced.
-        local event, questID = OpenPage(), QuestID()
-        if questWindows[1] == window and event and questID > 0
-            and (event ~= Enums.SoundEvent.QuestComplete or window.questID == 0) then
-            window.questID, window.title = questID, QuestTitle()
+        -- can answer with the next quest's ID, so one that changed there waits for the turn-in.
+        local questID = QuestID()
+        if questWindows[1] == window and not window.settled and OpenPage() and questID > 0
+            and (page ~= "QUEST_COMPLETE" or window.questID == 0 or window.questID == questID) then
+            window.questID, window.title, window.settled = questID, QuestTitle(), true
         end
     end, SETTLE_SECONDS)
 end
@@ -821,6 +822,20 @@ local function WindowOf(questID)
             return window.npcID and window or nil
         end
     end
+end
+
+--- `questID`, named `title`, was accepted or turned in from `page`: the window just opened there is its
+--- own, where the ID read from it is in doubt. An addon that accepts at once closes it before it settles.
+function Contribute:SettleQuestWindow(page, questID, title)
+    local newest, known = questWindows[1], WindowOf(questID)
+    if not (questID and newest) or newest.settled or newest.page ~= page
+        or known and known.settled and known.page == page then
+        return
+    end
+    if newest.questID ~= questID then
+        newest.questID, newest.title = questID, title or ""
+    end
+    newest.settled = true
 end
 
 function Contribute:QuestNPC(questID)

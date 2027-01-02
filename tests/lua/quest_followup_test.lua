@@ -763,6 +763,42 @@ stub.FireEvent("QUEST_TURNED_IN", 900)
 Say("Be careful out there.", "Creature-0-0-0-0-777-0")
 Expect("...which leaves that quest its own NPC", (Gathered()[1] or ""):match("\nnpc=(%d+) "), "777")
 
+--- Open `quest`'s window while GetQuestID still answers `stale`, and act on it `after` seconds.
+local function ActOnStale(quest, stale, page, panel, event, after, npcID)
+    stub.Advance(31)
+    Gather:Clear()
+    world.questID, world.npcGUID, world.npcName = stale, "Creature-0-0-0-0-" .. npcID .. "-0", "Marshal Test"
+    stub.ShowPanel(panel)
+    stub.FireEvent(page)
+    if after > 0 then
+        stub.Advance(0.1)
+        world.questID = quest
+        stub.Advance(after)
+    end
+    world.questID, world.npcGUID, world.npcName = 0, nil, nil
+    stub.ShowPanel(nil)
+    QuestEvent(event, quest)
+    Say("Be careful out there.", nil)
+    local sent = Gathered()[1] or ""
+    return (sent:match("\nquest=(%d+)\n") or "none") .. " " .. (sent:match("\nnpc=(%d+) ") or "none")
+end
+Expect("an addon accepting at once, before the quest ID is known, keeps the NPC",
+    ActOnStale(910, 0, "QUEST_DETAIL", "QuestFrameDetailPanel", "QUEST_ACCEPTED", 0, 501), "910 501")
+Expect("...or while it is the last quest's",
+    ActOnStale(911, 910, "QUEST_DETAIL", "QuestFrameDetailPanel", "QUEST_ACCEPTED", 0, 502), "911 502")
+Expect("a reward window opened with the last quest's ID is the turn-in's, not the giver's",
+    ActOnStale(910, 911, "QUEST_COMPLETE", "QuestFrameRewardPanel", "QUEST_TURNED_IN", 3, 503), "910 503")
+stub.Advance(31)
+Gather:Clear()
+QuestEvent("QUEST_ACCEPTED", 912)
+Say("Be careful out there.", nil)
+Expect("a quest accepted with no window takes no other quest's NPC", #Gathered(), 0)
+Offer(913)
+Offer(914)
+QuestEvent("QUEST_ACCEPTED", 914)
+Say("Be careful out there.", nil)
+Expect("two windows in a row leave the accept the newest", (Gathered()[1] or ""):match("\nquest=(%d+)\n"), "914")
+
 ---------------------------------------------------------------- after several quests of one NPC
 Finish(900, "QUEST_TURNED_IN")
 Say("The Light go with you, Tester.", nil)
