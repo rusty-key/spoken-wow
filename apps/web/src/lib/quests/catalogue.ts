@@ -89,7 +89,7 @@ async function stampOf(game: Game, lang: Lang): Promise<string> {
   // than the lines': a Retail team reads Classic's corpus for its default flavors.
   const team = await teamOrEnglish(lang);
   // Speakers and NPCs are every language's, so every catalogue moves when any of them do, and so
-  // do English NPC names, which name another language's speakers (SPEAKER_NAME). Another language
+  // do English NPC names, which name every speaker (speakerName). Another language
   // also reads English's rows for display, and its own names.
   const english = `${versionStamp(tableOf(game, "quest_line"), `"lang" = '${BASE_LANG}'`)} || '/' || ${speakerStamp(game, await gameOfTeam(team))} || '/' ||
     ${versionStamp(tableOf(game, "entity_name"), `"lang" = '${BASE_LANG}' and "kind" in ('creature', 'gameobject', 'item')`)}`;
@@ -105,11 +105,11 @@ async function stampOf(game: Game, lang: Lang): Promise<string> {
 }
 
 /**
- * A speaker row keeps the name its client showed, so one another language wrote names the NPC in
- * that language. The NPC's English name stands in for it where English has one. An English row
- * is written with no name when English has none yet, and then shows any language's.
+ * The NPC's current English name, which a moderator can correct. A speaker row's own name is the
+ * one its client showed, in that client's language and never updated, so it only stands in where
+ * English has none, before any other language's.
  */
-const speakerName = (game: Game) => `case when r."lang" = '${BASE_LANG}' and r."npcName" <> '' then r."npcName" else coalesce(
+const speakerName = (game: Game) => `coalesce(
     (select en."name" from ${tableOf(game, "entity_name")} en
       where en."kind" = r."npcType" and en."entityId" = r."npcId"::text
         and en."lang" = '${BASE_LANG}' and en."isCurrent"),
@@ -117,7 +117,7 @@ const speakerName = (game: Game) => `case when r."lang" = '${BASE_LANG}' and r."
     (select o."name" from ${tableOf(game, "entity_name")} o
       where o."kind" = r."npcType" and o."entityId" = r."npcId"::text and o."isCurrent"
       order by o."lang" limit 1),
-    'npc ' || r."npcId") end`;
+    'npc ' || r."npcId")`;
 
 /**
  * Who speaks each line, whichever language wrote the speaker: a speaker is a fact about the

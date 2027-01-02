@@ -185,3 +185,12 @@ def test_a_speaker_the_site_could_not_name_in_english_takes_its_english_name_onc
                 {"one": str(QUEST + 1), "two": str(QUEST + 2)})
     names = [(row[1], row[2]) for row in _speaker_rows(cur) if row[9] == f"q:{QUEST}:accept"]
     assert names == [(QUEST + 1, "English Name"), (QUEST + 2, "Deutscher Name")]
+
+
+def test_an_english_speaker_is_exported_under_the_npcs_current_english_name(cur):
+    line(cur, f"q:{QUEST}:accept")
+    speaker(cur, f"q:{QUEST}:accept", "enUS", 0, QUEST + 1)
+    cur.execute("""delete from "entity_name" where "kind" = 'creature' and "entityId" = %s""", (str(QUEST + 1),))
+    cur.execute("""insert into "entity_name" ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name")
+                   values ('creature', %s, 'enUS', 1, true, 'edited', 'Renamed Speaker')""", (str(QUEST + 1),))
+    assert [row[2] for row in _speaker_rows(cur) if row[9] == f"q:{QUEST}:accept"] == ["Renamed Speaker"]
