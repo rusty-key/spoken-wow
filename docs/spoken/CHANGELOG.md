@@ -4,6 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Quest narration captions fill in your character's name and gendered dialogue.** *([anon1231823](https://github.com/anon1231823))*
 - **Quest dialogue in Azeroth's Compendium and captions now hides voice cues.** *([anon1231823](https://github.com/anon1231823))*
 - **More voiced greetings play,** such as Varimathras's in Korean. *([eungkyu](https://github.com/eungkyu))*
 - **With the controller UI on, clicking a dropdown in Spoken's settings opens a single list.** So does

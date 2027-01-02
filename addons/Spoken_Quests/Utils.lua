@@ -242,6 +242,7 @@ end
 ---@param text string
 ---@return string
 function Utils:FillPlayerTokens(text)
+    if not text:find("$", 1, true) then return text end
     local name = UnitName and UnitName("player") or ""
     local class = UnitClass and UnitClass("player") or ""
     local race = UnitRace and UnitRace("player") or ""

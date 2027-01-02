@@ -1180,11 +1180,29 @@ do
     Expect("...or rewriting the pack", testPack.TextByFileName["7-complete"], marked)
     Spoken:StopAll()
     testPack.TextByFileName = nil
-    -- A Spanish client, its Spanish pack with no recording of a line but its words: those, not
-    -- the English.
     stub.SetLocale("esMX")
     local packLanguage = testPack.METADATA.Language
     testPack.METADATA.Language = "esMX"
+    local playerSex = stub.world.playerSex
+    local caption = "¡$Gbienvenido:bienvenida;, $N!$BHasta luego, $gamigo:amiga;."
+    testPack.TextByFileName = { ["7-complete"] = caption }
+    for sex, expected in ipairs({
+        "¡bienvenido, Tester!\nHasta luego, amigo.",
+        "¡bienvenida, Tester!\nHasta luego, amiga.",
+    }) do
+        stub.world.playerSex = sex + 1
+        Click("Kobold Camp Cleanup")
+        Expect("the Compendium page fills player tokens for reader " .. sex, PartOf(L.QUEST_PART_COMPLETE).text, expected)
+        handInPlay.scripts.OnClick(handInPlay)
+        local clip = Spoken:GetCurrent()
+        Expect("the narration window fills the same tokens for reader " .. sex,
+            _G.SpokenEnv.Transcript:TextFor(clip), expected)
+        Spoken:StopAll()
+    end
+    Expect("captioning leaves the stored pack text intact", testPack.TextByFileName["7-complete"], caption)
+    stub.world.playerSex = playerSex
+    testPack.TextByFileName = nil
+
     testPack.LineTextByFileName = { ["60-accept"] = "Hola, $N." }
     Click("Kobold Candles")
     Expect("a line no pack recorded shows the words its pack in the client's language carries",
