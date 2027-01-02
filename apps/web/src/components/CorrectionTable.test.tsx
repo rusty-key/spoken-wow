@@ -188,7 +188,7 @@ const splittable: CorrectionRow = {
   readerGender: "m",
 };
 
-test("a split asks which side theirs is, with the reader's gender first and focused", async () => {
+test("a split asks which side theirs is, with the reader's gender first", async () => {
   const user = userEvent.setup();
   render(<CorrectionTable source="quests" initial={[splittable]} />);
   await user.click(screen.getByRole("button", { name: "Split by gender…" }));
@@ -198,11 +198,37 @@ test("a split asks which side theirs is, with the reader's gender first and focu
     "Theirs for male players · the reader's gender",
     "Theirs for female players",
   ]);
-  expect(document.activeElement).toBe(sides[0]);
 
   fetchMock.mockResolvedValueOnce(Response.json({ contribution: { text: row.after } }));
   await user.click(sides[1]);
   expect(sent(0)).toMatchObject({ id: 7, lineId: "q:197:progress", variant: 0, split: "f" });
+});
+
+test("retyping the player's text keeps the focus while the split choices come and go", async () => {
+  const user = userEvent.setup();
+  render(<CorrectionTable source="quests" initial={[splittable]} />);
+  await user.click(screen.getByRole("button", { name: "Split by gender…" }));
+  await user.click(screen.getByRole("button", { name: "Edit text" }));
+  const draft = screen.getByLabelText<HTMLTextAreaElement>("The player's text");
+  await user.clear(draft);
+  expect(screen.queryByRole("button", { name: /^Theirs for/ })).toBeNull();
+  await user.type(draft, "Hola, cazador.");
+  expect(screen.getAllByRole("button", { name: /^Theirs for/ })).toHaveLength(2);
+  expect(draft.value).toBe("Hola, cazador.");
+  expect(document.activeElement).toBe(draft);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("a correction dropped with its split choices open reopens with them closed", async () => {
+  const user = userEvent.setup();
+  render(<CorrectionTable source="quests" initial={[splittable]} />);
+  await user.click(screen.getByRole("button", { name: "Split by gender…" }));
+  fetchMock.mockImplementation(async () => Response.json({ contribution: {} }));
+  await user.click(screen.getByRole("button", { name: "Drop…" }));
+  await user.click(document.querySelector<HTMLButtonElement>(".bs-drop .bs-reason")!);
+  await user.click(await screen.findByRole("button", { name: "Reopen" }));
+  await screen.findByRole("button", { name: "Split by gender…" });
+  expect(screen.queryByRole("button", { name: /^Theirs for/ })).toBeNull();
 });
 
 test("where a split is possible, another wording is still added in one click", async () => {

@@ -605,8 +605,7 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .bs-choices .bs-reason {
   background: var(--background);
 }
-.bs-choices .bs-reason:hover,
-.bs-choices .bs-reason:focus {
+.bs-choices .bs-reason:hover {
   background: rgba(46, 160, 67, 0.2);
 }
 .bs-refusal {

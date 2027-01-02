@@ -1491,7 +1491,7 @@ const koKR: Dictionary = {
     takeAsPage: "플레이어의 텍스트를 이 페이지의 문구로 채택",
     addAsWording: "우리 텍스트를 유지하고 플레이어의 텍스트를 이 장면의 또 다른 표현으로 추가",
     showMore: "{m}개 중 {n}개 더 보기",
-    replaceOurs: "우리 것으로 바꾸기",
+    replaceOurs: "우리 것을 교체",
     splitByGender: "성별로 나누기…",
     splitHow: "어떤 플레이어에게 제보한 것을 들려줄까요? 나머지는 우리 것을 그대로 듣습니다.",
     splitTitle: "{ours} 플레이어에게는 우리 것, {theirs} 플레이어에게는 제보한 것:\n{text}",

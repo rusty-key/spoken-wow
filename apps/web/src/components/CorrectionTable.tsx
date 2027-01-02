@@ -134,7 +134,6 @@ export default function CorrectionTable({
   const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
   const inFlight = useRef(new Set<number>());
   const [droppingId, setDroppingId] = useState<number | null>(null);
-  /** The row whose Split by gender choices are open. */
   const [splittingId, setSplittingId] = useState<number | null>(null);
   const [placingId, setPlacingId] = useState<number | null>(null);
   const [reasonsOf, setReasonsOf] = useState<Record<number, string>>({});
@@ -221,7 +220,7 @@ export default function CorrectionTable({
   const resolve = useCallback(
     async (id: number, next: ContributionStatus, as?: Extra): Promise<boolean> => {
       const ok = (await held(id, () => send(id, next, as))) ?? false;
-      if (ok && next === "accepted") {
+      if (ok) {
         setDroppingId((open) => (open === id ? null : open));
         setSplittingId((open) => (open === id ? null : open));
       }
@@ -294,14 +293,11 @@ export default function CorrectionTable({
         const editing = drafts[row.id] !== undefined;
         const sideless = picked[row.id] === undefined && needsSide(row.wordings, chosen, after);
         const classWord = classWordOf(row);
-        // A speaker still saving would refuse another wording as unset.
+        // The server refuses another wording until the row's speaker is saved.
         const hold = busy.has(row.id) || answers.busyId === row.id;
         const dropping = droppingId === row.id && current === "new";
         const splits = current === "new" ? splitsOf(wording, after) : null;
         const chooser = splittingId === row.id ? splits : null;
-        const addAsWording = () => void resolve(row.id, "accepted", { as: "wording", ...editOf(row) });
-        const splitAs = (theirsFor: ReaderGender) =>
-          void resolve(row.id, "accepted", { lineId: wording.lineId, variant: wording.variant, split: theirsFor, ...editOf(row) });
         const refusal = refusals[row.id];
         const questLine = row.quest ? <QuestLine quest={row.quest} /> : null;
         const retry = refusal?.retry;
@@ -430,7 +426,13 @@ export default function CorrectionTable({
                     </button>
                   ) : null}
                   {source === "quests" ? (
-                    <button type="button" className="bs-btn" disabled={hold} title={t.corrections.addAsWording} onClick={addAsWording}>
+                    <button
+                      type="button"
+                      className="bs-btn"
+                      disabled={hold}
+                      title={t.corrections.addAsWording}
+                      onClick={() => void resolve(row.id, "accepted", { as: "wording", ...editOf(row) })}
+                    >
                       {t.corrections.addWording}
                     </button>
                   ) : null}
@@ -464,9 +466,7 @@ export default function CorrectionTable({
                     onOpenChange={(open) => setDroppingId(open ? row.id : null)}
                     onPick={(why) => {
                       void resolve(row.id, "rejected", { reason: why }).then((ok) => {
-                        if (!ok) return;
-                        setDroppingId(null);
-                        setReasonsOf((all) => ({ ...all, [row.id]: why }));
+                        if (ok) setReasonsOf((all) => ({ ...all, [row.id]: why }));
                       });
                     }}
                   >
@@ -539,9 +539,8 @@ export default function CorrectionTable({
                     type="button"
                     className="bs-reason"
                     disabled={hold}
-                    autoFocus={row.readerGender === side}
                     title={fill(t.corrections.splitTitle, { ours: sexWord(t, otherGender(side)), theirs: sexWord(t, side), text: chooser[side] })}
-                    onClick={() => splitAs(side)}
+                    onClick={() => void resolve(row.id, "accepted", { ...fixOf(row), split: side })}
                   >
                     {fill(row.readerGender === side ? t.corrections.theirsForReader : t.corrections.theirsFor, { gender: sexWord(t, side) })}
                   </button>

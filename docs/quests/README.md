@@ -528,7 +528,7 @@ our line is one plain line that only the other gender has seen, a correction fro
 gender may be the other side of a `$G` the line lost, or may be a plain fix the other gender
 never got to send. The corrections tab offers **Split by gender…** on any plain line for the
 moderator to weigh against Replace ours, and shows which genders have read each text. It asks which
-players get theirs, with the reader's gender first and focused, and the others keep ours: each run
+players get theirs, with the reader's gender first, and the others keep ours: each run
 of words they differ in is written as a `$G` branch, in any language (`compare.ts` `genderSplit`).
 It is not offered where one text only adds words to the other or a differing run crosses a
 sentence's end, which a branch cannot hold. The choice sends only the side (`split`); the server
