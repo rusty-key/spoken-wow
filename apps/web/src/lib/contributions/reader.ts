@@ -223,15 +223,29 @@ const RACE_WORDS = new Map<string, readonly string[]>([
   ["塑風者天裔精靈", ["天裔精靈"]],
   ["고등 마법원 스카이본", ["스카이본"]],
   ["바람구체자 스카이본", ["스카이본"]],
+  ["Cielonato Formavientos", ["Cielonato"]],
+  ["Cielonata Formavientos", ["Cielonata"]],
+  ["Cielonato de la Orden Eminente", ["Cielonato"]],
+  ["Cielonata de la Orden Eminente", ["Cielonata"]],
+  ["Cielonato de la Suma Orden", ["Cielonato"]],
+  ["Cielonata de la Suma Orden", ["Cielonata"]],
+  ["Celonato Moldavento", ["Celonato"]],
+  ["Celonata Moldavento", ["Celonata"]],
+  ["Celonato da Alta Ordem", ["Celonato"]],
+  ["Celonata da Alta Ordem", ["Celonata"]],
+  ["Éolide sculpte-vents", ["Éolide"]],
+  ["Éolide de l’Ordre suprême", ["Éolide"]],
+  ["Небеснорожденный из Ваятелей ветра", ["Небеснорожденный"]],
+  ["Небеснорожденный из Высшего ордена", ["Небеснорожденный"]],
 ]);
 
 /**
- * Whether a race's short word may be the reader. Not on a Korean page: the pages write 스카이본 as
- * their own word (스카이본 군도, the Skyborne Isles), and a particle or a space follows it there as
- * it follows an address, so no boundary tells the two apart.
+ * Whether a race's short word may be the reader. On a page, only in Chinese, whose strict boundary
+ * tells an address from the word in prose: elsewhere a page writes it as its own word (스카이본 군도,
+ * the Skyborne Isles) with the same particle or space after it.
  */
 function takesShortRace(envelope: Envelope): boolean {
-  return !(envelope.source === "readables" && envelope.fields.locale === "koKR");
+  return envelope.source !== "readables" || strictClass(envelope);
 }
 
 /**
@@ -263,7 +277,7 @@ function swapsOf(fields: Record<string, string>, tokens: boolean, strict = false
   const race = readerFact(fields, "readerRace");
   const words = tokens && shortRace ? RACE_WORDS.get(race ?? "") : undefined;
   if (words) {
-    for (const word of words) swaps.push({ word, token: "$R", kind: "race", strict });
+    for (const word of words) addCased(word, "race", "$R", "$r", true);
     // The other branch's name holds one of these words too, and the loose boundary would take the
     // rest of it as the reader: 塑风者天裔的长老 is one name, not 塑风者$R的长老.
     for (const name of RACE_WORDS.keys()) if (name !== race) swaps.push({ word: name, token: name, kind: "race", strict });

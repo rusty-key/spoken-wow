@@ -224,6 +224,23 @@ describe("a race a Chinese line names by a shorter word", () => {
     expect(detemplated(gossip("你好，天裔精靈。", { locale: "zhTW", readerRace }))).toBe("你好，$R。");
   });
 
+  it.each([
+    ["esES", "Cielonato Formavientos", "cielonato"],
+    ["esES", "Cielonata de la Orden Eminente", "cielonata"],
+    ["esMX", "Cielonato de la Suma Orden", "cielonato"],
+    ["ptBR", "Celonato Moldavento", "celonato"],
+    ["ptBR", "Celonata da Alta Ordem", "celonata"],
+    ["frFR", "Éolide sculpte-vents", "éolide"],
+    ["frFR", "Éolide de l’Ordre suprême", "éolide"],
+    ["ruRU", "Небеснорожденный из Ваятелей ветра", "небеснорожденный"],
+  ])("is the short word in %s to a client answering %s", (locale, readerRace, word) => {
+    const capital = word[0].toUpperCase() + word.slice(1);
+    const as = { locale, readerRace };
+    expect(detemplated(gossip(`Ah, ${word}. ${capital}!`, as))).toBe("Ah, $r. $R!");
+    expect(detemplated(gossip(`Ah, ${readerRace}.`, as))).toBe("Ah, $R.");
+    expect(detemplated(page(`Ah, ${word}.`, as))).toBe(`Ah, ${word}.`);
+  });
+
   it("is the reader on a page when a pause surrounds it", () => {
     expect(detemplated(page("你好，天裔。"))).toBe("你好，$R。");
   });

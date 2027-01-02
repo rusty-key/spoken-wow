@@ -152,6 +152,12 @@ Expect("a voiced line in other words is gathered", Gather:Count(), 4)
 Expect("...as shown, with who read it beside it, for the site to put the token back",
     ((_G.SpokenContributionsDB.Lines[4] or {}).envelope or ""):find("\nreader=Tester\n.*Kill seven of them, Tester%.") ~= nil, true)
 Expect("...and offers no Contribute button, since it plays", VoiceOver.ContributeButton.button:IsShown(), false)
+_G.SpokenQuestsText[9124].accept = "<She nods.>$B$BWelcome."
+local function KnownInEnglish(text)
+    return VoiceOver.DataModules:IsTextKnown({ event = VoiceOver.Enums.SoundEvent.QuestAccept, questID = 9124, text = text })
+end
+Expect("an English stage direction as shipped is known", KnownInEnglish("<She nods.>\n\nWelcome."), true)
+Expect("...and in other words is changed, since it is voiced", KnownInEnglish("<She looks away.>\n\nWelcome."), false)
 _G.SpokenQuestsText = questText
 
 -- A client in another language compares with the text Spoken ships in it, progress text included.
@@ -251,6 +257,9 @@ do
         { "zhTW", 96, "塑風者天裔精靈", "你好，$R。", "你好，天裔精靈。", "你好，朋友。" },
         { "esES", 96, "Cielonato Formavientos", "Hola, $r. Ven.", "Hola, cielonata. Ven.", "Hola, amiga. Ven." },
         { "esMX", 96, "Cielonato Formavientos", "Hola, $r. Ven.", "Hola, cielonato. Ven.", "Hola, amigo. Ven." },
+        { "ptBR", 95, "Celonata da Alta Ordem", "Vem, $r. Anda.", "Vem, celonata. Anda.", "Vem, amiga. Anda." },
+        { "frFR", 95, "Éolide de l’Ordre suprême", "Salut, $r. Viens.", "Salut, éolide. Viens.", "Salut, ami. Viens." },
+        { "ruRU", 96, "Небеснорожденный из Ваятелей ветра", "Привет, $R. Садись.", "Привет, Небеснорожденный. Садись.", "Привет, друг. Садись." },
     }) do
         local text, short, other
         client, world.playerRaceID, world.playerRace, text, short, other = unpack(case)

@@ -799,13 +799,17 @@ end
 -- The races whose UnitRace is longer than the word the game's lines say: the High Order and the
 -- Windshaper Skyborne.
 local SKYBORNE = { [95] = true, [96] = true }
--- That word by client language. One with no entry has every such line collected for a Skyborne.
+-- That word by client language. German has none: its lines say the whole name. Both cases where
+-- string.lower leaves the capital as it is.
 local SKYBORNE_WORDS = {
     koKR = { "스카이본" },
     zhCN = { "天裔" },
     zhTW = { "天裔精靈" },
     esES = { "Cielonato", "Cielonata" },
     esMX = { "Cielonato", "Cielonata" },
+    ptBR = { "Celonato", "Celonata" },
+    frFR = { "Éolide", "éolide" },
+    ruRU = { "Небеснорожденный", "небеснорожденный" },
 }
 
 --- The words the game may say for this player's race: UnitRace's answer, and any shorter one.
@@ -821,7 +825,7 @@ end
 
 -- Languages whose text keeps the game's stage directions ("<He nods.>") and voices them, so a change
 -- in one counts. Elsewhere the import leaves most out of the text, though the window shows them.
-local KEEPS_DIRECTIONS = { koKR = true }
+local KEEPS_DIRECTIONS = { enUS = true, koKR = true }
 
 --- `text` less its stage directions where the language's text may lack them; whole where nothing else
 --- is left to compare.
