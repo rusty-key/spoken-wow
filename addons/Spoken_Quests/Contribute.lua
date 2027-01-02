@@ -773,39 +773,62 @@ end
 -- Forever, with no GUID in the event. So the window's NPC is noted while it is open, and for a
 -- while after the player's own accept or turn-in what an NPC of that name says is taken as theirs.
 
--- questID -> { npcID, name, title, fields, opened } of the window it was last seen in.
-local questNPC = {}
+-- The quest windows last opened, newest first: { questID, opened }, with { npcID, name, title, fields }
+-- where a creature's.
+local questWindows = {}
+local WINDOWS_KEPT = 10
+-- Classic can open a window before GetQuestID changes, so the ID is read again after this long.
+local SETTLE_SECONDS = 0.2
 -- The quests just accepted or turned in, newest first: { questID, moment, npc, expires }.
 local expected = {}
 
+local function QuestTitle()
+    return GetTitleText and NotSecret(GetTitleText()) or ""
+end
+
 --- Remember the NPC whose quest window is open. Creatures only: nothing else speaks in chat.
 function Contribute:NoteQuestNPC()
-    local questID = GetQuestID and NotSecret(GetQuestID())
+    if not CoreIsCurrent() then
+        return
+    end
+    local window = { questID = GetQuestID and NotSecret(GetQuestID()), opened = GetTime() }
     local npcID, name = NPCID(), UnitName and NotSecret(UnitName("npc"))
-    if not (questID and questID > 0 and CoreIsCurrent()) then
-        return
+    if npcID and name and not SharedByPlayer() and NPCKind() == "creature" then
+        window.npcID, window.name, window.title = npcID, name, QuestTitle()
+        window.fields = { { "npc", NPCField() } }
+        -- No displays: they cost model work, and the quest's own lines carry them.
+        Observations(window.fields, true)
     end
-    if not (npcID and name) or SharedByPlayer() or NPCKind() ~= "creature" then
-        questNPC[questID] = nil
-        return
+    table.insert(questWindows, 1, window)
+    questWindows[WINDOWS_KEPT + 1] = nil
+    Addon:ScheduleTimer(function()
+        local event, _, questID = EventOnScreen()
+        if questWindows[1] == window and event and questID > 0 then
+            window.questID, window.title = questID, QuestTitle()
+        end
+    end, SETTLE_SECONDS)
+end
+
+--- The window `questID` was last seen in, or nil where that was not a creature's.
+local function WindowOf(questID)
+    for _, window in ipairs(questWindows) do
+        if window.questID == questID then
+            return window.npcID and window or nil
+        end
     end
-    local fields = { { "npc", NPCField() } }
-    -- No displays: they cost model work, and the quest's own lines carry them.
-    Observations(fields, true)
-    questNPC[questID] = { npcID = npcID, name = name, title = GetTitleText and NotSecret(GetTitleText()) or "",
-        fields = fields, opened = GetTime() }
 end
 
 --- The creature whose window `questID` was last seen in, or nil.
 function Contribute:QuestNPC(questID)
-    return questNPC[questID] and questNPC[questID].npcID
+    local window = WindowOf(questID)
+    return window and window.npcID
 end
 
 --- The player accepted or turned in `questID`: `moment` is "accept" or "complete", and `lasts` how
 --- long the quest's known script runs, nil for none.
 function Contribute:ExpectFollowup(moment, questID, lasts)
     questID = NotSecret(questID)
-    local npc = questID and questNPC[questID]
+    local npc = questID and WindowOf(questID)
     if npc then
         table.insert(expected, 1, { questID = questID, moment = moment, npc = npc,
             expires = GetTime() + math.max(Followup.UNSCRIPTED_SECONDS, lasts or 0) })
@@ -830,13 +853,14 @@ local function ExpectedFrom(sender, guid, heard)
     return quests
 end
 
---- Whether the chat event names a listener who is not this player, by the whole name or a part of it.
+--- Whether the chat event names a listener who is not this player, by the whole name or a part of it,
+--- with or without "-Realm".
 local function SaidToAnother(target, sender)
     if not target or target == "" or target == sender then
         return false
     end
     for _, name in ipairs(Spoken.Contribute:NameWords(NotSecret(UnitName("player")))) do
-        if target == name then
+        if target == name or string.match(target, "^[^%-]+") == name then
             return false
         end
     end

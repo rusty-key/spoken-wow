@@ -2025,6 +2025,7 @@ and BroadcastText), either form of a Korean `|1…;…;` ending counting. For a 
 speaker's NPC ID is the only evidence: the earliest such step still armed for that NPC plays, and
 with no GUID nothing plays. The NPC's other lines in `FollowupText.lua` are listened for 30 seconds after
 any quest of theirs is accepted or turned in: the file names one quest for a line that can follow several.
+One that `FollowupLines.lua` has in another quest's script, or the quest's other moment, is not.
 A script step can pick
 one of several texts at random, and the export lists each as its own entry under one `step`,
 so a match consumes every entry of that step. The step is exported rather than inferred from
