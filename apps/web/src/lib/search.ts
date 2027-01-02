@@ -16,7 +16,7 @@ import { lineMatchesClient } from "./quests/line-client";
 import type { Corpus, CorpusLine } from "./corpus";
 import { npcKey } from "./corpus";
 import { baseLineId } from "./contributions/naming";
-import { audioRelPath } from "./audio";
+import { audioRelPath, fileIndexOf } from "./audio";
 import { memoOn, memoOnWith } from "./memo";
 import { hasNarration, narratorOnly, restoresOnlyNarration } from "./generation/narration";
 import type { NpcType, Source } from "./line-fields";
@@ -661,7 +661,11 @@ export function search(
       stale: context.stale?.has(audioPath) ?? false,
       dirty: context.dirty?.has(audioPath) ?? false,
       override,
-      driftedOverride: own && hasDrifted(own, line.text) ? { file: own.file, lineId: own.lineId } : null,
+      // Where no line names the override's file any more, keeping it saves to this row's own.
+      driftedOverride:
+        own && hasDrifted(own, line.text)
+          ? { file: fileIndexOf(corpus).has(own.file) ? own.file : audioPath, lineId: own.lineId }
+          : null,
       voiceable: isVoiceable(line, override ?? line.text),
       narration: hasNarration(override ?? line.text),
       narrationRestored: override !== null && restoresOnlyNarration(override, line.text),

@@ -13,12 +13,15 @@ import { dropOverride, saveOverride } from "@/lib/quests/override-client";
 
 export default function OverrideDrift({
   file,
+  rowFile,
   lineId,
   text,
   onAnswered,
 }: {
-  /** Where the override is stored, which a voice's row inherits from its line's. */
+  /** Where keeping saves, which for a voice's row may be its line's file. */
   file: string;
+  /** The row's own file, which dropping reverts. */
+  rowFile: string;
   lineId: string;
   text: string;
   onAnswered: () => void;
@@ -47,7 +50,7 @@ export default function OverrideDrift({
       <LiteButton disabled={busy} onClick={() => void answer(() => saveOverride(place, file, lineId, text))}>
         {t.keep}
       </LiteButton>
-      <LiteButton disabled={busy} onClick={() => void answer(() => dropOverride(place, file))}>
+      <LiteButton disabled={busy} onClick={() => void answer(() => dropOverride(place, rowFile))}>
         {t.drop}
       </LiteButton>
       {error ? <span className="text-destructive">{error}</span> : null}

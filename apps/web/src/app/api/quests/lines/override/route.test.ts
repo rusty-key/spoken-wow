@@ -36,13 +36,21 @@ vi.mock("@/lib/audio", async (importOriginal) => ({
   fileIndex: async (lang: string) => (lines.get(lang) ?? new Map()) as unknown as Map<string, CorpusLine>,
 }));
 
-import { readOverrides } from "@/lib/quests/overrides";
+import { overrideOf } from "@/lib/quests/override";
+import { forgetOverrides, readOverrides } from "@/lib/quests/overrides";
 
 import { DELETE, PUT } from "./route";
 
 const LINE = "q:1999999999:accept";
 const FILE = "quests/test-route-override.mp3";
 const UNWRITTEN = "quests/test-route-unwritten.mp3";
+// A line whose speakers all took a new voice: no corpus line names its plain file any more.
+const MOVED = "quests/test-route-moved.mp3";
+const CROW = "quests/test-route-moved-crow.mp3";
+const RAVEN = "quests/test-route-moved-raven.mp3";
+// A line whose plain file is still spoken, beside a voice's.
+const VOICED = "quests/test-route-override-crow.mp3";
+const ALL = [FILE, MOVED, CROW, RAVEN, VOICED];
 
 function put(lang: string, text: string, file = FILE) {
   return PUT(
@@ -53,9 +61,21 @@ function put(lang: string, text: string, file = FILE) {
   );
 }
 
-function remove(lang: string) {
-  return DELETE(new Request(`http://test/api/quests/lines/override?lang=${lang}&file=${FILE}`, { method: "DELETE" }));
+function remove(lang: string, file = FILE) {
+  return DELETE(new Request(`http://test/api/quests/lines/override?lang=${lang}&file=${file}`, { method: "DELETE" }));
 }
+
+/** An override as it was saved while the file was still a line's. */
+async function store(file: string, text: string) {
+  await asSystem.query(
+    `insert into "line_override" ("teamId", "lang", "file", "lineId", "text")
+     select "teamId", "lang", $1, $2, $3 from "team_language" where "lang" = 'deDE'`,
+    [file, LINE, text],
+  );
+  forgetOverrides("deDE");
+}
+
+const textOf = async (file: string) => overrideOf(await readOverrides("deDE"), file)?.text ?? null;
 
 beforeAll(async () => {
   await asSystem.query(
@@ -74,6 +94,9 @@ beforeAll(async () => {
     "deDE",
     new Map([
       [FILE, line("Gut gemacht, $C.")],
+      [VOICED, line("Gut gemacht, $C.")],
+      [CROW, line("Kräh.")],
+      [RAVEN, line("Kräh.")],
       [UNWRITTEN, line("Well met.", "untranslated")],
     ]),
   );
@@ -85,8 +108,8 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await asSystem.query(`delete from "activity" where "subject" = $1`, [FILE]);
-  await asSystem.query(`delete from "line_override" where "file" = $1`, [FILE]);
+  await asSystem.query(`delete from "activity" where "subject" = any($1)`, [ALL]);
+  await asSystem.query(`delete from "line_override" where "file" = any($1)`, [ALL]);
 });
 
 afterAll(async () => {
@@ -125,6 +148,44 @@ describe("/api/quests/lines/override", () => {
     expect((await remove("deDE")).status).toBe(200);
     expect((await readOverrides("deDE")).has(FILE)).toBe(false);
     expect((await readOverrides("enUS")).get(FILE)?.text).toBe("In English.");
+  });
+
+  describe("reverting a voice's line", () => {
+    it("removes the override it takes from a file no line speaks any more", async () => {
+      await store(MOVED, "Alt.");
+      const response = await remove("deDE", CROW);
+      expect(await response.json()).toEqual({ removed: true });
+      expect(await textOf(CROW)).toBeNull();
+      expect((await readOverrides("deDE")).has(MOVED)).toBe(false);
+    });
+
+    it("leaves the other voices saying what they said", async () => {
+      await store(MOVED, "Alt.");
+      await remove("deDE", CROW);
+      expect(await textOf(CROW)).toBeNull();
+      expect(await textOf(RAVEN)).toBe("Alt.");
+    });
+
+    it("removes its own override and the old one under it together", async () => {
+      await store(MOVED, "Alt.");
+      await store(CROW, "Neu.");
+      expect((await remove("deDE", CROW)).status).toBe(200);
+      expect(await textOf(CROW)).toBeNull();
+    });
+
+    it("refuses to remove an override the plain file's line still says", async () => {
+      await store(FILE, "Alt.");
+      const response = await remove("deDE", VOICED);
+      expect(response.status).toBe(409);
+      expect(await textOf(FILE)).toBe("Alt.");
+    });
+
+    it("drops its own override over one the plain file's line still says", async () => {
+      await store(FILE, "Alt.");
+      await store(VOICED, "Neu.");
+      expect((await remove("deDE", VOICED)).status).toBe(200);
+      expect(await textOf(VOICED)).toBe("Alt.");
+    });
   });
 
   it("refuses a gender split without text, and leaves the line alone", async () => {

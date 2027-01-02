@@ -378,21 +378,28 @@ describe("overrides", () => {
     expect(flagged(null)).toBe(false);
   });
 
-  it("names the row holding the override, which a voice's row inherits from its line's", () => {
-    const owner = "quests/123.mp3";
-    const row = (file: string) =>
-      search(
-        corpus,
-        store,
-        { limit: 50_000 },
-        {
-          overrides: new Map([
-            [owner, { file: owner, lineId: "q:123", text: "x", updatedAt: "", updatedBy: null, originalHash: "old" }],
-          ]),
-        },
-      ).lines.find((line) => line.audioPath === file);
+  describe("where keeping a drifted override saves", () => {
+    const plain = corpus.lines.find((l) => l.source === "accept")!;
+    const crow = {
+      ...plain,
+      voice: "crow",
+      lineId: variantLineId(plain.lineId, "crow"),
+      fileName: variantFileName(plain.fileName, "crow"),
+    };
+    const owner = audioRelPath(plain);
+    const override = { file: owner, lineId: plain.lineId, text: "x", updatedAt: "", updatedBy: null, originalHash: "old" };
+    const keptAt = (lines: (typeof plain)[]) =>
+      search({ lines }, store, { limit: 10 }, { overrides: new Map([[owner, override]]) }).lines.find(
+        (line) => line.audioPath === audioRelPath(crow),
+      )?.driftedOverride?.file;
 
-    expect(row("quests/123-complete.mp3")?.driftedOverride).toEqual({ file: owner, lineId: "q:123" });
+    it("is the line's file, whose override a voice's row inherits", () => {
+      expect(keptAt([plain, crow])).toBe(owner);
+    });
+
+    it("is the row's own once no line names that file", () => {
+      expect(keptAt([crow])).toBe(audioRelPath(crow));
+    });
   });
 
   it("narrows to audio the current text would no longer produce", () => {

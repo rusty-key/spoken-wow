@@ -965,6 +965,8 @@ respellings. An override changes the spoken text only: the filename and every ad
 derive from the original text, so a rewrite can never rename a file or make the addon miss it.
 A line with no text in that language has nothing to rewrite, and neither action: a contribution
 fills it in.
+A row in another voice says its line's override until it has its own. Reverting that row removes the
+inherited one only once no row names the line's file, and the other voices keep a copy.
 
 The original text is a different thing. It changes through imports, and a text maintainer changes it
 by accepting a correction or, outside English, with **Edit** in the explorer. The team's override

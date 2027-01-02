@@ -84,20 +84,28 @@ export function rewriteHasInvalidChars(text: string, lang: Lang, game?: Game): b
 const VOICE_SHAPE = new RegExp(`^${VOICE_NAME_PATTERN}$`);
 
 /**
- * A file's override, or for a voice's file (`{file}-{voice}`, naming.ts variantFileName) its
- * line's: a voice's line shares its line's text, and an override is saved against the line's file.
+ * The files whose override a voice's file (`{file}-{voice}`, naming.ts variantFileName) takes
+ * when it has none of its own, the winner first: a voice's line shares its line's text.
  *
- * The shortest stem with an override wins, which is the longest voice: a voice is never
- * mistaken for the tail of a longer one. By shape rather than by the roster, so a voice an
- * admin adds needs no reload here and every caller stays synchronous.
+ * The shortest stem wins, which is the longest voice: a voice is never mistaken for the tail of a
+ * longer one. By shape rather than by the roster, so a voice an admin adds needs no reload here
+ * and every caller stays synchronous.
  */
+export function inheritedFiles(file: string): string[] {
+  const stem = file.replace(/\.mp3$/, "");
+  const files: string[] = [];
+  for (let at = stem.indexOf("-"); at > 0; at = stem.indexOf("-", at + 1)) {
+    if (VOICE_SHAPE.test(stem.slice(at + 1))) files.push(`${stem.slice(0, at)}.mp3`);
+  }
+  return files;
+}
+
+/** A file's override, or else the one it inherits. */
 export function overrideOf<T = LineOverride>(overrides: Map<string, T>, file: string): T | undefined {
   const own = overrides.get(file);
   if (own) return own;
-  const stem = file.replace(/\.mp3$/, "");
-  for (let at = stem.indexOf("-"); at > 0; at = stem.indexOf("-", at + 1)) {
-    if (!VOICE_SHAPE.test(stem.slice(at + 1))) continue;
-    const line = overrides.get(`${stem.slice(0, at)}.mp3`);
+  for (const from of inheritedFiles(file)) {
+    const line = overrides.get(from);
     if (line) return line;
   }
   return undefined;
