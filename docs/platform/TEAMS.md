@@ -161,6 +161,17 @@ in every team, and the original text only under `text`.
 
 - The **original text** is the shared `quest_line` / `lore_line` / `book_line` / `boss_line` /
   `entity_name` text. It changes through imports (the pipelines), text maintainers and site owners.
+- **An original holds only what the player reads**, because the captions and the Compendium show it
+  as written. What tells the voice how to speak, a cue (`[calm]`) or another voice
+  (`_orc-male-standard_`), goes in the override. `pipelines/lib/original-text.mjs` is the one
+  definition. Every save on the site and through the text API refuses a direction or a token the
+  game cannot fill, and says what to do. Square brackets and damaged tokens the game's own text has
+  on that line stay, and so do `<...>` stage directions and item links. Somebody with `text` but
+  not `regenerate` saves the words and asks the audio team to add the direction.
+- A release asks the same of all its text (`pipelines/lib/original-check.mjs`): a pack's in
+  `scripts/audio/sounds.mjs`, which also reads the words saved with its takes, and Spoken's in
+  `make originals-check`. It stops on a fault and names the line. Languages with directions from
+  before the rule are in `AWAITING_REPAIR` and get a warning until their text is repaired.
 - `line_override` is a team's spoken text for a quest line, in any language, written with
   **Override** in the quests explorer by whoever holds `regenerate` there.
 - `text_override` is a team's spoken text for a place's prose, a readable page or a boss story,

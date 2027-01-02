@@ -479,6 +479,8 @@ const deDE: Dictionary = {
         title: "Originaltext bearbeiten",
         body:
           "Diesen Text spricht jedes Team für {lang}, solange es die Zeile nicht überschrieben hat. Beim Speichern gilt das Audio dazu als veraltet, neu erzeugt wird nichts.",
+        wordsOnly:
+          "Spieler lesen diesen Text in den Untertiteln und im Kompendium, also steht hier nur der Wortlaut. Eine Regieanweisung wie [calm] oder eine andere Stimme gehört in die Überschreibung.",
         label: "Originaltext · {npc}",
         overridden: "Dein Team hat diese Zeile überschrieben. Das Audio sagt weiter die eigene Fassung, bis du sie änderst oder zurücksetzt.",
         gone: "Diese Zeile hat sich geändert, seit die Seite geladen wurde. Lade die Seite neu, um sie zu bearbeiten.",

@@ -39,6 +39,7 @@ import type { Game } from "@/lib/game";
 import { withTextTeam } from "@/lib/teams/store";
 import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
 import { branchesOnPlayerGender } from "@/lib/player-words";
+import { assertOriginal, OriginalTextError } from "@/lib/original-text";
 import { momentLines, writeEnglishOriginal } from "@/lib/quests/moment-rewrite";
 import { suggestBody } from "@/lib/npc/suggestions";
 import { OverrideError } from "@/lib/quests/override";
@@ -161,7 +162,7 @@ export async function acceptCorrection(
 
   try {
     if (contribution.source === "readables") {
-      await saveBookText({ lineId: target.lineId, text, note: correctionNote(id), editedBy: userId, lang });
+      await saveBookText({ lineId: target.lineId, text, note: correctionNote(id), editedBy: userId, lang, sent: true });
     } else if (lang === BASE_LANG) {
       const refusal = await correctEnglish(game, momentOf(target.lineId), target.variant, text, id, userId);
       if (refusal) return refusal;
@@ -178,6 +179,7 @@ export async function acceptCorrection(
     }
   } catch (error) {
     if (
+      error instanceof OriginalTextError ||
       error instanceof OverrideError ||
       error instanceof QuestTextMissing ||
       error instanceof QuestTextConflict ||
@@ -221,7 +223,13 @@ export async function acceptAsWording(game: Game, id: number, userId: string): P
       message: "The corpus has no line for this moment yet -- accept it on the contributions tab.",
     };
   }
-  const written = await writeWording(game, contribution, userId);
+  let written;
+  try {
+    written = await writeWording(game, contribution, userId);
+  } catch (error) {
+    if (error instanceof OriginalTextError) return { ok: false, reason: "malformed", message: error.message };
+    throw error;
+  }
   if (!written.ok) return written;
   return markAccepted(game, contribution, lang, userId, { wording: written.lineId });
 }
@@ -242,6 +250,15 @@ export async function editCorrectionText(
   if (!normalised) return { ok: false, reason: "malformed", message: "The text is empty." };
   if (new TextEncoder().encode(normalised).length > MAX_BYTES) {
     return { ok: false, reason: "malformed", message: "The text is longer than any line the addon sends." };
+  }
+  const sent = await contributionById(game, id);
+  if (sent?.text && isLang(sent.locale) && sent.text !== normalised) {
+    try {
+      assertOriginal(normalised, sent.locale, { game: [sent.text], of: game });
+    } catch (error) {
+      if (error instanceof OriginalTextError) return { ok: false, reason: "malformed", message: error.message };
+      throw error;
+    }
   }
   const [changed] = await rewriteWaitingTexts(game, [{ id, text: normalised }]);
   if (!changed) return { ok: true, previous: null };

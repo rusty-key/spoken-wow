@@ -11,6 +11,7 @@
 // same text again records nothing).
 
 import { tableOf } from "../../../lib/games.mjs";
+import { originalFaults } from "../../../lib/original-text.mjs";
 import { releaseClipsSql, releaseGame, releaseTeamSql } from "../../../lib/release-team.mjs";
 import { isEnabled, query, transaction, close } from "../voice/db.mjs";
 
@@ -171,8 +172,12 @@ export async function readNameState(kind) {
   return out;
 }
 
-/** Records a story a tool wrote, in any language. See the header for the rules. */
+/**
+ * Records a story a tool wrote, in any language. See the header for the rules. "refused" where
+ * players would read a voice direction or a raw token in it.
+ */
 export async function recordStory({ bossId, lang, text, source = null, origin = "rewritten" }) {
+  if (originalFaults(text, lang)) return "refused";
   return transaction(async (client) => {
     const { rows } = await client.query(
       `select "version", "isCurrent", "origin", "text" from "boss_line"

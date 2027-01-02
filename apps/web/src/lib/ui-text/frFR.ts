@@ -477,6 +477,8 @@ const frFR: Dictionary = {
         title: "Modifier le texte original",
         body:
           "C'est le texte que dit chaque équipe ({lang}) tant qu'elle ne l'a pas remplacé. Enregistrer marque l'audio correspondant comme périmé ; rien n'est régénéré.",
+        wordsOnly:
+          "Les joueurs lisent ce texte dans les sous-titres et le Compendium : n’y mettez que les mots. Une indication comme [calm] ou une autre voix s’ajoute avec « Remplacer ».",
         label: "Texte original · {npc}",
         overridden: "Votre équipe a remplacé cette réplique : son audio garde votre version jusqu'à ce que vous la changiez ou reveniez à l'original.",
         gone: "Cette réplique a changé depuis le chargement de la page. Rechargez la page pour la modifier.",

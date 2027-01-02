@@ -500,6 +500,8 @@ export const EN = {
         title: "Edit the original text",
         body:
           "This is the text every {lang} team voices unless it has an override. Saving marks the audio made from it outdated; nothing is regenerated.",
+        wordsOnly:
+          "Players read this text in the captions and the Compendium, so write the words alone. A direction like [calm] or another voice goes in the override.",
         label: "Original text · {npc}",
         overridden: "Your team has an override on this line, so its audio keeps saying that until you change or revert it.",
         gone: "This line has changed since the page loaded. Reload the page to edit it.",

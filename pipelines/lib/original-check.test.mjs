@@ -1,0 +1,67 @@
+// The queries need DATABASE_URL naming a migrated test database and are skipped without one
+// (test-db.mjs); what a release does about a fault needs none.
+import assert from "node:assert/strict";
+import { randomInt } from "node:crypto";
+import { after, test } from "node:test";
+
+import { AWAITING_REPAIR, textFaults, verdict } from "./original-check.mjs";
+import { releaseClipsSql } from "./release-team.mjs";
+import { seedDatabase } from "./test-db.mjs";
+
+const seed = seedDatabase();
+const skip = seed ? false : "DATABASE_URL is not set";
+after(() => seed?.cleanup());
+
+const ask = (sql) => seed.sql(sql).map(([value]) => value);
+const faults = [{ id: "q:1:accept", found: ["[calm]", "[calm]"] }];
+
+test("a fault stops the release and names the line", () => {
+  const { stops, message } = verdict("quests", "koKR", faults);
+  assert.equal(stops, true);
+  assert.match(message, /q:1:accept: \[calm\]$/m);
+});
+
+test("a language waiting for its repair is released, and is told of once it is repaired", () => {
+  const awaiting = { quests: ["itIT"] };
+  assert.equal(verdict("quests", "itIT", faults, awaiting).stops, false);
+  assert.match(verdict("quests", "itIT", faults, awaiting).message, /q:1:accept/);
+  assert.match(verdict("quests", "itIT", [], awaiting).message, /AWAITING_REPAIR/);
+  assert.deepEqual(verdict("quests", "koKR", [], awaiting), { stops: false, message: null });
+});
+
+test("no language waits in a section that has none to repair", () => {
+  assert.deepEqual(AWAITING_REPAIR.bosses, []);
+});
+
+test("originals and the words saved with shipped takes are both read, the game's brackets aside", { skip }, async () => {
+  const { sql, lit } = seed;
+  const lang = seed.language();
+  const team = seed.team(lang);
+  const quest = randomInt(1e9, 2e9);
+  const line = (event, text, { in: code = lang, origin = "edited" } = {}) =>
+    sql(`insert into "quest_line" ("lineId", "lang", "version", "isCurrent", "origin", "source", "fileName", "text", "originalText")
+         values (${lit(`q:${quest}:${event}`)}, ${lit(code)}, 1, true, ${lit(origin)}, 'quest', ${lit(`${quest}-${event}`)}, ${lit(text)}, '')`);
+  seed.onCleanup(`delete from "quest_line" where "lineId" like ${lit(`q:${quest}:%`)}`);
+  line("accept", "[calmo] Andate.");
+  line("progress", "[Le parole sono sbiadite] Andate.");
+  line("progress", "[The words are faded] Go.", { in: "enUS", origin: "extracted" });
+  line("complete", "Andate.");
+  const take = (event, shownText) =>
+    seed.take({ team: team.id, source: "quests", lang, lineId: `q:${quest}:${event}`, file: `quests/${quest}-${event}.mp3`, sha256: "a".repeat(64), shownText });
+  take("progress", "[Le parole sono sbiadite] Andate.");
+  take("complete", "[ride] Andate.");
+
+  const clips = releaseClipsSql("'quests'", lit(lang));
+  assert.deepEqual(await textFaults(ask, { section: "quests", lang, clips }), [
+    { id: `q:${quest}:accept`, found: ["[calmo]"] },
+    { id: `the recording quests/${quest}-complete.mp3`, found: ["[ride]"] },
+  ]);
+  assert.equal((await textFaults(ask, { section: "quests", lang, clips, ships: () => false })).length, 1);
+});
+
+test("every section's text can be asked for", { skip }, async () => {
+  const lang = seed.language();
+  for (const section of Object.keys(AWAITING_REPAIR)) {
+    assert.deepEqual(await textFaults(ask, { section, lang, clips: releaseClipsSql(`'${section}'`, `'${lang}'`) }), []);
+  }
+});

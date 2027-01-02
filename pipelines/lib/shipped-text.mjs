@@ -31,6 +31,12 @@ export function writtenLine(text) {
   return written === "" || written.replace(FILLED, "").includes("$") ? null : written;
 }
 
+/** What a token nobody could fill leaves in words that were spoken: `$g!`, `|3-6(Друид)`. */
+const LEFT_RAW = /\$|\|\d+-\d+\(/;
+
+/** The words a take was voiced from as its caption shows them, or null where a raw token is left in them. */
+export const captionWords = (text) => (text && !LEFT_RAW.test(text) ? text : null);
+
 /** The ids of the quests in the text of Data/Compendium.lua. */
 export function listedQuests(lua) {
   const start = lua.indexOf("\tquests = {\n");

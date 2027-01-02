@@ -286,7 +286,7 @@ async function main() {
   // -- a rate limit, an exhausted balance, a dropped connection -- and a single
   // closing transaction turns every one of those into a run that wrote nothing.
   // Per zone, whatever finished is committed and the retry picks up from there.
-  const total = { inserted: 0, promoted: 0, heldBack: 0, unchanged: 0, flagged: 0 };
+  const total = { inserted: 0, promoted: 0, heldBack: 0, unchanged: 0, refused: 0, flagged: 0 };
   let zoneNumber = 0;
   let failure = null;
 
@@ -304,7 +304,7 @@ async function main() {
       if (flags.dryRun) continue;
 
       const stats = await recordRewrite(entries);
-      for (const k of ["inserted", "promoted", "heldBack", "unchanged"]) total[k] += stats[k];
+      for (const k of ["inserted", "promoted", "heldBack", "unchanged", "refused"]) total[k] += stats[k];
       console.log(`  recorded ${stats.inserted} new version(s)`);
     } catch (err) {
       failure = { mapID, zoneNumber, err };
@@ -319,7 +319,7 @@ async function main() {
     console.log(
       `recorded ${total.inserted} new version(s) across ${zoneNumber} zone(s): ` +
         `${total.promoted} promoted, ${total.heldBack} held back behind a hand edit, ` +
-        `${total.unchanged} unchanged, ${total.flagged} flagged and left alone`,
+        `${total.unchanged} unchanged, ${total.flagged} flagged and left alone, ${total.refused} refused`,
     );
     if (total.inserted) console.log("write the addon data files with:  make lore-export");
   }

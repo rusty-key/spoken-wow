@@ -385,6 +385,30 @@ export function speakQuestTokens(text, lang, playerGender = null, game = DEFAULT
   return speak(text, lang, playerGender, game, TOKEN_CASE.has(lang));
 }
 
+// For a language with no words: which tokens can be read does not wait for somebody to choose them.
+const STAND_IN = (() => {
+  const word = { name: "x", race: "x" };
+  const cases = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, word]));
+  const forms = { ...word, nameGenitive: "x", classPlural: "x", cases };
+  return { m: forms, f: forms, quantity: "x" };
+})();
+/** `$2113w` and `$2oa`: numbers only the client knows, which Blizzard writes and nobody mistypes. */
+const COUNTED = /\$\d+[A-Za-z]+/g;
+const LEFT = new RegExp(String.raw`${DECLENSION.source}\$[^)\n]*\)?|\$[^\s.,!?;。，！？；]{0,40}`, "gu");
+
+/**
+ * The tokens nothing can read as written, for either reader: `$gdigno:digna` with its `;` lost,
+ * `$g!`, `|3-7($r)`. What they leave behind is shown to the player raw.
+ */
+export function unreadTokens(text, lang, game = DEFAULT_GAME) {
+  const forms = playerWordsOf(lang, game) ?? STAND_IN;
+  const left = ["m", "f"].flatMap((reader) => {
+    const read = speak(text, lang, reader, game, TOKEN_CASE.has(lang), forms);
+    return read.replace(COUNTED, "").match(LEFT) ?? [];
+  });
+  return [...new Set(left)];
+}
+
 // The client prints `|n` as a line break, and `|cAARRGGBB…|r` as the same words in a colour.
 // esES's and esMX's quest text end lines with `|n`.
 const LINE_BREAK = new RegExp(String.raw`${ESCAPE_PIPE}n`, "g");
@@ -408,9 +432,8 @@ function speakPlurals(text, lang) {
   });
 }
 
-function speak(text, lang, playerGender, game, byToken) {
+function speak(text, lang, playerGender, game, byToken, forms = playerWordsOf(lang, game)) {
   text = speakPlurals(text.replace(LINE_BREAK, "\n").replace(COLOUR, "$1"), lang);
-  const forms = playerWordsOf(lang, game);
   if (!forms) return text;
   text = speakQuantities(text, lang, forms);
   const reader = playerGender === "f" ? "f" : "m";

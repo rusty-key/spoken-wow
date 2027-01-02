@@ -23,14 +23,18 @@
  */
 import "server-only";
 
+import type { PoolClient } from "pg";
+
 import { auditDetail, type ApiAudit } from "@/lib/activity/kinds";
 import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { tableOf } from "@/lib/tables";
 import { gameOf, withTextTeam } from "@/lib/teams/store";
 
 import { BASE_LANG, type Lang } from "@/lib/lang";
 
+import { assertOriginal } from "@/lib/original-text";
 import { speakPlayerTokens } from "@/lib/player-words";
 import { isGeneratable } from "./tools";
 import { BOOK_ID_COMPAT, pageCountIn } from "@readables-tools/lib/page.mjs";
@@ -59,6 +63,19 @@ function toVersion(row: Row): BookVersion {
 export class BookConflict extends Error {}
 /** The page is not in the table, which means the corpus has not been imported. */
 export class BookMissing extends Error {}
+
+/**
+ * What the game itself says on a page, for assertOriginal: the English page, and what the world
+ * database has in `lang`.
+ */
+export async function pageGameTexts(client: PoolClient, game: Game, lineId: string, lang: Lang): Promise<string[]> {
+  const { rows } = await client.query<{ text: string }>(
+    `select distinct "text" from ${tableOf(game, "book_line")}
+      where "lineId" = $1 and ("lang" in ($2, '${BASE_LANG}') and "origin" = 'extracted' or "lang" = '${BASE_LANG}' and "isCurrent")`,
+    [lineId, lang],
+  );
+  return rows.map((row) => row.text);
+}
 
 /** Every version of one page, newest first. */
 export async function bookHistory(
@@ -90,6 +107,8 @@ export async function saveBookText(args: {
   editedBy: string;
   expectedVersion?: number | null;
   lang?: Lang;
+  /** The text is what a player's client showed, for an accepted correction. */
+  sent?: boolean;
   audit?: ApiAudit;
 }): Promise<BookVersion & { wrote: boolean }> {
   const lang = args.lang ?? BASE_LANG;
@@ -131,6 +150,8 @@ export async function saveBookText(args: {
     if (current && text === current.text) {
       return { ...toVersion(current), wrote: false };
     }
+
+    assertOriginal(text, lang, { game: await pageGameTexts(client, game, args.lineId, lang), of: game, sent: args.sent });
 
     const { rows: maxRows } = await client.query<{ version: string }>(
       `select coalesce(max("version"), 0) as "version" from ${tableOf(game, "book_line")}
@@ -213,6 +234,7 @@ export async function restoreBookText(
       [lineId, lang, version],
     );
     if (!rows[0]) throw new BookMissing(`${lineId} has no version ${version}`);
+    assertOriginal(rows[0].text, lang, { game: await pageGameTexts(client, game, lineId, lang), of: game });
 
     const { rows: was } = await client.query<{ version: number }>(
       `update ${tableOf(game, "book_line")} set "isCurrent" = false

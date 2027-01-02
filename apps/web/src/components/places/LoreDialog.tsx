@@ -138,7 +138,7 @@ export function LoreDialog<L extends ExplorerLine>({ section, line, onClose, onS
       setBusy(false);
 
       if (!res || !res.ok) {
-        setError("could not restore that version");
+        setError(String((await res?.json().catch(() => ({})))?.error ?? "could not restore that version"));
         return;
       }
 
@@ -187,6 +187,7 @@ export function LoreDialog<L extends ExplorerLine>({ section, line, onClose, onS
         }}
       />
 
+      <p className="text-muted-foreground mt-1 text-xs">{t.catalogue.dialogs.original.wordsOnly}</p>
       <div className="mt-1 flex items-baseline justify-between text-xs text-muted-foreground">
         <span>{text.trim().length} characters</span>
         {changed && (

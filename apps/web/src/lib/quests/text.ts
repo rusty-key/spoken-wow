@@ -8,11 +8,14 @@
  * A line is addressed by its id and variant, because 103 ids name two different texts. The
  * first translation of a line copies its structure -- event, quest, file, player gender --
  * from the English row, since none of that differs by language, and every later one from
- * the row it replaces. What the client shows (localeText) is carried along untouched by an
- * edit, which changes what is spoken and not what the game prints; a correction's text is what
- * a client showed, so it replaces both.
+ * the row it replaces. The text is the line's original: what players read in captions and the
+ * Compendium, and what is voiced where a team has no override. So it holds words alone
+ * (lib/original-text.ts). What the client shows (localeText) is carried along untouched by an
+ * edit; a correction's text is what a client showed, so it replaces both.
  */
 import "server-only";
+
+import type { PoolClient } from "pg";
 
 import { auditDetail, type ApiAudit } from "@/lib/activity/kinds";
 import { recordActivity } from "@/lib/activity/store";
@@ -20,7 +23,9 @@ import { query } from "@/lib/db";
 import { tableOf } from "@/lib/tables";
 import { gameOf, withTextTeam } from "@/lib/teams/store";
 import { answersQuestMomentSql, baseLineId, momentOf, playerGenderForms } from "@/lib/contributions/naming";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
+import { assertOriginal } from "@/lib/original-text";
 import { branchesOnPlayerGender } from "@/lib/player-words";
 import { skipReasonFor } from "@/lib/text-gate";
 
@@ -63,6 +68,28 @@ function refuseEnglish(lang: Lang): void {
   if (lang === BASE_LANG) {
     throw new Error("English lines are written through quests/moment-rewrite.ts, not here");
   }
+}
+
+/**
+ * What the game itself says at a moment, for assertOriginal: its English, and what the world
+ * database or a player's client has in `lang`.
+ */
+export async function gameTextsOf(
+  client: Pick<PoolClient, "query">,
+  game: Game,
+  moment: string,
+  variant: number,
+  lang: Lang,
+): Promise<string[]> {
+  const { rows } = await client.query<{ text: string }>(
+    `select distinct t."text" from ${tableOf(game, "quest_line")} q,
+            lateral (values (case when q."lang" = $4 or q."origin" = 'extracted' then q."text" end),
+                            (q."localeText"), (q."originalText")) as t("text")
+      where ${answersQuestMomentSql(`q."lineId"`, "$1")} and q."variant" = $2
+        and (q."lang" = $3 or q."lang" = $4 and q."isCurrent") and t."text" is not null`,
+    [moment, variant, lang, BASE_LANG],
+  );
+  return rows.map((row) => row.text);
 }
 
 /**
@@ -174,6 +201,12 @@ export async function saveQuestText(args: {
       return { ...toVersion(momentRows.find((row) => row.lineId === written[0])!), wrote: false, lines: written };
     }
 
+    assertOriginal(text, args.lang, {
+      game: await gameTextsOf(client, game, moment, args.variant, args.lang),
+      of: game,
+      sent: fromClient,
+    });
+
     await client.query(
       `update ${tableOf(game, "quest_line")} set "isCurrent" = false
         where "lineId" = any($1::text[]) and "variant" = $2 and "lang" = $3 and "isCurrent"`,
@@ -275,6 +308,7 @@ export async function restoreQuestText(
     // A moment is one plain line or two gendered ones, never both. Putting a plain version back
     // undoes a split; one side alone cannot undo a merge, so that asks for the $G instead.
     const moment = momentOf(lineId);
+    assertOriginal(rows[0].text, lang, { game: await gameTextsOf(client, game, moment, variant, lang), of: game });
     const { rows: others } = await client.query<{ lineId: string }>(
       `select "lineId" from ${tableOf(game, "quest_line")}
         where ${answersQuestMomentSql(`"lineId"`, "$1")} and "lineId" <> $2

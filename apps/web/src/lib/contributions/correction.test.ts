@@ -585,6 +585,14 @@ describe("editCorrectionText", () => {
     expect(after.rows[0].text).toBe("Greetings, priest.");
   });
 
+  it("refuses a voice direction in the edit", async () => {
+    const id = await contribution("enUS", "Greetings, $c.");
+    expect(await editCorrectionText("classic", id, "[calm] Greetings, $c.", ACCEPTER)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("override"),
+    });
+  });
+
   it("refuses an empty edit and one past a paste's cap", async () => {
     const id = await contribution("enUS", "Greetings, $c.");
     expect(await editCorrectionText("classic", id, "   ", ACCEPTER)).toMatchObject({ ok: false, reason: "malformed" });
