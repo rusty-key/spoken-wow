@@ -99,7 +99,7 @@ export async function DELETE(request: Request) {
   const npc = npcOf(params.get("npcType"), params.get("npcId"));
   if (!npc) return Response.json({ error: "unknown npc" }, { status: 400 });
 
-  const outcome = await removeSpeaker(await gameOf(lang), { moment, ...npc, removedBy: session.user.id });
+  const outcome = await removeSpeaker(await gameOf(lang), lang, { moment, ...npc, removedBy: session.user.id });
   if (!outcome.ok) return refused(outcome);
 
   // 200 with nothing removed, as the ignore route does: the speaker the caller wanted gone is gone.
@@ -112,7 +112,7 @@ export async function DELETE(request: Request) {
       detail: { npcName: outcome.npcName, ...npc },
     });
   }
-  return Response.json({ removed: outcome.removed });
+  return Response.json({ removed: outcome.removed, undoId: outcome.undoId });
 }
 
 async function replace(

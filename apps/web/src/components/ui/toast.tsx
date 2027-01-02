@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 
 import { XIcon } from "lucide-react";
 
+import { useUiText } from "@/components/UiTextProvider";
+
 import { cn } from "@/lib/utils";
 
 /**
@@ -48,7 +50,15 @@ export function useToast(): (toast: Omit<Toast, "id">) => void {
   return show;
 }
 
-export function Toaster({ children }: { children: React.ReactNode }) {
+export function Toaster({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  /** Moves the stack, for a page with something of its own in that corner. */
+  className?: string;
+}) {
+  const words = useUiText().common;
   const [toasts, setToasts] = useState<Toast[]>([]);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
 
@@ -90,7 +100,10 @@ export function Toaster({ children }: { children: React.ReactNode }) {
           than letting them queue. */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
+        className={cn(
+          "pointer-events-none fixed right-4 bottom-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2",
+          className,
+        )}
       >
         {toasts.map((toast) => (
           <div
@@ -122,14 +135,14 @@ export function Toaster({ children }: { children: React.ReactNode }) {
                     drop(toast.id);
                   }}
                 >
-                  Undo
+                  {words.undo}
                 </button>
               )}
               {toast.sticky && (
                 <button
                   type="button"
-                  aria-label="Close"
-                  title="Close"
+                  aria-label={words.close}
+                  title={words.close}
                   className="text-muted-foreground hover:text-foreground -my-0.5 -mr-1 rounded p-0.5"
                   onClick={() => drop(toast.id)}
                 >

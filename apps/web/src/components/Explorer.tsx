@@ -16,6 +16,7 @@ import Pagination from "./Pagination";
 import Player from "./Player";
 import AddSpeakerDialog from "./AddSpeakerDialog";
 import { useDeleteLine } from "./DeleteLineDialog";
+import { useRemovals } from "./useRemovals";
 import IgnoreDialog from "./IgnoreDialog";
 import ReportDialog from "./ReportDialog";
 import OverrideDialog from "./OverrideDialog";
@@ -127,6 +128,11 @@ function lineOfVoice(lineId: string): string {
   return lineId.split("~")[0];
 }
 
+/** The moment a row's line is a side of (`:m`/`:f`), as naming.ts's momentOf gives it. */
+function momentOfRow(lineId: string): string {
+  return lineOfVoice(lineId).replace(/:[mf]$/, "");
+}
+
 function npcNarrowing(line: ResultLine) {
   return { q: String(line.npcId), filter: "npc", type: line.npcType };
 }
@@ -142,6 +148,7 @@ function questNarrowing(line: ResultLine) {
 export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }) {
   const router = useRouter();
   const t = useUiText().catalogue;
+  const words = t.dialogs.deleteLine;
   const lang = useLang();
   const place = usePlace();
   const params = useSearchParams();
@@ -502,30 +509,33 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
     [place],
   );
 
+  const { removing, remove } = useRemovals(refetch);
+
   // Every voice's row of the line (`{lineId}~{voice}`) is fetched again: one another language
   // still has comes back waiting for text, one with nothing left goes.
-  const deleteLine = useDeleteLine((target) => {
-    void refreshRows((row) => lineOfVoice(row.lineId) === lineOfVoice(target.lineId));
-  });
+  const deleteLine = useDeleteLine(
+    remove,
+    (target) => refreshRows((row) => lineOfVoice(row.lineId) === lineOfVoice(target.lineId)),
+    (target) => lineOfVoice(target.lineId),
+  );
 
   /**
-   * Take a speaker off a line. Every row of the line and of its file is fetched again: the
-   * speaker's row goes, and the file may pass to another speaker's voice.
+   * Take a speaker off a line. Every row of the moment and of the file is fetched again: the
+   * speaker leaves both player-gender sides, and the file may pass to another speaker's voice.
    */
   const removeSpeaker = useCallback(
-    async (line: ResultLine) => {
-      const params = new URLSearchParams({ lineId: line.lineId, npcType: line.npcType, npcId: String(line.npcId) });
-      const response = await fetch(withLang(place, `/api/quests/lines/speakers?${params}`), { method: "DELETE" }).catch(
-        () => null,
-      );
-      if (!response?.ok) {
-        const body = (await response?.json().catch(() => ({}))) as { error?: string } | undefined;
-        setQueueNote(body?.error ?? t.speakerFailed);
-        return;
-      }
-      void refreshRows((row) => row.lineId === line.lineId || row.audioPath === line.audioPath);
+    (line: ResultLine) => {
+      return remove({
+        key: line.key,
+        url: `/api/quests/lines/speakers?${new URLSearchParams({ lineId: line.lineId, npcType: line.npcType, npcId: String(line.npcId) })}`,
+        subject: line.npcName,
+        done: { title: fill(words.speakerDeleted, { name: line.npcName }), detail: lineOfVoice(line.lineId) },
+        failed: t.speakerFailed,
+        refresh: () =>
+          refreshRows((row) => momentOfRow(row.lineId) === momentOfRow(line.lineId) || row.audioPath === line.audioPath),
+      });
     },
-    [place, refreshRows],
+    [refreshRows, remove, t, words],
   );
 
   /**
@@ -1037,9 +1047,17 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                       onAddSpeaker={canSpeakers ? (l) => setSpeakerDialog({ line: l, replace: false }) : null}
                       onReplaceSpeaker={canSpeakers ? (l) => setSpeakerDialog({ line: l, replace: true }) : null}
                       onRemoveSpeaker={canSpeakers ? (l) => void removeSpeaker(l) : null}
+                      removing={removing.has(line.key) || removing.has(lineOfVoice(line.lineId))}
                       onDelete={
                         deleteLine.open &&
-                        ((l) => deleteLine.open?.({ source: "quests", lineId: l.lineId, subject: l.npcName, text: l.override ?? l.text }))
+                        ((l) =>
+                          deleteLine.open?.({
+                            source: "quests",
+                            lineId: l.lineId,
+                            subject: l.npcName,
+                            text: l.override ?? l.text,
+                            ignored: Boolean(l.ignored),
+                          }))
                       }
                       onReport={setReporting}
                       onRegenerate={regenerateLine}

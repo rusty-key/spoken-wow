@@ -26,6 +26,7 @@ vi.mock("@/lib/lang-server", () => ({
 }));
 
 import { DELETE } from "./route";
+import { POST as UNDO } from "./undo/route";
 
 const base = 990_000_000 + Math.floor(Math.random() * 9_000_000);
 const QUEST = `q:${base}:accept`;
@@ -37,6 +38,19 @@ const BOSS = `boss:${BOSS_MAP}:test-delete`;
 function remove(source: string, lineId: string, lang = "enUS"): Promise<Response> {
   const params = new URLSearchParams({ source, lineId, lang });
   return DELETE(new Request(`http://localhost/api/lines?${params}`, { method: "DELETE" }));
+}
+
+function undo(id: unknown): Promise<Response> {
+  return UNDO(new Request("http://localhost/api/lines/undo", { method: "POST", body: JSON.stringify({ id }) }));
+}
+
+/** Every row of `tables` that matches, as Postgres has it, to compare before and after. */
+async function rowsOf(tables: [table: string, where: string, param: unknown][]): Promise<unknown[]> {
+  return Promise.all(
+    tables.map(([table, where, param]) =>
+      systemRows(`select to_jsonb(t) as "row" from "${table}" t where ${where} order by to_jsonb(t)::text`, [param]),
+    ),
+  );
 }
 
 async function count(sql: string, params: unknown[]): Promise<number> {
@@ -67,6 +81,7 @@ afterEach(async () => {
   await asSystem.query(`delete from "boss" where "id" = $1`, [base]);
   await asSystem.query(`delete from "boss_instance" where "map" = $1`, [BOSS_MAP]);
   await asSystem.query(`delete from "activity" where "actorId" = $1`, [ADMIN]);
+  await asSystem.query(`delete from "deletion" where "deletedBy" = $1`, [ADMIN]);
 });
 
 afterAll(async () => {
@@ -119,7 +134,7 @@ describe("DELETE /api/lines", () => {
     // A voice's row names the line by its own id.
     const response = await remove("quests", `${QUEST}~human_male`, "deDE");
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ lineId: QUEST, versions: 2 });
+    expect(await response.json()).toMatchObject({ lineId: QUEST, versions: 2 });
 
     expect(await count(`"quest_line" where "lineId" = $1 and "lang" = 'deDE'`, [QUEST])).toBe(0);
     expect(await count(`"quest_line_speaker" where "lineId" = $1 and "lang" = 'deDE'`, [QUEST])).toBe(0);
@@ -219,5 +234,134 @@ describe("DELETE /api/lines", () => {
     expect((await remove("bosses", BOSS)).status).toBe(200);
     expect(await count(`"boss_line" where "bossId" = $1`, [base])).toBe(0);
     expect(await count(`"boss" where "id" = $1`, [base])).toBe(1);
+  });
+});
+
+describe("POST /api/lines/undo", () => {
+  const QUEST_ROWS: [string, string, unknown][] = [
+    ["quest_line", `"lineId" = $1`, QUEST],
+    ["quest_line_speaker", `"lineId" = $1`, QUEST],
+    ["line_ignore", `"lineId" = $1`, QUEST],
+    ["line_override", `"lineId" like $1`, `${QUEST}%`],
+    ["gossip_broadcast", `"lineId" = $1`, QUEST],
+  ];
+
+  it("puts back every row a quest line's last language lost, as it was", async () => {
+    await seedQuest("deDE");
+    await asSystem.query(`insert into "line_ignore" ("lineId", "lang", "reason") values ($1, 'deDE', 'bad')`, [QUEST]);
+    await asSystem.query(`insert into "gossip_broadcast" ("lineId", "broadcastTextId", "matchedBy") values ($1, 7, 'text')`, [QUEST]);
+    await asSystem.query(
+      `insert into "line_override" ("teamId", "file", "lineId", "lang", "text", "spokenHashes")
+       select "id", $1, $2, 'deDE', 'Said.', '{a,b}' from "team" limit 1`,
+      [`quests/${base}-accept-human_male.mp3`, `${QUEST}~human_male`],
+    );
+    const before = await rowsOf(QUEST_ROWS);
+
+    const { undoId } = await (await remove("quests", QUEST, "deDE")).json();
+    expect(await rowsOf(QUEST_ROWS)).toEqual([[], [], [], [], []]);
+    expect((await undo(undoId)).status).toBe(200);
+    expect(await rowsOf(QUEST_ROWS)).toEqual(before);
+    expect(await count(`"activity" where "actorId" = $1 and "kind" = 'line.undeleted'`, [ADMIN])).toBe(1);
+
+    expect((await undo(undoId)).status).toBe(404);
+    expect(await rowsOf(QUEST_ROWS)).toEqual(before);
+  });
+
+  it("gives a speaker a new place when another line took its own", async () => {
+    await seedQuest("deDE");
+    const [{ ord }] = await systemRows<{ ord: number }>(`select "ord" from "quest_line_speaker" where "lineId" = $1`, [QUEST]);
+    const { undoId } = await (await remove("quests", QUEST, "deDE")).json();
+    const other = `q:${base}:complete`;
+    await asSystem.query(
+      `insert into "quest_line_speaker" ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "voice")
+       values ($1, 0, 'deDE', $2, 'creature', $3, 'Other', 'human', 'male', 'human_male')`,
+      [other, ord, base],
+    );
+    try {
+      expect((await undo(undoId)).status).toBe(200);
+      const [back] = await systemRows<{ ord: number }>(`select "ord" from "quest_line_speaker" where "lineId" = $1`, [QUEST]);
+      expect(back.ord).toBeGreaterThan(ord);
+    } finally {
+      await asSystem.query(`delete from "quest_line_speaker" where "lineId" = $1`, [other]);
+    }
+  });
+
+  it("refuses once the line has text again, and keeps that text", async () => {
+    await seedQuest("enUS");
+    const { undoId } = await (await remove("quests", QUEST)).json();
+    await seedQuest("enUS", { speaker: false });
+    const after = await rowsOf(QUEST_ROWS);
+    expect((await undo(undoId)).status).toBe(409);
+    expect(await rowsOf(QUEST_ROWS)).toEqual(after);
+  });
+
+  it("puts back a page with its place in the book, and refuses once another page has it", async () => {
+    await asSystem.query(`insert into "book_page" ("lineId", "bookId", "pageNumber") values ($1, $2, 1)`, [PAGE, `n${base}`]);
+    await asSystem.query(
+      `insert into "book_line" ("lineId", "lang", "version", "isCurrent", "origin", "title", "text")
+       values ($1, 'enUS', 1, true, 'contributed', 'A Test Tome', 'Page words.')`,
+      [PAGE],
+    );
+    const tables: [string, string, unknown][] = [
+      ["book_page", `"lineId" = $1`, PAGE],
+      ["book_line", `"lineId" = $1`, PAGE],
+    ];
+    const before = await rowsOf(tables);
+    const first = await (await remove("readables", PAGE)).json();
+    expect((await undo(first.undoId)).status).toBe(200);
+    expect(await rowsOf(tables)).toEqual(before);
+
+    const second = await (await remove("readables", PAGE)).json();
+    const squatter = `${PAGE}-other`;
+    await asSystem.query(`insert into "book_page" ("lineId", "bookId", "pageNumber") values ($1, $2, 1)`, [squatter, `n${base}`]);
+    try {
+      expect((await undo(second.undoId)).status).toBe(409);
+    } finally {
+      await asSystem.query(`delete from "book_page" where "lineId" = $1`, [squatter]);
+    }
+  });
+
+  it("puts back a place's lore and a boss's story", async () => {
+    await asSystem.query(
+      `insert into "lore_line" ("lineId", "lang", "version", "isCurrent", "origin", "mapID", "kind", "key", "name", "full", "short")
+       values ($1, 'esMX', 1, true, 'scraped', $2, 'subzone', 'test-delete', 'Test Dell', 'Lore.', 'Lore.')`,
+      [PLACE, base],
+    );
+    await asSystem.query(`insert into "boss_instance" ("map", "kind", "zone", "position") values ($1, 'dungeon', 0, -2)`, [BOSS_MAP]);
+    await asSystem.query(
+      `insert into "boss" ("id", "map", "key", "position", "encounterIds") values ($1, $2, 'test-delete', 0, $3)`,
+      [base, BOSS_MAP, [base]],
+    );
+    await asSystem.query(
+      `insert into "boss_line" ("bossId", "lang", "version", "isCurrent", "origin", "text")
+       values ($1, 'enUS', 1, true, 'rewritten', 'Story.')`,
+      [base],
+    );
+    await asSystem.query(
+      `insert into "text_override" ("teamId", "lang", "source", "lineId", "text")
+       select "id", 'enUS', 'bosses', $1, 'Said.' from "team" where "game" = 'classic' limit 1`,
+      [BOSS],
+    );
+    const tables: [string, string, unknown][] = [
+      ["lore_line", `"lineId" = $1`, PLACE],
+      ["boss_line", `"bossId" = $1`, base],
+      ["text_override", `"lineId" = $1`, BOSS],
+    ];
+    const before = await rowsOf(tables);
+    const place = await (await remove("places", PLACE, "esMX")).json();
+    const boss = await (await remove("bosses", BOSS)).json();
+    expect(await rowsOf(tables)).toEqual([[], [], []]);
+    expect((await undo(place.undoId)).status).toBe(200);
+    expect((await undo(boss.undoId)).status).toBe(200);
+    expect(await rowsOf(tables)).toEqual(before);
+  });
+
+  it("refuses anybody but an admin, and an id that is none", async () => {
+    await seedQuest("enUS");
+    const { undoId } = await (await remove("quests", QUEST)).json();
+    expect((await undo("nonsense")).status).toBe(404);
+    admin = false;
+    expect((await undo(undoId)).status).toBe(403);
+    expect(await count(`"quest_line" where "lineId" = $1`, [QUEST])).toBe(0);
   });
 });

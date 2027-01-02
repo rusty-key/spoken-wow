@@ -16,6 +16,7 @@ const ADMIN = "test-quests-speakers-route";
 let admin = true;
 
 vi.mock("@/lib/generation/authz", () => ({
+  requireAdminSession: async () => ({ session: { user: { id: ADMIN } }, denied: null }),
   requireAdmin: async (request: Request) => {
     const lang = new URL(request.url).searchParams.get("lang") || "enUS";
     return admin
@@ -23,6 +24,8 @@ vi.mock("@/lib/generation/authz", () => ({
       : { lang: null, session: null, denied: Response.json({ error: "not allowed" }, { status: 403 }) };
   },
 }));
+
+import { POST as UNDO } from "@/app/api/lines/undo/route";
 
 import { DELETE, GET, POST } from "./route";
 
@@ -52,6 +55,7 @@ afterEach(async () => {
     [String(questId), [giver, second].map(String)],
   );
   await asSystem.query(`delete from "activity" where "actorId" = $1`, [ADMIN]);
+  await asSystem.query(`delete from "deletion" where "deletedBy" = $1`, [ADMIN]);
   await asSystem.query(`delete from "contribution" where "ip" = $1`, [IP]);
 });
 
@@ -240,7 +244,7 @@ describe("DELETE /api/quests/lines/speakers", () => {
     await POST(post({ lineId: LINE, npcType: "creature", npcId: second }));
 
     const response = await DELETE(del(`${LINE}:m`, second));
-    expect(await response.json()).toEqual({ removed: 2 });
+    expect(await response.json()).toMatchObject({ removed: 2 });
     expect((await speakers()).map((row) => row.npcId)).toEqual([giver, giver]);
   });
 
@@ -257,7 +261,7 @@ describe("DELETE /api/quests/lines/speakers", () => {
     await answer(second, "orc", "male", "shady");
     await POST(post({ lineId: LINE, npcType: "creature", npcId: second }));
 
-    expect(await (await DELETE(del(LINE, giver))).json()).toEqual({ removed: 1 });
+    expect(await (await DELETE(del(LINE, giver))).json()).toMatchObject({ removed: 1 });
     expect((await speakers()).map((row) => row.npcId)).toEqual([second]);
     expect(await removals()).toEqual([[LINE, giver, ADMIN]]);
   });
@@ -304,9 +308,42 @@ describe("DELETE /api/quests/lines/speakers", () => {
     await POST(post({ lineId: LINE, npcType: "creature", npcId: second }));
     await contributed(giver);
 
-    expect(await (await DELETE(del(LINE, giver))).json()).toEqual({ removed: 1 });
+    expect(await (await DELETE(del(LINE, giver))).json()).toMatchObject({ removed: 1 });
     expect((await speakers()).map((row) => row.npcId)).toEqual([second]);
     expect(await removals()).toEqual([[LINE, giver, ADMIN]]);
+  });
+});
+
+describe("undoing a removed speaker", () => {
+  const undo = (id: string) =>
+    UNDO(new Request("https://example.com/api/lines/undo", { method: "POST", body: JSON.stringify({ id }) }));
+  const rows = async () =>
+    (await asSystem.query(`select * from "quest_line_speaker" where "lineId" like $1 order by "id"`, [`q:${questId}:%`])).rows;
+
+  it("puts the first speaker back on both sides, and the heir's own voice with it", async () => {
+    await line(true);
+    await answer(giver, "human", "male", "standard");
+    await answer(second, "orc", "male", "shady");
+    await POST(post({ lineId: LINE, npcType: "creature", npcId: second }));
+    const before = await rows();
+
+    const { undoId } = await (await DELETE(del(LINE, giver))).json();
+    expect((await rows()).map((row) => row.voice)).toEqual(["human-male-standard", "human-male-standard"]);
+    expect((await undo(undoId)).status).toBe(200);
+    expect(await rows()).toEqual(before);
+    expect(await removals()).toEqual([]);
+  });
+
+  it("refuses once the line's speakers have changed", async () => {
+    await line();
+    await answer(giver, "human", "male", "standard");
+    await answer(second, "orc", "male", "shady");
+    await POST(post({ lineId: LINE, npcType: "creature", npcId: second }));
+    const { undoId } = await (await DELETE(del(LINE, giver))).json();
+    await POST(post({ lineId: LINE, npcType: "creature", npcId: giver }));
+
+    expect((await undo(undoId)).status).toBe(409);
+    expect(await speakers()).toHaveLength(2);
   });
 });
 

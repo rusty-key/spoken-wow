@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontalIcon } from "lucide-react";
+import { Loader2, MoreHorizontalIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { useUiText } from "@/components/UiTextProvider";
@@ -34,6 +34,7 @@ export function RowActions({
   primary,
   more,
   badge,
+  removing = false,
 }: {
   /** The line, as the action names say it, so the More button is not the same name on every row. */
   subject: string;
@@ -41,8 +42,11 @@ export function RowActions({
   more: RowAction[];
   /** The open-reports chip, which stays in sight. */
   badge?: ReactNode;
+  /** The row is being deleted: said in place of actions that would act on a line on its way out. */
+  removing?: boolean;
 }) {
-  const t = useUiText().catalogue.row.actions;
+  const { catalogue } = useUiText();
+  const t = catalogue.row.actions;
   const [open, setOpen] = useState(false);
   // A picked item runs once the popover has closed, with focus put back on More by hand: the
   // popover hands focus to the page, and a dialog opened before that loses it and returns focus
@@ -52,6 +56,15 @@ export function RowActions({
   const trigger = useRef<HTMLButtonElement>(null);
   const inMenu = primary.length > 0 || more.length > 1 ? more : [];
   const inline = inMenu.length > 0 ? primary : [...primary, ...more];
+
+  if (removing) {
+    return (
+      <span className="cat-actions" role="status">
+        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+        {catalogue.dialogs.deleteLine.deleting}
+      </span>
+    );
+  }
 
   return (
     <span className="cat-actions">

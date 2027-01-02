@@ -48,6 +48,8 @@ type Props = {
   /** Say a take is fine as it stands, despite a pronunciation having moved under it. */
   onClearDirty: (line: ResultLine) => void;
   onDelete: ((line: ResultLine) => void) | null;
+  /** The pages being deleted, by id. */
+  removing: ReadonlySet<string>;
 };
 
 /**
@@ -94,6 +96,7 @@ export function BookList({
   bookHref,
   onClearDirty,
   onDelete,
+  removing,
   onReport,
   onRestored,
   onEditText,
@@ -164,6 +167,7 @@ export function BookList({
                 onRegenerate={onRegenerate}
                 onClearDirty={onClearDirty}
                 onDelete={onDelete}
+                removing={removing.has(line.id)}
                 onReport={onReport}
                 onRestored={onRestored}
                 onEditText={onEditText}

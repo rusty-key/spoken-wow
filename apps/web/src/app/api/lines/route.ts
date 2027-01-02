@@ -1,6 +1,6 @@
 /**
- * A global admin's alone, in any language, AI or not: nothing brings the text back, and a team's
- * grants cover editing its words, not erasing them.
+ * A global admin's alone, in any language, AI or not: a team's grants cover editing its words, not
+ * erasing them. The answer's `undoId` undoes it, through undo/route.ts.
  */
 import { requireAdminSession } from "@/lib/generation/authz";
 import { langParam } from "@/lib/lang-server";

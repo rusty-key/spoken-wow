@@ -62,6 +62,8 @@ type Props = {
   onClearDirty: (line: ResultLine) => void;
   /** Delete the page's text in the page's language. Null but for an admin. */
   onDelete: ((line: ResultLine) => void) | null;
+  /** The row is being deleted, or its speaker taken off. */
+  removing: boolean;
 };
 
 // The same colour discipline as the other two explorers: red is only ever a real problem,
@@ -138,6 +140,7 @@ export function PageRow({
   onRegenerate,
   onClearDirty,
   onDelete,
+  removing,
   onReport,
   onRestored,
   onEditText,
@@ -187,7 +190,8 @@ export function PageRow({
     <tr
       data-line-key={line.id}
       onClick={toggleFromRow}
-      className={cn("cat-tr", current && "cat-current")}
+      aria-busy={removing}
+      className={cn("cat-tr", current && "cat-current", removing && "opacity-60")}
     >
       <td className="cat-cell-play">
         {/* Play is its own control: text inside a <button> cannot reliably be selected and copied. */}
@@ -312,6 +316,7 @@ export function PageRow({
       <td className="cat-cell-actions">
         <RowActions
           subject={subject}
+          removing={removing}
           badge={
             <ReportsBadge source="readables" lineId={line.id} count={line.reportsOpen} canTriage={canTriage} />
           }
