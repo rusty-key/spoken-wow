@@ -260,8 +260,11 @@ describe("lineStates", () => {
     const [handedIn, offered, crate] = [quest - 1, quest - 2, quest - 3];
     const lineIds = [`q:${handedIn}:complete`, `q:${offered}:accept`, `q:${offered}:complete`];
 
-    const sent = (text: string, meta: Record<string, string> = {}) => ({
-      source: "quests" as const,
+    const sent = (
+      text: string,
+      meta: Record<string, string> = {},
+    ): Parameters<typeof lineStates>[1][number] => ({
+      source: "quests",
       locale: "enUS",
       text,
       meta: { quest: String(offered), event: "complete", kind: "gameobject", npc: `${crate} Crate`, ...meta },
@@ -292,7 +295,33 @@ describe("lineStates", () => {
     });
 
     it("is the line it was handed in with, not a correction", async () => {
-      expect(await stateOf(sent("You pry open the lid, Index."))).toEqual({ kind: "known", lineId: lineIds[0], variant: 0 });
+      expect(await stateOf(sent("You pry open the lid, Index."))).toEqual({
+        kind: "known",
+        lineId: lineIds[0],
+        variant: 0,
+        misfiled: true,
+      });
+    });
+
+    it("finds a translation split by gender, whose lines have no speaker of their own", async () => {
+      await line(`${lineIds[0]}:m`, "deDE", "complete", "You pry open the lid, $n.", "Der Held hebt den Deckel.");
+      await line(`${lineIds[0]}:f`, "deDE", "complete", "You pry open the lid, $n.", "Die Heldin hebt den Deckel.");
+      await line(lineIds[2], "deDE", "complete", "Maps, hm?", "Karten, hm?");
+      try {
+        const row = { ...sent("Die Heldin hebt den Deckel."), locale: "deDE" };
+        expect(await stateOf(row)).toMatchObject({ kind: "known", lineId: `${lineIds[0]}:f`, misfiled: true });
+      } finally {
+        await db().query(`delete from "quest_line" where "lineId" = any($1::text[]) and "lang" = 'deDE'`, [
+          [`${lineIds[0]}:m`, `${lineIds[0]}:f`, lineIds[2]],
+        ]);
+      }
+    });
+
+    it("stays a correction once somebody has decided it", async () => {
+      for (const status of ["accepted", "rejected"] as const) {
+        expect((await stateOf({ ...sent("You pry open the lid, $N."), status })).kind).toBe("changed");
+      }
+      expect((await stateOf({ ...sent("You pry open the lid, $N."), status: "new" })).kind).toBe("known");
     });
 
     it("stays a correction in other words, or from a speaker the quest does not start at", async () => {

@@ -161,7 +161,7 @@ export async function POST(request: Request) {
         continue;
       }
       counts.known++;
-      const hit = installId ? await hitFrom(submission, state.lineId) : null;
+      const hit = installId && !state.misfiled ? await hitFrom(submission, state.lineId) : null;
       if (hit) hits.push(hit);
     }
     await createContributions(game, unknown, identity);

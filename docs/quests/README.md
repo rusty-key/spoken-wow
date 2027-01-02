@@ -1852,7 +1852,8 @@ A hand-in can arrive under the quest its speaker offers next: an object that end
 starts another has the client name the next one while the last one's words are still up, and addons
 up to 3.21.0 sent that. Where the speaker starts the quest named, does not end it, and already says
 those words for another quest, the site counts the row as known (`lib/contributions/known.ts`
-`misfiledLines`), so it never reaches the corrections tab. A row with no speaker is not caught.
+`misfiledLines`), so it never reaches the corrections tab, counts as no missing audio, and can only be rejected
+through the API. Rows already decided stay corrections. A row with no speaker is not caught.
 
 A correction whose text is such a wording, not a fix, is accepted on the corrections tab with
 **Accept as new line**: the corpus line stays and the player's text becomes the moment's next

@@ -42,7 +42,7 @@ import { loadBookCorpus, matchBook } from "./book-match";
 import { closestOf, sameLine } from "./compare";
 import type { ContributionStatus, Submission } from "./contributions";
 import { otherGender, sideOf, type ReaderGender } from "./gender";
-import { momentOf, wordingsOfMomentSql } from "./naming";
+import { answersQuestMomentSql, momentOf, momentSql, wordingsOfMomentSql } from "./naming";
 import { readerGenderOf } from "./readers";
 
 export type CorpusText = { lineId: string; variant: number; text: string };
@@ -51,9 +51,11 @@ export type LineState =
   | { kind: "missing" }
   /**
    * `lineId` and `variant` are the corpus line it matched: what a missing-audio hit is counted
-   * against, and what the reader's gender confirms (readers.ts).
+   * against, and what the reader's gender confirms (readers.ts). `misfiled` where that line is
+   * another quest's than the one the row names (misfiledLines): accepting it would give this
+   * quest the wrong speaker, and the player did not hear that line in silence.
    */
-  | { kind: "known"; lineId: string; variant: number }
+  | { kind: "known"; lineId: string; variant: number; misfiled?: true }
   /**
    * The corpus's texts in the contribution's language: a quest moment's every wording, in
    * order, or a book page alone. A split wording is its reader's side, or both sides where the
@@ -64,7 +66,7 @@ export type LineState =
 
 /** A stored row also carries a moderator's readables answer; an intake submission has none. */
 type Comparable = Pick<Submission, "source" | "locale" | "text" | "meta"> &
-  Partial<Pick<Contribution, "matchLineId" | "matchBookId" | "matchPageNumber" | "matchNewBook" | "matchOwnerKind" | "matchOwnerId">>;
+  Partial<Pick<Contribution, "status" | "matchLineId" | "matchBookId" | "matchPageNumber" | "matchNewBook" | "matchOwnerKind" | "matchOwnerId">>;
 
 const MISSING: LineState = { kind: "missing" };
 
@@ -243,7 +245,8 @@ async function voicedBodies(game: Game, npcIds: number[]): Promise<Map<number, V
  * have the client name the next one while the last one's words are still up.
  *
  * All three must hold, since quests do share texts: the speaker starts the quest the row names,
- * does not speak the moment it names, and says these words for that moment of another quest.
+ * does not speak the moment it names, and says these words for that moment of another quest. A row
+ * somebody has decided is left out, so one accepted by mistake still shows what it changed.
  */
 async function misfiledLines(
   game: Game,
@@ -253,7 +256,8 @@ async function misfiledLines(
   const suspects = rows.flatMap((row, index) => {
     const moment = row.source === "quests" ? momentNamed(row) : null;
     const npcId = npcOf(row);
-    return states[index].kind === "changed" && moment && npcId !== null && row.meta.kind
+    const waiting = row.status === undefined || row.status === "new";
+    return waiting && states[index].kind === "changed" && moment && npcId !== null && row.meta.kind
       ? [{ index, locale: row.locale, moment, npcType: row.meta.kind, npcId }]
       : [];
   });
@@ -273,7 +277,8 @@ async function misfiledLines(
               as m ("index", "locale", "moment", "npcType", "npcId")
        join ${speaker} s on s."npcType" = m."npcType" and s."npcId" = m."npcId"
        join ${tableOf(game, "quest_line")} l
-         on l."lineId" = s."lineId" and l."variant" = s."variant"
+         -- Speakers are filed under the English line, which a translation may split by gender.
+         on ${answersQuestMomentSql(`l."lineId"`, momentSql(`s."lineId"`))}
         and l."lang" = m."locale" and l."isCurrent"
         and l."source" = split_part(m."moment", ':', 3)
         and l."questId" <> split_part(m."moment", ':', 2)::int
@@ -301,7 +306,7 @@ async function misfiledLines(
 export async function lineStates(game: Game, rows: readonly Comparable[]): Promise<LineState[]> {
   const states = await statesAsFiled(game, rows);
   for (const [index, { lineId, variant }] of await misfiledLines(game, rows, states)) {
-    states[index] = { kind: "known", lineId, variant };
+    states[index] = { kind: "known", lineId, variant, misfiled: true };
   }
   return states;
 }

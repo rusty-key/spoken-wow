@@ -73,6 +73,9 @@ export function acceptOptions(body: Record<string, unknown>): AcceptOptions | Re
   };
 }
 
+/** Why a row whose words are another quest's (known.ts `misfiled`) cannot be accepted. */
+export const MISFILED = "These are another quest's words, sent under this one by mistake: reject it.";
+
 /**
  * Why `as` does not fit what the corpus holds now, or null. The caller must say it: guessed, a request
  * meant to fill a line would overwrite one that gained text since it was read.

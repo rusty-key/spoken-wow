@@ -330,6 +330,39 @@ describe("POST /api/contributions/batch from the manager", () => {
     ]);
   });
 
+  it("counts no silence for a hand-in's words sent under the next quest", async () => {
+    const [handedIn, offered] = [`q:${questId - 1}:complete`, `q:${questId - 2}:complete`];
+    const start = `q:${questId - 2}:accept`;
+    for (const [id, text] of [[handedIn, "The lid opens."], [offered, "Maps, hm?"]]) {
+      await db().query(
+        `insert into "quest_line"
+           ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "fileName", "text", "originalText")
+         values ($1, 0, 'enUS', 1, true, 'extracted', 'complete', split_part($1, ':', 2)::int, $1, $2, $2)`,
+        [id, text],
+      );
+    }
+    for (const [ord, id] of [handedIn, start].entries()) {
+      await db().query(
+        `insert into "quest_line_speaker"
+           ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "voice")
+         values ($1, 0, 'enUS', $2, 'creature', 9123, 'Tester', 'human', 'male', 'human-male')`,
+        [id, questId - ord],
+      );
+    }
+    try {
+      const earlier = (await hits()).length;
+      const body = heard("enUS", "2.3.0", "The lid opens.")
+        .replace(/sum=\d+\n$/, "")
+        .replace(`quest=${questId}\nevent=accept`, `quest=${questId - 2}\nevent=complete`);
+      const response = await POST(post({ envelopes: [`${body}sum=${checksum(body)}\n`], installId }));
+      expect(await response.json()).toMatchObject({ accepted: 1, known: 1, counted: 0 });
+      expect(await hits()).toHaveLength(earlier);
+    } finally {
+      await db().query(`delete from "quest_line_speaker" where "lineId" = any($1::text[])`, [[handedIn, start]]);
+      await db().query(`delete from "quest_line" where "lineId" = any($1::text[])`, [[handedIn, offered]]);
+    }
+  });
+
   it("stores an unknown line as a contribution, as without an install id", async () => {
     const response = await POST(post({ envelopes: [heard("enUS", "2.3.0", "Kill seven.")], installId }));
     expect(await response.json()).toMatchObject({ known: 0, counted: 0 });
