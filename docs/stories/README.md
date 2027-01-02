@@ -73,8 +73,7 @@ SpokenStories = {
 The site voices each spoken line once per teller and files the take under the clip's name
 (`apps/web/src/lib/stories/clips.ts`). Release on the site's Release page builds `SpokenStoriesAudio`
 from the live takes and publishes it to the Manager channel, its only store. Until the stories are
-released on the site (`apps/web/src/lib/features.ts`), only English admins who are also story writers
-or site admins see it there.
+released on the site (`apps/web/src/lib/features.ts`), only site admins see it there.
 
 The pack holds the clips of the current stories (`pipelines/lib/stories.mjs`): every said or yelled
 line of a story that is not archived, in each enabled voice of its side. A clip with no take is left
