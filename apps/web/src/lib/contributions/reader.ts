@@ -216,27 +216,27 @@ function strictClass(envelope: Envelope): boolean {
  * client's own answer, so only the client that says the long name takes it. A Map, not an object:
  * `readerRace` is a public paste, and "constructor" would reach the prototype.
  */
-const RACE_WORDS = new Map<string, readonly string[]>([
-  ["高阶会天裔", ["天裔"]],
-  ["塑风者天裔", ["天裔"]],
-  ["高天盟天裔精靈", ["天裔精靈"]],
-  ["塑風者天裔精靈", ["天裔精靈"]],
-  ["고등 마법원 스카이본", ["스카이본"]],
-  ["바람구체자 스카이본", ["스카이본"]],
-  ["Cielonato Formavientos", ["Cielonato"]],
-  ["Cielonata Formavientos", ["Cielonata"]],
-  ["Cielonato de la Orden Eminente", ["Cielonato"]],
-  ["Cielonata de la Orden Eminente", ["Cielonata"]],
-  ["Cielonato de la Suma Orden", ["Cielonato"]],
-  ["Cielonata de la Suma Orden", ["Cielonata"]],
-  ["Celonato Moldavento", ["Celonato"]],
-  ["Celonata Moldavento", ["Celonata"]],
-  ["Celonato da Alta Ordem", ["Celonato"]],
-  ["Celonata da Alta Ordem", ["Celonata"]],
-  ["Éolide sculpte-vents", ["Éolide"]],
-  ["Éolide de l’Ordre suprême", ["Éolide"]],
-  ["Небеснорожденный из Ваятелей ветра", ["Небеснорожденный"]],
-  ["Небеснорожденный из Высшего ордена", ["Небеснорожденный"]],
+const RACE_WORDS = new Map<string, string>([
+  ["高阶会天裔", "天裔"],
+  ["塑风者天裔", "天裔"],
+  ["高天盟天裔精靈", "天裔精靈"],
+  ["塑風者天裔精靈", "天裔精靈"],
+  ["고등 마법원 스카이본", "스카이본"],
+  ["바람구체자 스카이본", "스카이본"],
+  ["Cielonato Formavientos", "Cielonato"],
+  ["Cielonata Formavientos", "Cielonata"],
+  ["Cielonato de la Orden Eminente", "Cielonato"],
+  ["Cielonata de la Orden Eminente", "Cielonata"],
+  ["Cielonato de la Suma Orden", "Cielonato"],
+  ["Cielonata de la Suma Orden", "Cielonata"],
+  ["Celonato Moldavento", "Celonato"],
+  ["Celonata Moldavento", "Celonata"],
+  ["Celonato da Alta Ordem", "Celonato"],
+  ["Celonata da Alta Ordem", "Celonata"],
+  ["Éolide sculpte-vents", "Éolide"],
+  ["Éolide de l’Ordre suprême", "Éolide"],
+  ["Небеснорожденный из Ваятелей ветра", "Небеснорожденный"],
+  ["Небеснорожденный из Высшего ордена", "Небеснорожденный"],
 ]);
 
 /**
@@ -275,12 +275,15 @@ function swapsOf(fields: Record<string, string>, tokens: boolean, strict = false
   // Boundary as the class word takes it: a page is prose where 天裔精灵 is the race's own people,
   // and quest text and gossip are where Blizzard glues the address to a modifier.
   const race = readerFact(fields, "readerRace");
-  const words = tokens && shortRace ? RACE_WORDS.get(race ?? "") : undefined;
-  if (words) {
-    for (const word of words) addCased(word, "race", "$R", "$r", true);
+  const word = tokens && shortRace ? RACE_WORDS.get(race ?? "") : undefined;
+  if (word) {
+    addCased(word, "race", "$R", "$r", true);
     // The other branch's name holds one of these words too, and the loose boundary would take the
     // rest of it as the reader: 塑风者天裔的长老 is one name, not 塑风者$R的长老.
-    for (const name of RACE_WORDS.keys()) if (name !== race) swaps.push({ word: name, token: name, kind: "race", strict });
+    for (const name of RACE_WORDS.keys()) {
+      if (name === race) continue;
+      for (const kept of [name, name.toLowerCase()]) swaps.push({ word: kept, token: kept, kind: "race", strict });
+    }
   }
   // Each word once, the first swap given for it kept: a name part said twice is one swap.
   const seen = new Set<string>();
@@ -337,5 +340,6 @@ export function detemplatedKeeping(envelope: Envelope, kept: ReadonlySet<number>
 
 /** The words a client answering `race` shows for it: the answer, and the shorter word the game's own lines use. */
 export function raceWordsOf(race: string): string[] {
-  return [race, ...(RACE_WORDS.get(race) ?? [])];
+  const word = RACE_WORDS.get(race);
+  return word ? [race, word] : [race];
 }

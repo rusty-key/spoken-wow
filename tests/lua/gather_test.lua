@@ -167,16 +167,11 @@ do
         ["q:9124:progress"] = "무슨 일인가?",
     }
     local locale, class, race = stub.locale, world.playerClass, world.playerRace
-    local textIn, clientLanguage = Spoken.TextIn, VoiceOver.Language.GetClientLanguage
+    local clientLanguage = VoiceOver.Language.GetClientLanguage
     local client, isShipped = "koKR", true
     stub.SetLocale(client)
     world.playerClass = "사제"
     VoiceOver.Language.GetClientLanguage = function() return client end
-    Spoken.TextIn = function(_, code, section, kind, id)
-        if code == client and section == "quests" and kind == "lines" and shipped[id] then
-            return shipped[id], isShipped
-        end
-    end
     local shippedText = Spoken.ShippedText
     Spoken.ShippedText = function(_, code, section)
         if code == client and section == "quests" and isShipped then return { lines = shipped } end
@@ -301,7 +296,7 @@ do
     shipped["q:9124:accept"] = "Hola, amigo.\nVete."
     Expect("a line break the client writes as |n is no change", Known("QuestAccept", "Hola, amigo.|nVete.|n"), true)
 
-    Spoken.TextIn, Spoken.ShippedText = textIn, shippedText
+    Spoken.ShippedText = shippedText
     VoiceOver.Language.GetClientLanguage = clientLanguage
     stub.SetLocale(locale)
     world.playerClass, world.playerRace = class, race

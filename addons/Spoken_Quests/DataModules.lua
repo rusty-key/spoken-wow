@@ -601,7 +601,7 @@ local function Plain(text)
 end
 
 --- A line's words as they are compared. Other bytes past ASCII are kept, so another alphabet's
---- words compare whole. ASCII text comes out as it always has.
+--- words compare whole.
 local function Words(text)
     text = Plain(text)
     if string.find(text, "[\227-\239]") then
@@ -755,12 +755,17 @@ local QUEST_MOMENTS = {
     [Enums.SoundEvent.QuestComplete] = "complete",
 }
 
+local function QuestStem(id, moment)
+    return format("%d-%s", id, moment)
+end
+
 --- Whether a voice pack brought the quest's words, which are then in the Text Language, not English.
 function DataModules:IsPackWorded(questID)
     return Spoken ~= nil and Spoken.ContentOrigin ~= nil and Spoken:ContentOrigin("quests", "text", questID) ~= nil
 end
 
--- The shipped lines last indexed, and their other wordings: "40-accept" -> { ["40-accept-w1"] = true }.
+-- The shipped lines last indexed, and the moments with other wordings:
+-- "40-accept" -> { ["40-accept"] = true, ["40-accept-w1"] = true }.
 local indexedLines, shippedWordings
 
 local function ShippedWordings(lines)
@@ -770,7 +775,7 @@ local function ShippedWordings(lines)
             local _, _, quest, moment, wording = string.find(id, "^q:(%d+):(%a+):(w%d+)")
             if quest then
                 local stem = quest .. "-" .. moment
-                shippedWordings[stem] = shippedWordings[stem] or {}
+                shippedWordings[stem] = shippedWordings[stem] or { [stem] = true }
                 shippedWordings[stem][stem .. "-" .. wording] = true
             end
         end
@@ -784,16 +789,14 @@ local function CollectShippedTexts(stem, into)
     local shipped = Spoken and Spoken.ShippedText and Spoken:ShippedText(Language:GetClientLanguage(), "quests")
     local lines = shipped and shipped.lines
     if not lines then return end
-    local function Collect(name)
+    for name in pairs(ShippedWordings(lines)[stem] or { [stem] = true }) do
         for _, id in ipairs(DataModules:LineIds(name)) do
             if lines[id] then
                 into[lines[id]] = true
-                return
+                break
             end
         end
     end
-    Collect(stem)
-    for name in pairs(ShippedWordings(lines)[stem] or {}) do Collect(name) end
 end
 
 -- The races whose UnitRace is longer than the word the game's lines say: the High Order and the
@@ -823,12 +826,11 @@ local function RaceWords()
     return words
 end
 
--- Languages whose text keeps the game's stage directions ("<He nods.>") and voices them, so a change
--- in one counts. Elsewhere the import leaves most out of the text, though the window shows them.
+-- Languages whose text keeps the game's stage directions ("<He nods.>"), which are voiced, so a change
+-- in one counts. Elsewhere the import drops most of them, though the window shows them.
 local KEEPS_DIRECTIONS = { enUS = true, koKR = true }
 
---- `text` less its stage directions where the language's text may lack them; whole where nothing else
---- is left to compare.
+--- Whole where a text is all stage direction, or any other such text would compare equal.
 local function LessDirections(text)
     if KEEPS_DIRECTIONS[Language:GetClientLanguage()] then return text end
     local rest = string.gsub(text, "<[^>]*>", " ")
@@ -858,8 +860,8 @@ local function MarkClientForms(text, race)
     return text
 end
 
---- Whether `shown` may be `text` with the client's own forms in it, `race` its word for the player's:
---- the words around them are the same. False for a text that has none.
+--- Whether the words around the client's own forms in `text` are those of `shown`. False for a text
+--- that has no such form.
 local function MaySay(text, shown, race)
     local marked = MarkClientForms(text, race)
     if marked == text then return false end
@@ -895,7 +897,8 @@ function DataModules:IsTextKnown(soundData)
     local texts = {}
     if Enums.SoundEvent:IsQuestEvent(soundData.event) then
         local moment = QUEST_MOMENTS[soundData.event]
-        CollectTexts("QuestWordingLookup", format("%d-%s", soundData.questID or 0, moment), true, texts)
+        local stem = QuestStem(soundData.questID or 0, moment)
+        CollectTexts("QuestWordingLookup", stem, true, texts)
         -- Words in another language would read as Blizzard having changed the English on screen.
         if next(texts) == nil and Language:GetClientLanguage() == "enUS" and not self:IsPackWorded(soundData.questID) then
             local quest = SpokenQuestsText and SpokenQuestsText[soundData.questID]
@@ -903,7 +906,7 @@ function DataModules:IsTextKnown(soundData)
                 texts[quest[moment]] = true
             end
         end
-        CollectShippedTexts(format("%d-%s", soundData.questID or 0, moment), texts)
+        CollectShippedTexts(stem, texts)
     else
         local lookup, npc = GossipLookupKey(soundData)
         if not lookup or npc == nil then
@@ -925,6 +928,7 @@ function DataModules:IsTextKnown(soundData)
                 return true
             end
             unsure = unsure or MaySay(text, shown, race)
+            if not string.find(text, "%$[rR]") then break end
         end
     end
     if unsure then return nil end
@@ -1101,10 +1105,6 @@ function DataModules:GetObjectName(type, id)
             end
         end
     end
-end
-
-local function QuestStem(id, moment)
-    return format("%d-%s", id, moment)
 end
 
 --- The first installed pack's `tableName[key]`, or nil where none has it.

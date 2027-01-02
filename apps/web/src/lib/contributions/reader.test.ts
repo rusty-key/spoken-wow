@@ -187,7 +187,7 @@ describe("a Chinese class or race word on a page", () => {
   });
 });
 
-describe("a race a Chinese line names by a shorter word", () => {
+describe("a race a line names by a shorter word", () => {
   const skyborne = { readerRace: "高阶会天裔" };
   const gossip = (text: string, fields: Record<string, string> = {}): Envelope => ({
     source: "quests",
@@ -239,6 +239,13 @@ describe("a race a Chinese line names by a shorter word", () => {
     expect(detemplated(gossip(`Ah, ${word}. ${capital}!`, as))).toBe("Ah, $r. $R!");
     expect(detemplated(gossip(`Ah, ${readerRace}.`, as))).toBe("Ah, $R.");
     expect(detemplated(page(`Ah, ${word}.`, as))).toBe(`Ah, ${word}.`);
+  });
+
+  it("leaves the other branch's whole name alone, in lower case too", () => {
+    const as = { locale: "frFR", readerRace: "Éolide de l’Ordre suprême" };
+    expect(detemplated(gossip("Un éolide sculpte-vents. Un Éolide sculpte-vents.", as))).toBe(
+      "Un éolide sculpte-vents. Un Éolide sculpte-vents.",
+    );
   });
 
   it("is the reader on a page when a pause surrounds it", () => {
