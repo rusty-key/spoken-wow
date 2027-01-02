@@ -19,6 +19,10 @@ test("a cue that lost its closing bracket is found to the end of its line", () =
   assert.deepEqual(found("[calm Go now.\nAnd hurry."), ["[calm Go now."]);
 });
 
+test("a cue that lost its opening bracket is found by the word before the closing one", () => {
+  assert.deepEqual(found("calm] Go now.\n[sighs] Or not."), ["calm]", "[sighs]"]);
+});
+
 test("a voice marker is a direction, and a name with underscores in a word is not", () => {
   assert.deepEqual(found("_gnome-male-standard_ Tinkers. file_name_here"), ["_gnome-male-standard_"]);
 });
@@ -41,9 +45,11 @@ test("a token the addon cannot fill is a fault, and the ones the game fills are 
   const tokens = (text, game) => originalFaults(text, { game })?.tokens ?? [];
   assert.deepEqual(tokens("Hola, $N, $C y $R. $gBienvenido:Bienvenida;. Faltan $2113w."), []);
   assert.deepEqual(tokens("Hola.$B$BVete. $gHERR! HERR:DAME! DAME; LOS!"), []);
+  assert.deepEqual(tokens("$GHERR!:DAME!; LOS. Olá, $gSr.:Senhora;. Olá, $gSenhor:Sra.;."), []);
   for (const [text, token] of [
     ["Eres $gdigno:digna de esto.", "$gdigno:digna"],
     ["Eres $gdigno:digna de esto. Vete; corre.", "$gdigno:digna"],
+    ["你$g好:坏。再见;。", "$g好:坏"],
     ["你好，$g兄弟：姐妹；再见。", "$g兄弟：姐妹"],
     ["Ты $готов:готова; идти?", "$готов:готова"],
   ]) {

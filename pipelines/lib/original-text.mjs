@@ -12,8 +12,8 @@ export const VOICE_NAME = "[a-z0-9]+(?:-[a-z0-9]+)*";
 /** The source of a voice marker's pattern, `slot` being its name's. */
 export const voiceMarker = (slot) => String.raw`(?<!\w)_${slot}_(?!\w)`;
 const MARKER = voiceMarker(VOICE_NAME);
-/** A cue, closed or with its `]` lost: then it runs to the end of its line. */
-const BRACKET = String.raw`\[[^\[\]\n]*\]?`;
+/** A cue. One that lost its `]` runs to the end of its line, and one that lost its `[` is its last word. */
+const BRACKET = String.raw`\[[^\[\]\n]*\]?|[^\s\[\]]*\]`;
 /** An item's or quest's name in a client link, `|Hitem:…|h[Name]|h`, which the game prints bracketed. */
 const LINK = String.raw`\|h\[[^\[\]\n]*\]\|h`;
 const DIRECTION = new RegExp(`(?<link>${LINK})|(?<marker>${MARKER})|(?<bracket>${BRACKET})`, "gu");
