@@ -303,7 +303,7 @@ function Player:Prepare(soundData)
         actions = ACTIONS,
         historyActions = HISTORY_ACTIONS,
         timings = soundData.timings,
-        transcript = soundData.packText,
+        transcript = soundData.packText and Utils:FillPlayerTokens(soundData.packText),
     }
     -- No pack in the Text Language voices the line: a text pack's words, timed by estimate.
     if not soundData.packText and DataModules and DataModules.TextPackText then
