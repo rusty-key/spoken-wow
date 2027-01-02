@@ -26,6 +26,7 @@ import { acceptCorrection } from "./correction";
 import { lineIsInExplorer, momentHasSpeaker, resolveContribution, resolveContributions, type SeenPick } from "./accept";
 import type { ContributionStatus } from "./contributions";
 import { englishLinesFor, pickedLines } from "./english-line";
+import { lineStates } from "./known";
 import { LETTER_COPY_ITEM } from "@readables-tools/lib/owners.mjs";
 import {
   broadcastFollowupLineId,
@@ -1204,6 +1205,25 @@ describe("resolveContribution: a greeting in any language", { timeout: 20_000 },
     }
   });
 
+  it("finds a translation split by player gender under a plain English line again", async () => {
+    await speaker(npcId, "tauren", "male", "warrior");
+    await speaker(npcId + 1, "tauren", "male", "warrior");
+    await broadcast(BASE_LANG, bt, ENGLISH);
+    await broadcast(LOCALE, bt, "Bem-vindo, $gamigo:amiga;.");
+    const moment = gossipLineId(broadcastGossipStem(bt, VOICE));
+    await accepted(await greeting(BASE_LANG, ENGLISH));
+    await accepted(await greeting(LOCALE, "Bem-vindo, $gamigo:amiga;."));
+    expect((await rows(`${moment}:m`)).map((row) => row.lang)).toEqual([LOCALE]);
+
+    const second = await accepted(await greeting(LOCALE, "Bem-vindo, $gamigo:amiga;.", npcId + 1));
+    expect((await speakersOf(second.id)).map((row) => row.lineId)).toEqual([moment]);
+    expect((await rows(moment)).map((row) => row.lang)).toEqual([BASE_LANG]);
+    const [known] = await lineStates("classic", [
+      { source: "quests", locale: LOCALE, text: "Bem-vindo, $gamigo:amiga;.", meta: { kind: "creature", npc: `${npcId + 1} Test Speaker` } },
+    ]);
+    expect(known.kind).toBe("known");
+  });
+
   it("adds an NPC of the same voice as one more speaker of the moment", async () => {
     await speaker(npcId, "tauren", "male", "warrior");
     await speaker(npcId + 1, "tauren", "male", "warrior");
@@ -2081,24 +2101,27 @@ describe("resolveContribution: a follow-up", { timeout: 20_000 }, () => {
   beforeEach(() => speaker(npcId, "tauren", "male", "warrior"));
 
   afterEach(async () => {
-    await asSystem.query(`delete from "quest_line_speaker" where "lineId" = $1`, [extracted]);
-    await asSystem.query(`delete from "quest_line" where "lineId" = $1`, [extracted]);
+    const forms = [extracted, `${extracted}:m`, `${extracted}:f`];
+    await asSystem.query(`delete from "gossip_broadcast" where "broadcastTextId" = $1`, [base]);
+    await asSystem.query(`delete from "quest_line_speaker" where "lineId" = any($1)`, [forms]);
+    await asSystem.query(`delete from "quest_line" where "lineId" = any($1)`, [forms]);
     await asSystem.query(`delete from "broadcast_text" where "broadcastTextId" = $1`, [base]);
     await deleteTriggerNames();
   });
 
-  async function extractedLine(speakerId = npcId): Promise<void> {
+  async function extractedLine(speakerId = npcId, g: "" | "m" | "f" = ""): Promise<void> {
+    const lineId = g ? `${extracted}:${g}` : extracted;
     await asSystem.query(
       `insert into "quest_line"
-         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "questTitle", "fileName", "text", "originalText", "generatable")
-       values ($1, 0, 'enUS', 1, true, 'extracted', 'followup', $2, 'A Test Quest', $3, $4, $4, true)`,
-      [extracted, questId, `${base}-${VOICE}`, ENGLISH],
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "questTitle", "playerGender", "fileName", "text", "originalText", "generatable")
+       values ($1, 0, 'enUS', 1, true, 'extracted', 'followup', $2, 'A Test Quest', $5, $3, $4, $4, true)`,
+      [lineId, questId, `${g && `${g}-`}${base}-${VOICE}`, ENGLISH, g || null],
     );
     await asSystem.query(
       `insert into "quest_line_speaker"
          ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
        values ($1, 0, 'enUS', $2, 'creature', $3, 'Test Speaker', 'tauren', 'male', 'warrior', $4)`,
-      [extracted, 1_960_000_000 + (base % 10_000_000), speakerId, VOICE],
+      [lineId, 1_960_000_000 + (base % 10_000_000) * 2 + (g === "f" ? 1 : 0), speakerId, VOICE],
     );
   }
 
@@ -2176,6 +2199,70 @@ describe("resolveContribution: a follow-up", { timeout: 20_000 }, () => {
     ]);
     expect(await speakersOf(id)).toEqual([]);
     expect(await lineIsInExplorer("classic", row)).toBe(true);
+  });
+
+  it("adds another speaker to both player-gender forms of a line", async () => {
+    await extractedLine(npcId, "m");
+    await extractedLine(npcId, "f");
+    await speaker(npcId + 1, "tauren", "male", "warrior");
+    const row = await keep(await sent(BASE_LANG, ENGLISH, npcId + 1));
+    expect((await speakersOf(row.id)).map((s) => s.lineId).sort()).toEqual([`${extracted}:f`, `${extracted}:m`]);
+  });
+
+  it("finds a translation split by player gender again, and adds its speaker beside the English ones", async () => {
+    const split = `Adeus, $gamigo:amiga;. (${base})`;
+    await extractedLine();
+    await speaker(npcId + 1, "tauren", "male", "warrior");
+    await asSystem.query(
+      `insert into "broadcast_text" ("lang", "broadcastTextId", "text", "text1", "build") values ($1, $2, $3, '', 1)`,
+      [LOCALE, base, split],
+    );
+    const first = await keep(await sent(LOCALE, split));
+    expect((await writtenBy(first.id)).map((line) => line.lineId).sort()).toEqual([`${extracted}:f`, `${extracted}:m`]);
+
+    // By its words alone, as for a line no id names.
+    await asSystem.query(`delete from "broadcast_text" where "broadcastTextId" = $1`, [base]);
+    const second = await keep(await sent(LOCALE, `Adeus, amiga. (${base})`, npcId + 1));
+    expect(await writtenBy(second.id)).toEqual([]);
+    expect((await speakersOf(second.id)).map((s) => s.lineId)).toEqual([extracted]);
+  });
+
+  it("lands on the line of its id that was minted before the id was known", async () => {
+    const minted = await keep(await sent(LOCALE, SENT));
+    const [{ lineId }] = await writtenBy(minted.id);
+    await asSystem.query(`insert into "gossip_broadcast" ("lineId", "broadcastTextId", "matchedBy") values ($1, $2, 'text')`, [lineId, base]);
+    await asSystem.query(
+      `insert into "broadcast_text" ("lang", "broadcastTextId", "text", "text1", "build") values ($1, $2, $3, '', 1)`,
+      [BASE_LANG, base, ENGLISH],
+    );
+    const english = await keep(await sent(BASE_LANG, ENGLISH));
+    expect((await writtenBy(english.id)).map((line) => [line.lineId, line.lang])).toEqual([[lineId, BASE_LANG]]);
+  });
+
+  it("never lands on a line merged into one of another voice", async () => {
+    const minted = await keep(await sent(LOCALE, SENT));
+    const [{ lineId }] = await writtenBy(minted.id);
+    await extractedLine();
+    await asSystem.query(`insert into "gossip_broadcast" ("lineId", "broadcastTextId", "matchedBy") values ($1, $2, 'text')`, [lineId, base]);
+    await asSystem.query(`update "quest_line" set "isCurrent" = false where "lineId" = $1`, [lineId]);
+    await asSystem.query(
+      `insert into "broadcast_text" ("lang", "broadcastTextId", "text", "text1", "build") values ($1, $2, $3, '', 1)`,
+      [LOCALE, base, SENT],
+    );
+    await speaker(npcId + 1, "tauren", "male", "shaman");
+    const row = await keep(await sent(LOCALE, SENT, npcId + 1));
+    expect((await writtenBy(row.id)).map((line) => line.lineId)).toEqual([broadcastFollowupLineId(base, "tauren-male-shaman")]);
+  });
+
+  it("lists the translation of a line the corpus has as NPC chat under the quest it was sent after", async () => {
+    await extractedLine();
+    await asSystem.query(`update "quest_line" set "source" = 'chatter', "questId" = null, "questTitle" = null where "lineId" = $1`, [extracted]);
+    await asSystem.query(
+      `insert into "broadcast_text" ("lang", "broadcastTextId", "text", "text1", "build") values ($1, $2, $3, '', 1)`,
+      [LOCALE, base, SENT],
+    );
+    const row = await keep(await sent(LOCALE, SENT));
+    expect((await writtenBy(row.id)).map((line) => [line.lineId, line.source, line.questId])).toEqual([[extracted, "followup", questId]]);
   });
 
   it("finds the English line by BroadcastText where the language has its words", async () => {

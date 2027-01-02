@@ -6,9 +6,9 @@ FollowupLookup files it under (naming.followup_key), or the addon finds no sound
 """
 import os
 
-from tts_cli.gossip_text import CLIENT_LOCALES, broadcast_form
+from tts_cli.gossip_text import CLIENT_LOCALES, broadcast_form, english_of, holds
 from tts_cli.lua import lua_key, lua_value
-from tts_cli.naming import followup_key, split_voice
+from tts_cli.naming import followup_key, moment_of, split_voice
 
 DEFAULT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "..", "..", "..", "addons", "Spoken_Quests", "FollowupText.lua")
@@ -28,7 +28,7 @@ FollowupText = {}
 
 
 def followup_texts(speakers: dict, english: dict, translations: dict, natives: dict,
-                   broadcast_texts: dict, ignored=()) -> dict:
+                   broadcast_texts: dict, ignored=(), chatter=()) -> dict:
     """{locale: {npc id: [(quest id, key, text), ...]}}, without the locales that have none.
 
     speakers        {lineId: [(questId, npcId, gender), ...]}
@@ -36,15 +36,17 @@ def followup_texts(speakers: dict, english: dict, translations: dict, natives: d
     translations    {lang: [(lineId, originalText it translates, localeText), ...]}
     natives         {lang: {lineId: text}}, lines in their own language
     broadcast_texts {lang: {broadcastTextId: (male form, female form)}}
+    chatter         the line ids English has as NPC chat with no quest, which ChatterLines.lua
+                    lists for an English client; here they would play twice
     """
-    texts = {ENGLISH: {line_id: [text] for line_id, text in english.items()}}
+    texts = {ENGLISH: {line_id: [text] for line_id, text in english.items() if line_id not in chatter}}
     for lang in CLIENT_LOCALES:
         found = texts.setdefault(lang, {})
         for line_id, original, text in translations.get(lang, ()):
-            if english.get(line_id) == original:
+            if holds(english, line_id, original, text):
                 found.setdefault(line_id, []).append(text)
         for line_id, text in natives.get(lang, {}).items():
-            if line_id not in english:
+            if english_of(english, line_id) is None:
                 found.setdefault(line_id, []).append(text)
 
     out = {}
@@ -52,7 +54,8 @@ def followup_texts(speakers: dict, english: dict, translations: dict, natives: d
         forms = broadcast_texts.get(lang, {}) if lang != ENGLISH else {}
         by_npc = {}
         for line_id, rows in speakers.items():
-            if split_voice(line_id)[0] in ignored:
+            line = split_voice(line_id)[0]
+            if line in ignored or moment_of(line) in ignored:
                 continue
             key = followup_key(line_id)
             for quest, npc, gender in rows:

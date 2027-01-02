@@ -190,6 +190,8 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
       };
     case "line.deleted":
       return { what: t.lineDeleted, quote: null };
+    case "line.undeleted":
+      return { what: t.lineUndeleted, quote: null };
     case "text.player_words":
       return {
         what: d.after ? t.playerWordsChanged : t.playerWordsRemoved,

@@ -187,7 +187,7 @@ describe("a Chinese class or race word on a page", () => {
   });
 });
 
-describe("a race a Chinese line names by a shorter word", () => {
+describe("a race a line names by a shorter word", () => {
   const skyborne = { readerRace: "高阶会天裔" };
   const gossip = (text: string, fields: Record<string, string> = {}): Envelope => ({
     source: "quests",
@@ -218,6 +218,34 @@ describe("a race a Chinese line names by a shorter word", () => {
 
   it("is the other branch of the race, 塑风者天裔, on the same word", () => {
     expect(detemplated(gossip("你好，天裔。", { readerRace: "塑风者天裔" }))).toBe("你好，$R。");
+  });
+
+  it.each(["高天盟天裔精靈", "塑風者天裔精靈"])("is 天裔精靈 to a zhTW client answering %s", (readerRace) => {
+    expect(detemplated(gossip("你好，天裔精靈。", { locale: "zhTW", readerRace }))).toBe("你好，$R。");
+  });
+
+  it.each([
+    ["esES", "Cielonato Formavientos", "cielonato"],
+    ["esES", "Cielonata de la Orden Eminente", "cielonata"],
+    ["esMX", "Cielonato de la Suma Orden", "cielonato"],
+    ["ptBR", "Celonato Moldavento", "celonato"],
+    ["ptBR", "Celonata da Alta Ordem", "celonata"],
+    ["frFR", "Éolide sculpte-vents", "éolide"],
+    ["frFR", "Éolide de l’Ordre suprême", "éolide"],
+    ["ruRU", "Небеснорожденный из Ваятелей ветра", "небеснорожденный"],
+  ])("is the short word in %s to a client answering %s", (locale, readerRace, word) => {
+    const capital = word[0].toUpperCase() + word.slice(1);
+    const as = { locale, readerRace };
+    expect(detemplated(gossip(`Ah, ${word}. ${capital}!`, as))).toBe("Ah, $r. $R!");
+    expect(detemplated(gossip(`Ah, ${readerRace}.`, as))).toBe("Ah, $R.");
+    expect(detemplated(page(`Ah, ${word}.`, as))).toBe(`Ah, ${word}.`);
+  });
+
+  it("leaves the other branch's whole name alone, in lower case too", () => {
+    const as = { locale: "frFR", readerRace: "Éolide de l’Ordre suprême" };
+    expect(detemplated(gossip("Un éolide sculpte-vents. Un Éolide sculpte-vents.", as))).toBe(
+      "Un éolide sculpte-vents. Un Éolide sculpte-vents.",
+    );
   });
 
   it("is the reader on a page when a pause surrounds it", () => {

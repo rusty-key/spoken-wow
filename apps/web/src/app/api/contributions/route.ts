@@ -112,7 +112,7 @@ export async function POST(request: Request) {
   // Not counted against the install's own allowance: that is the manager's, per file, and a
   // player may follow several links in an hour. The IP's allowance above still bounds it.
   const installId = installIdFrom(body.installId);
-  const hit = installId && state?.kind === "known" ? await hitFrom(submission, state.lineId) : null;
+  const hit = installId ? await hitFrom(submission, state) : null;
   if (installId && hit) await recordMissingAudio(game, installId, [hit]);
 
   // After the write, and unconditionally: the hit is what the limiter counts, and an identical

@@ -173,8 +173,8 @@ export async function readNameState(kind) {
 }
 
 /**
- * Records a story a tool wrote, in any language. See the header for the rules. "refused" where
- * players would read a voice direction or a raw token in it.
+ * Records a story a tool wrote, in any language. See the header for the rules.
+ * "refused" is for original-text.mjs's: thrown, one story would end the whole import.
  */
 export async function recordStory({ bossId, lang, text, source = null, origin = "rewritten" }) {
   if (originalFaults(text, lang)) return "refused";

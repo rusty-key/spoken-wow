@@ -385,7 +385,7 @@ export function speakQuestTokens(text, lang, playerGender = null, game = DEFAULT
   return speak(text, lang, playerGender, game, TOKEN_CASE.has(lang));
 }
 
-// For a language with no words: which tokens can be read does not wait for somebody to choose them.
+// A language with no words yet can still be asked which tokens are damaged.
 const STAND_IN = (() => {
   const word = { name: "x", race: "x" };
   const cases = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, word]));
@@ -397,8 +397,8 @@ const COUNTED = /\$\d+[A-Za-z]+/g;
 const LEFT = new RegExp(String.raw`${DECLENSION.source}\$[^)\n]*\)?|\$[^\s.,!?;。，！？；]{0,40}`, "gu");
 
 /**
- * The tokens nothing can read as written, for either reader: `$gdigno:digna` with its `;` lost,
- * `$g!`, `|3-7($r)`. What they leave behind is shown to the player raw.
+ * The tokens nothing can read, which the player would see raw: `$gdigno:digna` with its `;` lost,
+ * `$g!`, `|3-7($r)`.
  */
 export function unreadTokens(text, lang, game = DEFAULT_GAME) {
   const forms = playerWordsOf(lang, game) ?? STAND_IN;

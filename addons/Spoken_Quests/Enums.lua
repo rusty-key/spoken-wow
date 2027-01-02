@@ -29,6 +29,13 @@ function Enums.SoundEvent:IsGossipEvent(event)
     return event == self.Gossip or event == self.QuestGreeting
 end
 
+Enums.PageEvent =
+{
+    QUEST_DETAIL = Enums.SoundEvent.QuestAccept,
+    QUEST_PROGRESS = Enums.SoundEvent.QuestProgress,
+    QUEST_COMPLETE = Enums.SoundEvent.QuestComplete,
+}
+
 ---@enum GossipFrequency
 Enums.GossipFrequency =
 {

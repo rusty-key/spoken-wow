@@ -148,6 +148,8 @@ type Props = {
   onRemoveSpeaker: ((line: ResultLine) => void) | null;
   /** Delete the line's text in the page's language. Null but for an admin. */
   onDelete: ((line: ResultLine) => void) | null;
+  /** The row is being deleted, or its speaker taken off. */
+  removing: boolean;
   onRegenerate: (line: ResultLine) => void;
   /** Null in another team's view because reports go to the acting team. Otherwise everyone, signed in or not. */
   onReport: ((line: ResultLine) => void) | null;
@@ -254,6 +256,7 @@ export default function LineRow({
   onReplaceSpeaker,
   onRemoveSpeaker,
   onDelete,
+  removing,
   onRegenerate,
   onReport,
   onRestored,
@@ -355,7 +358,12 @@ export default function LineRow({
   ];
 
   return (
-    <tr data-line-key={line.key} onClick={toggleFromRow} className={cn("cat-tr", current && "cat-current")}>
+    <tr
+      data-line-key={line.key}
+      onClick={toggleFromRow}
+      aria-busy={removing}
+      className={cn("cat-tr", current && "cat-current")}
+    >
       <td className="cat-cell-play">
         {/* Play is its own control: text inside a <button> cannot reliably be selected and copied. */}
         <button
@@ -541,6 +549,7 @@ export default function LineRow({
         )}
         <RowActions
           subject={subject}
+          removing={removing}
           badge={<ReportsBadge source="quests" lineId={line.lineId} count={line.reportsOpen} canTriage={canTriage} />}
           primary={[
             ...(onEditText && !line.missing?.text

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { LangProvider } from "@/components/LangProvider";
+import { Toaster } from "@/components/ui/toast";
 import { EN } from "@/lib/ui-text/en";
 import type { ResultLine, SearchResult } from "@/lib/places/search";
 
@@ -99,7 +100,9 @@ function explorer(team: string | null, ai = true) {
   address.path = team ? `/${team}/deDE/places` : "/deDE/places";
   render(
     <LangProvider lang="deDE">
-      <Explorer section={placesSection([], EN.sectionLabels.places)} ai={ai} />
+      <Toaster>
+        <Explorer section={placesSection([], EN.sectionLabels.places)} ai={ai} />
+      </Toaster>
     </LangProvider>,
   );
 }

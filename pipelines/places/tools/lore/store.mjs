@@ -136,10 +136,7 @@ export async function writeCorpus(entries, lang = BASE_LOCALE) {
   };
 }
 
-/**
- * Whether the original may not hold `text`: players read it as written. Said and left out, so one
- * bad line does not lose the rest of an import.
- */
+/** Warned of and skipped rather than thrown: one bad line would lose the rest of the import. */
 function refused(lineId, text) {
   const faults = originalFaults(text ?? "", BASE_LOCALE);
   if (!faults) return false;

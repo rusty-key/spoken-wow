@@ -16,7 +16,7 @@ falls back to (npc_bodies.sex_bodies), which the per-sex tables are built from.
 """
 import os
 
-from tts_cli.naming import (moment_of, split_player_gender_prefix, subfolder_from_line_id,
+from tts_cli.naming import (ALIASED_FOLDERS, moment_of, split_player_gender_prefix, subfolder_from_line_id,
                             variant_file_name, variant_line_id)
 from tts_cli.npc_bodies import body_name, sex_bodies
 
@@ -93,7 +93,7 @@ def with_voice_files(corpus: dict, stems: set, gossip_aliases: dict = None) -> d
         folder = subfolder_from_line_id(group[0]["lineId"])
         names = [split_player_gender_prefix(line["fileName"]) for line in group]
         base = names[0][1]
-        alternates = aliases.get(base, ()) if folder == "gossip" else ()
+        alternates = aliases.get(base, ()) if folder in ALIASED_FOLDERS else ()
         prefixes = [prefix for prefix, _ in names]
         required = ("m-", "f-") if "" in prefixes else prefixes
         for stem in (base, *alternates):

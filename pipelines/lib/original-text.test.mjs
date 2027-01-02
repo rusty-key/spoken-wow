@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { directions, originalFaults, withoutDirections } from "./original-text.mjs";
+import { directions, originalFaults } from "./original-text.mjs";
 
 const found = (text, game) => directions(text, game).map((span) => span.found);
 
@@ -45,19 +45,4 @@ test("a token nothing can read is a fault, and the ones the game fills are not",
 
 test("a damaged token the game's own text has is the game's, in either case", () => {
   assert.equal(originalFaults("$Nath, phải không?", "viVN", { game: ["$nath, is it?"] }), null);
-});
-
-test("taking the directions out leaves the words with their spaces and lines", () => {
-  for (const [text, words] of [
-    ["[calm] Go now.", "Go now."],
-    ["Go [sighs] now.", "Go now."],
-    ["Go now [sighs]", "Go now"],
-    ["[calm]\n\nGo.\n\n[sighs] Now.", "Go.\n\nNow."],
-    ["One.\n\n[pause]\n\nTwo.", "One.\n\nTwo."],
-    ["_orc-male_ Zug. _narrator_ He left.", "Zug. He left."],
-    ['"[sussurrando] Non qui."', '"Non qui."'],
-  ]) {
-    assert.equal(withoutDirections(text), words);
-    assert.equal(originalFaults(words, "enUS"), null);
-  }
 });

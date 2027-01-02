@@ -1,20 +1,17 @@
-/**
- * The site's typed face of pipelines/lib/original-text.mjs: what a line's original text may hold.
- * Every save of an original goes through assertOriginal. CLIENT-SAFE.
- */
+/** pipelines/lib/original-text.mjs, typed. Every save of an original goes through assertOriginal. CLIENT-SAFE. */
 import * as rule from "../../../../pipelines/lib/original-text.mjs";
 import type { Game } from "./game";
 import type { Lang } from "./lang";
 
 type Faults = { directions: string[]; tokens: string[] };
 
+export const voiceMarker = rule.voiceMarker as (slot: string) => string;
+
 export const originalFaults = rule.originalFaults as (
   text: string,
   lang: Lang,
-  options?: { game?: readonly string[]; of?: Game },
+  options?: { game?: readonly string[]; of?: Game; sent?: boolean },
 ) => Faults | null;
-
-export const withoutDirections = rule.withoutDirections as (text: string, game?: readonly string[]) => string;
 
 /** An original refused for what it holds. The message is the editor's to read. */
 export class OriginalTextError extends Error {}
@@ -46,19 +43,14 @@ export function refusalOf({ directions, tokens }: Faults): string {
 }
 
 /**
- * Refuses text the rule does not allow.
- *
  * @param options.game what the game itself says on this line, whose own brackets and tokens stay
- * @param options.sent the text is what a player's client showed, so its tokens are the game's: one
- *   the site cannot read keeps the line unvoiced until somebody repairs it, as it always has
+ * @param options.sent the text is what a player's client showed, so its tokens are the game's
  */
 export function assertOriginal(
   text: string,
   lang: Lang,
   { game, of, sent = false }: { game: readonly string[]; of?: Game; sent?: boolean },
 ): void {
-  const faults = originalFaults(text, lang, { game, of });
-  if (!faults) return;
-  const kept = sent ? { ...faults, tokens: [] } : faults;
-  if (kept.directions.length > 0 || kept.tokens.length > 0) throw new OriginalTextError(refusalOf(kept));
+  const faults = originalFaults(text, lang, { game, of, sent });
+  if (faults) throw new OriginalTextError(refusalOf(faults));
 }

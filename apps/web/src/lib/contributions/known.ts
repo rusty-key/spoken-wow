@@ -42,7 +42,7 @@ import { loadBookCorpus, matchBook } from "./book-match";
 import { closestOf, sameLine } from "./compare";
 import { isFollowup, type ContributionStatus, type Submission } from "./contributions";
 import { otherGender, sideOf, type ReaderGender } from "./gender";
-import { momentOf, spokenSourceSql, wordingsOfMomentSql } from "./naming";
+import { answersQuestMomentSql, momentOf, momentSql, spokenSourceSql, wordingsOfMomentSql } from "./naming";
 import { readerGenderOf } from "./readers";
 
 export type CorpusText = { lineId: string; variant: number; text: string };
@@ -51,9 +51,10 @@ export type LineState =
   | { kind: "missing" }
   /**
    * `lineId` and `variant` are the corpus line it matched: what a missing-audio hit is counted
-   * against, and what the reader's gender confirms (readers.ts).
+   * against, and what the reader's gender confirms (readers.ts). `misfiled` where that line is
+   * another quest's: accepting the row would give the quest it names the wrong speaker.
    */
-  | { kind: "known"; lineId: string; variant: number }
+  | { kind: "known"; lineId: string; variant: number; misfiled?: true }
   /**
    * The corpus's texts in the contribution's language: a quest moment's every wording, in
    * order, or a book page alone. A split wording is its reader's side, or both sides where the
@@ -64,7 +65,7 @@ export type LineState =
 
 /** A stored row also carries a moderator's readables answer; an intake submission has none. */
 type Comparable = Pick<Submission, "source" | "locale" | "text" | "meta"> &
-  Partial<Pick<Contribution, "matchLineId" | "matchBookId" | "matchPageNumber" | "matchNewBook" | "matchOwnerKind" | "matchOwnerId">>;
+  Partial<Pick<Contribution, "status" | "matchLineId" | "matchBookId" | "matchPageNumber" | "matchNewBook" | "matchOwnerKind" | "matchOwnerId">>;
 
 const MISSING: LineState = { kind: "missing" };
 
@@ -119,6 +120,10 @@ export function stateOfMoment(lines: CorpusText[], text: string, lang: string, r
   return { kind: "changed", wordings, closest: closestOf(wordings, text) };
 }
 
+/** The text a client in the line's language shows. `base` is the parameter holding BASE_LANG. */
+const shownTextSql = (base: string) =>
+  `coalesce(case when l."lang" = ${base} then l."originalText" else l."localeText" end, l."text")`;
+
 /**
  * Every current line answering each (language, moment), in one query, keyed `locale|moment`.
  * `client` reads inside a transaction (accept.ts writeWording, under the moment's lock).
@@ -132,7 +137,7 @@ export async function momentTexts(
   if (pairs.length === 0) return found;
   const { rows } = await (client ?? db()).query<{ locale: string; moment: string; lineId: string; variant: number; text: string }>(
     `select m."locale", m."moment", l."lineId", l."variant",
-            coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text"
+            ${shownTextSql("$3")} as "text"
        from (select distinct * from unnest($1::text[], $2::text[]) as p ("locale", "moment")) m
        join ${tableOf(game, "quest_line")} l
          on l."lang" = m."locale" and l."isCurrent"
@@ -182,14 +187,15 @@ async function spokenTexts(
 ): Promise<Map<string, CorpusText[]>> {
   const found = new Map<string, CorpusText[]>();
   if (pairs.length === 0) return found;
-  // A line's speakers voice it in every language, whichever language wrote them.
+  // A line's speakers voice it in every language, whichever language wrote them, and in every
+  // player-gender form: a translation can split where the English its speakers are on does not.
   const { rows } = await db().query<{ locale: string; npcId: number; followup: boolean; lineId: string; variant: number; text: string }>(
     `select distinct m."locale", m."npcId", m."followup", l."lineId", l."variant",
-            coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text"
+            ${shownTextSql("$3")} as "text"
        from unnest($1::text[], $2::int[], $4::boolean[]) as m ("locale", "npcId", "followup")
-       join ${tableOf(game, "quest_line_speaker")} s on s."npcId" = m."npcId"
+       join ${tableOf(game, "quest_line_speaker")} s on s."npcId" = m."npcId" and (s."lineId" like 'g:%' or s."lineId" like 'f:%')
        join ${tableOf(game, "quest_line")} l
-         on l."lineId" = s."lineId" and l."variant" = s."variant"
+         on ${answersQuestMomentSql(`l."lineId"`, momentSql(`s."lineId"`))} and l."variant" = s."variant"
         and l."lang" = m."locale" and l."isCurrent" and ${spokenSourceSql(`l."source"`, `m."followup"`)}`,
     [pairs.map((p) => p.locale), pairs.map((p) => p.npcId), BASE_LANG, pairs.map((p) => p.followup)],
   );
@@ -240,8 +246,77 @@ async function voicedBodies(game: Game, npcIds: number[]): Promise<Map<number, V
   return voiced;
 }
 
-/** Each contribution's LineState, in the order given: three queries for the lot, and the readables corpus when a readables row is in it. */
+/**
+ * By index in `rows`, the line a "changed" row's words belong to where the addon filed a hand-in
+ * under the quest its speaker offers next. Quests do share texts, so the speaker must start the
+ * quest named, not speak the moment named, and say these words for that moment of another quest.
+ * Decided rows are left out, so one accepted by mistake still shows what it changed.
+ */
+async function misfiledLines(
+  game: Game,
+  rows: readonly Comparable[],
+  states: readonly LineState[],
+): Promise<Map<number, CorpusText>> {
+  const suspects = rows.flatMap((row, index) => {
+    const quest = row.source === "quests" ? questIdOf(row) : null;
+    const npcId = npcOf(row);
+    const { event, kind } = row.meta;
+    const waiting = row.status === undefined || row.status === "new";
+    return waiting && states[index].kind === "changed" && quest !== null && event && event !== "accept" && npcId !== null && kind
+      ? [{ index, locale: row.locale, quest, event, npcType: kind, npcId }]
+      : [];
+  });
+  const found = new Map<number, CorpusText>();
+  if (suspects.length === 0) return found;
+  const speaker = tableOf(game, "quest_line_speaker");
+  const speaks = (event: string) =>
+    `exists (select 1 from ${speaker} x
+              where x."npcType" = p."npcType" and x."npcId" = p."npcId"
+                and starts_with(x."lineId" || ':', 'q:' || p."quest" || ':' || ${event} || ':'))`;
+  const { rows: lines } = await db().query<CorpusText & { index: number }>(
+    // Materialized, or the planner reads every line of every speaker before it filters them.
+    `with m as materialized (
+       select *
+         from unnest($1::int[], $2::text[], $3::int[], $4::text[], $5::text[], $6::int[])
+                as p ("index", "locale", "quest", "event", "npcType", "npcId")
+        where ${speaks("'accept'")} and not ${speaks(`p."event"`)}
+     )
+     select distinct m."index", l."lineId", l."variant", ${shownTextSql("$7")} as "text"
+       from m
+       join ${speaker} s on s."npcType" = m."npcType" and s."npcId" = m."npcId"
+       join ${tableOf(game, "quest_line")} l
+         -- Speakers are filed under the English line, which a translation may split by gender.
+         on ${answersQuestMomentSql(`l."lineId"`, momentSql(`s."lineId"`))}
+        and l."lang" = m."locale" and l."isCurrent"
+        and l."source" = m."event" and l."questId" <> m."quest"
+      order by m."index", l."lineId"`,
+    [
+      suspects.map((s) => s.index),
+      suspects.map((s) => s.locale),
+      suspects.map((s) => s.quest),
+      suspects.map((s) => s.event),
+      suspects.map((s) => s.npcType),
+      suspects.map((s) => s.npcId),
+      BASE_LANG,
+    ],
+  );
+  for (const { index, ...line } of lines) {
+    if (!found.has(index) && sameLine(line.text, rows[index].text!)) found.set(index, line);
+  }
+  return found;
+}
+
+/** Each contribution's LineState, in the order given. */
 export async function lineStates(game: Game, rows: readonly Comparable[]): Promise<LineState[]> {
+  const states = await statesAsFiled(game, rows);
+  for (const [index, { lineId, variant }] of await misfiledLines(game, rows, states)) {
+    states[index] = { kind: "known", lineId, variant, misfiled: true };
+  }
+  return states;
+}
+
+/** Each contribution's LineState, taking the quest it names as right: three queries for the lot, and the readables corpus when a readables row is in it. */
+async function statesAsFiled(game: Game, rows: readonly Comparable[]): Promise<LineState[]> {
   const books = rows.some((row) => row.source === "readables" && row.text) ? await loadBookCorpus(game) : null;
   const moments: { locale: string; moment: string }[] = [];
   const spoken: { locale: string; npcId: number; followup: boolean }[] = [];

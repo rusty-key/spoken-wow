@@ -81,9 +81,9 @@ export async function GET(request: NextRequest) {
       filters = { ...filters, voiceReady: false };
     }
   }
-  // A link to a gossip line merged into another (lib/broadcast/relink.ts) shows the line it went into.
+  // A link to a gossip or follow-up line merged into another (lib/broadcast/relink.ts) shows the line it went into.
   const game = await gameOf(lang);
-  if (filters.line?.startsWith("g:")) filters = { ...filters, line: (await mergedInto(game, filters.line)) ?? filters.line };
+  if (filters.line?.startsWith("g:") || filters.line?.startsWith("f:")) filters = { ...filters, line: (await mergedInto(game, filters.line)) ?? filters.line };
   if (!recordings) filters = { ...filters, recorded: undefined };
   const index = fileIndexOf(lines);
   // Staleness for the whole corpus on every search, not only under an outdated filter: the

@@ -7,6 +7,7 @@ import { BatchGenerate } from "@/components/catalogue/RowParts";
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
 import { useCan } from "@/components/useCan";
 import { useDeleteLine } from "@/components/DeleteLineDialog";
+import { useRemovals } from "@/components/useRemovals";
 import { fill } from "@/lib/site-text/format";
 import { useHistoryMode } from "@/components/useHistoryMode";
 import { useLang, usePlace } from "@/components/LangProvider";
@@ -305,7 +306,8 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
   );
 
   // Fetched again: a page another language still has comes back in English.
-  const deleteLine = useDeleteLine((target) => void refreshRows([target.lineId]));
+  const { removing, remove } = useRemovals(refetch);
+  const deleteLine = useDeleteLine(remove, (target) => refreshRows([target.lineId]));
 
   // Laid over the row at once, then fetched again for the server's view of it.
   const overridden = useCallback(
@@ -667,6 +669,7 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
                 rowStates={rowStates}
                 onPlay={toggle}
                 onClearDirty={(line) => clearDirty([line.file])}
+                removing={removing}
                 onDelete={
                   deleteLine.open &&
                   ((line) =>

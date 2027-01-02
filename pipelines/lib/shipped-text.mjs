@@ -2,7 +2,7 @@
 // (Text/<lang>.lua), for a player with no voice pack in it: which rows of the database a file holds.
 
 import { compareIds, luaId, luaTableId, quote } from "./lua-text.mjs";
-import { GLUED, writtenPlayerTokens } from "./player-words.mjs";
+import { DECLENSION, GLUED, writtenPlayerTokens } from "./player-words.mjs";
 
 const MOMENTS = ["accept", "progress", "complete"];
 
@@ -32,9 +32,8 @@ export function writtenLine(text) {
 }
 
 /** What a token nobody could fill leaves in words that were spoken: `$g!`, `|3-6(Друид)`. */
-const LEFT_RAW = /\$|\|\d+-\d+\(/;
+const LEFT_RAW = new RegExp(String.raw`\$|${DECLENSION.source}`);
 
-/** The words a take was voiced from as its caption shows them, or null where a raw token is left in them. */
 export const captionWords = (text) => (text && !LEFT_RAW.test(text) ? text : null);
 
 /** The ids of the quests in the text of Data/Compendium.lua. */

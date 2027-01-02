@@ -116,6 +116,20 @@ describe("a page with no words yet", () => {
   });
 });
 
+describe("a page only a player's client has shown", () => {
+  it("keeps the game's own brackets through an edit, and takes no new one", async () => {
+    await seed("x");
+    await asSystem.query(
+      `update "book_line" set "lang" = 'deDE', "origin" = 'contributed', "note" = 'contribution #1',
+              "text" = '[Die Worte sind verblasst.] Geht jezt.' where "lineId" = $1`,
+      [lineId],
+    );
+    const save = (text: string) => saveBookText({ lineId, text, editedBy: editor, lang: "deDE" });
+    await expect(save("[Die Worte sind verblasst.] Geht jetzt.")).resolves.toMatchObject({ version: 2 });
+    await expect(save("[leise] [Die Worte sind verblasst.] Geht jetzt.")).rejects.toThrow("[leise]");
+  });
+});
+
 describe("rewriting a page", () => {
   it("adds a version and leaves exactly one live", async () => {
     await seed("The orignal text.");

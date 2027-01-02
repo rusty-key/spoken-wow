@@ -30,13 +30,6 @@ local function IsFrameVisible(frame)
     return frame:IsShown()
 end
 
-local PAGE_EVENTS =
-{
-    QUEST_DETAIL = Enums.SoundEvent.QuestAccept,
-    QUEST_PROGRESS = Enums.SoundEvent.QuestProgress,
-    QUEST_COMPLETE = Enums.SoundEvent.QuestComplete,
-}
-
 local EVENT_PATHS =
 {
     [Enums.SoundEvent.QuestAccept] = "accept",
@@ -94,7 +87,7 @@ function ReportButton:CurrentTarget()
         event = Enums.SoundEvent.QuestAccept
     else
         local page = Utils:DialogueUIPage()
-        event = page and PAGE_EVENTS[page]
+        event = page and Enums.PageEvent[page]
     end
 
     local target = event and self:TargetForQuest(GetQuestID and NotSecret(GetQuestID()), event)
