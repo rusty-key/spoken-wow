@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ released: false, game: "classic" }));
 vi.mock("@/lib/features", async (original) => {
   const real = await original<typeof import("@/lib/features")>();
-  return { ...real, seesFeature: (...args: Parameters<typeof real.seesFeature>) => state.released || real.seesFeature(...args) };
+  return {
+    ...real,
+    seesFeature: (...args: Parameters<typeof real.seesFeature>) => state.released || real.seesFeature(...args),
+    sourceReleased: (...args: Parameters<typeof real.sourceReleased>) => state.released || real.sourceReleased(...args),
+  };
 });
 vi.mock("@/lib/teams/store", () => ({ gameOf: async () => state.game }));
 

@@ -51,10 +51,7 @@ const RECENT_RUNS = 6;
 
 const WEEK = `now() - interval '7 days'`;
 
-/**
- * `queues` are the report queues the viewer triages, as /reports lists them for the same viewer, and
- * `sections` the ones they may release (releases/access.ts).
- */
+/** `queues` are the report queues the viewer triages, `sections` the ones they may release. */
 export async function dashboard(lang: Lang, queues: readonly Queue[], sections: readonly ReleaseSection[]): Promise<Dashboard> {
   const [pending, contributions, reports, ranking, grants, week, recent] = await Promise.all([
     pendingBySection(lang, sections),

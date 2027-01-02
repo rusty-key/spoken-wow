@@ -1,25 +1,13 @@
 import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
+import { SOURCES, type Source } from "@/lib/sections";
 
 import type { RunProgress } from "./log";
 
 /** Browser-safe: the panel imports it, and store.ts is server-only. */
-export const RELEASE_SECTIONS = ["quests", "places", "readables", "bosses", "stories"] as const;
+export const RELEASE_SECTIONS = SOURCES;
 
-export type ReleaseSection = (typeof RELEASE_SECTIONS)[number];
-
-/** Each section's name as a heading shows it. */
-export const SECTION_LABELS: Record<ReleaseSection, string> = {
-  quests: "Quests",
-  places: "Places",
-  readables: "Readables",
-  bosses: "Bosses",
-  stories: "Stories",
-};
-
-export function isReleaseSection(value: unknown): value is ReleaseSection {
-  return typeof value === "string" && (RELEASE_SECTIONS as readonly string[]).includes(value);
-}
+export type ReleaseSection = Source;
 
 /**
  * What a team that is not official, or whose packs carry its slug, is told when it asks to

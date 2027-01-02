@@ -10,7 +10,7 @@ import { langParam } from "@/lib/lang-server";
 import { clearPackIcon, setPackIcon } from "@/lib/pack-icons/store";
 import { iconFromSource } from "@/lib/pack-icons/source";
 import { SOURCE_SIZE } from "@/lib/pack-icons/tga";
-import { releasableSections } from "@/lib/releases/access";
+import { releasableSection } from "@/lib/releases/access";
 import { releasesClosedFor } from "@/lib/releases/droplet";
 import { TEAM_RELEASES_CLOSED } from "@/lib/releases/sections";
 import { deletingResponse } from "@/lib/teams/deleting";
@@ -34,8 +34,7 @@ async function target(request: Request, { params }: Params) {
   if (unknown) return { refusal: unknown };
   const { session, denied } = await requireCapability("admin", lang);
   if (denied) return { refusal: denied };
-  const asked = (await params).section;
-  const section = (await releasableSections(await viewerOf(session), lang)).find((each) => each === asked);
+  const section = await releasableSection((await params).section, await viewerOf(session), lang);
   if (!section) return { refusal: Response.json({ error: "no such section" }, { status: 404 }) };
   const team = await actingTeamRow(lang);
   if (!team) return { refusal: Response.json({ error: "no team voices this language" }, { status: 404 }) };

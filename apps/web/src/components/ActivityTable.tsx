@@ -186,7 +186,7 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
     case "story.tellers":
       return {
         what: t.storyTellers,
-        quote: [["+", d.on], ["−", d.off]].flatMap(([sign, names]) => (Array.isArray(names) ? names.map((name) => `${sign}${name}`) : [])).join(", "),
+        quote: [...signed("+", d.on), ...signed("−", d.off)].join(", "),
       };
     case "line.deleted":
       return { what: t.lineDeleted, quote: null };
@@ -554,6 +554,8 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
 function join(head: string, tail: string | null): string {
   return tail ? `${head} ${tail}` : head;
 }
+
+const signed = (sign: string, names: unknown) => (Array.isArray(names) ? names.map((name) => `${sign}${name}`) : []);
 
 /** Where a row points, if anywhere: the line, the page that manages the thing, or nothing. */
 export function target(

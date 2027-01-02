@@ -20,6 +20,7 @@ import { clipKeySql, packProfile, scriptTeamId } from "../../pipelines/lib/relea
 import { archiveOf, encodesOf } from "../lib/archives.mjs";
 import { archiveBase, downloadVerified, eachParallel } from "../lib/download.mjs";
 import { cacheSuffix } from "../lib/encodings.mjs";
+import { SECTIONS } from "../lib/packs.mjs";
 
 /** The cache file's name for a take, from its row and its master's path. */
 export function keyOf(section) {
@@ -82,8 +83,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const lang = process.argv.find((arg) => arg.startsWith("--lang="))?.slice(7) || "enUS";
   const team = process.argv.find((arg) => arg.startsWith("--team="))?.slice(7) || null;
   const section = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
-  if (!["quests", "places", "readables", "bosses", "stories"].includes(section)) {
-    console.error("usage: fetch-encodings.mjs [--lang=<code>] [--team=<slug>] <quests|places|readables|bosses|stories>");
+  if (!SECTIONS.includes(section)) {
+    console.error(`usage: fetch-encodings.mjs [--lang=<code>] [--team=<slug>] <${SECTIONS.join("|")}>`);
     process.exit(2);
   }
   const base = process.env.SPOKEN_ARCHIVE_URL;

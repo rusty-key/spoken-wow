@@ -11,7 +11,7 @@ const { releasable, canRelease, findRun, actingTeam, readReport } = vi.hoisted((
 vi.mock("@/lib/lang-server", () => ({ langParam: async () => ({ lang: "esMX", denied: null }) }));
 vi.mock("@/lib/generation/authz", () => ({ requireCapability: canRelease }));
 vi.mock("@/lib/grants/store", () => ({ viewerOf: async () => null }));
-vi.mock("@/lib/releases/access", () => ({ releasableSections: releasable }));
+vi.mock("@/lib/releases/access", () => ({ releasableSection: releasable }));
 vi.mock("@/lib/releases/store", () => ({ runById: findRun }));
 vi.mock("@/lib/teams/store", () => ({ ownerOrAll: actingTeam }));
 vi.mock("@/lib/releases/droplet", () => ({ readPackDiff: readReport }));
@@ -27,7 +27,7 @@ describe("downloading a release's pack changes", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     canRelease.mockResolvedValue({ denied: null });
-    releasable.mockResolvedValue(["quests"]);
+    releasable.mockResolvedValue("quests");
     findRun.mockResolvedValue(run);
     actingTeam.mockResolvedValue(run.teamId);
     readReport.mockResolvedValue("missing 42-accept");
@@ -47,7 +47,7 @@ describe("downloading a release's pack changes", () => {
     expect((await download()).status).toBe(404);
     findRun.mockResolvedValueOnce({ ...run, state: "running" });
     expect((await download()).status).toBe(404);
-    releasable.mockResolvedValueOnce(["places"]);
+    releasable.mockResolvedValueOnce(null);
     expect((await download()).status).toBe(404);
     canRelease.mockResolvedValueOnce({ denied: new Response(null, { status: 403 }) });
     expect((await download()).status).toBe(403);

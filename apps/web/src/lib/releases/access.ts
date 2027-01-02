@@ -1,17 +1,22 @@
 import "server-only";
 
-import { seesFeature } from "@/lib/features";
+import { sourceReleased } from "@/lib/features";
 import type { Lang } from "@/lib/lang";
-import { can, type Viewer } from "@/lib/permissions";
+import type { Viewer } from "@/lib/permissions";
+import { seesSectionIn } from "@/lib/stories/access";
 import { gameOf } from "@/lib/teams/store";
 
 import { sectionsOf, type ReleaseSection } from "./sections";
 
 /**
- * The sections an admin of `lang` may release. Until the stories are released, theirs is only for
- * whoever works on them: any other admin would learn of them here, or ship them to players.
+ * The sections an admin of `lang` may release. One not released yet is only for whoever sees it
+ * elsewhere: any other admin would learn of it here, or ship it to players.
  */
 export async function releasableSections(viewer: Viewer | null, lang: Lang): Promise<ReleaseSection[]> {
-  const sections = sectionsOf(lang, await gameOf(lang));
-  return seesFeature(null, "stories") || can(viewer, "stories", lang) ? sections : sections.filter((section) => section !== "stories");
+  return sectionsOf(lang, await gameOf(lang)).filter((section) => sourceReleased(section) || seesSectionIn(viewer, section, lang));
+}
+
+/** `value` as a section an admin of `lang` may release; null for any other. */
+export async function releasableSection(value: unknown, viewer: Viewer | null, lang: Lang): Promise<ReleaseSection | null> {
+  return (await releasableSections(viewer, lang)).find((section) => section === value) ?? null;
 }

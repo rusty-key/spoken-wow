@@ -53,7 +53,7 @@ import { readLines, shipped } from "../../pipelines/places/tools/lib/loredata.mj
 import { assignFiles } from "../../pipelines/places/tools/voice/naming.mjs";
 import { DEFAULT_GAME, tableOf } from "../../pipelines/lib/games.mjs";
 import { writePieceLengths } from "../../pipelines/lib/pieces.mjs";
-import { storyClipsSql } from "../../pipelines/lib/stories.mjs";
+import { isStoryClipSql } from "../../pipelines/lib/stories.mjs";
 import { packTimes } from "../../pipelines/lib/word-times.mjs";
 import { archiveOf, encodesOf, sourceOf } from "../lib/archives.mjs";
 import { pointerText } from "../lib/clip-pointer.mjs";
@@ -86,7 +86,7 @@ const section = args.find((arg) => !arg.startsWith("--"));
 const lang = args.find((arg) => arg.startsWith("--lang="))?.slice("--lang=".length) || BASE_LANG;
 const english = SECTIONS[section];
 if (!english || !/^[a-z]{2}[A-Z]{2}$/.test(lang)) {
-  console.error("usage: sounds.mjs [--list] [--lang=<code>] <quests|places|readables|bosses|stories>");
+  console.error(`usage: sounds.mjs [--list] [--lang=<code>] <${Object.keys(SECTIONS).join("|")}>`);
   process.exit(1);
 }
 // Another language never writes where English's pack is assembled: its folder is a work area
@@ -212,10 +212,10 @@ function bossesShipped() {
                                where not b."retired"`));
   return (stem) => files.has(stem);
 }
-/** A story take ships only while storyClipsSql has its clip, as stories/build-lookup.mjs lists them. */
+/** A cut line, an archived story or a switched-off teller leaves its takes current; the lookup has no entry for them. */
 function storiesShipped() {
   const files = new Set(psql(`select t."file" from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
-                               where t."lineId" in (select s."lineId" from (${storyClipsSql()}) s)`));
+                               where ${isStoryClipSql('t."lineId"')}`));
   return (stem) => files.has(stem);
 }
 const relevant =

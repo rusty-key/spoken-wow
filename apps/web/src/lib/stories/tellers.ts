@@ -23,6 +23,8 @@ export type Teller = {
   flavors: string[];
 };
 
+const nameOf = ({ race, gender }: Pick<Teller, "race" | "gender">) => `${race}-${gender}`;
+
 export class TellerError extends Error {}
 
 export async function readTellers(): Promise<Teller[]> {
@@ -47,7 +49,7 @@ export function tellersOf(tellers: readonly Teller[], side: StoryDoc["teller"]):
 
 export async function saveTellers(input: unknown, by: string): Promise<void> {
   if (!Array.isArray(input)) throw new TellerError("tellers must be a list");
-  const known = new Map((await readTellers()).map((teller) => [`${teller.race}-${teller.gender}`, teller]));
+  const known = new Map((await readTellers()).map((teller) => [nameOf(teller), teller]));
   const rows = input.map((each) => {
     const { race, gender, flavor, enabled } = objectOf(each) ?? {};
     const teller = known.get(`${race}-${gender}`);
@@ -58,11 +60,9 @@ export async function saveTellers(input: unknown, by: string): Promise<void> {
     }
     return { race: teller.race, gender: teller.gender, flavor, enabled };
   });
-  const switched = (to: boolean) =>
-    rows.map((row) => ({ name: `${row.race}-${row.gender}`, enabled: row.enabled }))
-      .filter(({ name, enabled }) => enabled === to && known.get(name)!.enabled !== to)
-      .map(({ name }) => name);
-  const [on, off] = [switched(true), switched(false)];
+  const switched = rows.filter((row) => row.enabled !== known.get(nameOf(row))!.enabled);
+  const on = switched.filter((row) => row.enabled).map(nameOf);
+  const off = switched.filter((row) => !row.enabled).map(nameOf);
   await withTextTeam(BASE_LANG, async (client, team) => {
     await client.query(
       `update "story_teller" t set "flavor" = n."flavor", "enabled" = n."enabled"
@@ -70,7 +70,7 @@ export async function saveTellers(input: unknown, by: string): Promise<void> {
         where t."race" = n."race" and t."gender" = n."gender"`,
       [JSON.stringify(rows)],
     );
-    if (on.length === 0 && off.length === 0) return;
+    if (switched.length === 0) return;
     await recordActivity(
       { team, kind: "story.tellers", lang: BASE_LANG, actorId: by, source: "stories", subject: "tellers", detail: { on, off } },
       client,

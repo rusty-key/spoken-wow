@@ -42,7 +42,7 @@ async function withLog(run: ReleaseRun, names: Map<string, string>): Promise<Run
   };
 }
 
-/** What a caller of `lang` who may release `sections` sees: those sections' runs, and the site-wide active one, whole only when it is their team's. */
+/** What a caller who may release `sections` sees. The site-wide active run is whole only when it is their team's. */
 export async function releaseView(lang: Lang, sections: readonly ReleaseSection[]): Promise<ReleaseView> {
   // In turn: a run that sync settles must show among the recent ones.
   const active = await syncActive();

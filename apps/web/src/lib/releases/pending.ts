@@ -22,7 +22,7 @@ import { tableOf } from "@/lib/tables";
 import { gameOf, ownerOf, readAsActing, teamKindOf } from "@/lib/teams/store";
 import { namesOf } from "@/lib/users/store";
 
-import { storyClipsSql } from "../../../../../pipelines/lib/stories.mjs";
+import { isStoryClipSql, SPOKEN_WORDS, STORY_LINES } from "../../../../../pipelines/lib/stories.mjs";
 
 import { type PendingChange, type PendingView, type ReleaseSection } from "./sections";
 import { iconChangedSections, lastReleasedAt } from "./store";
@@ -53,9 +53,8 @@ const textSql = (game: Game): Record<ReleaseSection, string> => ({
   bosses: `select concat_ws(' · ', b."zone", b."key") as "title", l."text" from ${tableOf(game, "boss")} b
              join ${tableOf(game, "boss_line")} l on l."bossId" = b."id" and l."lang" = $2 and l."isCurrent"
             where c."lineId" = 'boss:' || b."map" || ':' || b."key" limit 1`,
-  stories: `select v."doc"->>'title' as "title", coalesce(l."line"->>'say', l."line"->>'yell') as "text" from "story_version" v
-             cross join lateral jsonb_array_elements(v."doc"->'parts') p("part")
-             cross join lateral jsonb_array_elements(p."part"->'lines') l("line")
+  stories: `select v."doc"->>'title' as "title", ${SPOKEN_WORDS} as "text" from "story_version" v
+             ${STORY_LINES}
             where v."storyId" = split_part(c."lineId", ':', 2) and v."lang" = $2 and v."isCurrent"
               and l."line"->>'id' = split_part(c."lineId", ':', 3) limit 1`,
 });
@@ -70,7 +69,7 @@ const shippedSql = (game: Game): Record<ReleaseSection, string> => ({
   readables: "",
   bosses: `and not exists (select 1 from ${tableOf(game, "boss")} b
                             where 'boss:' || b."map" || ':' || b."key" = t."lineId" and b."retired")`,
-  stories: `and t."lineId" in (select s."lineId" from (${storyClipsSql()}) s)`,
+  stories: `and ${isStoryClipSql('t."lineId"')}`,
 });
 
 type Row = {
@@ -210,12 +209,11 @@ async function shipsRecordings(lang: Lang): Promise<boolean> {
 /**
  * Text the release rebuilds into the pack's lookup without any audio changing: an edited or
  * retired line, a renamed one, one ignored or let back in. Distinct lines, not edits, and none
- * that has a new take too, since that line is counted with the audio already.
+ * that has a new take too, since that line is counted with the audio already. The stories' pack
+ * holds no text, but an edit may cut a line from it or change who tells it.
  */
-const TEXT_KINDS = ["text.edited", "text.restored", "text.retired", "line.deleted", "ignore.set", "ignore.cleared"];
-
-/** What can change which clips the stories' pack holds: an edit may cut a line or change who tells it. */
-const STORY_KINDS = ["text.edited", "text.restored", "story.archived", "story.unarchived", "story.tellers"];
+const TEXT_KINDS = ["text.edited", "text.restored", "text.retired", "line.deleted", "ignore.set", "ignore.cleared",
+  "story.archived", "story.unarchived", "story.tellers"];
 
 /**
  * The name kinds each section's build reads as they stand on the site. A name's activity row has
@@ -409,12 +407,12 @@ export async function textChangeCount(section: ReleaseSection, lang: Lang, since
              or (a."lang" = $2 and a."source" is null and a."kind" in ('name.edited', 'name.restored', 'name.retired', 'name.observed')
                  and split_part(a."subject", ':', 1) = any($6::text[])))
         and not exists (${audio})`,
-    [section, lang, since, until, section === "stories" ? STORY_KINDS : TEXT_KINDS, SHIPPED_NAMES[section]],
+    [section, lang, since, until, TEXT_KINDS, SHIPPED_NAMES[section]],
   );
   return Number(rows[0]?.count ?? 0);
 }
 
-/** The counts of each of `sections` in a language, from its own last release. */
+/** Each section is counted from its own last release. */
 export async function pendingBySection(
   lang: Lang,
   sections: readonly ReleaseSection[],
