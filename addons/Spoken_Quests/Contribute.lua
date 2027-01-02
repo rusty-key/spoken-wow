@@ -215,8 +215,8 @@ local function Words(text)
     return type(text) == "string" and string.find(text, "%S") and text or nil
 end
 
---- Which panel the player is looking at, as the event it would have played, and its words.
-local function EventOnScreen()
+--- Which quest panel is open, as the event it would have played, and its words.
+local function OpenPage()
     if QuestFrameRewardPanel and QuestFrameRewardPanel:IsShown() then
         return Enums.SoundEvent.QuestComplete, GetRewardText and Words(GetRewardText())
     elseif QuestFrameProgressPanel and QuestFrameProgressPanel:IsShown() then
@@ -234,6 +234,39 @@ local function EventOnScreen()
         return Enums.SoundEvent.QuestAccept, GetQuestText and Words(GetQuestText())
     end
     return nil, nil
+end
+
+-- Event -> the quest and the words its page was first seen with.
+local openedWith = {}
+
+if CreateFrame then
+    local recorder = CreateFrame("Frame")
+    for gameEvent in pairs(Enums.PageEvent) do
+        pcall(recorder.RegisterEvent, recorder, gameEvent)
+    end
+    -- A page's own event opens it anew: two quests can share their words.
+    recorder:SetScript("OnEvent", function(_, gameEvent)
+        openedWith[Enums.PageEvent[gameEvent]] = nil
+    end)
+end
+
+--- The quest page on screen: the event it would have played, its words and its quest's ID (0 when
+--- unknown). Nil while the client already answers with the next quest's ID and title over the
+--- last one's reward page, whose words would be sent as the next quest's.
+local function EventOnScreen()
+    local event, text = OpenPage()
+    local questID = GetQuestID and NotSecret(GetQuestID()) or 0
+    if not (event and text and questID > 0) then
+        return event, text, questID
+    end
+    local opened = openedWith[event]
+    if not opened or opened.text ~= text then
+        -- Not on the page's event: the client may not have the ID by then.
+        openedWith[event] = { questID = questID, text = text }
+    elseif opened.questID ~= questID then
+        return nil, nil, 0
+    end
+    return event, text, questID
 end
 
 --- The greeting a quest giver with several quests shows, in the game's window or DialogueUI's.
@@ -339,13 +372,12 @@ function Contribute:Capture(reworded, module)
     if not CoreIsCurrent() then
         return nil
     end
-    local event, text = EventOnScreen()
+    local event, text, questID = EventOnScreen()
     local fields = BaseFields()
     FolderFields(fields, module)
 
     if text then
-        local questID = GetQuestID and NotSecret(GetQuestID()) or 0
-        if questID and questID > 0 then
+        if questID > 0 then
             fields[#fields + 1] = { "quest", questID }
         end
         fields[#fields + 1] = { "event", EVENT_PATHS[event] }
@@ -357,7 +389,7 @@ function Contribute:Capture(reworded, module)
         -- it. The text is left out on purpose -- the same panel read twice is one line. The
         -- third is the text the envelope carries.
         return Spoken.Contribute:Envelope("quests", fields, text),
-            format("q:%s:%s:%s", tostring(questID or 0), EVENT_PATHS[event], tostring(NPCID() or "")), text
+            format("q:%s:%s:%s", tostring(questID), EVENT_PATHS[event], tostring(NPCID() or "")), text
     end
 
     -- Gossip: no quest and no event, but an NPC saying something this corpus has never heard.
@@ -387,8 +419,8 @@ end
 --- Whether the window on screen is still showing the line `clip` played.
 local function ShowsClip(clip)
     if clip.questID and EVENT_PATHS[clip.event] then
-        local event = EventOnScreen()
-        return event == clip.event and (GetQuestID and GetQuestID()) == clip.questID
+        local event, _, questID = EventOnScreen()
+        return event == clip.event and questID == clip.questID
     end
     return clip.unitGUID ~= nil and clip.unitGUID == Utils:GetNPCGUID() and GossipOnScreen() ~= nil
 end
@@ -445,10 +477,10 @@ end
 --- mutates whatever it is given (fileName, filePath, length, module), and a table built only to
 --- ask the question must not be mistaken afterwards for a clip that plays.
 local function SoundDataForCurrent()
-    local event, text = EventOnScreen()
+    local event, text, questID = EventOnScreen()
     if text then
         -- The text and giver too: a moment in several wordings is found by the words on screen.
-        return { event = event, questID = GetQuestID and NotSecret(GetQuestID()) or 0,
+        return { event = event, questID = questID,
             text = text, unitGUID = Utils:GetNPCGUID() }
     end
 
@@ -525,9 +557,9 @@ end
 --- Blizzard changed it, or the corpus copy came from a client that wrote a player's name into
 --- it. It may well play, so it offers no button; it is only gathered, for the site to correct.
 local function IsChanged()
-    local event, text = EventOnScreen()
+    local event, text, questID = EventOnScreen()
     if text then
-        return DataModules:IsTextKnown({ event = event, questID = GetQuestID and NotSecret(GetQuestID()) or 0,
+        return DataModules:IsTextKnown({ event = event, questID = questID,
             text = text }) == false
     end
     local gossip, gossipEvent = ReadableGossip()

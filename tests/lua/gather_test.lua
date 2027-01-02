@@ -216,6 +216,64 @@ stub.FireEvent("QUEST_DETAIL")
 Expect("...and its speaker's copy, once seen, takes its place", Keys(), "q:9123:accept:12345 q:9126:accept:12345")
 world.questID = 9123
 
+-- The client can answer with the next quest's ID while the last one's reward page is still up.
+do
+    local npcGUID, npcName, rewardText = world.npcGUID, world.npcName, world.rewardText
+    local function HandIn()
+        Gather:Clear()
+        world.npcGUID, world.npcName = "GameObject-0-0-0-0-1627-0", "Dalaran Crate"
+        world.questID, world.title, world.rewardText = 477, "Border Crossings", "You pry open the lid."
+        stub.ShowPanel("QuestFrameRewardPanel")
+        stub.FireEvent("QUEST_COMPLETE")
+    end
+    for _, event in ipairs({ "QUEST_FINISHED", "QUEST_DETAIL" }) do
+        HandIn()
+        Expect("the hand-in is kept under its own quest", Keys(), "q:477:complete:1627")
+        world.questID, world.title = 478, "Maps and Runes"
+        stub.FireEvent(event)
+        Expect("..." .. event .. " does not keep its words under the next quest", Keys(), "q:477:complete:1627")
+    end
+    stub.ShowPanel("QuestFrameDetailPanel")
+    stub.FireEvent("QUEST_DETAIL")
+    Expect("...and the next quest's own offer is kept", Keys(), "q:477:complete:1627 q:478:accept:1627")
+
+    HandIn()
+    world.questID = 478
+    stub.FireEvent("QUEST_COMPLETE")
+    Expect("a next quest whose hand-in has the same words is kept", Keys(), "q:477:complete:1627 q:478:complete:1627")
+
+    -- QUEST_COMPLETE can arrive before the client has the new quest's ID.
+    Gather:Clear()
+    world.questID = 0
+    stub.FireEvent("QUEST_COMPLETE")
+    world.questID = 477
+    stub.FireEvent("QUEST_FINISHED")
+    world.questID = 478
+    stub.FireEvent("QUEST_DETAIL")
+    Expect("a page that opened before its ID was known is kept once it is, not under the next quest", Keys(), "q:0:complete:1627 q:477:complete:1627")
+
+    -- DialogueUI shows its window only after the page's event, with the game's panels hidden.
+    local dialoguePage
+    local DialogueUIPage = VoiceOver.Utils.DialogueUIPage
+    VoiceOver.Utils.DialogueUIPage = function() return dialoguePage end
+    Gather:Clear()
+    stub.ShowPanel(nil)
+    world.questID, world.rewardText = 477, "You pry open the lid again."
+    stub.FireEvent("QUEST_COMPLETE")
+    dialoguePage = "QUEST_COMPLETE"
+    VoiceOver.Contribute:HasGap()
+    Expect("a page DialogueUI shows after its event is kept", Keys(), "q:477:complete:1627")
+    world.questID = 478
+    VoiceOver.Contribute:HasGap()
+    Expect("...and not under the next quest", Keys(), "q:477:complete:1627")
+    VoiceOver.Utils.DialogueUIPage = DialogueUIPage
+
+    world.npcGUID, world.npcName, world.rewardText = npcGUID, npcName, rewardText
+    world.questID, world.title = 9123, "A Rough Start"
+    stub.ShowPanel("QuestFrameDetailPanel")
+    Gather:Clear()
+end
+
 -- Gathering reads no kept line to do it: a store full of speakerless lines costs no more to add to.
 do
     local fill = {}
