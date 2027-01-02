@@ -1339,9 +1339,18 @@ The first click ever asks whether to send just that line or to collect as the pl
 `SpokenContributions.lua`, which the player uploads at `/contribute` (`/sp send` says how). It
 also keeps a line that plays but whose words on screen are not the ones its text has, tokens,
 case and spacing aside (`DataModules:IsTextKnown`), so the site can correct it: gossip against
-the speaker's lines in the client's language, a quest moment against its wordings, or for one
-wording against the Compendium's English accept and complete text. Progress text, and a quest
-moment of one wording in another language, have nothing to compare with and are not checked.
+the speaker's lines in the client's language, and a quest moment against every wording of it: the
+Compendium's English accept and complete, or in another language every moment `Text/<lang>.lua`
+has. English progress text, and any text while the Text Language is not the client's, have nothing
+to compare with and are not checked. The client writes some forms the addon cannot (a Korean
+particle, a French or Russian grammar code, a Russian `$c` or `$r`): a line whose other words match
+around one is not kept, since it may be the same. A Skyborne's `UnitRace` is longer than the word the
+lines say, so that word counts too, in the languages `SKYBORNE_WORDS` has it for.
+
+English and Korean are compared with their stage directions (`<…>`), which are voiced. Korean's `text`
+is the game's own words, since a voice that should say something else gets an override. A Korean line
+whose text lost one to the import is kept until the text has it back. In other languages stage
+directions are left out on both sides, as the import takes most out of `text` (`KEEPS_DIRECTIONS`).
 
 With collecting on, every quest or gossip window also keeps where its NPC was met, missing line or
 not: a `seen` envelope per NPC (`SeeSpeaker`, beside the lines in `Gather.lua`, at most
