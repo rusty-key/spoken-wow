@@ -142,7 +142,7 @@ test("any other refusal offers nothing", async () => {
   expect(screen.queryByRole("button", { name: /Accept without/ })).toBeNull();
 });
 
-// A quest an item starts: the client names no NPC, and only an admin's answer gives Keep both a speaker.
+// A quest an item starts: the client names no NPC, and only an admin's answer gives another wording a speaker.
 const itemQuest: CorrectionRow = {
   ...row,
   id: 78651,
@@ -154,7 +154,7 @@ const itemQuest: CorrectionRow = {
 };
 const adminSpeakers: CorrectionSpeakers = { roster: { races: [], flavors: [], voices: [], assignments: [] }, npcs: {} };
 
-test("the admin names the speaker of a correction that names none, and Keep both goes through", async () => {
+test("the admin names the speaker of a correction that names none, and adding it as another wording goes through", async () => {
   const user = userEvent.setup();
   render(
     <LangProvider lang="enUS">
@@ -162,7 +162,7 @@ test("the admin names the speaker of a correction that names none, and Keep both
     </LangProvider>,
   );
   fetchMock.mockResolvedValueOnce(Response.json({ error: "Set the speaker first -- a line needs a voice." }, { status: 409 }));
-  await user.click(screen.getByRole("button", { name: "Keep both" }));
+  await user.click(screen.getByRole("button", { name: "Add as another wording" }));
   expect(await screen.findByText("Set the speaker first -- a line needs a voice.")).toBeTruthy();
 
   await user.selectOptions(screen.getByRole("combobox"), "item");
@@ -176,9 +176,47 @@ test("the admin names the speaker of a correction that names none, and Keep both
   expect(screen.queryByText("Set the speaker first -- a line needs a voice.")).toBeNull();
 
   fetchMock.mockResolvedValueOnce(Response.json({ contribution: { text: itemQuest.after } }));
-  await user.click(screen.getByRole("button", { name: "Keep both" }));
+  await user.click(screen.getByRole("button", { name: "Add as another wording" }));
   expect(sent(2)).toMatchObject({ id: 78651, status: "accepted", as: "wording" });
   expect(await screen.findByRole("button", { name: "Reopen" })).toBeTruthy();
+});
+
+const splittable: CorrectionRow = {
+  ...row,
+  wordings: [{ ...row.wordings[0], before: "Hola, cazadora." }],
+  after: "Hola, cazador.",
+  readerGender: "m",
+};
+
+test("a split asks which side theirs is, with the reader's gender first and focused", async () => {
+  const user = userEvent.setup();
+  render(<CorrectionTable source="quests" initial={[splittable]} />);
+  await user.click(screen.getByRole("button", { name: "Split by gender…" }));
+  expect(fetchMock).not.toHaveBeenCalled();
+  const sides = screen.getAllByRole("button", { name: /^Theirs for/ });
+  expect(sides.map((side) => side.textContent)).toEqual([
+    "Theirs for male players · the reader's gender",
+    "Theirs for female players",
+  ]);
+  expect(document.activeElement).toBe(sides[0]);
+
+  fetchMock.mockResolvedValueOnce(Response.json({ contribution: { text: row.after } }));
+  await user.click(sides[1]);
+  expect(sent(0)).toMatchObject({ id: 7, lineId: "q:197:progress", variant: 0, split: "f" });
+});
+
+test("where a split is possible, another wording is still added in one click", async () => {
+  const user = userEvent.setup();
+  render(<CorrectionTable source="quests" initial={[splittable]} />);
+  fetchMock.mockResolvedValueOnce(Response.json({ contribution: { text: row.after } }));
+  await user.click(screen.getByRole("button", { name: "Add as another wording" }));
+  expect(sent(0)).toMatchObject({ id: 7, as: "wording" });
+  expect(sent(0)).not.toHaveProperty("split");
+});
+
+test("a line already split offers no split", () => {
+  render(<CorrectionTable source="quests" initial={[{ ...sides, readerGender: "f" }]} />);
+  expect(screen.queryByRole("button", { name: "Split by gender…" })).toBeNull();
 });
 
 test("without the admin's speakers a correction offers no speaker controls", () => {
@@ -217,7 +255,7 @@ function renderAdmin(rows: CorrectionRow[], npcs: Record<number, NpcSummary> = {
 test("a refused type save says why, and one that lands clears the row's refusal", async () => {
   const user = renderAdmin([row], { [row.id]: unknownType });
   fetchMock.mockResolvedValueOnce(Response.json({ error: "Set the speaker first -- a line needs a voice." }, { status: 409 }));
-  await user.click(screen.getByRole("button", { name: "Keep both" }));
+  await user.click(screen.getByRole("button", { name: "Add as another wording" }));
   await screen.findByText("Set the speaker first -- a line needs a voice.");
 
   fetchMock.mockResolvedValueOnce(Response.json({ error: "unknown npc" }, { status: 400 }));
@@ -232,17 +270,17 @@ test("a refused type save says why, and one that lands clears the row's refusal"
   expect(screen.queryByText("unknown npc")).toBeNull();
 });
 
-test("Keep both waits while the row's speaker is saving", async () => {
+test("adding another wording waits while the row's speaker is saving", async () => {
   const user = renderAdmin([itemQuest]);
   let answer!: (response: Response) => void;
   fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
   await user.type(screen.getByPlaceholderText("id"), "268518");
   await user.type(screen.getByPlaceholderText("name"), "Plague Report");
   await user.click(screen.getByRole("button", { name: "Add" }));
-  expect((screen.getByRole("button", { name: "Keep both" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "Add as another wording" }) as HTMLButtonElement).disabled).toBe(true);
 
   answer(Response.json({ resolution: null }));
-  await vi.waitFor(() => expect((screen.getByRole("button", { name: "Keep both" }) as HTMLButtonElement).disabled).toBe(false));
+  await vi.waitFor(() => expect((screen.getByRole("button", { name: "Add as another wording" }) as HTMLButtonElement).disabled).toBe(false));
 });
 
 test("the admin finds the speaker by name, and picking it names it with its own kind", async () => {

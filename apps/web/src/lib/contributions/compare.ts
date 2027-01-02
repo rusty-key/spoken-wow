@@ -34,7 +34,7 @@
 
 import { PARTICLE_PAIRS } from "@/lib/player-words";
 
-import { otherGender, type ReaderGender } from "./gender";
+import type { ReaderGender } from "./gender";
 
 /** `endings`: on a word glued to the slot before it, the forms the client may print it in. */
 export type Token = { kind: "word" | "mark" | "slot" | "amount"; value: string; endings?: string[] };
@@ -323,15 +323,6 @@ export function genderTemplate(male: string, female: string): string | null {
     j = nextJ;
   }
   return branches ? out : null;
-}
-
-/**
- * The side a correction's text is of a `$G` our line lost, where the evidence says so: our text
- * has been shown to the other gender and never to the reader's (`readBy`). A text both have seen
- * branches on nothing, and theirs is a change to it. Null otherwise.
- */
-export function readerSide(reader: ReaderGender | null, readBy: readonly ReaderGender[]): ReaderGender | null {
-  return reader && !readBy.includes(reader) && readBy.includes(otherGender(reader)) ? reader : null;
 }
 
 /**

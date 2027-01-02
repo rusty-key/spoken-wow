@@ -4,8 +4,8 @@
  * A player's client takes one side of every `$G`, so a plain line a client sent may be one side of
  * a branch the corpus lost. Every copy intake finds the same as a line (known.ts) says one reader's
  * gender saw that text, from an addon that sends it (`readerSex`). Most lines gather both. A line
- * only one gender has seen, and a correction from the other, is the other side of that branch: the
- * corrections tab offers to split it (compare.ts readerSide).
+ * only one gender has seen, and a correction from the other, may be the other side of that branch:
+ * the corrections tab shows who read each, for the moderator to weigh a split.
  *
  * Kept on the line's current version, so a new text starts with none.
  */

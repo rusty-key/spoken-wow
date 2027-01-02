@@ -17,7 +17,7 @@ import SendersButton from "@/components/SendersButton";
 import TokenText from "@/components/backstage/TokenText";
 import { useLocalDates } from "@/components/useLocalDates";
 import { clientsLabel, type ClientSummary } from "@/lib/contributions/client";
-import { genderSplit, hasClassSlot, readerSide, wordDiff, type DiffPart } from "@/lib/contributions/compare";
+import { genderSplit, hasClassSlot, wordDiff, type DiffPart } from "@/lib/contributions/compare";
 import type { ContributionStatus } from "@/lib/contributions/contributions";
 import { needsSide, otherGender, readingWord, sexWord, sideWord, type ReaderGender } from "@/lib/contributions/gender";
 import type { QuestRef } from "@/lib/contributions/triage";
@@ -134,8 +134,8 @@ export default function CorrectionTable({
   const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
   const inFlight = useRef(new Set<number>());
   const [droppingId, setDroppingId] = useState<number | null>(null);
-  /** The row whose Keep both choices are open. */
-  const [keepingId, setKeepingId] = useState<number | null>(null);
+  /** The row whose Split by gender choices are open. */
+  const [splittingId, setSplittingId] = useState<number | null>(null);
   const [placingId, setPlacingId] = useState<number | null>(null);
   const [reasonsOf, setReasonsOf] = useState<Record<number, string>>({});
   /** A long backlog renders a page at a time: every row diffs both texts. */
@@ -223,7 +223,7 @@ export default function CorrectionTable({
       const ok = (await held(id, () => send(id, next, as))) ?? false;
       if (ok && next === "accepted") {
         setDroppingId((open) => (open === id ? null : open));
-        setKeepingId((open) => (open === id ? null : open));
+        setSplittingId((open) => (open === id ? null : open));
       }
       return ok;
     },
@@ -294,14 +294,12 @@ export default function CorrectionTable({
         const editing = drafts[row.id] !== undefined;
         const sideless = picked[row.id] === undefined && needsSide(row.wordings, chosen, after);
         const classWord = classWordOf(row);
-        // A speaker still saving would refuse Keep both as unset.
+        // A speaker still saving would refuse another wording as unset.
         const hold = busy.has(row.id) || answers.busyId === row.id;
         const dropping = droppingId === row.id && current === "new";
         const splits = current === "new" ? splitsOf(wording, after) : null;
-        // Offered outright where the evidence says which side theirs is.
-        const side = splits && readerSide(row.readerGender, wording.readBy);
-        const chooser = keepingId === row.id ? splits : null;
-        const keepAsWording = () => void resolve(row.id, "accepted", { as: "wording", ...editOf(row) });
+        const chooser = splittingId === row.id ? splits : null;
+        const addAsWording = () => void resolve(row.id, "accepted", { as: "wording", ...editOf(row) });
         const splitAs = (theirsFor: ReaderGender) =>
           void resolve(row.id, "accepted", { lineId: wording.lineId, variant: wording.variant, split: theirsFor, ...editOf(row) });
         const refusal = refusals[row.id];
@@ -419,30 +417,21 @@ export default function CorrectionTable({
                   >
                     {t.corrections.replaceOurs}
                   </button>
-                  {splits && side ? (
+                  {splits ? (
                     <button
                       type="button"
                       className="bs-btn"
                       disabled={hold}
-                      title={fill(t.corrections.splitTitle, { ours: sexWord(t, otherGender(side)), theirs: sexWord(t, side), text: splits[side] })}
-                      onClick={() => splitAs(side)}
+                      aria-expanded={chooser !== null}
+                      title={t.corrections.splitHow}
+                      onClick={() => setSplittingId(chooser ? null : row.id)}
                     >
                       {t.corrections.splitByGender}
                     </button>
                   ) : null}
                   {source === "quests" ? (
-                    <button
-                      type="button"
-                      className="bs-btn"
-                      disabled={hold}
-                      title={
-                        splits
-                          ? t.corrections.addBeside
-                          : t.corrections.addAsWording
-                      }
-                      onClick={() => (splits ? setKeepingId(chooser ? null : row.id) : keepAsWording())}
-                    >
-                      {splits ? t.corrections.keepBothMore : t.corrections.keepBoth}
+                    <button type="button" className="bs-btn" disabled={hold} title={t.corrections.addAsWording} onClick={addAsWording}>
+                      {t.corrections.addWording}
                     </button>
                   ) : null}
                   <button
@@ -543,23 +532,21 @@ export default function CorrectionTable({
             ) : null}
             {chooser ? (
               <div className="bs-reasons bs-choices">
-                <p>{t.corrections.keepBothHow}</p>
-                <button type="button" className="bs-reason" disabled={hold} onClick={keepAsWording}>
-                  {t.corrections.asAnotherWording}
-                </button>
+                <p>{t.corrections.splitHow}</p>
                 {(row.readerGender === "m" ? (["m", "f"] as const) : (["f", "m"] as const)).map((side) => (
                   <button
                     key={side}
                     type="button"
                     className="bs-reason"
                     disabled={hold}
-                    title={chooser[side]}
+                    autoFocus={row.readerGender === side}
+                    title={fill(t.corrections.splitTitle, { ours: sexWord(t, otherGender(side)), theirs: sexWord(t, side), text: chooser[side] })}
                     onClick={() => splitAs(side)}
                   >
                     {fill(row.readerGender === side ? t.corrections.theirsForReader : t.corrections.theirsFor, { gender: sexWord(t, side) })}
                   </button>
                 ))}
-                <button type="button" className="bs-btn bs-btn-text" onClick={() => setKeepingId(null)}>
+                <button type="button" className="bs-btn bs-btn-text" onClick={() => setSplittingId(null)}>
                   {t.common.cancel}
                 </button>
               </div>
