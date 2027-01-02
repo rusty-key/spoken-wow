@@ -25,7 +25,7 @@ import { recordActivities } from "@/lib/activity/store";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { asTeamOf, queryAs, readAs } from "@/lib/teams/store";
 
-import { graphemeBoundary } from "./lexicon-boundary";
+import { boundedGrapheme } from "./lexicon-boundary";
 import { kindOf, type LexiconEntry } from "./lexicon";
 import type { Source } from "@/lib/sections";
 
@@ -63,14 +63,12 @@ export type SpokenTake = {
  * boundaries drawn at "not a letter or digit" rather than \b, because half the names this
  * lexicon exists for are written with an apostrophe. \b puts a boundary INSIDE Aku'mai and
  * none after "tauren" in "tauren's": the first would match half a name, the second would
- * miss a possessive, and the possessive is how the corpus writes most of them. CJK edges
- * follow the shared lexicon boundary so continuous Chinese text is matched like Fish does.
+ * miss a possessive, and the possessive is how the corpus writes most of them. An apostrophe
+ * before the name is a boundary too, or an edit to Orgrimmar would miss "d'Orgrimmar".
  */
 function pattern(grapheme: string): RegExp {
-  const normalized = normalise(grapheme);
-  const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const { left, right } = graphemeBoundary(normalized);
-  return new RegExp(`${left}${escaped}${right}`, "iu");
+  const source = boundedGrapheme(normalise(grapheme), "(?<![\\p{L}\\p{N}])", "(?![\\p{L}\\p{N}])");
+  return new RegExp(source, "iu");
 }
 
 /**

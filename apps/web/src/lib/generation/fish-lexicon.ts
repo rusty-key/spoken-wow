@@ -20,7 +20,7 @@
 import { BASE_LANG, type Lang } from "@/lib/lang";
 
 import { ipaToArpabet } from "./ipa-arpabet";
-import { graphemeBoundary } from "./lexicon-boundary";
+import { boundedGrapheme } from "./lexicon-boundary";
 import type { LexiconEntry } from "./lexicon";
 
 export type FishRule = { grapheme: string; replacement: string };
@@ -50,9 +50,10 @@ export function fishRules(
   });
 }
 
-function escape(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+const BEFORE = String.raw`(?<![\p{L}\p{N}'’])`;
+// No letter or digit, and no apostrophe leading into more of a name -- except a possessive, so
+// "Thrall's" is still Thrall.
+const AFTER = String.raw`(?![\p{L}\p{N}]|['’](?!s(?![\p{L}\p{N}]))\p{L})`;
 
 /**
  * Every rule applied in one pass, so a replacement is never matched again by a later rule.
@@ -71,15 +72,10 @@ export function applyFishLexicon(text: string, rules: FishRule[]): string {
 export function compileFishLexicon(rules: FishRule[]): (text: string) => string {
   if (rules.length === 0) return (text) => text;
   const byGrapheme = new Map(rules.map((rule) => [rule.grapheme.toLowerCase(), rule.replacement]));
-  // Each alternative carries its own edges: CJK names need none, while Latin names keep the
-  // word boundary that stops "Caer" firing inside "Caern".
   const alternation = [...byGrapheme.keys()]
     .sort((a, b) => b.length - a.length)
-    .map((grapheme) => {
-      const { left, right } = graphemeBoundary(grapheme);
-      return `${left}${escape(grapheme)}${right}`;
-    })
+    .map((grapheme) => boundedGrapheme(grapheme, BEFORE, AFTER))
     .join("|");
-  const pattern = new RegExp(`(${alternation})`, "giu");
+  const pattern = new RegExp(alternation, "giu");
   return (text) => text.replace(pattern, (match) => byGrapheme.get(match.toLowerCase()) ?? match);
 }

@@ -156,6 +156,16 @@ describe("dirtyFiles", () => {
     expect([...dirty]).toEqual(["beside.mp3"]);
   });
 
+  it("marks a name behind an elided article or inside quotes", () => {
+    const takes = [
+      { file: "elided.mp3", text: "les portes d'Orgrimmar", generatedAt: monday },
+      { file: "curly.mp3", text: "les portes d’Orgrimmar", generatedAt: monday },
+      { file: "quoted.mp3", text: "They call it 'Orgrimmar' now.", generatedAt: monday },
+    ];
+    const dirty = dirtyFiles(takes, context({ changes: [{ grapheme: "Orgrimmar", changedAt: monday + DAY }] }));
+    expect([...dirty].sort()).toEqual(takes.map((take) => take.file).sort());
+  });
+
   it("costs one pass per changed word, not one per entry in the lexicon", () => {
     // A sweep over the whole corpus is the filter's normal case, so the loop must be over
     // what changed rather than over what exists. A take older than nothing is clean without

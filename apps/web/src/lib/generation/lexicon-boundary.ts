@@ -1,30 +1,21 @@
 /**
- * Word boundaries shared by every matcher for a pronunciation lexicon grapheme.
- *
- * Chinese and Japanese write without spaces between words, and Korean glues particles onto
- * a name. Treating Han, Hiragana, Katakana or Hangul as ordinary \p{L} in a boundary makes
- * a name inside continuous CJK text look like a substring of a longer word, so the rule never
- * fires. CJK letters therefore count as a boundary on either side; other letters and digits
- * still continue a word, keeping "Caer" out of "Caern" and "Thrall" out of "Thralling".
+ * Chinese and Japanese write without spaces between words, and Korean glues particles onto a
+ * name. Counted as ordinary letters, the characters around a name inside such text make it look
+ * like part of a longer word, and its entry never matches.
  */
-const CJK = String.raw`\p{sc=Han}\p{sc=Hangul}\p{sc=Hiragana}\p{sc=Katakana}`;
-const CJK_CHAR = new RegExp(`^[${CJK}]$`, "u");
-
-const LEFT = String.raw`(?:(?<=[${CJK}])|(?<![\p{L}\p{N}'’]))`;
-const RIGHT = String.raw`(?:(?=[${CJK}])|(?![\p{L}\p{N}]|['’](?!s(?![\p{L}\p{N}]))\p{L}))`;
+const CJK = String.raw`[\p{sc=Han}\p{sc=Hangul}\p{sc=Hiragana}\p{sc=Katakana}]`;
+const CJK_START = new RegExp(`^${CJK}`, "u");
+const CJK_END = new RegExp(`${CJK}$`, "u");
 
 /**
- * The regex fragments that fence one grapheme.
+ * The regex source matching one lexicon grapheme, for a pattern with the `u` flag.
  *
- * An edge written in a CJK script needs no boundary: a neighbouring CJK character may be the
- * next word rather than continuation of this one. The other edge keeps the word rule,
- * including a possessive at the end ("Thrall's") and an apostrophe inside a name
- * ("Kel'Thuzad").
+ * `before` and `after` are the caller's own word boundary, as lookarounds. They apply only where
+ * a Latin edge of the name meets something other than a CJK character.
  */
-export function graphemeBoundary(grapheme: string): { left: string; right: string } {
-  const chars = Array.from(grapheme);
-  return {
-    left: CJK_CHAR.test(chars[0] ?? "") ? "" : LEFT,
-    right: CJK_CHAR.test(chars[chars.length - 1] ?? "") ? "" : RIGHT,
-  };
+export function boundedGrapheme(grapheme: string, before: string, after: string): string {
+  const escaped = grapheme.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const left = CJK_START.test(grapheme) ? "" : `(?:(?<=${CJK})|${before})`;
+  const right = CJK_END.test(grapheme) ? "" : `(?:(?=${CJK})|${after})`;
+  return `${left}${escaped}${right}`;
 }
