@@ -67,7 +67,7 @@ The keys are the ids Spoken and its packs already use, so they do not change:
 
 | Section | Kind | Keyed by | Example |
 | --- | --- | --- | --- |
-| `quests` | `lines` | line id: `q:{questID}:{accept\|progress\|complete}`, with `:w{n}` for another wording; `g:{hash}`, `g:b{id}-{voice}`, `g:{lang}-{hash}` for gossip; `f:{broadcastTextID}:{voice}` for follow-ups and chatter | `["q:783:accept"]` |
+| `quests` | `lines` | line id: `q:{questID}:{accept\|progress\|complete}`, with `:w{n}` for another wording; `g:{hash}`, `g:b{id}-{voice}`, `g:{lang}-{hash}` for gossip; `f:{broadcastTextID}:{voice}` for follow-ups and chatter, `f:{hash}`, `f:{lang}-{hash}` for follow-ups with no id | `["q:783:accept"]` |
 | `quests` | `titles` | quest id | `[783]` |
 | `readables` | `pages` | the page's id in the readables packs: a page text id, or the minted `n{uuid}` string | `[1234]` |
 | `readables` | `titles` | the book's id | `[1234]` |

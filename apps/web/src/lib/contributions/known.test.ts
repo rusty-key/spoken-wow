@@ -13,6 +13,7 @@ import { lineStates, stateOfMoment, tabOf, type LineState } from "./known";
 const quest = 2_000_000_000 - Math.floor(Math.random() * 1_000_000);
 const npc = quest;
 const gossipId = `g:test-known-${quest}`;
+const followupId = `f:${quest}:human-male`;
 
 async function line(lineId: string, lang: string, source: string, originalText: string, localeText: string | null) {
   await db().query(
@@ -33,18 +34,21 @@ beforeAll(async () => {
   await line(`q:${quest}:complete:m`, "deDE", "complete", "Thank you.", "Danke, Held.");
   await line(`q:${quest}:complete:f`, "deDE", "complete", "Thank you.", "Danke, Heldin.");
   await line(gossipId, "enUS", "gossip", "Well met, traveler.", null);
-  await db().query(
-    `insert into "quest_line_speaker"
-       ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "voice")
-     values ($1, 0, 'enUS', $2, 'creature', $3, 'Tester', 'human', 'male', 'human-male')`,
-    [gossipId, quest, npc],
-  );
+  await line(followupId, "enUS", "followup", "Off you go, $n.", null);
+  for (const [at, lineId] of [gossipId, followupId].entries()) {
+    await db().query(
+      `insert into "quest_line_speaker"
+         ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "voice")
+       values ($1, 0, 'enUS', $2, 'creature', $3, 'Tester', 'human', 'male', 'human-male')`,
+      [lineId, quest + at, npc],
+    );
+  }
 });
 
 afterAll(async () => {
-  await db().query(`delete from "quest_line_speaker" where "lineId" = $1`, [gossipId]);
+  await db().query(`delete from "quest_line_speaker" where "lineId" = any($1::text[])`, [[gossipId, followupId]]);
   await db().query(`delete from "quest_line" where "lineId" = any($1::text[])`, [
-    [`q:${quest}:accept`, `q:${quest}:complete:m`, `q:${quest}:complete:f`, `q:${quest}:accept:w1`, gossipId],
+    [`q:${quest}:accept`, `q:${quest}:complete:m`, `q:${quest}:complete:f`, `q:${quest}:accept:w1`, gossipId, followupId],
   ]);
   await closeDb();
 });
@@ -57,7 +61,30 @@ function greeting(id: number, text: string) {
   return { source: "quests" as const, locale: "enUS", text, meta: { npc: `${id} Tester`, kind: "creature" } };
 }
 
+function followup(text: string) {
+  return {
+    source: "quests" as const, locale: "enUS", text,
+    meta: { npc: `${npc} Tester`, kind: "creature", quest: String(quest), title: "Test", followup: "accept" },
+  };
+}
+
 describe("lineStates", () => {
+  it("knows a follow-up by its NPC's follow-ups, and a greeting by its greetings", async () => {
+    expect(
+      await lineStates("classic", [
+        followup("Off you go, $N."),
+        followup("Well met, traveler."),
+        greeting(npc, "Off you go, $N."),
+        greeting(npc, "Well met, traveler."),
+      ]),
+    ).toEqual([
+      { kind: "known", lineId: followupId, variant: 0 },
+      { kind: "missing" },
+      { kind: "missing" },
+      { kind: "known", lineId: gossipId, variant: 0 },
+    ]);
+  });
+
   it("compares a reader's text with their own side of a split moment", async () => {
     const read = (text: string, readerSex: string) => {
       const row = moment("complete", text, "deDE");

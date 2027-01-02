@@ -95,6 +95,16 @@ describe("regenerateLine on a bark", () => {
     expect(rows).toEqual([{ source: "quests", file: `barks/n${FILE}-${voice}.mp3` }]);
   });
 
+  it("refuses a bark that is only a cue on VoiceStudio, before asking it for anything", async () => {
+    await bark("standard", "[laughs]");
+    const voice = (await voiceOf("standard"))!;
+    const said: string[] = [];
+    const result = await regenerateLine(`n:${FILE}:orc-female-standard`, USER,
+      { speaker: { ...speaker({ [voice]: "vid" }, said), provider: "voicestudio" } });
+    expect(result.ok || result.failure.message).toMatch(/^nothing for VoiceStudio to say/);
+    expect(said).toEqual([]);
+  });
+
   it("sends a fish.audio S3 model the line laid out for S3, not S2", async () => {
     const text = "Go away.\n\n<sobs> Leave me.";
     await bark("standard", text);

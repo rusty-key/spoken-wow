@@ -54,6 +54,7 @@ import {
 import {
   CATEGORIES,
   CATEGORY_COLUMN,
+  SOURCE_LABELS,
   type Category,
   type Queue,
   type Report,
@@ -64,7 +65,6 @@ import { applyResolutions, type ReportGroup } from "@/lib/reports/rows";
 import type { ResultLine as QuestLine } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import type { ResultLine as ZoneLine } from "@/lib/places/search";
-import { SECTION_LABELS } from "@/lib/releases/sections";
 import type { ResultLine as BossLine } from "@/lib/bosses/search";
 import { placesSection } from "@/components/places/sections";
 import { bossesSection } from "@/components/bosses/sections";
@@ -472,7 +472,7 @@ export default function ReportTable({
         active={filters.section}
         tabs={SECTIONS.map((section) => ({
           value: section,
-          label: `${SECTION_LABELS[section]} (${sectionCounts[section]})`,
+          label: `${SOURCE_LABELS[section]} (${sectionCounts[section]})`,
           href: hrefFor({ section }),
         }))}
       />

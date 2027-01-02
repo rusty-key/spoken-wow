@@ -414,6 +414,15 @@ describe("story events", () => {
     expect((await activityActors("deDE")).map((person) => person.id)).not.toContain(actor);
   });
 
+  it("take a release of the stories' pack with them", async () => {
+    await recordActivity({ kind: "release.started", lang: "deDE", actorId: actor, detail: { section: "stories" } });
+    await recordActivity({ kind: "release.started", lang: "deDE", actorId: actor, detail: { section: "quests" } });
+    const sections = async (global: boolean) =>
+      (await listActivity({ lang: "deDE", actorId: actor, global })).rows.map((row) => row.detail.section).filter(Boolean).sort();
+    expect(await sections(true)).toEqual(["quests", "stories"]);
+    expect(await sections(false)).toEqual(["quests"]);
+  });
+
   it("stay hidden when a Stop that also stopped quests is opened", async () => {
     const groupId = randomUUID();
     const stopped = (source: "quests" | "stories") =>

@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { useUiText } from "@/components/UiTextProvider";
 import type { Lang } from "@/lib/lang";
-import { SECTION_LABELS } from "@/lib/releases/sections";
+import { SOURCE_LABELS } from "@/lib/reports/reports";
 import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
 import type { DeletedTable, DeletionPreview } from "@/lib/teams/delete";
@@ -53,7 +53,7 @@ export function deletionLines(
   const lines: string[] = [];
   const noun = (key: keyof Words["nouns"]) => w.nouns[key];
   if (preview.packs.length) {
-    const packs = preview.packs.map((pack) => `${SECTION_LABELS[pack.section]} in ${nameOf(pack.lang)}`).join(", ");
+    const packs = preview.packs.map((pack) => `${SOURCE_LABELS[pack.section]} in ${nameOf(pack.lang)}`).join(", ");
     lines.push(
       fill(w.delistFirst, {
         n: preview.packs.length,

@@ -31,6 +31,7 @@ STEPS=(
   "quests-export-giver-names"
   "quests-export-gossip-text"
   "quests-export-chatter-lines"
+  "quests-export-followup-text"
   "readables-export"
   "readables-book-info ARGS=--no-db"
   "compendium-languages"

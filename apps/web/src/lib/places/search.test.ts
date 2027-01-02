@@ -40,6 +40,7 @@ function take(overrides: Partial<Take> = {}): Take {
     version: 1,
     file: "1411/zone",
     textHash: "hash-of-the-current-text",
+    provider: "elevenlabs",
     chars: 100,
     credits: 60,
     durationSec: 10,

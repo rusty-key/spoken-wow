@@ -5,6 +5,7 @@ export const STAGE_LABELS: Record<Stage, string> = {
   accept: "Accept",
   progress: "Progress",
   complete: "Complete",
+  followup: "Follow-up",
   gossip: "Gossip",
 };
 

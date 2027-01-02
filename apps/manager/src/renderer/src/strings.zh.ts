@@ -137,7 +137,8 @@ export const S_ZH: Dict = {
       quests: { title: '任务' },
       places: { title: '地点' },
       readables: { title: '读物' },
-      bosses: { title: '首领' }
+      bosses: { title: '首领' },
+      stories: { title: '故事' }
     } satisfies Record<Section, { title: string }>,
     packNames: { alliance: '联盟', horde: '部落', shared: '通用', gossip: '闲聊' },
     parts: '选择部分',

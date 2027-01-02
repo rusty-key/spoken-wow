@@ -21,9 +21,9 @@ covers how they are made. Spoken has no guide; `docs/spoken/` holds its changelo
   - `Spoken_Developer` is for developers only: the debug log and the Developer page. It is
     not in Spoken's zip and has no store page or release; a developer links it from a checkout
     or builds it with `scripts/developer/package.sh` (`addons/Spoken_Developer/README.md`).
-  - `SpokenPlacesAudio`, `SpokenReadablesAudio` and `SpokenBossesAudio` are sound packs. The
-    quests packs have no folder here; they are built into `pipelines/quests/audio/`, which is
-    gitignored.
+  - `SpokenPlacesAudio`, `SpokenReadablesAudio`, `SpokenBossesAudio` and `SpokenStoriesAudio` are
+    sound packs. The quests packs have no folder here; they are built into
+    `pipelines/quests/audio/`, which is gitignored.
 - `apps/web`: the site, `spoken.quest`, a Next.js app backed by Postgres. It imports
   `pipelines/places` and `pipelines/readables` (`@tools/*` and `@readables-tools/*`), so a change there is
   a change to the site.
@@ -94,7 +94,7 @@ say in the PR which database change and which export are needed.
 (`make/droplet.mk`) locally and from the `DO_*` secrets in CI.
 
 **Ids and filenames are frozen.** `q:{questID}:{accept|progress|complete}` (and its other wordings, `…:w{n}`), `g:{md5}`,
-`g:b{broadcastTextID}-{voice}`, `g:{lang}-{md5}`, `f:{broadcastTextID}:{voice}` (each with an optional `:m`/`:f` suffix), the bark
+`g:b{broadcastTextID}-{voice}`, `g:{lang}-{md5}`, `f:{broadcastTextID}:{voice}`, `f:{md5}`, `f:{lang}-{md5}` (files `f{md5}`, `f{lang}-{md5}`; each with an optional `:m`/`:f` suffix), the bark
 `n:{gameFile}:{race}-{gender}[-{flavor}]` (file `n{gameFile}-{voice}`), `z:{mapID}`,
 `s:{mapID}:{key}`, `st:{story}:{key}[:{race}-{gender}]`, `b:{pageTextID}`, the minted `b:n{uuid}` (a page only a player's client has
 shown) and its book's `n{uuid}`, and the paths derived from them. A minted page later found in

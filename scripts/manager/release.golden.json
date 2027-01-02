@@ -1270,5 +1270,18 @@
     ],
     "version": "2.3.0",
     "toc": "## Interface: 11509, 20506, 16001\n## Title: |cffb48cffSpoken|r Audio: Readables\n## Notes: Narrated books, letters, notes and plaques for Spoken Readables.|n|nKeep it enabled: it loads with the game, and Spoken Readables plays from it.\n## Version: 2.3.0\n## Author: rusty\n## IconTexture: Interface\\AddOns\\SpokenReadablesAudio\\Textures\\AddonIcon.tga\n## Group: Spoken\n## X-Part-Of: Spoken\n## X-Child-Of: Spoken_Readables\n## X-SpokenReadables-Language: enUS\n## X-License: Audio generated with ElevenLabs from book text extracted from the game.\n\nData/Sounds.lua\n\n# Copied in from Spoken's developer list when packaged. A checkout has none and the client skips it.\nDevelopers.lua\n"
+  },
+  {
+    "section": "stories",
+    "lang": "enUS",
+    "folders": [
+      {
+        "folder": "SpokenStoriesAudio",
+        "section": "stories",
+        "lang": "enUS"
+      }
+    ],
+    "version": "1.0.0",
+    "toc": "## Interface: 16001\n## Title: |cffb48cffSpoken|r Audio: Stories\n## Notes: The voices of Spoken's campfire stories.|n|nKeep it enabled: it loads with the game, and Spoken Stories plays from it.\n## Version: 1.0.0\n## Author: rusty, iwatkot\n## IconTexture: Interface\\AddOns\\SpokenStoriesAudio\\Textures\\AddonIcon.tga\n## Group: Spoken\n## X-Part-Of: Spoken\n## X-Child-Of: Spoken_Stories\n## X-License: Audio generated with ElevenLabs from story text.\n## X-Credits: Stories by iwatkot, adapted from warcraft.wiki.gg contributors (CC BY-SA 4.0).\n\n# The tier this folder is. Data/Sounds.lua reads these back at load time.\n## X-SpokenStories-Quality: high\n## X-SpokenStories-Bitrate: 128\n\n# The language this pack narrates, read back the same way.\n## X-SpokenStories-Language: enUS\n\n# Registers in SpokenStoriesAudioPacks, which Spoken Stories reads. No dependency is declared in\n# either direction: a story line with no pack is shown as words alone.\nData/Sounds.lua\n\n# Copied in from Spoken's developer list when packaged. A checkout has none and the client skips it.\nDevelopers.lua\n"
   }
 ]

@@ -24,6 +24,17 @@ describe("draft", () => {
     expect(inputOf(draftOf(DOC))).toEqual(DOC);
   });
 
+  it("keeps voice text, except an emptied one or an emote's", () => {
+    const line = { id: "aaaaaaaa", say: "Hello.", voiceText: "[warmly] Hello." };
+    const draft = draftOf({ ...DOC, parts: [{ title: "One", lines: [line] }] });
+    expect(inputOf(draft).parts[0].lines).toEqual([line]);
+    const [row] = draft.parts[0].lines;
+    row.kind = "emote";
+    expect(inputOf(draft).parts[0].lines).toEqual([{ id: "aaaaaaaa", emote: "Hello." }]);
+    Object.assign(row, { kind: "say", voiceText: " " });
+    expect(inputOf(draft).parts[0].lines).toEqual([{ id: "aaaaaaaa", say: "Hello." }]);
+  });
+
   it("sends a new line without an id, and races as separate words", () => {
     const draft = draftOf(null);
     draft.races = " Orc,  night elf ,";

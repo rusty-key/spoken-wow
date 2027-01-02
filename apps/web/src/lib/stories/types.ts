@@ -4,8 +4,11 @@ export const LINE_KINDS = ["say", "yell", "emote"] as const;
 
 export type LineKind = (typeof LINE_KINDS)[number];
 
-/** One chat message, one click of Tell. Its text is under the name of its kind. */
-export type StoryLine<Id = string> = { id: Id } & ({ say: string } | { yell: string } | { emote: string });
+/**
+ * One chat message, one click of Tell. Its text is under the name of its kind. `voiceText` is the same
+ * words with directions such as [sighs], which players must not see.
+ */
+export type StoryLine<Id = string> = { id: Id; voiceText?: string } & ({ say: string } | { yell: string } | { emote: string });
 
 export const TELLERS = ["horde", "alliance", "any"] as const;
 export const STORY_KINDS = ["local", "history", "legend"] as const;
@@ -41,6 +44,10 @@ export function kindOf(line: StoryLine<unknown>): LineKind {
 
 export function textOf(line: StoryLine<unknown>): string {
   return (line as Record<string, string>)[kindOf(line)];
+}
+
+export function voiceTextOf(line: StoryLine<unknown>): string {
+  return line.voiceText ?? textOf(line);
 }
 
 export function linePath(part: number, line: number): string {

@@ -9,6 +9,7 @@ nothing. Every filename in this project is derived here and nowhere else.
                     b{broadcastTextID}-{voice}
                     {lang}-md5(locale_text+race+gender)
     follow-up lines {broadcastTextID}-{voice}        optional m-/f- prefix
+                    f[{lang}-]md5(text+race+gender)
 
 lineId is a stable handle used by the corpus, the audio store and the web app. It is
 deliberately not the filename, so references survive a naming change.
@@ -18,6 +19,7 @@ deliberately not the filename, so references survive a naming change.
     g:b{broadcastTextID}-{voice}[:{m|f}]
     g:{lang}-{hash}[:{m|f}]
     f:{broadcastTextID}:{voice}[:{m|f}]
+    f:[{lang}-]{hash}[:{m|f}]
     n:{gameFile}:{race}-{gender}[-{flavor}]    file n{gameFile}-{voice}, in barks/
 
 A bark is an NPC type's own reading of one of the game's greeting, farewell or pissed clips,
@@ -56,6 +58,11 @@ broadcast_text's, which the addon is handed by its own export; and the voice is 
 voice, flavor included, because the rule for sharing a recording is that the same words share
 a clip only among NPCs that sound alike. A quest file or a gossip hash is shared across
 flavors and forces them to agree on one (tts_utils.resolve_flavors); this one never needs to.
+
+A follow-up a player sent whose words have no broadcast_text id is named as a gossip line minted by
+the site is, after its text: f:{md5(text + race + gender)}, or f:{lang}-{md5} in another language.
+Its file has an `f` before that, f{md5} or f{lang}-{md5}: a greeting of the same words in the same
+voice has the same md5, and the addon looks a file up by its bare name.
 
 What an NPC says in chat with no quest behind it (source "chatter", the addon's Chatter.lua) is
 named the same way, for the same reason: the words have a broadcast_text id and no quest. It shares
@@ -270,8 +277,8 @@ def filename_from_line_id(line_id: str) -> str:
         hash_, *gender = rest
         base = hash_
     elif kind == "f":
-        broadcast, voice, *gender = rest
-        base = followup_stem(broadcast, voice)
+        base = followup_stem_from_line_id(line_id)
+        gender = rest[1:] if _TEXT_STEM.fullmatch(rest[0]) else rest[2:]
     elif kind == "n":
         raise ValueError(f"a bark's file needs its voice, which {line_id!r} does not name: "
                          "use bark_file_name")
@@ -297,6 +304,17 @@ def gossip_hash_from_line_id(line_id: str) -> str:
     return variant_file_name(rest[0], voice) if voice else rest[0]
 
 
+#: The stem of a line named after its text: an English hash, or localized_gossip_stem's.
+_TEXT_STEM = re.compile(r"(?:[a-z]{2}[A-Z]{2}-)?[0-9a-f]{32}")
+
+
+def followup_key(line_id: str) -> int | str:
+    """What FollowupLookup and FollowupText file a follow-up under: the broadcast_text id its id
+    names, or the hash, with any language, of one named after its text."""
+    name = split_voice(line_id)[0].split(":")[1]
+    return name if _TEXT_STEM.fullmatch(name) else int(name)
+
+
 def followup_stem_from_line_id(line_id: str) -> str:
     """A follow-up line's filename without any m-/f- prefix, for FollowupLookup.
 
@@ -307,7 +325,7 @@ def followup_stem_from_line_id(line_id: str) -> str:
     kind, *rest = line_id.split(":")
     if kind != "f":
         raise ValueError(f"{line_id!r} is not a follow-up line")
-    stem = followup_stem(rest[0], rest[1])
+    stem = f"f{rest[0]}" if _TEXT_STEM.fullmatch(rest[0]) else followup_stem(rest[0], rest[1])
     return variant_file_name(stem, voice) if voice else stem
 
 

@@ -25,6 +25,7 @@ const deDE: Dictionary = {
       places: "Orte",
       bosses: "Bosse",
       readables: "Lesetexte",
+      stories: "Geschichten",
       contribute: "Beitragen",
     },
   },
@@ -490,8 +491,11 @@ const deDE: Dictionary = {
         corpusSays: "Der Korpus sagt",
         rescued:
           "Diese Zeile wird heute nicht vertont, weil ihr Text eines von {chars} enthält. Wenn du speicherst, lässt sie sich erzeugen.",
+        changeVoice: "Stimme {voice} ändern",
+        unknownVoice: "{voice} ist keine Stimme deines Teams. Klicke darauf, um eine auszuwählen.",
+        voicesFailed: "Die Stimmen konnten nicht geladen werden, daher lässt sich eine markierte Stimme hier nicht ändern. Öffne diesen Dialog erneut, um es noch einmal zu versuchen.",
         genderedChild: "Das verzweigt nach dem Geschlecht der Leserschaft: jede Seite dieser Zeile bekommt eigene Worte.",
-        cue: "{cue} wird als Regieanweisung gesprochen. Mit fish.audio S3 wird eine englische Anweisung wie [hiccup] oder [muttering] besser gespielt. VoiceStudio liest eine Anweisung in eckigen Klammern laut vor.",
+        cue: "{cue} wird als Regieanweisung gesprochen. Mit fish.audio S3 wird eine englische Anweisung wie [hiccup] oder [muttering] besser gespielt. VoiceStudio lässt Anweisungen weg.",
         genderedParent:
           "Das verzweigt nach dem Geschlecht der Leserschaft: beim Speichern wird die Zeile in eine Zeile für männliche und eine für weibliche Leser geteilt, jede mit eigener Datei, und die Sprecher kommen mit.",
         revert: "Auf Original zurücksetzen",
@@ -872,6 +876,7 @@ const deDE: Dictionary = {
       textRetired: "zog Text v{version} zurück",
       storyArchived: "archivierte die Geschichte",
       storyUnarchived: "holte die Geschichte aus dem Archiv",
+      storyTellers: "änderte, wer die Geschichten erzählt",
       lineDeleted: "löschte die Zeile",
       playerWordsChanged: "änderte die Worte, die für den Spieler gesagt werden",
       playerWordsRemoved: "entfernte die Worte, die für den Spieler gesagt werden",

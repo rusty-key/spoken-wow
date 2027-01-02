@@ -13,6 +13,7 @@ import type { ClientBase, PoolClient } from "pg";
 import { recordActivity } from "@/lib/activity/store";
 import { ALL_TEAMS, withTeam } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
+import { isSource } from "@/lib/sections";
 import { asTeam } from "@/lib/teams/acting";
 import { namesOf } from "@/lib/users/store";
 import { isUuid } from "@/lib/uuid";
@@ -21,7 +22,7 @@ import { runsOnDroplet } from "./droplet";
 import { LaunchError, launchNew } from "./launch";
 import { tellPresser } from "./notify";
 import { pendingChanges, stagedChanges } from "./pending";
-import { isReleaseSection, type LiveTeamPack, type PendingView, type ReleaseSection, type WaitingVersion } from "./sections";
+import type { LiveTeamPack, PendingView, ReleaseSection, WaitingVersion } from "./sections";
 import { COLUMNS, insertRun, type ReleaseRun } from "./store";
 import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
@@ -117,7 +118,7 @@ export async function reject(runId: string, actorId: string, note: string): Prom
  * release workflow is the way.
  */
 export async function delistPack(teamId: string, lang: Lang, section: string, actorId: string): Promise<ReleaseRun> {
-  if (!isReleaseSection(section)) throw new ReviewError("No such section.", 400);
+  if (!isSource(section)) throw new ReviewError("No such section.", 400);
   if (!isUuid(teamId)) throw new ReviewError("No such team.", 404);
   if (!runsOnDroplet()) throw new ReviewError("Only the site that signs the channel can delist a pack.", 409);
   return launched(() => withTeam(ALL_TEAMS, async (client) => {

@@ -15,6 +15,7 @@ the corpus, and building a pack from audio/ once `make quests-sounds` has assemb
     export-giver-names  Postgres -> the addon's translated quest-giver names   after import-locale
     export-gossip-text  Postgres -> the addon's gossip text per client locale, and aliases
     export-chatter-lines  Postgres -> the addon's World Chatter lines
+    export-followup-text  Postgres -> what NPCs say after a quest, per client locale
     build         Postgres + audio/ -> dist/<module>        per release
     install       dist/<module> -> WoW AddOns               per release
 """
@@ -123,6 +124,11 @@ chl = subparsers.add_parser(
     "export-chatter-lines",
     help="What NPCs say in the world (source chatter) -> the addon's ChatterLines.lua.")
 chl.add_argument("--out", default=None, help="default: addons/Spoken_Quests/ChatterLines.lua")
+
+fut = subparsers.add_parser(
+    "export-followup-text",
+    help="What NPCs say in chat after a quest, in every client locale -> the addon's FollowupText.lua.")
+fut.add_argument("--out", default=None, help="default: addons/Spoken_Quests/FollowupText.lua")
 
 bld = subparsers.add_parser(
     "build",
@@ -263,6 +269,11 @@ elif args.mode == "export-chatter-lines":
     from tts_cli.corpus_db import read_corpus
     lines, speakers = export_chatter_lines(read_corpus(), args.out or DEFAULT_OUT)
     print(f"wrote {lines} lines across {speakers} speakers")
+
+elif args.mode == "export-followup-text":
+    from tts_cli.corpus_db import export_followup_text
+    from tts_cli.followup_text import DEFAULT_OUT
+    export_followup_text(args.out or DEFAULT_OUT)
 
 elif args.mode == "build":
     language = args.language or BASE_LANG

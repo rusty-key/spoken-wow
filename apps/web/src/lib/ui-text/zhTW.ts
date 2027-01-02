@@ -25,6 +25,7 @@ const zhTW: Dictionary = {
       places: "地點",
       bosses: "首領",
       readables: "書籍",
+      stories: "故事",
       contribute: "投稿",
     },
   },
@@ -482,8 +483,11 @@ const zhTW: Dictionary = {
         corpusSays: "語料庫原文",
         rescued:
           "這則台詞目前不配音，因為文字裡含有 {chars} 其中之一。儲存後就可以產生了。",
+        changeVoice: "更換聲線 {voice}",
+        unknownVoice: "{voice} 不是你團隊的聲線。點擊它即可選擇一個。",
+        voicesFailed: "無法載入聲線，因此無法在此更換標記的聲線。請重新開啟此對話框再試一次。",
         genderedChild: "這則台詞依讀者性別分支：兩邊各有自己的措辭。",
-        cue: "{cue} 會作為表演提示送出。在 fish.audio S3 上，[hiccup]、[muttering] 這類英文提示演繹得更好。VoiceStudio 會把方括號裡的提示直接唸出來。",
+        cue: "{cue} 會作為表演提示送出。在 fish.audio S3 上，[hiccup]、[muttering] 這類英文提示演繹得更好。VoiceStudio 會略過這類提示。",
         genderedParent:
           "這則台詞依讀者性別分支：儲存後會把它拆成男性讀者與女性讀者各一則，各有自己的檔案，說話者一併帶過去。",
         revert: "還原為原文",
@@ -861,6 +865,7 @@ const zhTW: Dictionary = {
       textRetired: "撤回了 v{version} 版文本",
       storyArchived: "封存了故事",
       storyUnarchived: "將故事移出了封存",
+      storyTellers: "變更了講述故事的角色",
       lineDeleted: "刪除了這句",
       playerWordsChanged: "修改了玩家的稱呼",
       playerWordsRemoved: "移除了玩家的稱呼",
