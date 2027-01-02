@@ -50,22 +50,3 @@ export function originalFaults(text, lang, { game = [], of } = {}) {
   const tokens = unreadTokens(text ?? "", lang, of).filter((token) => !own.has(token.toLowerCase()));
   return found.length || tokens.length ? { directions: found, tokens } : null;
 }
-
-/** An opening quote or bracket: the word after the direction follows it with no space. */
-const OPENS = /(?:^|\s)["'“„«(¿¡]+$/u;
-
-/** `text` with its directions taken out, each with one of the spaces or the empty line it stood in. */
-export function withoutDirections(text, game = []) {
-  let out = "";
-  let at = 0;
-  for (const { start, end } of directions(text, game)) {
-    out += text.slice(at, start);
-    at = end;
-    const atLineStart = out === "" || out.endsWith("\n");
-    const gap = /^[^\S\n]*/.exec(text.slice(at))[0].length;
-    if (atLineStart || /\s$/.test(out) || OPENS.test(out)) at += gap;
-    else if (/^[^\S\n]*(?:\n|$)/.test(text.slice(at))) at += gap;
-    if (atLineStart && (out === "" || out.endsWith("\n\n"))) at += /^\n*/.exec(text.slice(at))[0].length;
-  }
-  return (out + text.slice(at)).replace(/[^\S\n]+(?=\n|$)/g, "").trim();
-}

@@ -19,7 +19,7 @@ import { db, withTeam } from "@/lib/db";
 import type { Game } from "@/lib/game";
 import { gameOf, ownerOrAll } from "@/lib/teams/store";
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import { assertOriginal, withoutDirections } from "@/lib/original-text";
+import { assertOriginal } from "@/lib/original-text";
 import { branchesOnPlayerGender, playerGenderSides } from "@/lib/player-words";
 import { validateOverride } from "@/lib/quests/override";
 import { writeOverride } from "@/lib/quests/overrides";
@@ -69,8 +69,8 @@ function draftsFor(game: Game, lang: Lang, rows: readonly MomentRow[], text: str
 /**
  * What a voice maintainer's dialog saves when the text branches on `$G`. The files it changed.
  *
- * A split writes the original, which holds the words alone. What tells the voice how to say them
- * goes in an override of each side, where a rewrite of a plain line would have put it.
+ * A split writes the original, so a direction in the text is refused: each side's override can
+ * hold it once the split has made them.
  */
 export async function rewriteMoment(
   game: Game,
@@ -82,17 +82,11 @@ export async function rewriteMoment(
   const { split, drafts } = draftsFor(game, lang, rows, rewrite.text);
   if (!split) {
     for (const draft of drafts) await writeOverride(lang, draft.file, draft.lineId, draft.text, rewrite.userId);
+  } else if (lang === BASE_LANG) {
+    assertOriginal(rewrite.text, lang, { game: await gameTextsOf(db(), game, momentOf(rows[0].lineId), variant, lang), of: game });
+    await splitEnglish(game, rows[0], drafts, variant, rewrite.userId);
   } else {
-    // Splitting makes the lines and their files, which no override can.
-    const shown = withoutDirections(rewrite.text, await gameTextsOf(db(), game, momentOf(rows[0].lineId), variant, lang));
-    if (lang === BASE_LANG) {
-      await splitEnglish(game, rows[0], draftsFor(game, lang, rows, shown).drafts, variant, rewrite.userId);
-    } else {
-      await saveQuestText({ lineId: rows[0].lineId, variant, lang, text: shown, editedBy: rewrite.userId });
-    }
-    if (shown !== rewrite.text.trim()) {
-      for (const draft of drafts) await writeOverride(lang, draft.file, draft.lineId, draft.text, rewrite.userId);
-    }
+    await saveQuestText({ lineId: rows[0].lineId, variant, lang, text: rewrite.text, editedBy: rewrite.userId });
   }
   return drafts.map((draft) => draft.file);
 }

@@ -59,6 +59,27 @@ test("originals and the words saved with shipped takes are both read, the game's
   assert.equal((await textFaults(ask, { section: "quests", lang, clips, ships: () => false })).length, 1);
 });
 
+test("what a player's client sent is the game's own text, and an editor's is not", { skip }, async () => {
+  const { sql, lit } = seed;
+  const lang = seed.language();
+  const id = randomInt(1e9, 2e9);
+  seed.onCleanup(`delete from "book_line" where "lineId" like ${lit(`b:${id}%`)}`);
+  seed.onCleanup(`delete from "book_page" where "lineId" like ${lit(`b:${id}%`)}`);
+  const page = (number, origin, note) => {
+    const lineId = `b:${id}${number}`;
+    sql(`insert into "book_page" ("lineId", "pageTextId", "bookId", "pageNumber") values (${lit(lineId)}, ${id + number}, ${lit(String(id))}, ${number})`);
+    sql(`insert into "book_line" ("lineId", "lang", "version", "isCurrent", "origin", "title", "text", "note")
+         values (${lit(lineId)}, ${lit(lang)}, 1, true, ${lit(origin)}, 'Libro', '[Le parole sono sbiadite] $gdegno:degna', ${note ? lit(note) : "null"})`);
+    return lineId;
+  };
+  page(1, "contributed", "contribution #12");
+  page(2, "edited", "correction from the game, contribution #13");
+  const edited = page(3, "edited", null);
+  assert.deepEqual(await textFaults(ask, { section: "readables", lang }), [
+    { id: edited, found: ["[Le parole sono sbiadite]", "$gdegno:degna"] },
+  ]);
+});
+
 test("every section's text can be asked for", { skip }, async () => {
   const lang = seed.language();
   for (const section of Object.keys(AWAITING_REPAIR)) {

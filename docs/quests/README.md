@@ -974,8 +974,9 @@ is refused (`docs/platform/TEAMS.md`, *Text: original and overrides*). A correct
 before this was an override, and stays one.
  It also reopens the `invalid-chars` gate — stripping a `$` or a `<>`
 makes an otherwise unvoiceable line voiceable. The one token a rewrite may hold is a
-`$gmale:female;` branch, which splits the line by player gender instead of overriding it. Directions
-in such a rewrite go in an override of each side, and the split lines hold the words alone.
+`$gmale:female;` branch, which splits the line by player gender instead of overriding it. The split
+writes the original, so a direction in such a rewrite is refused: split the words first, then give
+each side its override.
 
 **Audio made before a fix says so.** Every take records a hash of the exact string sent to
 ElevenLabs, so a line whose text has since changed — by a rewrite, a pronunciation rule or a

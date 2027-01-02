@@ -14,8 +14,6 @@ export const originalFaults = rule.originalFaults as (
   options?: { game?: readonly string[]; of?: Game },
 ) => Faults | null;
 
-export const withoutDirections = rule.withoutDirections as (text: string, game?: readonly string[]) => string;
-
 /** An original refused for what it holds. The message is the editor's to read. */
 export class OriginalTextError extends Error {}
 

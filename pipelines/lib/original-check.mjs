@@ -27,9 +27,12 @@ const SUSPECT = `~ '[][_$|]'`;
 /** A line's moment: the sides of a split by player gender and a take's voice are one. */
 const momentSql = (id) => `regexp_replace(regexp_replace(${id}, '~.*$', ''), ':[mf]$', '')`;
 
-// English is checked against what the world database has, any other language also against the
-// English it was translated from.
-const gameRow = (lang) => `"origin" = 'extracted'${lang === BASE_LANG ? "" : ` or "lang" = '${BASE_LANG}' and "isCurrent"`}`;
+/**
+ * SQL for whether a row's text is the game's own words: the world database's, a player's client's
+ * (its note, contributions/notes.ts, whatever its origin), or for another language the English it
+ * was translated from.
+ */
+export const gameRowSql = (lang) => `"origin" = 'extracted' or "note" ~ 'contribution #[0-9]+$'${lang === BASE_LANG ? "" : ` or "lang" = '${BASE_LANG}' and "isCurrent"`}`;
 
 const SECTIONS = {
   quests: {
@@ -38,7 +41,7 @@ const SECTIONS = {
     takeKey: `${momentSql(`c."lineId"`)} || '#0'`,
     game: (game, lang) => `select ${momentSql(`"lineId"`)} || '#' || "variant" as "key", t."text"
                              from ${tableOf(game, "quest_line")},
-                                  lateral (values (case when ${gameRow(lang)} then "text" end), ("localeText"), ("originalText")) as t("text")
+                                  lateral (values (case when ${gameRowSql(lang)} then "text" end), ("localeText"), ("originalText")) as t("text")
                             where "lang" in (:lang, '${BASE_LANG}')`,
   },
   readables: {
@@ -48,7 +51,7 @@ const SECTIONS = {
                        where l."lang" = :lang and l."isCurrent"`,
     takeKey: `c."lineId"`,
     game: (game, lang) => `select "lineId" as "key", "text" from ${tableOf(game, "book_line")}
-                            where "lang" in (:lang, '${BASE_LANG}') and (${gameRow(lang)})`,
+                            where "lang" in (:lang, '${BASE_LANG}') and (${gameRowSql(lang)})`,
   },
   // Spoken's own prose: no bracket in it is the game's.
   places: {
