@@ -116,6 +116,20 @@ describe("a page with no words yet", () => {
   });
 });
 
+describe("a page only a player's client has shown", () => {
+  it("keeps the game's own brackets through an edit, and takes no new one", async () => {
+    await seed("x");
+    await asSystem.query(
+      `update "book_line" set "lang" = 'deDE', "origin" = 'contributed', "note" = 'contribution #1',
+              "text" = '[Die Worte sind verblasst.] Geht jezt.' where "lineId" = $1`,
+      [lineId],
+    );
+    const save = (text: string) => saveBookText({ lineId, text, editedBy: editor, lang: "deDE" });
+    await expect(save("[Die Worte sind verblasst.] Geht jetzt.")).resolves.toMatchObject({ version: 2 });
+    await expect(save("[leise] [Die Worte sind verblasst.] Geht jetzt.")).rejects.toThrow("[leise]");
+  });
+});
+
 describe("rewriting a page", () => {
   it("adds a version and leaves exactly one live", async () => {
     await seed("The orignal text.");
@@ -173,16 +187,36 @@ describe("rewriting a page", () => {
   });
 });
 
+describe("a direction in the original", () => {
+  it("is refused on a save and on a restore, and the live words stay", async () => {
+    await seed("[Scrawled on the back] The first text.");
+    await asSystem.query(
+      `insert into "book_line" ("lineId", "lang", "version", "isCurrent", "origin", "pageId", "bookId", "pageNumber", "pageCount",
+                                "title", "ownerKind", "ownerIds", "material", "text", "generatable")
+       select "lineId", 'itIT', 1, true, 'edited', "pageId", "bookId", "pageNumber", "pageCount", "title", "ownerKind", "ownerIds",
+              "material", '[calmo] [Scarabocchiato sul retro] Primo.', true
+         from "book_line" where "lineId" = $1 and "lang" = 'enUS'`,
+      [lineId],
+    );
+    const text = "[Scarabocchiato sul retro] Secondo.";
+    expect(await saveBookText({ lineId, lang: "itIT", text, editedBy: editor })).toMatchObject({ version: 2 });
+    await expect(saveBookText({ lineId, lang: "itIT", text: `[calmo] ${text}`, editedBy: editor })).rejects.toThrow(/override/);
+    await expect(restoreBookText(lineId, 1, "itIT", editor)).rejects.toThrow(/override/);
+    expect((await bookHistory(lineId, "itIT")).find((v) => v.isCurrent)?.text).toBe(text);
+  });
+});
+
 describe("whether a page can be voiced", () => {
   it("is decided per language, from that language's own text", async () => {
-    await seed("Greetings, $N.", "substitution");
+    await seed("Greetings, $Nama.", "substitution");
 
     await saveBookText({ lineId, text: "Saudações, viajante.", editedBy: editor, lang: "ptBR" });
     expect(await voiceable("ptBR")).toEqual({ generatable: true, skipReason: null });
     // The English row is not the Portuguese one's to judge.
     expect(await voiceable("enUS")).toEqual({ generatable: false, skipReason: "substitution" });
 
-    // A $N is spoken as the language's word (player-words.ts); a token nothing speaks is not.
+    // A $N is spoken as the language's word (player-words.ts); a token nothing speaks is not,
+    // though the game's own text has it.
     await saveBookText({ lineId, text: "Saudações, $N.", editedBy: editor, lang: "ptBR" });
     expect(await voiceable("ptBR")).toEqual({ generatable: true, skipReason: null });
     await saveBookText({ lineId, text: "Saudações, $Nama.", editedBy: editor, lang: "ptBR" });

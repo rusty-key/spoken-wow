@@ -15,6 +15,7 @@
 import { fileIndex } from "@/lib/audio";
 import { requireOverride } from "@/lib/generation/authz";
 import { viewerOf } from "@/lib/grants/store";
+import { OriginalTextError } from "@/lib/original-text";
 import { can } from "@/lib/permissions";
 import { branchesOnPlayerGender } from "@/lib/player-words";
 import { momentLines, rewriteMoment } from "@/lib/quests/moment-rewrite";
@@ -26,6 +27,7 @@ import { gameOf } from "@/lib/teams/store";
 export const dynamic = "force-dynamic";
 
 const SPLIT_NEEDS_TEXT = "Splitting a line by the reader's gender changes its original text, which takes the text grant.";
+const SPLIT_IS_ORIGINAL = "A $g branch splits the line, which saves this text as its original. Give each side its override after the split.";
 
 export async function PUT(request: Request) {
   const { session, lang, denied } = await requireOverride(request);
@@ -65,6 +67,9 @@ export async function PUT(request: Request) {
       return Response.json({ files });
     } catch (error) {
       if (error instanceof OverrideError) return Response.json({ error: error.message }, { status: 400 });
+      if (error instanceof OriginalTextError) {
+        return Response.json({ error: `${SPLIT_IS_ORIGINAL} ${error.message}` }, { status: 400 });
+      }
       if (error instanceof QuestTextConflict) return Response.json({ error: error.message }, { status: 409 });
       throw error;
     }

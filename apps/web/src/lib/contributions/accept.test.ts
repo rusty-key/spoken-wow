@@ -645,6 +645,28 @@ describe("resolveContributions: a batch, side by side", () => {
     expect(outcomes.get(good)).toMatchObject({ ok: true });
     expect(outcomes.get(unresolved)).toMatchObject({ ok: false, reason: "needs-speaker" });
   });
+
+  it("refuses a cue a reviewer's edit adds, and the row waits with what the player sent", async () => {
+    await speaker(npcId, "orc", "female", "standard");
+    const id = await questContribution({}, npcId);
+    const text = "[calm] Go now.";
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER, undefined, false, undefined, { text })).toMatchObject({
+      ok: false,
+      reason: "malformed",
+      message: expect.stringContaining("[calm]"),
+    });
+    const { rows } = await asSystem.query(`select "status", "text" from "contribution" where "id" = $1`, [id]);
+    expect(rows[0].status).toBe("new");
+    expect(rows[0].text).not.toBe(text);
+    expect(await linesFor(`q:${questId}:accept`)).toEqual([]);
+  });
+
+  it("takes the game's own brackets in a line the corpus lacks", async () => {
+    await speaker(npcId, "orc", "female", "standard");
+    const id = await questContribution({}, npcId);
+    await asSystem.query(`update "contribution" set "text" = '[The words are faded.] Go.' where "id" = $1`, [id]);
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: true });
+  });
 });
 
 describe("resolveContribution: a translation", () => {
@@ -686,6 +708,14 @@ describe("resolveContribution: a translation", () => {
     contributionIds.push(rows[0].id);
     return rows[0].id;
   }
+
+  it("is refused for a cue English does not have, and the rest of the batch lands", async () => {
+    const bad = await translation("4265", "complete", "[calmo] Bom trabalho.");
+    const good = await translation(String(questId), "accept", "Vá agora.");
+    const outcomes = await resolveContributions("classic", [bad, good], "accepted", RESOLVER);
+    expect(outcomes.get(bad)).toMatchObject({ ok: false, reason: "malformed", message: expect.stringContaining("[calmo]") });
+    expect(outcomes.get(good)).not.toMatchObject({ reason: "malformed" });
+  });
 
   it("writes a line with two English variants once, as variant 0", async () => {
     // q:4265:complete is one English text under two content patches' titles.

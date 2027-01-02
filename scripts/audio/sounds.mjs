@@ -62,7 +62,9 @@ import { cacheSuffix } from "../lib/encodings.mjs";
 import { cachedOgg, haveEncoders } from "../lib/ogg.mjs";
 import { recordedDir } from "./acted.mjs";
 import { clipKeySql, packProfile, releaseClipsSql, releaseGame, releaseTeamSql } from "../../pipelines/lib/release-team.mjs";
-import { playerWordsSql, registerPlayerWordRows, writtenPlayerTokens } from "../../pipelines/lib/player-words.mjs";
+import { textFaults, verdict } from "../../pipelines/lib/original-check.mjs";
+import { playerWordsSql, registerPlayerWordRows } from "../../pipelines/lib/player-words.mjs";
+import { captionWords, writtenLine } from "../../pipelines/lib/shipped-text.mjs";
 import { currentLines, currentTextFor, currentTextSql, namedBy, namedQuestsSql } from "./relevant.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -241,6 +243,17 @@ if (list) {
   process.exit(0);
 }
 
+// Before anything is written: the lookups and the quests build ship these words as they are.
+// A stories pack carries no words.
+if (section !== "stories") {
+  const shippedFiles = new Set(live.map((take) => take.file));
+  const { stops, message } = verdict(section, lang, await textFaults(psql, {
+    section, lang, game, clips: releaseClipsSql(`:'source'`, `:'lang'`), ships: (file) => shippedFiles.has(file),
+  }));
+  if (message) (stops ? console.error : console.warn)(stops ? `error: ${message}` : `warning: ${message}`);
+  if (stops) process.exit(1);
+}
+
 const marker = join(paths.out, ".from-takes");
 if (existsSync(paths.out) && !existsSync(marker) && readdirSync(paths.out).length > 0) {
   console.error(`refusing: ${paths.out} holds audio this script did not put there.`);
@@ -272,7 +285,8 @@ async function writeTakeText() {
   const textOf = currentTextFor(rows, lang, game);
   const texts = {};
   for (const take of live) {
-    const text = take.shownText ?? textOf(take.stem);
+    // With neither, the addon shows the line's text, which it fills itself.
+    const text = captionWords(take.shownText) ?? captionWords(textOf(take.stem));
     if (text) texts[take.stem] = text;
   }
   await writeFile(join(paths.out, "take-text.json"), `${JSON.stringify(texts)}\n`);
@@ -286,7 +300,10 @@ async function writeTakeText() {
 async function writeLineText(rows) {
   if (lang === BASE_LANG) return;
   const texts = {};
-  for (const [stem, { text }] of currentLines(rows)) if (text) texts[stem] = writtenPlayerTokens(text);
+  for (const [stem, { text }] of currentLines(rows)) {
+    const written = writtenLine(text);
+    if (written) texts[stem] = written;
+  }
   await writeFile(join(paths.out, "line-text.json"), `${JSON.stringify(texts)}\n`);
 }
 

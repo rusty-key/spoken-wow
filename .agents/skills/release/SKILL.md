@@ -51,6 +51,8 @@ database, so every release exports them again. On the release branch, before any
 If it stops, do not release the old text without the maintainer's say:
 
 - **No access to production:** say so and stop.
+- **`originals-check` names lines with a voice direction or a raw token:** list them for the
+  maintainer. The words stay in the original and the direction moves to the override, on the site.
 - **An export refuses a row or crashes on one:** name the line. It is fixed on the site, never in
   the exported file.
 - **The names export lists `.toc` lines to add or remove:** make that change to

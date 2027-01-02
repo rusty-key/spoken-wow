@@ -63,19 +63,21 @@ async function main() {
     return;
   }
 
-  const counts = { inserted: 0, unchanged: 0, "kept-edit": 0 };
+  const counts = { inserted: 0, unchanged: 0, "kept-edit": 0, refused: 0 };
   const total = resolved.length;
   console.log(`recording ${total} stories`);
   for (const [i, { map, key, bossId, lang, text }] of resolved.entries()) {
     const title = titleOf.get(`${map}\t${key}`);
     const source = title ? sourceUrl(title) : null;
-    counts[await recordStory({ bossId, lang, text, source, origin: "rewritten" })]++;
+    const outcome = await recordStory({ bossId, lang, text, source, origin: "rewritten" });
+    counts[outcome]++;
+    if (outcome === "refused") console.warn(`warning: ${map} "${key}" ${lang} not recorded: its text holds a voice direction or a raw token`);
     // Against production each story is a round trip, so a long run says how far it has got.
     if ((i + 1) % 50 === 0 || i + 1 === total) {
       console.log(`  ${i + 1}/${total} ${lang} (${counts.inserted} inserted, ${counts.unchanged} unchanged, ${counts["kept-edit"]} kept-edit)`);
     }
   }
 
-  console.log(`${counts.inserted} inserted, ${counts.unchanged} unchanged, ${counts["kept-edit"]} kept-edit`);
+  console.log(`${counts.inserted} inserted, ${counts.unchanged} unchanged, ${counts["kept-edit"]} kept-edit, ${counts.refused} refused`);
   if (counts.inserted > 0) console.log("then: make bosses-export");
 }

@@ -45,6 +45,9 @@ import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
 import type { CorpusLine } from "@/lib/corpus";
 import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { isGeneratable, mintBookId, mintPageId } from "@/lib/readables/tools";
+import { assertOriginal, OriginalTextError } from "@/lib/original-text";
+import { pageGameTexts } from "@/lib/readables/text";
+import { gameTextsOf } from "@/lib/quests/text";
 import { branchesOnPlayerGender, speakPlayerTokens } from "@/lib/player-words";
 import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import { forgetIgnores, writeIgnore } from "@/lib/quests/ignores";
@@ -607,6 +610,14 @@ type MomentRow = Pick<CorpusLine, "lineId" | "playerGender" | "fileName" | "ques
 };
 
 /**
+ * assertOriginal for a contribution. Where the corpus has nothing on the line yet, the player's text
+ * is the only word on what the game says there, so its own brackets are the game's.
+ */
+function assertSent(text: string, known: readonly string[]): void {
+  assertOriginal(text, { game: known.length > 0 ? known : [text], sent: true });
+}
+
+/**
  * A contributed row for a quest moment, as its first version in `lang`. Every language keeps $N,
  * $C and $R, as the dump's text does; another language's is what that client showed, so it is
  * `localeText` too. With `next`, its next version instead, over texts the language has or had.
@@ -623,6 +634,8 @@ async function insertLine(
   { next = false }: { next?: boolean } = {},
 ): Promise<number | null> {
   const english = lang === BASE_LANG;
+  const known = await gameTextsOf(client, game, { moment: momentOf(row.lineId), variant: 0, lang });
+  assertSent(template, known);
   const skipReason = english ? null : skipReasonFor(template, lang, row.playerGender, game);
   const { rows } = await client.query<{ version: number }>(
     `insert into ${tableOf(game, "quest_line")}
@@ -1048,6 +1061,7 @@ async function insertText(
     origin: "contributed" | "edited";
   },
 ): Promise<void> {
+  assertSent(row.text, await pageGameTexts(client, game, row.lineId, row.lang));
   const { rowCount } = await client.query(
     `insert into ${tableOf(game, "book_line")}
        ("lineId", "lang", "version", "isCurrent", "origin", "pageId", "bookId", "pageNumber", "pageCount",
@@ -1223,6 +1237,10 @@ export async function resolveContribution(
         await client.query("rollback");
         return { ok: false, reason: "changed", message: "Someone decided this line meanwhile; reload to see it." };
       }
+      // Against what the player sent: a reviewer's edit may not add what the game did not say.
+      if (isLang(contribution.locale)) {
+        assertOriginal(edited, { game: [contribution.text ?? ""] });
+      }
       await client.query(`update ${tableOf(game, "contribution")} set "text" = $2, "updatedAt" = now() where "id" = $1`, [id, edited]);
       contribution.text = edited;
       if (isLang(contribution.locale)) {
@@ -1348,6 +1366,7 @@ export async function resolveContribution(
       client.release(rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError)));
       throw error;
     }
+    if (error instanceof OriginalTextError) return { ok: false, reason: "malformed", message: error.message };
     throw error;
   } finally {
     if (!released) client.release();

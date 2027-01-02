@@ -23,7 +23,7 @@ import { branchesOnPlayerGender, playerGenderSides } from "@/lib/player-words";
 import { validateOverride } from "@/lib/quests/override";
 import { writeOverride } from "@/lib/quests/overrides";
 import { lockLine, ORD_FLOOR } from "@/lib/quests/speakers";
-import { QuestTextConflict, saveQuestText } from "@/lib/quests/text";
+import { assertMomentOriginal, QuestTextConflict, saveQuestText } from "@/lib/quests/text";
 import { tableOf } from "@/lib/tables";
 import { skipReasonFor } from "@/lib/text-gate";
 
@@ -65,7 +65,12 @@ function draftsFor(game: Game, lang: Lang, rows: readonly MomentRow[], text: str
   return { split, drafts };
 }
 
-/** What a voice maintainer's dialog saves when the text branches on `$G`. The files it changed. */
+/**
+ * What a voice maintainer's dialog saves when the text branches on `$G`. The files it changed.
+ *
+ * A split writes the original, so a direction in the text is refused: each side's override can
+ * hold it once the split has made them.
+ */
 export async function rewriteMoment(
   game: Game,
   lang: Lang,
@@ -77,9 +82,9 @@ export async function rewriteMoment(
   if (!split) {
     for (const draft of drafts) await writeOverride(lang, draft.file, draft.lineId, draft.text, rewrite.userId);
   } else if (lang === BASE_LANG) {
+    await assertMomentOriginal(db(), game, { moment: momentOf(rows[0].lineId), variant, lang }, rewrite.text);
     await splitEnglish(game, rows[0], drafts, variant, rewrite.userId);
   } else {
-    // Splitting makes the lines and their files, which no override can.
     await saveQuestText({ lineId: rows[0].lineId, variant, lang, text: rewrite.text, editedBy: rewrite.userId });
   }
   return drafts.map((draft) => draft.file);
@@ -107,6 +112,7 @@ export async function writeEnglishOriginal(
   userId: string,
   correction: Correction,
 ): Promise<void> {
+  await assertMomentOriginal(db(), game, { moment: momentOf(rows[0].lineId), variant, lang: BASE_LANG }, text, { sent: true });
   const { split, drafts } = draftsFor(game, BASE_LANG, rows, text);
   if (split) return splitEnglish(game, rows[0], drafts, variant, userId, correction);
   const changed = drafts.filter((draft) => draft.text !== draft.current);

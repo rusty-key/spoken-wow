@@ -158,6 +158,23 @@ describe("PATCH /api/v1/[section]", () => {
     expect(results[2].text?.status).toBe("updated");
   });
 
+  it.each(["places", "quests", "readables", "bosses"])("a direction in one %s original is refused, saying where it goes", async (section) => {
+    const id = { places: f.zone, quests: f.quest.lineId, readables: f.page.lineId, bosses: f.boss.lineId }[section]!;
+    const variant = section === "quests" ? { variant: f.quest.variant } : {};
+    const { results } = (await (await many(section, { items: [{ id, ...variant, text: "[calm] 글." }] })).json()) as {
+      results: Result[];
+    };
+    expect(results[0].text).toMatchObject({ code: "invalid", message: expect.stringContaining('"layer": "override"') });
+  });
+
+  it("a refused direction does not stop the others", async () => {
+    const { results } = (await (
+      await many("places", { items: [{ id: f.zone, text: "[calm] 글." }, { id: f.subzone, text: "다른 글." }] })
+    ).json()) as { results: Result[] };
+    expect(results[0].text?.code).toBe("invalid");
+    expect(results[1].text?.status).toBe("updated");
+  });
+
   it("the same id and variant twice: the first applies, the second is invalid", async () => {
     const { results } = (await (
       await many("places", {

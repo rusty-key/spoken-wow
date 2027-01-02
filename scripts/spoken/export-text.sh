@@ -25,6 +25,7 @@ WRITES=(addons pipelines/quests/corpus pipelines/readables/book-info.json)
 
 # In this order: each step reads files the ones before it wrote.
 STEPS=(
+  "originals-check"
   "quests-export-ignores"
   "quests-compendium ARGS=--no-db"
   "quests-compendium-text"

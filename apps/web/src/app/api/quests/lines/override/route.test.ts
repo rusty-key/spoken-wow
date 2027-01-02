@@ -8,6 +8,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeDb } from "@/lib/db";
+import { OriginalTextError } from "@/lib/original-text";
 import type { CorpusLine } from "@/lib/corpus";
 import type { Grant } from "@/lib/permissions";
 import { asActor } from "@/lib/teams/acting";
@@ -24,9 +25,11 @@ vi.mock("@/lib/grants/store", async (importOriginal) => ({
   viewerOf: async () => ({ role: null, grants: viewer.grants }),
 }));
 const rewritten = vi.hoisted(() => [] as { lang: string; text: string }[]);
+const refusal = vi.hoisted(() => ({ error: null as Error | null }));
 vi.mock("@/lib/quests/moment-rewrite", () => ({
   momentLines: async (_lang: string, lineId: string) => [{ lineId, playerGender: null }],
   rewriteMoment: async (_game: string, lang: string, _rows: unknown, _variant: number, rewrite: { text: string }) => {
+    if (refusal.error) throw refusal.error;
     rewritten.push({ lang, text: rewrite.text });
     return ["quests/m-test-route-override.mp3", "quests/f-test-route-override.mp3"];
   },
@@ -82,6 +85,7 @@ beforeAll(async () => {
 beforeEach(() => {
   viewer.grants = [{ lang: "deDE", capability: "regenerate" }];
   rewritten.length = 0;
+  refusal.error = null;
 });
 
 afterEach(async () => {
@@ -148,6 +152,17 @@ describe("/api/quests/lines/override", () => {
       files: ["quests/m-test-route-override.mp3", "quests/f-test-route-override.mp3"],
     });
     expect(rewritten).toEqual([{ lang: "deDE", text: "Gut gemacht, $GBursche:Mädel;." }]);
+  });
+
+  it("says why a split is refused for what its original would hold", async () => {
+    viewer.grants = [
+      { lang: "deDE", capability: "regenerate" },
+      { lang: "deDE", capability: "text" },
+    ];
+    refusal.error = new OriginalTextError("[ruhig] tells the voice how to speak.");
+    const response = await put("deDE", "[ruhig] Gut gemacht, $GBursche:Mädel;.");
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toMatch(/splits.*\[ruhig\] tells the voice how to speak\./);
   });
 
   describe("for a member of a team without plain packs", () => {

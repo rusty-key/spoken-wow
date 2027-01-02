@@ -189,6 +189,13 @@ Every line has its original text, which every team in the language shares and wh
 site and in game, and per team an optional override: what that team's audio speaks instead. Text
 maintainers write the original; whoever holds regenerate writes their team's overrides.
 
+**The original holds only what the player reads.** Captions and the Compendium show it as written, so
+a cue such as `[calm]` or a voice marker such as `_orc-male-standard_` is `invalid` there, and so is
+a token the game cannot fill, such as `$gdigno:digna` without its `;`. Write the words to the original
+and the same words with the cue to the override, in a request with `"layer": "override"`. Without
+regenerate, ask the audio team to write the override. Square brackets the game itself has on the line
+are accepted, and so are `<...>` stage directions. The other items of the request still land.
+
 A `PATCH` takes a top-level `layer`, `"original"` or `"override"`, for every item in the request,
 so one run writes one layer. Without it, a token writes the original when its owner is a text
 maintainer in the language, and otherwise their team's overrides. A text maintainer who also holds

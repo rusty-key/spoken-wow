@@ -18,6 +18,7 @@ import type { Game } from "@/lib/game";
 import { tableOf } from "@/lib/tables";
 import { gameOf, withTextTeam } from "@/lib/teams/store";
 import type { Lang } from "@/lib/lang";
+import { assertOriginal } from "@/lib/original-text";
 
 /** The line id, which is also the addon's clip key. The key is frozen, so this never moves. */
 export function bossLineId(map: number, key: string): string {
@@ -136,6 +137,9 @@ export async function saveStory(args: {
       return { ...toVersion(lineId, current), wrote: false };
     }
 
+    // A story is Spoken's own prose, so no bracket in it is the game's.
+    assertOriginal(text, { game: [] });
+
     const { rows: maxRows } = await client.query<{ version: number }>(
       `select coalesce(max("version"), 0)::int as "version"
          from ${tableOf(game, "boss_line")} where "bossId" = $1 and "lang" = $2`,
@@ -193,6 +197,7 @@ export async function restoreStory(
       [bossId, lang, version],
     );
     if (!rows[0]) throw new StoryMissing(`${lineId} has no version ${version}`);
+    assertOriginal(rows[0].text, { game: [] });
 
     // Two statements: the partial unique index is checked per row, so one statement flipping
     // both would briefly hold two current rows and be refused.
