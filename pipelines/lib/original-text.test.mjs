@@ -49,6 +49,7 @@ test("a token the addon cannot fill is a fault, and the ones the game fills are 
   for (const [text, token] of [
     ["Eres $gdigno:digna de esto.", "$gdigno:digna"],
     ["Eres $gdigno:digna de esto. Vete; corre.", "$gdigno:digna"],
+    ["Eres $gdigno:digna de esto.$B$BVete; corre.", "$gdigno:digna"],
     ["你$g好:坏。再见;。", "$g好:坏"],
     ["你好，$g兄弟：姐妹；再见。", "$g兄弟：姐妹"],
     ["Ты $готов:готова; идти?", "$готов:готова"],
