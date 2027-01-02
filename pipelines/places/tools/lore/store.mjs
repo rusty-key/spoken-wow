@@ -20,6 +20,7 @@ import { dirname } from "node:path";
 
 import { zonesLua, subzonesLua, readZones, readSubzones } from "../lib/loredata.mjs";
 import { BASE_LOCALE } from "../lib/locales.mjs";
+import { originalFaults } from "../../../lib/original-text.mjs";
 import { makeShort } from "../lib/wiki.mjs";
 import { isEnabled, query, transaction } from "../voice/db.mjs";
 import { emitZones, emitSubzones } from "./lua.mjs";
@@ -135,6 +136,14 @@ export async function writeCorpus(entries, lang = BASE_LOCALE) {
   };
 }
 
+/** Warned of and skipped rather than thrown: one bad line would lose the rest of the import. */
+function refused(lineId, full, short) {
+  const faults = originalFaults(full) ?? originalFaults(short);
+  if (!faults) return false;
+  console.warn(`warning: ${lineId} not recorded, its text holds ${[...faults.directions, ...faults.tokens].join(" ")}`);
+  return true;
+}
+
 /**
  * Records what a scrape found.
  *
@@ -149,12 +158,16 @@ export async function writeCorpus(entries, lang = BASE_LOCALE) {
  * changes.
  */
 export async function recordScrape(entries) {
-  const stats = { inserted: 0, promoted: 0, unchanged: 0, heldBack: 0 };
+  const stats = { inserted: 0, promoted: 0, unchanged: 0, heldBack: 0, refused: 0 };
 
   await transaction(async (client) => {
     for (const entry of entries) {
       const lineId = lineIdFor(entry);
       const short = entry.short ?? makeShort(entry.full);
+      if (refused(lineId, entry.full, short)) {
+        stats.refused++;
+        continue;
+      }
 
       const { rows: currentRows } = await client.query(
         `select "version", "origin", "full", "short", "name", "source"
@@ -231,12 +244,16 @@ export async function recordScrape(entries) {
  * rather than more rows marked 'scraped'.
  */
 export async function recordRewrite(entries) {
-  const stats = { inserted: 0, promoted: 0, unchanged: 0, heldBack: 0 };
+  const stats = { inserted: 0, promoted: 0, unchanged: 0, heldBack: 0, refused: 0 };
 
   await transaction(async (client) => {
     for (const entry of entries) {
       const lineId = lineIdFor(entry);
       const short = entry.short ?? makeShort(entry.full);
+      if (refused(lineId, entry.full, short)) {
+        stats.refused++;
+        continue;
+      }
 
       const { rows: currentRows } = await client.query(
         `select "version", "origin", "full", "shortIsManual"

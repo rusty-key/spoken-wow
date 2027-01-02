@@ -3,6 +3,7 @@ import "server-only";
 import { StoryConflict, StoryMissing } from "@/lib/bosses/story";
 import type { Lang } from "@/lib/lang";
 import { NameConflict, NameMissing } from "@/lib/names/store";
+import { OriginalTextError } from "@/lib/original-text";
 import { LoreConflict, LoreMissing } from "@/lib/places/lore";
 import { QuestTextConflict, QuestTextMissing } from "@/lib/quests/text";
 import { BookConflict, BookMissing } from "@/lib/readables/text";
@@ -37,7 +38,7 @@ export function describeError(error: unknown): { code: ErrorCode; message: strin
   const message = error instanceof Error ? error.message : String(error);
   if (CONFLICTS.some((type) => error instanceof type)) return { code: "conflict", message };
   if (MISSING.some((type) => error instanceof type)) return { code: "unknown_id", message };
-  if (error instanceof Refused) return { code: "invalid", message };
+  if (error instanceof Refused || error instanceof OriginalTextError) return { code: "invalid", message };
   console.error("text-api: a write failed", error);
   return { code: "internal", message: "this failed on the server; try it again" };
 }

@@ -9,6 +9,7 @@
  * in the browser. Same reasoning as the note atop lib/line-fields.ts.
  */
 
+import { voiceMarker } from "@/lib/original-text";
 import { npcKey, type CorpusLine } from "@/lib/corpus";
 import { VOICE_NAME_PATTERN } from "@/lib/voices/voices";
 
@@ -52,12 +53,11 @@ const SOUND_INNER = String.raw`\p{Ll}[^<>]*|\p{Lo}[^<>]{0,3}`;
 const DIRECTION = new RegExp(String.raw`(<(?!(?:${SOUND_INNER})>)[^<>]+>)`, "u");
 
 // Underscores leave angle brackets available for stage directions and sounds.
-const marker = (slot: string) => String.raw`(?<!\w)_${slot}_(?!\w)`;
-export const VOICE_MARKER = new RegExp(marker(`(${VOICE_NAME_PATTERN})`));
+export const VOICE_MARKER = new RegExp(voiceMarker(`(${VOICE_NAME_PATTERN})`));
 
 /** A direction or a marker, whichever comes first: what a line is cut at. */
 const CUT = new RegExp(
-  String.raw`(<(?!(?:${SOUND_INNER})>)[^<>]+>|${marker(VOICE_NAME_PATTERN)})`,
+  String.raw`(<(?!(?:${SOUND_INNER})>)[^<>]+>|${voiceMarker(VOICE_NAME_PATTERN)})`,
   "u",
 );
 

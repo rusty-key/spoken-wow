@@ -123,6 +123,7 @@ export default function QuestTextDialog({ line, onSaved, onCancel }: Props) {
               />
             </div>
 
+            <p className="text-muted-foreground text-xs">{t.wordsOnly}</p>
             {line.override !== null && <p className="text-xs text-amber-400">{t.overridden}</p>}
 
             {branchesOnPlayerGender(draft) && !line.playerGender && (

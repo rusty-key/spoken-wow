@@ -7,6 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
+import { OriginalTextError } from "@/lib/original-text";
 import { asSystem } from "@/lib/teams/testing";
 
 import { momentLines, rewriteMoment } from "./moment-rewrite";
@@ -134,5 +135,34 @@ describe("rewriteMoment", () => {
       { lineId: `${moment}:f`, text: "Hail, sister." },
       { lineId: `${moment}:m`, text: "Hail, brother." },
     ]);
+  });
+
+  it("refuses a split that would put a direction or a raw token in the original, and writes nothing", async () => {
+    const split = `q:${quest + 1_000_000}:accept`;
+    const all = [split, `${split}:f`, `${split}:m`];
+    try {
+      for (const lang of ["enUS", "deDE"] as const) {
+        await asSystem.query(
+          `insert into "quest_line" ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "fileName", "text", "originalText")
+           values ($1, 0, $3, 1, true, 'extracted', 'accept', $2, 'Geht, $n.', 'Go, $n.')`,
+          [split, `${quest + 1_000_000}-accept`, lang],
+        );
+        for (const text of ["[ruhig] Geht, $gHerr:Dame;.", "$gHerr:Dame;, geht. [seufzt Und kommt zurück.", "Geht, $gHerr:Dame;. <Er sieht $p an.>"]) {
+          await expect(
+            rewriteMoment("classic", lang, await momentLines(lang, split, 0), 0, { text, userId: EDITOR }),
+          ).rejects.toThrow(OriginalTextError);
+        }
+      }
+      const { rows } = await asSystem.query(
+        `select "lineId", "version", "isCurrent" from "quest_line" where "lineId" = any($1::text[])`,
+        [all],
+      );
+      expect(rows).toEqual(Array(2).fill({ lineId: split, version: 1, isCurrent: true }));
+      expect((await asSystem.query(`select 1 from "line_override" where "lineId" = any($1::text[])`, [all])).rows).toEqual([]);
+    } finally {
+      await asSystem.query(`delete from "activity" where "lineId" = any($1::text[])`, [all]);
+      await asSystem.query(`delete from "line_override" where "lineId" = any($1::text[])`, [all]);
+      await asSystem.query(`delete from "quest_line" where "lineId" = any($1::text[])`, [all]);
+    }
   });
 });

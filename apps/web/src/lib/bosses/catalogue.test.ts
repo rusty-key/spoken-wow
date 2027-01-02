@@ -250,4 +250,14 @@ describe("saving a story", () => {
     expect(ofMap(await catalogue("enUS"))[0].text).toBe("First.");
     await expect(restoreStory(lineId, 9, "enUS", userId)).rejects.toBeInstanceOf(StoryMissing);
   });
+
+  it("refuses a voice direction on a save and on a restore", async () => {
+    const id = await boss(`edwin ${tag}`, 0);
+    await story(id, "deDE", "[ruhig] Der Anführer.");
+    const lineId = `boss:${MAP}:edwin ${tag}`;
+    await saveStory({ lang: "deDE", lineId, text: "Der Anführer.", editedBy: userId });
+    await expect(saveStory({ lang: "deDE", lineId, text: "[ruhig] Der Chef.", editedBy: userId })).rejects.toThrow(/override/);
+    await expect(restoreStory(lineId, 1, "deDE", userId)).rejects.toThrow(/override/);
+    expect((await storyHistory(lineId, "deDE")).find((v) => v.isCurrent)?.text).toBe("Der Anführer.");
+  });
 });

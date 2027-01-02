@@ -477,6 +477,8 @@ const ptBR: Dictionary = {
         title: "Editar o texto original",
         body:
           "Este é o texto que cada equipe ({lang}) diz enquanto não o sobrescrever. Ao salvar, o áudio dele fica marcado como desatualizado; nada é gerado de novo.",
+        wordsOnly:
+          "Os jogadores leem este texto nas legendas e no Compêndio, então escreva só as palavras. Uma indicação como [calm] ou outra voz vai na versão que sobrescreve.",
         label: "Texto original · {npc}",
         overridden: "Sua equipe sobrescreveu esta fala: o áudio continua dizendo essa versão até você mudá-la ou voltar ao original.",
         gone: "Esta fala mudou desde que a página foi carregada. Recarregue a página para editá-la.",

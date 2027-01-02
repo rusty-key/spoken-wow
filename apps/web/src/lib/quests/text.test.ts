@@ -138,6 +138,34 @@ describe("a later translation", () => {
   });
 });
 
+describe("a direction in the original", () => {
+  const base = () => ({ lineId: english.lineId, variant: english.variant, lang: LANG as "koKR", editedBy: userId });
+
+  it("is refused, and the live words stay", async () => {
+    await saveQuestText({ ...base(), text: "가시오." });
+    await expect(saveQuestText({ ...base(), text: "[calm] 가시오." })).rejects.toThrow(/override/);
+    await expect(saveQuestText({ ...base(), text: "$gdigno:digna 가시오." })).rejects.toThrow(/raw/);
+    const history = await questTextHistory(english.lineId, english.variant, LANG);
+    expect(history.map((v) => v.text)).toEqual(["가시오."]);
+  });
+
+  it("is kept where the game's own text has the bracket", async () => {
+    await saveQuestText({ ...base(), text: "가시오." });
+    await asSystem.query(`update "quest_line" set "localeText" = '[잠시 침묵] 가시오.' where "lineId" = $1 and "lang" = $2`, [
+      english.lineId,
+      LANG,
+    ]);
+    expect(await saveQuestText({ ...base(), text: "[긴 침묵] 가시오." })).toMatchObject({ version: 2 });
+  });
+
+  it("is refused when an old version that has one is put back", async () => {
+    await saveQuestText({ ...base(), text: "가시오." });
+    await asSystem.query(`update "quest_line" set "text" = '[calm] 가시오.' where "lineId" = $1 and "lang" = $2`, [english.lineId, LANG]);
+    await saveQuestText({ ...base(), text: "어서 가시오." });
+    await expect(restoreQuestText(english.lineId, english.variant, LANG, 1, userId)).rejects.toThrow(/override/);
+  });
+});
+
 describe("a line English does not have", () => {
   const NATIVE = "q:0:native-test";
 

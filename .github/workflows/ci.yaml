@@ -234,7 +234,7 @@ jobs:
       - run: pnpm --filter @spoken/readables-pipeline test
       - run: pnpm --filter @spoken/places-pipeline test
       - run: python3 -m unittest discover -s pipelines/places/tools/bosses -p "test_*.py"
-      - run: node --test scripts/lib/*.test.mjs scripts/audio/*.test.mjs scripts/spoken/*.test.mjs scripts/maintainers/*.test.mjs
+      - run: node --test scripts/lib/*.test.mjs scripts/audio/*.test.mjs scripts/spoken/*.test.mjs scripts/maintainers/*.test.mjs pipelines/lib/original-*.test.mjs
       - run: pnpm --filter @spoken/brann test
       # The FAQ Brann answers from names only settings and commands the code has.
       - run: node apps/brann/src/faq-check.mjs
