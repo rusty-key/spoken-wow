@@ -1658,6 +1658,12 @@ the import reads so it leaves that NPC off the moment from then on. The export c
 records as `removedSpeakers`, written only once there is one. Adding the NPC back deletes the
 record.
 
+Deleting a line or taking off a speaker keeps the deleted rows in `deletion` (migration 0193), and
+the toast that confirms it has an Undo that puts them back (`lib/lines/undo.ts`). Undo is refused
+once the line has text again or its speakers have changed. Voice jobs the delete cancelled stay
+cancelled. The speakers of a line share one text, so the delete dialog names them when there is
+more than one.
+
 The line's file and takes stay as they were. A line's file was made in its first speaker's voice,
 so when that speaker goes, the next one's row inherits the voice it is written with. Each
 remaining speaker then keeps its own voice's line and takes. A replaced line shows as missing in

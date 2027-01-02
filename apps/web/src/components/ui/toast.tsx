@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 
 import { XIcon } from "lucide-react";
 
+import { useUiText } from "@/components/UiTextProvider";
+
 import { cn } from "@/lib/utils";
 
 /**
@@ -19,7 +21,7 @@ import { cn } from "@/lib/utils";
  * back what it reports, for a change saved on a single click; such a toast stays longer, and
  * none goes while the pointer or the keyboard is on it, so its Undo can be reached in time.
  * A sticky toast reports work that ended while the reader looked elsewhere, so it waits to be
- * closed.
+ * closed, and newer toasts never push it out: it may hold the only way to undo something.
  */
 export type ToastTone = "info" | "error";
 
@@ -48,7 +50,15 @@ export function useToast(): (toast: Omit<Toast, "id">) => void {
   return show;
 }
 
-export function Toaster({ children }: { children: React.ReactNode }) {
+export function Toaster({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  /** Moves the stack, for a page with something of its own in that corner. */
+  className?: string;
+}) {
+  const words = useUiText().common;
   const [toasts, setToasts] = useState<Toast[]>([]);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
 
@@ -74,7 +84,11 @@ export function Toaster({ children }: { children: React.ReactNode }) {
       // Date.now() would collide for two toasts raised in the same millisecond, which is
       // exactly what a cached preview followed by an error does.
       const id = nextId++;
-      setToasts((current) => [...current, { ...toast, id }].slice(-MAX_VISIBLE));
+      setToasts((current) => {
+        const next = [...current, { ...toast, id }];
+        const passing = new Set(next.filter((t) => !t.sticky).slice(-MAX_VISIBLE));
+        return next.filter((t) => t.sticky || passing.has(t));
+      });
       if (!toast.sticky) schedule(id, toast.undo ? UNDO_MS : DISMISS_MS);
     },
     [schedule],
@@ -90,7 +104,10 @@ export function Toaster({ children }: { children: React.ReactNode }) {
           than letting them queue. */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
+        className={cn(
+          "pointer-events-none fixed right-4 bottom-4 z-50 flex max-h-[calc(100vh-8rem)] w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto",
+          className,
+        )}
       >
         {toasts.map((toast) => (
           <div
@@ -122,14 +139,14 @@ export function Toaster({ children }: { children: React.ReactNode }) {
                     drop(toast.id);
                   }}
                 >
-                  Undo
+                  {words.undo}
                 </button>
               )}
               {toast.sticky && (
                 <button
                   type="button"
-                  aria-label="Close"
-                  title="Close"
+                  aria-label={words.close}
+                  title={words.close}
                   className="text-muted-foreground hover:text-foreground -my-0.5 -mr-1 rounded p-0.5"
                   onClick={() => drop(toast.id)}
                 >

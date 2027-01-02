@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { LangProvider } from "@/components/LangProvider";
+import { Toaster } from "@/components/ui/toast";
 import type { Facets } from "@/lib/facets";
 import type { ResultLine, SearchResult } from "@/lib/search";
 
@@ -87,7 +88,9 @@ function explorer(team: string | null, ai = true) {
   address.path = team ? `/${team}/deDE/quests` : "/deDE/quests";
   render(
     <LangProvider lang="deDE">
-      <Explorer facets={facets} ai={ai} />
+      <Toaster>
+        <Explorer facets={facets} ai={ai} />
+      </Toaster>
     </LangProvider>,
   );
 }
@@ -227,7 +230,9 @@ test("English offers the override alone, since its original is not edited here",
   address.path = "/quests";
   render(
     <LangProvider lang="enUS">
-      <Explorer facets={facets} ai />
+      <Toaster>
+        <Explorer facets={facets} ai />
+      </Toaster>
     </LangProvider>,
   );
   await openMore();

@@ -1150,6 +1150,9 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   cursor: default;
 }
+.cat-tr[aria-busy="true"] {
+  opacity: 0.6;
+}
 .cat-cell-play {
   padding-right: 0 !important;
 }

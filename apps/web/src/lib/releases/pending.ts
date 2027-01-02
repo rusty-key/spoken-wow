@@ -212,7 +212,7 @@ async function shipsRecordings(lang: Lang): Promise<boolean> {
  * that has a new take too, since that line is counted with the audio already. The stories' pack
  * holds no text, but an edit may cut a line from it or change who tells it.
  */
-const TEXT_KINDS = ["text.edited", "text.restored", "text.retired", "line.deleted", "ignore.set", "ignore.cleared",
+const TEXT_KINDS = ["text.edited", "text.restored", "text.retired", "line.deleted", "line.undeleted", "ignore.set", "ignore.cleared",
   "story.archived", "story.unarchived", "story.tellers"];
 
 /**

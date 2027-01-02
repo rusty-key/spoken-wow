@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "@/components/LocaleLink";
 import ListenBar from "@/components/ListenBar";
 import UserMenu from "@/components/UserMenu";
+import { Toaster } from "@/components/ui/toast";
 import { UiTextProvider } from "@/components/UiTextProvider";
 import { interfaceFace } from "@/lib/lang";
 import { pageLang, readingLang } from "@/lib/lang-server";
@@ -52,7 +53,8 @@ export default async function BackstageLayout({
             <UserMenu />
           </div>
         </header>
-        {children}
+        {/* Clear of the explorers' player, which is fixed over the bottom 88px. */}
+        <Toaster className="bottom-24">{children}</Toaster>
       </div>
     </UiTextProvider>
   );

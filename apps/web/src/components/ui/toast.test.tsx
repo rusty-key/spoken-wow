@@ -44,3 +44,15 @@ test("a sticky toast stays until closed, while a plain one goes", () => {
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(screen.queryByText("Sticky")).toBeNull();
 });
+
+test("newer toasts push out passing ones, never a sticky one", () => {
+  render(
+    <Toaster>
+      <Raise />
+    </Toaster>,
+  );
+  for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole("button", { name: "sticky" }));
+  for (let i = 0; i < 5; i++) fireEvent.click(screen.getByRole("button", { name: "passing" }));
+  expect(screen.getAllByText("Sticky")).toHaveLength(4);
+  expect(screen.getAllByText("Passing")).toHaveLength(3);
+});

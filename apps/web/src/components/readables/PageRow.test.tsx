@@ -63,6 +63,7 @@ function row(line: ResultLine, may: { canRegenerate: boolean; canEdit: boolean }
             onOverrideAnswered={noop}
             onClearDirty={noop}
             onDelete={null}
+            removing={false}
           />
         </tbody>
       </table>

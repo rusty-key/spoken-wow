@@ -525,9 +525,17 @@ export const EN = {
       },
       deleteLine: {
         title: "Delete this line?",
-        body: "Every version of its text in {lang} is deleted for good. Its takes and reports stay. This cannot be undone.",
+        body: "Every version of its text in {lang} is deleted. Its takes and reports stay.",
+        speakers: "{n} speakers share this line: {names}. Deleting it takes it from all of them. To take off only one, cancel and choose “{action}” on that speaker's row.",
+        checking: "Checking who speaks this line…",
+        unchecked: "Could not check whether other speakers share this line. Deleting it takes it from all of them.",
         confirm: "Delete",
         deleting: "Deleting…",
+        deleted: "Line deleted",
+        failed: "Could not delete the line.",
+        speakerDeleted: "Speaker removed: {name}",
+        undone: "Undone: {subject}",
+        undoFailed: "Could not undo.",
       },
       ignore: {
         title: "Never voice this line?",
@@ -1609,6 +1617,7 @@ export const EN = {
   },
   /** Words shared by more than one screen. */
   common: {
+    undo: "Undo",
     search: "Search",
     nothingMatches: "Nothing matches.",
     loading: "Loading…",
@@ -2103,6 +2112,7 @@ export const EN = {
       storyUnarchived: "took the story out of the archive",
       storyTellers: "changed who tells the stories",
       lineDeleted: "deleted the line",
+      lineUndeleted: "undid deleting the line",
       playerWordsChanged: "changed the words said for the player",
       playerWordsRemoved: "removed the words said for the player",
       nameEdited: "renamed",
