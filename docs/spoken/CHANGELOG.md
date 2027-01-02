@@ -4,6 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Quest dialogue in Azeroth's Compendium and captions now hides voice cues.** *([anon1231823](https://github.com/anon1231823))*
 - **Collect Missing Lines now keeps quests that read differently in your game in every language,** not
   only English. *([eungkyu](https://github.com/eungkyu))*
 - **Collect Missing Lines now keeps what an NPC says in chat after your quest,** in every language.

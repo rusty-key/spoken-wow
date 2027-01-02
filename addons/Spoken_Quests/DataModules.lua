@@ -1432,6 +1432,7 @@ local function UsePackSound(soundData, module, fileName, genderedName)
     soundData.module = module
     soundData.language = language
     Variants:Apply(soundData, module.SoundVariantsByFileName and module.SoundVariantsByFileName[fileName])
+    soundData.packText = Utils:WithoutVoiceCues(soundData.packText)
     EasterEggs:Apply(soundData)
     return true
 end
@@ -1564,7 +1565,7 @@ local function PackWords(self, soundData, language, field)
         table.insert(names, self:AddPlayerGenderToFilename(name))
         table.insert(names, name)
     end
-    return PackEntry(self, language, field, names)
+    return Utils:WithoutVoiceCues(PackEntry(self, language, field, names))
 end
 
 --- A line's words in the Text Language the player chose where the recording playing is in another:
@@ -1587,6 +1588,7 @@ function DataModules:TextPackText(soundData)
     if Spoken and Spoken.TextIn then
         for _, id in ipairs(self:LineIds(soundData.lineFile or soundData.fileName)) do
             local text, shipped = Spoken:TextIn(language, "quests", "lines", id)
+            text = Utils:WithoutVoiceCues(text)
             if text and not shipped then return Utils:FillPlayerTokens(text), language end
             own = own or text
         end

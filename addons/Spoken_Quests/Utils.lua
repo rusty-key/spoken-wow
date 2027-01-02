@@ -212,6 +212,29 @@ function Utils:ColorizeText(text, color)
     return color .. text .. "|r"
 end
 
+-- Packs can carry recording cues. Matching still needs the window's exact words.
+function Utils:WithoutVoiceCues(text)
+    if not text or not (text:find("_", 1, true) or text:find("[", 1, true)) then return text end
+
+    local original = text
+    local function Omit(at, cue, space, newline)
+        if cue:sub(1, 1) == "_" then
+            if cue:find("--", 1, true) or cue:sub(-2) == "-_" then return nil end
+        elseif text:sub(at - 2, at - 1) == "|h" then
+            return nil -- An item link's label belongs to the quest.
+        end
+        -- Only a cue on its own line takes the line break with it.
+        local before = text:sub(at - 1, at - 1)
+        if at == 1 or before == "\n" then return "" end
+        return before:match("%s") and newline or space .. newline
+    end
+    text = text:gsub("()%f[%w_](_[a-z0-9][a-z0-9%-]*_)%f[^%w_]([ \t]*)(\n?)", Omit)
+    text = text:gsub("()(%[[a-z][^%[%]\n]*%])([ \t]*)(\n?)", Omit)
+    if text == original then return text end
+    text = string.trim(text)
+    if text ~= "" then return text end
+end
+
 --- A line's text with the server's tokens filled in for the local player: name, race, class,
 --- the $g branch for the player's sex, and $B as a line break. $c and $r are the class and race
 --- in lower case, as the client writes them ("young $c" is "young hunter"), save in German,
