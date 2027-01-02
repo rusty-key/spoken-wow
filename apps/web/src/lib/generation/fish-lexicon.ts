@@ -20,6 +20,7 @@
 import { BASE_LANG, type Lang } from "@/lib/lang";
 
 import { ipaToArpabet } from "./ipa-arpabet";
+import { graphemeBoundary } from "./lexicon-boundary";
 import type { LexiconEntry } from "./lexicon";
 
 export type FishRule = { grapheme: string; replacement: string };
@@ -59,7 +60,8 @@ function escape(text: string): string {
  * Longest grapheme first, so "Atal'Hakkar" wins over "Hakkar" where both would match. A
  * word boundary is no letter, digit or apostrophe touching the match: the apostrophe
  * because names are built with one, and neither "Kel" nor "Thuzad" is a word inside
- * "Kel'Thuzad". Case-insensitive, as the lexicon's own rules are.
+ * "Kel'Thuzad". CJK edges are the exception, because CJK text has no spaces between words.
+ * Case-insensitive, as the lexicon's own rules are.
  */
 export function applyFishLexicon(text: string, rules: FishRule[]): string {
   return compileFishLexicon(rules)(text);
@@ -69,15 +71,15 @@ export function applyFishLexicon(text: string, rules: FishRule[]): string {
 export function compileFishLexicon(rules: FishRule[]): (text: string) => string {
   if (rules.length === 0) return (text) => text;
   const byGrapheme = new Map(rules.map((rule) => [rule.grapheme.toLowerCase(), rule.replacement]));
+  // Each alternative carries its own edges: CJK names need none, while Latin names keep the
+  // word boundary that stops "Caer" firing inside "Caern".
   const alternation = [...byGrapheme.keys()]
     .sort((a, b) => b.length - a.length)
-    .map(escape)
+    .map((grapheme) => {
+      const { left, right } = graphemeBoundary(grapheme);
+      return `${left}${escape(grapheme)}${right}`;
+    })
     .join("|");
-  // After the match: no letter or digit, and no apostrophe leading into more of a name --
-  // except a possessive, so "Thrall's" is still Thrall.
-  const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}'’])(${alternation})(?![\\p{L}\\p{N}]|['’](?!s(?![\\p{L}\\p{N}]))\\p{L})`,
-    "giu",
-  );
+  const pattern = new RegExp(`(${alternation})`, "giu");
   return (text) => text.replace(pattern, (match) => byGrapheme.get(match.toLowerCase()) ?? match);
 }

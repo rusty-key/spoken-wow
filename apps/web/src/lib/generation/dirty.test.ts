@@ -110,6 +110,52 @@ describe("dirtyFiles", () => {
     expect([...dirty]).toEqual(["quests/1.mp3"]);
   });
 
+  it("marks Traditional Chinese takes when the name is inside continuous text", () => {
+    const takes = [
+      { file: "tw-one.mp3", text: "一隻角鷹獸。", generatedAt: monday },
+      { file: "tw-egg.mp3", text: "角鷹獸的蛋", generatedAt: monday },
+      { file: "tw-end.mp3", text: "這是一隻角鷹獸", generatedAt: monday },
+      { file: "tw-punctuation.mp3", text: "「角鷹獸」，快走。", generatedAt: monday },
+      { file: "tw-space.mp3", text: "一隻 角鷹獸 的蛋", generatedAt: monday },
+      { file: "tw-digits.mp3", text: "123角鷹獸456", generatedAt: monday },
+      { file: "tw-mixed.mp3", text: "Thrall馴服了角鷹獸。", generatedAt: monday },
+    ];
+    const dirty = dirtyFiles(
+      [
+        ...takes,
+        { file: "unrelated.mp3", text: "這裡沒有那個詞。", generatedAt: monday },
+        { file: "simplified.mp3", text: "一只角鹰兽。", generatedAt: monday },
+      ],
+      context({ changes: [{ grapheme: "角鷹獸", changedAt: monday + DAY }] }),
+    );
+    expect([...dirty].sort()).toEqual(takes.map((take) => take.file).sort());
+  });
+
+  it("marks Simplified Chinese takes when the name is inside continuous text", () => {
+    const takes = [
+      { file: "cn-one.mp3", text: "一只角鹰兽。", generatedAt: monday },
+      { file: "cn-egg.mp3", text: "角鹰兽的蛋", generatedAt: monday },
+      { file: "cn-end.mp3", text: "这是一只角鹰兽", generatedAt: monday },
+      { file: "cn-punctuation.mp3", text: "「角鹰兽」，快走。", generatedAt: monday },
+      { file: "cn-space.mp3", text: "一只 角鹰兽 的蛋", generatedAt: monday },
+      { file: "cn-digits.mp3", text: "123角鹰兽456", generatedAt: monday },
+      { file: "cn-mixed.mp3", text: "Thrall驯服了角鹰兽。", generatedAt: monday },
+    ];
+    const dirty = dirtyFiles(takes, context({ changes: [{ grapheme: "角鹰兽", changedAt: monday + DAY }] }));
+    expect([...dirty].sort()).toEqual(takes.map((take) => take.file).sort());
+  });
+
+  it("marks a Latin name beside Chinese text but not inside a longer Latin word", () => {
+    const dirty = dirtyFiles(
+      [
+        { file: "beside.mp3", text: "與Thrall對話", generatedAt: monday },
+        { file: "longer.mp3", text: "Thralling", generatedAt: monday },
+      ],
+      context({ changes: [{ grapheme: "Thrall", changedAt: monday + DAY }] }),
+    );
+    expect([...dirty]).toEqual(["beside.mp3"]);
+  });
+
   it("costs one pass per changed word, not one per entry in the lexicon", () => {
     // A sweep over the whole corpus is the filter's normal case, so the loop must be over
     // what changed rather than over what exists. A take older than nothing is clean without
