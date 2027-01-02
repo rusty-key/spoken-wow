@@ -169,7 +169,7 @@ export function LineRow<L extends ExplorerLine>({
       data-line-key={line.id}
       onClick={toggleFromRow}
       aria-busy={removing}
-      className={cn("cat-tr", current && "cat-current", removing && "opacity-60")}
+      className={cn("cat-tr", current && "cat-current")}
     >
       <td className="cat-cell-play">
         {/* Play is its own control: text inside a <button> cannot reliably be selected and copied. */}

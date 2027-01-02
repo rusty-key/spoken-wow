@@ -1,7 +1,6 @@
 /**
- * Undoing a delete: a line's text, or a speaker taken off a line, put back from the rows
- * "deletion" kept. Refused once something else has taken their place, since the old rows would
- * then overwrite or contradict newer work.
+ * Puts back a deleted line, or a speaker taken off one, from the rows "deletion" kept. Refused
+ * once something newer has taken their place.
  *
  * Voice jobs the delete cancelled stay cancelled: bringing them back would spend credits on a
  * click that only meant to restore text.
@@ -12,25 +11,25 @@ import type { PoolClient } from "pg";
 
 import { recordActivity } from "@/lib/activity/store";
 import { lockReadables } from "@/lib/contributions/accept";
-import { momentOf } from "@/lib/contributions/naming";
+import { answersQuestMomentSql, momentOf } from "@/lib/contributions/naming";
 import { ALL_TEAMS, withTeam } from "@/lib/db";
 import type { Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import { forgetLine } from "@/lib/lines/delete";
-import type { Deletion, LineSnapshot, Row, SpeakerSnapshot } from "@/lib/lines/deletion-log";
-import { lockLine, momentVoices, ORD_FLOOR } from "@/lib/quests/speakers";
+import { type Deletion, putBack, type Row } from "@/lib/lines/deletion-log";
+import { lockLine, putBackSpeakers, restoreSpeaker } from "@/lib/quests/speakers";
 import type { LineSource } from "@/lib/sections";
 import { isGameTable, tableOf } from "@/lib/tables";
 
-export type UndoOutcome = { ok: true } | { ok: false; reason: "unknown" | "changed" | "order"; message: string };
+type Refusal = { ok: false; reason: "unknown" | "changed" | "order"; message: string };
 
-const CHANGED: UndoOutcome = {
+const CHANGED: Refusal = {
   ok: false,
   reason: "changed",
   message: "This line has changed since, so the delete cannot be undone",
 };
 
-const OUT_OF_ORDER: UndoOutcome = {
+const OUT_OF_ORDER: Refusal = {
   ok: false,
   reason: "order",
   message: "This line was deleted again after this, in another language. Undo that delete first",
@@ -47,9 +46,8 @@ const TEXT: Record<LineSource, { table: "quest_line" | "book_line" | "lore_line"
 /** `deletedAt` is Postgres's own text, which keeps the microseconds a Date drops. */
 type Recorded = Deletion & { deletedAt: string };
 
-export async function undoDeletion(id: string, by: string): Promise<UndoOutcome> {
-  let undone: Deletion | null = null;
-  const outcome = await withTeam(ALL_TEAMS, async (client): Promise<UndoOutcome> => {
+export async function undoDeletion(id: string, by: string): Promise<{ ok: true } | Refusal> {
+  const outcome = await withTeam(ALL_TEAMS, async (client): Promise<{ ok: true; deletion: Deletion } | Refusal> => {
     const { rows } = await client.query<Recorded>(
       `select "kind", "game", "lang", "source", "subject", "snapshot", "deletedAt"::text from "deletion"
         where "id" = $1 and "undoneAt" is null for update`,
@@ -62,8 +60,10 @@ export async function undoDeletion(id: string, by: string): Promise<UndoOutcome>
     // A refusal comes before any write: returning commits.
     const refused =
       deletion.kind === "line"
-        ? await restoreLine(client, deletion, deletion.snapshot)
-        : await restoreSpeaker(client, game, subject, deletion.snapshot);
+        ? await restoreLine(client, deletion)
+        : (await restoreSpeaker(game, client, subject, deletion.snapshot))
+          ? null
+          : CHANGED;
     if (refused) return refused;
 
     await client.query(`update "deletion" set "undoneAt" = now(), "undoneBy" = $2 where "id" = $1`, [id, by]);
@@ -73,20 +73,18 @@ export async function undoDeletion(id: string, by: string): Promise<UndoOutcome>
         : { kind: "npc.speaker_added", lang, actorId: by, subject, detail: deletion.snapshot.npc },
       client,
     );
-    undone = deletion;
-    return { ok: true };
+    return { ok: true, deletion };
   });
   // After the commit: a memo built before it would hold the line as still deleted.
-  if (undone) forgetLine((undone as Deletion).source, (undone as Deletion).lang);
+  if (outcome.ok) forgetLine(outcome.deletion.source, outcome.deletion.lang);
   return outcome;
 }
 
 async function restoreLine(
   client: PoolClient,
-  deletion: Recorded,
-  snapshot: LineSnapshot,
-): Promise<UndoOutcome | null> {
-  const { game, source, lang, subject: lineId, deletedAt } = deletion;
+  deletion: Extract<Recorded, { kind: "line" }>,
+): Promise<Refusal | null> {
+  const { game, source, lang, subject: lineId, deletedAt, snapshot } = deletion;
   // The moment's lock, which an accept of any of its sides takes.
   if (source === "quests") await lockLine(client, momentOf(lineId));
   if (source === "readables") await lockReadables(client);
@@ -106,12 +104,13 @@ async function restoreLine(
     // Only the text must go back whole. The rest yields to whatever was decided since.
     await putBack(client, qualified(game, name), rows, name === table ? "" : conflictOf(name));
   }
+  if (!speakers.length) return null;
   const { rows: spoken } = await client.query<{ lang: string }>(
     `select distinct "lang" from ${tableOf(game, "quest_line_speaker")} where "lineId" = $1`,
     [lineId],
   );
   const taken = new Set(spoken.map((row) => row.lang));
-  await putBackSpeakers(client, game, speakers.filter((row) => !taken.has(row.lang as string)));
+  await putBackSpeakers(game, client, speakers.filter((row) => !taken.has(row.lang as string)));
   return null;
 }
 
@@ -129,9 +128,9 @@ async function momentRewritten(
 ): Promise<boolean> {
   const { rows } = await client.query(
     `select 1 from ${tableOf(game, "quest_line")}
-      where "lang" = $1 and "lineId" = any($2::text[])
+      where "lang" = $1 and ${answersQuestMomentSql(`"lineId"`, "$2")}
       group by "lineId" having min("createdAt") > $3::timestamptz limit 1`,
-    [lang, ["", ":m", ":f"].map((side) => momentOf(lineId) + side), deletedAt],
+    [lang, momentOf(lineId), deletedAt],
   );
   return rows.length > 0;
 }
@@ -155,7 +154,6 @@ async function laterDeleteHoldsShared(client: PoolClient, { game, source, subjec
   return rows.length > 0;
 }
 
-/** Whether another page now stands where this one stood, or this page's id is in use again. */
 async function pageSlotTaken(client: PoolClient, game: Game, page: Row): Promise<boolean> {
   const { rows } = await client.query(
     `select 1 from ${tableOf(game, "book_page")}
@@ -172,47 +170,4 @@ function conflictOf(table: string): string {
 
 function qualified(game: Game, table: string): string {
   return isGameTable(table) ? tableOf(game, table) : `"${table}"`;
-}
-
-async function putBack(client: PoolClient, table: string, rows: Row[], conflict = ""): Promise<void> {
-  if (!rows.length) return;
-  await client.query(
-    `insert into ${table} select * from jsonb_populate_recordset(null::${table}, $1::jsonb) ${conflict}`,
-    [JSON.stringify(rows)],
-  );
-}
-
-async function restoreSpeaker(client: PoolClient, game: Game, moment: string, snapshot: SpeakerSnapshot): Promise<UndoOutcome | null> {
-  await lockLine(client, moment);
-  const spell = (rows: SpeakerSnapshot["left"]) => rows.map(({ id, voice }) => `${id}:${voice}`).join();
-  if (spell(await momentVoices(game, client, moment)) !== spell(snapshot.left)) return CHANGED;
-
-  for (const { id, voice } of snapshot.heirs) {
-    await client.query(`update ${tableOf(game, "quest_line_speaker")} set "voice" = $2 where "id" = $1`, [id, voice]);
-  }
-  await putBackSpeakers(client, game, snapshot.speakers);
-  await client.query(
-    `delete from ${tableOf(game, "quest_line_speaker_removed")} where "moment" = $1 and "npcType" = $2 and "npcId" = $3`,
-    [moment, snapshot.npc.npcType, snapshot.npc.npcId],
-  );
-  return null;
-}
-
-/**
- * Speaker rows, each at its old `ord` where that is free. Only the last `ord` of a language is
- * ever handed out again, so a row that lost its own was last, and still is at the new end.
- */
-async function putBackSpeakers(client: PoolClient, game: Game, speakers: Row[]): Promise<void> {
-  if (!speakers.length) return;
-  const table = tableOf(game, "quest_line_speaker");
-  await client.query(`select pg_advisory_xact_lock(hashtext('quest_line_speaker.contributed_ord'))`);
-  for (const row of [...speakers].sort((a, b) => Number(a.ord) - Number(b.ord))) {
-    const { rows } = await client.query<{ ord: number }>(
-      `select case when exists (select 1 from ${table} where "lang" = $1 and "ord" = $2::integer)
-                   then greatest((select max("ord") + 1 from ${table} where "lang" = $1), $3::integer)
-                   else $2::integer end as "ord"`,
-      [row.lang, row.ord, ORD_FLOOR],
-    );
-    await putBack(client, table, [{ ...row, ord: rows[0].ord }]);
-  }
 }

@@ -8,10 +8,9 @@ import type { LineSource } from "@/lib/sections";
 /** A table's row as `to_jsonb` spells it. */
 export type Row = Record<string, unknown>;
 
-/** A deleted line's rows, by table. */
+/** By table name. */
 export type LineSnapshot = Record<string, Row[]>;
 
-/** A speaker's rows, and what taking it off did to the speakers that stayed. */
 export type SpeakerSnapshot = {
   speakers: Row[];
   /** The voices of the rows that inherited one, as they were before. */
@@ -26,7 +25,7 @@ export type Deletion = { game: Game; lang: Lang; source: LineSource; subject: st
   | { kind: "speaker"; snapshot: SpeakerSnapshot }
 );
 
-/** Records a delete in its own transaction, and returns the id that undoes it. */
+/** Returns the id that undoes the delete. Call it in the delete's transaction. */
 export async function recordDeletion(client: PoolClient, deletion: Deletion, by: string): Promise<string> {
   const { rows } = await client.query<{ id: string }>(
     `insert into "deletion" ("kind", "game", "lang", "source", "subject", "snapshot", "deletedBy")
@@ -43,4 +42,13 @@ export async function take(client: PoolClient, table: string, rest: string, para
     params,
   );
   return rows.map(({ row }) => row);
+}
+
+/** Inserts rows `take` returned. `conflict` is an `on conflict` clause. */
+export async function putBack(client: PoolClient, table: string, rows: Row[], conflict = ""): Promise<void> {
+  if (!rows.length) return;
+  await client.query(
+    `insert into ${table} select * from jsonb_populate_recordset(null::${table}, $1::jsonb) ${conflict}`,
+    [JSON.stringify(rows)],
+  );
 }

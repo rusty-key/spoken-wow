@@ -22,7 +22,7 @@ import { noVoice } from "@/lib/contributions/speaker";
 import { inTransaction } from "@/lib/db";
 import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import { recordDeletion, type Row, type SpeakerSnapshot } from "@/lib/lines/deletion-log";
+import { putBack, recordDeletion, type Row, type SpeakerSnapshot, take } from "@/lib/lines/deletion-log";
 import type { NpcRowKind } from "@/lib/npc/npc";
 import { getResolution, type NpcResolution } from "@/lib/npc/store";
 import { tableOf } from "@/lib/tables";
@@ -169,8 +169,7 @@ export async function momentSpeakers(game: Game, client: PoolClient, moment: str
   return rows;
 }
 
-/** Which speaker rows a moment has, and the voice each is written with. */
-export async function momentVoices(
+async function momentVoices(
   game: Game,
   client: PoolClient,
   moment: string,
@@ -315,20 +314,20 @@ async function removeFromMoment(
     [args.moment, args.npcType, args.npcId],
   );
 
-  const { rows: removed } = await client.query<{ npcName: string | null; byHand: boolean; row: Row }>(
-    `delete from ${tableOf(game, "quest_line_speaker")} "gone"
-      where ${answersQuestMomentSql(`"lineId"`, "$1")} and "npcType" = $2 and "npcId" = $3
-      returning "npcName", "addedBy" is not null as "byHand", to_jsonb("gone") as "row"`,
+  const removed = await take(
+    client,
+    tableOf(game, "quest_line_speaker"),
+    `where ${answersQuestMomentSql(`"lineId"`, "$1")} and "npcType" = $2 and "npcId" = $3`,
     [args.moment, args.npcType, args.npcId],
   );
-  if (removed.some((row) => !row.byHand)) {
+  if (removed.some((row) => row.addedBy === null)) {
     await client.query(
       `insert into ${tableOf(game, "quest_line_speaker_removed")} ("moment", "npcType", "npcId", "removedBy")
        values ($1, $2, $3, $4) on conflict do nothing`,
       [args.moment, args.npcType, args.npcId, args.removedBy],
     );
   }
-  const npcName = removed[0]?.npcName ?? null;
+  const npcName = (removed[0]?.npcName ?? null) as string | null;
   const left = await momentVoices(game, client, args.moment);
   const voices = new Map(left.map((row) => [row.id, row.voice]));
   return {
@@ -336,12 +335,56 @@ async function removeFromMoment(
     removed: removed.length,
     npcName,
     snapshot: {
-      speakers: removed.map(({ row }) => row),
+      speakers: removed,
       heirs: before.filter((row) => voices.has(row.id) && voices.get(row.id) !== row.voice),
       left,
       npc: { npcType: args.npcType, npcId: args.npcId, npcName },
     },
   };
+}
+
+/**
+ * Undoes removeFromMoment. False, with nothing written, once the moment's speakers are no longer
+ * the ones it left. Takes the moment's lock.
+ */
+export async function restoreSpeaker(
+  game: Game,
+  client: PoolClient,
+  moment: string,
+  snapshot: SpeakerSnapshot,
+): Promise<boolean> {
+  await lockLine(client, moment);
+  const spell = (rows: SpeakerSnapshot["left"]) => rows.map(({ id, voice }) => `${id}:${voice}`).join();
+  if (spell(await momentVoices(game, client, moment)) !== spell(snapshot.left)) return false;
+
+  for (const { id, voice } of snapshot.heirs) {
+    await client.query(`update ${tableOf(game, "quest_line_speaker")} set "voice" = $2 where "id" = $1`, [id, voice]);
+  }
+  await putBackSpeakers(game, client, snapshot.speakers);
+  await client.query(
+    `delete from ${tableOf(game, "quest_line_speaker_removed")} where "moment" = $1 and "npcType" = $2 and "npcId" = $3`,
+    [moment, snapshot.npc.npcType, snapshot.npc.npcId],
+  );
+  return true;
+}
+
+/**
+ * Speaker rows, each at its old `ord` where that is free. Only the last `ord` of a language is
+ * ever handed out again, so a row that lost its own was last, and still is at the new end.
+ */
+export async function putBackSpeakers(game: Game, client: PoolClient, speakers: Row[]): Promise<void> {
+  if (!speakers.length) return;
+  const table = tableOf(game, "quest_line_speaker");
+  await client.query(`select pg_advisory_xact_lock(hashtext('quest_line_speaker.contributed_ord'))`);
+  for (const row of [...speakers].sort((a, b) => Number(a.ord) - Number(b.ord))) {
+    const { rows } = await client.query<{ ord: number }>(
+      `select case when exists (select 1 from ${table} where "lang" = $1 and "ord" = $2::integer)
+                   then greatest((select max("ord") + 1 from ${table} where "lang" = $1), $3::integer)
+                   else $2::integer end as "ord"`,
+      [row.lang, row.ord, ORD_FLOOR],
+    );
+    await putBack(client, table, [{ ...row, ord: rows[0].ord }]);
+  }
 }
 
 /** `undoId` undoes it (lines/undo.ts); null when the NPC did not speak the line. */

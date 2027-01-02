@@ -1,10 +1,6 @@
--- WHAT AN ADMIN DELETED, so a delete made by accident can be undone. Deleting a line or taking a
--- speaker off one removed the rows for good, and only a backup could bring them back.
---
--- "snapshot" holds the deleted rows as they stood (lib/lines/deletion-log.ts). Rows are kept after
--- an undo, marked "undoneAt", so one delete is never undone twice.
---
--- One table for every game, as "activity" is: "game" says which game's tables the rows came from.
+-- WHAT AN ADMIN DELETED, so a delete made by accident can be undone. "snapshot" holds the deleted
+-- rows as they stood (lib/lines/deletion-log.ts). A row stays after its undo, marked "undoneAt",
+-- so one delete is never undone twice.
 --
 -- Additive: a table the previous release never reads.
 

@@ -13,11 +13,10 @@ type Removal = {
   key: string;
   /** The DELETE route, which answers with the `undoId` that undoes it. */
   url: string;
-  /** What the delete acted on, as its toasts name it. */
   subject: string;
   done: { title: string; detail?: string };
   failed: string;
-  /** Fetches the touched rows again. They stay marked until it is done. */
+  /** The rows stay marked until it is done. */
   refresh: () => Promise<void>;
 };
 

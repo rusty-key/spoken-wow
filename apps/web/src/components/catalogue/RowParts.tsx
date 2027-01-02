@@ -42,7 +42,7 @@ export function RowActions({
   more: RowAction[];
   /** The open-reports chip, which stays in sight. */
   badge?: ReactNode;
-  /** The row is being deleted: said in place of actions that would act on a line on its way out. */
+  /** Says so in place of the actions, which would act on a line on its way out. */
   removing?: boolean;
 }) {
   const { catalogue } = useUiText();

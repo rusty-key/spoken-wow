@@ -128,7 +128,7 @@ function lineOfVoice(lineId: string): string {
   return lineId.split("~")[0];
 }
 
-/** The moment a row's line is a side of (`:m`/`:f`), as naming.ts's momentOf gives it. */
+/** The moment a row's line is a side of (`:m`/`:f`). naming.ts has this, but imports node:crypto. */
 function momentOfRow(lineId: string): string {
   return lineOfVoice(lineId).replace(/:[mf]$/, "");
 }
@@ -513,10 +513,8 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
 
   // Every voice's row of the line (`{lineId}~{voice}`) is fetched again: one another language
   // still has comes back waiting for text, one with nothing left goes.
-  const deleteLine = useDeleteLine(
-    remove,
-    (target) => refreshRows((row) => lineOfVoice(row.lineId) === lineOfVoice(target.lineId)),
-    (target) => lineOfVoice(target.lineId),
+  const deleteLine = useDeleteLine(remove, (target) =>
+    refreshRows((row) => lineOfVoice(row.lineId) === target.lineId),
   );
 
   /**
@@ -1053,7 +1051,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                         ((l) =>
                           deleteLine.open?.({
                             source: "quests",
-                            lineId: l.lineId,
+                            lineId: lineOfVoice(l.lineId),
                             subject: l.npcName,
                             text: l.override ?? l.text,
                             ignored: Boolean(l.ignored),

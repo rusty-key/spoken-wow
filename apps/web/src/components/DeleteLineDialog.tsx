@@ -33,12 +33,11 @@ export type DeleteTarget = {
 /**
  * The Delete action and its dialog for an explorer: `open` is null for anyone but an admin, and
  * `dialog` goes anywhere in the page. The dialog closes on Delete, and `remove` marks the rows of
- * `keyOf(target)` until `refresh` has fetched them again.
+ * `target.lineId` until `refresh` has fetched them again.
  */
 export function useDeleteLine(
   remove: ReturnType<typeof useRemovals>["remove"],
   refresh: (target: DeleteTarget) => Promise<void>,
-  keyOf: (target: DeleteTarget) => string = (target) => target.lineId,
 ): {
   open: ((target: DeleteTarget) => void) | null;
   dialog: ReactNode;
@@ -54,7 +53,7 @@ export function useDeleteLine(
         onConfirm={() => {
           setTarget(null);
           void remove({
-            key: keyOf(target),
+            key: target.lineId,
             url: `/api/lines?${new URLSearchParams({ source: target.source, lineId: target.lineId })}`,
             subject: target.subject,
             done: { title: t.deleted, detail: `${target.subject} · ${target.lineId}` },
@@ -68,7 +67,7 @@ export function useDeleteLine(
   };
 }
 
-/** More than any line has: the search answers a page at a time, and the warning counts them all. */
+/** More than any line has, or the search would answer one page and the warning count only that. */
 const EVERY_SPEAKER = "10000";
 const NAMES_SHOWN = 5;
 
