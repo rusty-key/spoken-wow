@@ -276,6 +276,48 @@ describe("a book page with no text yet", () => {
   });
 });
 
+describe("a hand-in's words sent under the next quest", () => {
+  const before = quest - 1;
+  const crate = quest;
+
+  beforeEach(async () => {
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "fileName", "text", "originalText", "localeText")
+       values ($1, 0, $2, 1, true, 'extracted', 'complete', $3, $1, '뚜껑을 엽니다.', 'The lid opens.', '뚜껑을 엽니다.')`,
+      [`q:${before}:complete`, LANG, before],
+    );
+    for (const [ord, id] of [`q:${before}:complete`, `q:${quest}:accept`].entries()) {
+      await asSystem.query(
+        `insert into "quest_line_speaker"
+           ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "voice")
+         values ($1, 0, 'enUS', $2, 'gameobject', $3, 'Crate', 'human', 'male', 'human-male')`,
+        [id, quest - ord, crate],
+      );
+    }
+    return async () => {
+      await asSystem.query(`delete from "quest_line_speaker" where "npcId" = $1`, [crate]);
+      await asSystem.query(`delete from "quest_line" where "questId" = $1`, [before]);
+    };
+  });
+
+  it("is refused however it is accepted, and can be rejected", async () => {
+    const meta = { quest: String(quest), event: "complete", title: "Test", kind: "gameobject", npc: `${crate} Crate` };
+    const id = await contribution({ source: "quests", text: "뚜껑을 엽니다.", meta });
+    const auth = await token();
+    const refused = expect.stringContaining("another quest");
+    const many = await resolveAll(request(auth, "/resolve", { ids: [id], status: "accepted" }));
+    expect((await many.json()).results).toEqual([{ id, ok: false, error: refused }]);
+    for (const as of ["new", "fix", "wording"]) {
+      const response = await answer(auth, id, { status: "accepted", as });
+      expect(response.status, as).toBe(409);
+      expect((await response.json()).error, as).toEqual(refused);
+    }
+    expect((await stored(id)).status).toBe("new");
+    expect((await answer(auth, id, { status: "rejected" })).status).toBe(200);
+  });
+});
+
 describe("POST /api/v1/contributions/resolve", () => {
   it("answers each id in order, leaving corrections and other languages alone", async () => {
     const [plain, changed, other] = [await contribution(), await correction(), await contribution({ locale: "deDE" })];

@@ -26,6 +26,15 @@ async function line(lineId: string, lang: string, source: string, originalText: 
   );
 }
 
+async function speaks(lineId: string, npcId: number, ord: number, npcType = "creature") {
+  await db().query(
+    `insert into "quest_line_speaker"
+       ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "voice")
+     values ($1, 0, 'enUS', $2, $3, $4, 'Tester', 'human', 'male', 'human-male')`,
+    [lineId, ord, npcType, npcId],
+  );
+}
+
 beforeAll(async () => {
   await line(`q:${quest}:accept`, "enUS", "accept", "Hello, $n.$B$BTurn right at the tree.", null);
   await line(`q:${quest}:complete:m`, "enUS", "complete", "Thank you, sir.", null);
@@ -36,12 +45,7 @@ beforeAll(async () => {
   await line(gossipId, "enUS", "gossip", "Well met, traveler.", null);
   await line(followupId, "enUS", "followup", "Off you go, $n.", null);
   for (const [at, lineId] of [gossipId, followupId].entries()) {
-    await db().query(
-      `insert into "quest_line_speaker"
-         ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "voice")
-       values ($1, 0, 'enUS', $2, 'creature', $3, 'Tester', 'human', 'male', 'human-male')`,
-      [lineId, quest + at, npc],
-    );
+    await speaks(lineId, npc, quest + at);
   }
 });
 
@@ -280,6 +284,82 @@ describe("lineStates", () => {
     } finally {
       await db().query(`delete from "npc" where "npcKind" = 'creature' and "npcId" = $1`, [npc]);
     }
+  });
+
+  describe("a hand-in's words sent under the quest its speaker offers next", () => {
+    // `handedIn` ends at the crate, which then offers `offered`; `offered` ends at somebody else.
+    const [handedIn, offered, crate] = [quest - 1, quest - 2, quest - 3];
+    const lineIds = [
+      `q:${handedIn}:complete`,
+      `q:${offered}:accept`,
+      `q:${offered}:complete`,
+      `q:${handedIn}:complete:m`,
+      `q:${handedIn}:complete:f`,
+    ];
+
+    const sent = (
+      text: string,
+      meta: Record<string, string> = {},
+    ): Parameters<typeof lineStates>[1][number] => ({
+      source: "quests",
+      locale: "enUS",
+      text,
+      meta: { quest: String(offered), event: "complete", kind: "gameobject", npc: `${crate} Crate`, ...meta },
+    });
+    const stateOf = async (row: ReturnType<typeof sent>) => (await lineStates("classic", [row]))[0];
+
+    beforeAll(async () => {
+      await line(lineIds[0], "enUS", "complete", "You pry open the lid, $n.", null);
+      await line(lineIds[1], "enUS", "accept", "Take these maps.", null);
+      await line(lineIds[2], "enUS", "complete", "Maps, hm?", null);
+      await line(lineIds[2], "deDE", "complete", "Maps, hm?", "Karten, hm?");
+      await line(lineIds[3], "deDE", "complete", "You pry open the lid, $n.", "Der Held hebt den Deckel.");
+      await line(lineIds[4], "deDE", "complete", "You pry open the lid, $n.", "Die Heldin hebt den Deckel.");
+      await speaks(lineIds[0], crate, quest - 1, "gameobject");
+      await speaks(lineIds[1], crate, quest - 2, "gameobject");
+      await speaks(lineIds[2], crate - 1, quest - 3, "gameobject");
+    });
+
+    afterAll(async () => {
+      await db().query(`delete from "quest_line_speaker" where "lineId" = any($1::text[])`, [lineIds]);
+      await db().query(`delete from "quest_line" where "lineId" = any($1::text[])`, [lineIds]);
+    });
+
+    it("is the line it was handed in with, not a correction", async () => {
+      expect(await stateOf(sent("You pry open the lid, Index."))).toEqual({
+        kind: "known",
+        lineId: lineIds[0],
+        variant: 0,
+        misfiled: true,
+      });
+    });
+
+    it("finds a translation split by gender, whose lines have no speaker of their own", async () => {
+      const row = { ...sent("Die Heldin hebt den Deckel."), locale: "deDE" };
+      expect(await stateOf(row)).toMatchObject({ kind: "known", lineId: lineIds[4], misfiled: true });
+    });
+
+    it("stays a correction once somebody has decided it", async () => {
+      for (const status of ["accepted", "rejected"] as const) {
+        expect((await stateOf({ ...sent("You pry open the lid, $N."), status })).kind).toBe("changed");
+      }
+      expect((await stateOf({ ...sent("You pry open the lid, $N."), status: "new" })).kind).toBe("known");
+    });
+
+    it("stays a correction in other words, or from a speaker the quest does not start at", async () => {
+      expect((await stateOf(sent("Maps, hmm?"))).kind).toBe("changed");
+      expect((await stateOf(sent("You pry open the lid, $N.", { npc: `${crate - 1} Crate` }))).kind).toBe("changed");
+      expect((await stateOf(sent("You pry open the lid, $N.", { kind: "creature" }))).kind).toBe("changed");
+    });
+
+    it("stays a correction where the speaker ends the quest too", async () => {
+      await speaks(lineIds[2], crate, quest - 4, "gameobject");
+      try {
+        expect((await stateOf(sent("You pry open the lid, $N."))).kind).toBe("changed");
+      } finally {
+        await db().query(`delete from "quest_line_speaker" where "lineId" = $1 and "npcId" = $2`, [lineIds[2], crate]);
+      }
+    });
   });
 
   it("leaves a readables row naming no page missing", async () => {

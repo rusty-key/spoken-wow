@@ -9,7 +9,7 @@ import { gameOf } from "@/lib/teams/store";
 import { contributionIn, contributionItems, unknownContribution } from "@/lib/text-api/contributions";
 import { withToken } from "@/lib/text-api/guard";
 import { invalid } from "@/lib/text-api/respond";
-import { acceptOptions, decisionOf, fieldsOf, mismatch } from "@/lib/text-api/triage";
+import { acceptOptions, decisionOf, fieldsOf, MISFILED, mismatch } from "@/lib/text-api/triage";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +51,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (text !== undefined && row.status !== "new") return decided("only a contribution still new takes an edit of its text");
       const words = text === undefined ? row : { ...row, text: normaliseText(text) };
       const match = row.source === "readables" ? matchBook(words, await loadBookCorpus(game)) : undefined;
-      const changed = match ? match.kind === "correction" : (await lineStates(game, [words]))[0].kind === "changed";
+      const state = match ? undefined : (await lineStates(game, [words]))[0];
+      if (state?.kind === "known" && state.misfiled) return decided(MISFILED);
+      const changed = match?.kind === "correction" || state?.kind === "changed";
       const refused = mismatch(as, changed);
       if (refused) return refused;
       // The accept matches again under its lock, and refuses a page that gained text since this look.
