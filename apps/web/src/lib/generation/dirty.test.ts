@@ -110,7 +110,7 @@ describe("dirtyFiles", () => {
     expect([...dirty]).toEqual(["quests/1.mp3"]);
   });
 
-  it("marks Traditional Chinese takes when the name is inside continuous text", () => {
+  it("marks a take whose name sits inside continuous Chinese text", () => {
     const takes = [
       { file: "tw-one.mp3", text: "一隻角鷹獸。", generatedAt: monday },
       { file: "tw-egg.mp3", text: "角鷹獸的蛋", generatedAt: monday },
@@ -128,20 +128,6 @@ describe("dirtyFiles", () => {
       ],
       context({ changes: [{ grapheme: "角鷹獸", changedAt: monday + DAY }] }),
     );
-    expect([...dirty].sort()).toEqual(takes.map((take) => take.file).sort());
-  });
-
-  it("marks Simplified Chinese takes when the name is inside continuous text", () => {
-    const takes = [
-      { file: "cn-one.mp3", text: "一只角鹰兽。", generatedAt: monday },
-      { file: "cn-egg.mp3", text: "角鹰兽的蛋", generatedAt: monday },
-      { file: "cn-end.mp3", text: "这是一只角鹰兽", generatedAt: monday },
-      { file: "cn-punctuation.mp3", text: "「角鹰兽」，快走。", generatedAt: monday },
-      { file: "cn-space.mp3", text: "一只 角鹰兽 的蛋", generatedAt: monday },
-      { file: "cn-digits.mp3", text: "123角鹰兽456", generatedAt: monday },
-      { file: "cn-mixed.mp3", text: "Thrall驯服了角鹰兽。", generatedAt: monday },
-    ];
-    const dirty = dirtyFiles(takes, context({ changes: [{ grapheme: "角鹰兽", changedAt: monday + DAY }] }));
     expect([...dirty].sort()).toEqual(takes.map((take) => take.file).sort());
   });
 

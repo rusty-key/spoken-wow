@@ -51,8 +51,7 @@ export function fishRules(
 }
 
 const BEFORE = String.raw`(?<![\p{L}\p{N}'’])`;
-// No letter or digit, and no apostrophe leading into more of a name -- except a possessive, so
-// "Thrall's" is still Thrall.
+// An apostrophe may follow only as a possessive, so "Thrall's" is still Thrall.
 const AFTER = String.raw`(?![\p{L}\p{N}]|['’](?!s(?![\p{L}\p{N}]))\p{L})`;
 
 /**
@@ -61,8 +60,7 @@ const AFTER = String.raw`(?![\p{L}\p{N}]|['’](?!s(?![\p{L}\p{N}]))\p{L})`;
  * Longest grapheme first, so "Atal'Hakkar" wins over "Hakkar" where both would match. A
  * word boundary is no letter, digit or apostrophe touching the match: the apostrophe
  * because names are built with one, and neither "Kel" nor "Thuzad" is a word inside
- * "Kel'Thuzad". CJK edges are the exception, because CJK text has no spaces between words.
- * Case-insensitive, as the lexicon's own rules are.
+ * "Kel'Thuzad". Case-insensitive, as the lexicon's own rules are.
  */
 export function applyFishLexicon(text: string, rules: FishRule[]): string {
   return compileFishLexicon(rules)(text);

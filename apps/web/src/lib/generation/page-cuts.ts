@@ -4,6 +4,7 @@
  */
 import "server-only";
 
+import { CJK_CHARS } from "@/lib/cjk";
 import { decode, encodeMp3, RATE } from "@/lib/infill/audio";
 
 import { bare, type WordStart } from "./word-times";
@@ -14,7 +15,6 @@ const BITRATE = "192k";
 
 const SENTENCE_END = /[.!?…。！？:：]["'”’»)\]」』]*$/u;
 const LOWERCASE_START = /^[^\p{L}]*\p{Ll}/u;
-const CJK_CHARS = String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}`;
 const CJK = new RegExp(`[${CJK_CHARS}]`, "u");
 
 /**

@@ -15,6 +15,7 @@ import { normaliseText } from "@readables-tools/lib/text.mjs";
 
 import type { PoolClient } from "pg";
 
+import { CJK_CHARS } from "@/lib/cjk";
 import { db } from "@/lib/db";
 import type { Game } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
@@ -230,7 +231,7 @@ const SAME_WORDS = 0.6;
 
 // Compared by pairs of characters: these scripts leave out spaces or join endings to words, so
 // whole runs would share nothing over one changed ending.
-const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu;
+const UNSPACED = new RegExp(`[${CJK_CHARS}]+`, "gu");
 
 function wordsOf(text: string): Set<string> {
   const lower = text.toLowerCase();
