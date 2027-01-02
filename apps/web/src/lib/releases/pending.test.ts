@@ -229,6 +229,148 @@ describe("pendingChanges", () => {
     expect(pending.people).toEqual([{ id: null, name: null, count: 1 }]);
   });
 
+  describe("of quests", () => {
+    const LINE = "q:99000001:accept";
+
+    async function questTake(file: string, lineId: string) {
+      await asSystem.query(
+        `insert into "take" ("source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes", "createdAt", "teamId")
+         values ('quests', 'deDE', $1, $2, 1, true, 'generated', 1, $3, $4)`,
+        [file, lineId, after, de.team],
+      );
+    }
+
+    async function name(lang: string, text: string) {
+      await asSystem.query(
+        `insert into "entity_name" ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name")
+         values ('quest', '99000001', $1, 1, true, 'extracted', $2)`,
+        [lang, text],
+      );
+    }
+
+    beforeEach(async () => {
+      // An accepted contribution in another language keeps no title on its own row.
+      await asSystem.query(
+        `insert into "quest_line" ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+                                   "fileName", "text", "originalText", "generatable")
+         values ($1, 0, 'deDE', 1, true, 'contributed', 'accept', 99000001, 'pending-test-quest', 'Hallo.', 'Hello.', true)`,
+        [LINE],
+      );
+    });
+
+    afterEach(async () => {
+      await asSystem.query(`delete from "quest_line" where "questId" = 99000001`);
+      await asSystem.query(`delete from "entity_name" where "kind" = 'quest' and "entityId" = '99000001'`);
+    });
+
+    it("titles a line by its quest's name in the language, else in English", async () => {
+      await questTake("pending-test-quest", LINE);
+      await name("enUS", "The Wolf");
+      expect((await pendingChanges("quests", "deDE", CUTOFF)).changes[0]).toMatchObject({ title: "The Wolf", text: "Hallo." });
+      await name("deDE", "Der Wolf");
+      expect((await pendingChanges("quests", "deDE", CUTOFF)).changes[0]).toMatchObject({ title: "Der Wolf", text: "Hallo." });
+    });
+
+    it("reads the text of a line's take in one more voice", async () => {
+      await name("deDE", "Der Wolf");
+      await questTake("pending-test-quest-human-female-kid", `${LINE}~human-female-kid`);
+      expect((await pendingChanges("quests", "deDE", CUTOFF)).changes[0]).toMatchObject({ title: "Der Wolf", text: "Hallo." });
+    });
+
+    it("does not count a line's text change again when only one more voice of it was cut", async () => {
+      await questTake("pending-test-quest-human-female-kid", `${LINE}~human-female-kid`);
+      // The migrations log ignores of their own, which count too.
+      const { textChanges } = await pendingChanges("quests", "deDE", CUTOFF, { list: false });
+      await asSystem.query(
+        `insert into "activity" ("at", "lang", "kind", "source", "subject", "lineId", "detail", "teamId")
+         values ($1, 'deDE', 'text.edited', 'quests', 'pending-test-quest', $2, '{}', $3)`,
+        [after, LINE, de.team],
+      );
+      expect(await pendingChanges("quests", "deDE", CUTOFF, { list: false })).toMatchObject({ count: 1, textChanges });
+    });
+  });
+
+  describe("titles in the language", () => {
+    const ID = 99000002;
+    const PAGES = [`b:${ID}`, `b:${ID + 1}`];
+
+    async function sectionTake(section: string, lineId: string) {
+      await asSystem.query(
+        `insert into "take" ("source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes", "createdAt", "teamId")
+         values ($1, 'deDE', $2, $3, 1, true, 'generated', 1, $4, $5)`,
+        [section, `pending-test-${lineId}`, lineId, after, de.team],
+      );
+    }
+
+    async function name(kind: string, entityId: string, text: string) {
+      await asSystem.query(
+        `insert into "entity_name" ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name")
+         values ($1, $2, 'deDE', 1, true, 'extracted', $3)`,
+        [kind, entityId, text],
+      );
+    }
+
+    const titles = async (section: "places" | "readables" | "bosses") =>
+      (await pendingChanges(section, "deDE", CUTOFF)).changes.map((c) => c.title);
+
+    afterEach(async () => {
+      await asSystem.query(`delete from "entity_name" where "entityId" like '%99000002%' or "entityId" = 'z:pending-test-named'`);
+      await asSystem.query(`delete from "book_line" where "lineId" = any($1)`, [PAGES]);
+      await asSystem.query(`delete from "book_page" where "lineId" = any($1)`, [PAGES]);
+      await asSystem.query(`delete from "boss_line" where "bossId" = $1`, [ID]);
+      await asSystem.query(`delete from "boss" where "id" = $1`, [ID]);
+      await asSystem.query(`delete from "boss_instance" where "map" = $1`, [ID]);
+    });
+
+    it("names a place as the language does, else as its line does", async () => {
+      await sectionTake("places", "z:pending-test-named");
+      await asSystem.query(
+        `insert into "lore_line" ("lineId", "lang", "version", "isCurrent", "origin", "mapID", "kind", "name", "full", "short")
+         values ('z:pending-test-named', 'deDE', 1, true, 'translated', 1, 'zone', 'Elwynn Forest', 'Ein Wald.', '')`,
+      );
+      expect(await titles("places")).toEqual(["Elwynn Forest"]);
+      await name("zone", "z:pending-test-named", "Wald von Elwynn");
+      expect(await titles("places")).toEqual(["Wald von Elwynn"]);
+    });
+
+    it("names a boss and its instance, else shows the boss's key", async () => {
+      await asSystem.query(`insert into "boss_instance" ("map", "kind", "zone", "position") values ($1, 'dungeon', 1, 1)`, [ID]);
+      await asSystem.query(
+        `insert into "boss" ("id", "map", "key", "position", "encounterIds") values ($1, $1, 'edwin vancleef', 1, '{}')`,
+        [ID],
+      );
+      await asSystem.query(
+        `insert into "boss_line" ("bossId", "lang", "version", "isCurrent", "origin", "text") values ($1, 'deDE', 1, true, 'edited', 'Ein Dieb.')`,
+        [ID],
+      );
+      await sectionTake("bosses", `boss:${ID}:edwin vancleef`);
+      expect(await titles("bosses")).toEqual(["edwin vancleef"]);
+      await name("boss", String(ID), "Edwin van Cleef");
+      await name("instance", String(ID), "Die Todesminen");
+      expect(await titles("bosses")).toEqual(["Die Todesminen · Edwin van Cleef"]);
+    });
+
+    it("titles every page of a book by its owner's name, else by the page's title", async () => {
+      for (const [index, page] of PAGES.entries()) {
+        // Only the first page knows who owns the book.
+        await asSystem.query(
+          `insert into "book_page" ("lineId", "pageTextId", "bookId", "pageNumber", "ownerKind", "ownerIds")
+           values ($1, $2, $3, $4, $5, $6)`,
+          [page, ID + index, String(ID), index + 1, index ? null : "object", index ? null : [ID]],
+        );
+        await asSystem.query(
+          `insert into "book_line" ("lineId", "lang", "version", "isCurrent", "origin", "title", "text")
+           values ($1, 'deDE', 1, true, 'edited', 'A Dusty Tome', 'Seite.')`,
+          [page],
+        );
+        await sectionTake("readables", page);
+      }
+      expect(await titles("readables")).toEqual(["A Dusty Tome", "A Dusty Tome"]);
+      await name("gameobject", String(ID), "Ein staubiger Foliant");
+      expect(await titles("readables")).toEqual(["Ein staubiger Foliant", "Ein staubiger Foliant"]);
+    });
+  });
+
   it.each(["quests", "places", "readables", "bosses"] as const)("runs %s's text lookup", async (section) => {
     await asSystem.query(
       `insert into "take" ("source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes", "createdAt", "teamId")
