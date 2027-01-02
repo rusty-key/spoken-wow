@@ -1416,15 +1416,13 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
 
             cur.execute("""select "lineId", "broadcastTextId" from "gossip_broadcast"
                             order by 1, 2""")
-            broadcast_ids, chat_ids = {}, {}
+            broadcast_ids = {}
             for line_id, broadcast_id in cur.fetchall():
-                ids = chat_ids if line_id.startswith("f:") else broadcast_ids
-                ids.setdefault(line_id, []).append(broadcast_id)
+                broadcast_ids.setdefault(line_id, []).append(broadcast_id)
 
-            # A chat line has no text here, only the other files of its moment.
-            chat_speakers = {}
+            # For the aliases alone: a chat line's text is in FollowupText.lua.
             for (line_id, _variant), rows in _chat_speakers(cur).items():
-                chat_speakers.setdefault(line_id, []).extend(rows)
+                speakers.setdefault(line_id, []).extend(rows)
 
             cur.execute(
                 """select b."lang", b."broadcastTextId", b."text", b."text1"
@@ -1451,10 +1449,10 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
                               for kind, npc_id, race, gender, flavor in rows
                               for other in sexes.get((kind, npc_id), ()) if other != gender]
              for line_id, rows in speakers.items()}
-    tables = gossip_text_tables(shown, english, translations, natives, broadcast_ids,
+    greeting_ids = {line_id: ids for line_id, ids in broadcast_ids.items() if line_id.startswith("g:")}
+    tables = gossip_text_tables(shown, english, translations, natives, greeting_ids,
                                 broadcast_texts, ignored)
-    aliases = gossip_aliases({**speakers, **chat_speakers}, {**broadcast_ids, **chat_ids},
-                             ignored, merges)
+    aliases = gossip_aliases(speakers, broadcast_ids, ignored, merges)
     wordings = quest_wording_tables(quest_english, quest_translations, quest_natives, ignored)
     write_gossip_text(out_dir, tables, aliases, wordings)
     write_aliases_json(aliases_path, aliases)

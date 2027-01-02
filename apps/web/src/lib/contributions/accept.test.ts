@@ -2207,7 +2207,6 @@ describe("resolveContribution: a follow-up", { timeout: 20_000 }, () => {
     );
     const english = await keep(await sent(BASE_LANG, ENGLISH));
     expect((await writtenBy(english.id)).map((line) => [line.lineId, line.lang])).toEqual([[lineId, BASE_LANG]]);
-    expect((await writtenBy(minted.id)).map((line) => line.originalText)).toEqual([ENGLISH]);
   });
 
   it("never lands on a line merged into one of another voice", async () => {

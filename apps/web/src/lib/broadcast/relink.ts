@@ -5,7 +5,7 @@
  * (a Portuguese line, then the English one) is two lines. Relinking does two things:
  *
  *   1. gives each line without an id the lowest id whose text in one of the line's languages
- *      reads the same, in the form its speakers' sex shows (contributions/gossip.ts's rule).
+ *      reads the same, in the form its speakers' sex shows.
  *      A chat line gets every such id, since the line it duplicates can be named by any of them;
  *   2. merges duplicates: lines that speak one id, have the same speakers, and read the same in
  *      every language both have. Two greetings must share a language. Two chat lines need not:
@@ -23,8 +23,8 @@ import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
 import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
-import { FEMALE_FORM, lineRank, MALE_FORM, translateNewEnglish } from "@/lib/contributions/gossip";
-import { answersQuestMomentSql, followupFileName, momentOf, momentSql } from "@/lib/contributions/naming";
+import { FEMALE_FORM, lineRank, MALE_FORM } from "@/lib/contributions/gossip";
+import { answersQuestMomentSql, followupFileName, momentOf, momentSql, namedByIdSql, spokenSourceSql } from "@/lib/contributions/naming";
 import { tableOf } from "@/lib/tables";
 
 /**
@@ -34,10 +34,7 @@ import { tableOf } from "@/lib/tables";
 const SHOWN = `case when l."lang" = '${BASE_LANG}' then l."originalText"
                     when l."lineId" like 'f:%' then coalesce(l."localeText", l."text") else l."localeText" end`;
 
-const SPOKEN = `l."source" in ('gossip', 'followup', 'chatter')`;
-
-/** A chat line named by its BroadcastText id. Ten digits at most, so an all-digit text hash is not one. */
-const namedById = (lineId: string) => `${lineId} ~ '^f:[0-9]{1,10}:'`;
+const SPOKEN = spokenSourceSql(`l."source"`, `l."lineId" like 'f:%'`);
 
 /** `merges` is [merged line, the line it went into], without player-gender suffixes. */
 export type Relinked = { linked: number; merges: [string, string][] };
@@ -97,6 +94,8 @@ async function linkByText(
     `select b."lang", b."broadcastTextId", '${gender}' as "gender", unnest(gossip_readings(${form})) as "shown"
        from ${tableOf(game, "broadcast_text")} b
       where b."lang" in (select "lang" from line) and ($3::int[] is null or b."broadcastTextId" = any($3))`;
+  // Null for a greeting, which keeps its lowest id alone.
+  const everyChatId = `case when line."lineId" like 'f:%' then f."broadcastTextId" end`;
   const { rows } = await client.query<{ lineId: string }>(
     `with line as materialized (
        select l."lineId", l."lang", gossip_norm(${SHOWN}) as "shown",
@@ -106,7 +105,7 @@ async function linkByText(
         where l."isCurrent" and ${SPOKEN} and coalesce(${SHOWN}, '') <> ''
           and ($1::text[] is null or l."lineId" = any($1))
           and ($2::text is null or l."lang" = $2)
-          and case when l."lineId" like 'f:%' then not ${namedById(`l."lineId"`)}
+          and case when l."lineId" like 'f:%' then not ${namedByIdSql(`l."lineId"`)}
                    else not exists (select 1 from ${tableOf(game, "gossip_broadcast")} g where g."lineId" = l."lineId") end
      ),
      shown as materialized (
@@ -115,12 +114,11 @@ async function linkByText(
        ${forms("female", FEMALE_FORM)}
      )
      insert into ${tableOf(game, "gossip_broadcast")} ("lineId", "broadcastTextId", "matchedBy")
-     select m."lineId", m."broadcastTextId", 'text'
-       from (select distinct line."lineId", f."broadcastTextId", min(f."broadcastTextId") over (partition by line."lineId") as "lowest"
-               from line
-               join shown f on f."lang" = line."lang" and f."shown" = line."shown"
-                           and f."gender" = case when line."gender" = 'female' then 'female' else 'male' end) m
-      where m."lineId" like 'f:%' or m."broadcastTextId" = m."lowest"
+     select distinct on (line."lineId", ${everyChatId}) line."lineId", f."broadcastTextId", 'text'
+       from line
+       join shown f on f."lang" = line."lang" and f."shown" = line."shown"
+                   and f."gender" = case when line."gender" = 'female' then 'female' else 'male' end
+      order by line."lineId", ${everyChatId}, f."broadcastTextId"
      on conflict do nothing
      returning "lineId"`,
     [lineIds, lang, ids],
@@ -149,13 +147,14 @@ async function mergeDuplicates(
      spoken as materialized (
        select ${momentSql(`"lineId"`)} as "moment", "broadcastTextId" from ${tableOf(game, "gossip_broadcast")}
        union
-       select "moment", split_part("moment", ':', 2)::bigint from cur where ${namedById(`"moment"`)}
+       select "moment", split_part("moment", ':', 2)::bigint from cur where ${namedByIdSql(`"moment"`)}
      ),
      voices as materialized (
        select ${momentSql(`s."lineId"`)} as "moment",
               string_agg(distinct s."npcType" || ':' || s."npcId" || ':' || s."race" || ':' || s."gender", ',') as "sig"
          from ${tableOf(game, "quest_line_speaker")} s
-        where ${momentSql(`s."lineId"`)} in (select "moment" from spoken)
+        where (s."lineId" like 'g:%' or s."lineId" like 'f:%')
+          and ${momentSql(`s."lineId"`)} in (select "moment" from spoken)
         group by 1
      ),
      keyed as materialized (
@@ -170,26 +169,22 @@ async function mergeDuplicates(
         where ($1::text[] is null or x."moment" = any($1) or y."moment" = any($1))
           and left(x."moment", 2) = left(y."moment", 2)
           -- Two voices of one chat line: each has its own recording.
-          and not (${namedById(`x."moment"`)} and ${namedById(`y."moment"`)})
+          and not (${namedByIdSql(`x."moment"`)} and ${namedByIdSql(`y."moment"`)})
      ),
      same as (
        select p."a", p."b"
          from pairs p
          join cur ca on ca."moment" = p."a"
-         join cur cb on cb."moment" = p."b" and cb."lang" = ca."lang"
+         left join cur cb on cb."moment" = p."b" and cb."lang" = ca."lang"
         group by 1, 2
-       having bool_and(ca."shown" = cb."shown")
-       union all
-       select p."a", p."b"
-         from pairs p
-        where p."a" like 'f:%'
-          and not array(select "lang" from cur where "moment" = p."a")
-                  && array(select "lang" from cur where "moment" = p."b")
-          -- Words two named lines share say nothing of which one a line is; aliases tie it to both.
-          and not exists (select 1 from pairs o
-                           where o <> p
-                             and ((o."a" in (p."a", p."b") and ${namedById(`o."b"`)})
-                               or (o."b" in (p."a", p."b") and ${namedById(`o."a"`)})))
+       -- Null where the two share no language.
+       having coalesce(bool_and(ca."shown" = cb."shown"),
+                p."a" like 'f:%'
+                -- Words two named lines share say nothing of which one a line is; aliases tie it to both.
+                and not exists (select 1 from pairs o
+                                 where (o."a", o."b") <> (p."a", p."b")
+                                   and ((o."a" in (p."a", p."b") and ${namedByIdSql(`o."b"`)})
+                                     or (o."b" in (p."a", p."b") and ${namedByIdSql(`o."a"`)}))))
      )
      select s."a", s."b", ${created(`s."a"`)} as "aCreated", ${created(`s."b"`)} as "bCreated"
        from same s
@@ -220,12 +215,6 @@ function preferred({ a, b, aCreated, bCreated }: Pair): boolean {
 async function merge(game: Game, client: PoolClient, survivor: string, loser: string): Promise<void> {
   // The languages only the merged line has: its rows, over the survivor's id and file, with its
   // speakers in that language when the survivor has none there. Each keeps its own player-gender form.
-  const { rows: english } = await client.query<{ moment: string }>(
-    `select distinct ${momentSql(`"lineId"`)} as "moment" from ${tableOf(game, "quest_line")}
-      where (${answersQuestMomentSql(`"lineId"`, "$1")} or ${answersQuestMomentSql(`"lineId"`, "$2")})
-        and "lang" = '${BASE_LANG}' and "isCurrent"`,
-    [survivor, loser],
-  );
   const stem = survivor.startsWith("f:") ? followupFileName(survivor) : survivor.slice(2);
   const over = (lineId: string) => `$1 || substr(${lineId}, length($2) + 1)`;
   const { rows: copied } = await client.query<{ lang: string }>(
@@ -265,19 +254,12 @@ async function merge(game: Game, client: PoolClient, survivor: string, loser: st
       [survivor, loser, langs],
     );
   }
-  if (english.length === 1) {
-    const kept = (await client.query<{ lang: string }>(
-      `select distinct "lang" from ${tableOf(game, "quest_line")} where ${answersQuestMomentSql(`"lineId"`, "$1")} and "isCurrent"`,
-      [survivor],
-    )).rows.map((row) => row.lang).filter((lang) => !langs.includes(lang));
-    await translateNewEnglish(game, client, survivor, english[0].moment === survivor ? langs : kept);
-  }
   // An id a chat line is named by is its only one: a second would tie it to another named line.
   await client.query(
     `insert into ${tableOf(game, "gossip_broadcast")} ("lineId", "broadcastTextId", "matchedBy")
      select t."lineId", g."broadcastTextId", min(g."matchedBy")
        from (select distinct "lineId" from ${tableOf(game, "quest_line")}
-              where ${answersQuestMomentSql(`"lineId"`, "$1")} and "isCurrent" and not ${namedById(`"lineId"`)}) t
+              where ${answersQuestMomentSql(`"lineId"`, "$1")} and "isCurrent" and not ${namedByIdSql(`"lineId"`)}) t
       cross join ${tableOf(game, "gossip_broadcast")} g
       where ${answersQuestMomentSql(`g."lineId"`, "$2")}
       group by 1, 2
@@ -295,7 +277,7 @@ async function merge(game: Game, client: PoolClient, survivor: string, loser: st
     );
   }
   // Each form goes into the survivor's same one, or the one a survivor split otherwise has.
-  const { rows: gone } = await client.query<{ lineId: string }>(
+  await client.query(
     `insert into ${tableOf(game, "gossip_merge")} ("lineId", "mergedInto")
      select distinct l."lineId",
             (select t."lineId" from ${tableOf(game, "quest_line")} t
@@ -303,8 +285,7 @@ async function merge(game: Game, client: PoolClient, survivor: string, loser: st
               order by t."lineId" <> ${over(`l."lineId"`)}, t."lineId" limit 1)
        from ${tableOf(game, "quest_line")} l
       where ${answersQuestMomentSql(`l."lineId"`, "$2")} and l."isCurrent"
-     on conflict ("lineId") do update set "mergedInto" = excluded."mergedInto", "mergedAt" = now()
-     returning "lineId"`,
+     on conflict ("lineId") do update set "mergedInto" = excluded."mergedInto", "mergedAt" = now()`,
     [survivor, loser],
   );
   await client.query(
@@ -314,7 +295,8 @@ async function merge(game: Game, client: PoolClient, survivor: string, loser: st
   // A line merged earlier into the one merged now follows it.
   await client.query(
     `update ${tableOf(game, "gossip_merge")} m set "mergedInto" = n."mergedInto"
-       from ${tableOf(game, "gossip_merge")} n where m."mergedInto" = n."lineId" and n."lineId" = any($1::text[])`,
-    [gone.map((row) => row.lineId)],
+       from ${tableOf(game, "gossip_merge")} n
+      where m."mergedInto" = n."lineId" and ${answersQuestMomentSql(`n."lineId"`, "$1")}`,
+    [loser],
   );
 }

@@ -32,9 +32,9 @@ import os
 
 from tts_cli.build import escape_lua_string
 from tts_cli.giver_names import lua_string
-from tts_cli.naming import (followup_key, followup_stem_from_line_id, gossip_hash_from_line_id,
-                            gossip_stem_rank, quest_moment_stem, quest_stem_from_line_id,
-                            several_wordings)
+from tts_cli.naming import (filename_from_line_id, followup_key, gossip_hash_from_line_id,
+                            gossip_stem_rank, moment_of, quest_moment_stem, quest_stem_from_line_id,
+                            several_wordings, split_player_gender_prefix)
 
 #: Every client locale but English, whose text is the packs' own tables.
 CLIENT_LOCALES = ("deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW")
@@ -76,6 +76,20 @@ def broadcast_form(texts: tuple, gender: str) -> str:
     return (female or male) if gender == "female" else (male or female)
 
 
+def english_of(english: dict, line_id: str):
+    """The English a line translates, or None. Each language splits a line by player gender on its
+    own, so it is the English of the moment, whichever of its forms that has."""
+    moment = moment_of(line_id)
+    return next((english[form] for form in (line_id, moment, f"{moment}:m") if form in english), None)
+
+
+def holds(english: dict, line_id: str, original: str, text: str) -> bool:
+    """Whether a translation is still of the line's current English. One sent before the line had any
+    has its own words as its original, and is what the client shows whatever the English says."""
+    current = english_of(english, line_id)
+    return current is not None and original in (current, text)
+
+
 def gossip_text_tables(speakers: dict, english: dict, translations: dict, natives: dict,
                        broadcast_ids: dict, broadcast_texts: dict, ignored=()) -> dict:
     """{lang: {kind: {npc id: {client text: stem}}}} for every client locale.
@@ -93,10 +107,10 @@ def gossip_text_tables(speakers: dict, english: dict, translations: dict, native
     texts = {lang: {} for lang in CLIENT_LOCALES}
     for lang in CLIENT_LOCALES:
         for line_id, original, text in translations.get(lang, ()):
-            if english.get(line_id) == original:
+            if holds(english, line_id, original, text):
                 texts[lang].setdefault(line_id, []).append(("any", text))
         for line_id, text in natives.get(lang, {}).items():
-            if line_id not in english:
+            if english_of(english, line_id) is None:
                 texts[lang].setdefault(line_id, []).append(("any", text))
         forms = broadcast_texts.get(lang, {})
         for line_id, ids in broadcast_ids.items():
@@ -136,10 +150,10 @@ def quest_wording_tables(english: dict, translations: dict, natives: dict, ignor
     for lang in CLIENT_LOCALES:
         texts = {}
         for line_id, original, text in translations.get(lang, ()):
-            if english.get(line_id) == original:
+            if holds(english, line_id, original, text):
                 texts.setdefault(line_id, text)
         for line_id, text in natives.get(lang, {}).items():
-            if line_id not in english:
+            if english_of(english, line_id) is None:
                 texts.setdefault(line_id, text)
         moments = {}
         for line_id, text in texts.items():
@@ -157,9 +171,7 @@ DEFAULT_ALIASES_PATH = "corpus/gossip_aliases.json"
 
 def _spoken_stem(line_id: str) -> str:
     """A greeting's or a chat line's file without its player-gender prefix."""
-    if line_id.startswith("f:"):
-        return followup_stem_from_line_id(line_id)
-    return gossip_hash_from_line_id(line_id)
+    return split_player_gender_prefix(filename_from_line_id(line_id))[1]
 
 
 def _spoken_rank(line_id: str) -> int:
@@ -186,18 +198,17 @@ def gossip_aliases(speakers: dict, broadcast_ids: dict, ignored=(), merges=()) -
             continue
         stem = _spoken_stem(line_id)
         ranks[stem] = _spoken_rank(line_id)
-        carries = ranks[stem] == 0
         for _kind, _npc, race, gender, flavor in speakers.get(line_id, ()):
             for broadcast_id in ids:
                 moments.setdefault((line_id[0], broadcast_id, race, gender), set()).add(
-                    (stem, flavor, carries))
+                    (stem, flavor))
 
     aliases = {}
     for members in moments.values():
-        for stem, flavor, carries in members:
-            for other, other_flavor, other_carries in members:
+        for stem, flavor in members:
+            for other, other_flavor in members:
                 if other != stem and (flavor == other_flavor
-                                      or not (carries and other_carries)):
+                                      or ranks[stem] or ranks[other]):
                     key = (ranks[other], other_flavor != flavor, other)
                     aliases.setdefault(stem, {})[other] = min(
                         key, aliases.get(stem, {}).get(other, key))

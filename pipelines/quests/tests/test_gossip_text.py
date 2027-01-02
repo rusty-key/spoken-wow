@@ -66,6 +66,16 @@ def test_ignored_lines_and_quotes():
     assert result["deDE"]["creature"] == {3: {"Sagt 'Hallo'. Ja.": HASH}}
 
 
+def test_a_greeting_s_translation_split_by_player_gender_is_matched_to_the_plain_english():
+    template = "Hallo, $gFreund:Freundin;."
+    sides = [f"g:{HASH}:{g}" for g in ("m", "f")]
+    result = tables(speakers={**SPEAKERS, **{side: SPEAKERS[f"g:{HASH}"] for side in sides}},
+                    english={f"g:{HASH}": "Hello."},
+                    translations={"deDE": [(side, "Hello.", template) for side in sides]},
+                    natives={"deDE": {side: "Hello." for side in sides}})
+    assert result["deDE"]["creature"] == {3: {template: HASH}}
+
+
 def test_aliases_tie_one_moment_s_stems():
     speakers = {**SPEAKERS,
                 f"g:{'d' * 32}": [("creature", 4, "orc", "male", "standard")],

@@ -85,7 +85,7 @@ import {
 } from "./naming";
 import { droppedTokens, type ReadLine } from "./dropped-tokens";
 import { pickedLines } from "./english-line";
-import { recordBroadcast, resolveGossip, spokenIdentity, translateNewEnglish, type FollowupQuest, type GossipPlan } from "./gossip";
+import { recordBroadcast, resolveGossip, spokenIdentity, type FollowupQuest, type GossipPlan } from "./gossip";
 import { noVoice } from "./speaker";
 import { correctionNote, noteFor, pageNotes } from "./notes";
 import { CONTRIBUTION_COLUMNS, observationMeta, REJECT_REASON_MAX, type Contribution } from "./store";
@@ -1391,7 +1391,6 @@ async function acceptGossip(
         { ...prepared.identity, playerGender: null, originalText: prepared.text },
         prepared.text, BASE_LANG,
       );
-      await translateNewEnglish(game, client, prepared.identity.lineId);
       await insertSpeaker(game, client, {
         lineId: prepared.identity.lineId, variant: 0, lang: BASE_LANG, speaker: prepared.speaker, contributionId: contribution.id,
       });

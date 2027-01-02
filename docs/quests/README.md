@@ -1835,8 +1835,8 @@ files list each one with `[AllowLoadTextLocale <lang>]` (a per-file directive fr
 the client loads only its own. The classic `.toc` files load `Gossip/Gossip.xml`,
 which lists all nine (about 14 MiB, 2 MiB of it ever built).
 `make quests-export-gossip-text` writes them (`tts_cli/gossip_text.py`) from three sources: a
-translation row while it translates the line's current English, the line's own text when it has
-no English, and `broadcast_text` in that language for each id the line has, in the form the
+translation row while it translates the line's current English or was sent before there was any,
+the line's own text when it has no English, and `broadcast_text` in that language for each id the line has, in the form the
 speaker's sex shows. Rerun it after an `import-locale`, a cache upload or a relink.
 
 New gossip lines get two more id forms (`tts_cli/naming.py`), for lines with no English to hash:
@@ -1869,10 +1869,12 @@ stay apart, and the explorer's Quest / broadcast column links each to the others
 Lines said in chat are relinked too, among themselves and never with a greeting. One named
 `f:{md5}` or `f:{lang}-{md5}` is linked to every id its words have, since the line it duplicates can
 be named by any of them. It merges even when the two share no language: `FollowupLookup` files a
-chat line under its id or its hash, so a pack with one of the two would miss the other. Two voices
-of one id, `f:{id}:{voice}`, never merge. `Gossip/Aliases.lua` and `corpus/gossip_aliases.json`
-carry the chat lines' aliases with the greetings'. To run
-it over every line, use `apps/web/scripts/relink-gossip.mts`; `--dry-run` lists what it would merge.
+chat line under its id or its hash, so a pack with one of the two would miss the other. With no
+language shared it merges only when its words name one such line; otherwise aliases tie it to each.
+Two voices of one id, `f:{id}:{voice}`, never merge. `Gossip/Aliases.lua` and `corpus/gossip_aliases.json`
+carry the chat lines' aliases with the greetings'.
+
+To run relinking over every line, use `apps/web/scripts/relink-gossip.mts`; `--dry-run` lists what it would merge.
 
 #### A quest moment in more than one wording
 

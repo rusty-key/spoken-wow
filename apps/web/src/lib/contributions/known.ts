@@ -188,7 +188,7 @@ async function spokenTexts(
     `select distinct m."locale", m."npcId", m."followup", l."lineId", l."variant",
             coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text"
        from unnest($1::text[], $2::int[], $4::boolean[]) as m ("locale", "npcId", "followup")
-       join ${tableOf(game, "quest_line_speaker")} s on s."npcId" = m."npcId"
+       join ${tableOf(game, "quest_line_speaker")} s on s."npcId" = m."npcId" and (s."lineId" like 'g:%' or s."lineId" like 'f:%')
        join ${tableOf(game, "quest_line")} l
          on ${answersQuestMomentSql(`l."lineId"`, momentSql(`s."lineId"`))} and l."variant" = s."variant"
         and l."lang" = m."locale" and l."isCurrent" and ${spokenSourceSql(`l."source"`, `m."followup"`)}`,

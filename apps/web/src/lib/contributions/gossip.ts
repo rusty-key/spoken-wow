@@ -68,7 +68,7 @@ export type FollowupQuest = Pick<LineIdentity, "questId" | "questTitle">;
 
 /** A moment, its player-gender forms as one, as resolution sees it. */
 export type MomentLine = {
-  /** One of its lines: the plain one wherever its preferred language has that. */
+  /** English's line where it has one, else the contribution's language's. */
   lineId: string;
   hasEnglish: boolean;
   hasLang: boolean;
@@ -202,7 +202,7 @@ function followupsByText(game: Game, q: Queryable, lang: Lang, text: string, spe
   );
 }
 
-/** Greetings that speak a BroadcastText id. */
+/** Greetings that speak a BroadcastText id. Chat lines share the table. */
 export function linesByBroadcast(game: Game, q: Queryable, broadcastTextId: number, lang: Lang, speaker: GossipSpeaker) {
   return momentLines(
     game,
@@ -317,7 +317,6 @@ export async function resolveGossip(
   const ids = await broadcastIdsFor(game, q, lang, text, speaker.gender);
   if (followup) {
     const [line] = ids.length ? await followupsByBroadcast(game, q, ids, lang, speaker) : [];
-    // The line's own id or its link already names the BroadcastText id.
     if (line) return plan(line, null);
     return { kind: "line", identity: mintedIdentity(lang, text, speaker, ids[0] ?? null, followup), broadcastTextId: null };
   }
@@ -327,27 +326,6 @@ export async function resolveGossip(
     if (line) return plan(line, broadcastTextId);
   }
   return { kind: "line", identity: mintedIdentity(lang, text, speaker, broadcastTextId), broadcastTextId };
-}
-
-/**
- * Files a moment's rows in `langs`, or in every language but English, as translations of the English
- * it just got. A row written before there was any holds its own words as its original, and the
- * exports drop a translation of other English than the current one.
- */
-export async function translateNewEnglish(
-  game: Game,
-  q: Queryable,
-  moment: string,
-  langs: string[] | null = null,
-): Promise<void> {
-  await q.query(
-    `update ${tableOf(game, "quest_line")} l
-        set "originalText" = (select e."originalText" from ${tableOf(game, "quest_line")} e
-                               where ${answersQuestMomentSql(`e."lineId"`, "$1")} and e."lang" = $2 and e."isCurrent"
-                               order by e."lineId" <> l."lineId", length(e."lineId"), e."lineId" desc limit 1)
-      where ${answersQuestMomentSql(`l."lineId"`, "$1")} and l."lang" <> $2 and ($3::text[] is null or l."lang" = any($3))`,
-    [moment, BASE_LANG, langs],
-  );
 }
 
 /** Record that a line speaks an id, found by its words. */

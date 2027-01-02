@@ -3,13 +3,10 @@
 FollowupLines.lua has only the world DB's English scripts, so a client in another language, or a
 line a player sent in, would match nothing there. Each line's key must be the one the packs'
 FollowupLookup files it under (naming.followup_key), or the addon finds no sound for it.
-
-Each language splits a line by player gender on its own, so a translation is set against the
-English of its moment, whichever of its forms that has.
 """
 import os
 
-from tts_cli.gossip_text import CLIENT_LOCALES, broadcast_form
+from tts_cli.gossip_text import CLIENT_LOCALES, broadcast_form, english_of, holds
 from tts_cli.lua import lua_key, lua_value
 from tts_cli.naming import followup_key, moment_of, split_voice
 
@@ -42,18 +39,14 @@ def followup_texts(speakers: dict, english: dict, translations: dict, natives: d
     chatter         the line ids English has as NPC chat with no quest, which ChatterLines.lua
                     lists for an English client; here they would play twice
     """
-    def original(line_id):
-        moment = moment_of(line_id)
-        return next((english[form] for form in (line_id, moment, f"{moment}:m") if form in english), None)
-
     texts = {ENGLISH: {line_id: [text] for line_id, text in english.items() if line_id not in chatter}}
     for lang in CLIENT_LOCALES:
         found = texts.setdefault(lang, {})
-        for line_id, translated, text in translations.get(lang, ()):
-            if original(line_id) == translated:
+        for line_id, original, text in translations.get(lang, ()):
+            if holds(english, line_id, original, text):
                 found.setdefault(line_id, []).append(text)
         for line_id, text in natives.get(lang, {}).items():
-            if original(line_id) is None:
+            if english_of(english, line_id) is None:
                 found.setdefault(line_id, []).append(text)
 
     out = {}

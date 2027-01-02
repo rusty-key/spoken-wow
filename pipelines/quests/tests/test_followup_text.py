@@ -59,6 +59,12 @@ def test_a_translation_split_by_player_gender_is_matched_to_the_plain_english():
     assert texts(speakers, english, {"koKR": rows}, ignored={"f:9:orc-male"}) == {}
 
 
+def test_words_sent_before_the_line_had_english_are_kept():
+    english = {"f:9:orc-male": "Go."}
+    assert texts(english=english, translations={"koKR": [("f:9:orc-male", "가라.", "가라.")]})["koKR"] == {
+        10: [(5, 9, "가라.")]}
+
+
 def test_a_line_english_has_as_npc_chat_is_listed_for_every_client_but_english():
     english = {"f:9:orc-male": "Go."}
     found = texts(english=english, translations={"koKR": [("f:9:orc-male", "Go.", "가라.")]}, chatter={"f:9:orc-male"})
