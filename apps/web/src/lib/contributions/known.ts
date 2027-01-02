@@ -187,14 +187,15 @@ async function spokenTexts(
 ): Promise<Map<string, CorpusText[]>> {
   const found = new Map<string, CorpusText[]>();
   if (pairs.length === 0) return found;
-  // A line's speakers voice it in every language, whichever language wrote them.
+  // A line's speakers voice it in every language, whichever language wrote them, and in every
+  // player-gender form: a translation can split where the English its speakers are on does not.
   const { rows } = await db().query<{ locale: string; npcId: number; followup: boolean; lineId: string; variant: number; text: string }>(
     `select distinct m."locale", m."npcId", m."followup", l."lineId", l."variant",
             ${shownTextSql("$3")} as "text"
        from unnest($1::text[], $2::int[], $4::boolean[]) as m ("locale", "npcId", "followup")
-       join ${tableOf(game, "quest_line_speaker")} s on s."npcId" = m."npcId"
+       join ${tableOf(game, "quest_line_speaker")} s on s."npcId" = m."npcId" and (s."lineId" like 'g:%' or s."lineId" like 'f:%')
        join ${tableOf(game, "quest_line")} l
-         on l."lineId" = s."lineId" and l."variant" = s."variant"
+         on ${answersQuestMomentSql(`l."lineId"`, momentSql(`s."lineId"`))} and l."variant" = s."variant"
         and l."lang" = m."locale" and l."isCurrent" and ${spokenSourceSql(`l."source"`, `m."followup"`)}`,
     [pairs.map((p) => p.locale), pairs.map((p) => p.npcId), BASE_LANG, pairs.map((p) => p.followup)],
   );

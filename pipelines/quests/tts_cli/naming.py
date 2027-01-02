@@ -79,6 +79,8 @@ BARKS = "barks"
 CHATTER = "chatter"
 #: The sources named after their broadcast_text id and voice: f:{broadcastTextId}:{voice}.
 BROADCAST_SOURCES = frozenset({FOLLOWUP, CHATTER})
+#: The sounds/ folders whose files GossipAliases ties together (gossip_text.gossip_aliases).
+ALIASED_FOLDERS = frozenset({"gossip", FOLLOWUP})
 
 
 def bark_type(race: str, gender: str, flavor: str | None) -> str:

@@ -192,6 +192,14 @@ def test_a_gossip_voice_uses_one_reachable_alias_for_every_player_gender():
     ]
 
 
+def test_a_follow_up_recorded_under_an_alias_in_the_npc_s_voice_plays_that_file():
+    row = line(5, "human-male-official", line_id="f:9:human-male-official", file_name="9-human-male-official",
+               source="followup")
+    stems = stored_stems(["followup/fdeDE-local-human-male-warrior.ogg"])
+    voiced = with_voice_files({"lines": [row], "npcs": CORPUS["npcs"]}, stems, {"9-human-male-official": ["fdeDE-local"]})
+    assert build_tables(voiced)["followup_lookups"][1] == {5: {9: "fdeDE-local-human-male-warrior"}}
+
+
 def test_a_gendered_greeting_keeps_one_file_for_both_players_until_both_have_the_voice():
     rows = [line(5, "human-male-official", line_id="g:abc:m", file_name="m-abc", source="gossip"),
             line(5, "human-male-official", line_id="g:abc:f", file_name="f-abc", source="gossip")]

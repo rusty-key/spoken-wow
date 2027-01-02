@@ -38,7 +38,7 @@ from tts_cli.corpus import (DEFAULT_CORPUS_PATH, GENERIC_TYPES, NO_VOICE, SCHEMA
                             load_corpus, write_corpus)
 from tts_cli.flavors import fallback_flavors, is_model_voice
 from tts_cli.games import CLASSIC, DEFAULT_GAME, RETAIL, Tables, team_tables
-from tts_cli.naming import moment_of, moment_sql
+from tts_cli.naming import BROADCAST_SOURCES, CHATTER, FOLLOWUP, moment_of, moment_sql
 from tts_cli.npc_bodies import body_name
 from tts_cli.retail_corpus import build_number, load_retail, refuse_retail
 
@@ -1357,6 +1357,24 @@ def _client_texts(cur, sources, locales):
     return english, translations, natives
 
 
+def _chat_speakers(cur):
+    """{(lineId, variant): [(npcType, npcId, race, gender, flavor), ...]} of every current line said
+    in chat, by moment: a language that split a line by player gender has no speakers under its own
+    ids. Two quests can share a line, each a variant with its own speakers."""
+    cur.execute(
+        f"""select distinct l."lineId", l."variant", s."npcType", s."npcId", s."race", s."gender", s."flavor"
+              from "quest_line" l
+              join "quest_line_speaker" s
+                on s."variant" = l."variant"
+               and {moment_sql('s."lineId"')} = {moment_sql('l."lineId"')}
+             where l."isCurrent" and l."source" = any(%s) and s."lineId" like 'f:%%'""",
+        (list(BROADCAST_SOURCES),))
+    speakers = {}
+    for line_id, variant, *speaker in cur.fetchall():
+        speakers.setdefault((line_id, variant), []).append(tuple(speaker))
+    return speakers
+
+
 def export_gossip_text(out_dir, aliases_path, verbose=True):
     """Every client locale's gossip text, and the moments' aliases -> the addon's Gossip/.
 
@@ -1402,11 +1420,16 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
             for line_id, broadcast_id in cur.fetchall():
                 broadcast_ids.setdefault(line_id, []).append(broadcast_id)
 
+            # For the aliases alone: a chat line's text is in FollowupText.lua.
+            for (line_id, _variant), rows in _chat_speakers(cur).items():
+                speakers.setdefault(line_id, []).extend(rows)
+
             cur.execute(
                 """select b."lang", b."broadcastTextId", b."text", b."text1"
                      from "broadcast_text" b
                     where b."lang" = any(%s)
-                      and b."broadcastTextId" in (select "broadcastTextId" from "gossip_broadcast")""",
+                      and b."broadcastTextId" in (select "broadcastTextId" from "gossip_broadcast"
+                                                   where "lineId" like 'g:%%')""",
                 (list(CLIENT_LOCALES),))
             broadcast_texts = {}
             for lang, broadcast_id, text, text1 in cur.fetchall():
@@ -1426,7 +1449,8 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
                               for kind, npc_id, race, gender, flavor in rows
                               for other in sexes.get((kind, npc_id), ()) if other != gender]
              for line_id, rows in speakers.items()}
-    tables = gossip_text_tables(shown, english, translations, natives, broadcast_ids,
+    greeting_ids = {line_id: ids for line_id, ids in broadcast_ids.items() if line_id.startswith("g:")}
+    tables = gossip_text_tables(shown, english, translations, natives, greeting_ids,
                                 broadcast_texts, ignored)
     aliases = gossip_aliases(speakers, broadcast_ids, ignored, merges)
     wordings = quest_wording_tables(quest_english, quest_translations, quest_natives, ignored)
@@ -1451,18 +1475,22 @@ def export_followup_text(out_path, verbose=True):
     conn = connect()
     try:
         with conn, conn.cursor() as cur:
-            # The site writes a line's speakers for the first language to have it, so they are
-            # read whichever language that was.
-            cur.execute(
-                """select distinct l."lineId", l."questId", s."npcId", s."gender"
-                     from "quest_line" l
-                     join "quest_line_speaker" s using ("lineId", "variant", "lang")
-                    where l."isCurrent" and l."source" = 'followup' and s."npcType" = 'creature'""")
+            # A line English has as NPC chat is a follow-up in the language a player heard it after
+            # a quest in, so any language's row makes it one.
+            cur.execute("""select distinct "lineId", "variant", "questId" from "quest_line"
+                            where "isCurrent" and "source" = %s""", (FOLLOWUP,))
+            quests = cur.fetchall()
+            spoken = _chat_speakers(cur)
             speakers = {}
-            for line_id, *speaker in cur.fetchall():
-                speakers.setdefault(line_id, []).append(tuple(speaker))
+            for line_id, variant, quest in quests:
+                speakers.setdefault(line_id, []).extend(
+                    (quest, npc, gender) for kind, npc, _race, gender, _flavor in spoken.get((line_id, variant), ())
+                    if kind == "creature")
 
-            english, translations, natives = _client_texts(cur, ("followup",), CLIENT_LOCALES)
+            english, translations, natives = _client_texts(cur, tuple(BROADCAST_SOURCES), CLIENT_LOCALES)
+            cur.execute("""select "lineId" from "quest_line"
+                            where "isCurrent" and "source" = %s and "lang" = %s""", (CHATTER, LANG))
+            chatter = {line_id for line_id, in cur.fetchall()}
 
             ids = sorted({key for key in map(followup_key, speakers) if isinstance(key, int)})
             cur.execute(
@@ -1476,7 +1504,7 @@ def export_followup_text(out_path, verbose=True):
         conn.close()
 
     tables = followup_texts(speakers, english, translations, natives, broadcast_texts,
-                            ignored_line_ids())
+                            ignored_line_ids(), chatter)
     write_followup_text(out_path, tables)
     if verbose:
         for lang, by_npc in sorted(tables.items()):

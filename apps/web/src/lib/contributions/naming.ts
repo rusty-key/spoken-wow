@@ -178,6 +178,14 @@ export function followupVoice(lineId: string): string | null {
 }
 
 /**
+ * followupVoice in SQL: whether a `lineId` column holds a chat line named by its BroadcastText id. Ten
+ * digits at most, so an all-digit text hash with a player-gender suffix is not one.
+ */
+export function namedByIdSql(column: string): string {
+  return `${column} ~ '^f:[0-9]{1,10}:'`;
+}
+
+/**
  * Whether a line is one a greeting can be, or with `followup` true, one a follow-up can be. NPC chat
  * counts as a follow-up's: it shares the ids, and the player's client cannot tell which it heard.
  */

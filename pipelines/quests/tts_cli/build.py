@@ -18,7 +18,7 @@ from tts_cli.games import DEFAULT_GAME, INTERFACES
 from tts_cli.ignores import ignored_files, wordless
 from tts_cli.length_table import write_sound_length_table_lua
 from tts_cli.lua import lua_global, lua_string, lua_value
-from tts_cli.naming import (BROADCAST_SOURCES, every_line, followup_key, followup_stem_from_line_id,
+from tts_cli.naming import (BROADCAST_SOURCES, every_line, followup_key,
                             gossip_hash_from_line_id, moment_of, quest_moment_stem,
                             quest_stem_from_line_id, several_wordings, split_player_gender_prefix,
                             split_voice, subfolder_from_line_id, variant_file_name)
@@ -303,7 +303,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
         # (Chatter.lua) finds its recordings in the same table.
         if line["source"] in BROADCAST_SOURCES:
             key = followup_key(line["lineId"])
-            stem = followup_stem_from_line_id(line["lineId"])
+            # From the file, not the id: a voice recorded under an alias has the alias's name.
+            stem = split_player_gender_prefix(line["fileName"])[1]
             # The tables hold one file per speaker and broadcast, and a second voice's would hide
             # the takes of the line English has.
             if not native:

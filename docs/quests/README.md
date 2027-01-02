@@ -1502,17 +1502,24 @@ is compared only with what is said in chat (`followup` and `chatter` lines), so 
 greeting of the same words stays a line of its own, and **Pick the English line** offers those
 lines too. Three things differ:
 
-- Its BroadcastText id is part of its own id, so nothing is recorded in `gossip_broadcast`.
+- Its BroadcastText id is part of its own id, so accepting it records nothing in
+  `gossip_broadcast`. Only a line minted before its id was known gets a row there, from relinking.
 - A new line is `f:{broadcastTextID}:{voice}` when BroadcastText has its words, else `f:{md5}` in
   English and `f:{lang}-{md5}` in another language, the md5 a greeting's. Its file is `f{md5}` or
   `f{lang}-{md5}`, because the addon looks files up by bare name and a greeting of the same words is
   `{md5}`.
-- The line is listed under the quest it was said after.
+- The line is listed under the quest it was said after. Where English has the line as NPC chat with
+  no quest (`chatter`), the accepted language's row is still a `followup` of that quest: World
+  Chatter matches English only, so the line reaches other clients through `FollowupText.lua`.
 
 The pack build files a line named `f:{md5}` or `f:{lang}-{md5}` in `FollowupLookup` under `{md5}` or
 `{lang}-{md5}`, where one with a BroadcastText id is under the id. `make quests-export-followup-text`
 (`tts_cli/followup_text.py`) writes every follow-up's words in each client language, with that key, to
 `addons/Spoken_Quests/FollowupText.lua` for the addon to match.
+
+A greeting or a follow-up is matched by its moment, without the `:m`/`:f` of a text that branches on
+the player's gender. Each language splits on its own, so a translation can be two lines where the
+English, and the speakers written to it, are one. A new speaker of a split line is added to both.
 
 #### Who is speaking
 
@@ -1837,8 +1844,8 @@ files list each one with `[AllowLoadTextLocale <lang>]` (a per-file directive fr
 the client loads only its own. The classic `.toc` files load `Gossip/Gossip.xml`,
 which lists all nine (about 14 MiB, 2 MiB of it ever built).
 `make quests-export-gossip-text` writes them (`tts_cli/gossip_text.py`) from three sources: a
-translation row while it translates the line's current English, the line's own text when it has
-no English, and `broadcast_text` in that language for each id the line has, in the form the
+translation row while it translates the line's current English or was sent before there was any,
+the line's own text when it has no English, and `broadcast_text` in that language for each id the line has, in the form the
 speaker's sex shows. Rerun it after an `import-locale`, a cache upload or a relink.
 
 New gossip lines get two more id forms (`tts_cli/naming.py`), for lines with no English to hash:
@@ -1866,8 +1873,17 @@ then the older. It takes the other's languages it lacks. The other's rows stop b
 `gossip_merge` (migration 0068) records where it went. Its file is never renamed: it becomes an
 alias of the line kept, so its takes still play, `corpus/gossip_aliases.json` tells the pack build
 to ship them, and a link to it shows the line kept. Lines of one moment that read differently
-stay apart, and the explorer's Quest / broadcast column links each to the others as "same moment". To run
-it over every line, use `apps/web/scripts/relink-gossip.mts`; `--dry-run` lists what it would merge.
+stay apart, and the explorer's Quest / broadcast column links each to the others as "same moment".
+
+Lines said in chat are relinked too, among themselves and never with a greeting. One named
+`f:{md5}` or `f:{lang}-{md5}` is linked to every id its words have, since the line it duplicates can
+be named by any of them. It merges even when the two share no language: `FollowupLookup` files a
+chat line under its id or its hash, so a pack with one of the two would miss the other. With no
+language shared it merges only when its words name one such line; otherwise aliases tie it to each.
+Two voices of one id, `f:{id}:{voice}`, never merge. `Gossip/Aliases.lua` and `corpus/gossip_aliases.json`
+carry the chat lines' aliases with the greetings'.
+
+To run relinking over every line, use `apps/web/scripts/relink-gossip.mts`; `--dry-run` lists what it would merge.
 
 #### A quest moment in more than one wording
 
