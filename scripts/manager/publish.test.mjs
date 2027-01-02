@@ -8,7 +8,7 @@ import { pointerText } from "../lib/clip-pointer.mjs";
 import { generateKeys, openJson, sealJson, sha256Text } from "./sign.mjs";
 import { ConflictError, memoryStore } from "./store.mjs";
 import { MIN_SPOKEN_TEAM } from "../lib/packs.mjs";
-import { compareVersions, delist, IMMUTABLE, INDEX_CACHE, latestSpokenRelease, minSpokenFor, promote, publish } from "./publish.mjs";
+import { compareVersions, delist, IMMUTABLE, INDEX_CACHE, latestSpokenRelease, minSpokenFor, PREVIEW_INDEX, promote, publish, withdraw } from "./publish.mjs";
 
 const keys = generateKeys();
 const minSpoken = { quests: "3.0.0", places: "3.0.0", readables: "3.0.0" };
@@ -1043,4 +1043,80 @@ test("a Retail pack never takes a Classic folder, nor a Classic pack a Retail on
   await assert.rejects(run(other, retailDist({ "s/1.ogg": "eins" }), { packs: retailPacks, now: new Date("2026-10-20T00:00:00Z") }), /is a Classic pack on the channel/);
   const { staged } = await run(memoryStore(), retailDist(), { packs: retailPacks, stage: true, now: later });
   await assert.rejects(promoting(other, staged), /is a Classic pack on the channel/);
+});
+
+// The Preview channel: a release a site owner staged for the Managers that read index-preview.json.
+const previewed = (store) => openJson(store.objects.get(PREVIEW_INDEX).body.toString(), keys.publicKey).value;
+const needing = (spoken) => ({ minSpoken: { ...minSpoken, places: spoken }, preview: true, stage: undefined });
+
+test("a preview lists the pack for the Preview channel alone, though its Spoken is not out", async () => {
+  const store = await legacyChannel();
+  const before = indexBytes(store);
+  const { staged } = await stage(store, { "s/1.ogg": "eins" }, needing("3.1.0"));
+  assert.deepEqual(indexBytes(store), before);
+  const entry = previewed(store).packs[stimmenFolder];
+  assert.equal(entry.rev, staged.packs[stimmenFolder].rev);
+  assert.ok(!("baseRev" in entry));
+  assert.deepEqual(previewed(store).languages, { deDE: GERMAN[0] });
+  assert.equal(staged.preview, true);
+});
+
+test("promoting a preview waits for the stable Spoken, then lists the same files and ends the preview", async () => {
+  const store = await legacyChannel();
+  const { staged } = await stage(store, { "s/1.ogg": "eins" }, needing("3.1.0"));
+  const before = indexBytes(store);
+  await assert.rejects(promoting(store, staged, { latestSpoken: async () => "3.0.0" }), /needs Spoken 3\.1\.0, but the latest release is 3\.0\.0/);
+  assert.deepEqual(indexBytes(store), before);
+  assert.ok(previewed(store).packs[stimmenFolder]);
+  await promoting(store, staged, { latestSpoken: async () => "3.1.0" });
+  assert.equal(indexV2(store).packs[stimmenFolder].manifestSha256, staged.packs[stimmenFolder].manifestSha256);
+  assert.deepEqual(previewed(store).packs, {});
+});
+
+test("withdrawing takes off the release it names, and not a newer preview of the pack", async () => {
+  const store = await legacyChannel();
+  const withdrawing = (staged) => withdraw({ store, signingKey: keys.privateKey, staged, log: quiet, now: new Date("2026-10-22T00:00:00Z") });
+  const first = await stage(store, { "s/1.ogg": "eins" }, needing("3.0.0"));
+  const second = await stage(store, { "s/1.ogg": "zwei" }, { ...needing("3.0.0"), now: new Date("2026-10-21T00:00:00Z") });
+  assert.deepEqual(await withdrawing(first.staged), { withdrawn: [] });
+  assert.equal(previewed(store).packs[stimmenFolder].rev, second.staged.packs[stimmenFolder].rev);
+  assert.deepEqual(await withdrawing(second.staged), { withdrawn: [stimmenFolder] });
+  assert.deepEqual(previewed(store).packs, {});
+});
+
+test("a release ends the preview of every pack it builds, whether or not the pack changed", async () => {
+  for (const clip of ["zwei", "live"]) {
+    const store = await legacyChannel();
+    const first = await stage(store, { "s/1.ogg": "live" });
+    await promoting(store, first.staged);
+    await stage(store, { "s/1.ogg": "test" }, { ...needing("3.0.0"), now: new Date("2026-10-21T00:00:00Z") });
+    assert.ok(previewed(store).packs[stimmenFolder]);
+    await stage(store, { "s/1.ogg": clip }, { stage: false, now: new Date("2026-10-22T00:00:00Z") });
+    assert.deepEqual(previewed(store).packs, {}, clip);
+  }
+});
+
+test("any staging of a pack takes its older preview off, though it matches the released files, and a dry run does not", async () => {
+  const store = await legacyChannel();
+  const first = await stage(store, { "s/1.ogg": "live" });
+  await promoting(store, first.staged);
+  const now = new Date("2026-10-22T00:00:00Z");
+  for (const [clip, as] of [["live", needing("3.0.0")], ["live", {}], ["zwei", {}]]) {
+    await stage(store, { "s/1.ogg": "test" }, { ...needing("3.0.0"), now: new Date("2026-10-21T00:00:00Z") });
+    await stage(store, { "s/1.ogg": clip }, { ...as, dryRun: true, now });
+    assert.ok(previewed(store).packs[stimmenFolder]);
+    await stage(store, { "s/1.ogg": clip }, { ...as, now });
+    assert.deepEqual(previewed(store).packs, {});
+    for (const folder of store.objects.keys()) if (folder.startsWith(`packs/${stimmenFolder}/2026102`)) store.objects.delete(folder);
+  }
+});
+
+test("delisting takes a pack off the Preview channel, even one never released", async () => {
+  const store = await legacyChannel();
+  await stage(store, { "s/1.ogg": "eins" }, needing("3.0.0"));
+  const before = indexBytes(store);
+  const out = await delist({ store, signingKey: keys.privateKey, folders: [stimmenFolder], log: quiet, now: new Date("2026-10-21T00:00:00Z") });
+  assert.deepEqual(out.delisted, []);
+  assert.deepEqual(previewed(store).packs, {});
+  assert.deepEqual(indexBytes(store), before);
 });

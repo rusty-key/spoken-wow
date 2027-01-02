@@ -222,6 +222,7 @@ contribute-fixtures:
 	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/contribute_envelope_test.lua
 	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/report_url_contract_test.lua
 	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/quests_contribute_test.lua
+	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/quest_followup_test.lua
 	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/places_contribute_test.lua
 	SPOKEN_WRITE_FIXTURES=1 $(LUA) tests/lua/readables_contribute_test.lua
 

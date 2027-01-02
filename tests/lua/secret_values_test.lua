@@ -223,6 +223,12 @@ local function Say(text, guid)
     stub.FireEvent("CHAT_MSG_MONSTER_SAY", text, GUARD, "", "", "", "", 0, 0, "", 0, 0, guid)
 end
 stub.Secrets(300)
+-- The client raises an error where a secret is a table key, which the stub cannot do for a number.
+local ends = VO.FollowupLines["end"]
+VO.FollowupLines["end"] = setmetatable({}, { __index = function(_, questID)
+    if issecretvalue and issecretvalue(questID) then error("a secret value as a table key") end
+    return ends[questID]
+end })
 Expect("a secret quest id from a turn-in raises no error", Quietly(stub.FireEvent, "QUEST_TURNED_IN", 300, 0, 0), true)
 Expect("...and arms nothing", #VO.Followup.armed, 0)
 stub.Secrets()

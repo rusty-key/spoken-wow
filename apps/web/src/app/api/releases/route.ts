@@ -3,7 +3,7 @@ import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
 import { langParam } from "@/lib/lang-server";
 import { releasableSections } from "@/lib/releases/access";
-import { releasesClosedFor, runsOnDroplet } from "@/lib/releases/droplet";
+import { previewOpenFor, releasesClosedFor, runsOnDroplet } from "@/lib/releases/droplet";
 import { LaunchError, launchNew } from "@/lib/releases/launch";
 import {
   isReleaseBump,
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   const team = await actingTeamRow(lang);
   if (releasesClosedFor(team)) return fail(409, TEAM_RELEASES_CLOSED);
 
-  const body = (await request.json().catch(() => ({}))) as { section?: unknown; bump?: unknown; notes?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { section?: unknown; bump?: unknown; notes?: unknown; preview?: unknown };
   const sections = await releasableSections(await viewerOf(session), lang);
   const section = sections.find((each) => each === body.section);
   if (!section) return fail(400, `section is one of ${sections.join(", ")}`);
@@ -59,6 +59,12 @@ export async function POST(request: Request) {
   if (!isReleaseBump(bump)) return fail(400, `bump is one of ${RELEASE_BUMPS.join(", ")}`);
   const notes = releaseNotes(body.notes);
   if (notes === undefined) return fail(400, `notes are text of at most ${RELEASE_NOTES_MAX} characters`);
+
+  const preview = body.preview === true;
+  // Staged like an unofficial team's, whose own waiting version it would replace.
+  if (preview && !previewOpenFor(session.user.role, team)) {
+    return fail(403, "Only a site owner can release an official team's pack to Preview, on the site that signs the channel.");
+  }
 
   let run;
   try {
@@ -68,7 +74,7 @@ export async function POST(request: Request) {
     // `official` later changes nothing in flight.
     // Started after startRun, which holds the lock, so a second press cannot encode the same takes.
     run = await launchNew(() =>
-      startRun(section, lang, session.user.id, { bump, notes, stage: team ? !team.official : false, queue: runsOnDroplet() }),
+      startRun(section, lang, session.user.id, { bump, notes, preview, stage: preview || (team ? !team.official : false), queue: runsOnDroplet() }),
     );
   } catch (error) {
     if (error instanceof ReleaseBusyError) {

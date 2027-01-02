@@ -20,6 +20,7 @@ const version: WaitingVersion = {
   by: "Ana",
   pressedAt: "2026-11-18T10:00:00Z",
   error: null,
+  preview: false,
   approving: false,
   notes: null,
   icon: null,
