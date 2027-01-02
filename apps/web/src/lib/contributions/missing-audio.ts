@@ -25,6 +25,7 @@ import { gameOf, ownerOrAll } from "@/lib/teams/store";
 import { loadRoster } from "@/lib/voices/roster-store";
 
 import type { Submission } from "./contributions";
+import type { LineState } from "./known";
 import { baseLineId } from "./naming";
 
 /** Per install, beside the per-IP allowance; the manager backs off on a 429 from either. */
@@ -40,17 +41,19 @@ export function installIdFrom(value: unknown): string | null {
 }
 
 /**
- * The hit a known submission counts as, or null when it names no pack language the site serves.
+ * The hit a submission counts as, or null where the corpus lacks the line, the words were filed
+ * under the wrong quest (the player heard that line), or no pack language the site serves is named.
  * `pack` is the language the player hears (BaseFields in each module's Contribute.lua),
  * `packVersion` that pack's .toc version or "none".
  */
-export async function hitFrom(submission: Submission, lineId: string): Promise<MissingAudioHit | null> {
+export async function hitFrom(submission: Submission, state: LineState | undefined): Promise<MissingAudioHit | null> {
+  if (state?.kind !== "known" || state.misfiled) return null;
   const packLang = submission.meta.pack;
   // Read from the table where this process does not know it yet: a team's language is a row.
   if (!(await knownLang(packLang))) return null;
   const version = submission.meta.packVersion;
   const packVersion = version && /^[\w.+-]{1,32}$/.test(version) ? version : null;
-  return { lineId, packLang, packVersion };
+  return { lineId: state.lineId, packLang, packVersion };
 }
 
 /** One row per line, language and install; a repeat moves lastSeen and takes the newer version. */

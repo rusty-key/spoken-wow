@@ -52,8 +52,7 @@ export type LineState =
   /**
    * `lineId` and `variant` are the corpus line it matched: what a missing-audio hit is counted
    * against, and what the reader's gender confirms (readers.ts). `misfiled` where that line is
-   * another quest's than the one the row names (misfiledLines): accepting it would give this
-   * quest the wrong speaker, and the player did not hear that line in silence.
+   * another quest's: accepting the row would give the quest it names the wrong speaker.
    */
   | { kind: "known"; lineId: string; variant: number; misfiled?: true }
   /**
@@ -121,6 +120,10 @@ export function stateOfMoment(lines: CorpusText[], text: string, lang: string, r
   return { kind: "changed", wordings, closest: closestOf(wordings, text) };
 }
 
+/** The text a client in the line's language shows. `base` is the parameter holding BASE_LANG. */
+const shownTextSql = (base: string) =>
+  `coalesce(case when l."lang" = ${base} then l."originalText" else l."localeText" end, l."text")`;
+
 /**
  * Every current line answering each (language, moment), in one query, keyed `locale|moment`.
  * `client` reads inside a transaction (accept.ts writeWording, under the moment's lock).
@@ -134,7 +137,7 @@ export async function momentTexts(
   if (pairs.length === 0) return found;
   const { rows } = await (client ?? db()).query<{ locale: string; moment: string; lineId: string; variant: number; text: string }>(
     `select m."locale", m."moment", l."lineId", l."variant",
-            coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text"
+            ${shownTextSql("$3")} as "text"
        from (select distinct * from unnest($1::text[], $2::text[]) as p ("locale", "moment")) m
        join ${tableOf(game, "quest_line")} l
          on l."lang" = m."locale" and l."isCurrent"
@@ -187,7 +190,7 @@ async function spokenTexts(
   // A line's speakers voice it in every language, whichever language wrote them.
   const { rows } = await db().query<{ locale: string; npcId: number; followup: boolean; lineId: string; variant: number; text: string }>(
     `select distinct m."locale", m."npcId", m."followup", l."lineId", l."variant",
-            coalesce(case when l."lang" = $3 then l."originalText" else l."localeText" end, l."text") as "text"
+            ${shownTextSql("$3")} as "text"
        from unnest($1::text[], $2::int[], $4::boolean[]) as m ("locale", "npcId", "followup")
        join ${tableOf(game, "quest_line_speaker")} s on s."npcId" = m."npcId"
        join ${tableOf(game, "quest_line")} l
@@ -243,13 +246,10 @@ async function voicedBodies(game: Game, npcIds: number[]): Promise<Map<number, V
 }
 
 /**
- * The line each "changed" row's words belong to where the addon filed a hand-in under the quest its
- * speaker offers next, by index in `rows`. An object that ends one quest and offers the next can
- * have the client name the next one while the last one's words are still up.
- *
- * All three must hold, since quests do share texts: the speaker starts the quest the row names,
- * does not speak the moment it names, and says these words for that moment of another quest. A row
- * somebody has decided is left out, so one accepted by mistake still shows what it changed.
+ * By index in `rows`, the line a "changed" row's words belong to where the addon filed a hand-in
+ * under the quest its speaker offers next. Quests do share texts, so the speaker must start the
+ * quest named, not speak the moment named, and say these words for that moment of another quest.
+ * Decided rows are left out, so one accepted by mistake still shows what it changed.
  */
 async function misfiledLines(
   game: Game,
@@ -257,11 +257,12 @@ async function misfiledLines(
   states: readonly LineState[],
 ): Promise<Map<number, CorpusText>> {
   const suspects = rows.flatMap((row, index) => {
-    const moment = row.source === "quests" ? momentNamed(row) : null;
+    const quest = row.source === "quests" ? questIdOf(row) : null;
     const npcId = npcOf(row);
+    const { event, kind } = row.meta;
     const waiting = row.status === undefined || row.status === "new";
-    return waiting && states[index].kind === "changed" && moment && npcId !== null && row.meta.kind
-      ? [{ index, locale: row.locale, moment, npcType: row.meta.kind, npcId }]
+    return waiting && states[index].kind === "changed" && quest !== null && event && event !== "accept" && npcId !== null && kind
+      ? [{ index, locale: row.locale, quest, event, npcType: kind, npcId }]
       : [];
   });
   const found = new Map<number, CorpusText>();
@@ -269,28 +270,30 @@ async function misfiledLines(
   const speaker = tableOf(game, "quest_line_speaker");
   const speaks = (event: string) =>
     `exists (select 1 from ${speaker} x
-              where x."npcType" = m."npcType" and x."npcId" = m."npcId"
-                and split_part(x."lineId", ':', 1) = 'q'
-                and split_part(x."lineId", ':', 2) = split_part(m."moment", ':', 2)
-                and split_part(x."lineId", ':', 3) = ${event})`;
+              where x."npcType" = p."npcType" and x."npcId" = p."npcId"
+                and starts_with(x."lineId" || ':', 'q:' || p."quest" || ':' || ${event} || ':'))`;
   const { rows: lines } = await db().query<CorpusText & { index: number }>(
-    `select distinct m."index", l."lineId", l."variant",
-            coalesce(case when l."lang" = $6 then l."originalText" else l."localeText" end, l."text") as "text"
-       from unnest($1::int[], $2::text[], $3::text[], $4::text[], $5::int[])
-              as m ("index", "locale", "moment", "npcType", "npcId")
+    // Materialized, or the planner reads every line of every speaker before it filters them.
+    `with m as materialized (
+       select *
+         from unnest($1::int[], $2::text[], $3::int[], $4::text[], $5::text[], $6::int[])
+                as p ("index", "locale", "quest", "event", "npcType", "npcId")
+        where ${speaks("'accept'")} and not ${speaks(`p."event"`)}
+     )
+     select distinct m."index", l."lineId", l."variant", ${shownTextSql("$7")} as "text"
+       from m
        join ${speaker} s on s."npcType" = m."npcType" and s."npcId" = m."npcId"
        join ${tableOf(game, "quest_line")} l
          -- Speakers are filed under the English line, which a translation may split by gender.
          on ${answersQuestMomentSql(`l."lineId"`, momentSql(`s."lineId"`))}
         and l."lang" = m."locale" and l."isCurrent"
-        and l."source" = split_part(m."moment", ':', 3)
-        and l."questId" <> split_part(m."moment", ':', 2)::int
-      where ${speaks("'accept'")} and not ${speaks(`split_part(m."moment", ':', 3)`)}
+        and l."source" = m."event" and l."questId" <> m."quest"
       order by m."index", l."lineId"`,
     [
       suspects.map((s) => s.index),
       suspects.map((s) => s.locale),
-      suspects.map((s) => s.moment),
+      suspects.map((s) => s.quest),
+      suspects.map((s) => s.event),
       suspects.map((s) => s.npcType),
       suspects.map((s) => s.npcId),
       BASE_LANG,
@@ -302,10 +305,7 @@ async function misfiledLines(
   return found;
 }
 
-/**
- * Each contribution's LineState, in the order given. Words filed under the wrong quest
- * (misfiledLines) are "known": the corpus has them, under the quest they belong to.
- */
+/** Each contribution's LineState, in the order given. */
 export async function lineStates(game: Game, rows: readonly Comparable[]): Promise<LineState[]> {
   const states = await statesAsFiled(game, rows);
   for (const [index, { lineId, variant }] of await misfiledLines(game, rows, states)) {

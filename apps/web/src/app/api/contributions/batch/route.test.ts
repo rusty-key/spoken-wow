@@ -287,10 +287,15 @@ describe("POST /api/contributions/batch from the manager", () => {
   const questId = 2_000_000_000 - Math.floor(Math.random() * 1_000_000);
   const lineId = `q:${questId}:accept`;
 
-  /** A gathered accept panel the corpus has, heard with the given pack. */
-  function heard(pack: string, packVersion?: string, text = "Kill six.\n\nThen come back, $N."): string {
+  /** A gathered panel, by default the accept one the corpus has, heard with the given pack. */
+  function heard(
+    pack: string,
+    packVersion?: string,
+    text = "Kill six.\n\nThen come back, $N.",
+    at = { quest: questId, event: "accept" },
+  ): string {
     const version = packVersion ? `packVersion=${packVersion}\n` : "";
-    const body = `!SPOKEN1 quests\naddon=SpokenQuests/2.1.0\nbuild=1.60.1/69913\nlocale=enUS\npack=${pack}\n${version}quest=${questId}\nevent=accept\nnpc=9123 Tester\nkind=creature\ntitle=Test\ntext<<\n${text}\n>>\n`;
+    const body = `!SPOKEN1 quests\naddon=SpokenQuests/2.1.0\nbuild=1.60.1/69913\nlocale=enUS\npack=${pack}\n${version}quest=${at.quest}\nevent=${at.event}\nnpc=9123 Tester\nkind=creature\ntitle=Test\ntext<<\n${text}\n>>\n`;
     return `${body}sum=${checksum(body)}\n`;
   }
 
@@ -351,10 +356,8 @@ describe("POST /api/contributions/batch from the manager", () => {
     }
     try {
       const earlier = (await hits()).length;
-      const body = heard("enUS", "2.3.0", "The lid opens.")
-        .replace(/sum=\d+\n$/, "")
-        .replace(`quest=${questId}\nevent=accept`, `quest=${questId - 2}\nevent=complete`);
-      const response = await POST(post({ envelopes: [`${body}sum=${checksum(body)}\n`], installId }));
+      const envelope = heard("enUS", "2.3.0", "The lid opens.", { quest: questId - 2, event: "complete" });
+      const response = await POST(post({ envelopes: [envelope], installId }));
       expect(await response.json()).toMatchObject({ accepted: 1, known: 1, counted: 0 });
       expect(await hits()).toHaveLength(earlier);
     } finally {
