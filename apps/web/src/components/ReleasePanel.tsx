@@ -205,10 +205,10 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
   const elsewhere = active && !ours ? active : null;
   const where = elsewhere && (
     <>
-      <span className="font-medium capitalize">{elsewhere.section}</span> in {langName(elsewhere.lang)}
+      <span className="font-medium capitalize">{elsewhere.section ?? "A pack"}</span> in {langName(elsewhere.lang)}
     </>
   );
-  const holdUp = active ? `${SOURCE_LABELS[active.section]} in ${langName(active.lang)}` : null;
+  const holdUp = active ? `${active.section ? SOURCE_LABELS[active.section] : "a pack"} in ${langName(active.lang)}` : null;
   return (
     <div>
       {error && (

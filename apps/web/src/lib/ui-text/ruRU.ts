@@ -872,6 +872,7 @@ const ruRU: Dictionary = {
       textRetired: "отозвал текст v{version}",
       storyArchived: "отправил историю в архив",
       storyUnarchived: "вернул историю из архива",
+      storyTellers: "изменил, кто рассказывает истории",
       lineDeleted: "удалил строку",
       playerWordsChanged: "изменил слова, которые говорятся за игрока",
       playerWordsRemoved: "убрал слова, которые говорились за игрока",

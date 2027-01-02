@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { compareVersions } from "../manager/publish.mjs";
+
 import {
   SECTIONS,
   actedFolder, derivedFolders, describeFolder, englishFolder, LEGACY_PACK_ID, PACK_ID, teamFolder,
@@ -193,6 +195,16 @@ test("the bosses pack is SpokenBossesAudio, and a language's is that plus its co
   assert.equal(german.folder, "SpokenBossesAudio_deDE");
   assert.equal(german.tag, "bosses-audio-deDE/v1.0.0");
   assert.deepEqual(managerFolders(packs), [{ folder: "SpokenBossesAudio", section: "bosses", lang: "enUS" }]);
+});
+
+test("the stories pack waits for the Spoken that ships its module", () => {
+  const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+  const needs = MIN_SPOKEN.stories;
+  const page = loadPacks().find((pack) => pack.section === "stories").page;
+  assert.ok(read(`publishers/${page}`).includes(`Spoken ${needs} or later`), `${page} names another Spoken than MIN_SPOKEN.stories, ${needs}`);
+  if (/^for module in .*\bSpoken_Stories\b/m.test(read("scripts/spoken/package.sh"))) return;
+  const version = /^## Version: (\S+)/m.exec(read("addons/Spoken/Spoken.toc"))[1];
+  assert.ok(compareVersions(version, needs) < 0, `Spoken ${version} ships without Spoken_Stories: raise MIN_SPOKEN.stories past it`);
 });
 
 test("the stories pack is the Manager's alone, for the client its module loads on", () => {

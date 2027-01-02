@@ -170,7 +170,9 @@ try {
         bump,
         dryRun,
         stage: Boolean(stagedFile),
-        allowRemovals: flags.includes("--allow-removals"),
+        // Archiving a story or switching a teller off takes a large share of so small a pack, and
+        // its lookup already fails on a build that came up short.
+        allowRemovals: section === "stories" || flags.includes("--allow-removals"),
         ...(process.env.SPOKEN_PACK_DIFF ? { reportPath: process.env.SPOKEN_PACK_DIFF } : {}),
       });
     }]]),

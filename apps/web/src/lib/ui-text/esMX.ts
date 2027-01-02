@@ -872,6 +872,7 @@ const esMX: Dictionary = {
       textRetired: "retiró el texto v{version}",
       storyArchived: "archivó el relato",
       storyUnarchived: "sacó el relato del archivo",
+      storyTellers: "cambió quién cuenta los relatos",
       lineDeleted: "eliminó la línea",
       playerWordsChanged: "cambió las palabras que se dicen para el jugador",
       playerWordsRemoved: "quitó las palabras que se dicen para el jugador",

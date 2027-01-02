@@ -183,6 +183,11 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
       return { what: t.storyArchived, quote: story };
     case "story.unarchived":
       return { what: t.storyUnarchived, quote: story };
+    case "story.tellers":
+      return {
+        what: t.storyTellers,
+        quote: [["+", d.on], ["−", d.off]].flatMap(([sign, names]) => (Array.isArray(names) ? names.map((name) => `${sign}${name}`) : [])).join(", "),
+      };
     case "line.deleted":
       return { what: t.lineDeleted, quote: null };
     case "text.player_words":
@@ -556,6 +561,7 @@ export function target(
   t: UiText["activity"]["events"]["links"],
 ): { href: string; label: string } | null {
   if (row.source && row.lineId) return { href: explorerHref(row.source, row.lineId), label: row.lineId };
+  if (row.kind === "story.tellers") return null;
   // A batch's subject is its own id, and a kept take's is its file, in its story's folder.
   if (row.source === "stories" && row.subject && /^(text|story|take)\./.test(row.kind)) {
     return { href: storyHref(row.subject.split("/")[0]), label: row.subject };

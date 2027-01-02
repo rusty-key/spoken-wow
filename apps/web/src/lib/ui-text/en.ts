@@ -2101,6 +2101,7 @@ export const EN = {
       textRetired: "took back text v{version}",
       storyArchived: "archived the story",
       storyUnarchived: "took the story out of the archive",
+      storyTellers: "changed who tells the stories",
       lineDeleted: "deleted the line",
       playerWordsChanged: "changed the words said for the player",
       playerWordsRemoved: "removed the words said for the player",

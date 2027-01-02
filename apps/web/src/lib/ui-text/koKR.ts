@@ -1312,6 +1312,7 @@ const koKR: Dictionary = {
       textRetired: "v{version} 텍스트를 철회했다",
       storyArchived: "이야기를 보관했다",
       storyUnarchived: "이야기를 보관함에서 꺼냈다",
+      storyTellers: "이야기를 들려줄 캐릭터를 바꿨다",
       lineDeleted: "대사를 삭제했다",
       playerWordsChanged: "플레이어 호칭을 변경했다",
       playerWordsRemoved: "플레이어 호칭을 삭제했다",

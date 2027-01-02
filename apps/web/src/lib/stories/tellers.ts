@@ -1,9 +1,11 @@
 /** Who can tell a story. The flavor picks the voice from the acting team's roster. */
 import "server-only";
 
-import { query, withTeam, ALL_TEAMS } from "@/lib/db";
+import { recordActivity } from "@/lib/activity/store";
+import { query } from "@/lib/db";
 import { BASE_LANG } from "@/lib/lang";
 import { objectOf } from "@/lib/api-body";
+import { withTextTeam } from "@/lib/teams/store";
 import { loadRoster } from "@/lib/voices/roster-store";
 
 import type { StoryDoc } from "./types";
@@ -43,7 +45,7 @@ export function tellersOf(tellers: readonly Teller[], side: StoryDoc["teller"]):
   return tellers.filter((teller) => teller.enabled && (side === "any" || teller.side === side));
 }
 
-export async function saveTellers(input: unknown): Promise<void> {
+export async function saveTellers(input: unknown, by: string): Promise<void> {
   if (!Array.isArray(input)) throw new TellerError("tellers must be a list");
   const known = new Map((await readTellers()).map((teller) => [`${teller.race}-${teller.gender}`, teller]));
   const rows = input.map((each) => {
@@ -56,12 +58,22 @@ export async function saveTellers(input: unknown): Promise<void> {
     }
     return { race: teller.race, gender: teller.gender, flavor, enabled };
   });
-  await withTeam(ALL_TEAMS, (client) =>
-    client.query(
+  const switched = (to: boolean) =>
+    rows.map((row) => ({ name: `${row.race}-${row.gender}`, enabled: row.enabled }))
+      .filter(({ name, enabled }) => enabled === to && known.get(name)!.enabled !== to)
+      .map(({ name }) => name);
+  const [on, off] = [switched(true), switched(false)];
+  await withTextTeam(BASE_LANG, async (client, team) => {
+    await client.query(
       `update "story_teller" t set "flavor" = n."flavor", "enabled" = n."enabled"
          from jsonb_to_recordset($1::jsonb) as n("race" text, "gender" text, "flavor" text, "enabled" boolean)
         where t."race" = n."race" and t."gender" = n."gender"`,
       [JSON.stringify(rows)],
-    ),
-  );
+    );
+    if (on.length === 0 && off.length === 0) return;
+    await recordActivity(
+      { team, kind: "story.tellers", lang: BASE_LANG, actorId: by, source: "stories", subject: "tellers", detail: { on, off } },
+      client,
+    );
+  });
 }

@@ -415,7 +415,7 @@ describe("the stories' pending changes", () => {
 
   afterAll(async () => {
     await asSystem.query(`delete from "take" where "file" like $1`, [`${STORY}/%`]);
-    await asSystem.query(`delete from "activity" where "subject" = $1`, [STORY]);
+    await asSystem.query(`delete from "activity" where "subject" like $1`, [`${STORY}%`]);
     await asSystem.query(`delete from "story_version" where "storyId" = $1`, [STORY]);
     await asSystem.query(`delete from "story" where "id" = $1`, [STORY]);
     await en.restore();
@@ -431,18 +431,19 @@ describe("the stories' pending changes", () => {
     ]);
   });
 
-  it("drop an archived story's clips, and count its archiving but no edit of its words", async () => {
+  it("drop an archived story's clips, and count what may change the clips with no new take", async () => {
     const changes = async () => (await pendingChanges("stories", "enUS", CUTOFF, { list: false })).textChanges;
-    const log = (kind: "text.edited" | "story.archived") =>
+    const log = (kind: string, subject = STORY) =>
       asSystem.query(
         `insert into "activity" ("at", "lang", "kind", "source", "subject", "detail", "teamId") values ($1, 'enUS', $2, 'stories', $3, '{}', $4)`,
-        [after, kind, STORY, en.team],
+        [after, kind, subject, en.team],
       );
     const start = await changes();
     await log("text.edited");
-    expect(await changes()).toBe(start);
     await log("story.archived");
     expect(await changes()).toBe(start + 1);
+    await log("story.tellers", `${STORY}-tellers`);
+    expect(await changes()).toBe(start + 2);
     await asSystem.query(`update "story" set "archivedAt" = now() where "id" = $1`, [STORY]);
     expect(await ours()).toEqual([]);
   });

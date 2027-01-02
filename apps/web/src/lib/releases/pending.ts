@@ -214,8 +214,8 @@ async function shipsRecordings(lang: Lang): Promise<boolean> {
  */
 const TEXT_KINDS = ["text.edited", "text.restored", "text.retired", "line.deleted", "ignore.set", "ignore.cleared"];
 
-/** The stories' pack holds no text, which ships in the addon: only a story leaving or coming back changes it. */
-const STORY_KINDS = ["story.archived", "story.unarchived"];
+/** What can change which clips the stories' pack holds: an edit may cut a line or change who tells it. */
+const STORY_KINDS = ["text.edited", "text.restored", "story.archived", "story.unarchived", "story.tellers"];
 
 /**
  * The name kinds each section's build reads as they stand on the site. A name's activity row has

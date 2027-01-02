@@ -88,16 +88,14 @@ export function isSettled(state: ReleaseState): boolean {
   return !UNSETTLED_STATES.includes(state);
 }
 
-/** What the panel draws of a run; another team's active run carries only the first four. */
+/** What the panel draws of a run of the team. */
 export type RunView = {
-  /** Absent for another team's active run. */
   id?: string;
   section: ReleaseSection;
   lang: Lang;
   state: ReleaseState;
   kind?: ReleaseKind;
-  /** False for another team's run. */
-  own: boolean;
+  own: true;
   githubUrl?: string | null;
   step?: string | null;
   error?: string | null;
@@ -207,8 +205,11 @@ export type LiveTeamPack = {
   releasedAt: string;
 };
 
+/** An active run that is not the viewer's to watch: another team's, or of a section they may not know of, which is null. */
+export type OtherRun = { own: false; section: ReleaseSection | null; lang: Lang; state: ReleaseState };
+
 export type ReleaseView = {
-  active: RunView | null;
+  active: RunView | OtherRun | null;
   recent: RunView[];
   /**
    * Per section, its newest run that released, however far back: what players have, as far as

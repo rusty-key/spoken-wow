@@ -872,6 +872,7 @@ const frFR: Dictionary = {
       textRetired: "a retiré le texte v{version}",
       storyArchived: "a archivé le récit",
       storyUnarchived: "a sorti le récit des archives",
+      storyTellers: "a changé qui raconte les récits",
       lineDeleted: "a supprimé la réplique",
       playerWordsChanged: "a changé les mots dits pour le joueur",
       playerWordsRemoved: "a supprimé les mots dits pour le joueur",

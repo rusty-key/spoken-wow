@@ -90,6 +90,9 @@ the pack is refused until that Spoken is out. To launch:
    `MIN_SPOKEN.stories` to the Spoken that ships it, and release that Spoken.
 3. Press Release for Stories.
 
+Only a site that runs its own releases (`SPOKEN_RELEASE_ENV`) can release the pack: the
+`release-packs.yaml` workflow another site starts has no stories section.
+
 `pipelines/places/tools/stories/build-lookup.mjs` writes the pack's `Data/Sounds.lua`, which registers
 it with the module (`Audio.lua`):
 
