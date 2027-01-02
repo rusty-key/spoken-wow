@@ -1,6 +1,6 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
+import { ChevronDown, Pause, Play } from "lucide-react";
 import { usePlace } from "@/components/LangProvider";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -23,7 +23,7 @@ import {
 } from "@/lib/releases/sections";
 import { fill } from "@/lib/site-text/format";
 import type { UiText } from "@/lib/ui-text/en";
-import { cn } from "@/lib/utils";
+import { cn, endsSelection } from "@/lib/utils";
 
 type Words = UiText["releases"];
 
@@ -40,6 +40,18 @@ function momentOf(words: Words, change: PendingChange): string | null {
   const moment = /^q:\d+:([a-z]+)/.exec(id)?.[1];
   const named = moment ? MOMENTS[moment as keyof typeof MOMENTS] : undefined;
   return named ? words[named] : moment ?? null;
+}
+
+/** Null for a take in the line's own voice, whose id names none. */
+function voiceOf(change: PendingChange): string | null {
+  return change.lineId?.split("~")[1] ?? null;
+}
+
+function headingOf(words: UiText, change: PendingChange): string {
+  if (change.title) return change.title;
+  if (!change.text) return words.releases.withoutText;
+  const quest = /^q:(\d+):/.exec(change.lineId ?? "")?.[1];
+  return quest ? fill(words.catalogue.row.questFallback, { id: quest }) : (change.lineId ?? change.file);
 }
 
 /** The version a bump makes of `from`; null when nothing was released from here to count from. */
@@ -184,13 +196,13 @@ function Review({
   const groups = useMemo(() => {
     const out: { title: string; changes: PendingChange[] }[] = [];
     for (const change of shown) {
-      const title = change.title ?? t.withoutText;
+      const title = headingOf(words, change);
       const last = out.at(-1);
       if (last && last.title === title) last.changes.push(change);
       else out.push({ title, changes: [change] });
     }
     return out;
-  }, [shown]);
+  }, [shown, words]);
 
   function play(change: PendingChange) {
     const key = `${change.file}:${change.version}`;
@@ -329,42 +341,14 @@ function Review({
             </h3>
             {group.changes.map((change) => {
               const key = `${change.file}:${change.version}`;
-              const moment = momentOf(t, change);
               return (
-                <div key={`${key}:${change.kind}`} className="hover:bg-muted/20 grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b px-5 py-2.5">
-                  <button
-                    type="button"
-                    onClick={() => play(change)}
-                    aria-label={playing === key ? t.pause : fill(t.play, { what: change.title ?? change.file })}
-                    className={cn(
-                      "bg-muted grid size-7 place-items-center rounded-full border",
-                      playing === key ? "border-primary text-primary-ink" : "hover:border-primary hover:text-primary-ink",
-                    )}
-                  >
-                    {playing === key ? <Pause className="size-3" fill="currentColor" /> : <Play className="ml-0.5 size-3" fill="currentColor" />}
-                  </button>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm" title={change.text ?? undefined}>
-                      {change.text ? <>“{change.text}”</> : <span className="font-mono text-xs">{change.lineId ?? change.file}</span>}
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      {[moment, `v${change.version}`].filter(Boolean).join(" · ")}
-                      {reviewed && change.current != null && (
-                        <span className="text-amber-300" title={t.recutTitle}>
-                          {fill(t.liveNow, { version: change.current })}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2.5 text-xs">
-                    <Kind kind={change.kind} />
-                    <span className="text-muted-foreground hidden items-center gap-1.5 whitespace-nowrap sm:inline-flex">
-                      <Avatar name={change.by} small />
-                      {change.by ?? "—"}
-                    </span>
-                    <span className="text-muted-foreground tabular-nums">{date(change.at, CLOCK)}</span>
-                  </div>
-                </div>
+                <Line
+                  key={`${key}:${change.kind}`}
+                  change={change}
+                  playing={playing === key}
+                  onPlay={() => play(change)}
+                  reviewed={reviewed !== undefined}
+                />
               );
             })}
           </section>
@@ -455,6 +439,84 @@ function Review({
         </footer>
       )}
     </DialogContent>
+  );
+}
+
+function Line({
+  change,
+  playing,
+  onPlay,
+  reviewed,
+}: {
+  change: PendingChange;
+  playing: boolean;
+  onPlay: () => void;
+  reviewed: boolean;
+}) {
+  const date = useLocalDates();
+  const words = useUiText();
+  const t = words.releases;
+  const row = words.catalogue.row;
+  const [expanded, setExpanded] = useState(false);
+
+  function toggleFromRow(event: React.MouseEvent<HTMLDivElement>) {
+    if (!change.text || (event.target as HTMLElement).closest("button")) return;
+    // A click that ends a drag over the text is someone copying it.
+    if (endsSelection()) return;
+    setExpanded((open) => !open);
+  }
+
+  return (
+    <div
+      onClick={toggleFromRow}
+      className={cn(
+        "hover:bg-muted/20 grid grid-cols-[2rem_minmax(0,1fr)_auto] gap-3 border-b px-5 py-2.5",
+        expanded ? "items-start" : "items-center",
+      )}
+    >
+      <button
+        type="button"
+        onClick={onPlay}
+        aria-label={playing ? t.pause : fill(t.play, { what: change.title ?? change.file })}
+        className={cn(
+          "bg-muted grid size-7 place-items-center rounded-full border",
+          playing ? "border-primary text-primary-ink" : "hover:border-primary hover:text-primary-ink",
+        )}
+      >
+        {playing ? <Pause className="size-3" fill="currentColor" /> : <Play className="ml-0.5 size-3" fill="currentColor" />}
+      </button>
+      <div className="min-w-0">
+        <p className={cn("text-sm", expanded ? "break-words whitespace-pre-wrap" : "truncate")}>
+          {change.text ? <>“{change.text}”</> : <span className="font-mono text-xs">{change.lineId ?? change.file}</span>}
+        </p>
+        <p className="text-muted-foreground text-xs">
+          {[momentOf(t, change), change.text && voiceOf(change), `v${change.version}`].filter(Boolean).join(" · ")}
+          {reviewed && change.current != null && (
+            <span className="text-amber-300" title={t.recutTitle}>
+              {fill(t.liveNow, { version: change.current })}
+            </span>
+          )}
+        </p>
+      </div>
+      <div className="flex items-center gap-2.5 text-xs">
+        <Kind kind={change.kind} />
+        <span className="text-muted-foreground hidden items-center gap-1.5 whitespace-nowrap sm:inline-flex">
+          <Avatar name={change.by} small />
+          {change.by ?? "—"}
+        </span>
+        <span className="text-muted-foreground tabular-nums">{date(change.at, CLOCK)}</span>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={expanded ? row.collapse : row.showWhole}
+          title={expanded ? row.collapseShort : row.showWhole}
+          onClick={() => setExpanded((open) => !open)}
+          className={cn("text-muted-foreground hover:text-foreground", !change.text && "invisible")}
+        >
+          <ChevronDown className={cn("size-3.5 transition-transform", expanded && "rotate-180")} />
+        </button>
+      </div>
+    </div>
   );
 }
 

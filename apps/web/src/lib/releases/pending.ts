@@ -17,7 +17,7 @@ import "server-only";
 
 import { barkLineIdSql, barkTypeSql } from "@/lib/contributions/naming";
 import type { Game } from "@/lib/game";
-import type { Lang } from "@/lib/lang";
+import { BASE_LANG, type Lang } from "@/lib/lang";
 import { tableOf } from "@/lib/tables";
 import { gameOf, ownerOf, readAsActing, teamKindOf } from "@/lib/teams/store";
 import { namesOf } from "@/lib/users/store";
@@ -30,27 +30,55 @@ import { iconChangedSections, lastReleasedAt } from "./store";
 /** As many as the dialog lists; the counts are of all of them. */
 const LISTED = 200;
 
+/** The id without its `~voice`: only the line has text, not each voice it is made in. */
+const baseLineSql = (column: string) => `split_part(${column}, '~', 1)`;
+
+/** What a language calls an entity: `kind` and `id` are SQL expressions, `lang` $2 or a literal. */
+const nameSql = (game: Game, kind: string, id: string, lang = "$2") =>
+  `(select n."name" from ${tableOf(game, "entity_name")} n
+     where n."kind" = ${kind} and n."entityId" = ${id} and n."lang" = ${lang} and n."isCurrent")`;
+
+const ENGLISH = `'${BASE_LANG}'`;
+
+/** `alias` is a book_page row; of several owners, the first names it. */
+const ownerNameSql = (game: Game, alias: string) =>
+  nameSql(game, `case ${alias}."ownerKind" when 'object' then 'gameobject' else 'item' end`, `${alias}."ownerIds"[1]::text`);
+
 /**
  * Per section, what a line is called and what it says, in the language: the reviewer reads
  * German, not ids. Each is a lateral join on `c` and yields "title" and "text"; a line with no
  * text row yet yields nulls and shows by its id. Gossip has no quest, so it is titled as gossip.
+ * Names come from entity_name first: on another language's own rows a title is often English or null.
  */
 const textSql = (game: Game): Record<ReleaseSection, string> => ({
   // A bark (n:{gameFile}:{type}) has no quest_line row; it is titled by its type and kind.
-  quests: `(select coalesce(l."questTitle", case when l."lineId" like 'g:%' then 'Gossip' end) as "title", l."text"
+  quests: `(select coalesce(${nameSql(game, "'quest'", `l."questId"::text`)}, l."questTitle",
+                             ${nameSql(game, "'quest'", `l."questId"::text`, ENGLISH)},
+                             case when l."lineId" like any(array['g:%', 'f:%']) then 'Gossip' end) as "title", l."text"
               from ${tableOf(game, "quest_line")} l
-             where l."lineId" = c."lineId" and l."lang" = $2 and l."isCurrent" order by l."variant" limit 1)
+             where l."lineId" = ${baseLineSql(`c."lineId"`)} and l."lang" = $2 and l."isCurrent" order by l."variant" limit 1)
             union all
             (select ${barkTypeSql("b")} || ' ' || b."kind", b."text"
                from "npc_bark" b
               where c."lineId" like 'n:%' and b."lang" = $2 and b."isCurrent"
                 and c."lineId" = ${barkLineIdSql("b")})
             limit 1`,
-  places: `select l."name" as "title", coalesce(l."full", l."short") as "text" from ${tableOf(game, "lore_line")} l
+  places: `select coalesce(${nameSql(game, `l."kind"`, `l."lineId"`)}, l."name") as "title", coalesce(l."full", l."short") as "text" from ${tableOf(game, "lore_line")} l
             where l."lineId" = c."lineId" and l."lang" = $2 and l."isCurrent" limit 1`,
-  readables: `select l."title", l."text" from ${tableOf(game, "book_line")} l
+  // A page without an owner goes by its book's first page, so a book's pages share one heading.
+  readables: `select coalesce(${ownerNameSql(game, "p")}, ${ownerNameSql(game, "f")},
+                              nullif(trim(ft."title"), ''), nullif(trim(l."title"), '')) as "title", l."text"
+                from ${tableOf(game, "book_line")} l
+                left join ${tableOf(game, "book_page")} p on p."lineId" = l."lineId"
+                left join lateral (select * from ${tableOf(game, "book_page")} o
+                                    where o."bookId" = p."bookId" and o."aliasOf" is null
+                                    order by o."pageNumber" limit 1) f on true
+                left join ${tableOf(game, "book_line")} ft
+                  on ft."lineId" = f."lineId" and ft."lang" = $2 and ft."isCurrent"
                where l."lineId" = c."lineId" and l."lang" = $2 and l."isCurrent" limit 1`,
-  bosses: `select concat_ws(' · ', b."zone", b."key") as "title", l."text" from ${tableOf(game, "boss")} b
+  bosses: `select concat_ws(' · ',
+                    coalesce(${nameSql(game, "'instance'", `b."map"::text`)}, ${nameSql(game, "'instance'", `b."map"::text`, ENGLISH)}),
+                    coalesce(${nameSql(game, "'boss'", `b."id"::text`)}, ${nameSql(game, "'boss'", `b."id"::text`, ENGLISH)}, b."key")) as "title", l."text" from ${tableOf(game, "boss")} b
              join ${tableOf(game, "boss_line")} l on l."bossId" = b."id" and l."lang" = $2 and l."isCurrent"
             where c."lineId" = 'boss:' || b."map" || ':' || b."key" limit 1`,
   stories: `select v."doc"->>'title' as "title", ${SPOKEN_WORDS} as "text" from "story_version" v
@@ -391,11 +419,11 @@ export async function textChangeCount(section: ReleaseSection, lang: Lang, since
   if (!since) return 0;
   const audio = (await shipsRecordings(lang))
     ? `select 1 from (${recordingAt("$4::timestamptz")}) t
-        where t."lineId" = coalesce(a."lineId", a."subject") and t."createdAt" > $3`
+        where ${baseLineSql(`t."lineId"`)} = coalesce(a."lineId", a."subject") and t."createdAt" > $3`
     : `select 1 from "take" t
          left join until_live on until_live."file" = t."file"
         where t."source" = $1 and t."lang" = $2 and ${LIVE}
-          and t."lineId" = coalesce(a."lineId", a."subject") and t."createdAt" > $3`;
+          and ${baseLineSql(`t."lineId"`)} = coalesce(a."lineId", a."subject") and t."createdAt" > $3`;
   const rows = await readAsActing<{ count: string }>(
     lang,
     `with until_live as (${liveAt("$4::timestamptz")})
