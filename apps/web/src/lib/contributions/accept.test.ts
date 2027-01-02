@@ -2207,6 +2207,22 @@ describe("resolveContribution: a follow-up", { timeout: 20_000 }, () => {
     );
     const english = await keep(await sent(BASE_LANG, ENGLISH));
     expect((await writtenBy(english.id)).map((line) => [line.lineId, line.lang])).toEqual([[lineId, BASE_LANG]]);
+    expect((await writtenBy(minted.id)).map((line) => line.originalText)).toEqual([ENGLISH]);
+  });
+
+  it("never lands on a line merged into one of another voice", async () => {
+    const minted = await keep(await sent(LOCALE, SENT));
+    const [{ lineId }] = await writtenBy(minted.id);
+    await extractedLine();
+    await asSystem.query(`insert into "gossip_broadcast" ("lineId", "broadcastTextId", "matchedBy") values ($1, $2, 'text')`, [lineId, base]);
+    await asSystem.query(`update "quest_line" set "isCurrent" = false where "lineId" = $1`, [lineId]);
+    await asSystem.query(
+      `insert into "broadcast_text" ("lang", "broadcastTextId", "text", "text1", "build") values ($1, $2, $3, '', 1)`,
+      [LOCALE, base, SENT],
+    );
+    await speaker(npcId + 1, "tauren", "male", "shaman");
+    const row = await keep(await sent(LOCALE, SENT, npcId + 1));
+    expect((await writtenBy(row.id)).map((line) => line.lineId)).toEqual([broadcastFollowupLineId(base, "tauren-male-shaman")]);
   });
 
   it("lists the translation of a line the corpus has as NPC chat under the quest it was sent after", async () => {

@@ -23,7 +23,7 @@ import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
 import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
-import { FEMALE_FORM, lineRank, MALE_FORM } from "@/lib/contributions/gossip";
+import { FEMALE_FORM, lineRank, MALE_FORM, translateNewEnglish } from "@/lib/contributions/gossip";
 import { answersQuestMomentSql, followupFileName, momentOf, momentSql } from "@/lib/contributions/naming";
 import { tableOf } from "@/lib/tables";
 
@@ -183,8 +183,13 @@ async function mergeDuplicates(
        select p."a", p."b"
          from pairs p
         where p."a" like 'f:%'
-          and not exists (select 1 from cur ca join cur cb on cb."lang" = ca."lang"
-                           where ca."moment" = p."a" and cb."moment" = p."b")
+          and not array(select "lang" from cur where "moment" = p."a")
+                  && array(select "lang" from cur where "moment" = p."b")
+          -- Words two named lines share say nothing of which one a line is; aliases tie it to both.
+          and not exists (select 1 from pairs o
+                           where o <> p
+                             and ((o."a" in (p."a", p."b") and ${namedById(`o."b"`)})
+                               or (o."b" in (p."a", p."b") and ${namedById(`o."a"`)})))
      )
      select s."a", s."b", ${created(`s."a"`)} as "aCreated", ${created(`s."b"`)} as "bCreated"
        from same s
@@ -215,6 +220,12 @@ function preferred({ a, b, aCreated, bCreated }: Pair): boolean {
 async function merge(game: Game, client: PoolClient, survivor: string, loser: string): Promise<void> {
   // The languages only the merged line has: its rows, over the survivor's id and file, with its
   // speakers in that language when the survivor has none there. Each keeps its own player-gender form.
+  const { rows: english } = await client.query<{ moment: string }>(
+    `select distinct ${momentSql(`"lineId"`)} as "moment" from ${tableOf(game, "quest_line")}
+      where (${answersQuestMomentSql(`"lineId"`, "$1")} or ${answersQuestMomentSql(`"lineId"`, "$2")})
+        and "lang" = '${BASE_LANG}' and "isCurrent"`,
+    [survivor, loser],
+  );
   const stem = survivor.startsWith("f:") ? followupFileName(survivor) : survivor.slice(2);
   const over = (lineId: string) => `$1 || substr(${lineId}, length($2) + 1)`;
   const { rows: copied } = await client.query<{ lang: string }>(
@@ -253,6 +264,13 @@ async function merge(game: Game, client: PoolClient, survivor: string, loser: st
                            where ${answersQuestMomentSql(`t."lineId"`, "$1")} and t."lang" = s."lang")`,
       [survivor, loser, langs],
     );
+  }
+  if (english.length === 1) {
+    const kept = (await client.query<{ lang: string }>(
+      `select distinct "lang" from ${tableOf(game, "quest_line")} where ${answersQuestMomentSql(`"lineId"`, "$1")} and "isCurrent"`,
+      [survivor],
+    )).rows.map((row) => row.lang).filter((lang) => !langs.includes(lang));
+    await translateNewEnglish(game, client, survivor, english[0].moment === survivor ? langs : kept);
   }
   // An id a chat line is named by is its only one: a second would tie it to another named line.
   await client.query(

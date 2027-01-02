@@ -252,6 +252,31 @@ describe("relinkGossip: lines said in chat", () => {
     ]);
   });
 
+  it("files each side's translations under the English the other brought", async () => {
+    await line(CHAT_HASH, "enUS", "Farewell.", { source: "followup" });
+    await line(CHAT_LOCALIZED, "ptBR", "Adeus.", { source: "followup" });
+    await speaks(CHAT_HASH, bt);
+    await speaks(CHAT_LOCALIZED, bt);
+    await relinkGossip("classic", { lineIds: LINES });
+    await line(CHAT, "deDE", "Leb wohl.", { source: "followup" });
+    await relinkGossip("classic", { lineIds: LINES });
+
+    const { rows } = await db().query(
+      `select "lang", "originalText" from "quest_line" where "lineId" = $1 and "isCurrent" order by 1`, [CHAT]);
+    expect(rows).toEqual(["deDE", "enUS", "ptBR"].map((lang) => ({ lang, originalText: "Farewell." })));
+  });
+
+  it("leaves a line apart whose words are those of two named lines", async () => {
+    const other = `f:${bt + 1}:tauren-male-warrior`;
+    if (!LINES.includes(other)) LINES.push(other);
+    await line(CHAT, "enUS", "Farewell.", { source: "followup" });
+    await line(other, "enUS", "Goodbye.", { source: "followup" });
+    await line(CHAT_LOCALIZED, "ptBR", "Adeus.", { source: "followup" });
+    await broadcast("ptBR", bt, "Adeus.");
+    await broadcast("ptBR", bt + 1, "Adeus.");
+    expect(await relinkGossip("classic", { lineIds: LINES })).toEqual({ linked: 1, merges: [] });
+  });
+
   it("leaves two voices of one line apart", async () => {
     const gruff = `f:${bt}:tauren-male-gruff`;
     LINES.push(gruff);
