@@ -69,6 +69,6 @@ test("taking the directions out leaves the words with their spaces and lines", (
     ['"[sussurrando] Non qui."', '"Non qui."'],
   ]) {
     assert.equal(withoutDirections(text), words);
-    assert.equal(originalFaults(words, "enUS"), null);
+    assert.equal(originalFaults(words), null);
   }
 });
