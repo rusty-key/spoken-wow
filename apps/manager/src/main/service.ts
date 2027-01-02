@@ -574,15 +574,24 @@ export class ManagerService {
     return (await computeStatuses(game, this.effectiveCatalog(), this.settings, loadState(this.opts.dataPath), [productById('spoken')!]))[0]?.installedVersion
   }
 
+  /**
+   * Whether Spoken `version` will do for a pack that needs `need`. The Preview channel lists a pack
+   * before the Spoken it needs is out, so a beta of that Spoken does until the release is offered.
+   */
+  private spokenMeets(version: string | undefined, need: string): boolean {
+    return meetsSpoken(version, need, !meetsSpoken(this.pickRelease('spoken')?.version, need))
+  }
+
   /** Installs the newest Spoken release when the installed one is older than the pack needs; refuses when none is new enough. */
   private async ensureSpoken(game: GameInstall, product: Product, ctx: JobContext, outside: boolean): Promise<void> {
     const packs = this.requiredSpoken(product)
     const need = outside && !findsAudioOutside(packs) ? AUDIO_OUTSIDE_SPOKEN : packs
     if (!need) return
     const spoken = await this.installedSpoken(game)
-    if (meetsSpoken(spoken, need)) return
+    const meets = (version: string | undefined) => (need === packs ? this.spokenMeets(version, need) : meetsSpoken(version, need))
+    if (meets(spoken)) return
     const release = this.pickRelease('spoken')
-    if (!release || !meetsSpoken(release.version, need)) {
+    if (!release || !meets(release.version)) {
       throw new PlainError(t('service.needsSpoken', { product: product.title, need }))
     }
     // Spoken's own 'done' would end the pack's job, so it is reported as a step of the pack's job.
@@ -626,7 +635,7 @@ export class ManagerService {
       if (!isChannelRelease(status.latest)) continue
       const product = products.find((p) => p.id === status.productId)!
       const need = this.requiredSpoken(product)
-      if (need && !meetsSpoken(spoken, need)) status.needsSpoken = need
+      if (need && !this.spokenMeets(spoken, need)) status.needsSpoken = need
       if (status.state !== 'update-available') continue
       const packs = this.channelPacks(product)
       const delta = packs && this.deltaOf(game, product, packs)

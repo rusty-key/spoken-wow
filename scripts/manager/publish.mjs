@@ -387,7 +387,16 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
   // Files unchanged, but a team renamed or made official, or a language renamed.
   const relabelled = Object.keys(retagged).length > 0
     || canonical(listedLanguages({ ...live, ...retagged }, record, named)) !== canonical(record.languages ?? {});
-  if (dryRun || (changes.length === 0 && !behind && !relabelled)) return stage ? { ...result, staged: { version, notes: null, packs: {}, languages: {} } } : result;
+  // The packs built here replace their previews. An unchanged one is replaced too: its preview holds
+  // files this build no longer has. Another team's plain staging leaves the Preview channel alone.
+  const built = new Set(packs.map((p) => p.folder));
+  const replacePreviews = (entries = {}, languages = {}) => editPreview({
+    store, signingKey, now, live, languages,
+    edit: (listed) => ({ ...without(listed, built), ...entries }),
+  });
+  const unchanged = changes.length === 0 && !behind && !relabelled;
+  if (unchanged && !dryRun && (preview || !stage)) await replacePreviews();
+  if (dryRun || unchanged) return stage ? { ...result, staged: { version, notes: null, packs: {}, languages: {} } } : result;
 
   let done = 0;
   await eachLimit([...blobs], 16, async ([sha, b]) => {
@@ -429,15 +438,19 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     const folders = Object.keys(staged);
     log(folders.length > 0 ? `staged ${rev ?? "new metadata"} for ${folders.join(", ")}; players see no change` : "nothing to stage");
     if (preview) {
-      await editPreview({ store, signingKey, now, live, languages: stagedLanguages, edit: (listed) => ({ ...listed, ...entries }) });
-      log(`${PREVIEW_INDEX} now lists ${folders.join(", ")}`);
+      await replacePreviews(entries, stagedLanguages);
+      if (folders.length > 0) log(`${PREVIEW_INDEX} now lists ${folders.join(", ")}`);
     }
     return { ...result, rev, staged: { version, notes: releaseNotes, packs: staged, languages: stagedLanguages, ...(preview ? { preview: true } : {}) } };
   }
   await writeIndexes({ store, signingKey, now, read: { legacy, current, record, addons }, packs: { ...live, ...entries }, languages: named });
   log(rev ? `index.json now at ${rev} for ${result.changed.join(", ")}` : "the indexes brought up to date");
+  // Players have the release already, so a failure here must not fail it.
+  await replacePreviews().catch((err) => log(`${PREVIEW_INDEX} still lists the older preview: ${err.message}`));
   return { ...result, rev };
 }
+
+const without = (packs, folders) => Object.fromEntries(Object.entries(packs).filter(([folder]) => !folders.has(folder)));
 
 /**
  * Rewrites index-preview.json with what `edit` makes of its packs, leaving out each that is no newer
@@ -566,7 +579,7 @@ export async function promote({ store, signingKey, staged, latestSpoken = latest
   return { promoted };
 }
 
-/** Takes `folders` out of both indexes. Their manifests and blobs stay, as nothing deletes them. */
+/** Takes `folders` out of both indexes and off the Preview channel. Their manifests and blobs stay, as nothing deletes them. */
 export async function delist({ store, signingKey, folders, now = new Date(), log = console.log }) {
   const { read } = await openChannel(store, signingKey, log);
   const packs = listedPacks(read.record);
@@ -582,5 +595,6 @@ export async function delist({ store, signingKey, folders, now = new Date(), log
   // With nothing to take out, index.json may still list what an earlier delisting failed to write.
   const behind = canonical(legacyPacks(packs)) !== canonical(read.legacy?.value.packs ?? {});
   if (delisted.length > 0 || behind) await writeIndexes({ store, signingKey, now, read, packs });
+  await editPreview({ store, signingKey, now, live: packs, edit: (listed) => without(listed, new Set(folders)) });
   return { delisted };
 }

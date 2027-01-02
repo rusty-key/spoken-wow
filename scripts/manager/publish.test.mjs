@@ -1083,3 +1083,38 @@ test("withdrawing takes off the release it names, and not a newer preview of the
   assert.deepEqual(await withdrawing(second.staged), { withdrawn: [stimmenFolder] });
   assert.deepEqual(previewed(store).packs, {});
 });
+
+test("a release ends the preview of every pack it builds, whether or not the pack changed", async () => {
+  for (const clip of ["zwei", "live"]) {
+    const store = await legacyChannel();
+    const first = await stage(store, { "s/1.ogg": "live" });
+    await promoting(store, first.staged);
+    await stage(store, { "s/1.ogg": "test" }, { ...needing("3.0.0"), now: new Date("2026-10-21T00:00:00Z") });
+    assert.ok(previewed(store).packs[stimmenFolder]);
+    await stage(store, { "s/1.ogg": clip }, { stage: false, now: new Date("2026-10-22T00:00:00Z") });
+    assert.deepEqual(previewed(store).packs, {}, clip);
+  }
+});
+
+test("a preview that matches the released files takes the older preview off, and a dry run or a plain staging does not", async () => {
+  const store = await legacyChannel();
+  const first = await stage(store, { "s/1.ogg": "live" });
+  await promoting(store, first.staged);
+  await stage(store, { "s/1.ogg": "test" }, { ...needing("3.0.0"), now: new Date("2026-10-21T00:00:00Z") });
+  const later = new Date("2026-10-22T00:00:00Z");
+  await stage(store, { "s/1.ogg": "live" }, { ...needing("3.0.0"), dryRun: true, now: later });
+  await stage(store, { "s/1.ogg": "live" }, { now: later });
+  assert.ok(previewed(store).packs[stimmenFolder]);
+  await stage(store, { "s/1.ogg": "live" }, { ...needing("3.0.0"), now: later });
+  assert.deepEqual(previewed(store).packs, {});
+});
+
+test("delisting takes a pack off the Preview channel, even one never released", async () => {
+  const store = await legacyChannel();
+  await stage(store, { "s/1.ogg": "eins" }, needing("3.0.0"));
+  const before = indexBytes(store);
+  const out = await delist({ store, signingKey: keys.privateKey, folders: [stimmenFolder], log: quiet, now: new Date("2026-10-21T00:00:00Z") });
+  assert.deepEqual(out.delisted, []);
+  assert.deepEqual(previewed(store).packs, {});
+  assert.deepEqual(indexBytes(store), before);
+});

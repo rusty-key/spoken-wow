@@ -3,7 +3,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ManagerService } from '../src/main/service'
 import { channelFixture, channelKeys, githubFetch, seal, serveChannel, type PackSpec } from './channel-helpers'
-import { makeGame, tmpDir, toc, waitFor, write, type TestServer } from './helpers'
+import { makeGame, release, tmpDir, toc, waitFor, write, type TestServer } from './helpers'
 
 let server: TestServer | null = null
 afterEach(async () => {
@@ -124,5 +124,14 @@ describe('the Preview channel', () => {
     }
     expect(await needs('3.1.0-beta.1')).toBeUndefined()
     expect(await needs('3.0.9')).toBe('3.1.0')
+  })
+
+  it('asks for the finished Spoken over its beta once that is released', async () => {
+    const { svc, game, sent, onPreview } = await setup({ preview: [pack(NEW, 'two', '3.1.0')], spoken: '3.1.0-beta.1' })
+    await onPreview()
+    svc.catalog.releases.spoken = [release('spoken', '3.1.0', Buffer.from(''), 'http://127.0.0.1:9/x.zip')]
+    expect((await svc.statuses(game.id)).find((s) => s.productId === ID)?.needsSpoken).toBe('3.1.0')
+    // The fake release cannot be downloaded, so the job failing shows the install was tried.
+    expect((await waitFor(sent, svc.install(game.id, ID))).phase).toBe('error')
   })
 })

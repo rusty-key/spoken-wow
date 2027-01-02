@@ -243,6 +243,36 @@ describe("rejecting a version on the Preview channel", () => {
   });
 });
 
+describe("a later release of a pack with a version waiting", () => {
+  const settle = async (state: "done" | "unchanged", { stage = false, preview = false, waitingPreview = true } = {}) => {
+    const id = await waiting();
+    await asSystem.query(`update "release_run" set "preview" = $2 where "id" = $1`, [id, waitingPreview]);
+    const [{ id: later }] = await systemRows<{ id: string }>(
+      `insert into "release_run" ("kind", "teamId", "section", "lang", "state", "stage", "preview")
+       select 'release', "teamId", "section", "lang", 'running', $2, $3 from "release_run" where "id" = $1 returning "id"`,
+      [id, stage, preview],
+    );
+    await updateRun(later, { state });
+    return (await row(id)).state;
+  };
+
+  it("replaces the waiting version once released, since approving it would undo the release", async () => {
+    expect(await settle("done")).toBe("superseded");
+    expect(await settle("done", { waitingPreview: false })).toBe("superseded");
+  });
+
+  it("replaces a waiting preview when nothing changed, since the publish took it off the Preview channel", async () => {
+    expect(await settle("unchanged")).toBe("superseded");
+    expect(await settle("unchanged", { stage: true, preview: true })).toBe("superseded");
+  });
+
+  it("leaves what it did not touch: a version only staged, and a preview when a plain staging changes nothing", async () => {
+    expect(await settle("unchanged", { waitingPreview: false })).toBe("awaiting_review");
+    await asSystem.query(`update "release_run" set "state" = 'superseded' where "state" = 'awaiting_review' and "teamId" = $1`, [second]);
+    expect(await settle("unchanged", { stage: true })).toBe("awaiting_review");
+  });
+});
+
 describe("the review page's lists", () => {
   /** A take cut `ago` before now: before the waiting version was pressed, by default. */
   const take = (team: string, file: string, { version = 1, current = true, ago = "2 hours" } = {}) =>

@@ -271,6 +271,23 @@ async function keepNewestWaiting(client: PoolClient, pack: Pick<ReleaseRun, "tea
 }
 
 /**
+ * The waiting versions a finished release replaced. One listed at once replaces them all: approving
+ * one would undo it, and is refused. One that changed nothing still took the pack's preview off the
+ * Preview channel (publish.mjs), unless it was only staged.
+ */
+async function supersedeReplaced(client: PoolClient, run: ReleaseRun, state: ReleaseState): Promise<void> {
+  const listed = state === "done" && !run.stage;
+  const previewEnded = state === "unchanged" && (!run.stage || run.preview);
+  if (!listed && !previewEnded) return;
+  await client.query(
+    `update "release_run" set "state" = 'superseded'
+      where "state" = 'awaiting_review' and "teamId" = $1 and "section" = $2 and "lang" = $3
+        and "createdAt" <= (select "createdAt" from "release_run" where "id" = $4) and ("preview" or $5)`,
+    [run.teamId, run.section, run.lang, run.id, listed],
+  );
+}
+
+/**
  * The staged run a promotion lists: `done` once it is listed, since `done` is what players have.
  * When listing it failed or was cancelled, it waits for review again with the reason, unless a
  * newer version of the same pack came to wait meanwhile, which replaces it.
@@ -308,7 +325,10 @@ async function settleWithdrawn(client: PoolClient, withdraw: ReleaseRun, state: 
  * for it (review.ts).
  */
 const SETTLE: Record<ReleaseKind, (client: PoolClient, run: ReleaseRun, state: ReleaseState) => Promise<void>> = {
-  release: (client, run, state) => recordFinish(run, state, client),
+  release: async (client, run, state) => {
+    await supersedeReplaced(client, run, state);
+    await recordFinish(run, state, client);
+  },
   promote: async (client, run, state) => {
     if (run.promotes) await settlePromoted(client, run, state);
   },
