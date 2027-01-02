@@ -177,6 +177,12 @@ local function Say(text, guid, sender, event, target)
         guid)
 end
 
+--- Chat from before a quest's event is taken up once the event's handlers have run.
+local function QuestEvent(event, ...)
+    stub.FireEvent(event, ...)
+    stub.Advance(0.05)
+end
+
 local function Keys()
     local keys = {}
     for _, clip in ipairs(queued) do table.insert(keys, clip.key) end
@@ -251,39 +257,32 @@ Say("Go, Tester.", SPEAKER_GUID)
 Expect("...and mainline's questID alone", Keys(), "line-30")
 
 ---------------------------------------------------------------- said before the client hears of the accept
--- Forever sent Kaya's line 0.22 s before QUEST_ACCEPTED.
 Reset()
 Say("Go, Tester.", nil)
 Expect("a line said before the accept arrives waits for it", Keys(), "")
 stub.Advance(0.2)
-stub.FireEvent("QUEST_ACCEPTED", 301)
-stub.Advance(0.05)
+QuestEvent("QUEST_ACCEPTED", 301)
 Expect("...and plays once it does", Keys(), "line-30")
 Expect("...consumed", #VO.Followup.armed, 0)
-stub.FireEvent("QUEST_ACCEPTED", 301)
-stub.Advance(0.05)
+QuestEvent("QUEST_ACCEPTED", 301)
 Expect("...and no second accept plays it again", Keys(), "line-30")
 
 Reset()
 Say("Thanks, Tester!", nil)
-stub.FireEvent("QUEST_TURNED_IN", 300, 0, 0)
-stub.Advance(0.05)
+QuestEvent("QUEST_TURNED_IN", 300, 0, 0)
 Expect("the same before a turn-in", Keys(), "line-1")
-stub.FireEvent("QUEST_TURNED_IN", 300, 0, 0)
-stub.Advance(0.05)
+QuestEvent("QUEST_TURNED_IN", 300, 0, 0)
 Expect("...and a line already played is not played for the next", Keys(), "line-1")
 
 Reset()
 Say("Go, Someone.", nil)
-stub.FireEvent("QUEST_ACCEPTED", 301)
-stub.Advance(0.05)
+QuestEvent("QUEST_ACCEPTED", 301)
 Expect("words said to another player just before do not match", Keys(), "")
 
 Reset()
 Say("Go, Tester.", nil)
 stub.Advance(3)
-stub.FireEvent("QUEST_ACCEPTED", 301)
-stub.Advance(0.05)
+QuestEvent("QUEST_ACCEPTED", 301)
 Expect("nor does a line from well before the accept", Keys(), "")
 
 -- Read After Accepting holds the quest's text until the same event.
@@ -298,8 +297,7 @@ world.questID = 0
 stub.ShowPanel(nil)
 stub.FireEvent("QUEST_FINISHED")
 Say("Go, Tester.", nil)
-stub.FireEvent("QUEST_ACCEPTED", 301)
-stub.Advance(0.05)
+QuestEvent("QUEST_ACCEPTED", 301)
 Expect("a line said before the accept plays after the quest's held text", Keys(), "301-accept, line-30")
 VO.Addon.db.profile.Audio.ReadAfterAccept = false
 world.npcGUID = guidBefore
@@ -596,11 +594,9 @@ local function Finish(quest, event, npcID, locale, before)
     world.npcGUID, world.npcName = nil, nil
     Gather:Clear()
     if before then before() end
-    stub.FireEvent(event, quest)
-    stub.Advance(0.05)   -- chat from before the event is taken up once its handlers have run
+    QuestEvent(event, quest)
 end
 
---- What was gathered, as its envelopes.
 local function Gathered()
     local envelopes = {}
     for _, line in ipairs(Gather:Lines()) do table.insert(envelopes, line.envelope) end
@@ -649,8 +645,7 @@ Finish(900, "QUEST_TURNED_IN")
 Offer(901)
 stub.Advance(1)
 Say("Be careful out there.", nil)
-stub.FireEvent("QUEST_ACCEPTED", 901)
-stub.Advance(0.05)
+QuestEvent("QUEST_ACCEPTED", 901)
 Expect("a line ahead of the NPC's next quest is that quest's", (Gathered()[1] or ""):match("\nquest=(%d+)\n"), "901")
 Expect("...and no longer the last one's", #Gathered(), 1)
 
@@ -658,8 +653,7 @@ Finish(900, "QUEST_TURNED_IN")
 Say("The Light go with you, Tester.", nil)
 stub.Advance(0.5)
 Offer(901)
-stub.FireEvent("QUEST_ACCEPTED", 901)
-stub.Advance(0.05)
+QuestEvent("QUEST_ACCEPTED", 901)
 Expect("a line from before the next quest's window stays the last one's",
     (Gathered()[1] or ""):match("\nquest=(%d+)\n"), "900")
 
@@ -743,14 +737,15 @@ stub.Secrets()
 local function AcceptLate(quest, stale)
     world.questID, world.npcGUID, world.npcName = stale, SPEAKER_GUID, "Marshal Test"
     stub.ShowPanel("QuestFrameDetailPanel")
+    world.questText = "Words of quest " .. quest
     stub.FireEvent("QUEST_DETAIL")
+    VO.Contribute:CurrentText()   -- as the Contribute button reads the page on the same event
     stub.Advance(0.1)
     world.questID = quest
     stub.Advance(0.5)
     world.questID, world.npcGUID, world.npcName = 0, nil, nil
     stub.ShowPanel(nil)
-    stub.FireEvent("QUEST_ACCEPTED", quest)
-    stub.Advance(0.05)
+    QuestEvent("QUEST_ACCEPTED", quest)
 end
 Finish(900, "QUEST_TURNED_IN", 777)
 stub.Advance(31)
@@ -877,8 +872,7 @@ Reset()
 stub.SetLocale("koKR")
 Say("다른 말", SPEAKER_GUID)
 stub.Advance(1)
-stub.FireEvent("QUEST_TURNED_IN", 300)
-stub.Advance(0.05)
+QuestEvent("QUEST_TURNED_IN", 300)
 Expect("words from before the turn-in are not taken for the script's by the speaker alone", Keys(), "")
 Say("고맙네!", SPEAKER_GUID)
 Expect("...which leaves them for the script's first line", Keys(), "line-1")

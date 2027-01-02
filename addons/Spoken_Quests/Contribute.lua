@@ -215,6 +215,10 @@ local function Words(text)
     return type(text) == "string" and string.find(text, "%S") and text or nil
 end
 
+local function QuestTitle()
+    return GetTitleText and NotSecret(GetTitleText()) or ""
+end
+
 --- Which quest panel is open, as the event it would have played, and its words.
 local function OpenPage()
     if QuestFrameRewardPanel and QuestFrameRewardPanel:IsShown() then
@@ -383,7 +387,7 @@ function Contribute:Capture(reworded, module)
         fields[#fields + 1] = { "event", EVENT_PATHS[event] }
         fields[#fields + 1] = { "npc", NPCField() }
         Observations(fields, reworded)
-        fields[#fields + 1] = { "title", GetTitleText and NotSecret(GetTitleText()) or "" }
+        fields[#fields + 1] = { "title", QuestTitle() }
         ReaderFields(fields, questID)
         -- The second value is what Gather keys the line on: the quest, the moment and who said
         -- it. The text is left out on purpose -- the same panel read twice is one line. The
@@ -769,9 +773,8 @@ if CreateFrame then
     end)
 end
 
--- What an NPC says in chat right after the player's quest is said with the window gone and, on
--- Forever, with no GUID in the event. So the window's NPC is noted while it is open, and for a
--- while after the player's own accept or turn-in what an NPC of that name says is taken as theirs.
+-- What an NPC says in chat after a quest comes with the window gone and, on Forever, with no GUID. So
+-- the window's NPC is noted while it is open, and recognised by name for a while after.
 
 -- The quest windows last opened, newest first: { questID, opened }, with { npcID, name, title, fields }
 -- where a creature's.
@@ -782,17 +785,16 @@ local SETTLE_SECONDS = 0.2
 -- The quests just accepted or turned in, newest first: { questID, moment, npc, expires }.
 local expected = {}
 
-local function QuestTitle()
-    return GetTitleText and NotSecret(GetTitleText()) or ""
-end
-
 --- Remember the NPC whose quest window is open. Creatures only: nothing else speaks in chat.
 function Contribute:NoteQuestNPC()
     if not CoreIsCurrent() then
         return
     end
-    local window = { questID = GetQuestID and NotSecret(GetQuestID()), opened = GetTime() }
-    local npcID, name = NPCID(), UnitName and NotSecret(UnitName("npc"))
+    local function QuestID()
+        return GetQuestID and NotSecret(GetQuestID()) or 0
+    end
+    local window = { questID = QuestID(), opened = GetTime() }
+    local npcID, name = NPCID(), Utils:GetNPCName()
     if npcID and name and not SharedByPlayer() and NPCKind() == "creature" then
         window.npcID, window.name, window.title = npcID, name, QuestTitle()
         window.fields = { { "npc", NPCField() } }
@@ -802,8 +804,11 @@ function Contribute:NoteQuestNPC()
     table.insert(questWindows, 1, window)
     questWindows[WINDOWS_KEPT + 1] = nil
     Addon:ScheduleTimer(function()
-        local event, _, questID = EventOnScreen()
-        if questWindows[1] == window and event and questID > 0 then
+        -- Not EventOnScreen, which holds a page to the first ID read, the one in doubt. A reward page
+        -- can answer with the next quest's ID, so there only a missing ID is replaced.
+        local event, questID = OpenPage(), QuestID()
+        if questWindows[1] == window and event and questID > 0
+            and (event ~= Enums.SoundEvent.QuestComplete or window.questID == 0) then
             window.questID, window.title = questID, QuestTitle()
         end
     end, SETTLE_SECONDS)
@@ -818,7 +823,6 @@ local function WindowOf(questID)
     end
 end
 
---- The creature whose window `questID` was last seen in, or nil.
 function Contribute:QuestNPC(questID)
     local window = WindowOf(questID)
     return window and window.npcID
@@ -888,7 +892,7 @@ function Contribute:GatherFollowup(message, sender, guid, target, heard)
     local fields = BaseFields()
     fields[#fields + 1] = { "quest", quest.questID }
     fields[#fields + 1] = { "followup", quest.moment }
-    -- Nothing tells which of them the line follows, so whoever reviews it sees them all.
+    -- Nothing tells which of them the line follows, so the reviewer gets them all.
     if quests[2] then
         local others = {}
         for index = 2, #quests do

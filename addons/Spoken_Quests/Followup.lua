@@ -27,8 +27,8 @@ local EXPIRY_SLACK = 10
 -- NPC's own or another player's quest; nine in ten of the lines the scripts have come sooner.
 Followup.UNSCRIPTED_SECONDS = 30
 
--- The server can send the line before the accept or turn-in it follows: Forever had Kaya speak 0.22 s
--- before QUEST_ACCEPTED. So chat this recent is looked at again when the quest's event comes.
+-- The server can send the line before the accept or turn-in it follows (0.22 s before, on Forever), so
+-- chat this recent is looked at again when the quest's event comes.
 local EARLY_SECONDS = 2
 
 -- Store original function before EQL3 (Extended Quest Log 3) overrides it and starts prepending quest level
@@ -204,11 +204,9 @@ function Followup.IsKnown(npcID, message, sender)
     return false
 end
 
---- The lines of FollowupText to listen for after `questID` beside its `script`: all that its NPC
---- says, since FollowupText names one quest for a line that can follow several, and the quest's own
---- where no window showed its NPC. Not one a script has: said now, it is another player's quest. It
---- does not say whether a line follows the accept or the turn-in, so each listens for both. `step`
---- keeps them apart in SameStep.
+--- The lines of FollowupText to listen for after `questID` beside its `script`: all its NPC's, since
+--- the table names one quest for a line that can follow several, and the quest's own where no window
+--- showed its NPC. Not one of another script's: said now, it is another player's quest.
 local function UnscriptedLines(questID, npcID, script)
     local inScript = {}
     for _, line in ipairs(script) do
@@ -426,8 +424,7 @@ function Followup:OnChat(event, message, sender, guid, asked, early)
     return true
 end
 
---- NPC chat as it arrives: played and gathered if it follows a quest already accepted or turned in,
---- and kept a moment in case the quest's event is still on its way.
+--- NPC chat as it arrives, kept a moment in case the quest's event is still on its way.
 function Followup:Hear(event, message, sender, guid, target)
     while self.recent[1] and self.recent[1].time < GetTime() - EARLY_SECONDS do
         table.remove(self.recent, 1)
@@ -437,8 +434,8 @@ function Followup:Hear(event, message, sender, guid, target)
     Contribute:GatherFollowup(message, sender, guid, target)
 end
 
---- Take up the chat that came before the quest event just handled. Once every handler of that event
---- has run: one of them queues the quest's own text, which the NPC's line must follow.
+--- Take up the chat that came before the quest event just handled, once the event's other handlers
+--- have run: one of them queues the quest's own text, which the NPC's line must follow.
 function Followup:HearEarly()
     local since = GetTime() - EARLY_SECONDS
     Addon:ScheduleTimer(function()
@@ -620,20 +617,19 @@ function Followup:Setup()
     for _, event in ipairs(events) do
         frame:RegisterEvent(event)
     end
+    local function OnQuest(kind, moment, questID)
+        Followup:Arm(kind, questID, TitleFor(questID))
+        Contribute:ExpectFollowup(moment, questID, select(2, ScriptOf(kind, questID)))
+        Followup:HearEarly()
+    end
     frame:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)
         if event == "QUEST_DETAIL" or event == "QUEST_COMPLETE" then
             Contribute:NoteQuestNPC()
         elseif event == "QUEST_TURNED_IN" then
-            local questID = NotSecret(a1)
-            Followup:Arm("end", questID, TitleFor(questID))
-            Contribute:ExpectFollowup("complete", questID, select(2, ScriptOf("end", questID)))
-            Followup:HearEarly()
+            OnQuest("end", "complete", NotSecret(a1))
         elseif event == "QUEST_ACCEPTED" then
             -- Classic sends (questLogIndex, questID); mainline sends the questID alone.
-            local questID = NotSecret(a2) or NotSecret(a1)
-            Followup:Arm("start", questID, TitleFor(questID))
-            Contribute:ExpectFollowup("accept", questID, select(2, ScriptOf("start", questID)))
-            Followup:HearEarly()
+            OnQuest("start", "accept", NotSecret(a2) or NotSecret(a1))
         else
             Followup:Hear(event, a1, a2, a12, a5)
         end
