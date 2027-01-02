@@ -39,7 +39,7 @@ import type { Game } from "@/lib/game";
 import { withTextTeam } from "@/lib/teams/store";
 import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
 import { branchesOnPlayerGender } from "@/lib/player-words";
-import { assertOriginal, OriginalTextError } from "@/lib/original-text";
+import { originalFaults, OriginalTextError, refusalOf } from "@/lib/original-text";
 import { momentLines, writeEnglishOriginal } from "@/lib/quests/moment-rewrite";
 import { suggestBody } from "@/lib/npc/suggestions";
 import { OverrideError } from "@/lib/quests/override";
@@ -253,12 +253,8 @@ export async function editCorrectionText(
   }
   const sent = await contributionById(game, id);
   if (sent?.text && isLang(sent.locale) && sent.text !== normalised) {
-    try {
-      assertOriginal(normalised, sent.locale, { game: [sent.text], of: game });
-    } catch (error) {
-      if (error instanceof OriginalTextError) return { ok: false, reason: "malformed", message: error.message };
-      throw error;
-    }
+    const faults = originalFaults(normalised, sent.locale, { game: [sent.text], of: game });
+    if (faults) return { ok: false, reason: "malformed", message: refusalOf(faults) };
   }
   const [changed] = await rewriteWaitingTexts(game, [{ id, text: normalised }]);
   if (!changed) return { ok: true, previous: null };

@@ -39,7 +39,7 @@ import { speakPlayerTokens } from "@/lib/player-words";
 import { isGeneratable } from "./tools";
 import { BOOK_ID_COMPAT, pageCountIn } from "@readables-tools/lib/page.mjs";
 
-import { gameRowSql } from "../../../../../pipelines/lib/original-check.mjs";
+import { gameTextsSql } from "../../../../../pipelines/lib/original-check.mjs";
 
 export type BookVersion = {
   lineId: string;
@@ -66,13 +66,8 @@ export class BookConflict extends Error {}
 /** The page is not in the table, which means the corpus has not been imported. */
 export class BookMissing extends Error {}
 
-/** What the game itself says on a page, for assertOriginal. */
 export async function pageGameTexts(client: PoolClient, game: Game, lineId: string, lang: Lang): Promise<string[]> {
-  const { rows } = await client.query<{ text: string }>(
-    `select distinct "text" from ${tableOf(game, "book_line")}
-      where "lineId" = $1 and "lang" in ($2, '${BASE_LANG}') and (${gameRowSql(lang)})`,
-    [lineId, lang],
-  );
+  const { rows } = await client.query<{ text: string }>(gameTextsSql("readables", game, lang, `"lineId" = $1`), [lineId]);
   return rows.map((row) => row.text);
 }
 
@@ -106,7 +101,7 @@ export async function saveBookText(args: {
   editedBy: string;
   expectedVersion?: number | null;
   lang?: Lang;
-  /** The text is what a player's client showed, for an accepted correction. */
+  /** The text is what a player's client showed. */
   sent?: boolean;
   audit?: ApiAudit;
 }): Promise<BookVersion & { wrote: boolean }> {

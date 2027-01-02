@@ -29,6 +29,8 @@ import { assertOriginal } from "@/lib/original-text";
 import { branchesOnPlayerGender } from "@/lib/player-words";
 import { skipReasonFor } from "@/lib/text-gate";
 
+import { gameTextsSql } from "../../../../../pipelines/lib/original-check.mjs";
+
 export type QuestTextVersion = {
   lineId: string;
   variant: number;
@@ -70,26 +72,28 @@ function refuseEnglish(lang: Lang): void {
   }
 }
 
-/**
- * What the game itself says at a moment, for assertOriginal: its English, and what the world
- * database or a player's client has in `lang`.
- */
+type Moment = { moment: string; variant: number; lang: Lang };
+
 export async function gameTextsOf(
   client: Pick<PoolClient, "query">,
   game: Game,
-  moment: string,
-  variant: number,
-  lang: Lang,
+  { moment, variant, lang }: Moment,
 ): Promise<string[]> {
   const { rows } = await client.query<{ text: string }>(
-    `select distinct t."text" from ${tableOf(game, "quest_line")} q,
-            lateral (values (case when q."lang" = $4 or q."origin" = 'extracted' then q."text" end),
-                            (q."localeText"), (q."originalText")) as t("text")
-      where ${answersQuestMomentSql(`q."lineId"`, "$1")} and q."variant" = $2
-        and (q."lang" = $3 or q."lang" = $4 and q."isCurrent") and t."text" is not null`,
-    [moment, variant, lang, BASE_LANG],
+    gameTextsSql("quests", game, lang, `${answersQuestMomentSql(`"lineId"`, "$1")} and "variant" = $2`),
+    [moment, variant],
   );
   return rows.map((row) => row.text);
+}
+
+export async function assertMomentOriginal(
+  client: Pick<PoolClient, "query">,
+  game: Game,
+  at: Moment,
+  text: string,
+  { sent = false }: { sent?: boolean } = {},
+): Promise<void> {
+  assertOriginal(text, at.lang, { game: await gameTextsOf(client, game, at), of: game, sent });
 }
 
 /**
@@ -201,11 +205,7 @@ export async function saveQuestText(args: {
       return { ...toVersion(momentRows.find((row) => row.lineId === written[0])!), wrote: false, lines: written };
     }
 
-    assertOriginal(text, args.lang, {
-      game: await gameTextsOf(client, game, moment, args.variant, args.lang),
-      of: game,
-      sent: fromClient,
-    });
+    await assertMomentOriginal(client, game, { moment, variant: args.variant, lang: args.lang }, text, { sent: fromClient });
 
     await client.query(
       `update ${tableOf(game, "quest_line")} set "isCurrent" = false
@@ -308,7 +308,7 @@ export async function restoreQuestText(
     // A moment is one plain line or two gendered ones, never both. Putting a plain version back
     // undoes a split; one side alone cannot undo a merge, so that asks for the $G instead.
     const moment = momentOf(lineId);
-    assertOriginal(rows[0].text, lang, { game: await gameTextsOf(client, game, moment, variant, lang), of: game });
+    await assertMomentOriginal(client, game, { moment, variant, lang }, rows[0].text);
     const { rows: others } = await client.query<{ lineId: string }>(
       `select "lineId" from ${tableOf(game, "quest_line")}
         where ${answersQuestMomentSql(`"lineId"`, "$1")} and "lineId" <> $2

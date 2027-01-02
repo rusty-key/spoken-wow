@@ -19,12 +19,11 @@ import { db, withTeam } from "@/lib/db";
 import type { Game } from "@/lib/game";
 import { gameOf, ownerOrAll } from "@/lib/teams/store";
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import { assertOriginal } from "@/lib/original-text";
 import { branchesOnPlayerGender, playerGenderSides } from "@/lib/player-words";
 import { validateOverride } from "@/lib/quests/override";
 import { writeOverride } from "@/lib/quests/overrides";
 import { lockLine, ORD_FLOOR } from "@/lib/quests/speakers";
-import { gameTextsOf, QuestTextConflict, saveQuestText } from "@/lib/quests/text";
+import { assertMomentOriginal, QuestTextConflict, saveQuestText } from "@/lib/quests/text";
 import { tableOf } from "@/lib/tables";
 import { skipReasonFor } from "@/lib/text-gate";
 
@@ -83,7 +82,7 @@ export async function rewriteMoment(
   if (!split) {
     for (const draft of drafts) await writeOverride(lang, draft.file, draft.lineId, draft.text, rewrite.userId);
   } else if (lang === BASE_LANG) {
-    assertOriginal(rewrite.text, lang, { game: await gameTextsOf(db(), game, momentOf(rows[0].lineId), variant, lang), of: game });
+    await assertMomentOriginal(db(), game, { moment: momentOf(rows[0].lineId), variant, lang }, rewrite.text);
     await splitEnglish(game, rows[0], drafts, variant, rewrite.userId);
   } else {
     await saveQuestText({ lineId: rows[0].lineId, variant, lang, text: rewrite.text, editedBy: rewrite.userId });
@@ -113,11 +112,7 @@ export async function writeEnglishOriginal(
   userId: string,
   correction: Correction,
 ): Promise<void> {
-  assertOriginal(text, BASE_LANG, {
-    game: await gameTextsOf(db(), game, momentOf(rows[0].lineId), variant, BASE_LANG),
-    of: game,
-    sent: true,
-  });
+  await assertMomentOriginal(db(), game, { moment: momentOf(rows[0].lineId), variant, lang: BASE_LANG }, text, { sent: true });
   const { split, drafts } = draftsFor(game, BASE_LANG, rows, text);
   if (split) return splitEnglish(game, rows[0], drafts, variant, userId, correction);
   const changed = drafts.filter((draft) => draft.text !== draft.current);

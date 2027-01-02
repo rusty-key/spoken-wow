@@ -246,8 +246,8 @@ if (list) {
 // A team's language keeps its words in the database, and the site spoke the take's text with them.
 registerPlayerWordRows(psql(playerWordsSql(game)).map((row) => row.split("\t")), game);
 
-// Before anything is written: the lookups and the quests build ship these words as they are. A
-// stories pack carries none.
+// Before anything is written: the lookups and the quests build ship these words as they are.
+// A stories pack carries no words.
 if (section !== "stories") {
   const shippedFiles = new Set(live.map((take) => take.file));
   const { stops, message } = verdict(section, lang, await textFaults(psql, {

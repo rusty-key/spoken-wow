@@ -634,7 +634,7 @@ async function insertLine(
   { next = false }: { next?: boolean } = {},
 ): Promise<number | null> {
   const english = lang === BASE_LANG;
-  const known = await gameTextsOf(client, game, momentOf(row.lineId), 0, lang);
+  const known = await gameTextsOf(client, game, { moment: momentOf(row.lineId), variant: 0, lang });
   assertSent(template, lang, known, game);
   const skipReason = english ? null : skipReasonFor(template, lang, row.playerGender, game);
   const { rows } = await client.query<{ version: number }>(
