@@ -2,7 +2,7 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
-## Unreleased
+## 0.8.0 — 2027-01-02
 
 - **Choose Stable or Preview under Settings, Updates.** Preview offers Spoken and voice packs before
   everyone gets them, and replaces Include Pre-Releases. *([rusty-key](https://github.com/rusty-key))*
