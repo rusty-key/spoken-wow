@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
  * back what it reports, for a change saved on a single click; such a toast stays longer, and
  * none goes while the pointer or the keyboard is on it, so its Undo can be reached in time.
  * A sticky toast reports work that ended while the reader looked elsewhere, so it waits to be
- * closed.
+ * closed, and newer toasts never push it out: it may hold the only way to undo something.
  */
 export type ToastTone = "info" | "error";
 
@@ -84,7 +84,11 @@ export function Toaster({
       // Date.now() would collide for two toasts raised in the same millisecond, which is
       // exactly what a cached preview followed by an error does.
       const id = nextId++;
-      setToasts((current) => [...current, { ...toast, id }].slice(-MAX_VISIBLE));
+      setToasts((current) => {
+        const next = [...current, { ...toast, id }];
+        const passing = new Set(next.filter((t) => !t.sticky).slice(-MAX_VISIBLE));
+        return next.filter((t) => t.sticky || passing.has(t));
+      });
       if (!toast.sticky) schedule(id, toast.undo ? UNDO_MS : DISMISS_MS);
     },
     [schedule],
@@ -101,7 +105,7 @@ export function Toaster({
       <div
         aria-live="polite"
         className={cn(
-          "pointer-events-none fixed right-4 bottom-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2",
+          "pointer-events-none fixed right-4 bottom-4 z-50 flex max-h-[calc(100vh-8rem)] w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto",
           className,
         )}
       >

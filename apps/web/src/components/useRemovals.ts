@@ -21,9 +21,9 @@ type Removal = {
   refresh: () => Promise<void>;
 };
 
-async function send(url: string, init: RequestInit): Promise<{ body: { error?: string; undoId?: string | null }; ok: boolean }> {
+async function send(url: string, init: RequestInit): Promise<{ body: { error?: string; undoId?: string | null }; ok: boolean; status?: number }> {
   const response = await fetch(url, init).catch(() => null);
-  return { ok: response?.ok ?? false, body: (await response?.json().catch(() => null)) ?? {} };
+  return { ok: response?.ok ?? false, status: response?.status, body: (await response?.json().catch(() => null)) ?? {} };
 }
 
 /**
@@ -41,12 +41,17 @@ export function useRemovals(onUndone: () => void): {
 
   const undo = useCallback(
     async (undoId: string, subject: string) => {
-      const { ok, body } = await send(withLang(place, "/api/lines/undo"), {
+      const { ok, status, body } = await send(withLang(place, "/api/lines/undo"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: undoId }),
       });
-      if (!ok) return toast({ tone: "error", title: t.undoFailed, detail: body.error });
+      if (!ok) {
+        // The toast clicked is gone, and it was the only way to this undo. 404: already undone.
+        const retry = status === 404 ? undefined : () => void undo(undoId, subject);
+        const detail = [subject, body.error].filter(Boolean).join(" · ");
+        return toast({ tone: "error", title: t.undoFailed, detail, sticky: retry !== undefined, undo: retry });
+      }
       toast({ tone: "info", title: fill(t.undone, { subject }) });
       onUndone();
     },

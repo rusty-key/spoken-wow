@@ -68,6 +68,10 @@ export function useDeleteLine(
   };
 }
 
+/** More than any line has: the search answers a page at a time, and the warning counts them all. */
+const EVERY_SPEAKER = "10000";
+const NAMES_SHOWN = 5;
+
 /** Who speaks a quest line, each once: null while asking, "unknown" when that failed. */
 function useLineSpeakers(target: DeleteTarget): string[] | "unknown" | null {
   const place = usePlace();
@@ -78,7 +82,7 @@ function useLineSpeakers(target: DeleteTarget): string[] | "unknown" | null {
     if (!quests) return;
     const controller = new AbortController();
     // Every voice's row: deleting one voice's line deletes the text they all read.
-    const search = new URLSearchParams({ line: target.lineId, voices: "1" });
+    const search = new URLSearchParams({ line: target.lineId, voices: "1", limit: EVERY_SPEAKER });
     if (target.ignored) search.set("ignored", "1");
     fetch(withLang(place, `/api/quests/search?${search}`), { signal: controller.signal })
       .then(async (response) => {
@@ -112,7 +116,7 @@ function DeleteLineDialog({
     speakers === "unknown"
       ? t.unchecked
       : speakers && speakers.length > 1
-        ? fill(t.speakers, { n: speakers.length, names: speakers.join(", "), action: row.removeSpeaker })
+        ? fill(t.speakers, { n: speakers.length, names: speakers.slice(0, NAMES_SHOWN).join(", ") + (speakers.length > NAMES_SHOWN ? ", …" : ""), action: row.removeSpeaker })
         : null;
 
   return (

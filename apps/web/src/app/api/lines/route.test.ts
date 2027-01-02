@@ -72,7 +72,7 @@ afterEach(async () => {
   await asSystem.query(`delete from "line_ignore" where "lineId" = $1`, [QUEST]);
   await asSystem.query(`delete from "line_override" where "lineId" like $1`, [`${QUEST}%`]);
   await asSystem.query(`delete from "gossip_broadcast" where "lineId" = $1`, [QUEST]);
-  await asSystem.query(`delete from "quest_line" where "lineId" = $1`, [QUEST]);
+  await asSystem.query(`delete from "quest_line" where "lineId" like $1`, [`${QUEST}%`]);
   await asSystem.query(`delete from "book_line" where "lineId" = $1`, [PAGE]);
   await asSystem.query(`delete from "book_page" where "lineId" = $1`, [PAGE]);
   await asSystem.query(`delete from "lore_line" where "lineId" = $1`, [PLACE]);
@@ -293,6 +293,37 @@ describe("POST /api/lines/undo", () => {
     const after = await rowsOf(QUEST_ROWS);
     expect((await undo(undoId)).status).toBe(409);
     expect(await rowsOf(QUEST_ROWS)).toEqual(after);
+  });
+
+  it("refuses once the line was accepted anew as a male and a female reader's", async () => {
+    await seedQuest("enUS");
+    const { undoId } = await (await remove("quests", QUEST)).json();
+    await asSystem.query(
+      `insert into "quest_line" ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+                                 "playerGender", "fileName", "text", "originalText")
+       values ($1, 0, 'enUS', 1, true, 'contributed', 'accept', $2, 'm', $3, 'New.', 'New.')`,
+      [`${QUEST}:m`, base, `quests/m-${base}-accept`],
+    );
+    expect((await undo(undoId)).status).toBe(409);
+
+    // A side that was there before the delete is no newer text, even edited since.
+    await asSystem.query(`update "quest_line" set "createdAt" = now() - interval '1 day' where "lineId" = $1`, [`${QUEST}:m`]);
+    expect((await undo(undoId)).status).toBe(200);
+  });
+
+  it("undoes two languages' deletes only last first, as the last one holds the speakers", async () => {
+    await seedQuest("enUS");
+    await seedQuest("deDE", { speaker: false });
+    const before = await rowsOf(QUEST_ROWS);
+    const german = await (await remove("quests", QUEST, "deDE")).json();
+    const english = await (await remove("quests", QUEST)).json();
+
+    const refused = await undo(german.undoId);
+    expect([refused.status, (await refused.json()).reason]).toEqual([409, "order"]);
+    expect(await count(`"quest_line" where "lineId" = $1`, [QUEST])).toBe(0);
+    expect((await undo(english.undoId)).status).toBe(200);
+    expect((await undo(german.undoId)).status).toBe(200);
+    expect(await rowsOf(QUEST_ROWS)).toEqual(before);
   });
 
   it("puts back a page with its place in the book, and refuses once another page has it", async () => {
