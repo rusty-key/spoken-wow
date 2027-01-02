@@ -617,21 +617,21 @@ function Followup:Setup()
     for _, event in ipairs(events) do
         frame:RegisterEvent(event)
     end
-    local function OnQuest(kind, moment, page, questID)
+    local function OnQuest(kind, moment, questID)
         local title = TitleFor(questID)
-        Contribute:SettleQuestWindow(page, questID, title)
+        Contribute:SettleQuestWindow(moment, questID, title)
         Followup:Arm(kind, questID, title)
         Contribute:ExpectFollowup(moment, questID, select(2, ScriptOf(kind, questID)))
         Followup:HearEarly()
     end
     frame:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)
         if event == "QUEST_DETAIL" or event == "QUEST_COMPLETE" then
-            Contribute:NoteQuestNPC(event)
+            Contribute:NoteQuestNPC(event == "QUEST_DETAIL" and "accept" or "complete")
         elseif event == "QUEST_TURNED_IN" then
-            OnQuest("end", "complete", "QUEST_COMPLETE", NotSecret(a1))
+            OnQuest("end", "complete", NotSecret(a1))
         elseif event == "QUEST_ACCEPTED" then
             -- Classic sends (questLogIndex, questID); mainline sends the questID alone.
-            OnQuest("start", "accept", "QUEST_DETAIL", NotSecret(a2) or NotSecret(a1))
+            OnQuest("start", "accept", NotSecret(a2) or NotSecret(a1))
         else
             Followup:Hear(event, a1, a2, a12, a5)
         end

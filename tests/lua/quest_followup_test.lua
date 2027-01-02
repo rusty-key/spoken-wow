@@ -764,12 +764,13 @@ Say("Be careful out there.", "Creature-0-0-0-0-777-0")
 Expect("...which leaves that quest its own NPC", (Gathered()[1] or ""):match("\nnpc=(%d+) "), "777")
 
 --- Open `quest`'s window while GetQuestID still answers `stale`, and act on it `after` seconds.
-local function ActOnStale(quest, stale, page, panel, event, after, npcID)
+local function ActOnStale(quest, stale, event, after, npcID)
+    local accept = event == "QUEST_ACCEPTED"
     stub.Advance(31)
     Gather:Clear()
     world.questID, world.npcGUID, world.npcName = stale, "Creature-0-0-0-0-" .. npcID .. "-0", "Marshal Test"
-    stub.ShowPanel(panel)
-    stub.FireEvent(page)
+    stub.ShowPanel(accept and "QuestFrameDetailPanel" or "QuestFrameRewardPanel")
+    stub.FireEvent(accept and "QUEST_DETAIL" or "QUEST_COMPLETE")
     if after > 0 then
         stub.Advance(0.1)
         world.questID = quest
@@ -783,16 +784,35 @@ local function ActOnStale(quest, stale, page, panel, event, after, npcID)
     return (sent:match("\nquest=(%d+)\n") or "none") .. " " .. (sent:match("\nnpc=(%d+) ") or "none")
 end
 Expect("an addon accepting at once, before the quest ID is known, keeps the NPC",
-    ActOnStale(910, 0, "QUEST_DETAIL", "QuestFrameDetailPanel", "QUEST_ACCEPTED", 0, 501), "910 501")
+    ActOnStale(910, 0, "QUEST_ACCEPTED", 0, 501), "910 501")
 Expect("...or while it is the last quest's",
-    ActOnStale(911, 910, "QUEST_DETAIL", "QuestFrameDetailPanel", "QUEST_ACCEPTED", 0, 502), "911 502")
+    ActOnStale(911, 910, "QUEST_ACCEPTED", 0, 502), "911 502")
 Expect("a reward window opened with the last quest's ID is the turn-in's, not the giver's",
-    ActOnStale(910, 911, "QUEST_COMPLETE", "QuestFrameRewardPanel", "QUEST_TURNED_IN", 3, 503), "910 503")
+    ActOnStale(910, 911, "QUEST_TURNED_IN", 3, 503), "910 503")
+
+--- Turn in 960 from a reward page that answers 961, with 961 offered before the turn-in arrives.
+stub.Advance(31)
+Gather:Clear()
+world.questID, world.npcGUID, world.npcName = 961, SPEAKER_GUID, "Marshal Test"
+stub.ShowPanel("QuestFrameRewardPanel")
+stub.FireEvent("QUEST_COMPLETE")
+stub.Advance(3)
+Offer(961)
+QuestEvent("QUEST_TURNED_IN", 960)
+Say("Be careful out there.", nil)
+Expect("a reward window that answers the next quest's ID is the turn-in's",
+    (Gathered()[1] or ""):match("\nquest=(%d+)\n"), "960")
+world.questID, world.npcGUID, world.npcName = 940, SPEAKER_GUID, "Marshal Test"
+stub.ShowPanel("QuestFrameDetailPanel")
+stub.FireEvent("QUEST_DETAIL")
+stub.Advance(1)
+world.questID, world.npcGUID, world.npcName = 0, nil, nil
+stub.ShowPanel(nil)
 stub.Advance(31)
 Gather:Clear()
 QuestEvent("QUEST_ACCEPTED", 912)
 Say("Be careful out there.", nil)
-Expect("a quest accepted with no window takes no other quest's NPC", #Gathered(), 0)
+Expect("a quest accepted with no window does not take a declined offer's NPC", #Gathered(), 0)
 Offer(913)
 Offer(914)
 QuestEvent("QUEST_ACCEPTED", 914)
