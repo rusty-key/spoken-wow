@@ -252,7 +252,7 @@ const TOKEN_CASE = new Set(["enUS"]);
 // A letter that glues to a token. Chinese and Japanese write no spaces at all, and Korean
 // attaches its particles ("$N님"), so a character of theirs after a token is the next word,
 // not the same one.
-export const GLUED = String.raw`(?![\p{sc=Han}\p{sc=Hangul}\p{sc=Hiragana}\p{sc=Katakana}])\p{L}`;
+const GLUED = String.raw`(?![\p{sc=Han}\p{sc=Hangul}\p{sc=Hiragana}\p{sc=Katakana}])\p{L}`;
 // Not followed by a glued letter: see "glued" above.
 // Not inside a declension escape: one without its case's word must keep its `$` for the gate.
 const UNDECLINED = String.raw`(?<!${DECLENSION.source})`;
@@ -388,13 +388,14 @@ export function speakQuestTokens(text, lang, playerGender = null, game = DEFAULT
 /** The tokens the addon fills. One glued to a letter is broken, save German's and French's s ("$Ns", "$cs"). */
 const FILLED = new RegExp(String.raw`\$[bB]|\$[nNcCrR](?!${GLUED})|\$[nNcC]s(?!\p{L})`, "gu");
 const FILLED_BRANCH = /\$g([^:;]*):([^;]*);/g;
-const sentenceEnds = (text) => text.match(new RegExp(`[${ENDS}]+`, "g"))?.length ?? 0;
+const SENTENCE_ENDS = new RegExp(`[${ENDS}]+`, "g");
+const sentenceEnds = (text) => text.match(SENTENCE_ENDS)?.length ?? 0;
 const LEFT = /\$[^\s.,!?;。，！？；]{0,40}/gu;
 
 /** The tokens the addon cannot fill (Utils:FillPlayerTokens), which the player would see raw: `$gdigno:digna`, `$2oa`. */
 export function unfilledTokens(text) {
   const left = writtenPlayerTokens(text)
-    // One that lost its `;` runs on to a later sentence's, and the player would read neither.
+    // One that lost its `;` runs on to a later sentence's, and the addon would drop the words between.
     .replace(FILLED_BRANCH, (whole, male, female) => (sentenceEnds(male) === sentenceEnds(female) ? "" : whole))
     .replace(FILLED, "");
   return [...new Set(left.match(LEFT))];

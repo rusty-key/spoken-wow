@@ -137,8 +137,8 @@ export async function writeCorpus(entries, lang = BASE_LOCALE) {
 }
 
 /** Warned of and skipped rather than thrown: one bad line would lose the rest of the import. */
-function refused(lineId, text) {
-  const faults = originalFaults(text);
+function refused(lineId, full, short) {
+  const faults = originalFaults(full) ?? originalFaults(short);
   if (!faults) return false;
   console.warn(`warning: ${lineId} not recorded, its text holds ${[...faults.directions, ...faults.tokens].join(" ")}`);
   return true;
@@ -164,7 +164,7 @@ export async function recordScrape(entries) {
     for (const entry of entries) {
       const lineId = lineIdFor(entry);
       const short = entry.short ?? makeShort(entry.full);
-      if (refused(lineId, entry.full)) {
+      if (refused(lineId, entry.full, short)) {
         stats.refused++;
         continue;
       }
@@ -250,7 +250,7 @@ export async function recordRewrite(entries) {
     for (const entry of entries) {
       const lineId = lineIdFor(entry);
       const short = entry.short ?? makeShort(entry.full);
-      if (refused(lineId, entry.full)) {
+      if (refused(lineId, entry.full, short)) {
         stats.refused++;
         continue;
       }

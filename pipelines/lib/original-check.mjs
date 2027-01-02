@@ -23,7 +23,7 @@ export const AWAITING_REPAIR = {
 };
 
 /** Anything else cannot break the rule, and most of a language has none of these. */
-const SUSPECT = `~ '[][_$|]'`;
+const SUSPECT = `~ '[][_$]'`;
 
 const momentSql = (id) => `regexp_replace(regexp_replace(${id}, '~.*$', ''), ':[mf]$', '')`;
 
