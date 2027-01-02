@@ -20,7 +20,7 @@ REQUIRED = ("lineId", "source", "originalText", "npcType", "npcId", "npcName", "
 
 LINE_ID = re.compile(r"(q:[1-9]\d*:(accept|progress|complete)(:w[1-9]\d*)?"
                      r"|g:([0-9a-f]{32}|b\d+-[^:~]+|[a-z]{2}[A-Z]{2}-[0-9a-f]{32})"
-                     r"|f:\d+:[^:~]+)(:[mf])?")
+                     r"|f:(\d+:[^:~]+|([a-z]{2}[A-Z]{2}-)?[0-9a-f]{32}))(:[mf])?")
 
 
 class WrongGame(Exception):

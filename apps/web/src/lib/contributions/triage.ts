@@ -8,6 +8,7 @@ import type { Roster } from "@/lib/voices/roster";
 import type { NpcResolution, NpcRowKind, Provenance } from "@/lib/npc/store";
 import { plural } from "@/lib/plural";
 import { sentOwners, type BookCandidate, type BookMatchResult, type BookOwner } from "./book-match";
+import { isFollowup } from "./contributions";
 import { isQuestStage, type QuestStage } from "./query";
 
 /**
@@ -21,7 +22,9 @@ export function packHeard(row: { locale: string; meta: Record<string, string> })
 }
 
 /** `stage` is null only for stored meta whose `event` is not one the addon sends. */
-export type QuestSummary = { title: string; questId: number; stage: QuestStage | null } | "gossip";
+export type QuestRef = { title: string; questId: number; stage: QuestStage | "followup" | null };
+
+export type QuestSummary = QuestRef | "gossip";
 
 /**
  * The Quest column's content for one contribution.
@@ -39,7 +42,9 @@ export type QuestSummary = { title: string; questId: number; stage: QuestStage |
 export function questFor(row: { source: string; meta: Record<string, string> }): QuestSummary | null {
   if (row.source !== "quests") return null;
   const { quest, title, event } = row.meta;
-  if (quest && title) return { title, questId: Number(quest), stage: isQuestStage(event) ? event : null };
+  if (quest && title) {
+    return { title, questId: Number(quest), stage: isQuestStage(event) ? event : isFollowup(row) ? "followup" : null };
+  }
   return "gossip";
 }
 

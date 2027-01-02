@@ -1,6 +1,6 @@
 /**
- * GET lists the English lines a greeting's NPC speaks, POST picks one or clears the pick. Only for
- * whoever may edit the row's language.
+ * GET lists the English lines a greeting's or a follow-up's NPC speaks, POST picks one or clears
+ * the pick. Only for whoever may edit the row's language.
  */
 import type { NextRequest } from "next/server";
 
@@ -28,7 +28,7 @@ async function asked(rawId: unknown) {
   const row = place && (await contributionById(place.game, id));
   if (!row) return { denied: unknown() };
   if (!takesEnglishLine(row)) {
-    return { denied: Response.json({ error: "only a greeting in another language translates an English line" }, { status: 409 }) };
+    return { denied: Response.json({ error: "only a greeting or a follow-up in another language translates an English line" }, { status: 409 }) };
   }
   const lines = async () => englishLinesFor(place.game, row, await readIgnores(lang));
   return { denied: null, session, game: place.game, row, lines };

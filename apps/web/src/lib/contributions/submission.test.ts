@@ -25,6 +25,25 @@ describe("submissionFrom", () => {
     expect(submissionFrom(gossip)?.key).toBe("npc:12345");
   });
 
+  it("keys a follow-up on its npc, apart from that npc's greetings", () => {
+    const fields = { npc: "12345 X", quest: "9123", title: "A Quest", followup: "complete", locale: "enUS" };
+    const followup = submissionFrom({ source: "quests", fields, text: "Hail." });
+    const gossip = submissionFrom({ source: "quests", fields: { npc: "12345 X", locale: "enUS" }, text: "Hail." });
+    expect(followup?.key).toBe("followup:12345");
+    expect(followup?.dedup).not.toBe(gossip?.dedup);
+  });
+
+  it("refuses a follow-up with no npc, no quest, or a moment nothing follows", () => {
+    const fields = { npc: "12345 X", quest: "9123", followup: "accept", locale: "enUS" };
+    const sent = (changed: Record<string, string>) =>
+      submissionFrom({ source: "quests", fields: { ...fields, ...changed }, text: "Hail." });
+    expect(sent({})).not.toBe(null);
+    expect(sent({ npc: "" })).toBe(null);
+    expect(sent({ quest: "9123abc" })).toBe(null);
+    expect(sent({ quest: "" })).toBe(null);
+    expect(sent({ followup: "progress" })).toBe(null);
+  });
+
   it("keys a page on the client-side checksum", () => {
     const readables: Envelope = {
       source: "readables",

@@ -20,7 +20,7 @@ import { clientsLabel, type ClientSummary } from "@/lib/contributions/client";
 import { genderSplit, hasClassSlot, readerSide, wordDiff, type DiffPart } from "@/lib/contributions/compare";
 import type { ContributionStatus } from "@/lib/contributions/contributions";
 import { needsSide, otherGender, readingWord, sexWord, sideWord, type ReaderGender } from "@/lib/contributions/gender";
-import type { QuestStage } from "@/lib/contributions/query";
+import type { QuestRef } from "@/lib/contributions/triage";
 // `import type`: triage.ts is server-only.
 import type { BookSummary, NpcSummary } from "@/lib/contributions/triage";
 import { langName, localeHref, withLang } from "@/lib/lang";
@@ -53,7 +53,7 @@ export type CorrectionRow = {
    * Null for a book page, and for stored meta naming no quest, which a quest correction always
    * does. `classWord`: the quest names a class as a word of its own (lib/contributions/class-words.ts).
    */
-  quest: { title: string; questId: number; stage: QuestStage | null; classWord: boolean } | null;
+  quest: (QuestRef & { classWord: boolean }) | null;
   /** Who the player's client said speaks the line; null when the envelope named nobody. */
   npc: { npcId: number; npcName: string | null } | null;
   clients: ClientSummary[];
