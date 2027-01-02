@@ -1168,17 +1168,6 @@ do
     Expect("a pack's words show on the part, in the client's language",
         page.body.lastParts[#page.body.lastParts].text, "Pack words.")
     Expect("...leaving the shipped words alone, which matching reads", SpokenQuestsText[KOBOLDS].complete, nil)
-    local marked = "<Oyes la voz de Va'xug.>\n\n_orc-male-standard_ \"¿Fue tan simple?\"\n\n<El ojo se disipa.>"
-    local visible = "<Oyes la voz de Va'xug.>\n\n\"¿Fue tan simple?\"\n\n<El ojo se disipa.>"
-    testPack.TextByFileName["7-complete"] = marked
-    Click("Kobold Camp Cleanup")
-    Expect("the hand-in keeps both stage directions and the dialogue without the voice marker",
-        PartOf(L.QUEST_PART_COMPLETE).text, visible)
-    handInPlay.scripts.OnClick(handInPlay)
-    Expect("...and Play captions the same words", Spoken:GetCurrent().present.transcript, visible)
-    Expect("...without changing the recording", Spoken:GetCurrent().fileName, "7-complete")
-    Expect("...or rewriting the pack", testPack.TextByFileName["7-complete"], marked)
-    Spoken:StopAll()
     testPack.TextByFileName = nil
     -- A Spanish client, its Spanish pack with no recording of a line but its words: those, not
     -- the English.
@@ -1189,10 +1178,6 @@ do
     Click("Kobold Candles")
     Expect("a line no pack recorded shows the words its pack in the client's language carries",
         PartOf(L.QUEST_PART_ACCEPT).text, "Hola, " .. UnitName("player") .. ".")
-    testPack.LineTextByFileName["60-accept"] = "_ancient_\nHola, $N. _7th-guard_ [quietly] ¡Adiós!"
-    Click("Kobold Candles")
-    Expect("an unrecorded line skips the speakers and their cues but fills the player's name",
-        PartOf(L.QUEST_PART_ACCEPT).text, "Hola, " .. UnitName("player") .. ". ¡Adiós!")
     testPack.LineTextByFileName = nil
     Click("Kobold Candles")
     Expect("...and the English where that pack has none", PartOf(L.QUEST_PART_ACCEPT).text ~= nil

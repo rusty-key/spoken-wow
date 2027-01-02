@@ -1124,10 +1124,6 @@ Stage directions inside a marked stretch still go to the narrator, and the marke
 uses its own accent. If the account has no voice for the slot, generation stops before
 sending any audio requests.
 
-The Compendium and captions hide standalone voice markers and lowercase recording cues such as
-`[quietly]` in quest pack text, including in packs already installed. They keep the game's
-angle-bracketed stage directions and sounds. The client text used to match the recording stays intact.
-
 ### Lines nobody will ever voice
 
 Some lines are not worth audio and never will be. The war-effort tallies read `$2113w` — a
