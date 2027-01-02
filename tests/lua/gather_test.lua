@@ -216,8 +216,7 @@ stub.FireEvent("QUEST_DETAIL")
 Expect("...and its speaker's copy, once seen, takes its place", Keys(), "q:9123:accept:12345 q:9126:accept:12345")
 world.questID = 9123
 
--- An object that ends one quest and offers the next: the client answers with the next quest's ID
--- while the last one's reward page is still up. Those words belong to neither line then.
+-- The client can answer with the next quest's ID while the last one's reward page is still up.
 do
     local npcGUID, npcName, rewardText = world.npcGUID, world.npcName, world.rewardText
     local function HandIn()
@@ -247,18 +246,11 @@ do
     Gather:Clear()
     world.questID = 0
     stub.FireEvent("QUEST_COMPLETE")
-    world.questID = 479
-    stub.FireEvent("QUEST_FINISHED")
-    Expect("a page that opened before its ID was known is kept once it is", (Keys():find("q:479:complete:1627", 1, true)) ~= nil, true)
-
-    Gather:Clear()
-    world.questID = 0
-    stub.FireEvent("QUEST_COMPLETE")
     world.questID = 477
     stub.FireEvent("QUEST_FINISHED")
     world.questID = 478
     stub.FireEvent("QUEST_DETAIL")
-    Expect("...and not under the next quest either", Keys(), "q:0:complete:1627 q:477:complete:1627")
+    Expect("a page that opened before its ID was known is kept once it is, not under the next quest", Keys(), "q:0:complete:1627 q:477:complete:1627")
 
     -- DialogueUI shows its window only after the page's event, with the game's panels hidden.
     local dialoguePage
